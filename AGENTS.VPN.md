@@ -95,7 +95,7 @@ metrics (`profile_index`), the alerts and these docs use `probeIndex`:
 
 | In the app | `probeIndex` |
 |---|---|
-| `🇫🇮⚡ 1. firstvds Hysteria2 Salamander → hetzner` | 10 |
+| `🇫🇮 1. firstvds Hysteria2 Salamander → hetzner` | 10 |
 | `🇫🇮 2. firstvds TCP Reality → hetzner` | 1 |
 | `🇷🇺 3. hetzner TCP Reality → senaev-media` | 3 |
 | `🇫🇮 4. hetzner TCP Reality → freedom` | 4 |

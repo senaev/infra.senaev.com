@@ -6,7 +6,7 @@
 ## Current status (updated every round)
 
 **2026-11-28: the names in the app were renumbered** (user request): profile 10 is shown as
-`🇫🇮⚡ 1. firstvds Hysteria2 Salamander → hetzner`, profile 1 as `🇫🇮 2. firstvds TCP Reality → hetzner`;
+`🇫🇮 1. firstvds Hysteria2 Salamander → hetzner`, profile 1 as `🇫🇮 2. firstvds TCP Reality → hetzner`;
 every name now says its transport. This document and the metrics keep `probeIndex` (see the table in
 [`AGENTS.VPN.md`](../../AGENTS.VPN.md)).
 

@@ -107,7 +107,7 @@ vpnSubscription:
     # First: the recommended profile from home since round 10 (2026-11-27). Fastest at home and
     # never failed in its first 3 hours; profile 1 is the TCP fallback.
     - probeIndex: 10
-      name: "🇫🇮⚡ 1. firstvds Hysteria2 Salamander → hetzner"
+      name: "🇫🇮 1. firstvds Hysteria2 Salamander → hetzner"
       link: "hysteria2://{XRAY_USER_UUID:10}@senaev.ru:47443?sni=senaev.ru&obfs=salamander&obfs-password={XRAY_USER_UUID:10-obfs}"
     - probeIndex: 1
       name: "🇫🇮 2. firstvds TCP Reality → hetzner"
