@@ -19,6 +19,11 @@
 
 - Prefer early exits that simplify control flow, such as guard clauses that reduce nesting.
 
+## String handling
+
+- Prefer string methods such as `startsWith`, `includes`, and `split` over regular expressions
+  when they can express the operation clearly.
+
 ## Function parameters
 
 - Prefer required parameters.

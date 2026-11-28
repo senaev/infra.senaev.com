@@ -6,6 +6,7 @@ import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/ty
 import type { NodeCommandRequest } from './nodeCommandRequests';
 
 export const APPROVAL_CALLBACK_PREFIX = 'node-shell:';
+const REQUEST_ID_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-';
 
 export type ApprovalDecision = 'approve' | 'reject';
 
@@ -28,15 +29,27 @@ export function approvalButtons(requestId: string): InlineKeyboardMarkup {
 
 /** The decision and the request ID of a button press, or `undefined` for another button. */
 export function parseApprovalCallback(data: string | undefined): { decision: ApprovalDecision; requestId: string } | undefined {
-    const match = /^node-shell:(approve|reject):([A-Za-z0-9-]+)$/u.exec(data ?? '');
+    if (!data?.startsWith(APPROVAL_CALLBACK_PREFIX)) {
+        return undefined;
+    }
 
-    if (match === null) {
+    const [
+        decision,
+        requestId,
+        extra,
+    ] = data.slice(APPROVAL_CALLBACK_PREFIX.length).split(':', 3);
+
+    if ((decision !== 'approve' && decision !== 'reject') || extra !== undefined) {
+        return undefined;
+    }
+
+    if (!requestId || [...requestId].some((character) => !REQUEST_ID_CHARACTERS.includes(character))) {
         return undefined;
     }
 
     return {
-        decision: match[1] as ApprovalDecision,
-        requestId: match[2] as string,
+        decision,
+        requestId,
     };
 }
 

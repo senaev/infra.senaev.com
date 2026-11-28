@@ -24,8 +24,20 @@ describe('approval message', () => {
             },
         ]);
         expect(Math.max(...data.map((value) => Buffer.byteLength(value)))).toBeLessThanOrEqual(64);
-        expect(parseApprovalCallback('torrent:page:s:1')).toBeUndefined();
-        expect(parseApprovalCallback(undefined)).toBeUndefined();
+    });
+
+    it.each([
+        undefined,
+        'torrent:page:s:1',
+        'node-shell:cancel:abc',
+        'node-shell:approve:',
+        'node-shell:approve:abc:',
+        'node-shell:approve:abc:def',
+        'node-shell:approve:abc_def',
+        'node-shell:approve:abcé',
+        'node-shell:approve:abc\n',
+    ])('rejects invalid callback data %j', (data) => {
+        expect(parseApprovalCallback(data)).toBeUndefined();
     });
 
     it('shows the command as a code block and escapes the explanations', () => {
