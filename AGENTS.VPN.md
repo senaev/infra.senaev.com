@@ -26,15 +26,16 @@ so in the pod network the server never sent its certificate. On the host network
 through the node's INPUT chain, so the node firewall must allow it (`ufw allow 47443/udp` on firstvds). A client without the user password gets
 `https://<serverName>/` through the masquerade proxy. `exit` is where traffic leaves: `freedom` when it
 is the instance's own node, otherwise the SOCKS inbound (1080) of the xray-vpn instance on that node,
-over the cluster network (Tailscale), as profile 1 does.
+over the cluster network (Tailscale), as profile 2 does.
 
 | Instance | Profiles | Port | State |
 |---|---|---|---|
 | `hetzner` | 6 (UDP 47443, salamander), 7 (UDP 443) | Hetzner, exit Hetzner | **off since 2026-11-26**: the home ISP drops both; profile 6 worked only from outside Russia |
-| `firstvds` | 10 `hysteria2://{XRAY_USER_UUID:10}@senaev.ru:47443?sni=senaev.ru&obfs=salamander&obfs-password={XRAY_USER_UUID:10-obfs}` | FirstVDS UDP 47443, salamander, exit Hetzner | added 2026-11-27 (round 9), **recommended from home** since round 10; profile 9 (the same on UDP 443 without salamander) is off: its QUIC handshake replies were dropped on the way home |
+| `firstvds` | 1 `hysteria2://{XRAY_USER_UUID:10}@senaev.ru:47443?sni=senaev.ru&obfs=salamander&obfs-password={XRAY_USER_UUID:10-obfs}` | FirstVDS UDP 47443, salamander, exit Hetzner | added 2026-11-27 (round 9), **recommended from home** since round 10; profile 9 (the same on UDP 443 without salamander) is off: its QUIC handshake replies were dropped on the way home |
 
-The password is the UUID derived from the profile's seed, like the VLESS users; the salamander
-password (`finalmask.udp`, set when an inbound has `obfsPasswordMacro`) the UUID of seed `6-obfs` (`10-obfs` for profile 10).
+The password is the UUID derived from the profile's credential seed, as with VLESS users.
+The Salamander password (`finalmask.udp`, set when an inbound has `obfsPasswordMacro`) uses
+seed `6-obfs` for the Hetzner inbound and `10-obfs` for FirstVDS profile 1.
 Server and probe log at `info`: Xray logs Hysteria errors only at that level.
 
 - The `vpn-probe` NetworkPolicy allows public egress on TCP 443 and on the UDP ports of the enabled
@@ -73,34 +74,38 @@ is a diagnostic (added 2026-11-25): Happ cannot import WireGuard, so the entry h
 
 Group `vpn` in `provisioning/helm/senaev-com/templates/alerts.yaml`, to the cluster Telegram chat:
 
-- `vpn-profile-failing` (per `profile_index`, profiles 10 and 1; was `vpn-profile-1-failing`
+- `vpn-profile-failing` (per `profile_index`, profiles 1 and 2; was `vpn-profile-1-failing`
   until round 10): more than half of a profile's parity checks fail through the VPN in 30
   minutes, counting only the checks whose direct twin mostly passes in the same window (for 10
   minutes), so a target outage does not fire it.
 - `vpn-firstvds-stalled`: the mean smokeping RTT over Tailscale to firstvds from all nodes is above
   0.5 s (normally 17–70 ms) for 5 minutes. On 2026-11-26 19:40–21:30 UTC the VM stalled at the
-  provider (pings 0.5–16 s, CPU minutes with no time accounted) and profile 1 failed ~75 %.
+  provider (pings 0.5–16 s, CPU minutes with no time accounted) and the TCP profile (now 2) failed ~75 %.
 
 ### vpn-subscription service
 
 Node.js/Fastify service at `vpn-subscription.senaev.com`. Authenticated by a secret URL path (`VPN_SUBSCRIPTION_SECRET`).
 
-**GET `/:secret`** — returns connection config or HTML instructions based on `User-Agent`:
-- VPN apps (HiddifyNext, Happ): subscription body with the VLESS entries and the Hysteria2 entry
+**GET `/:secret`** chooses a response based on the `User-Agent`.
+
+- VPN apps (HiddifyNext, Happ) receive the VLESS and Hysteria2 subscription entries.
+- Browsers receive HTML setup instructions and deep links.
 
 Entry names (`vpnSubscription.entries[].name`) are `<flag> <number>. <entry> <transport> → <exit>`,
 where the transport names the protocol and its disguise: `TCP Reality` (VLESS + Reality) or
-`Hysteria2 Salamander`. The number is only for the user (renumbered on 2026-11-28); the code, the
-metrics (`profile_index`), the alerts and these docs use `probeIndex`:
+`Hysteria2 Salamander`. The displayed number matches `probeIndex`, which supplies the
+`profile_index` label used in metrics and alerts.
 
 | In the app | `probeIndex` |
 |---|---|
-| `🇫🇮 1. firstvds Hysteria2 Salamander → hetzner` | 10 |
-| `🇫🇮 2. firstvds TCP Reality → hetzner` | 1 |
+| `🇫🇮 1. firstvds Hysteria2 Salamander → hetzner` | 1 |
+| `🇫🇮 2. firstvds TCP Reality → hetzner` | 2 |
 | `🇷🇺 3. hetzner TCP Reality → senaev-media` | 3 |
 | `🇫🇮 4. hetzner TCP Reality → freedom` | 4 |
 | `🇫🇮 5. hetzner IPv6 TCP Reality → freedom` | 5 |
-- Browsers: HTML page with setup instructions and deep links
+
+Before renumbering, metrics used index 10 for FirstVDS Hysteria2 and index 1 for FirstVDS TCP
+Reality. Use the `profile` label to identify the routes in queries across the change.
 
 **POST `/:secret`** — receives error reports from clients, forwards to Telegram via `cluster-helper`.
 

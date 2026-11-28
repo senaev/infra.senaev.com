@@ -185,7 +185,7 @@ node /tmp/render-config.mjs
   certificate that Traefik keeps for serverName on the same node; clients verify it as usual.
   Unauthenticated QUIC requests get the website through the masquerade proxy, like a normal
   HTTP/3 site. Traffic leaves through `exit`: freedom on the instance's own node, otherwise the
-  SOCKS inbound (1080) of the xray-vpn instance on that node, as profile 1 does.
+  SOCKS inbound (1080) of the xray-vpn instance on that node, as the TCP Reality profile does.
   Called with (dict "root" $ "instance" $instance).
 */ -}}
 {{- define "vpn.xrayHysteriaConfig" -}}

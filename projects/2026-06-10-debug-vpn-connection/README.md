@@ -5,10 +5,11 @@
 
 ## Current status (updated every round)
 
-**2026-11-28: the names in the app were renumbered** (user request): profile 10 is shown as
-`🇫🇮 1. firstvds Hysteria2 Salamander → hetzner`, profile 1 as `🇫🇮 2. firstvds TCP Reality → hetzner`;
-every name now says its transport. This document and the metrics keep `probeIndex` (see the table in
-[`AGENTS.VPN.md`](../../AGENTS.VPN.md)).
+**2026-11-28 — VPN profile numbers now match the probe indexes and alert labels.**
+Use `🇫🇮 1. firstvds Hysteria2 Salamander → hetzner` from home, with
+`🇫🇮 2. firstvds TCP Reality → hetzner` as the fallback. The round results below use their
+original numbers (10 for FirstVDS Hysteria2, 1 for FirstVDS TCP Reality). See the current indexes
+in [`AGENTS.VPN.md`](../../AGENTS.VPN.md).
 
 **Round 10 — 2026-11-27, PR "Recommend VPN profile 10 and turn off profile 9".**
 
