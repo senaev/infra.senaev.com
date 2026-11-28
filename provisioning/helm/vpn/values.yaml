@@ -98,25 +98,30 @@ vpnSubscription:
   enabled: true
   vps: hetzner
   # Stable checker IDs keep deployment selectors and experiments unchanged on removal.
+  # The number in a name is only what the user sees (renumbered 2026-11-28); probeIndex and the
+  # UUID seeds stay as they were, so credentials, probes, metrics and alerts do not change:
+  # name 1 = probeIndex 10, name 2 = probeIndex 1, names 3-5 = probeIndex 3-5. Each name says the
+  # transport and its disguise: "TCP Reality" (VLESS + Reality over TCP) or "Hysteria2
+  # Salamander" (QUIC over UDP, packets obfuscated by salamander).
   entries:
     # First: the recommended profile from home since round 10 (2026-11-27). Fastest at home and
     # never failed in its first 3 hours; profile 1 is the TCP fallback.
     - probeIndex: 10
-      name: "🇫🇮⚡ 10. firstvds UDP obfs → hetzner"
+      name: "🇫🇮⚡ 1. firstvds Hysteria2 Salamander → hetzner"
       link: "hysteria2://{XRAY_USER_UUID:10}@senaev.ru:47443?sni=senaev.ru&obfs=salamander&obfs-password={XRAY_USER_UUID:10-obfs}"
     - probeIndex: 1
-      name: "🇫🇮 1. firstvds → hetzner"
+      name: "🇫🇮 2. firstvds TCP Reality → hetzner"
       link: "vless://{XRAY_USER_UUID:1}@senaev.ru:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.ru&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     - probeIndex: 3
-      name: "🇷🇺 3. hetzner → senaev-media"
+      name: "🇷🇺 3. hetzner TCP Reality → senaev-media"
       link: "vless://{XRAY_USER_UUID:3}@senaev.com:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     - probeIndex: 4
-      name: "💄 4. hetzner → freedom"
+      name: "🇫🇮 4. hetzner TCP Reality → freedom"
       link: "vless://{XRAY_USER_UUID:5}@senaev.com:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     # IPv6 literal of hetzner (there are no AAAA records). It changes only if the server is
     # recreated. See projects/2026-10-04-k3s-dual-stack-ipv6/README.md
     - probeIndex: 5
-      name: "🌐 5. hetzner IPv6 → freedom"
+      name: "🌐 5. hetzner IPv6 TCP Reality → freedom"
       link: "vless://{XRAY_USER_UUID:5}@[2a01:4f9:c013:5425::1]:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
 
 # Disable only while preparing the namespace before the cutover; see the project runbook.

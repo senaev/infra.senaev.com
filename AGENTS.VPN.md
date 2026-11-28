@@ -87,6 +87,19 @@ Node.js/Fastify service at `vpn-subscription.senaev.com`. Authenticated by a sec
 
 **GET `/:secret`** — returns connection config or HTML instructions based on `User-Agent`:
 - VPN apps (HiddifyNext, Happ): subscription body with the VLESS entries and the Hysteria2 entry
+
+Entry names (`vpnSubscription.entries[].name`) are `<flag> <number>. <entry> <transport> → <exit>`,
+where the transport names the protocol and its disguise: `TCP Reality` (VLESS + Reality) or
+`Hysteria2 Salamander`. The number is only for the user (renumbered on 2026-11-28); the code, the
+metrics (`profile_index`), the alerts and these docs use `probeIndex`:
+
+| In the app | `probeIndex` |
+|---|---|
+| `🇫🇮⚡ 1. firstvds Hysteria2 Salamander → hetzner` | 10 |
+| `🇫🇮 2. firstvds TCP Reality → hetzner` | 1 |
+| `🇷🇺 3. hetzner TCP Reality → senaev-media` | 3 |
+| `🇫🇮 4. hetzner TCP Reality → freedom` | 4 |
+| `🌐 5. hetzner IPv6 TCP Reality → freedom` | 5 |
 - Browsers: HTML page with setup instructions and deep links
 
 **POST `/:secret`** — receives error reports from clients, forwards to Telegram via `cluster-helper`.
