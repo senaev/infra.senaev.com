@@ -1,3 +1,17 @@
+## 2026-11-28 13:30 UTC — Approval and the submit / status tools in cluster-helper
+
+Step 4. The user chose a new OAuth MCP endpoint, `/node-shell` on `mcp.senaev.com`, with the tools
+`node-shell-submit` and `node-shell-status`, and in-memory state, as in node-shell. Telegram has
+one message per request in the private chat of the senaev.com bot with the owner: the
+explanations, the command and `✅ Approve` / `❌ Reject`. The button press is the only input; the
+user explicitly wants no other Telegram interaction (no status commands). cluster-helper rewrites
+the message with the outcome. After an approval it sends one `PUT` to node-shell (request ID =
+execution ID) and reads the result every 2 seconds; a `PUT` without an answer is `failed`, never
+resent. A request expires after `approvalTtlSeconds` (at most and by default 600); a press after
+that, or after a restart, changes nothing. `status` answers only the OAuth client of the token that
+submitted (the token check now returns its `clientId`), waits up to 25 s, and a final result is
+kept 1 hour. Code in `cluster-helper/src/nodeShell/`.
+
 ## 2026-11-28 11:45 UTC — node-shell keeps no state across restarts
 
 The user decided that node-shell forgets everything when its process ends: the executions are

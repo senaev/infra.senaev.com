@@ -30,7 +30,11 @@ import {
     TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
 import { logger } from './logger';
-import { mcpEndpoints, mcpResources } from './mcpEndpoints';
+import {
+    type McpCaller, mcpEndpoints, mcpResources,
+} from './mcpEndpoints';
+import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
+import { createNodeShellToolFamily } from './nodeShell/nodeShellToolFamily';
 import {
     createAuthorizationServer, LoginAttempt, MCP_SCOPE,
 } from './oauth/authorizationServer';
@@ -97,10 +101,11 @@ function notifyLoginAttempt({
  * Serving it together with the internal routes would publish them, so do not merge the two.
  */
 export async function createPublicServer({
-    obsidianSyncApi, codeToolsApi, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, nodeCommandRequests, botUser, webhookSecretToken,
 }: {
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
+    nodeCommandRequests: NodeCommandRequests;
     botUser: TelegramUser;
     webhookSecretToken: string;
 }) {
@@ -211,6 +216,7 @@ export async function createPublicServer({
             botUser,
             update: update as TelegramUpdate,
             obsidianSyncApi,
+            nodeCommandRequests,
         }).then(
             () => {
                 logger.info('✅ Successfully processed Telegram update');
@@ -227,7 +233,7 @@ export async function createPublicServer({
         return reply.send('OK');
     });
 
-    // Three MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
+    // Four MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
     // which does all vault work, the code-* tools to code-tools, and the
     // telegram-* tools post with the senaev.com bot to the chats of TELEGRAM_MCP_CHANNELS.
     const obsidianMcpServer: LocalMcpServer = {
@@ -267,6 +273,22 @@ export async function createPublicServer({
             securitySchemes: MCP_SECURITY_SCHEMES,
         },
         logMessage: '✉️ Telegram MCP message',
+    };
+    // The node-shell-* tools are made for each message: a client reads only its own requests.
+    const nodeShellMcpServer = ({ clientId }: McpCaller): LocalMcpServer => {
+        return {
+            families: [
+                createNodeShellToolFamily({
+                    requests: nodeCommandRequests,
+                    clientId,
+                }),
+            ],
+            options: {
+                serverName: 'senaev-node-shell',
+                securitySchemes: MCP_SECURITY_SCHEMES,
+            },
+            logMessage: '🖥️ Node shell MCP message',
+        };
     };
     const resourceReads = new ResourceReadGate();
 
@@ -343,6 +365,7 @@ export async function createPublicServer({
         replyToObsidianMessage: (message, reply) => replyToMcpMessage(message, reply, obsidianMcpServer),
         replyToCodeMessage: (message, reply) => replyToMcpMessage(message, reply, codeMcpServer),
         replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
+        replyToNodeShellMessage: (message, reply, caller) => replyToMcpMessage(message, reply, nodeShellMcpServer(caller)),
         grafanaUpstreamUrl: MCP_GRAFANA_URL,
     });
 

@@ -75,9 +75,9 @@ Approval can take up to 10 minutes plus the command runtime, longer than the tim
 MCP clients (ChatGPT connectors), proxies and some harnesses. So no call waits for the
 approval or the command:
 
-- `submit` saves the request, posts it to Telegram and returns `requestId` at once,
+- `submit` keeps the request, posts it to Telegram and returns `requestId` at once,
   with status `pending_approval`.
-- `status(requestId, wait?)` reads the saved state: `pending_approval`, `running`,
+- `status(requestId, wait?)` reads the state: `pending_approval`, `running`,
   `completed` (stdout, stderr, exit code), `USER_REJECTED`, `APPROVAL_EXPIRED` or
   `failed` (for example, node unreachable). With `wait` (at most 25 seconds), it holds
   the call until the status changes or `wait` ends, so the agent polls rarely.
@@ -90,7 +90,8 @@ approval or the command:
   status. Same pattern as the code tools operations
   ([`OperationManager.ts`](../../senaev-utils/src/operations/OperationManager.ts),
   [async code operations](../2026-10-11-09-13-async-code-operations/README.md)), but
-  with persistent state, so a restart of cluster-helper keeps the result.
+  the state is in memory (2026-11-28): a restart of cluster-helper forgets every request, and
+  `status` then returns `not_found`.
 
 ## Plan
 
@@ -100,7 +101,8 @@ approval or the command:
 2. ~~Decide the cluster-helper → executor authentication~~: mTLS (2026-11-22).
 3. Check from a test pod with `privileged: true` and `hostPID: true` on hetzner that
    `nsenter -t 1 -a -- hostname` and `nsenter -t 1 -a -- ssh ... root@<node> hostname` work.
-4. Implement persistent request/approval state in cluster-helper, with the asynchronous
+4. **Done in [`cluster-helper/src/nodeShell/`](../../cluster-helper/src/nodeShell/) (not deployed yet).**
+   Implement request/approval state in cluster-helper, in memory (2026-11-28), with the asynchronous
    `submit` / `status` API (see Asynchronous API). Only the authorized
    Telegram user can approve; rejection returns `USER_REJECTED`, expiry `APPROVAL_EXPIRED`.
    The `requestId` is also the execution ID: a request runs at most once, so it needs no other
@@ -140,11 +142,12 @@ approval or the command:
 
 ## Result
 
-The executor is implemented as `node-shell` (steps 3 and 5; see
+The executor is implemented as `node-shell` (steps 3 and 5), and the approval in cluster-helper as
+the `/node-shell` MCP endpoint (step 4; see
 "Node shell" in [AGENTS.md](../../AGENTS.md)). Its API, `PUT` / `GET /executions/:executionId`, is
 already asynchronous: `PUT` answers at once. Executions are kept in memory only: a restart
-forgets them, and a command that still runs goes on by itself on its host. Not deployed or verified on the cluster yet. Still to do: the Telegram approval with the
-`submit` / `status` API in cluster-helper (step 4), and the workspace skill (step 7).
+forgets them, and a command that still runs goes on by itself on its host. Not deployed or verified on the cluster yet. Still to do: the workspace skill and the MCP
+server entries of the workspaces (step 7).
 
 ## Confirmed execution decisions
 
@@ -165,10 +168,15 @@ forgets them, and a command that still runs goes on by itself on its host. Not d
   execution, and a command that still runs goes on by itself on its host. Neither side has
   logic for repeated requests: the user approves a command once, and that approval is what
   keeps it from running twice.
-- Persist only operational state required for pending approvals, execution status,
-  result delivery and duplicate prevention across restarts. This is execution safety
-  state, not a separate historical record. Retain deduplication state through the
-  request's replay-validity window and reject expired requests even after cleanup.
+- cluster-helper keeps its requests in memory too (2026-11-28): a restart forgets the pending
+  approvals and the results. A button pressed after that answers that the request is no longer
+  known, so an expired or forgotten request can never run.
+- Telegram has one message per request, with the explanations, the command and the Approve /
+  Reject buttons; the button press is the only input from Telegram (2026-11-28). The message is
+  rewritten with the outcome.
+- The MCP tools are on their own endpoint, `/node-shell` on `mcp.senaev.com`, with the same
+  Google login as the others; the OAuth client of the token is the client that may read a
+  request's status (2026-11-28).
 - Log structured request IDs, node, approval decision, execution status and exit code
   under existing logging conventions. Do not log full request bodies or indiscriminately
   copy commands/output that may contain secrets into logs.

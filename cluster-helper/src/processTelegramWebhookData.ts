@@ -17,6 +17,8 @@ import {
     TelegramCallbackQuery,
 } from './processMediaServerCallbackQuery';
 import { processMediaServerChatMessage } from './processMediaServerChatMessage';
+import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
+import { processNodeShellCallbackQuery } from './nodeShell/processNodeShellCallbackQuery';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { processOwnerDirectMessage } from './processOwnerDirectMessage';
 import { processTrickyDadChatMessage } from './trickyDad/processTrickyDadChatMessage';
@@ -25,10 +27,12 @@ export async function processTelegramWebhookData({
     botUser,
     update,
     obsidianSyncApi,
+    nodeCommandRequests,
 }: {
     botUser: TelegramUser;
     update: Record<string, unknown>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'addObsidianReminders' | 'createShortLink'>;
+    nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
 }): Promise<void> {
     logger.info('👉 processTelegramWebhookData');
     const { callback_query, message } = update;
@@ -41,6 +45,16 @@ export async function processTelegramWebhookData({
         }
 
         const chatIdStr = String(callbackMessage.chat.id);
+
+        if (chatIdStr === TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID) {
+            logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in owner direct message chat');
+            await processNodeShellCallbackQuery({
+                callbackQuery: callback_query as unknown as TelegramCallbackQuery,
+                requests: nodeCommandRequests,
+            });
+
+            return;
+        }
 
         if (chatIdStr !== TG_MEDIA_SERVER_CHAT_ID) {
             throw new Error(`❌ Received Telegram callback query from unexpected chat id=[${chatIdStr}]`);

@@ -1,0 +1,245 @@
+import {
+    afterEach, beforeEach, describe, expect, it, vi,
+} from 'vitest';
+
+import {
+    type ApprovalMessages, type NodeCommandRequest, NodeCommandRequests,
+} from './nodeCommandRequests';
+import type { NodeShellApi, NodeShellExecution } from './nodeShellApi';
+
+const NOW = new Date('2026-11-28T12:00:00.000Z');
+
+const request: NodeCommandRequest = {
+    host: 'hetzner',
+    command: 'hostname',
+    timeoutSeconds: 30,
+    approvalTtlSeconds: 600,
+    context: 'Check the node.',
+    actionDescription: 'Prints the host name.',
+    expectedOutcome: 'hetzner',
+};
+
+const completed: NodeShellExecution = {
+    status: 'completed',
+    exitCode: 0,
+    signal: null,
+    stdout: 'hetzner\n',
+    stderr: '',
+    outputTruncated: false,
+};
+
+let nodeShell: { startExecution: ReturnType<typeof vi.fn<NodeShellApi['startExecution']>>; getExecution: ReturnType<typeof vi.fn<NodeShellApi['getExecution']>> };
+let messages: { post: ReturnType<typeof vi.fn<ApprovalMessages['post']>>; rewrite: ReturnType<typeof vi.fn<ApprovalMessages['rewrite']>> };
+let requests: NodeCommandRequests;
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    nodeShell = {
+        startExecution: vi.fn<NodeShellApi['startExecution']>(() => Promise.resolve({ kind: 'started' })),
+        getExecution: vi.fn<NodeShellApi['getExecution']>(() => Promise.resolve(completed)),
+    };
+    messages = {
+        post: vi.fn<ApprovalMessages['post']>(() => Promise.resolve(42)),
+        rewrite: vi.fn<ApprovalMessages['rewrite']>(() => Promise.resolve()),
+    };
+    requests = new NodeCommandRequests({
+        nodeShell,
+        messages,
+        logger: {
+            info: vi.fn(),
+            warn: vi.fn(),
+            error: vi.fn(),
+        },
+    });
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+async function submit() {
+    const { requestId } = await requests.submit('client', request);
+
+    return requestId;
+}
+
+describe('NodeCommandRequests', () => {
+    it('posts the exact command for approval and waits, without contacting node-shell', async () => {
+        const state = await requests.submit('client', request);
+
+        expect(state).toMatchObject({
+            host: 'hetzner',
+            status: 'pending_approval',
+            createdAt: NOW.toISOString(),
+            expiresAt: '2026-11-28T12:10:00.000Z',
+        });
+        expect(messages.post).toHaveBeenCalledWith(expect.stringContaining('```\nhostname\n```'), state.requestId);
+        expect(nodeShell.startExecution).not.toHaveBeenCalled();
+    });
+
+    it('runs an approved command once under the request ID, and keeps its result', async () => {
+        const requestId = await submit();
+
+        expect(requests.decide(requestId, 'approve')).toBe('✅ Approved');
+        expect(requests.decide(requestId, 'approve')).toBe('This request is already running');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(nodeShell.startExecution).toHaveBeenCalledOnce();
+        expect(nodeShell.startExecution).toHaveBeenCalledWith(requestId, {
+            host: 'hetzner',
+            command: 'hostname',
+            timeoutSeconds: 30,
+        });
+        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+            status: 'completed',
+            exitCode: 0,
+            stdout: 'hetzner\n',
+            finishedAt: '2026-11-28T12:00:02.000Z',
+        });
+        expect(messages.rewrite).toHaveBeenLastCalledWith(42, expect.stringContaining('Completed, exit code 0'));
+    });
+
+    it('shows a request only to the client that submitted it', async () => {
+        const requestId = await submit();
+
+        await expect(requests.status('other-client', requestId, 0)).resolves.toBeUndefined();
+        await expect(requests.status('client', 'unknown', 0)).resolves.toBeUndefined();
+    });
+
+    it('never contacts node-shell for a rejected request', async () => {
+        const requestId = await submit();
+
+        expect(requests.decide(requestId, 'reject')).toBe('❌ Rejected');
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(nodeShell.startExecution).not.toHaveBeenCalled();
+        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({ status: 'USER_REJECTED' });
+        expect(messages.rewrite).toHaveBeenCalledWith(42, expect.stringContaining('Rejected'));
+    });
+
+    it('expires a request that is not approved in time, and refuses a late approval', async () => {
+        const { requestId } = await requests.submit('client', {
+            ...request,
+            approvalTtlSeconds: 60,
+        });
+
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({ status: 'APPROVAL_EXPIRED' });
+        expect(requests.decide(requestId, 'approve')).toBe('This request is already APPROVAL_EXPIRED');
+        expect(nodeShell.startExecution).not.toHaveBeenCalled();
+    });
+
+    it('does not send a command again when node-shell could not be reached', async () => {
+        nodeShell.startExecution.mockRejectedValue(new Error('connect ECONNREFUSED'));
+
+        const requestId = await submit();
+
+        requests.decide(requestId, 'approve');
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(nodeShell.startExecution).toHaveBeenCalledOnce();
+        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+            status: 'failed',
+            error: 'node-shell could not be reached, so the command may or may not have started: connect ECONNREFUSED',
+        });
+    });
+
+    it('fails a command that node-shell refused', async () => {
+        nodeShell.startExecution.mockResolvedValue({
+            kind: 'refused',
+            message: 'Another command is running; try again later',
+        });
+
+        const requestId = await submit();
+
+        requests.decide(requestId, 'approve');
+        await vi.advanceTimersByTimeAsync(0);
+
+        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+            status: 'failed',
+            error: 'node-shell refused the command: Another command is running; try again later',
+        });
+    });
+
+    it('waits through a moment when node-shell cannot be read, and fails when it forgot the command', async () => {
+        nodeShell.getExecution
+            .mockRejectedValueOnce(new Error('timeout'))
+            .mockResolvedValueOnce({ status: 'running' })
+            .mockResolvedValueOnce(undefined);
+
+        const requestId = await submit();
+
+        requests.decide(requestId, 'approve');
+        await vi.advanceTimersByTimeAsync(6000);
+
+        expect(nodeShell.getExecution).toHaveBeenCalledTimes(3);
+        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+            status: 'failed',
+            error: 'node-shell does not know the command any more (it restarted); it may still run on the host',
+        });
+    });
+
+    it('reports a command that node-shell saw fail, with its output', async () => {
+        nodeShell.getExecution.mockResolvedValue({
+            status: 'failed',
+            exitCode: null,
+            signal: 'SIGKILL',
+            stdout: 'partial',
+            error: 'node-shell killed the command at its deadline',
+        });
+
+        const requestId = await submit();
+
+        requests.decide(requestId, 'approve');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+            status: 'failed',
+            signal: 'SIGKILL',
+            stdout: 'partial',
+            error: 'node-shell killed the command at its deadline',
+        });
+    });
+
+    it('answers a waiting status as soon as the status changes', async () => {
+        const requestId = await submit();
+        const waiting = requests.status('client', requestId, 25);
+
+        await vi.advanceTimersByTimeAsync(1000);
+        requests.decide(requestId, 'reject');
+
+        await expect(waiting).resolves.toMatchObject({ status: 'USER_REJECTED' });
+    });
+
+    it('answers a waiting status after the wait when nothing changed', async () => {
+        const requestId = await submit();
+        const waiting = requests.status('client', requestId, 5);
+
+        await vi.advanceTimersByTimeAsync(5000);
+
+        await expect(waiting).resolves.toMatchObject({ status: 'pending_approval' });
+    });
+
+    it('forgets a final result after 1 hour', async () => {
+        const requestId = await submit();
+
+        requests.decide(requestId, 'reject');
+        await vi.advanceTimersByTimeAsync(60 * 60 * 1000 - 1);
+        await expect(requests.status('client', requestId, 0)).resolves.toBeDefined();
+        await vi.advanceTimersByTimeAsync(1);
+
+        await expect(requests.status('client', requestId, 0)).resolves.toBeUndefined();
+        expect(requests.decide(requestId, 'approve')).toBe('This request is no longer known');
+    });
+
+    it('keeps no request whose message could not be posted', async () => {
+        messages.post.mockRejectedValue(new Error('Bad Request'));
+
+        await expect(requests.submit('client', request)).rejects.toThrow('Bad Request');
+        await vi.advanceTimersByTimeAsync(600_000);
+
+        expect(messages.rewrite).not.toHaveBeenCalled();
+    });
+});

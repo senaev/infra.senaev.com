@@ -10,6 +10,7 @@ export const OBSIDIAN_MCP_PATH = '/obsidian';
 export const CODE_MCP_PATH = '/code-tools';
 export const GRAFANA_MCP_PATH = '/grafana';
 export const TELEGRAM_MCP_PATH = '/telegram';
+export const NODE_SHELL_MCP_PATH = '/node-shell';
 
 // Each endpoint is its own OAuth resource, and a token is valid only for the one it was issued
 // for. /obsidian is first: it is the default for clients that send no `resource`.
@@ -18,10 +19,14 @@ export const MCP_PATHS = [
     CODE_MCP_PATH,
     GRAFANA_MCP_PATH,
     TELEGRAM_MCP_PATH,
+    NODE_SHELL_MCP_PATH,
 ] as const;
 
+/** The OAuth client that sent an MCP message, from its access token. */
+export type McpCaller = { clientId: string };
+
 /** Answers one JSON-RPC message of an MCP server that cluster-helper serves itself. */
-export type ReplyToMcpMessage = (message: unknown, reply: FastifyReply) => Promise<unknown>;
+export type ReplyToMcpMessage = (message: unknown, reply: FastifyReply, caller: McpCaller) => Promise<unknown>;
 
 export function mcpResource(mcpDomain: string, path: string): string {
     return `https://${mcpDomain}${path}`;
@@ -53,6 +58,7 @@ export type McpEndpointsOptions = {
     replyToObsidianMessage: ReplyToMcpMessage;
     replyToCodeMessage: ReplyToMcpMessage;
     replyToTelegramMessage: ReplyToMcpMessage;
+    replyToNodeShellMessage: ReplyToMcpMessage;
     grafanaUpstreamUrl: string;
     fetch?: typeof fetch;
 };
@@ -69,6 +75,7 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
     replyToObsidianMessage,
     replyToCodeMessage,
     replyToTelegramMessage,
+    replyToNodeShellMessage,
     grafanaUpstreamUrl,
     fetch,
 }) => {
@@ -96,6 +103,10 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
             TELEGRAM_MCP_PATH,
             replyToTelegramMessage,
         ],
+        [
+            NODE_SHELL_MCP_PATH,
+            replyToNodeShellMessage,
+        ],
     ];
 
     for (const [
@@ -112,7 +123,7 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
                 });
             }
 
-            return replyToMessage(request.body, reply);
+            return replyToMessage(request.body, reply, { clientId: check.clientId });
         });
 
         // No server-initiated SSE stream: the transport spec says to answer GET with 405.

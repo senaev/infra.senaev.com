@@ -1,0 +1,52 @@
+import {
+    describe, expect, it,
+} from 'vitest';
+
+import {
+    approvalButtons, formatApprovalMessage, parseApprovalCallback,
+} from './approvalMessage';
+
+const REQUEST_ID = '6f1c2a9e-0d6b-4f4e-9d3a-1b2c3d4e5f60';
+
+describe('approval message', () => {
+    it('reads back the decision of its own buttons, within the 64 bytes of callback data', () => {
+        const [buttons] = approvalButtons(REQUEST_ID).inline_keyboard;
+        const data = (buttons ?? []).map((button) => ('callback_data' in button ? button.callback_data : ''));
+
+        expect(data.map((value) => parseApprovalCallback(value))).toEqual([
+            {
+                decision: 'approve',
+                requestId: REQUEST_ID,
+            },
+            {
+                decision: 'reject',
+                requestId: REQUEST_ID,
+            },
+        ]);
+        expect(Math.max(...data.map((value) => Buffer.byteLength(value)))).toBeLessThanOrEqual(64);
+        expect(parseApprovalCallback('torrent:page:s:1')).toBeUndefined();
+        expect(parseApprovalCallback(undefined)).toBeUndefined();
+    });
+
+    it('shows the command as a code block and escapes the explanations', () => {
+        const text = formatApprovalMessage({
+            requestId: REQUEST_ID,
+            request: {
+                host: 'senaev-madrid',
+                command: 'echo ``` && ls',
+                timeoutSeconds: 30,
+                approvalTtlSeconds: 600,
+                context: 'Fix *the* [link](x)',
+                actionDescription: 'Lists files.',
+                expectedOutcome: 'A list.',
+            },
+            expiresAt: new Date('2026-11-28T12:10:00.000Z'),
+            outcome: '✅ Approved, running…',
+        });
+
+        expect(text).toContain('````\necho ``` && ls\n````');
+        expect(text).toContain('Fix \\*the\\* \\[link\\]\\(x\\)');
+        expect(text).toContain('Approve before 12:10:00 UTC');
+        expect(text.endsWith('✅ Approved, running…')).toBe(true);
+    });
+});

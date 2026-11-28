@@ -16,6 +16,7 @@ import {
     mcpResources,
     OBSIDIAN_MCP_PATH,
     TELEGRAM_MCP_PATH,
+    NODE_SHELL_MCP_PATH,
 } from './mcpEndpoints';
 import { AuthorizationServer, createAuthorizationServer } from './oauth/authorizationServer';
 import { createGoogleLogin } from './oauth/googleLogin';
@@ -33,17 +34,19 @@ let authorizationServer: AuthorizationServer;
 let replyToObsidianMessage: Mock<McpEndpointsOptions['replyToObsidianMessage']>;
 let replyToCodeMessage: Mock<McpEndpointsOptions['replyToCodeMessage']>;
 let replyToTelegramMessage: Mock<McpEndpointsOptions['replyToTelegramMessage']>;
+let replyToNodeShellMessage: Mock<McpEndpointsOptions['replyToNodeShellMessage']>;
 let fetchGrafana: Mock<typeof fetch>;
 
 const GOOGLE_EMAIL = 'admin@gmail.com';
 
 describe('MCP resources', () => {
-    it('serves the Obsidian, the code, the Grafana and the Telegram endpoints, Obsidian first as the default resource', () => {
+    it('serves the Obsidian, the code, the Grafana, the Telegram and the node shell endpoints, Obsidian first as the default resource', () => {
         expect(MCP_PATHS).toEqual([
             OBSIDIAN_MCP_PATH,
             CODE_MCP_PATH,
             GRAFANA_MCP_PATH,
             TELEGRAM_MCP_PATH,
+            NODE_SHELL_MCP_PATH,
         ]);
     });
 });
@@ -59,6 +62,7 @@ describe('mcpEndpoints HTTP wiring', () => {
         replyToObsidianMessage = vi.fn<McpEndpointsOptions['replyToObsidianMessage']>((_message, reply) => Promise.resolve(reply.code(200).send({ from: 'obsidian' })));
         replyToCodeMessage = vi.fn<McpEndpointsOptions['replyToCodeMessage']>((_message, reply) => Promise.resolve(reply.code(200).send({ from: 'code' })));
         replyToTelegramMessage = vi.fn<McpEndpointsOptions['replyToTelegramMessage']>((_message, reply) => Promise.resolve(reply.code(200).send({ from: 'telegram' })));
+        replyToNodeShellMessage = vi.fn<McpEndpointsOptions['replyToNodeShellMessage']>((_message, reply) => Promise.resolve(reply.code(200).send({ from: 'node-shell' })));
         fetchGrafana = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{"from":"grafana"}', {
             status: 200,
             headers: { 'content-type': 'application/json' },
@@ -81,6 +85,7 @@ describe('mcpEndpoints HTTP wiring', () => {
             replyToObsidianMessage,
             replyToCodeMessage,
             replyToTelegramMessage,
+            replyToNodeShellMessage,
             grafanaUpstreamUrl: GRAFANA_UPSTREAM_URL,
             fetch: fetchGrafana,
         });
@@ -208,6 +213,22 @@ describe('mcpEndpoints HTTP wiring', () => {
             expect(fetchGrafana).not.toHaveBeenCalled();
         });
 
+        it('sends a valid /node-shell request to the node shell MCP server, with the OAuth client', async () => {
+            const response = await postMcp(NODE_SHELL_MCP_PATH, await getAccessToken(NODE_SHELL_MCP_PATH));
+
+            expect(response.json()).toEqual({ from: 'node-shell' });
+            expect(replyToNodeShellMessage).toHaveBeenCalledWith(expect.anything(), expect.anything(), { clientId: CLIENT_ID });
+            expect(replyToTelegramMessage).not.toHaveBeenCalled();
+            expect(fetchGrafana).not.toHaveBeenCalled();
+        });
+
+        it('rejects a /telegram token at /node-shell', async () => {
+            const response = await postMcp(NODE_SHELL_MCP_PATH, await getAccessToken(TELEGRAM_MCP_PATH));
+
+            expect(response.statusCode).toBe(401);
+            expect(replyToNodeShellMessage).not.toHaveBeenCalled();
+        });
+
         it('sends a valid /grafana request to mcp-grafana', async () => {
             const response = await postMcp(GRAFANA_MCP_PATH, await getAccessToken(GRAFANA_MCP_PATH));
 
@@ -228,6 +249,7 @@ describe('mcpEndpoints HTTP wiring', () => {
             OBSIDIAN_MCP_PATH,
             CODE_MCP_PATH,
             TELEGRAM_MCP_PATH,
+            NODE_SHELL_MCP_PATH,
         ])('answers GET %s with 405, as it has no SSE stream', async (path) => {
             const response = await server.inject({
                 url: path,

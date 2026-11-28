@@ -34,6 +34,7 @@ function checkAccessToken(authorizationHeader: string | undefined): Promise<Acce
         ? {
             kind: 'valid',
             subject: 'andrei',
+            clientId: 'client',
         }
         : { kind: 'invalid' });
 }

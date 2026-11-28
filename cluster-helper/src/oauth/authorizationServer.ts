@@ -102,7 +102,7 @@ export type TokenResponse = {
 };
 
 export type AccessTokenCheck =
-    | { kind: 'valid'; subject: string }
+    | { kind: 'valid'; subject: string; clientId: string }
     | { kind: 'missing' }
     | { kind: 'invalid' };
 
@@ -487,6 +487,7 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
                 : {
                     kind: 'valid',
                     subject: TOKEN_SUBJECT,
+                    clientId: verified.clientId,
                 };
         },
     };
