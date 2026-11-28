@@ -99,7 +99,7 @@ metrics (`profile_index`), the alerts and these docs use `probeIndex`:
 | `🇫🇮 2. firstvds TCP Reality → hetzner` | 1 |
 | `🇷🇺 3. hetzner TCP Reality → senaev-media` | 3 |
 | `🇫🇮 4. hetzner TCP Reality → freedom` | 4 |
-| `🌐 5. hetzner IPv6 TCP Reality → freedom` | 5 |
+| `🇫🇮 5. hetzner IPv6 TCP Reality → freedom` | 5 |
 - Browsers: HTML page with setup instructions and deep links
 
 **POST `/:secret`** — receives error reports from clients, forwards to Telegram via `cluster-helper`.

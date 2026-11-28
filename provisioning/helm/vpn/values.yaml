@@ -121,7 +121,7 @@ vpnSubscription:
     # IPv6 literal of hetzner (there are no AAAA records). It changes only if the server is
     # recreated. See projects/2026-10-04-k3s-dual-stack-ipv6/README.md
     - probeIndex: 5
-      name: "🌐 5. hetzner IPv6 TCP Reality → freedom"
+      name: "🇫🇮 5. hetzner IPv6 TCP Reality → freedom"
       link: "vless://{XRAY_USER_UUID:5}@[2a01:4f9:c013:5425::1]:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
 
 # Disable only while preparing the namespace before the cutover; see the project runbook.
