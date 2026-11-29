@@ -69,7 +69,6 @@
 
 ## Open points
 
-- ❓ Sign in to Node Shell through `/claude_mcp` and verify an approved command from a Claude Code session. [Node Shell rollout](../2026-11-15-10-44-approved-node-commands/README.md)
 - ❓ The Remote Control server may stop after about 10 minutes without a network. Test it, and check that the container restart brings the sessions back.
 - ❓ Does the running Remote Control server stop when the login expires? `start.sh` checks the login only before it starts the server, so if the server keeps running with an expired login, nothing restarts it. Test it, or make `start.sh` or a probe check the login while the server runs.
 - ❓ Does a background refresh move `loginExpiresAt`? Check `claude auth status` after a few days. If not, the login needs a renewal every month. The login of 2026-11-15 was valid until 2026-12-12, which is 27 days, not 30.

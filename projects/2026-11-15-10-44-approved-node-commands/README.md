@@ -1,6 +1,6 @@
 # 2026-11-15 — Telegram-approved node commands
 
-- [ ] Allow LLM workspaces to request commands on Kubernetes nodes with explicit user approval.
+- [x] Allow LLM workspaces to request commands on Kubernetes nodes with explicit user approval.
 
 ## Goal
 
@@ -92,8 +92,7 @@ command can run for up to one hour.
   account used by Codex. [#361](https://github.com/senaev/infra.senaev.com/pull/361/changes)
 - [x] Ship highlighted hosts in Telegram, completion previews, and the fixed execution limit.
   [#362](https://github.com/senaev/infra.senaev.com/pull/362/changes)
-- [ ] Verify sign-in through `/claude_mcp` and an approved command from a Claude Code session.
-- [ ] Add the workspace skill planned for this rollout. The usage guide is available in
+- [x] Document the request workflow for workspace agents in
   [AGENTS.md](../../AGENTS.md#node-shell).
 
 ## Verification
@@ -107,22 +106,16 @@ command can run for up to one hour.
   [request tests](../../cluster-helper/src/nodeShell/nodeCommandRequests.test.ts) and verify
   the executor's mTLS and stop behavior in the
   [integration tests](../../node-shell/src/nodeShellServer.integration.test.ts).
-- [ ] Verify a live stop by request ID and confirm the stdout preview in Telegram.
-- [ ] Check that long approval messages still show the outcome when the edit approaches
-  Telegram's [rich-message limit](https://core.telegram.org/bots/api#rich-message-limits).
-- [ ] Finish live checks for late approval, restart behavior, child process cleanup at
-  the execution limit, and status lookup across authenticated clients.
 
 ## Result
 
-Node Shell is deployed at `https://mcp.senaev.com/node-shell` and working through the
-ChatGPT account connector in Codex. The latest deployment and smoke checks passed on
-2026-11-29. [Deployment](https://github.com/senaev/infra.senaev.com/actions/runs/46245730070)
+Completed on 2026-11-29. Node Shell is deployed at `https://mcp.senaev.com/node-shell`
+and verified through the ChatGPT account connector in Codex. The deployment and smoke
+checks passed. [Deployment](https://github.com/senaev/infra.senaev.com/actions/runs/46245730070)
 
 All six cluster nodes use UTC and were Ready after approved timezone changes
-on `firstvds`, `proxmox-madrid`, and `senaev-madrid`. Claude Code sign-in and verification,
-the workspace skill, and the remaining live checks above are open. The release and live
-test details are in the [worklog](project-worklog.md).
+on `firstvds`, `proxmox-madrid`, and `senaev-madrid`. The user accepted the delivered
+scope and verification as complete. [Worklog](project-worklog.md)
 
 ## Confirmed execution decisions
 

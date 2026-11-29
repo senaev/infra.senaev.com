@@ -1,3 +1,13 @@
+## 2026-11-29 14:48 UTC — Complete the Node Shell project
+
+The user accepted the deployed tools, Telegram approval workflow, and recorded verification
+as complete. The workspace usage guidance is in [AGENTS.md](../../AGENTS.md#node-shell).
+
+The project closed with Claude Code registration deployed. Claude Code sign-in and a live
+command, a live stop, visual checks of the Telegram output preview and long message edits,
+and further live checks of expiry, restarts, timeout cleanup, and cross-client status
+lookup were dropped from the final verification scope.
+
 ## 2026-11-29 10:00 UTC — Check all six node timezones and standardize three to UTC
 
 Read-only Node Shell requests checked the host timezone on `firstvds`, `hetzner`, `proxmox`,
@@ -20,8 +30,8 @@ with no matching executor events. Approved commands that intentionally exited 7 
 and `firstvds` each ran once and returned `failed`, exit code 7, and the expected stdout and stderr.
 
 ClickHouse matched each request across cluster-helper and node-shell and recorded no Telegram
-edit errors. A visual check of the Telegram preview remains open. The successful test's logs
-show when the executor and MCP recorded completion.
+edit errors. A visual check of the Telegram preview remained open at this stage. The successful
+test's logs show when the executor and MCP recorded completion.
 
 ```text
 ["2026-11-29 09:20:31.626976301","2026-11-29 09:20:33.570010841"]
