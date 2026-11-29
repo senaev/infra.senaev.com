@@ -448,7 +448,7 @@ requires OpenCode; Claude Code and Codex require `git`. A new entry inherits not
 
 MCP servers are set per tool, not per workspace: `opencode.mcp` (OpenCode remote servers; the
 template adds `type` and the OAuth callback) and `claudeCode.mcp` (a `url` per server). In
-`senaev` both have Datadog and Grafana, and only Claude Code also has Obsidian and Telegram. OMP has no MCP servers: its `mcp.json` is written with an
+`senaev` both have Datadog and Grafana, and Claude Code also has node-shell, Obsidian and Telegram. OMP has no MCP servers: its `mcp.json` is written with an
 empty list. Code Tools is itself an MCP server and takes none.
 
 OMP runs every command without approval, so it is isolated. It reads its keys only from its
@@ -519,8 +519,8 @@ only in `senaev`.
   `claudeCode.autoCompactPercent` of the context window: `start.sh` puts it as
   `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the `env` of the settings that Remote Control passes to
   every session.
-- MCP servers: `claudeCode.mcp` of the workspace, a `url` for each server (now Datadog,
-  Grafana, Obsidian and Telegram). The template passes them as `WORKSPACE_MCP_SERVERS`, and `start.sh`
+- MCP servers: `claudeCode.mcp` of the workspace, with a `url` for each server.
+  The template passes them as `WORKSPACE_MCP_SERVERS`, and `start.sh`
   writes them as `mcpServers` in `~/.claude.json` (user scope) on each start, replacing that list:
   a server added by hand is removed. Every server uses OAuth. The CLI login
   (`claude mcp login --no-browser <name>`) redirects to `http://localhost:<port>/callback`, and
