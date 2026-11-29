@@ -16,7 +16,8 @@ export const MAX_STATUS_WAIT_SECONDS = 25;
 const APPROVAL_TTL_MS = 10 * 60 * 1000;
 const RESULT_RETENTION_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 2000;
-// node-shell ends a command at most 70 s after its timeout; more than that, it lost the command.
+// node-shell's local wait process gets 70 extra seconds for shutdown and SSH overhead.
+// Allow more time to receive the final result. A polling timeout leaves the command's outcome unknown.
 const RESULT_GRACE_MS = 2 * 60 * 1000;
 
 /** What the agent asks for; the user approves exactly this. */

@@ -132,8 +132,9 @@ The owner has ten minutes from request creation to approve the command.
 - Duplicate requests, service restarts and interrupted connections never cause automatic reexecution.
 - `submit` returns `requestId` in under a second while approval is pending; no call stays
   open longer than the `waitSeconds` limit.
-- After a 5-minute wait for approval, polling `status` returns the result. After a
-  cluster-helper restart, `status.type` is `not_found` for earlier requests.
+- After a 5-minute wait for approval, polling `status` returns the result.
+- After a cluster-helper restart, `status.type` is `not_found` for earlier requests. Pressing
+  Approve on an earlier request shows "This request is no longer known" and starts no command.
 - A second client authenticated to `/node-shell` can read the same status with the request ID.
 - After one hour a completed request returns a `status.type` of `not_found`.
 
