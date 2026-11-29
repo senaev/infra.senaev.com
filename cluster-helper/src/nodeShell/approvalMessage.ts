@@ -66,7 +66,7 @@ export function formatApprovalMessage({
     outcome: string | undefined;
 }): string {
     return [
-        `🖥️ Command for ${telegramBold(request.host)}`,
+        `🖥️ **Command for ==${escapeTelegramMarkdown(request.host)}==**`,
         '',
         `${telegramBold('Context:')} ${escapeTelegramMarkdown(request.context)}`,
         '',
@@ -76,7 +76,7 @@ export function formatApprovalMessage({
         '',
         telegramCodeBlock(request.command),
         '',
-        escapeTelegramMarkdown(`Timeout: ${request.timeoutSeconds} s. Approve before ${expiresAt.toISOString().slice(11, 19)} UTC.`),
+        escapeTelegramMarkdown(`Approve before ${expiresAt.toISOString().slice(11, 19)} UTC.`),
         ...outcome === undefined
             ? []
             : [

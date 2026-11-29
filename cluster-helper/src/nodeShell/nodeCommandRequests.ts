@@ -4,7 +4,9 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
     NodeShellApi, NodeShellExecutionResult, StartExecutionResult, StopExecutionResult,
 } from 'senaev-utils/src/nodeShell/nodeShellApi';
-import type { NodeShellCommand, NodeShellExecutionOutput } from 'senaev-utils/src/nodeShell/nodeShellContract';
+import {
+    NODE_SHELL_MAX_TIMEOUT_SECONDS, type NodeShellCommand, type NodeShellExecutionOutput,
+} from 'senaev-utils/src/nodeShell/nodeShellContract';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import type { TelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
@@ -23,7 +25,7 @@ const POLL_INTERVAL_MS = 2000;
 const RESULT_GRACE_MS = 2 * 60 * 1000;
 
 /** What the agent asks for; the user approves exactly this. */
-export type NodeCommandRequest = NodeShellCommand & {
+export type NodeCommandRequest = Pick<NodeShellCommand, 'host' | 'command'> & {
     context: string;
     actionDescription: string;
     expectedOutcome: string;
@@ -145,7 +147,6 @@ export class NodeCommandRequests {
         this.logger.info({
             requestId,
             host: request.host,
-            timeoutSeconds: request.timeoutSeconds,
         }, '🙋 Node command waits for approval');
 
         return entry.state;
@@ -225,16 +226,14 @@ export class NodeCommandRequests {
 
     private async run(entry: Entry): Promise<void> {
         const { requestId } = entry.state;
-        const {
-            host, command, timeoutSeconds,
-        } = entry.request;
+        const { host, command } = entry.request;
         let started;
 
         try {
             entry.starting = this.nodeShell.startExecution(requestId, {
                 host,
                 command,
-                timeoutSeconds,
+                timeoutSeconds: NODE_SHELL_MAX_TIMEOUT_SECONDS,
             });
             started = await entry.starting;
         } catch (error) {
@@ -255,7 +254,7 @@ export class NodeCommandRequests {
             return;
         }
 
-        const deadline = Date.now() + timeoutSeconds * 1000 + RESULT_GRACE_MS;
+        const deadline = Date.now() + NODE_SHELL_MAX_TIMEOUT_SECONDS * 1000 + RESULT_GRACE_MS;
 
         while (Date.now() < deadline) {
             await delay(POLL_INTERVAL_MS);

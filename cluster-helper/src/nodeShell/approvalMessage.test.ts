@@ -50,7 +50,6 @@ describe('approval message', () => {
             request: {
                 host: 'senaev-madrid',
                 command: 'echo ``` && ls',
-                timeoutSeconds: 30,
                 context: 'Fix *the* [link](x)',
                 actionDescription: 'Lists files.',
                 expectedOutcome: 'A list.',
@@ -60,8 +59,9 @@ describe('approval message', () => {
         });
         const endsWithOutcome = text.endsWith('✅ Approved, running…');
 
-        expect(text).toContain('🖥️ Command for **senaev\\-madrid**');
+        expect(text).toContain('🖥️ **Command for ==senaev\\-madrid==**');
         expect(text).not.toContain('Request:');
+        expect(text).not.toContain('Timeout:');
         expect(text).toContain('````\necho ``` && ls\n````');
         expect(text).toContain('Fix \\*the\\* \\[link\\]\\(x\\)');
         expect(text).toContain('Approve before 12:10:00 UTC');

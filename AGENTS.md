@@ -255,7 +255,7 @@ fall back to plain HTTP or a token.
 ## Node shell
 
 Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`
-once per request with the target node, the exact command, an execution timeout, and a brief
+once per request with the target node, the exact command, and a brief
 explanation of its purpose, action, and expected outcome. The owner has ten minutes to approve
 or reject the request in Telegram. Use the returned `requestId` with `node-shell-status` and
 check `request.status.type` until it is `completed`. Read the completion reason and any exit

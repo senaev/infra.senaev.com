@@ -1,6 +1,7 @@
 import type {
     NodeShellApi, NodeShellExecutionResult, StartExecutionResult,
 } from 'senaev-utils/src/nodeShell/nodeShellApi';
+import { NODE_SHELL_MAX_TIMEOUT_SECONDS } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import {
     afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi,
 } from 'vitest';
@@ -15,7 +16,6 @@ const NOW = new Date('2026-11-28T12:00:00.000Z');
 const request: NodeCommandRequest = {
     host: 'hetzner',
     command: 'hostname',
-    timeoutSeconds: 30,
     context: 'Check the node.',
     actionDescription: 'Prints the host name.',
     expectedOutcome: 'hetzner',
@@ -132,7 +132,7 @@ describe('NodeCommandRequests', () => {
         expect(nodeShell.startExecution).toHaveBeenCalledWith(requestId, {
             host: 'hetzner',
             command: 'hostname',
-            timeoutSeconds: 30,
+            timeoutSeconds: NODE_SHELL_MAX_TIMEOUT_SECONDS,
         });
         const state = await requests.status(requestId, 25);
 
