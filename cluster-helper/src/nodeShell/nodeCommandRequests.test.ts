@@ -69,7 +69,7 @@ describe('NodeCommandRequests', () => {
 
         expect(state).toMatchObject({
             host: 'hetzner',
-            status: 'pending_approval',
+            status: { type: 'pending_approval' },
             createdAt: NOW.toISOString(),
             expiresAt: '2026-11-28T12:10:00.000Z',
         });
@@ -90,12 +90,21 @@ describe('NodeCommandRequests', () => {
             command: 'hostname',
             timeoutSeconds: 30,
         });
-        await expect(requests.status(requestId, 25)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'succeeded',
-            exitCode: 0,
-            stdout: 'hetzner\n',
-            finishedAt: '2026-11-28T12:00:02.000Z',
+        await expect(requests.status(requestId, 25)).resolves.toEqual({
+            requestId,
+            host: 'hetzner',
+            createdAt: NOW.toISOString(),
+            expiresAt: '2026-11-28T12:10:00.000Z',
+            status: {
+                type: 'completed',
+                completionReason: 'succeeded',
+                exitCode: 0,
+                signal: null,
+                stdout: 'hetzner\n',
+                stderr: '',
+                outputTruncated: false,
+                finishedAt: '2026-11-28T12:00:02.000Z',
+            },
         });
         expect(requests.decide(requestId, 'approve')).toBe('This request has already finished (succeeded)');
         expect(messages.rewrite).toHaveBeenLastCalledWith(42, expect.stringContaining('Completed, exit code 0'));
@@ -104,7 +113,7 @@ describe('NodeCommandRequests', () => {
     it('returns not_found for an unknown request ID', async () => {
         await expect(requests.status('unknown', 0)).resolves.toEqual({
             requestId: 'unknown',
-            status: 'not_found',
+            status: { type: 'not_found' },
         });
     });
 
@@ -116,8 +125,10 @@ describe('NodeCommandRequests', () => {
 
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'user_rejected',
+            status: {
+                type: 'completed',
+                completionReason: 'user_rejected',
+            },
         });
         expect(messages.rewrite).toHaveBeenCalledWith(42, expect.stringContaining('Rejected'));
     });
@@ -127,13 +138,15 @@ describe('NodeCommandRequests', () => {
 
         await vi.advanceTimersByTimeAsync(599_999);
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'pending_approval',
+            status: { type: 'pending_approval' },
         });
         await vi.advanceTimersByTimeAsync(1);
 
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'approval_expired',
+            status: {
+                type: 'completed',
+                completionReason: 'approval_expired',
+            },
         });
         expect(requests.decide(requestId, 'approve')).toBe('This request has already finished (approval expired)');
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
@@ -149,9 +162,11 @@ describe('NodeCommandRequests', () => {
 
         expect(nodeShell.startExecution).toHaveBeenCalledOnce();
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'failed',
-            error: 'node-shell could not be reached, so the command may or may not have started: connect ECONNREFUSED',
+            status: {
+                type: 'completed',
+                completionReason: 'failed',
+                error: 'node-shell could not be reached, so the command may or may not have started: connect ECONNREFUSED',
+            },
         });
     });
 
@@ -167,9 +182,11 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(0);
 
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'failed',
-            error: 'node-shell refused the command: Another command is running; try again later',
+            status: {
+                type: 'completed',
+                completionReason: 'failed',
+                error: 'node-shell refused the command: Another command is running; try again later',
+            },
         });
     });
 
@@ -186,9 +203,11 @@ describe('NodeCommandRequests', () => {
 
         expect(nodeShell.getExecution).toHaveBeenCalledTimes(3);
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'failed',
-            error: 'node-shell does not know the command any more (it restarted); it may still run on the host',
+            status: {
+                type: 'completed',
+                completionReason: 'failed',
+                error: 'node-shell does not know the command any more (it restarted); it may still run on the host',
+            },
         });
     });
 
@@ -207,11 +226,13 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(2000);
 
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'failed',
-            signal: 'SIGKILL',
-            stdout: 'partial',
-            error: 'node-shell killed the command at its deadline',
+            status: {
+                type: 'completed',
+                completionReason: 'failed',
+                signal: 'SIGKILL',
+                stdout: 'partial',
+                error: 'node-shell killed the command at its deadline',
+            },
         });
     });
 
@@ -229,11 +250,13 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(2000);
 
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'failed',
-            exitCode: 7,
-            stdout: 'partial',
-            stderr: 'command failed',
+            status: {
+                type: 'completed',
+                completionReason: 'failed',
+                exitCode: 7,
+                stdout: 'partial',
+                stderr: 'command failed',
+            },
         });
     });
 
@@ -244,15 +267,17 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(1000);
         requests.decide(requestId, 'approve');
 
-        await expect(waitingForApproval).resolves.toMatchObject({ status: 'execution' });
+        await expect(waitingForApproval).resolves.toMatchObject({ status: { type: 'execution' } });
 
         const waitingForCompletion = requests.status(requestId, 25);
 
         await vi.advanceTimersByTimeAsync(2000);
 
         await expect(waitingForCompletion).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'succeeded',
+            status: {
+                type: 'completed',
+                completionReason: 'succeeded',
+            },
         });
     });
 
@@ -262,7 +287,7 @@ describe('NodeCommandRequests', () => {
 
         await vi.advanceTimersByTimeAsync(5000);
 
-        await expect(waiting).resolves.toMatchObject({ status: 'pending_approval' });
+        await expect(waiting).resolves.toMatchObject({ status: { type: 'pending_approval' } });
     });
 
     it('forgets a final result after 1 hour', async () => {
@@ -271,14 +296,16 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'reject');
         await vi.advanceTimersByTimeAsync(60 * 60 * 1000 - 1);
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
-            status: 'completed',
-            completionReason: 'user_rejected',
+            status: {
+                type: 'completed',
+                completionReason: 'user_rejected',
+            },
         });
         await vi.advanceTimersByTimeAsync(1);
 
         await expect(requests.status(requestId, 0)).resolves.toEqual({
             requestId,
-            status: 'not_found',
+            status: { type: 'not_found' },
         });
         expect(requests.decide(requestId, 'approve')).toBe('This request is no longer known');
     });

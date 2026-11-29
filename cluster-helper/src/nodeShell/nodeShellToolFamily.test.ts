@@ -8,7 +8,7 @@ import { createNodeShellToolFamily } from './nodeShellToolFamily';
 const state: NodeCommandState = {
     requestId: 'r1',
     host: 'hetzner',
-    status: 'pending_approval',
+    status: { type: 'pending_approval' },
     createdAt: '2026-11-28T12:00:00.000Z',
     expiresAt: '2026-11-28T12:10:00.000Z',
 };
@@ -114,7 +114,7 @@ describe('node-shell tools', () => {
 
         requests.status.mockResolvedValueOnce({
             requestId: 'r1',
-            status: 'not_found',
+            status: { type: 'not_found' },
         });
 
         await expect(family.call('status', {
@@ -126,7 +126,7 @@ describe('node-shell tools', () => {
                 status: 'ok',
                 request: {
                     requestId: 'r1',
-                    status: 'not_found',
+                    status: { type: 'not_found' },
                 },
             },
         });

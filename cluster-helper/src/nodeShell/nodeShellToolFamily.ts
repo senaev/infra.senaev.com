@@ -34,7 +34,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
         title: 'Ask to run a command on a cluster node',
         description: [
             'Asks the owner in Telegram to approve one shell command on the specified cluster node. The request expires after ten minutes if it is still awaiting approval.',
-            'Returns a requestId. Call status with the requestId and waitSeconds until it returns completed.',
+            'Returns a requestId. Call status with the requestId and waitSeconds until request.status.type is completed.',
             'Submit each command only once, even if the request is rejected or expires.',
         ].join(' '),
         inputSchema: {
@@ -87,9 +87,10 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
     status: {
         title: 'Read the status of a node command request',
         description: [
-            'Returns not_found, pending_approval, execution, or completed for a request from submit.',
-            'A completed request has a completionReason of succeeded, failed, user_rejected, or approval_expired.',
-            'An exit code of 0 means the command succeeded. A nonzero exit code or an execution error means it failed. Results include exitCode, stdout, stderr, and error when available.',
+            'The returned request.status.type is not_found, pending_approval, execution, or completed.',
+            'When the type is completed, request.status includes finishedAt and a completionReason of succeeded, failed, user_rejected, or approval_expired.',
+            'An exit code of 0 means the command succeeded. A nonzero exit code or an execution error means it failed.',
+            'Completed status also includes exitCode, signal, stdout, stderr, outputTruncated, and error when available.',
             `Set waitSeconds to wait up to ${MAX_STATUS_WAIT_SECONDS} seconds for a status change.`,
             'Completed results are available for up to one hour.',
         ].join(' '),

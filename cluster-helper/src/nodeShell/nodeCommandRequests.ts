@@ -29,19 +29,22 @@ type CommandCompletion = CommandOutput & {
     error?: string;
 };
 
+type NodeCommandStatus =
+    | { type: 'pending_approval' }
+    | { type: 'execution' }
+    | (CommandCompletion & { type: 'completed'; finishedAt: string });
+
 export type NodeCommandState = {
     requestId: string;
     host: string;
     createdAt: string;
     expiresAt: string;
-} & (
-    | { status: 'pending_approval' | 'execution' }
-    | (CommandCompletion & { status: 'completed'; finishedAt: string })
-);
+    status: NodeCommandStatus;
+};
 
 type NodeCommandStatusResult = NodeCommandState | {
     requestId: string;
-    status: 'not_found';
+    status: { type: 'not_found' };
 };
 
 /** The Telegram message of a request, in the private chat with the owner. */
@@ -124,7 +127,7 @@ export class NodeCommandRequests {
             state: {
                 requestId,
                 host: request.host,
-                status: 'pending_approval',
+                status: { type: 'pending_approval' },
                 createdAt: createdAt.toISOString(),
                 expiresAt: expiresAt.toISOString(),
             },
@@ -165,14 +168,14 @@ export class NodeCommandRequests {
         const entry = this.entries.get(requestId);
         const notFound = {
             requestId,
-            status: 'not_found',
+            status: { type: 'not_found' },
         } as const;
 
         if (entry === undefined) {
             return notFound;
         }
 
-        if (waitSeconds > 0 && entry.state.status !== 'completed') {
+        if (waitSeconds > 0 && entry.state.status.type !== 'completed') {
             await Promise.race([
                 entry.changed,
                 delay(waitSeconds * 1000),
@@ -190,15 +193,17 @@ export class NodeCommandRequests {
             return 'This request is no longer known';
         }
 
-        if (entry.state.status === 'completed') {
-            return `This request has already finished (${entry.state.completionReason.replaceAll('_', ' ')})`;
+        const { status, expiresAt } = entry.state;
+
+        if (status.type === 'completed') {
+            return `This request has already finished (${status.completionReason.replaceAll('_', ' ')})`;
         }
 
-        if (entry.state.status === 'execution') {
+        if (status.type === 'execution') {
             return 'This request is already running';
         }
 
-        if (Date.now() >= Date.parse(entry.state.expiresAt)) {
+        if (Date.now() >= Date.parse(expiresAt)) {
             this.expire(requestId);
 
             return 'The approval has expired';
@@ -217,10 +222,7 @@ export class NodeCommandRequests {
             return '❌ Rejected';
         }
 
-        this.update(entry, {
-            ...entry.state,
-            status: 'execution',
-        }, '✅ Approved, running…');
+        this.update(entry, { type: 'execution' }, '✅ Approved, running…');
         void this.run(entry);
 
         return '✅ Approved';
@@ -318,7 +320,7 @@ export class NodeCommandRequests {
     private expire(requestId: string): void {
         const entry = this.entries.get(requestId);
 
-        if (entry?.state.status !== 'pending_approval') {
+        if (entry?.state.status.type !== 'pending_approval') {
             return;
         }
 
@@ -327,28 +329,31 @@ export class NodeCommandRequests {
     }
 
     private finish(entry: Entry, completion: CommandCompletion, outcome: string): void {
-        const state: NodeCommandState = {
-            ...entry.state,
+        const { requestId } = entry.state;
+        const status: NodeCommandStatus = {
+            type: 'completed',
             ...completion,
-            status: 'completed',
             finishedAt: new Date().toISOString(),
         };
 
-        this.update(entry, state, outcome);
+        this.update(entry, status, outcome);
         this.logger.info({
-            requestId: state.requestId,
+            requestId,
             host: entry.request.host,
-            status: state.status,
-            completionReason: state.completionReason,
-            exitCode: state.exitCode,
+            status: status.type,
+            completionReason: status.completionReason,
+            exitCode: status.exitCode,
         }, '🏁 Node command request finished');
 
         // Kept for an hour so that the agent can read the result, then forgotten.
-        setTimeout(() => this.entries.delete(state.requestId), RESULT_RETENTION_MS).unref();
+        setTimeout(() => this.entries.delete(requestId), RESULT_RETENTION_MS).unref();
     }
 
-    private update(entry: Entry, state: NodeCommandState, outcome: string): void {
-        entry.state = state;
+    private update(entry: Entry, status: NodeCommandStatus, outcome: string): void {
+        entry.state = {
+            ...entry.state,
+            status,
+        };
 
         const { notifyChange } = entry;
 

@@ -74,14 +74,15 @@ Bind the approval to an immutable request, including its node and explanatory fi
 The owner has ten minutes from request creation to approve the command.
 
 - `submit` asks the owner for approval in Telegram and returns a `requestId`.
-- `status(requestId, waitSeconds?)` returns `not_found`, `pending_approval`, `execution`,
-  or `completed`. Approval moves the request to `execution`. With `waitSeconds` (at most
-  25 seconds), the call waits for a status change or the time limit.
-- A `completed` request includes `completionReason`. Exit code zero gives `succeeded`.
-  A nonzero exit code or an executor failure gives `failed`. Rejection and expiration give
-  `user_rejected` and `approval_expired`, respectively. The result includes `exitCode`,
-  `stdout`, and `stderr` when available. Executor failures include a diagnostic `error`.
-- Submit once, then poll `status` with `waitSeconds` until `completed`. Any client
+- `status(requestId, waitSeconds?)` returns a request whose `status.type` is `not_found`,
+  `pending_approval`, `execution`, or `completed`. Approval moves the request to `execution`.
+  With `waitSeconds` (at most 25 seconds), the call waits for a status change or the time limit.
+- A `completed` status includes `completionReason` and `finishedAt`. Exit code zero gives
+  `succeeded`. A nonzero exit code or an executor failure gives `failed`. Rejection and
+  expiration give `user_rejected` and `approval_expired`, respectively. Read `status.exitCode`,
+  `status.stdout`, `status.stderr`, `status.signal`, and `status.outputTruncated` when present.
+  Executor failures include a diagnostic `status.error`.
+- Submit once, then poll `status` with `waitSeconds` until `status.type` is `completed`. Any client
   authenticated to `/node-shell` can check the status with the request ID. Completed results
   are available for up to one hour.
 
@@ -132,9 +133,9 @@ The owner has ten minutes from request creation to approve the command.
 - `submit` returns `requestId` in under a second while approval is pending; no call stays
   open longer than the `waitSeconds` limit.
 - After a 5-minute wait for approval, polling `status` returns the result. After a
-  cluster-helper restart, `status` returns `not_found` for earlier requests.
+  cluster-helper restart, `status.type` is `not_found` for earlier requests.
 - A second client authenticated to `/node-shell` can read the same status with the request ID.
-- After one hour a completed request returns `not_found`.
+- After one hour a completed request returns a `status.type` of `not_found`.
 
 ## Result
 

@@ -1,3 +1,9 @@
+## 2026-11-29 06:58 UTC — Group node command status and completion details
+
+The user chose a `request.status` object. Clients read its `type` for every state, including
+`not_found`. The same object holds the completion reason, finish time, and available result
+fields when the request completes.
+
 ## 2026-11-29 06:52 UTC — Share request IDs across authenticated clients
 
 The user decided that any client authenticated to `/node-shell` can check a request by ID.

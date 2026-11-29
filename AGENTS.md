@@ -257,9 +257,10 @@ fall back to plain HTTP or a token.
 Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`
 once per request with the target node, the exact command, an execution timeout, and a brief
 explanation of its purpose, action, and expected outcome. The owner has ten minutes to approve
-or reject the request in Telegram. Use the returned `requestId` with `node-shell-status` to
-follow the request and read the exit code and output. Any client signed in to `/node-shell`
-can check the request with that ID.
+or reject the request in Telegram. Use the returned `requestId` with `node-shell-status` and
+check `request.status.type` until it is `completed`. Read the completion reason and any exit
+code or output under `request.status`. Any client signed in to `/node-shell` can check the
+request with that ID.
 
 ## Shared Toolchain
 
