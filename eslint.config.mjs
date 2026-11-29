@@ -186,10 +186,17 @@ export default [
                                         return;
                                     }
 
-                                    const opening = sourceCode.getTokenBefore(node.body);
+                                    let opening = sourceCode.getTokenBefore(node.body);
 
                                     if (opening?.value !== '(') {
                                         return;
+                                    }
+
+                                    let previous = sourceCode.getTokenBefore(opening);
+
+                                    while (previous?.value === '(') {
+                                        opening = previous;
+                                        previous = sourceCode.getTokenBefore(opening);
                                     }
 
                                     const range = [
