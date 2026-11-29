@@ -13,7 +13,6 @@ const request: NodeCommandRequest = {
     host: 'hetzner',
     command: 'hostname',
     timeoutSeconds: 30,
-    approvalTtlSeconds: 600,
     context: 'Check the node.',
     actionDescription: 'Prints the host name.',
     expectedOutcome: 'hetzner',
@@ -129,13 +128,14 @@ describe('NodeCommandRequests', () => {
         expect(messages.rewrite).toHaveBeenCalledWith(42, expect.stringContaining('Rejected'));
     });
 
-    it('expires a request that is not approved in time, and refuses a late approval', async () => {
-        const { requestId } = await requests.submit('client', {
-            ...request,
-            approvalTtlSeconds: 60,
-        });
+    it('expires an unapproved request after ten minutes and refuses a late approval', async () => {
+        const requestId = await submit();
 
-        await vi.advanceTimersByTimeAsync(60_000);
+        await vi.advanceTimersByTimeAsync(599_999);
+        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+            status: 'pending_approval',
+        });
+        await vi.advanceTimersByTimeAsync(1);
 
         await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
             status: 'completed',

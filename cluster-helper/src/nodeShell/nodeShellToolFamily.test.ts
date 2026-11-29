@@ -38,7 +38,7 @@ function createFamily() {
 }
 
 describe('node-shell tools', () => {
-    it('submits for the calling client, with the longest approval time by default', async () => {
+    it('submits the request for the calling client', async () => {
         const { requests, family } = createFamily();
 
         await expect(family.call('submit', args)).resolves.toEqual({
@@ -48,10 +48,8 @@ describe('node-shell tools', () => {
                 request: state,
             },
         });
-        expect(requests.submit).toHaveBeenCalledWith('client', {
-            ...args,
-            approvalTtlSeconds: 600,
-        });
+        expect(requests.submit).toHaveBeenCalledWith('client', args);
+        expect(family.definitions.submit?.inputSchema.properties).not.toHaveProperty('approvalTtlSeconds');
     });
 
     it.each([
@@ -79,9 +77,9 @@ describe('node-shell tools', () => {
         [
             {
                 ...args,
-                approvalTtlSeconds: 601,
+                approvalTtlSeconds: 60,
             },
-            '"approvalTtlSeconds" must be an integer from 1 to 600',
+            'Unknown argument "approvalTtlSeconds"',
         ],
         [
             {

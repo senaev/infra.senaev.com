@@ -8,8 +8,8 @@ import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import { type ApprovalDecision, formatApprovalMessage } from './approvalMessage';
 import type { NodeShellApi, NodeShellExecutionResult } from './nodeShellApi';
 
-export const MAX_APPROVAL_TTL_SECONDS = 10 * 60;
 export const MAX_STATUS_WAIT_SECONDS = 25;
+const APPROVAL_TTL_MS = 10 * 60 * 1000;
 const RESULT_RETENTION_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 2000;
 // node-shell ends a command at most 70 s after its timeout; more than that, it lost the command.
@@ -17,7 +17,6 @@ const RESULT_GRACE_MS = 2 * 60 * 1000;
 
 /** What the agent asks for; the user approves exactly this. */
 export type NodeCommandRequest = NodeShellCommand & {
-    approvalTtlSeconds: number;
     context: string;
     actionDescription: string;
     expectedOutcome: string;
@@ -121,7 +120,7 @@ export class NodeCommandRequests {
     public async submit(clientId: string, request: NodeCommandRequest): Promise<NodeCommandState> {
         const requestId = randomUUID();
         const createdAt = new Date();
-        const expiresAt = new Date(createdAt.getTime() + request.approvalTtlSeconds * 1000);
+        const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
         const entry: Entry = {
             clientId,
             request,
@@ -132,7 +131,7 @@ export class NodeCommandRequests {
                 createdAt: createdAt.toISOString(),
                 expiresAt: expiresAt.toISOString(),
             },
-            expiryTimer: setTimeout(() => this.expire(requestId), request.approvalTtlSeconds * 1000).unref(),
+            expiryTimer: setTimeout(() => this.expire(requestId), APPROVAL_TTL_MS).unref(),
             ...createChange(),
         };
 

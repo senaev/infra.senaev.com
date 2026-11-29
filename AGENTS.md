@@ -254,15 +254,11 @@ fall back to plain HTTP or a token.
 
 ## Node shell
 
-`node-shell` runs Telegram-approved commands as root on the cluster nodes. It is the most privileged
-workload of the cluster. Only cluster-helper may call it, and only after the user's approval. Never log
-a command or its output.
-
 Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`
 once per request with the target node, the exact command, an execution timeout, and a brief
-explanation of its purpose, action, and expected outcome. The owner approves or rejects the
-request in Telegram. Use the returned `requestId` with `node-shell-status` from the same OAuth
-client to follow the request and read the exit code and output.
+explanation of its purpose, action, and expected outcome. The owner has ten minutes to approve
+or reject the request in Telegram. Use the returned `requestId` with `node-shell-status`
+from the same OAuth client to follow the request and read the exit code and output.
 
 ## Shared Toolchain
 

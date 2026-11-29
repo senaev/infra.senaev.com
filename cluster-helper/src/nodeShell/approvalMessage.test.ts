@@ -47,7 +47,6 @@ describe('approval message', () => {
                 host: 'senaev-madrid',
                 command: 'echo ``` && ls',
                 timeoutSeconds: 30,
-                approvalTtlSeconds: 600,
                 context: 'Fix *the* [link](x)',
                 actionDescription: 'Lists files.',
                 expectedOutcome: 'A list.',

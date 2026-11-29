@@ -9,7 +9,6 @@ import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/N
 import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 
 import {
-    MAX_APPROVAL_TTL_SECONDS,
     MAX_STATUS_WAIT_SECONDS,
     type NodeCommandRequest,
     type NodeCommandRequests,
@@ -21,7 +20,6 @@ const SUBMIT_KEYS = new Set([
     'host',
     'command',
     'timeoutSeconds',
-    'approvalTtlSeconds',
     'context',
     'actionDescription',
     'expectedOutcome',
@@ -35,17 +33,16 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
     submit: {
         title: 'Ask to run a command on a cluster node',
         description: [
-            'Asks the owner in Telegram to approve one shell command, run as root on one node of the cluster.',
-            'Returns a requestId once the Telegram message is posted. Call status with the requestId and waitSeconds until it returns completed.',
-            'The owner approves this exact command on this exact host, once: a call that succeeded must not be repeated, and a rejected or expired request is not retried.',
-            'The command runs with /bin/sh -c in a systemd unit, which is stopped at timeoutSeconds. There is no terminal and no input.',
+            'Asks the owner in Telegram to approve one shell command on the specified cluster node. The request expires after ten minutes if it is still awaiting approval.',
+            'Returns a requestId. Call status with the requestId and waitSeconds until it returns completed.',
+            'Submit each command only once, even if the request is rejected or expires.',
         ].join(' '),
         inputSchema: {
             type: 'object',
             properties: {
                 host: {
                     type: 'string',
-                    description: 'The node: its `vps` label, which is also its Tailscale hostname, e.g. hetzner.',
+                    description: 'The cluster node hostname, such as hetzner.',
                 },
                 command: {
                     type: 'string',
@@ -56,12 +53,6 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
                     minimum: 1,
                     maximum: NODE_SHELL_MAX_TIMEOUT_SECONDS,
                     description: 'How long the command may run after the approval.',
-                },
-                approvalTtlSeconds: {
-                    type: 'integer',
-                    minimum: 1,
-                    maximum: MAX_APPROVAL_TTL_SECONDS,
-                    description: `How long the owner may take to approve; ${MAX_APPROVAL_TTL_SECONDS} when not given.`,
                 },
                 context: {
                     type: 'string',
@@ -98,9 +89,9 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
         description: [
             'Returns not_found, pending_approval, execution, or completed for a request from submit.',
             'A completed request has a completionReason of succeeded, failed, user_rejected, or approval_expired.',
-            'An exit code of 0 succeeds. A nonzero exit code or executor error fails. Results include exitCode, stdout, stderr, and error when available.',
-            `With waitSeconds (at most ${MAX_STATUS_WAIT_SECONDS}), waits that long for a change. It only reads: calling it again is always safe.`,
-            'A final result is kept for 1 hour, and every request is lost when cluster-helper restarts.',
+            'An exit code of 0 means the command succeeded. A nonzero exit code or an execution error means it failed. Results include exitCode, stdout, stderr, and error when available.',
+            `Set waitSeconds to wait up to ${MAX_STATUS_WAIT_SECONDS} seconds for a status change.`,
+            'Completed results are available for up to one hour.',
         ].join(' '),
         inputSchema: {
             type: 'object',
@@ -158,7 +149,7 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
     }
 
     const {
-        host, command, timeoutSeconds, approvalTtlSeconds = MAX_APPROVAL_TTL_SECONDS, context, actionDescription, expectedOutcome,
+        host, command, timeoutSeconds, context, actionDescription, expectedOutcome,
     } = args;
 
     if (!isNonEmptyString(host)) {
@@ -173,10 +164,6 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
         return `"timeoutSeconds" must be an integer from 1 to ${NODE_SHELL_MAX_TIMEOUT_SECONDS}`;
     }
 
-    if (!isIntegerInRange(approvalTtlSeconds, 1, MAX_APPROVAL_TTL_SECONDS)) {
-        return `"approvalTtlSeconds" must be an integer from 1 to ${MAX_APPROVAL_TTL_SECONDS}`;
-    }
-
     if (!isNonEmptyString(context) || !isNonEmptyString(actionDescription) || !isNonEmptyString(expectedOutcome)) {
         return '"context", "actionDescription" and "expectedOutcome" must be non-empty strings';
     }
@@ -185,7 +172,6 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
         host,
         command,
         timeoutSeconds,
-        approvalTtlSeconds,
         context,
         actionDescription,
         expectedOutcome,

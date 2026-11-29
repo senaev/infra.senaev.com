@@ -1,3 +1,8 @@
+## 2026-11-29 06:45 UTC — Fix the approval window at ten minutes
+
+The user set the approval deadline to ten minutes after request creation for every
+submission. The submit tool takes an execution timeout. The server sets the approval deadline.
+
 ## 2026-11-29 06:28 UTC — Report the completion reason separately
 
 The MCP status tool reports `not_found`, `pending_approval`, `execution`, or `completed`.

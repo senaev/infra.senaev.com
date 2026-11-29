@@ -52,8 +52,8 @@ Approve / Reject buttons before running a command on the chosen node.
 
 ## Request fields
 
-In addition to the node, command, request ID, expiry and execution timeout, every
-command request includes these three explanatory fields, all shown in Telegram:
+In addition to the node, command, and execution timeout, every submission includes these
+three explanatory fields, all shown in Telegram:
 
 | Field | Description for the calling agent | Example |
 |---|---|---|
@@ -71,12 +71,9 @@ Bind the approval to an immutable request, including its node and explanatory fi
 
 ## Asynchronous API
 
-Approval can take up to 10 minutes plus the command runtime, longer than the timeouts of
-MCP clients (ChatGPT connectors), proxies and some harnesses. So no call waits for the
-approval or the command:
+The owner has ten minutes from request creation to approve the command.
 
-- `submit` stores the request as `pending_approval` and returns its `requestId` once it posts
-  the Telegram message.
+- `submit` asks the owner for approval in Telegram and returns a `requestId`.
 - `status(requestId, waitSeconds?)` returns `not_found`, `pending_approval`, `execution`,
   or `completed`. Approval moves the request to `execution`. With `waitSeconds` (at most
   25 seconds), the call waits for a status change or the time limit.
@@ -84,17 +81,8 @@ approval or the command:
   A nonzero exit code or an executor failure gives `failed`. Rejection and expiration give
   `user_rejected` and `approval_expired`, respectively. The result includes `exitCode`,
   `stdout`, and `stderr` when available. Executor failures include a diagnostic `error`.
-- `status` only reads; it never starts, retries or approves anything. Calling it any
-  number of times, from any reconnect, is safe.
-- Only the cluster-helper client that submitted a request can read its status.
-- Keep a final result for 1 hour after it is reached, then delete it; `status` then
-  returns `not_found`. This is result delivery state, not history.
-- The skill tells agents to submit once, then poll `status` with `waitSeconds` until `completed`
-  or `not_found`. Same pattern as the code tools operations
-  ([`OperationManager.ts`](../../senaev-utils/src/operations/OperationManager.ts),
-  [async code operations](../2026-10-11-09-13-async-code-operations/README.md)), but
-  the state is in memory (2026-11-28): a restart of cluster-helper forgets every request, and
-  `status` then returns `not_found`.
+- Submit once, then poll `status` with `waitSeconds` from the same OAuth client until
+  `completed`. Completed results are available for up to one hour.
 
 ## Plan
 
@@ -124,7 +112,7 @@ approval or the command:
 
 - No command starts before approval. Rejection and expiry complete the request with the
   corresponding reason. Only the owner can approve or reject a pending request.
-- Approval validity never exceeds 10 minutes; shorter TTLs are honored and late approvals fail.
+- Requests awaiting approval expire ten minutes after creation. Late approvals fail.
 - An unreachable node fails without queuing: when the TCP connection gives up (about 2 minutes), or at the command's deadline if that is sooner.
 - Commands execute as root on every cluster node, including hetzner itself.
 - Existing cluster logs expose execution events; no separate history store is introduced.
@@ -163,9 +151,8 @@ server entries of the workspaces (step 7).
   fine that the ID exists before the approval (2026-11-28).
 - One privileged executor on hetzner (`hostPID: true`, `nsenter` into the host) reaches the
   other nodes over SSH with the existing key of hetzner's root; no DaemonSet (2026-11-20).
-- Reuse the request expiry/TTL field; cap approval validity at 10 minutes from request
-  creation, honoring shorter requested TTLs. Check expiry again before execution;
-  approval must not extend validity. Execution timeout remains a separate field.
+- Set the approval deadline to ten minutes after request creation. Check it before
+  execution. The execution timeout remains a separate field.
 - Fail immediately when the selected node is unreachable; no offline queue
   or automatic execution when the node returns. Connection failure detection is bounded by the TCP connect timeout and the command's deadline.
 - Use existing cluster logging and its retention for operational/audit history.
