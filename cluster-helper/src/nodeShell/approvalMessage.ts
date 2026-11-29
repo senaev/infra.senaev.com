@@ -1,6 +1,6 @@
 import { isNodeShellExecutionId } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import {
-    escapeTelegramMarkdown, telegramBold, telegramCode, telegramCodeBlock,
+    escapeTelegramMarkdown, telegramBold, telegramCodeBlock,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
@@ -58,16 +58,15 @@ export function parseApprovalCallback(data: string | undefined): { decision: App
  * explanations come from the agent and are shown as plain text; the command is a code block.
  */
 export function formatApprovalMessage({
-    requestId, request, expiresAt, outcome,
+    request, expiresAt, outcome,
 }: {
-    requestId: string;
     request: NodeCommandRequest;
     expiresAt: Date;
     /** The outcome line, or `undefined` for the initial approval message. */
     outcome: string | undefined;
 }): string {
     return [
-        `🖥️ ${telegramBold(`Command for ${request.host}`)}`,
+        `🖥️ Command for ${telegramBold(request.host)}`,
         '',
         `${telegramBold('Context:')} ${escapeTelegramMarkdown(request.context)}`,
         '',
@@ -78,7 +77,6 @@ export function formatApprovalMessage({
         telegramCodeBlock(request.command),
         '',
         escapeTelegramMarkdown(`Timeout: ${request.timeoutSeconds} s. Approve before ${expiresAt.toISOString().slice(11, 19)} UTC.`),
-        `Request: ${telegramCode(requestId)}`,
         ...outcome === undefined
             ? []
             : [

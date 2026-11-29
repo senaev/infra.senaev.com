@@ -115,7 +115,6 @@ export class NodeCommandRequests {
         const createdAt = new Date();
         const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
         const text = formatApprovalMessage({
-            requestId,
             request,
             expiresAt,
             outcome: undefined,
@@ -387,7 +386,6 @@ export class NodeCommandRequests {
 
         message.edit({
             text: formatApprovalMessage({
-                requestId,
                 request,
                 expiresAt: new Date(expiresAt),
                 outcome,
