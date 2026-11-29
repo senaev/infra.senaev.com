@@ -4,7 +4,7 @@ import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registe
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import { ALLOWED_CALLERS, METRICS_ALLOWED_CALLERS } from './callers';
+import { ALLOWED_CALLERS } from './callers';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
 import { registerPublicStaticRoutes } from './registerPublicStaticRoutes';
@@ -23,16 +23,11 @@ export function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addH
     registerMtlsCallerAllowlist(server, ALLOWED_CALLERS);
     const toolsConfig = createVaultToolsConfig(OBSIDIAN_VAULT_PATH);
 
+    registerVaultMetricsRoutes(server, OBSIDIAN_VAULT_PATH);
     registerVaultToolRoutes(server, toolsConfig);
     registerReminderRoutes(server);
     registerJobSearchRoutes(server);
     registerShortLinkRoutes(server);
     registerMilestoneRoutes(server);
     registerPublicStaticRoutes(server);
-}
-
-/** The mTLS metrics listener serves only the vault inventory to vmagent. */
-export function registerMetricsVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 'get'>): void {
-    registerMtlsCallerAllowlist(server, METRICS_ALLOWED_CALLERS);
-    registerVaultMetricsRoutes(server, OBSIDIAN_VAULT_PATH);
 }
