@@ -6,7 +6,6 @@ import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/ty
 import type { NodeCommandRequest } from './nodeCommandRequests';
 
 export const APPROVAL_CALLBACK_PREFIX = 'node-shell:';
-const REQUEST_ID_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-';
 
 export type ApprovalDecision = 'approve' | 'reject';
 
@@ -43,7 +42,7 @@ export function parseApprovalCallback(data: string | undefined): { decision: App
         return undefined;
     }
 
-    if (!requestId || [...requestId].some((character) => !REQUEST_ID_CHARACTERS.includes(character))) {
+    if (requestId === undefined || !/^[A-Za-z0-9-]+$/u.test(requestId)) {
         return undefined;
     }
 
