@@ -38,12 +38,16 @@ describe('combineSignalsIntoNewOne', () => {
             equalityChecker
         );
 
-        expect(signal.getValue()).toEqual(6);
+        const value = signal.getValue();
+
+        expect(value).toEqual(6);
         expect(calls.length).toEqual(0);
 
         thirdSignal.dispatch(66);
 
-        expect(signal.getValue()).toEqual(69);
+        const value2 = signal.getValue();
+
+        expect(value2).toEqual(69);
         expect(calls).toEqual([
             [
                 6,
@@ -55,7 +59,9 @@ describe('combineSignalsIntoNewOne', () => {
 
         firstSignal.dispatch(11);
 
-        expect(signal.getValue()).toStrictEqual(69);
+        const value3 = signal.getValue();
+
+        expect(value3).toStrictEqual(69);
         expect(calls).toEqual([
             [
                 6,
@@ -71,7 +77,9 @@ describe('combineSignalsIntoNewOne', () => {
 
         firstSignal.dispatch(12);
 
-        expect(signal.getValue()).toStrictEqual(80);
+        const value4 = signal.getValue();
+
+        expect(value4).toStrictEqual(80);
         expect(calls).toEqual([
             [
                 6,
@@ -92,7 +100,9 @@ describe('combineSignalsIntoNewOne', () => {
         firstSignal.dispatch(666);
         firstSignal.dispatch(666);
 
-        expect(signal.getValue()).toStrictEqual(80);
+        const value5 = signal.getValue();
+
+        expect(value5).toStrictEqual(80);
         expect(calls).toEqual([
             [
                 6,
@@ -127,7 +137,9 @@ describe('combineSignalsIntoNewOne', () => {
 
         signal.subscribe(spy);
 
-        expect(signal.getValue()).toEqual(false);
+        const value3 = signal.getValue();
+
+        expect(value3).toEqual(false);
         expect(spy.mock.calls.length).toEqual(0);
 
         originalSignal.dispatch([
@@ -138,12 +150,16 @@ describe('combineSignalsIntoNewOne', () => {
             5,
         ]);
 
-        expect(signal.getValue()).toEqual(false);
+        const value4 = signal.getValue();
+
+        expect(value4).toEqual(false);
         expect(spy.mock.calls.length).toEqual(0);
 
         originalSignal.dispatch([1]);
 
-        expect(signal.getValue()).toEqual(false);
+        const value5 = signal.getValue();
+
+        expect(value5).toEqual(false);
         expect(spy.mock.calls.length).toEqual(0);
 
         originalSignal.dispatch([
@@ -153,14 +169,18 @@ describe('combineSignalsIntoNewOne', () => {
             4,
         ]);
 
-        expect(signal.getValue()).toEqual(true);
+        const value = signal.getValue();
+
+        expect(value).toEqual(true);
         expect(spy.mock.calls.length).toEqual(1);
 
         teardown();
 
         originalSignal.dispatch([1]);
 
-        expect(signal.getValue()).toEqual(true);
+        const value2 = signal.getValue();
+
+        expect(value2).toEqual(true);
         expect(spy.mock.calls.length).toEqual(1);
     });
 
@@ -184,28 +204,38 @@ describe('combineSignalsIntoNewOne', () => {
 
         signal.subscribe(spy);
 
-        expect(signal.getValue()).toEqual('1-pending');
+        const value4 = signal.getValue();
+
+        expect(value4).toEqual('1-pending');
 
         numberSignal.dispatch(2);
 
-        expect(signal.getValue()).toEqual('2-pending');
+        const value5 = signal.getValue();
+
+        expect(value5).toEqual('2-pending');
 
         stringLatch.dispatch('ready');
 
-        expect(signal.getValue()).toEqual('2-ready');
+        const value = signal.getValue();
+
+        expect(value).toEqual('2-ready');
         expect(spy.mock.calls.length).toEqual(2);
 
         // A Latch fires only once, further dispatch calls are ignored
         stringLatch.dispatch('again');
 
-        expect(signal.getValue()).toEqual('2-ready');
+        const value2 = signal.getValue();
+
+        expect(value2).toEqual('2-ready');
         expect(spy.mock.calls.length).toEqual(2);
 
         teardown();
 
         numberSignal.dispatch(3);
 
-        expect(signal.getValue()).toEqual('2-ready');
+        const value3 = signal.getValue();
+
+        expect(value3).toEqual('2-ready');
         expect(spy.mock.calls.length).toEqual(2);
     });
 
@@ -219,7 +249,9 @@ describe('combineSignalsIntoNewOne', () => {
 
         signal.subscribe(spy);
 
-        expect(signal.getValue()).toEqual(42);
+        const value = signal.getValue();
+
+        expect(value).toEqual(42);
         expect(spy.mock.calls.length).toEqual(0);
     });
 
@@ -235,14 +267,20 @@ describe('combineSignalsIntoNewOne', () => {
             (a, b) => (a === undefined || b === undefined ? undefined : a + b)
         );
 
-        expect(signal.getValue()).toEqual(undefined);
+        const value2 = signal.getValue();
+
+        expect(value2).toEqual(undefined);
 
         firstLatch.dispatch(1);
 
-        expect(signal.getValue()).toEqual(undefined);
+        const value3 = signal.getValue();
+
+        expect(value3).toEqual(undefined);
 
         secondLatch.dispatch(2);
 
-        expect(signal.getValue()).toEqual(3);
+        const value = signal.getValue();
+
+        expect(value).toEqual(3);
     });
 });

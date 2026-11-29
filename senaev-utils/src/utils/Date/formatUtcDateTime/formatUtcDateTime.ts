@@ -13,15 +13,22 @@ export type FormatUtcDateTimeOptions = {
  * timezone of the container that happens to render it.
  */
 export function formatUtcDateTime(date: Date, { withSeconds = false }: FormatUtcDateTimeOptions = {}): string {
-    const day = String(date.getUTCDate()).padStart(2, '0');
+    const dayOfMonth = date.getUTCDate();
+    const day = String(dayOfMonth).padStart(2, '0');
     const month = String(date.getUTCMonth() + 1).padStart(2, '0');
     const year = date.getUTCFullYear();
-    const hours = String(date.getUTCHours()).padStart(2, '0');
-    const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+    const hour = date.getUTCHours();
+    const hours = String(hour).padStart(2, '0');
+    const minute = date.getUTCMinutes();
+    const minutes = String(minute).padStart(2, '0');
 
-    const time = withSeconds
-        ? `${hours}:${minutes}:${String(date.getUTCSeconds()).padStart(2, '0')}`
-        : `${hours}:${minutes}`;
+    let time = `${hours}:${minutes}`;
+
+    if (withSeconds) {
+        const seconds = date.getUTCSeconds();
+
+        time += `:${String(seconds).padStart(2, '0')}`;
+    }
 
     return `${day}-${month}-${year} ${time}`;
 }

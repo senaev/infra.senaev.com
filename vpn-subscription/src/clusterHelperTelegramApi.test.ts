@@ -10,10 +10,12 @@ describe('createClusterHelperTelegramApi', () => {
         const fetch = vi.fn().mockResolvedValue(response);
         const telegramApi = createClusterHelperTelegramApi({ fetch });
 
-        expect(await telegramApi.sendMessage({
+        const sendMessageResult = await telegramApi.sendMessage({
             chatId: '42',
             text: 'hello',
-        })).toBe(response);
+        });
+
+        expect(sendMessageResult).toBe(response);
         expect(fetch).toHaveBeenCalledExactlyOnceWith('/telegram/send-message', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

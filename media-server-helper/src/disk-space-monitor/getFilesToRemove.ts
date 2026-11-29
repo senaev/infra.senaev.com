@@ -32,7 +32,7 @@ export async function getFilesToRemove({
         recursive: true,
         withFileTypes: true,
     });
-    const files = await Promise.all(dirEntries
+    const mappedItems = dirEntries
         .filter((entry) => entry.isFile())
         .map(async (entry): Promise<FileToRemove> => {
             const path = join(entry.parentPath, entry.name);
@@ -45,7 +45,8 @@ export async function getFilesToRemove({
                 createdAtMs: fileStats.birthtimeMs,
                 modifiedAtMs: fileStats.mtimeMs,
             };
-        }));
+        });
+    const files = await Promise.all(mappedItems);
     const sortedFiles = files.sort((a, b) => a.modifiedAtMs - b.modifiedAtMs);
 
     const filesToRemove: FileToRemove[] = [];

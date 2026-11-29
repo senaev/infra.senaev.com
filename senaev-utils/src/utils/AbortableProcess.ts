@@ -140,13 +140,14 @@ export class AbortableProcess {
     }
 
     public toJSON(): VisualizedProcessesTree {
+        const values2 = this.children.values();
         const result: VisualizedProcessesTree = {
             name: this.name,
             id: this.id,
             status: this._status.getValue(),
             startTimestamp: this.startTimestamp,
             children: Array.from(
-                this.children.values(),
+                values2,
                 (process) => process.toJSON()
             ),
         };

@@ -46,7 +46,9 @@ describe('isObjectOrArray', () => {
 
     testCases.forEach(({ input, output }) => {
         it(`isObjectOrArray(${JSON.stringify(input)}) -> ${String(output)}`, () => {
-            expect(isObjectOrArray(input)).toEqual(output);
+            const isObjectOrArrayResult = isObjectOrArray(input);
+
+            expect(isObjectOrArrayResult).toEqual(output);
         });
     });
 });

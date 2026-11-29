@@ -8,7 +8,10 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 /** One optional sorting policy for CSV files directly inside the same folder. */
 export async function readCsvParams(config: VaultToolsConfig, csvPath: string, execution: CommandExecution) {
-    const source = await readDownloadFile(config, join(dirname(csvPath), 'csv.params.json'), execution, {
+    const csvFolder = dirname(csvPath);
+    const paramsPath = join(csvFolder, 'csv.params.json');
+
+    const source = await readDownloadFile(config, paramsPath, execution, {
         offset: 0,
         length: 16384,
         maxBytes: 16384,

@@ -63,7 +63,9 @@ describe('createAlertingHeartbeatMonitor', () => {
 
         await advance(1);
         expect(notify).toHaveBeenCalledTimes(1);
-        expect(getMessage(0)).toContain('no heartbeat since cluster\\-helper started at 18\\-11\\-2026 18:00 UTC');
+        const message = getMessage(0);
+
+        expect(message).toContain('no heartbeat since cluster\\-helper started at 18\\-11\\-2026 18:00 UTC');
     });
 
     it('reports a lost heartbeat once, then the recovery once', async () => {
@@ -72,14 +74,22 @@ describe('createAlertingHeartbeatMonitor', () => {
 
         await advance(ALERTING_HEARTBEAT_TIMEOUT_MS + MINUTE);
         expect(notify).toHaveBeenCalledTimes(1);
-        expect(getMessage(0)).toContain('**Alerting is down**');
-        expect(getMessage(0)).toContain('the last heartbeat was at 18\\-11\\-2026 18:01 UTC');
+        const message = getMessage(0);
+
+        expect(message).toContain('**Alerting is down**');
+        const message4 = getMessage(0);
+
+        expect(message4).toContain('the last heartbeat was at 18\\-11\\-2026 18:01 UTC');
 
         await monitor.recordHeartbeat();
         await monitor.recordHeartbeat();
         expect(notify).toHaveBeenCalledTimes(2);
-        expect(getMessage(1)).toContain('**Alerting recovered**');
-        expect(getMessage(1)).toContain('after 6 min without them');
+        const message2 = getMessage(1);
+
+        expect(message2).toContain('**Alerting recovered**');
+        const message3 = getMessage(1);
+
+        expect(message3).toContain('after 6 min without them');
     });
 
     it('retries the report on the next check when Telegram fails', async () => {
@@ -122,7 +132,9 @@ describe('createAlertingHeartbeatMonitor', () => {
         await advance(0);
 
         expect(notify).toHaveBeenCalledTimes(2);
-        expect(getMessage(1)).toContain('**Alerting recovered**');
+        const message = getMessage(1);
+
+        expect(message).toContain('**Alerting recovered**');
     });
 
     it('retries a failed recovery report until it is sent, then only once', async () => {
@@ -135,15 +147,21 @@ describe('createAlertingHeartbeatMonitor', () => {
         await monitor.recordHeartbeat();
 
         expect(notify).toHaveBeenCalledTimes(3);
-        expect(getMessage(2)).toContain('**Alerting recovered**');
+        const message = getMessage(2);
+
+        expect(message).toContain('**Alerting recovered**');
     });
 
     it('starts one interval and stops it', async () => {
         monitor.start();
-        expect(vi.getTimerCount()).toBe(1);
+        const timerCount = vi.getTimerCount();
+
+        expect(timerCount).toBe(1);
 
         monitor.stop();
-        expect(vi.getTimerCount()).toBe(0);
+        const timerCount2 = vi.getTimerCount();
+
+        expect(timerCount2).toBe(0);
 
         await advance(2 * ALERTING_HEARTBEAT_TIMEOUT_MS);
         expect(notify).not.toHaveBeenCalled();
@@ -152,9 +170,17 @@ describe('createAlertingHeartbeatMonitor', () => {
 
 describe('formatDurationMinutes', () => {
     it('formats minutes and hours', () => {
-        expect(formatDurationMinutes(10_000)).toBe('1 min');
-        expect(formatDurationMinutes(5 * MINUTE)).toBe('5 min');
-        expect(formatDurationMinutes(60 * MINUTE)).toBe('1 h');
-        expect(formatDurationMinutes(83 * MINUTE)).toBe('1 h 23 min');
+        const formattedDurationMinutes = formatDurationMinutes(10_000);
+
+        expect(formattedDurationMinutes).toBe('1 min');
+        const formattedDurationMinutes3 = formatDurationMinutes(5 * MINUTE);
+
+        expect(formattedDurationMinutes3).toBe('5 min');
+        const formattedDurationMinutes2 = formatDurationMinutes(60 * MINUTE);
+
+        expect(formattedDurationMinutes2).toBe('1 h');
+        const formattedDurationMinutes4 = formatDurationMinutes(83 * MINUTE);
+
+        expect(formattedDurationMinutes4).toBe('1 h 23 min');
     });
 });

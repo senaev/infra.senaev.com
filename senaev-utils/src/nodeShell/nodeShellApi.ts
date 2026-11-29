@@ -60,7 +60,8 @@ export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShell
 
     return {
         async startExecution(executionId, command) {
-            const response = await client.fetch(executionPath(executionId), {
+            const path = executionPath(executionId);
+            const response = await client.fetch(path, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(command),
@@ -81,7 +82,8 @@ export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShell
             };
         },
         async getExecution(executionId) {
-            const response = await client.fetch(executionPath(executionId), { signal: AbortSignal.timeout(TRANSPORT_TIMEOUT_MS) });
+            const path = executionPath(executionId);
+            const response = await client.fetch(path, { signal: AbortSignal.timeout(TRANSPORT_TIMEOUT_MS) });
 
             if (response.status === 404) {
                 return undefined;
@@ -96,7 +98,8 @@ export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShell
             return readExecution(body);
         },
         async stopExecution(executionId) {
-            const response = await client.fetch(executionPath(executionId), {
+            const path = executionPath(executionId);
+            const response = await client.fetch(path, {
                 method: 'DELETE',
                 signal: AbortSignal.timeout(STOP_TRANSPORT_TIMEOUT_MS),
             });

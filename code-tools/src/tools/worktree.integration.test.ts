@@ -36,21 +36,29 @@ describe('code tools in a git worktree', () => {
             'feature',
             worktree,
         ]);
-        expect((await stat(repos.path('demo-feature', '.git'))).isFile()).toBe(true);
+        const pathResult = repos.path('demo-feature', '.git');
+        const isFileResult = (await stat(pathResult)).isFile();
+
+        expect(isFileResult).toBe(true);
 
         const listed = await listTool(repos.config, {
             folder: worktree,
             recursive: true,
         });
 
-        expect(listed.entries.map((entry) => entry.path)).toEqual([
+        const mappedItems = listed.entries.map((entry) => entry.path);
+
+        expect(mappedItems).toEqual([
             repos.path('demo-feature', 'AGENTS.md'),
             repos.path('demo-feature', 'src/index.ts'),
         ]);
 
         const read = await readTool(repos.config, { paths: [repos.path('demo-feature', 'src/index.ts')] });
 
-        expect(read.files[0]?.content).toBe(await readFile(repos.path('demo', 'src/index.ts'), 'utf8'));
+        const pathResult2 = repos.path('demo', 'src/index.ts');
+        const contents = await readFile(pathResult2, 'utf8');
+
+        expect(read.files[0]?.content).toBe(contents);
 
         const run = await runTool(repos.config, {
             cwd: worktree,

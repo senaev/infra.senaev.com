@@ -20,6 +20,8 @@ describe('describeTelegramUpdate', () => {
             updateId: 42,
             types: ['message'],
         });
-        expect(JSON.stringify(description)).not.toContain('private text');
+        const serialized = JSON.stringify(description);
+
+        expect(serialized).not.toContain('private text');
     });
 });

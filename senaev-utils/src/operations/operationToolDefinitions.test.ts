@@ -14,12 +14,18 @@ import {
 
 describe('operation tool contracts', () => {
     it('keeps transport schemas compatible with independent execution contracts', () => {
-        expect(Object.keys(MANAGED_TOOL_PROPERTIES).sort()).toEqual([...MANAGED_ARGUMENT_KEYS].sort());
+        const managedToolProperties = Object.keys(MANAGED_TOOL_PROPERTIES).sort();
+        const managedArgumentKeys = [...MANAGED_ARGUMENT_KEYS].sort();
+
+        expect(managedToolProperties).toEqual(managedArgumentKeys);
         for (const [
             name,
             keys,
         ] of Object.entries(OPERATION_COMMAND_ARGUMENTS)) {
-            expect(Object.keys(OPERATION_TOOL_DEFINITIONS[name as keyof typeof OPERATION_TOOL_DEFINITIONS].inputSchema.properties).sort()).toEqual([...keys].sort());
+            const operationProperties = Object.keys(OPERATION_TOOL_DEFINITIONS[name as keyof typeof OPERATION_TOOL_DEFINITIONS].inputSchema.properties).sort();
+            const operationArgumentKeys = [...keys].sort();
+
+            expect(operationProperties).toEqual(operationArgumentKeys);
         }
     });
 
@@ -72,12 +78,16 @@ describe('operation tool contracts', () => {
     });
 
     it('rejects malformed controls before execution and accepts valid replay offsets', () => {
-        expect(readOperationArguments('operations', {})).toEqual({});
-        expect(readOperationArguments('operation_result', {
+        const operationArguments = readOperationArguments('operations', {});
+
+        expect(operationArguments).toEqual({});
+        const operationArguments2 = readOperationArguments('operation_result', {
             id: 'code-id',
             cursor: 0,
             offset: 30000,
-        }))
+        });
+
+        expect(operationArguments2)
             .toEqual({
                 id: 'code-id',
                 cursor: 0,

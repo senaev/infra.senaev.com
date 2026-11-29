@@ -35,7 +35,10 @@ describe('retryFunctionWrapper', () => {
             delay: 10,
         });
 
-        await expect(completeRetry(wrapped())).resolves.toBe('success');
+        const wrappedResult = wrapped();
+        const completeRetryResult = completeRetry(wrappedResult);
+
+        await expect(completeRetryResult).resolves.toBe('success');
         expect(fn).toHaveBeenCalledTimes(1);
     });
 
@@ -56,7 +59,10 @@ describe('retryFunctionWrapper', () => {
             delay: 10,
         });
 
-        await expect(completeRetry(wrapped())).resolves.toBe('eventual success');
+        const wrappedResult = wrapped();
+        const completeRetryResult = completeRetry(wrappedResult);
+
+        await expect(completeRetryResult).resolves.toBe('eventual success');
         expect(fn).toHaveBeenCalledTimes(3);
     });
 
@@ -68,7 +74,10 @@ describe('retryFunctionWrapper', () => {
             delay: 10,
         });
 
-        await expect(completeRetry(wrapped())).rejects.toThrow('fail always');
+        const wrappedResult = wrapped();
+        const completeRetryResult = completeRetry(wrappedResult);
+
+        await expect(completeRetryResult).rejects.toThrow('fail always');
         expect(fn).toHaveBeenCalledTimes(3); // initial + 2 retries
     });
 
@@ -82,9 +91,14 @@ describe('retryFunctionWrapper', () => {
             onFailAttempt,
         });
 
-        await expect(completeRetry(wrapped())).rejects.toThrow('fail always');
+        const wrappedResult = wrapped();
+        const completeRetryResult = completeRetry(wrappedResult);
+
+        await expect(completeRetryResult).rejects.toThrow('fail always');
         expect(onFailAttempt).toHaveBeenCalledTimes(2);
-        expect(onFailAttempt).toHaveBeenCalledWith(expect.any(Error), 0);
+        const expectedType = expect.any(Error);
+
+        expect(onFailAttempt).toHaveBeenCalledWith(expectedType, 0);
     });
 
     it('waits for the specified delay between retries', async () => {
@@ -139,7 +153,10 @@ describe('retryFunctionWrapper', () => {
             delay: 10,
         });
 
-        await expect(completeRetry(wrapped())).resolves.toBe('success');
+        const wrappedResult = wrapped();
+        const completeRetryResult = completeRetry(wrappedResult);
+
+        await expect(completeRetryResult).resolves.toBe('success');
         expect(fn).toHaveBeenCalledTimes(3);
     });
 
@@ -162,7 +179,10 @@ describe('retryFunctionWrapper', () => {
             onFailAttempt,
         });
 
-        await expect(completeRetry(wrapped())).rejects.toBe(error3);
+        const wrappedResult = wrapped();
+        const completeRetryResult = completeRetry(wrappedResult);
+
+        await expect(completeRetryResult).rejects.toBe(error3);
         expect(onFailAttempt).toHaveBeenCalledTimes(3);
         expect(onFailAttempt).toHaveBeenNthCalledWith(1, error1, 0);
         expect(onFailAttempt).toHaveBeenNthCalledWith(2, error2, 1);

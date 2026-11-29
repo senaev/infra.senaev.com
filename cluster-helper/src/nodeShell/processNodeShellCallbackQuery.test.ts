@@ -35,10 +35,12 @@ describe('processNodeShellCallbackQuery', () => {
             token: 'token',
             callbackQueryId: 'q1',
         });
-        await expect(Promise.race([
+        const beforeAcknowledgment = await Promise.race([
             result,
             Promise.resolve('waiting'),
-        ])).resolves.toBe('waiting');
+        ]);
+
+        expect(beforeAcknowledgment).toBe('waiting');
 
         acknowledgment.resolve();
         await expect(result).resolves.toEqual({
@@ -50,21 +52,24 @@ describe('processNodeShellCallbackQuery', () => {
     it('returns the decision if Telegram fails to acknowledge the button press', async () => {
         answer.mockRejectedValueOnce(new Error('Telegram unavailable'));
 
-        await expect(processNodeShellCallbackQuery({
+        const decision = await processNodeShellCallbackQuery({
             id: 'q1',
             data: 'node-shell:reject:r1',
-        })).resolves.toEqual({
+        });
+
+        expect(decision).toEqual({
             requestId: 'r1',
             decision: 'reject',
         });
     });
 
     it('shows a notice and returns no decision for another button', async () => {
-        await expect(processNodeShellCallbackQuery({
+        const decision = await processNodeShellCallbackQuery({
             id: 'q1',
             data: 'node-shell:delete:r1',
-        })).resolves.toBeUndefined();
+        });
 
+        expect(decision).toBeUndefined();
         expect(answer).toHaveBeenCalledWith({
             token: 'token',
             callbackQueryId: 'q1',

@@ -101,15 +101,19 @@ function onHost(target: HostTarget, argv: string[]): string[] {
 }
 
 export function buildNodeCommand(target: HostTarget, nodeCommand: NodeCommand): string[] {
-    return onHost(target, buildSystemdRun(nodeCommand));
+    const systemdRun = buildSystemdRun(nodeCommand);
+
+    return onHost(target, systemdRun);
 }
 
 // The marker first: either the unit exists and systemctl stops it (waiting for SIGTERM, then
 // SIGKILL after `TimeoutStopSec`), or the unit starts later and its guard exits.
 export function buildStopCommand(target: HostTarget, executionId: string): string[] {
+    const stopMarkerPathResult = stopMarkerPath(executionId);
+
     return onHost(target, [
         '/bin/sh',
         '-c',
-        `touch ${shellQuote(stopMarkerPath(executionId))} && systemctl stop ${systemdUnitName(executionId)}`,
+        `touch ${shellQuote(stopMarkerPathResult)} && systemctl stop ${systemdUnitName(executionId)}`,
     ]);
 }

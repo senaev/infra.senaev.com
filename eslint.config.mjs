@@ -12,12 +12,23 @@ import tseslint from 'typescript-eslint';
 
 const INDENT = 4;
 
+const gitIgnorePath = join(import.meta.dirname, '.gitignore');
 const reactRecommended = pluginReact.configs.flat.recommended;
 const reactHooksRecommended = pluginReactHooks.configs.flat.recommended;
+const callArgumentWrappers = `:matches(${[
+    'AwaitExpression',
+    'ChainExpression',
+    'SpreadElement',
+    'TSAsExpression',
+    'TSInstantiationExpression',
+    'TSNonNullExpression',
+    'TSSatisfiesExpression',
+    'TSTypeAssertion',
+].join(', ')})`;
 
 /** @type {import('eslint').Linter.Config[]} */
 export default [
-    includeIgnoreFile(join(import.meta.dirname, '.gitignore')),
+    includeIgnoreFile(gitIgnorePath),
     {
         ignores: [
             '**/dist/**',
@@ -584,6 +595,14 @@ export default [
                     selector: 'CallExpression[callee.name=onBeforeMount]',
                     message:
             'Affecting template in onBeforeMount can lead to rehydration mismatches',
+                },
+                {
+                    selector: [
+                        'CallExpression > CallExpression.arguments',
+                        // Inside the argument, every ancestor of the call must be a wrapper.
+                        `CallExpression > ${callArgumentWrappers}.arguments:has(CallExpression:not(:not(${callArgumentWrappers}) CallExpression))`,
+                    ].join(', '),
+                    message: 'Assign the result of this call to a variable and pass the variable as the argument.',
                 },
             ],
             'no-extra-semi': 'error',

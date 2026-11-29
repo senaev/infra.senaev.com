@@ -10,10 +10,16 @@ import { IGNORED_DIRECTORIES } from './ignoredPaths';
 
 /** Every markdown file in the vault, as paths relative to the vault root. */
 export async function collectVaultMarkdownFiles(): Promise<string[]> {
+    const execution = createCommandExecution();
+
     const { files, errors } = await walkDirectory(OBSIDIAN_VAULT_PATH, '', {
-        includeFolder: (path) => !IGNORED_DIRECTORIES.has(posix.basename(path)),
+        includeFolder: (path) => {
+            const folderName = posix.basename(path);
+
+            return !IGNORED_DIRECTORIES.has(folderName);
+        },
         includeFile: (path) => path.endsWith('.md'),
-    }, createCommandExecution());
+    }, execution);
 
     // A directory that vanished mid-walk is normal while sync is running, and one we cannot
     // read is not worth failing the whole pass over.

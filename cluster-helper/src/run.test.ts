@@ -77,7 +77,9 @@ vi.mock('./createPublicServer', () => {
         createPublicServer: ({ webhookSecretToken }: { webhookSecretToken: string }) => {
             mocks.publicServerWebhookSecretToken = webhookSecretToken;
 
-            return Promise.resolve(mocks.createServer('public'));
+            const server = mocks.createServer('public');
+
+            return Promise.resolve(server);
         },
     };
 });
@@ -190,9 +192,12 @@ describe('run', () => {
             'obsidian-sync client',
             'certificate watcher',
         ]);
+        const expectedObject = expect.objectContaining({ errors: [expect.objectContaining({ message: 'internal server failed to close' })] });
+        const expectedType = expect.any(String);
+
         expect(mocks.loggerError).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({ errors: [expect.objectContaining({ message: 'internal server failed to close' })] }),
-            expect.any(String)
+            expectedObject,
+            expectedType
         );
     });
 
@@ -200,16 +205,20 @@ describe('run', () => {
         await run();
 
         expect(mocks.publicServerWebhookSecretToken).toMatch(/^[0-9a-f]{64}$/u);
-        expect(mocks.callTelegramApi).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        const expectedObject = expect.objectContaining({
             method: 'setWebhook',
             body: expect.objectContaining({ secret_token: mocks.publicServerWebhookSecretToken }),
-        }));
+        });
+
+        expect(mocks.callTelegramApi).toHaveBeenCalledExactlyOnceWith(expectedObject);
     });
 
     it('throws when the start fails, and leaves the exit to the caller', async () => {
         mocks.getCurrentTelegramBotInfo.mockRejectedValue(new Error('Telegram is down'));
 
-        await expect(run()).rejects.toThrow('Telegram is down');
+        const result = run();
+
+        await expect(result).rejects.toThrow('Telegram is down');
 
         expect(process.exit).not.toHaveBeenCalled();
         expect(mocks.closed).toEqual([]);

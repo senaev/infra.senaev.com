@@ -37,11 +37,13 @@ function expandLabel(secret, label, length) {
     let output = Buffer.alloc(0);
 
     for (let i = 1; output.length < length; i++) {
-        block = hmac(secret, Buffer.concat([
+        const combinedBuffer = Buffer.concat([
             block,
             info,
             Buffer.from([i]),
-        ]));
+        ]);
+
+        block = hmac(secret, combinedBuffer);
         output = Buffer.concat([
             output,
             block,
@@ -150,49 +152,56 @@ function clientHello(sourceConnectionId) {
         transportParameter(0x08, 16),
         transportParameter(0x09, 16),
     ]);
+    const combinedBuffer = Buffer.concat([
+        u16(sniBytes.length + 3),
+        Buffer.from([0]),
+        u16(sniBytes.length),
+        sniBytes,
+    ]);
+    const sourceBuffer = Buffer.from([
+        0,
+        2,
+        0,
+        0x1d,
+    ]);
+    const sourceBuffer2 = Buffer.from([
+        0,
+        6,
+        4,
+        3,
+        8,
+        4,
+        4,
+        1,
+    ]);
+    const combinedBuffer2 = Buffer.concat([
+        u16(alpnBytes.length + 1),
+        Buffer.from([alpnBytes.length]),
+        alpnBytes,
+    ]);
+    const sourceBuffer3 = Buffer.from([
+        2,
+        3,
+        4,
+    ]);
+    const sourceBuffer4 = Buffer.from([
+        1,
+        1,
+    ]);
+    const combinedBuffer3 = Buffer.concat([
+        u16(36),
+        u16(0x1d),
+        u16(32),
+        keyShare,
+    ]);
     const extensions = Buffer.concat([
-        extension(0, Buffer.concat([
-            u16(sniBytes.length + 3),
-            Buffer.from([0]),
-            u16(sniBytes.length),
-            sniBytes,
-        ])),
-        extension(10, Buffer.from([
-            0,
-            2,
-            0,
-            0x1d,
-        ])),
-        extension(13, Buffer.from([
-            0,
-            6,
-            4,
-            3,
-            8,
-            4,
-            4,
-            1,
-        ])),
-        extension(16, Buffer.concat([
-            u16(alpnBytes.length + 1),
-            Buffer.from([alpnBytes.length]),
-            alpnBytes,
-        ])),
-        extension(43, Buffer.from([
-            2,
-            3,
-            4,
-        ])),
-        extension(45, Buffer.from([
-            1,
-            1,
-        ])),
-        extension(51, Buffer.concat([
-            u16(36),
-            u16(0x1d),
-            u16(32),
-            keyShare,
-        ])),
+        extension(0, combinedBuffer),
+        extension(10, sourceBuffer),
+        extension(13, sourceBuffer2),
+        extension(16, combinedBuffer2),
+        extension(43, sourceBuffer3),
+        extension(45, sourceBuffer4),
+        extension(51, combinedBuffer3),
         extension(0x39, transportParameters),
     ]);
     const body = Buffer.concat([
@@ -267,7 +276,8 @@ function initialPacket(clientKeys, destinationConnectionId, sourceConnectionId) 
             ]),
         Buffer.alloc(PN_LENGTH),
     ]);
-    const cipher = crypto.createCipheriv('aes-128-gcm', clientKeys.key, nonce(clientKeys.iv, 0));
+    const nonceResult = nonce(clientKeys.iv, 0);
+    const cipher = crypto.createCipheriv('aes-128-gcm', clientKeys.key, nonceResult);
 
     cipher.setAAD(header);
     const packet = Buffer.concat([
@@ -277,7 +287,8 @@ function initialPacket(clientKeys, destinationConnectionId, sourceConnectionId) 
         cipher.getAuthTag(),
     ]);
     const pnOffset = header.length - PN_LENGTH;
-    const mask = headerMask(clientKeys.hp, packet.subarray(pnOffset + 4, pnOffset + 20));
+    const subarrayResult = packet.subarray(pnOffset + 4, pnOffset + 20);
+    const mask = headerMask(clientKeys.hp, subarrayResult);
 
     packet[0] ^= mask[0] & 0x0f;
     for (let i = 0; i < PN_LENGTH; i++) {
@@ -416,9 +427,11 @@ function describeFrames(payload) {
 function decryptInitial(serverKeys, datagram, {
     start, pnOffset, end,
 }) {
-    const packet = Buffer.from(datagram.subarray(start, end));
+    const subarrayResult = datagram.subarray(start, end);
+    const packet = Buffer.from(subarrayResult);
     const offset = pnOffset - start;
-    const mask = headerMask(serverKeys.hp, packet.subarray(offset + 4, offset + 20));
+    const subarrayResult2 = packet.subarray(offset + 4, offset + 20);
+    const mask = headerMask(serverKeys.hp, subarrayResult2);
 
     packet[0] ^= mask[0] & 0x0f;
     const pnLength = (packet[0] & 3) + 1;
@@ -429,12 +442,18 @@ function decryptInitial(serverKeys, datagram, {
         packetNumber = packetNumber * 256 + packet[offset + i];
     }
 
-    const decipher = crypto.createDecipheriv('aes-128-gcm', serverKeys.key, nonce(serverKeys.iv, packetNumber));
+    const nonceResult = nonce(serverKeys.iv, packetNumber);
+    const decipher = crypto.createDecipheriv('aes-128-gcm', serverKeys.key, nonceResult);
 
-    decipher.setAAD(packet.subarray(0, offset + pnLength));
-    decipher.setAuthTag(packet.subarray(packet.length - 16));
+    const subarrayResult3 = packet.subarray(0, offset + pnLength);
+
+    decipher.setAAD(subarrayResult3);
+    const subarrayResult4 = packet.subarray(packet.length - 16);
+
+    decipher.setAuthTag(subarrayResult4);
+    const subarrayResult5 = packet.subarray(offset + pnLength, packet.length - 16);
     const payload = Buffer.concat([
-        decipher.update(packet.subarray(offset + pnLength, packet.length - 16)),
+        decipher.update(subarrayResult5),
         decipher.final(),
     ]);
 
@@ -489,11 +508,13 @@ function describeDatagram(serverKeys, datagram) {
 
         if (type === 'Initial') {
             try {
-                lines.push(decryptInitial(serverKeys, datagram, {
+                const decryptInitialResult = decryptInitial(serverKeys, datagram, {
                     start,
                     pnOffset,
                     end,
-                }));
+                });
+
+                lines.push(decryptInitialResult);
             } catch (error) {
                 lines.push(`Initial ${end - start} B: decryption failed (${error.message})`);
             }
@@ -528,7 +549,9 @@ socket.on('message', (message, remote) => {
         process.exit(0);
     }
 });
-socket.send(packet, Number(port), host, (error) => {
+const numberValue = Number(port);
+
+socket.send(packet, numberValue, host, (error) => {
     if (error) {
         throw error;
     }

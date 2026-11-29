@@ -6,23 +6,27 @@ import { checkRangesAdjacent } from './checkRangesAdjacent';
 
 describe('checkRangesAdjacent', () => {
     it('should return true for adjacent ranges', () => {
-        expect(checkRangesAdjacent([
+        const checkRangesAdjacentResult = checkRangesAdjacent([
             1,
             5,
         ], [
             5,
             10,
-        ])).toBe(true);
+        ]);
 
-        expect(checkRangesAdjacent([
+        expect(checkRangesAdjacentResult).toBe(true);
+
+        const checkRangesAdjacentResult2 = checkRangesAdjacent([
             5,
             10,
         ], [
             1,
             5,
-        ])).toBe(true);
+        ]);
 
-        expect(checkRangesAdjacent(
+        expect(checkRangesAdjacentResult2).toBe(true);
+
+        const checkRangesAdjacentResult3 = checkRangesAdjacent(
             [
                 -5,
                 0,
@@ -31,9 +35,11 @@ describe('checkRangesAdjacent', () => {
                 0,
                 5,
             ]
-        )).toBe(true);
+        );
 
-        expect(checkRangesAdjacent(
+        expect(checkRangesAdjacentResult3).toBe(true);
+
+        const checkRangesAdjacentResult4 = checkRangesAdjacent(
             [
                 0,
                 5,
@@ -42,84 +48,104 @@ describe('checkRangesAdjacent', () => {
                 -5,
                 0,
             ]
-        )).toBe(true);
+        );
+
+        expect(checkRangesAdjacentResult4).toBe(true);
     });
 
     it('should return false for non-adjacent ranges', () => {
-        expect(checkRangesAdjacent([
+        const checkRangesAdjacentResult = checkRangesAdjacent([
             1,
             5,
         ], [
             6,
             10,
-        ])).toBe(false);
+        ]);
 
-        expect(checkRangesAdjacent([
+        expect(checkRangesAdjacentResult).toBe(false);
+
+        const checkRangesAdjacentResult3 = checkRangesAdjacent([
             1,
             5,
         ], [
             4,
             10,
-        ])).toBe(false);
+        ]);
 
-        expect(checkRangesAdjacent([
+        expect(checkRangesAdjacentResult3).toBe(false);
+
+        const checkRangesAdjacentResult2 = checkRangesAdjacent([
             1,
             5,
         ], [
             0,
             3,
-        ])).toBe(false);
+        ]);
+
+        expect(checkRangesAdjacentResult2).toBe(false);
     });
 
     it('should handle ranges with reversed order', () => {
-        expect(checkRangesAdjacent([
+        const checkRangesAdjacentResult = checkRangesAdjacent([
             5,
             1,
         ], [
             5,
             10,
-        ])).toBe(true);
+        ]);
 
-        expect(checkRangesAdjacent([
+        expect(checkRangesAdjacentResult).toBe(true);
+
+        const checkRangesAdjacentResult2 = checkRangesAdjacent([
             10,
             5,
         ], [
             5,
             1,
-        ])).toBe(true);
+        ]);
+
+        expect(checkRangesAdjacentResult2).toBe(true);
     });
 
     it('should return false for overlapping ranges', () => {
-        expect(checkRangesAdjacent([
+        const checkRangesAdjacentResult = checkRangesAdjacent([
             1,
             5,
         ], [
             3,
             7,
-        ])).toBe(false);
+        ]);
 
-        expect(checkRangesAdjacent([
+        expect(checkRangesAdjacentResult).toBe(false);
+
+        const checkRangesAdjacentResult2 = checkRangesAdjacent([
             1,
             5,
         ], [
             1,
             5,
-        ])).toBe(false);
+        ]);
 
-        expect(checkRangesAdjacent([
+        expect(checkRangesAdjacentResult2).toBe(false);
+
+        const checkRangesAdjacentResult3 = checkRangesAdjacent([
             1,
             5,
         ], [
             3,
             5,
-        ])).toBe(false);
+        ]);
 
-        expect(checkRangesAdjacent([
+        expect(checkRangesAdjacentResult3).toBe(false);
+
+        const checkRangesAdjacentResult4 = checkRangesAdjacent([
             1,
             10,
         ], [
             5,
             7,
-        ])).toBe(false);
+        ]);
+
+        expect(checkRangesAdjacentResult4).toBe(false);
     });
 });

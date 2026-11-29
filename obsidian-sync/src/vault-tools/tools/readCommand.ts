@@ -87,7 +87,14 @@ async function readNote(config: VaultToolsConfig, request: ReadRequest, maxChars
     const sliced = text.slice(0, maxChars);
     const isTruncated = sliced.length < text.length;
     const contentStart = (section === null ? raw.length - body.length : section.start) + request.startChar;
-    const content = request.lineNumbers ? numberLines(sliced, lineNumberAt(raw, contentStart)) : sliced;
+    let content = sliced;
+
+    if (request.lineNumbers) {
+        const firstLine = lineNumberAt(raw, contentStart);
+
+        content = numberLines(sliced, firstLine);
+    }
+
     const diaryDate = getDiaryDate(config, request.path);
 
     return {

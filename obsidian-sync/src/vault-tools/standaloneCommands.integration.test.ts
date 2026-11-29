@@ -75,7 +75,9 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
                 startChar: 2,
             }, execution);
 
-            expect(read.notes[0]?.hash).toBe(hashContent(original));
+            const originalHash = hashContent(original);
+
+            expect(read.notes[0]?.hash).toBe(originalHash);
             expect(read.notes[0]?.startChar).toBe(2);
             expect(read.notes[0]?.content).toContain('original');
             const search = await searchCommand(vault.config, searchInput, execution);
@@ -97,11 +99,13 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
                 content,
                 frontmatter: undefined,
             }, execution);
-            await expect(createCommand(vault.config, {
+            const command = createCommand(vault.config, {
                 path: 'Created',
                 content: 'overwrite',
                 frontmatter: undefined,
-            }, execution)).rejects.toMatchObject({ code: 'already_exists' });
+            }, execution);
+
+            await expect(command).rejects.toMatchObject({ code: 'already_exists' });
             await patchCommand(vault.config, {
                 path: 'Created.md',
                 expectedHash: hashContent(content),
@@ -127,11 +131,12 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
                     },
                 ],
             }, execution);
-            const updated = await readFile(vault.path('Created.md'), 'utf8');
+            const createdPath = vault.path('Created.md');
+            const updated = await readFile(createdPath, 'utf8');
 
             expect(updated).toContain('title: Created');
             expect(updated).toContain('new\nmore');
-            await expect(patchCommand(vault.config, {
+            const patchCommandResult = patchCommand(vault.config, {
                 path: 'Created.md',
                 expectedHash: hashContent(content),
                 operations: [
@@ -141,8 +146,10 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
                         section: undefined,
                     },
                 ],
-            }, execution)).rejects.toMatchObject({ code: 'conflict' });
-            await expect(patchCommand(vault.config, {
+            }, execution);
+
+            await expect(patchCommandResult).rejects.toMatchObject({ code: 'conflict' });
+            const patchCommandResult2 = patchCommand(vault.config, {
                 path: 'Created.md',
                 expectedHash: hashContent(updated),
                 operations: [
@@ -157,17 +164,30 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
                         replace: 'bad',
                     },
                 ],
-            }, execution)).rejects.toMatchObject({ code: 'not_found' });
-            expect(await readFile(vault.path('Created.md'), 'utf8')).toBe(updated);
+            }, execution);
+
+            await expect(patchCommandResult2).rejects.toMatchObject({ code: 'not_found' });
+            const createdContents = await readFile(createdPath, 'utf8');
+
+            expect(createdContents).toBe(updated);
             const moved = await moveCommand(vault.config, {
                 path: 'Source.md',
                 newPath: 'Moved',
             }, execution);
 
             expect(moved.rewrittenLinks).toBe(2);
-            expect(await readFile(vault.path('Backlink.md'), 'utf8')).toBe('[[Moved]]');
-            expect(await readFile(vault.path('Moved.md'), 'utf8')).toBe(original);
-            await expect(readFile(vault.path('Source.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+            const backlinkPath = vault.path('Backlink.md');
+            const backlinkContents = await readFile(backlinkPath, 'utf8');
+
+            expect(backlinkContents).toBe('[[Moved]]');
+            const movedPath = vault.path('Moved.md');
+            const movedContents = await readFile(movedPath, 'utf8');
+
+            expect(movedContents).toBe(original);
+            const sourcePath = vault.path('Source.md');
+            const sourceRead = readFile(sourcePath);
+
+            await expect(sourceRead).rejects.toMatchObject({ code: 'ENOENT' });
             await diaryAppendCommand(vault.config, {
                 records: [
                     {
@@ -176,7 +196,10 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
                     },
                 ],
             }, execution);
-            expect(await readFile(vault.path('periodic/day/2026-11-18.md'), 'utf8')).toContain('standalone diary record');
+            const filePath = vault.path('periodic/day/2026-11-18.md');
+            const fileContents = await readFile(filePath, 'utf8');
+
+            expect(fileContents).toContain('standalone diary record');
             expect(ownChanges).toEqual([
                 'Created.md',
                 'Created.md',
@@ -248,12 +271,19 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
         ];
 
         for (const run of commands) {
-            await expect(run()).rejects.toBe(reason);
+            const runResult = run();
+
+            await expect(runResult).rejects.toBe(reason);
         }
 
         expect(changedPath).not.toHaveBeenCalled();
-        expect(await readdir(vault.config.root)).toEqual(['Source.md']);
-        expect(await readFile(vault.path('Source.md'), 'utf8')).toBe('original');
+        const entries = await readdir(vault.config.root);
+
+        expect(entries).toEqual(['Source.md']);
+        const sourcePath = vault.path('Source.md');
+        const sourceContents = await readFile(sourcePath, 'utf8');
+
+        expect(sourceContents).toBe('original');
     });
 
     it('uses explicit cancellation after publication and releases the move reservation', async () => {
@@ -274,19 +304,34 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
             },
         });
 
-        await expect(moveCommand(vault.config, {
+        const moveCommandResult = moveCommand(vault.config, {
             path: 'Source.md',
             newPath: 'Target',
-        }, execution)).rejects.toBe(reason);
+        }, execution);
+
+        await expect(moveCommandResult).rejects.toBe(reason);
         expect(changes).toEqual(['Target.md']);
-        expect(await readFile(vault.path('Target.md'), 'utf8')).toBe('original');
-        expect(await readFile(vault.path('Source.md'), 'utf8')).toBe('original');
-        expect(await readFile(vault.path('Backlink.md'), 'utf8')).toBe('[[Source]]');
+        const targetPath = vault.path('Target.md');
+        const targetContents = await readFile(targetPath, 'utf8');
+
+        expect(targetContents).toBe('original');
+        const sourcePath = vault.path('Source.md');
+        const sourceContents = await readFile(sourcePath, 'utf8');
+
+        expect(sourceContents).toBe('original');
+        const backlinkPath2 = vault.path('Backlink.md');
+        const backlinkContents2 = await readFile(backlinkPath2, 'utf8');
+
+        expect(backlinkContents2).toBe('[[Source]]');
+        const commandExecution = createCommandExecution();
+
         await moveCommand(vault.config, {
             path: 'Source.md',
             newPath: 'Other',
-        }, createCommandExecution());
-        expect(await readFile(vault.path('Backlink.md'), 'utf8')).toBe('[[Other]]');
+        }, commandExecution);
+        const backlinkContents = await readFile(backlinkPath2, 'utf8');
+
+        expect(backlinkContents).toBe('[[Other]]');
     });
 
     it('retains path and exclusion guards for direct typed calls', async () => {
@@ -296,7 +341,7 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
         });
         const execution = createCommandExecution();
 
-        await expect(listCommand(vault.config, {
+        const listCommandResult = listCommand(vault.config, {
             scope: {
                 ...scope,
                 folder: '../outside',
@@ -304,15 +349,21 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
             recursive: true,
             offset: 0,
             limit: 10,
-        }, execution)).rejects.toMatchObject({ code: 'forbidden_path' });
-        await expect(createCommand(vault.config, {
+        }, execution);
+
+        await expect(listCommandResult).rejects.toMatchObject({ code: 'forbidden_path' });
+        const command = createCommand(vault.config, {
             path: '../outside',
             content: 'bad',
             frontmatter: undefined,
-        }, execution)).rejects.toMatchObject({ code: 'forbidden_path' });
-        await expect(readCommand(vault.config, {
+        }, execution);
+
+        await expect(command).rejects.toMatchObject({ code: 'forbidden_path' });
+        const readCommandResult = readCommand(vault.config, {
             ...readInput,
             paths: ['.hidden/Secret.md'],
-        }, execution)).rejects.toMatchObject({ code: 'forbidden_path' });
+        }, execution);
+
+        await expect(readCommandResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 });

@@ -36,8 +36,9 @@ function readEditableReminder(content: string, line: number): ReminderFields {
     }
 
     const parsed = parseReminderLine(raw);
+    const rawBlocks = parsed === null ? [] : findRawBlocks(content);
 
-    if (parsed === null || isLineInRawBlock(findRawBlocks(content), line)) {
+    if (parsed === null || isLineInRawBlock(rawBlocks, line)) {
         throw new CommandError('invalid_arguments', `Line ${line} is not a reminder`, { actual: raw });
     }
 
@@ -113,7 +114,9 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
         line, expectedHash, changes,
     } = input;
 
-    return await withFileMutation(join(config.root, path), async () => {
+    const lockPath = join(config.root, path);
+
+    return await withFileMutation(lockPath, async () => {
         const absolutePath = await resolveExistingNote(config, path, execution);
         const original = await readTextFile(absolutePath, execution);
 
@@ -136,7 +139,9 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
         const diff = await createFileDiffAsync(path, original, updated, execution);
 
         if (isChanged) {
-            assertExpectedHash(await readTextFile(absolutePath, execution), expectedHash, 'note');
+            const currentContent = await readTextFile(absolutePath, execution);
+
+            assertExpectedHash(currentContent, expectedHash, 'note');
             await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
         }
 

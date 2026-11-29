@@ -15,14 +15,20 @@ export type TestVault = {
 
 /** A real vault folder on disk with the given files, for tests only. */
 export async function createTestVault(files: Record<string, string>): Promise<TestVault> {
-    const root = await mkdtemp(join(tmpdir(), 'vault-tools-test-'));
+    const tempDirectory = tmpdir();
+    const directoryPrefix = join(tempDirectory, 'vault-tools-test-');
+
+    const root = await mkdtemp(directoryPrefix);
 
     for (const [
         relativePath,
         content,
     ] of Object.entries(files)) {
-        await mkdir(dirname(join(root, relativePath)), { recursive: true });
-        await writeFile(join(root, relativePath), content, 'utf8');
+        const targetPath = join(root, relativePath);
+        const targetDirectory = dirname(targetPath);
+
+        await mkdir(targetDirectory, { recursive: true });
+        await writeFile(targetPath, content, 'utf8');
     }
 
     return {

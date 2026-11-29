@@ -19,7 +19,9 @@ const OUTPUT = [
 
 describe('parseMcpList', () => {
     it('reads the name and the status of each server', () => {
-        expect(parseMcpList(OUTPUT)).toEqual([
+        const parsedMcpList = parseMcpList(OUTPUT);
+
+        expect(parsedMcpList).toEqual([
             {
                 name: 'datadog',
                 status: 'Needs authentication',
@@ -39,7 +41,9 @@ describe('parseMcpList', () => {
     });
 
     it('gives no servers when none are configured', () => {
-        expect(parseMcpList('No MCP servers configured. Use `claude mcp add` to add a server.\n')).toEqual([]);
+        const parsedMcpList = parseMcpList('No MCP servers configured. Use `claude mcp add` to add a server.\n');
+
+        expect(parsedMcpList).toEqual([]);
     });
 });
 
@@ -50,7 +54,9 @@ describe('listMcpServers', () => {
             exitCode: 1,
         });
 
-        await expect(listMcpServers(run)).rejects.toThrow('exit code 1');
+        const listMcpServersResult = listMcpServers(run);
+
+        await expect(listMcpServersResult).rejects.toThrow('exit code 1');
     });
 });
 
@@ -58,20 +64,27 @@ describe('MCP_LOGIN_REJECTION_PATTERN', () => {
     it('matches the line that claude mcp login prints for a wrong redirect URL', () => {
         const output = 'Or paste the redirect URL here: http://localhost:1234/callback?code=bad&state=wrong\r\n' + 'That doesn\'t look like a redirect URL for this sign-in — paste the full address from the browser page this sign-in opened.\r\n';
 
-        expect(MCP_LOGIN_REJECTION_PATTERN.exec(output)?.[0].trim()).toBe('That doesn\'t look like a redirect URL for this sign-in — paste the full address from the browser page this sign-in opened.');
+        const trimmed = MCP_LOGIN_REJECTION_PATTERN.exec(output)?.[0].trim();
+
+        expect(trimmed).toBe('That doesn\'t look like a redirect URL for this sign-in — paste the full address from the browser page this sign-in opened.');
     });
 });
 
 describe('the MCP button data', () => {
     it('goes there and back', () => {
-        expect(parseMcpButtonData(mcpButtonData('logout', 'my_server-1') ?? '')).toEqual({
+        const parsedMcpButtonData = parseMcpButtonData(mcpButtonData('logout', 'my_server-1') ?? '');
+
+        expect(parsedMcpButtonData).toEqual({
             action: 'logout',
             serverName: 'my_server-1',
         });
     });
 
     it('is not made for a name longer than Telegram allows', () => {
-        expect(mcpButtonData('logout', 'x'.repeat(60))).toBeUndefined();
+        const repeatResult = 'x'.repeat(60);
+        const mcpButtonDataResult = mcpButtonData('logout', repeatResult);
+
+        expect(mcpButtonDataResult).toBeUndefined();
     });
 
     it('takes no other data', () => {
@@ -81,7 +94,9 @@ describe('the MCP button data', () => {
             'mcp:login:a b',
             'other',
         ]) {
-            expect(parseMcpButtonData(data)).toBeUndefined();
+            const parsedMcpButtonData = parseMcpButtonData(data);
+
+            expect(parsedMcpButtonData).toBeUndefined();
         }
     });
 });
@@ -102,7 +117,9 @@ describe('logoutMcpServer', () => {
         };
 
         await logoutMcpServer(run, 'datadog');
-        await expect(logoutMcpServer(run, 'nosuch')).rejects.toThrow('exit code 1');
+        const logoutMcpServerResult = logoutMcpServer(run, 'nosuch');
+
+        await expect(logoutMcpServerResult).rejects.toThrow('exit code 1');
         expect(calls[0]).toEqual([
             'claude',
             'mcp',

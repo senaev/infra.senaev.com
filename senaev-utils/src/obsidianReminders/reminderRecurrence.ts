@@ -23,7 +23,8 @@ function parseRecurrence(text: string): ParsedRecurrence | null {
     }
 
     try {
-        const options = RRule.parseText((match[1] ?? '').trim());
+        const trimmedText = (match[1] ?? '').trim();
+        const options = RRule.parseText(trimmedText);
 
         return options === null || options.freq === undefined
             ? null
@@ -50,7 +51,9 @@ function monthIndex(date: Date): number {
 function lastDayOfMonth(monthIndexValue: number): Date {
     const date = new Date(0);
 
-    date.setUTCFullYear(Math.floor(monthIndexValue / 12), (monthIndexValue % 12) + 1, 0);
+    const wholeValue = Math.floor(monthIndexValue / 12);
+
+    date.setUTCFullYear(wholeValue, (monthIndexValue % 12) + 1, 0);
 
     return date;
 }
@@ -101,5 +104,7 @@ export function getNextRecurrenceDueDate({
         throw new Error(`The recurrence "${recurrence}" has no next date`);
     }
 
-    return utcDateToIsoDay(clampSkippedPeriod(rule, base, next));
+    const clampSkippedPeriodResult = clampSkippedPeriod(rule, base, next);
+
+    return utcDateToIsoDay(clampSkippedPeriodResult);
 }

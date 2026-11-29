@@ -31,7 +31,8 @@ function createAgent(credentials: TlsCredentials): Agent {
  * options, and a global dispatcher would change every other request of the process.
  */
 export function createMtlsClient({ origin, credentials }: { origin: string; credentials: Signal<TlsCredentials> }): MtlsClient {
-    let agent = createAgent(credentials.getValue());
+    const value = credentials.getValue();
+    let agent = createAgent(value);
     const unsubscribe = credentials.subscribe((renewed) => {
         const previous = agent;
 

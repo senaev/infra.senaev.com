@@ -43,12 +43,14 @@ function formatReleaseLine(release: ProwlarrRelease, displayIndex: number): stri
 
     const peers = `${releaseSeeds(release)}⬆️${formatReleaseValue(release.leechers)}⬇️`;
 
+    const publishDate2 = formatPublishDate(release.publishDate);
+
     return [
         `${displayIndex}. ${telegramBold(title)}`,
         [
             indexer,
             telegramBold(size),
-            escapeTelegramMarkdown(formatPublishDate(release.publishDate)),
+            escapeTelegramMarkdown(publishDate2),
         ].join(' '),
         peers,
     ].join('\n');

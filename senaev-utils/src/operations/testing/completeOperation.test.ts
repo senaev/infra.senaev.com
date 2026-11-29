@@ -62,7 +62,9 @@ describe('test operation client', () => {
             hash: 'fresh',
             operation: { state: 'completed' },
         });
-        expect(reply.content).toBe('x'.repeat(65000));
+        const repeatResult = 'x'.repeat(65000);
+
+        expect(reply.content).toBe(repeatResult);
     });
 
     it('preserves a terminal failure instead of treating transport success as execution success', async () => {

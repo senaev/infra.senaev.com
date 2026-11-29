@@ -24,11 +24,12 @@ function extractRelativeNoteNames(markdown: string): string[] {
 
 async function buildPublicNotesSet(noteNames: string[]): Promise<Set<string>> {
     const uniqueNames = [...new Set(noteNames)];
-    const results = await Promise.all(uniqueNames.map(async (name) => {
+    const mappedItems = uniqueNames.map(async (name) => {
         const exists = await checkNoteExistsOnRemote(name);
 
         return exists ? name : null;
-    }));
+    });
+    const results = await Promise.all(mappedItems);
 
     return new Set(results.filter((name): name is string => name !== null));
 }
@@ -98,7 +99,8 @@ function createMarkedInstance(publicNotes: Set<string>) {
                     tokens,
                 } = input;
                 const text = this.parser.parseInline(tokens);
-                const id = slugger.slug(removeMarkdown(raw).trim().toLowerCase());
+                const toLowerCaseResult = removeMarkdown(raw).trim().toLowerCase();
+                const id = slugger.slug(toLowerCaseResult);
 
                 return createMarkdownHeaderText({
                     id,
@@ -112,7 +114,8 @@ function createMarkedInstance(publicNotes: Set<string>) {
                 const isNoteRelativeLink = checkIfItIsNoteRelativeLink(href);
 
                 if (isNoteRelativeLink) {
-                    const fileName = decodeURIComponent(basename(href));
+                    const fileName2 = basename(href);
+                    const fileName = decodeURIComponent(fileName2);
                     const isPublic = publicNotes.has(fileName);
 
                     if (isPublic) {

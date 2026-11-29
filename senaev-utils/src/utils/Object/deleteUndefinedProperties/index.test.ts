@@ -12,7 +12,9 @@ describe('deleteUndefinedProperties', () => {
             baz: undefined,
         };
 
-        expect(deleteUndefinedProperties(object)).toStrictEqual({
+        const deleteUndefinedPropertiesResult = deleteUndefinedProperties(object);
+
+        expect(deleteUndefinedPropertiesResult).toStrictEqual({
             foo: '',
             bar: null,
         });

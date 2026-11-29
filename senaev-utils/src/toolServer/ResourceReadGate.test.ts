@@ -26,14 +26,20 @@ it('holds admission until both work and response finish, then admits another tra
 
     expect(transfer).not.toBeNull();
     transfer?.finish();
-    expect(gate.begin(response(), 60_000)).toBeNull();
+    const responseResult = response();
+    const beginResult = gate.begin(responseResult, 60_000);
+
+    expect(beginResult).toBeNull();
     first.emit('finish');
     const second = response();
     const next = gate.begin(second, 60_000);
 
     expect(next).not.toBeNull();
     second.emit('finish');
-    expect(gate.begin(response(), 60_000)).toBeNull();
+    const responseResult2 = response();
+    const beginResult2 = gate.begin(responseResult2, 60_000);
+
+    expect(beginResult2).toBeNull();
     next?.finish();
 });
 
@@ -44,7 +50,10 @@ it('aborts disconnected work but holds admission until it actually stops', () =>
 
     first.emit('close');
     expect(transfer?.signal.aborted).toBe(true);
-    expect(gate.begin(response(), 60_000)).toBeNull();
+    const responseResult = response();
+    const beginResult = gate.begin(responseResult, 60_000);
+
+    expect(beginResult).toBeNull();
     transfer?.finish();
     const second = response();
     const next = gate.begin(second, 60_000);
@@ -62,7 +71,12 @@ it('times out stalled transfers and clears admission only after work stops', () 
 
     vi.advanceTimersByTime(100);
     expect(transfer?.signal.aborted).toBe(true);
-    expect(gate.begin(response(), 100)).toBeNull();
+    const responseResult = response();
+    const beginResult = gate.begin(responseResult, 100);
+
+    expect(beginResult).toBeNull();
     transfer?.finish();
-    expect(vi.getTimerCount()).toBe(0);
+    const timerCount = vi.getTimerCount();
+
+    expect(timerCount).toBe(0);
 });

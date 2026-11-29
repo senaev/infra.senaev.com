@@ -25,12 +25,17 @@ async function createFile({
     const absolutePath = join(directory, relativePath);
     const modifiedAt = new Date(Date.now() - (ageDays * 24 * 60 * 60 * 1000));
 
-    await writeFile(absolutePath, 'x'.repeat(sizeBytes));
+    const repeatResult = 'x'.repeat(sizeBytes);
+
+    await writeFile(absolutePath, repeatResult);
     await utimes(absolutePath, modifiedAt, modifiedAt);
 }
 
 beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'get-files-to-remove-'));
+    const tmpdirResult = tmpdir();
+    const joined = join(tmpdirResult, 'get-files-to-remove-');
+
+    directory = await mkdtemp(joined);
 });
 
 afterEach(async () => {
@@ -65,7 +70,9 @@ describe('getFilesToRemove', () => {
 
         // 'middle' is included because the total is still short of 150 after 'oldest';
         // 'newest' is not, because the target is met before it is reached.
-        expect(filesToRemove.map((file) => file.name)).toEqual([
+        const mappedItems = filesToRemove.map((file) => file.name);
+
+        expect(mappedItems).toEqual([
             'oldest.mkv',
             'middle.mkv',
         ]);
@@ -73,7 +80,9 @@ describe('getFilesToRemove', () => {
     });
 
     it('finds files inside subdirectories', async () => {
-        await mkdir(join(directory, 'nested', 'deeper'), { recursive: true });
+        const joined = join(directory, 'nested', 'deeper');
+
+        await mkdir(joined, { recursive: true });
         await createFile({
             relativePath: join('nested', 'deeper', 'buried.mkv'),
             sizeBytes: 50,

@@ -76,10 +76,12 @@ describe('processTrickyDadChatMessage', () => {
         await processTrickyDadChatMessage(message, 'Tasks Telegram chat', obsidianSyncApi);
 
         expect(runTrickyDadCommand).toHaveBeenCalledWith('Позвонить в банк', 'Tasks Telegram chat', obsidianSyncApi);
-        expect(sendTrickyDadReport).toHaveBeenCalledWith(expect.objectContaining({
+        const expectedObject = expect.objectContaining({
             command: 'Позвонить в банк',
             replyToMessageId: 42,
-        }));
+        });
+
+        expect(sendTrickyDadReport).toHaveBeenCalledWith(expectedObject);
         expect(sendTrickyDadErrorReport).not.toHaveBeenCalled();
     });
 });

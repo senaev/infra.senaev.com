@@ -33,11 +33,13 @@ import { createCallbackQueryRouter, createMessageRouter } from './messageRouter'
 
 const LOGIN_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 // In the HOME that both containers share, next to the Claude Code state.
-const MCP_NOTICES_PATH = join(homedir(), '.claude', 'telegram-login', 'mcp-notices.json');
+const homedirResult = homedir();
+const MCP_NOTICES_PATH = join(homedirResult, '.claude', 'telegram-login', 'mcp-notices.json');
 
 async function readMcpNotices(): Promise<string[]> {
     try {
-        const parsed: unknown = JSON.parse(await readFile(MCP_NOTICES_PATH, 'utf8'));
+        const fileContents = await readFile(MCP_NOTICES_PATH, 'utf8');
+        const parsed: unknown = JSON.parse(fileContents);
 
         return Array.isArray(parsed) ? parsed.filter((name) => isString(name)) : [];
     } catch (error) {
@@ -51,12 +53,17 @@ async function readMcpNotices(): Promise<string[]> {
 }
 
 async function writeMcpNotices(serverNames: string[]): Promise<void> {
-    await mkdir(dirname(MCP_NOTICES_PATH), { recursive: true });
-    await writeFile(MCP_NOTICES_PATH, JSON.stringify(serverNames));
+    const directory = dirname(MCP_NOTICES_PATH);
+
+    await mkdir(directory, { recursive: true });
+    const serialized = JSON.stringify(serverNames);
+
+    await writeFile(MCP_NOTICES_PATH, serialized);
 }
 
 const token = requireEnv('TELEGRAM_BOT_TOKEN');
-const allowedUserId = Number(requireEnv('TELEGRAM_USER_ID'));
+const envValue = requireEnv('TELEGRAM_USER_ID');
+const allowedUserId = Number(envValue);
 
 if (!Number.isSafeInteger(allowedUserId)) {
     throw new Error('TELEGRAM_USER_ID must be a number');

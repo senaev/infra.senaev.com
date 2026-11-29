@@ -164,12 +164,20 @@ describe('callFirstThenOther', () => {
         const wrappedFn2 = callFirstThenOther(firstFn2, otherFn2);
 
         // Call first instance
-        expect(wrappedFn1()).toBe('first1');
-        expect(wrappedFn1()).toBe('other1');
+        const wrappedFn1Result2 = wrappedFn1();
+
+        expect(wrappedFn1Result2).toBe('first1');
+        const wrappedFn1Result = wrappedFn1();
+
+        expect(wrappedFn1Result).toBe('other1');
 
         // Call second instance
-        expect(wrappedFn2()).toBe('first2');
-        expect(wrappedFn2()).toBe('other2');
+        const wrappedFn2Result2 = wrappedFn2();
+
+        expect(wrappedFn2Result2).toBe('first2');
+        const wrappedFn2Result = wrappedFn2();
+
+        expect(wrappedFn2Result).toBe('other2');
 
         expect(firstFn1).toHaveBeenCalledTimes(1);
         expect(otherFn1).toHaveBeenCalledTimes(1);

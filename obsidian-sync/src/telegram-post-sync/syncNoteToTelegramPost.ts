@@ -263,7 +263,9 @@ async function pushOnce(relativePath: string): Promise<void> {
 
     for (const entry of tracked.targets) {
         try {
-            finalLinks.push(await pushTarget(relativePath, entry, markdown, media));
+            const finalLink = await pushTarget(relativePath, entry, markdown, media);
+
+            finalLinks.push(finalLink);
         } catch (error) {
             failures.push(`${entry.link}: ${stringifyUnknownError(error)}`);
         }

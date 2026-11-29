@@ -8,7 +8,7 @@ import { entriesToObject } from './';
 
 describe('entriesToObject', () => {
     it('normal logic', () => {
-        expect(entriesToObject([
+        const entriesToObjectResult = entriesToObject([
             [
                 'prop1',
                 1,
@@ -17,7 +17,9 @@ describe('entriesToObject', () => {
                 'prop2',
                 2,
             ],
-        ])).toEqual({
+        ]);
+
+        expect(entriesToObjectResult).toEqual({
             prop1: 1,
             prop2: 2,
         });
@@ -72,7 +74,10 @@ describe('entriesToObject', () => {
 
         const testInstance = new TestClass(1, 2);
 
-        expect(entriesToObject(Object.entries(testInstance))).toEqual({
+        const entries = Object.entries(testInstance);
+        const entriesToObjectResult = entriesToObject(entries);
+
+        expect(entriesToObjectResult).toEqual({
             prop1: 1,
             prop2: 2,
         });

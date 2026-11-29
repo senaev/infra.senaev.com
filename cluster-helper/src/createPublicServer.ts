@@ -74,10 +74,11 @@ function notifyLoginAttempt({
         result,
     }, '🔑 OAuth sign-in attempt');
 
+    const slice2 = account.slice(0, MAX_NOTIFIED_ACCOUNT_LENGTH);
     const text = [
         result === 'success' ? '🔓 OAuth sign-in succeeded' : '⛔ OAuth sign-in denied',
         `Method: ${escapeTelegramMarkdown(method)}`,
-        `Account: ${escapeTelegramMarkdown(account.slice(0, MAX_NOTIFIED_ACCOUNT_LENGTH))}`,
+        `Account: ${escapeTelegramMarkdown(slice2)}`,
     ].join('\n');
 
     sendTelegramMessage({
@@ -203,7 +204,9 @@ export async function createPublicServer({
             return reply.code(400).send('Bad Request');
         }
 
-        logger.info(describeTelegramUpdate(update), '🆕 Received Telegram update');
+        const describeTelegramUpdateResult = describeTelegramUpdate(update);
+
+        logger.info(describeTelegramUpdateResult, '🆕 Received Telegram update');
 
         // Telegram waits about a minute for this response and redelivers the same update
         // when it does not arrive. A Prowlarr search can outlast that by minutes, and every
@@ -305,7 +308,9 @@ export async function createPublicServer({
                 ...transfer !== null && { signal: transfer.signal },
             });
 
-            logger.info(describeMcpExchange(message, response), logMessage);
+            const describeMcpExchangeResult = describeMcpExchange(message, response);
+
+            logger.info(describeMcpExchangeResult, logMessage);
 
             if (response === null) {
                 return reply.code(202).send();

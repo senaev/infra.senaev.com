@@ -162,7 +162,9 @@ describe('array', () => {
             data, result, name,
         } of arraysSet) {
             it(name, () => {
-                expect(getUniqueValues(data)).to.eql(result);
+                const uniqueValues = getUniqueValues(data);
+
+                expect(uniqueValues).to.eql(result);
             });
         }
     });

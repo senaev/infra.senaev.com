@@ -65,16 +65,20 @@ describe('encryptDecryptString', () => {
 
         const wrongSecret = 'wrong-secret-key-32-chars-long!!';
 
-        await expect(decryptString({
+        const decryptStringResult = decryptString({
             string: encrypted,
             secret: wrongSecret,
-        })).rejects.toThrow();
+        });
+
+        await expect(decryptStringResult).rejects.toThrow();
     });
 
     it('should throw error when decrypting invalid string', async () => {
-        await expect(decryptString({
+        const decryptStringResult = decryptString({
             string: 'invalid-encrypted-string',
             secret,
-        })).rejects.toThrow();
+        });
+
+        await expect(decryptStringResult).rejects.toThrow();
     });
 });

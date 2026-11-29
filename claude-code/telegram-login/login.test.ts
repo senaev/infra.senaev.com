@@ -117,7 +117,9 @@ describe('startLogin', () => {
         await vi.advanceTimersByTimeAsync(TIMEOUTS.codeMs);
 
         await expect(result).resolves.toMatchObject({ ok: false });
-        expect(fake.wasKilled()).toBe(true);
+        const wasKilledResult = fake.wasKilled();
+
+        expect(wasKilledResult).toBe(true);
     });
 
     it('does not take a code after the command stopped', async () => {
@@ -127,7 +129,9 @@ describe('startLogin', () => {
         fake.output(`${LINK}\n`);
         fake.exit(0);
 
-        await expect(session.submitCode('code')).resolves.toMatchObject({ ok: false });
+        const submitCodeResult = session.submitCode('code');
+
+        await expect(submitCodeResult).resolves.toMatchObject({ ok: false });
         expect(fake.written).toEqual([]);
     });
 
@@ -154,7 +158,9 @@ describe('startLogin', () => {
             ok: false,
             reason: 'That doesn\'t look like a redirect URL for this sign-in.',
         });
-        expect(fake.wasKilled()).toBe(true);
+        const wasKilledResult = fake.wasKilled();
+
+        expect(wasKilledResult).toBe(true);
     });
 
     it('does not take output from before the code as a refusal', async () => {
@@ -181,7 +187,11 @@ describe('startLogin', () => {
         stopped.exit(0);
         stoppedSession.cancel();
 
-        expect(running.wasKilled()).toBe(true);
-        expect(stopped.wasKilled()).toBe(false);
+        const wasKilledResult = running.wasKilled();
+
+        expect(wasKilledResult).toBe(true);
+        const wasKilledResult2 = stopped.wasKilled();
+
+        expect(wasKilledResult2).toBe(false);
     });
 });

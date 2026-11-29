@@ -59,7 +59,7 @@ export async function runParallelTimescalesProcessing<T extends ObjectWithTime[]
 
     while (true) {
         if (buffersToLoadData.length > 0) {
-            await Promise.all(buffersToLoadData.map(async (index) => {
+            const mappedItems = buffersToLoadData.map(async (index) => {
                 // `buffersToLoadData` and `notFinishedBuffers` only ever hold indices
                 // produced by the `extractItemsFunctions.map` above, so every index
                 // addresses both a live extract function and a live buffer.
@@ -76,7 +76,9 @@ export async function runParallelTimescalesProcessing<T extends ObjectWithTime[]
                 if (items[0]) {
                     minHeapUniqueNumber.push(items[0].time);
                 }
-            }));
+            });
+
+            await Promise.all(mappedItems);
 
             buffersToLoadData.length = 0;
         }

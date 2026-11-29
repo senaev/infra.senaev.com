@@ -4,6 +4,14 @@ import {
 
 import { MinHeapUniqueNumber } from './MinHeapUniqueNumber';
 
+function expectPops(heap: MinHeapUniqueNumber, expectedValues: (number | undefined)[]): void {
+    for (const expected of expectedValues) {
+        const actual = heap.pop();
+
+        expect(actual).toStrictEqual(expected);
+    }
+}
+
 describe('MinHeapUniqueNumber', () => {
     it('simple case', () => {
         const heap = new MinHeapUniqueNumber();
@@ -12,9 +20,11 @@ describe('MinHeapUniqueNumber', () => {
         heap.push(3);
         heap.push(2);
 
-        expect(heap.pop()).toStrictEqual(1);
-        expect(heap.pop()).toStrictEqual(2);
-        expect(heap.pop()).toStrictEqual(3);
+        expectPops(heap, [
+            1,
+            2,
+            3,
+        ]);
     });
 
     it('should ignore duplicates', () => {
@@ -25,14 +35,18 @@ describe('MinHeapUniqueNumber', () => {
         heap.push(1);
         heap.push(3);
 
-        expect(heap.pop()).toStrictEqual(1);
-        expect(heap.pop()).toStrictEqual(2);
+        expectPops(heap, [
+            1,
+            2,
+        ]);
 
         heap.push(1);
 
-        expect(heap.pop()).toStrictEqual(1);
-        expect(heap.pop()).toStrictEqual(3);
-        expect(heap.pop()).toStrictEqual(undefined);
+        expectPops(heap, [
+            1,
+            3,
+            undefined,
+        ]);
     });
 
     it('more values', () => {
@@ -50,12 +64,14 @@ describe('MinHeapUniqueNumber', () => {
         heap.push(100);
         heap.push(101);
 
-        expect(heap.pop()).toStrictEqual(-201);
-        expect(heap.pop()).toStrictEqual(-200);
-        expect(heap.pop()).toStrictEqual(1);
-        expect(heap.pop()).toStrictEqual(2);
-        expect(heap.pop()).toStrictEqual(3);
-        expect(heap.pop()).toStrictEqual(100);
+        expectPops(heap, [
+            -201,
+            -200,
+            1,
+            2,
+            3,
+            100,
+        ]);
 
         heap.push(-10);
         heap.push(110);
@@ -65,26 +81,28 @@ describe('MinHeapUniqueNumber', () => {
         heap.push(10000);
         heap.push(1000);
 
-        expect(heap.pop()).toStrictEqual(-100);
-        expect(heap.pop()).toStrictEqual(-10);
-        expect(heap.pop()).toStrictEqual(10);
-        expect(heap.pop()).toStrictEqual(100);
-        expect(heap.pop()).toStrictEqual(101);
-        expect(heap.pop()).toStrictEqual(110);
-        expect(heap.pop()).toStrictEqual(999);
-        expect(heap.pop()).toStrictEqual(1000);
-        expect(heap.pop()).toStrictEqual(1001);
-        expect(heap.pop()).toStrictEqual(10000);
-
-        expect(heap.pop()).toStrictEqual(undefined);
-        expect(heap.pop()).toStrictEqual(undefined);
-        expect(heap.pop()).toStrictEqual(undefined);
+        expectPops(heap, [
+            -100,
+            -10,
+            10,
+            100,
+            101,
+            110,
+            999,
+            1000,
+            1001,
+            10000,
+            undefined,
+            undefined,
+            undefined,
+        ]);
 
         heap.push(100);
-        expect(heap.pop()).toStrictEqual(100);
-
-        expect(heap.pop()).toStrictEqual(undefined);
-        expect(heap.pop()).toStrictEqual(undefined);
-        expect(heap.pop()).toStrictEqual(undefined);
+        expectPops(heap, [
+            100,
+            undefined,
+            undefined,
+            undefined,
+        ]);
     });
 });

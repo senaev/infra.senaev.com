@@ -5,7 +5,8 @@ import { notFound } from 'next/navigation';
 import { NextResponse } from 'next/server';
 
 export async function GET(request: Request): Promise<NextResponse> {
-    const decodedId = decodeURIComponent(basename(request.url));
+    const fileName = basename(request.url);
+    const decodedId = decodeURIComponent(fileName);
 
     const url = `${NOTES_REMOTE_URL()}/?file=${encodeURIComponent(decodedId)}`;
     const response = await fetch(url);

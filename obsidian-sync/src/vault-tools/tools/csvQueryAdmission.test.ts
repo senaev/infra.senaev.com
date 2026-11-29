@@ -51,7 +51,9 @@ it('holds admission during snapshot reads and releases it after success', async 
     });
     const first = csvQueryTool(config, request);
 
-    await expect(csvQueryTool(config, request)).rejects.toMatchObject({
+    const csvQueryResult = csvQueryTool(config, request);
+
+    await expect(csvQueryResult).rejects.toMatchObject({
         code: 'conflict',
         details: { reason: 'csv_query_capacity' },
     });
@@ -63,11 +65,15 @@ it('holds admission during snapshot reads and releases it after success', async 
 
 it('releases admission after snapshot or query errors', async () => {
     read.mockRejectedValueOnce(new Error('read failed')).mockResolvedValue(snapshot);
-    await expect(csvQueryTool(config, request)).rejects.toThrow('read failed');
+    const csvQueryResult = csvQueryTool(config, request);
+
+    await expect(csvQueryResult).rejects.toThrow('read failed');
     query.mockRejectedValueOnce(new Error('query failed')).mockResolvedValue({
         rows: [],
         sources: [],
     });
-    await expect(csvQueryTool(config, request)).rejects.toThrow('query failed');
+    const csvQueryResult2 = csvQueryTool(config, request);
+
+    await expect(csvQueryResult2).rejects.toThrow('query failed');
     expect((await csvQueryTool(config, request)).rows).toEqual([]);
 });

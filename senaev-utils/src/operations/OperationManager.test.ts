@@ -76,7 +76,9 @@ describe('OperationManager', () => {
         expect((await launch).operation).toMatchObject({ state: 'running' });
         gate.resolve({});
         await manager.close();
-        expect(vi.getTimerCount()).toBe(0);
+        const timerCount = vi.getTimerCount();
+
+        expect(timerCount).toBe(0);
     });
 
     it('expires retries and control reads without unrelated admissions', async () => {
@@ -97,7 +99,9 @@ describe('OperationManager', () => {
             expect(retry.operation).not.toMatchObject({ id: (first.operation as { id: string }).id });
             expect(run).toHaveBeenCalledTimes(2);
             vi.mocked(Date.now).mockReturnValue(now + 16 * 24 * 60 * 60 * 1000);
-            await expect(manager.control('operation_result', { id: (retry.operation as { id: string }).id }))
+            const controlResult = manager.control('operation_result', { id: (retry.operation as { id: string }).id });
+
+            await expect(controlResult)
                 .rejects.toMatchObject({ code: 'not_found' });
             expect((await manager.control('operations', {})).operations).toEqual([]);
         } finally {
@@ -129,10 +133,12 @@ describe('OperationManager', () => {
         const recent = (await manager.control('operations', {})).operations as { id: string; state: string }[];
 
         expect(recent).toHaveLength(101);
-        expect(recent).toContainEqual(expect.objectContaining({
+        const expectedObject = expect.objectContaining({
             id: first?.id,
             state: 'running',
-        }));
+        });
+
+        expect(recent).toContainEqual(expectedObject);
         gate.resolve({});
         await launch;
         await manager.close();
@@ -155,10 +161,12 @@ describe('OperationManager', () => {
         await waitFor(() => Promise.resolve(signal !== undefined));
         const first = ((await manager.control('operations', {})).operations as { id: string }[])[0];
 
-        await expect(manager.control('operation_cancel', {
+        const controlResult = manager.control('operation_cancel', {
             id: first?.id,
             cursor: 1,
-        }))
+        });
+
+        await expect(controlResult)
             .rejects.toMatchObject({ code: 'invalid_arguments' });
         expect(signal?.aborted).toBe(false);
         gate.resolve({});
@@ -187,11 +195,13 @@ describe('OperationManager', () => {
             backend: 'code',
             tool: 'read',
         });
-        expect(await manager.launch({
+        const launchResult = await manager.launch({
             tool: 'read',
             args: {},
             run: () => Promise.resolve({ value: 1 }),
-        }))
+        });
+
+        expect(launchResult)
             .toMatchObject({
                 value: 1,
                 operation: { state: 'completed' },
@@ -252,11 +262,13 @@ describe('OperationManager', () => {
         expect(parallel).toHaveLength(4);
         const run = vi.fn(() => Promise.resolve({}));
 
-        expect(await manager.launch({
+        const launchResult2 = await manager.launch({
             tool: 'run',
             args: { executionPolicy: 'parallel' },
             run,
-        }))
+        });
+
+        expect(launchResult2)
             .toMatchObject({ operation: { state: 'completed' } });
         const retry = await manager.launch({
             tool: 'run',
@@ -268,22 +280,26 @@ describe('OperationManager', () => {
         });
 
         expect(retry.operation).toMatchObject({ id: parallel[3]?.id });
-        await expect(manager.launch({
+        const launchResult4 = manager.launch({
             tool: 'run',
             args: {
                 executionPolicy: 'queued',
                 requestId: 'parallel-0',
             },
             run,
-        })).rejects.toMatchObject({ code: 'conflict' });
+        });
+
+        await expect(launchResult4).rejects.toMatchObject({ code: 'conflict' });
         const cancelledId = parallel[0]?.id;
 
         await manager.control('operation_cancel', { id: cancelledId });
-        expect(await manager.launch({
+        const launchResult = await manager.launch({
             tool: 'run',
             args: { executionPolicy: 'parallel' },
             run,
-        }))
+        });
+
+        expect(launchResult)
             .toMatchObject({ operation: { state: 'completed' } });
         expect(run).toHaveBeenCalledTimes(2);
         for (const gate of gates.slice(1)) {
@@ -296,19 +312,23 @@ describe('OperationManager', () => {
 
             return (result.operation as { state: string }).state === 'cancelled';
         });
-        expect(await manager.launch({
+        const launchResult3 = await manager.launch({
             tool: 'list',
             args: { executionPolicy: 'parallel' },
             run,
-        }))
+        });
+
+        expect(launchResult3)
             .toMatchObject({ operation: { state: 'completed' } });
-        expect((await manager.control('operations', {})).operations)
-            .toEqual(expect.arrayContaining([
-                expect.objectContaining({
-                    executionPolicy: 'queued',
-                    state: 'running',
-                }),
-            ]));
+        const { operations } = await manager.control('operations', {});
+        const expectedOperations = expect.arrayContaining([
+            expect.objectContaining({
+                executionPolicy: 'queued',
+                state: 'running',
+            }),
+        ]);
+
+        expect(operations).toEqual(expectedOperations);
         gates[0]?.resolve({});
         await fifo;
         await manager.close();
@@ -324,11 +344,13 @@ describe('OperationManager', () => {
             null,
             1,
         ]) {
-            await expect(manager.launch({
+            const launchResult = manager.launch({
                 tool: 'read',
                 args: { executionPolicy },
                 run,
-            }))
+            });
+
+            await expect(launchResult)
                 .rejects.toMatchObject({ code: 'invalid_arguments' });
         }
 
@@ -404,14 +426,16 @@ describe('OperationManager', () => {
 
         expect(duplicate).toEqual(reply);
         expect(run).toHaveBeenCalledTimes(1);
-        await expect(manager.launch({
+        const launchResult = manager.launch({
             tool: 'read',
             args: {
                 requestId: 'same',
                 paths: ['b'],
             },
             run,
-        })).rejects.toMatchObject({ code: 'conflict' });
+        });
+
+        await expect(launchResult).rejects.toMatchObject({ code: 'conflict' });
         const failed = await manager.launch({
             tool: 'run',
             args: {},
@@ -456,17 +480,21 @@ describe('OperationManager', () => {
             queued.push(reply);
         }
 
-        await expect(manager.launch({
+        const launchResult2 = manager.launch({
             tool: 'read',
             args: {},
             run: queuedRun,
-        })).rejects.toMatchObject({ code: 'QUEUE_FULL' });
+        });
+
+        await expect(launchResult2).rejects.toMatchObject({ code: 'QUEUE_FULL' });
         expect((await manager.control('operations', {})).operations).toHaveLength(6);
-        expect(await manager.launch({
+        const launchResult = await manager.launch({
             tool: 'read',
             args: { requestId: 'q0' },
             run: queuedRun,
-        })).toEqual(queued[0]);
+        });
+
+        expect(launchResult).toEqual(queued[0]);
         await vi.advanceTimersByTimeAsync(5000);
         const observed = await running;
 
@@ -477,7 +505,9 @@ describe('OperationManager', () => {
         for (const reply of queued) {
             const operation = reply.operation as { id: string };
 
-            expect(await manager.control('operation_cancel', { id: operation.id })).toMatchObject({ operation: { state: 'cancelled' } });
+            const controlResult = await manager.control('operation_cancel', { id: operation.id });
+
+            expect(controlResult).toMatchObject({ operation: { state: 'cancelled' } });
         }
 
         gate.resolve({ value: 'finished' });
@@ -549,10 +579,12 @@ describe('OperationManager', () => {
             tool: 'run',
             args: {},
             run: (execution) => {
-                const context = execution;
+                if (execution) {
+                    const oversizedOutput = 'a'.repeat(200000);
 
-                context?.log('stdout', 'a'.repeat(200000));
-                context?.log('stderr', 'error');
+                    execution.log('stdout', oversizedOutput);
+                    execution.log('stderr', 'error');
+                }
 
                 return Promise.resolve({ value: 42 });
             },
@@ -564,18 +596,24 @@ describe('OperationManager', () => {
         });
 
         expect(page.logsTruncated).toBe(true);
-        expect(await manager.control('operation_status', {
+        const controlResult = await manager.control('operation_status', {
             id,
             cursor: 0,
-        })).toEqual(page);
-        expect(await manager.control('operation_result', { id })).toMatchObject({
+        });
+
+        expect(controlResult).toEqual(page);
+        const controlResult3 = await manager.control('operation_result', { id });
+
+        expect(controlResult3).toMatchObject({
             operation: { state: 'completed' },
             result: { value: 42 },
         });
-        await expect(manager.control('operation_status', {
+        const controlResult2 = manager.control('operation_status', {
             id,
             cursor: 1000000,
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(controlResult2).rejects.toMatchObject({ code: 'invalid_arguments' });
         await manager.close();
     });
 
@@ -592,15 +630,21 @@ describe('OperationManager', () => {
         const fresh = new OperationManager('code');
         const vault = new OperationManager('obsidian');
 
-        await expect(fresh.control('operation_status', { id })).rejects.toMatchObject({ code: 'not_found' });
-        await expect(vault.control('operation_status', { id })).rejects.toMatchObject({ code: 'not_found' });
+        const controlResult2 = fresh.control('operation_status', { id });
+
+        await expect(controlResult2).rejects.toMatchObject({ code: 'not_found' });
+        const controlResult = vault.control('operation_status', { id });
+
+        await expect(controlResult).rejects.toMatchObject({ code: 'not_found' });
         const repeated = await fresh.launch(options);
 
         expect(repeated.operation).not.toMatchObject({ id });
         expect(run).toHaveBeenCalledTimes(2);
         await manager.close();
         expect((await manager.control('operations', {})).operations).toEqual([]);
-        await expect(manager.launch(options)).rejects.toMatchObject({ code: 'conflict' });
+        const launchResult = manager.launch(options);
+
+        await expect(launchResult).rejects.toMatchObject({ code: 'conflict' });
         await fresh.close();
         await vault.close();
     });
@@ -661,7 +705,9 @@ describe('OperationManager', () => {
 
             return (result.operation as { state: string }).state === 'completed';
         });
-        expect(await manager.control('operation_result', { id })).toMatchObject({ result: { value: 'not timed out in queue' } });
+        const controlResult = await manager.control('operation_result', { id });
+
+        expect(controlResult).toMatchObject({ result: { value: 'not timed out in queue' } });
         await manager.close();
         const { manager: deadlineManager } = createManager();
         const pendingDeadline = deadlineManager.launch({
@@ -696,7 +742,10 @@ describe('OperationManager', () => {
         const retained = await manager.control('operation_result', { id });
 
         expect(retained.totalChars).toBe(1_000_000);
-        expect(String(retained.resultJson)).toContain('a'.repeat(100));
+        const StringResult = String(retained.resultJson);
+        const repeatResult = 'a'.repeat(100);
+
+        expect(StringResult).toContain(repeatResult);
         const oversized = await manager.launch({
             tool: 'read',
             args: {},
@@ -724,7 +773,9 @@ describe('OperationManager', () => {
             await manager.launch(options);
         }
 
-        await expect(manager.control('operation_result', { id })).rejects.toMatchObject({ code: 'not_found' });
+        const controlResult = manager.control('operation_result', { id });
+
+        await expect(controlResult).rejects.toMatchObject({ code: 'not_found' });
         expect((await manager.control('operations', {})).operations).toHaveLength(100);
         const now = Date.now();
 
@@ -764,16 +815,24 @@ describe('OperationManager', () => {
             offset = Number(page.nextOffset);
         }
 
-        expect(JSON.parse(text)).toEqual(expected);
+        const parsed = JSON.parse(text);
+
+        expect(parsed).toEqual(expected);
         await manager.close();
     });
 });
 
 describe('deadline and cooperative cancellation', () => {
     it('defaults to 60 and accepts arbitrarily long finite positive integer timeouts', () => {
-        expect(executionTimeout(undefined)).toBe(60);
-        expect(executionTimeout(10800)).toBe(10800);
-        expect(executionTimeout(1e100)).toBe(1e100);
+        const executionTimeoutResult3 = executionTimeout(undefined);
+
+        expect(executionTimeoutResult3).toBe(60);
+        const executionTimeoutResult = executionTimeout(10800);
+
+        expect(executionTimeoutResult).toBe(10800);
+        const executionTimeoutResult2 = executionTimeout(1e100);
+
+        expect(executionTimeoutResult2).toBe(1e100);
         for (const value of [
             0,
             -1,
@@ -794,7 +853,9 @@ describe('deadline and cooperative cancellation', () => {
         vi.advanceTimersByTime(2_147_483_647);
         expect(abort).not.toHaveBeenCalled();
         stop();
-        expect(vi.getTimerCount()).toBe(0);
+        const timerCount = vi.getTimerCount();
+
+        expect(timerCount).toBe(0);
         const stopShort = scheduleDeadline(60, abort);
 
         vi.advanceTimersByTime(60000);
@@ -805,7 +866,9 @@ describe('deadline and cooperative cancellation', () => {
         const controller = new AbortController();
 
         controller.abort(new Error('cancelled'));
-        await expect(createCommandExecution({ signal: controller.signal }).checkpoint()).rejects.toThrow('cancelled');
+        const checkpointResult = createCommandExecution({ signal: controller.signal }).checkpoint();
+
+        await expect(checkpointResult).rejects.toThrow('cancelled');
     });
 
     it('isolates signals, logs and changes of overlapping real managed callbacks', async () => {
@@ -880,7 +943,9 @@ describe('deadline and cooperative cancellation', () => {
                 firstLaunch,
                 secondLaunch,
             ]);
-            expect(await manager.control('operation_result', { id: first.operation.id })).toMatchObject({
+            const controlResult = await manager.control('operation_result', { id: first.operation.id });
+
+            expect(controlResult).toMatchObject({
                 operation: {
                     state: 'cancelled',
                     changedPaths: [],
@@ -892,7 +957,9 @@ describe('deadline and cooperative cancellation', () => {
                     },
                 ],
             });
-            expect(await manager.control('operation_result', { id: second.operation.id })).toMatchObject({
+            const controlResult2 = await manager.control('operation_result', { id: second.operation.id });
+
+            expect(controlResult2).toMatchObject({
                 operation: {
                     state: 'completed',
                     changedPaths: ['second.md'],

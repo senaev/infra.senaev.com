@@ -25,7 +25,9 @@ describe('operation retention regressions', () => {
                 code: 'command_failed',
                 operation: { state: 'failed' },
             });
-            expect(JSON.stringify(await manager.control('operation_result', { id: oversized.operation.id })).length).toBeLessThan(2000);
+            const controlResult = await manager.control('operation_result', { id: oversized.operation.id });
+
+            expect(JSON.stringify(controlResult).length).toBeLessThan(2000);
             const circular: Record<string, unknown> = {};
 
             circular.self = circular;
@@ -87,7 +89,9 @@ describe('operation retention regressions', () => {
         const first = await manager.control('operation_status', { id: retry.operation.id }) as OperationObservation;
 
         expect(first.logs).toHaveLength(1);
-        expect(first.logs[0]?.text).toBe('x'.repeat(20000));
+        const repeatResult = 'x'.repeat(20000);
+
+        expect(first.logs[0]?.text).toBe(repeatResult);
         release();
         await launch;
         const second = await manager.control('operation_result', {
@@ -95,7 +99,9 @@ describe('operation retention regressions', () => {
             cursor: first.nextCursor,
         }) as OperationObservation;
 
-        expect(second.logs.map((log) => log.text).join('')).toBe('tail');
+        const joined = second.logs.map((log) => log.text).join('');
+
+        expect(joined).toBe('tail');
         expect((await manager.control('operation_result', { id: retry.operation.id }) as OperationObservation).logs[0]?.text).toBe(`${'x'.repeat(20000)}tail`);
         await manager.close();
     });
@@ -131,7 +137,9 @@ describe('operation retention regressions', () => {
             cursor = page.nextCursor;
         }
 
-        expect(text).toBe('\n'.repeat(4000));
+        const repeatResult = '\n'.repeat(4000);
+
+        expect(text).toBe(repeatResult);
         await manager.close();
     });
 });

@@ -13,7 +13,9 @@ function generateRandomShortLinkId(): string {
     let id = '';
 
     for (let i = 0; i < ID_LENGTH; i++) {
-        id += ALPHABET.charAt(randomInt(0, ALPHABET.length));
+        const alphabetIndex = randomInt(0, ALPHABET.length);
+
+        id += ALPHABET.charAt(alphabetIndex);
     }
 
     return id;

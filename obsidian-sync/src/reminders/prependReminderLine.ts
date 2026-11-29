@@ -27,10 +27,16 @@ async function readOrEmpty(path: string): Promise<string> {
  * tools, so it cannot race with obsidian-reminders_create on the same file.
  */
 export async function prependReminderLine(line: string): Promise<void> {
-    await withFileMutation(REMINDERS_FILE_PATH, async () => {
-        await mkdir(dirname(REMINDERS_FILE_PATH), { recursive: true });
+    const execution = createCommandExecution();
 
-        const { content } = insertLines(await readOrEmpty(REMINDERS_FILE_PATH), {
+    await withFileMutation(REMINDERS_FILE_PATH, async () => {
+        const remindersDirectory = dirname(REMINDERS_FILE_PATH);
+
+        await mkdir(remindersDirectory, { recursive: true });
+
+        const remindersContent = await readOrEmpty(REMINDERS_FILE_PATH);
+
+        const { content } = insertLines(remindersContent, {
             afterLine: 0,
             blankLinesBefore: 0,
             blankLinesAfter: 1,
@@ -38,5 +44,5 @@ export async function prependReminderLine(line: string): Promise<void> {
         });
 
         await replaceFileAtomically(REMINDERS_FILE_PATH, content);
-    }, createCommandExecution());
+    }, execution);
 }

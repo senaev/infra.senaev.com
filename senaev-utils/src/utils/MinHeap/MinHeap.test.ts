@@ -30,19 +30,27 @@ describe('MinHeap', () => {
             'b',
         ]);
 
-        expect(heap.pop()).toStrictEqual([
+        const popped4 = heap.pop();
+
+        expect(popped4).toStrictEqual([
             1,
             'a',
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped2 = heap.pop();
+
+        expect(popped2).toStrictEqual([
             2,
             'b',
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped3 = heap.pop();
+
+        expect(popped3).toStrictEqual([
             3,
             'c',
         ]);
-        expect(heap.pop()).toStrictEqual(undefined);
+        const popped = heap.pop();
+
+        expect(popped).toStrictEqual(undefined);
     });
 
     it('solve complex case', () => {
@@ -71,13 +79,17 @@ describe('MinHeap', () => {
         const expected = array.sort((a, b) => a - b);
 
         for (const value of expected) {
-            expect(heap.pop()).toStrictEqual([
+            const popped = heap.pop();
+
+            expect(popped).toStrictEqual([
                 value,
                 value,
             ]);
         }
 
-        expect(heap.pop()).toStrictEqual(undefined);
+        const popped = heap.pop();
+
+        expect(popped).toStrictEqual(undefined);
     });
 
     it('dynamic add and remove', () => {
@@ -91,11 +103,15 @@ describe('MinHeap', () => {
             -500,
         ]);
 
-        expect(heap.pop()).toStrictEqual([
+        const popped5 = heap.pop();
+
+        expect(popped5).toStrictEqual([
             -500,
             -500,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped = heap.pop();
+
+        expect(popped).toStrictEqual([
             1,
             1,
         ]);
@@ -105,15 +121,21 @@ describe('MinHeap', () => {
             1,
             -200,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped4 = heap.pop();
+
+        expect(popped4).toStrictEqual([
             -200,
             -200,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped3 = heap.pop();
+
+        expect(popped3).toStrictEqual([
             -1,
             -1,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped2 = heap.pop();
+
+        expect(popped2).toStrictEqual([
             1,
             1,
         ]);

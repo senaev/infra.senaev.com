@@ -33,9 +33,15 @@ afterEach(async () => {
 
 describe('normalizeVaultPath', () => {
     it('reads a leading slash as the vault root and drops "./" and trailing slashes', () => {
-        expect(normalizeVaultPath('/notes/Deep.md', 'path')).toBe('notes/Deep.md');
-        expect(normalizeVaultPath('./notes/', 'path')).toBe('notes');
-        expect(normalizeVaultPath('', 'path')).toBe('');
+        const normalizeVaultPathResult3 = normalizeVaultPath('/notes/Deep.md', 'path');
+
+        expect(normalizeVaultPathResult3).toBe('notes/Deep.md');
+        const normalizeVaultPathResult2 = normalizeVaultPath('./notes/', 'path');
+
+        expect(normalizeVaultPathResult2).toBe('notes');
+        const normalizeVaultPathResult = normalizeVaultPath('', 'path');
+
+        expect(normalizeVaultPathResult).toBe('');
     });
 
     it('rejects paths that climb out of the vault, and forbidden characters', () => {
@@ -50,7 +56,9 @@ describe('vault exclusions', () => {
         const listed = await listTool(vault.config, { recursive: true });
         const searched = await searchTool(vault.config, { queries: ['secret'] });
 
-        expect(listed.entries.map((entry) => entry.path)).toEqual([
+        const entriesItems = listed.entries.map((entry) => entry.path);
+
+        expect(entriesItems).toEqual([
             'notes/Deep.md',
             'Visible.md',
         ]);
@@ -60,7 +68,9 @@ describe('vault exclusions', () => {
     it('does not show excluded folders in a folder listing', async () => {
         const listed = await listTool(vault.config, {});
 
-        expect(listed.entries.map((entry) => entry.path)).toEqual([
+        const entriesItems = listed.entries.map((entry) => entry.path);
+
+        expect(entriesItems).toEqual([
             'notes',
             'Visible.md',
         ]);
@@ -73,24 +83,40 @@ describe('vault exclusions', () => {
         'notes/.hidden.md',
         'Drawing.excalidraw.md',
     ])('refuses to read %s', async (path) => {
-        await expect(readTool(vault.config, { paths: [path] })).rejects.toMatchObject({ code: 'forbidden_path' });
+        const readResult = readTool(vault.config, { paths: [path] });
+
+        await expect(readResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 
     it('refuses to list an excluded folder', async () => {
-        await expect(listTool(vault.config, { folder: '.trash' })).rejects.toMatchObject({ code: 'forbidden_path' });
+        const listResult = listTool(vault.config, { folder: '.trash' });
+
+        await expect(listResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 
     it('never follows a symlink, to a file or to a folder', async () => {
-        await symlink(vault.path('.obsidian/workspace.md'), vault.path('Link.md'));
-        await symlink(vault.path('plugins'), vault.path('linked-folder'));
+        const workspacePath = vault.path('.obsidian/workspace.md');
+        const linkPath = vault.path('Link.md');
+
+        await symlink(workspacePath, linkPath);
+        const pluginsPath = vault.path('plugins');
+        const linkedFolderPath = vault.path('linked-folder');
+
+        await symlink(pluginsPath, linkedFolderPath);
 
         const listed = await listTool(vault.config, { recursive: true });
 
-        expect(listed.entries.map((entry) => entry.path)).toEqual([
+        const entriesItems = listed.entries.map((entry) => entry.path);
+
+        expect(entriesItems).toEqual([
             'notes/Deep.md',
             'Visible.md',
         ]);
-        await expect(readTool(vault.config, { paths: ['Link.md'] })).rejects.toMatchObject({ code: 'forbidden_path' });
-        await expect(listTool(vault.config, { folder: 'linked-folder' })).rejects.toMatchObject({ code: 'forbidden_path' });
+        const readResult = readTool(vault.config, { paths: ['Link.md'] });
+
+        await expect(readResult).rejects.toMatchObject({ code: 'forbidden_path' });
+        const listResult = listTool(vault.config, { folder: 'linked-folder' });
+
+        await expect(listResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 });

@@ -61,38 +61,56 @@ describe('formatBytes', () => {
 
     testCases.forEach(({ bytes, expected }) => {
         test(`formatBytes(${bytes}) -> ${expected}`, () => {
-            expect(formatBytes(bytes)).toBe(expected);
+            const formattedBytes = formatBytes(bytes);
+
+            expect(formattedBytes).toBe(expected);
         });
     });
 
     test('should keep one fractional digit for non-byte units below ten', () => {
-        expect(formatBytes(1280 as Bytes)).toBe('1.3 KB');
+        const formattedBytes = formatBytes(1280 as Bytes);
+
+        expect(formattedBytes).toBe('1.3 KB');
     });
 
     test('should round to the nearest whole number for non-byte units from ten and above', () => {
-        expect(formatBytes(10702848 as Bytes)).toBe('10 MB');
+        const formattedBytes = formatBytes(10702848 as Bytes);
+
+        expect(formattedBytes).toBe('10 MB');
     });
 
     describe('fractionDigits', () => {
         test('renders a fixed number of digits regardless of unit or magnitude', () => {
-            expect(formatBytes(0 as Bytes, { fractionDigits: 2 })).toBe('0.00 B');
-            expect(formatBytes(1280 as Bytes, { fractionDigits: 2 })).toBe('1.25 KB');
-            expect(formatBytes(10702848 as Bytes, { fractionDigits: 2 })).toBe('10.21 MB');
+            const formattedBytes = formatBytes(0 as Bytes, { fractionDigits: 2 });
+
+            expect(formattedBytes).toBe('0.00 B');
+            const formattedBytes2 = formatBytes(1280 as Bytes, { fractionDigits: 2 });
+
+            expect(formattedBytes2).toBe('1.25 KB');
+            const formattedBytes3 = formatBytes(10702848 as Bytes, { fractionDigits: 2 });
+
+            expect(formattedBytes3).toBe('10.21 MB');
         });
 
         test('accepts zero digits', () => {
-            expect(formatBytes(1536 as Bytes, { fractionDigits: 0 })).toBe('2 KB');
+            const formattedBytes = formatBytes(1536 as Bytes, { fractionDigits: 0 });
+
+            expect(formattedBytes).toBe('2 KB');
         });
     });
 
     describe('values outside the unit table', () => {
         test('clamps the unit instead of running past the last one', () => {
             // 1 PB has no unit of its own, so it stays in TB.
-            expect(formatBytes((1024 ** 5) as Bytes)).toBe('1024 TB');
+            const formattedBytes = formatBytes((1024 ** 5) as Bytes);
+
+            expect(formattedBytes).toBe('1024 TB');
         });
 
         test('renders a negative value in bytes rather than producing NaN', () => {
-            expect(formatBytes(-5 as Bytes)).toBe('-5 B');
+            const formattedBytes = formatBytes(-5 as Bytes);
+
+            expect(formattedBytes).toBe('-5 B');
         });
     });
 });

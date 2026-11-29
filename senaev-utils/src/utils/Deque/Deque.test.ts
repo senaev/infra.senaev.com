@@ -59,14 +59,18 @@ describe('Denque.prototype.constructor', () => {
         const b = new Deque([]);
 
         expect(a.length).toBeGreaterThanOrEqual(4);
-        expect(a.toArray()).toEqual([
+        const items2 = a.toArray();
+
+        expect(items2).toEqual([
             1,
             2,
             3,
             4,
         ]);
         expect(b.length).toBe(0);
-        expect(b.toArray()).toEqual([]);
+        const items = b.toArray();
+
+        expect(items).toEqual([]);
     });
 
     it('should handle a high volume with no out of memory exception', () => {
@@ -131,7 +135,9 @@ describe('Denque.prototype.toArray', () => {
             4,
         ]);
 
-        expect(a.toArray()).toEqual([
+        const items = a.toArray();
+
+        expect(items).toEqual([
             1,
             2,
             3,
@@ -165,15 +171,21 @@ describe('Denque.prototype.push', () => {
 
         expect(ret).toBe(1);
         expect(a.length).toBe(1);
-        expect(a.at(0)).toBe(0);
+        const item = a.at(0);
+
+        expect(item).toBe(0);
         ret = a.push('');
         expect(ret).toBe(2);
         expect(a.length).toBe(2);
-        expect(a.at(1)).toBe('');
+        const item2 = a.at(1);
+
+        expect(item2).toBe('');
         ret = a.push(null);
         expect(ret).toBe(3);
         expect(a.length).toBe(3);
-        expect(a.at(2)).toBe(null);
+        const item3 = a.at(2);
+
+        expect(item3).toBe(null);
     });
 
     it('Should add single argument - plenty of capacity', () => {
@@ -192,7 +204,9 @@ describe('Denque.prototype.push', () => {
         expect(ret).toBe(before + 1);
         expect(a.length).toBe(ret);
         expect(ret).toBe(6);
-        expect(a.toArray()).toEqual([
+        const items = a.toArray();
+
+        expect(items).toEqual([
             1,
             2,
             3,
@@ -228,7 +242,9 @@ describe('Denque.prototype.push', () => {
         expect(ret).toBe(before + 1);
         expect(a.length).toBe(ret);
         expect(ret).toBe(16);
-        expect(a.toArray()).toEqual([
+        const items = a.toArray();
+
+        expect(items).toEqual([
             1,
             2,
             3,
@@ -275,7 +291,9 @@ describe('Denque.prototype.push', () => {
         expect(ret).toBe(before + 1);
         expect(a.length).toBe(ret);
         expect(ret).toBe(17);
-        expect(a.toArray()).toEqual([
+        const items = a.toArray();
+
+        expect(items).toEqual([
             1,
             2,
             3,
@@ -306,9 +324,15 @@ describe('Denque.prototype.push', () => {
         a.push(4);
 
         expect(a.length).toBe(3);
-        expect(a.at(0)).toBe(2);
-        expect(a.at(1)).toBe(3);
-        expect(a.at(2)).toBe(4);
+        const item = a.at(0);
+
+        expect(item).toBe(2);
+        const item2 = a.at(1);
+
+        expect(item2).toBe(3);
+        const item3 = a.at(2);
+
+        expect(item3).toBe(4);
     });
 });
 
@@ -337,15 +361,21 @@ describe('Denque.prototype.unshift', () => {
 
         expect(ret).toBe(1);
         expect(a.length).toBe(1);
-        expect(a.at(0)).toBe(0);
+        const item = a.at(0);
+
+        expect(item).toBe(0);
         ret = a.unshift('');
         expect(ret).toBe(2);
         expect(a.length).toBe(2);
-        expect(a.at(0)).toBe('');
+        const item2 = a.at(0);
+
+        expect(item2).toBe('');
         ret = a.unshift(null);
         expect(ret).toBe(3);
         expect(a.length).toBe(3);
-        expect(a.at(0)).toBe(null);
+        const item3 = a.at(0);
+
+        expect(item3).toBe(null);
     });
 
     it('Should add single argument - plenty of capacity', () => {
@@ -364,7 +394,9 @@ describe('Denque.prototype.unshift', () => {
         expect(ret).toBe(before + 1);
         expect(a.length).toBe(ret);
         expect(ret).toBe(6);
-        expect(a.toArray()).toEqual([
+        const items = a.toArray();
+
+        expect(items).toEqual([
             1,
             1,
             2,
@@ -400,7 +432,9 @@ describe('Denque.prototype.unshift', () => {
         expect(ret).toBe(before + 1);
         expect(a.length).toBe(ret);
         expect(ret).toBe(16);
-        expect(a.toArray()).toEqual([
+        const items = a.toArray();
+
+        expect(items).toEqual([
             1,
             1,
             2,
@@ -447,7 +481,9 @@ describe('Denque.prototype.unshift', () => {
         expect(ret).toBe(before + 1);
         expect(a.length).toBe(ret);
         expect(ret).toBe(17);
-        expect(a.toArray()).toEqual([
+        const items = a.toArray();
+
+        expect(items).toEqual([
             1,
             1,
             2,
@@ -478,9 +514,15 @@ describe('Denque.prototype.unshift', () => {
         a.unshift(0);
 
         expect(a.length).toBe(3);
-        expect(a.at(0)).toBe(0);
-        expect(a.at(1)).toBe(1);
-        expect(a.at(2)).toBe(2);
+        const item = a.at(0);
+
+        expect(item).toBe(0);
+        const item2 = a.at(1);
+
+        expect(item2).toBe(1);
+        const item3 = a.at(2);
+
+        expect(item3).toBe(2);
     });
 });
 
@@ -489,8 +531,12 @@ describe('Denque.prototype.pop', () => {
         const a = new Deque();
 
         expect(a.length).toBe(0);
-        expect(a.pop()).toBeUndefined();
-        expect(a.pop()).toBeUndefined();
+        const popped = a.pop();
+
+        expect(popped).toBeUndefined();
+        const popped2 = a.pop();
+
+        expect(popped2).toBeUndefined();
         expect(a.length).toBe(0);
     });
 
@@ -510,11 +556,17 @@ describe('Denque.prototype.pop', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.pop()).toBe(9);
-        expect(a.pop()).toBe(8);
+        const popped2 = a.pop();
+
+        expect(popped2).toBe(9);
+        const popped = a.pop();
+
+        expect(popped).toBe(8);
         b.pop();
         b.pop();
-        expect(a.toArray()).toEqual(b);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -533,9 +585,16 @@ describe('Denque.prototype.pop', () => {
         b.push(1, 2, 3, 4, 5);
         b.unshift(1, 2, 3);
         b.pop();
-        expect(a.toArray()).toEqual(b);
-        expect(a.pop()).toBe(b.pop());
-        expect(a.toArray()).toEqual(b);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
+        const popped3 = a.pop();
+        const popped4 = b.pop();
+
+        expect(popped3).toBe(popped4);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
     });
 });
 
@@ -544,8 +603,12 @@ describe('Deque.prototype.shift', () => {
         const a = new Deque();
 
         expect(a.length).toBe(0);
-        expect(a.shift()).toBeUndefined();
-        expect(a.shift()).toBeUndefined();
+        const shifted = a.shift();
+
+        expect(shifted).toBeUndefined();
+        const shifted2 = a.shift();
+
+        expect(shifted2).toBeUndefined();
         expect(a.length).toBe(0);
     });
 
@@ -565,11 +628,17 @@ describe('Deque.prototype.shift', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.shift()).toBe(1);
-        expect(a.shift()).toBe(2);
+        const shifted2 = a.shift();
+
+        expect(shifted2).toBe(1);
+        const shifted = a.shift();
+
+        expect(shifted).toBe(2);
         b.shift();
         b.shift();
-        expect(a.toArray()).toEqual(b);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -588,9 +657,16 @@ describe('Deque.prototype.shift', () => {
         b.push(1, 2, 3, 4, 5);
         b.unshift(1, 2, 3);
         b.shift();
-        expect(a.toArray()).toEqual(b);
-        expect(a.shift()).toBe(b.shift());
-        expect(a.toArray()).toEqual(b);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
+        const shifted3 = a.shift();
+        const shifted4 = b.shift();
+
+        expect(shifted3).toBe(shifted4);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
     });
 });
 
@@ -598,13 +674,17 @@ describe('Denque.prototype.isEmpty', () => {
     it('should return true on empty denque', () => {
         const a = new Deque();
 
-        expect(a.isEmpty()).toBe(true);
+        const isEmptyResult = a.isEmpty();
+
+        expect(isEmptyResult).toBe(true);
     });
 
     it('should return false on denque with items', () => {
         const a = new Deque([1]);
 
-        expect(a.isEmpty()).toBe(false);
+        const isEmptyResult = a.isEmpty();
+
+        expect(isEmptyResult).toBe(false);
     });
 });
 
@@ -613,8 +693,12 @@ describe('Denque.prototype.peekBack', () => {
         const a = new Deque();
 
         expect(a.length).toBe(0);
-        expect(a.peekBack()).toBeUndefined();
-        expect(a.peekBack()).toBeUndefined();
+        const peekBackResult = a.peekBack();
+
+        expect(peekBackResult).toBeUndefined();
+        const peekBackResult2 = a.peekBack();
+
+        expect(peekBackResult2).toBeUndefined();
         expect(a.length).toBe(0);
     });
 
@@ -631,7 +715,9 @@ describe('Denque.prototype.peekBack', () => {
             9,
         ]);
 
-        expect(a.peekBack()).toBe(9);
+        const peekBackResult = a.peekBack();
+
+        expect(peekBackResult).toBe(9);
 
         let l = 5;
 
@@ -639,14 +725,18 @@ describe('Denque.prototype.peekBack', () => {
             a.pop();
         }
 
-        expect(a.toArray()).toEqual([
+        const items = a.toArray();
+
+        expect(items).toEqual([
             1,
             2,
             3,
             4,
         ]);
 
-        expect(a.peekBack()).toBe(4);
+        const peekBackResult2 = a.peekBack();
+
+        expect(peekBackResult2).toBe(4);
     });
 });
 
@@ -659,9 +749,13 @@ describe('Denque.prototype.clear', () => {
             4,
         ]);
 
-        expect(a.isEmpty()).toBe(false);
+        const isEmptyResult2 = a.isEmpty();
+
+        expect(isEmptyResult2).toBe(false);
         a.clear();
-        expect(a.isEmpty()).toBe(true);
+        const isEmptyResult = a.isEmpty();
+
+        expect(isEmptyResult).toBe(true);
     });
 });
 
@@ -670,7 +764,9 @@ describe('Denque.prototype.removeOne', () => {
         const a = new Deque();
 
         expect(a.length).toBe(0);
-        expect(a.removeOne(1)).toBeUndefined();
+        const removeOneResult = a.removeOne(1);
+
+        expect(removeOneResult).toBeUndefined();
         expect(a.length).toBe(0);
     });
 
@@ -682,15 +778,25 @@ describe('Denque.prototype.removeOne', () => {
         b.push('foobaz');
         expect(a.length).toBe(0);
         // @ts-expect-error -- wrong type
-        expect(a.removeOne('foobar')).toBeUndefined();
+        const removeOneResult5 = a.removeOne('foobar');
+
+        expect(removeOneResult5).toBeUndefined();
         // @ts-expect-error -- wrong type
-        expect(b.removeOne(-1, 2)).toBe('foobaz');
+        const removeOneResult2 = b.removeOne(-1, 2);
+
+        expect(removeOneResult2).toBe('foobaz');
         // @ts-expect-error -- wrong type
-        expect(b.removeOne(-4, 0)).toBeUndefined();
+        const removeOneResult4 = b.removeOne(-4, 0);
+
+        expect(removeOneResult4).toBeUndefined();
         // @ts-expect-error -- wrong type
-        expect(b.removeOne(3, 2)).toBeUndefined();
+        const removeOneResult3 = b.removeOne(3, 2);
+
+        expect(removeOneResult3).toBeUndefined();
         // @ts-expect-error -- wrong type
-        expect(a.removeOne({})).toBeUndefined();
+        const removeOneResult = a.removeOne({});
+
+        expect(removeOneResult).toBeUndefined();
         expect(a.length).toBe(0);
     });
 });
@@ -701,8 +807,12 @@ describe('Denque.prototype.remove', () => {
 
         expect(a.length).toBe(0);
         // @ts-expect-error -- wrong type
-        expect(a.remove(1)).toBeUndefined();
-        expect(a.remove(2, 3)).toBeUndefined();
+        const removeResult2 = a.remove(1);
+
+        expect(removeResult2).toBeUndefined();
+        const removeResult = a.remove(2, 3);
+
+        expect(removeResult).toBeUndefined();
         expect(a.length).toBe(0);
     });
 
@@ -713,7 +823,9 @@ describe('Denque.prototype.remove', () => {
         q.push(2); // 2
         q.push(3); // 3
         expect(q.length).toBe(3);
-        expect(q.remove(-2, 2)).toEqual([
+        const removeResult = q.remove(-2, 2);
+
+        expect(removeResult).toEqual([
             2,
             3,
         ]); // [ 2, 3 ]
@@ -728,13 +840,23 @@ describe('Denque.prototype.remove', () => {
         b.push('foobaz');
         expect(a.length).toBe(0);
         // @ts-expect-error -- wrong type
-        expect(a.remove('foobar')).toBeUndefined();
-        expect(b.remove(-1, 0)).toBeUndefined();
+        const removeResult5 = a.remove('foobar');
+
+        expect(removeResult5).toBeUndefined();
+        const removeResult = b.remove(-1, 0);
+
+        expect(removeResult).toBeUndefined();
         expect(b.remove(-1, 2)!.length).toBe(1);
-        expect(b.remove(-5, 1)).toBeUndefined();
-        expect(b.remove(66, 0)).toBeUndefined();
+        const removeResult2 = b.remove(-5, 1);
+
+        expect(removeResult2).toBeUndefined();
+        const removeResult3 = b.remove(66, 0);
+
+        expect(removeResult3).toBeUndefined();
         // @ts-expect-error -- wrong type
-        expect(a.remove({})).toBeUndefined();
+        const removeResult4 = a.remove({});
+
+        expect(removeResult4).toBeUndefined();
         expect(a.length).toBe(0);
     });
 
@@ -754,9 +876,17 @@ describe('Denque.prototype.remove', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.remove(0, 1)).toEqual(b.splice(0, 1));
-        expect(a.remove(0, 1)).toEqual(b.splice(0, 1));
-        expect(a.toArray()).toEqual(b);
+        const removeResult3 = a.remove(0, 1);
+        const spliceResult3 = b.splice(0, 1);
+
+        expect(removeResult3).toEqual(spliceResult3);
+        const removeResult = a.remove(0, 1);
+        const spliceResult = b.splice(0, 1);
+
+        expect(removeResult).toEqual(spliceResult);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -775,9 +905,16 @@ describe('Denque.prototype.remove', () => {
         b.push(1, 2, 3, 4, 5);
         b.unshift(1, 2, 3);
         b.splice(0, 1);
-        expect(a.toArray()).toEqual(b);
-        expect(a.remove(0, 1)).toEqual(b.splice(0, 1));
-        expect(a.toArray()).toEqual(b);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
+        const removeResult2 = a.remove(0, 1);
+        const spliceResult2 = b.splice(0, 1);
+
+        expect(removeResult2).toEqual(spliceResult2);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
     });
 
     it('Should return the item at the back of the denque', () => {
@@ -795,8 +932,13 @@ describe('Denque.prototype.remove', () => {
         const b = [];
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
-        expect(a.remove(8, 1)).toEqual(b.splice(8, 1));
-        expect(a.toArray()).toEqual(b);
+        const removeResult = a.remove(8, 1);
+        const spliceResult = b.splice(8, 1);
+
+        expect(removeResult).toEqual(spliceResult);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -815,9 +957,16 @@ describe('Denque.prototype.remove', () => {
         b.push(1, 2, 3, 4, 5);
         b.unshift(1, 2, 3);
         b.splice(20, 1);
-        expect(a.toArray()).toEqual(b);
-        expect(a.remove(19, 1)).toEqual(b.splice(19, 1));
-        expect(a.toArray()).toEqual(b);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
+        const removeResult2 = a.remove(19, 1);
+        const spliceResult2 = b.splice(19, 1);
+
+        expect(removeResult2).toEqual(spliceResult2);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
     });
 
     it('Should return the item somewhere in the middle of the denque', () => {
@@ -836,10 +985,21 @@ describe('Denque.prototype.remove', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.remove(4, 1)).toEqual(b.splice(4, 1));
-        expect(a.remove(5, 1)).toEqual(b.splice(5, 1));
-        expect(a.remove(3, 1)).toEqual(b.splice(3, 1));
-        expect(a.toArray()).toEqual(b);
+        const removeResult4 = a.remove(4, 1);
+        const spliceResult4 = b.splice(4, 1);
+
+        expect(removeResult4).toEqual(spliceResult4);
+        const removeResult = a.remove(5, 1);
+        const spliceResult = b.splice(5, 1);
+
+        expect(removeResult).toEqual(spliceResult);
+        const removeResult2 = a.remove(3, 1);
+        const spliceResult2 = b.splice(3, 1);
+
+        expect(removeResult2).toEqual(spliceResult2);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -859,9 +1019,16 @@ describe('Denque.prototype.remove', () => {
         b.unshift(1, 2, 3);
         b.splice(7, 1);
 
-        expect(a.toArray()).toEqual(b);
-        expect(a.remove(1, 4)).toEqual(b.splice(1, 4));
-        expect(a.toArray()).toEqual(b);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
+        const removeResult3 = a.remove(1, 4);
+        const spliceResult3 = b.splice(1, 4);
+
+        expect(removeResult3).toEqual(spliceResult3);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
     });
 
     it('Should remove a number of items at the front of the denque', () => {
@@ -880,8 +1047,13 @@ describe('Denque.prototype.remove', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.remove(0, 5)).toEqual(b.splice(0, 5));
-        expect(a.toArray()).toEqual(b);
+        const removeResult2 = a.remove(0, 5);
+        const spliceResult2 = b.splice(0, 5);
+
+        expect(removeResult2).toEqual(spliceResult2);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -901,9 +1073,16 @@ describe('Denque.prototype.remove', () => {
         b.unshift(1, 2, 3);
         b.splice(0, 11);
 
-        expect(a.toArray()).toEqual(b);
-        expect(a.remove(0, 1)).toEqual(b.splice(0, 1));
-        expect(a.toArray()).toEqual(b);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
+        const removeResult = a.remove(0, 1);
+        const spliceResult = b.splice(0, 1);
+
+        expect(removeResult).toEqual(spliceResult);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
     });
 
     it('Should remove a number of items at the back of the denque', () => {
@@ -922,8 +1101,13 @@ describe('Denque.prototype.remove', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.remove(5, 4)).toEqual(b.splice(5, 4));
-        expect(a.toArray()).toEqual(b);
+        const removeResult = a.remove(5, 4);
+        const spliceResult = b.splice(5, 4);
+
+        expect(removeResult).toEqual(spliceResult);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -943,9 +1127,16 @@ describe('Denque.prototype.remove', () => {
         b.unshift(1, 2, 3);
         b.splice(16, 3);
 
-        expect(a.toArray()).toEqual(b);
-        expect(a.remove(5, 100)).toEqual(b.splice(5, 100));
-        expect(a.toArray()).toEqual(b);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
+        const removeResult2 = a.remove(5, 100);
+        const spliceResult2 = b.splice(5, 100);
+
+        expect(removeResult2).toEqual(spliceResult2);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
     });
 
     it('Should remove a number of items somewhere in the middle of the denque', () => {
@@ -964,8 +1155,13 @@ describe('Denque.prototype.remove', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.remove(3, 3)).toEqual(b.splice(3, 3));
-        expect(a.toArray()).toEqual(b);
+        const removeResult2 = a.remove(3, 3);
+        const spliceResult2 = b.splice(3, 3);
+
+        expect(removeResult2).toEqual(spliceResult2);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -986,9 +1182,16 @@ describe('Denque.prototype.remove', () => {
         b.unshift(1, 2, 3);
         b.splice(8, 6);
 
-        expect(a.toArray()).toEqual(b);
-        expect(a.remove(3, 3)).toEqual(b.splice(3, 3));
-        expect(a.toArray()).toEqual(b);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
+        const removeResult = a.remove(3, 3);
+        const spliceResult = b.splice(3, 3);
+
+        expect(removeResult).toEqual(spliceResult);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
     });
 
     it('Should clear denque', () => {
@@ -1008,7 +1211,9 @@ describe('Denque.prototype.remove', () => {
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
         a.remove(0, 9);
         b.splice(0, 9);
-        expect(a.toArray()).toEqual(b);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
     });
 });
 
@@ -1029,7 +1234,9 @@ describe('Denque.prototype.splice', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.splice(0, 2, 14, 15, 16)).toEqual([
+        const spliceResult3 = a.splice(0, 2, 14, 15, 16);
+
+        expect(spliceResult3).toEqual([
             1,
             2,
         ]);
@@ -1046,7 +1253,9 @@ describe('Denque.prototype.splice', () => {
             13,
         ]);
 
-        expect(a.toArray()).toEqual(b);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -1065,9 +1274,16 @@ describe('Denque.prototype.splice', () => {
         b.push(1, 2, 3, 4, 5);
         b.unshift(1, 2, 3);
         b.splice(0, 0, 17, 18, 19);
-        expect(a.toArray()).toEqual(b);
-        expect(a.splice(0, 2)).toEqual(b.splice(0, 2)); // remove
-        expect(a.toArray()).toEqual(b);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
+        const spliceResult = a.splice(0, 2);
+        const spliceResult2 = b.splice(0, 2);
+
+        expect(spliceResult).toEqual(spliceResult2); // remove
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
     });
 
     it('Should remove and add items like native splice method at the end of denque', () => {
@@ -1086,7 +1302,9 @@ describe('Denque.prototype.splice', () => {
 
         b.push(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-        expect(a.splice(a.length - 1, 1, 14, 15, 16)).toEqual([9]); // remove then add
+        const spliceResult = a.splice(a.length - 1, 1, 14, 15, 16);
+
+        expect(spliceResult).toEqual([9]); // remove then add
         a.splice(a.length, 0, [
             11,
             12,
@@ -1099,7 +1317,9 @@ describe('Denque.prototype.splice', () => {
             12,
             13,
         ]);
-        expect(a.toArray()).toEqual(b);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -1118,15 +1338,26 @@ describe('Denque.prototype.splice', () => {
         b.push(1, 2, 3, 4, 5);
         b.unshift(1, 2, 3);
         b.splice(b.length, 0, 17, 18, 19);
-        expect(a.toArray()).toEqual(b);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
         a.splice(18, 0, 18, 19);
         b.splice(18, 0, 18, 19);
-        expect(a.toArray()).toEqual(b);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
         a.splice(21, 0, 1, 2, 3, 4, 5, 6);
         b.splice(21, 0, 1, 2, 3, 4, 5, 6);
-        expect(a.toArray()).toEqual(b);
-        expect(a.splice(a.length - 1, 2)).toEqual(b.splice(b.length - 1, 2)); // remove
-        expect(a.toArray()).toEqual(b);
+        const items4 = a.toArray();
+
+        expect(items4).toEqual(b);
+        const spliceResult2 = a.splice(a.length - 1, 2);
+        const spliceResult3 = b.splice(b.length - 1, 2);
+
+        expect(spliceResult2).toEqual(spliceResult3); // remove
+        const items5 = a.toArray();
+
+        expect(items5).toEqual(b);
     });
 
     it('Should remove and add items like native splice method somewhere in the middle of denque', () => {
@@ -1150,11 +1381,15 @@ describe('Denque.prototype.splice', () => {
             12,
             13,
         ]);
-        expect(a.splice(7, 2, 14, 15, 16)).toEqual([
+        const spliceResult6 = a.splice(7, 2, 14, 15, 16);
+
+        expect(spliceResult6).toEqual([
             7,
             8,
         ]); // remove then add
-        expect(a.splice(10, 1, 17, 18)).toEqual([9]);
+        const spliceResult3 = a.splice(10, 1, 17, 18);
+
+        expect(spliceResult3).toEqual([9]);
 
         b.splice(2, 0, [
             11,
@@ -1163,7 +1398,9 @@ describe('Denque.prototype.splice', () => {
         ]);
         b.splice(7, 2, 14, 15, 16);
         b.splice(10, 1, 17, 18);
-        expect(a.toArray()).toEqual(b);
+        const items = a.toArray();
+
+        expect(items).toEqual(b);
         a.unshift(5);
         a.unshift(4);
         a.unshift(3);
@@ -1181,10 +1418,20 @@ describe('Denque.prototype.splice', () => {
         b.push(1, 2, 3, 4, 5);
         b.unshift(1, 2, 3);
 
-        expect(a.splice(3, 3, 16, 15, 14)).toEqual(b.splice(3, 3, 16, 15, 14));
-        expect(a.toArray()).toEqual(b);
-        expect(a.splice(6, 1)).toEqual(b.splice(6, 1));
-        expect(a.toArray()).toEqual(b);
+        const spliceResult4 = a.splice(3, 3, 16, 15, 14);
+        const spliceResult5 = b.splice(3, 3, 16, 15, 14);
+
+        expect(spliceResult4).toEqual(spliceResult5);
+        const items2 = a.toArray();
+
+        expect(items2).toEqual(b);
+        const spliceResult = a.splice(6, 1);
+        const spliceResult2 = b.splice(6, 1);
+
+        expect(spliceResult).toEqual(spliceResult2);
+        const items3 = a.toArray();
+
+        expect(items3).toEqual(b);
     });
 
     it('Should return undefined when index or count is invalid', () => {
@@ -1195,12 +1442,22 @@ describe('Denque.prototype.splice', () => {
         b.push('foobaz');
         expect(a.length).toBe(0);
         // @ts-expect-error -- wrong type
-        expect(a.splice('foobar')).toBeUndefined();
-        expect(b.splice(-1, 0)).toBeUndefined();
-        expect(b.splice(-5, 1)).toBeUndefined();
-        expect(b.splice(66, 0)).toBeUndefined();
+        const spliceResult5 = a.splice('foobar');
+
+        expect(spliceResult5).toBeUndefined();
+        const spliceResult = b.splice(-1, 0);
+
+        expect(spliceResult).toBeUndefined();
+        const spliceResult2 = b.splice(-5, 1);
+
+        expect(spliceResult2).toBeUndefined();
+        const spliceResult3 = b.splice(66, 0);
+
+        expect(spliceResult3).toBeUndefined();
         // @ts-expect-error -- wrong type
-        expect(a.splice({})).toBeUndefined();
+        const spliceResult4 = a.splice({});
+
+        expect(spliceResult4).toBeUndefined();
         expect(a.length).toBe(0);
     });
 
@@ -1208,7 +1465,9 @@ describe('Denque.prototype.splice', () => {
         const a = new Deque();
 
         expect(a.length).toBe(0);
-        expect(a.splice(1, 0)).toBeUndefined();
+        const spliceResult = a.splice(1, 0);
+
+        expect(spliceResult).toBeUndefined();
     });
 
     it('Should return undefined when trying to remove further than current size', () => {
@@ -1219,17 +1478,27 @@ describe('Denque.prototype.splice', () => {
         a.push('foobar2');
         a.push('foobar3');
         expect(a.length).toBe(4);
-        expect(a.splice(4, 234)).toBeUndefined();
+        const spliceResult = a.splice(4, 234);
+
+        expect(spliceResult).toBeUndefined();
     });
 
     it('Should remove and add items like native splice method to the empty denque', () => {
         const a = new Deque();
 
-        expect(a.splice(0, 0, 1)).toEqual([]);
-        expect(a.toArray()).toEqual([1]);
+        const spliceResult = a.splice(0, 0, 1);
+
+        expect(spliceResult).toEqual([]);
+        const items = a.toArray();
+
+        expect(items).toEqual([1]);
         a.clear();
-        expect(a.splice(0, 0, 1, 2, 3, 4, 5)).toEqual([]);
-        expect(a.toArray()).toEqual([
+        const spliceResult3 = a.splice(0, 0, 1, 2, 3, 4, 5);
+
+        expect(spliceResult3).toEqual([]);
+        const items4 = a.toArray();
+
+        expect(items4).toEqual([
             1,
             2,
             3,
@@ -1237,16 +1506,24 @@ describe('Denque.prototype.splice', () => {
             5,
         ]);
         a.clear();
-        expect(a.splice(0, 1, 1, 2)).toBeUndefined(); // try to add and remove together
-        expect(a.toArray()).toEqual([
+        const spliceResult2 = a.splice(0, 1, 1, 2);
+
+        expect(spliceResult2).toBeUndefined(); // try to add and remove together
+        const items3 = a.toArray();
+
+        expect(items3).toEqual([
             1,
             2,
         ]);
 
         const b = new Deque<number>([]); // initialized via empty array
 
-        expect(b.splice(0, 0, 1)).toEqual([]);
-        expect(b.toArray()).toEqual([1]);
+        const spliceResult4 = b.splice(0, 0, 1);
+
+        expect(spliceResult4).toEqual([]);
+        const items2 = b.toArray();
+
+        expect(items2).toEqual([1]);
     });
 
     it('pop should shrink array when mostly empty', () => {

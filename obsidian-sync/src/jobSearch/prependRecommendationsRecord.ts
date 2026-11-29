@@ -15,6 +15,8 @@ import { hasRecord, insertRecordAfterHeader } from './insertRecordAfterHeader';
  * there: n8n retries a request whose answer was lost after the write.
  */
 export async function prependRecommendationsRecord(heading: string, text: string): Promise<boolean> {
+    const execution = createCommandExecution();
+
     return await withFileMutation(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, async () => {
         const content = await readFile(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, 'utf8');
 
@@ -22,8 +24,10 @@ export async function prependRecommendationsRecord(heading: string, text: string
             return false;
         }
 
-        await replaceFileAtomically(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, insertRecordAfterHeader(content, heading, text));
+        const updatedContent = insertRecordAfterHeader(content, heading, text);
+
+        await replaceFileAtomically(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, updatedContent);
 
         return true;
-    }, createCommandExecution());
+    }, execution);
 }

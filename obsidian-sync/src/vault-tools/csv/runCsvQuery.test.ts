@@ -40,26 +40,33 @@ afterEach(() => {
 
 it('uses a sanitized environment, bounded heap and restricted filesystem permissions', async () => {
     const child = childProcess();
-    const pending = runCsvQuery(input, createCommandExecution());
+    const commandExecution = createCommandExecution();
+    const pending = runCsvQuery(input, commandExecution);
 
-    child.stdout.emit('data', JSON.stringify({ result: { rows: [[1]] } }));
+    const json = JSON.stringify({ result: { rows: [[1]] } });
+
+    child.stdout.emit('data', json);
     child.emit('close', 0);
     expect(await pending).toEqual({ rows: [[1]] });
-    expect(spawn).toHaveBeenCalledWith(process.execPath, expect.arrayContaining([
+    const expectedItems = expect.arrayContaining([
         '--permission',
         '--max-old-space-size=64',
-    ]), expect.objectContaining({
+    ]);
+    const expectedObject = expect.objectContaining({
         env: {
             NODE_NO_WARNINGS: '1',
             DD_INSTRUMENT_SERVICE_WITH_APM: 'false',
         },
-    }));
+    });
+
+    expect(spawn).toHaveBeenCalledWith(process.execPath, expectedItems, expectedObject);
 });
 
 it('kills on timeout but waits for close before settling', async () => {
     vi.useFakeTimers();
     const child = childProcess();
-    const pending = runCsvQuery(input, createCommandExecution());
+    const commandExecution = createCommandExecution();
+    const pending = runCsvQuery(input, commandExecution);
     const assertion = expect(pending).rejects.toThrow('5 second');
     const settled = vi.fn();
 
@@ -71,7 +78,9 @@ it('kills on timeout but waits for close before settling', async () => {
     expect(settled).not.toHaveBeenCalled();
     child.emit('close', null);
     await assertion;
-    expect(vi.getTimerCount()).toBe(0);
+    const timerCount = vi.getTimerCount();
+
+    expect(timerCount).toBe(0);
 });
 
 it.each([
@@ -83,14 +92,21 @@ it.each([
 ])('handles %s failures without leaking timers', async (mode) => {
     vi.useFakeTimers();
     const child = childProcess();
-    const pending = runCsvQuery(input, createCommandExecution());
+    const commandExecution = createCommandExecution();
+    const pending = runCsvQuery(input, commandExecution);
     const assertion = expect(pending).rejects.toBeInstanceOf(Error);
 
     if (mode === 'output') {
-        child.stdout.emit('data', 'é'.repeat(65000));
-        child.stdout.emit('data', 'é'.repeat(65000));
+        const repeatedText = 'é'.repeat(65000);
+
+        child.stdout.emit('data', repeatedText);
+        const repeatedText2 = 'é'.repeat(65000);
+
+        child.stdout.emit('data', repeatedText2);
         expect(child.kill).not.toHaveBeenCalled();
-        child.stdout.emit('data', 'é'.repeat(1501));
+        const repeatedText3 = 'é'.repeat(1501);
+
+        child.stdout.emit('data', repeatedText3);
         expect(child.kill).toHaveBeenCalledWith('SIGKILL');
     }
 
@@ -108,7 +124,9 @@ it.each([
 
     child.emit('close', mode === 'exit' ? 1 : 0);
     await assertion;
-    expect(vi.getTimerCount()).toBe(0);
+    const timerCount = vi.getTimerCount();
+
+    expect(timerCount).toBe(0);
 });
 
 it('kills on cancellation and does not spawn for a previously cancelled request', async () => {
@@ -122,6 +140,8 @@ it('kills on cancellation and does not spawn for a previously cancelled request'
     expect(child.kill).toHaveBeenCalledWith('SIGKILL');
     child.emit('close', null);
     await assertion;
-    await expect(runCsvQuery(input, execution)).rejects.toThrow('cancelled');
+    const runCsvQueryResult = runCsvQuery(input, execution);
+
+    await expect(runCsvQueryResult).rejects.toThrow('cancelled');
     expect(spawn).toHaveBeenCalledTimes(1);
 });

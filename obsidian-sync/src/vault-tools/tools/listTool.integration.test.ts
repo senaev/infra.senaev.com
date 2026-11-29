@@ -31,15 +31,24 @@ function paths(result: Awaited<ReturnType<typeof listTool>>): string[] {
 
 describe('listTool', () => {
     it('lists one folder level, folders first', async () => {
-        expect(paths(await listTool(vault.config, { folder: 'places' }))).toEqual([
+        const listResult = await listTool(vault.config, { folder: 'places' });
+        const pathsResult = paths(listResult);
+
+        expect(pathsResult).toEqual([
             'places/cities',
             'places/Retiro.md',
         ]);
     });
 
     it('filters by a file name glob at any depth', async () => {
-        expect(paths(await listTool(vault.config, { glob: 'm*.md' }))).toEqual(['places/cities/Madrid.md']);
-        expect(paths(await listTool(vault.config, { glob: 'places/**/*.md' }))).toEqual([
+        const listResult = await listTool(vault.config, { glob: 'm*.md' });
+        const pathsResult = paths(listResult);
+
+        expect(pathsResult).toEqual(['places/cities/Madrid.md']);
+        const listResult2 = await listTool(vault.config, { glob: 'places/**/*.md' });
+        const pathsResult2 = paths(listResult2);
+
+        expect(pathsResult2).toEqual([
             'places/cities/Madrid.md',
             'places/Retiro.md',
         ]);
@@ -97,14 +106,20 @@ describe('listTool', () => {
     });
 
     it('rejects an impossible date and a reversed range', async () => {
-        await expect(listTool(vault.config, { diaryFrom: '2026-02-30' })).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(listTool(vault.config, {
+        const listResult = listTool(vault.config, { diaryFrom: '2026-02-30' });
+
+        await expect(listResult).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const listResult2 = listTool(vault.config, {
             diaryFrom: '2026-02-01',
             diaryTo: '2026-01-01',
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(listResult2).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 
     it('reports a missing folder', async () => {
-        await expect(listTool(vault.config, { folder: 'nowhere' })).rejects.toMatchObject({ code: 'not_found' });
+        const listResult = listTool(vault.config, { folder: 'nowhere' });
+
+        await expect(listResult).rejects.toMatchObject({ code: 'not_found' });
     });
 });

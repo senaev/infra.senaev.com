@@ -72,11 +72,14 @@ export async function run(): Promise<void> {
 
         return client;
     };
-    const obsidianSyncApi = createObsidianSyncApi(createServiceClient(OBSIDIAN_SYNC_URL));
-    const codeToolsApi = createCodeToolsApi(createServiceClient(CODE_TOOLS_URL));
+    const obsidianSyncClient = createServiceClient(OBSIDIAN_SYNC_URL);
+    const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
+    const codeToolsClient = createServiceClient(CODE_TOOLS_URL);
+    const codeToolsApi = createCodeToolsApi(codeToolsClient);
     const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL);
+    const nodeShellClient = createServiceClient(NODE_SHELL_URL);
     const nodeCommandRequests = new NodeCommandRequests({
-        nodeShell: createNodeShellApi(createServiceClient(NODE_SHELL_URL)),
+        nodeShell: createNodeShellApi(nodeShellClient),
         postApprovalMessage: ({
             text, replyMarkup, onSendError,
         }) => sendTelegramEditableMessage({

@@ -45,7 +45,9 @@ const TEST_CASES: {
 describe('isNonEmptyString', () => {
     TEST_CASES.forEach(({ arg, result }, i) => {
         test(`[${i}]`, () => {
-            expect(isNonEmptyString(arg)).to.equal(result);
+            const isNonEmptyStringResult = isNonEmptyString(arg);
+
+            expect(isNonEmptyStringResult).to.equal(result);
         });
     });
 });

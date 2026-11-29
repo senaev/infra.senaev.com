@@ -23,9 +23,10 @@ describe('the /claude_mcp command', () => {
             DATADOG_CONNECTED,
             GRAFANA_NEEDS_LOGIN,
         ];
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, editable, sent,
-        } = setup(loggedInUntil(30), [], servers);
+        } = setup(loggedInUntilResult, [], servers);
 
         await assistant.handleMcpCommand();
 
@@ -45,7 +46,7 @@ describe('the /claude_mcp command', () => {
     it('says so when the servers cannot be listed, and keeps the login that waits for a code', async () => {
         const claudeLogin = createSession();
         const texts: string[] = [];
-        const assistant = createLoginAssistant(dependenciesWith({
+        const dependenciesWithResult = dependenciesWith({
             startLogin: () => claudeLogin,
             listMcpServers: () => Promise.reject(new Error('claude mcp list failed with exit code 1')),
             sendEditableMarkdown: (markdown) => {
@@ -59,14 +60,20 @@ describe('the /claude_mcp command', () => {
                     },
                 };
             },
-        }));
+        });
+        const assistant = createLoginAssistant(dependenciesWithResult);
 
         await assistant.handleClaudeButton('login', undefined);
         await assistant.handleMcpCommand();
 
-        expect(texts.at(-1)).toBe(plain('Could not list the MCP servers: claude mcp list failed with exit code 1. Send /claude_mcp to try again.'));
+        const item = texts.at(-1);
+        const plainResult = plain('Could not list the MCP servers: claude mcp list failed with exit code 1. Send /claude_mcp to try again.');
+
+        expect(item).toBe(plainResult);
         expect(claudeLogin.cancel).not.toHaveBeenCalled();
-        await expect(assistant.handleText('the-code#state')).resolves.toBe(true);
+        const handleTextResult = assistant.handleText('the-code#state');
+
+        await expect(handleTextResult).resolves.toBe(true);
         expect(claudeLogin.submitCode).toHaveBeenCalledWith('the-code#state');
     });
 });
@@ -74,9 +81,10 @@ describe('the /claude_mcp command', () => {
 describe('the login button', () => {
     it('replies to the panel with the link, and cancels a Claude login that waits for a code', async () => {
         const claudeLogin = createSession();
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, editable, mcpLogins,
-        } = setup(loggedInUntil(30), [
+        } = setup(loggedInUntilResult, [
             claudeLogin,
             createSession(),
         ], [DATADOG_NEEDS_LOGIN]);
@@ -101,40 +109,60 @@ describe('the login button', () => {
 
     it('says in the same message when the link does not come', async () => {
         const failing = createSession({ authorizationUrl: Promise.reject(new Error('no link')) });
-        const { assistant, editable } = setup(loggedInUntil(30), [failing], [DATADOG_NEEDS_LOGIN]);
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant, editable } = setup(loggedInUntilResult, [failing], [DATADOG_NEEDS_LOGIN]);
 
-        await expect(assistant.handleMcpButton('login', 'datadog', PANEL_ID)).resolves.toBe('❌ The login did not start');
+        const handleMcpButtonResult = assistant.handleMcpButton('login', 'datadog', PANEL_ID);
 
-        expect(editable[0]?.texts.at(-1)).toBe(plain('❌ Could not start the login to datadog: no link'));
+        await expect(handleMcpButtonResult).resolves.toBe('❌ The login did not start');
+
+        const item = editable[0]?.texts.at(-1);
+        const plainResult = plain('❌ Could not start the login to datadog: no link');
+
+        expect(item).toBe(plainResult);
         expect(failing.cancel).toHaveBeenCalledOnce();
-        await expect(assistant.handleText('anything')).resolves.toBe(false);
+        const handleTextResult = assistant.handleText('anything');
+
+        await expect(handleTextResult).resolves.toBe(false);
     });
 
     it('marks the link of an earlier login as stopped when a new one starts', async () => {
-        const { assistant, editable } = setup(loggedInUntil(30), [], [DATADOG_NEEDS_LOGIN]);
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant, editable } = setup(loggedInUntilResult, [], [DATADOG_NEEDS_LOGIN]);
 
         await assistant.handleMcpButton('login', 'datadog', PANEL_ID);
         await assistant.handleMcpButton('login', 'datadog', PANEL_ID);
 
-        expect(editable[0]?.texts.at(-1)).toBe(plain('⏹ The login to datadog was stopped.'));
-        expect(editable[1]?.texts.at(-1)).toBe(MCP_LINK_MESSAGE);
+        const item2 = editable[0]?.texts.at(-1);
+        const plainResult = plain('⏹ The login to datadog was stopped.');
+
+        expect(item2).toBe(plainResult);
+        const item = editable[1]?.texts.at(-1);
+
+        expect(item).toBe(MCP_LINK_MESSAGE);
     });
 });
 
 describe('a redirect URL for an MCP login', () => {
     it('ends the link message with the result and rewrites the panel in place', async () => {
         const session = createSession();
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, editable, panelEdits, setMcpServers,
-        } = setup(loggedInUntil(30), [session], [DATADOG_NEEDS_LOGIN]);
+        } = setup(loggedInUntilResult, [session], [DATADOG_NEEDS_LOGIN]);
 
         await assistant.handleMcpButton('login', 'datadog', PANEL_ID);
         setMcpServers([DATADOG_CONNECTED]);
 
-        await expect(assistant.handleText(` ${REDIRECT_URL} `)).resolves.toBe(true);
+        const handleTextResult = assistant.handleText(` ${REDIRECT_URL} `);
+
+        await expect(handleTextResult).resolves.toBe(true);
 
         expect(session.submitCode).toHaveBeenCalledWith(REDIRECT_URL);
-        expect(editable[0]?.texts.at(-1)).toBe(plain('✅ Logged in to datadog. New Claude Code sessions can use it.'));
+        const item = editable[0]?.texts.at(-1);
+        const plainResult = plain('✅ Logged in to datadog. New Claude Code sessions can use it.');
+
+        expect(item).toBe(plainResult);
         expect(panelEdits).toEqual([
             {
                 messageId: PANEL_ID,
@@ -144,14 +172,18 @@ describe('a redirect URL for an MCP login', () => {
     });
 
     it('is reported when the login command finished, but the server still needs a login', async () => {
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, editable, panelEdits,
-        } = setup(loggedInUntil(30), [], [DATADOG_NEEDS_LOGIN]);
+        } = setup(loggedInUntilResult, [], [DATADOG_NEEDS_LOGIN]);
 
         await assistant.handleMcpButton('login', 'datadog', PANEL_ID);
         await assistant.handleText(REDIRECT_URL);
 
-        expect(editable[0]?.texts.at(-1)).toBe(plain('❌ The login command finished, but datadog still needs a login.'));
+        const item = editable[0]?.texts.at(-1);
+        const plainResult = plain('❌ The login command finished, but datadog still needs a login.');
+
+        expect(item).toBe(plainResult);
         expect(panelEdits).toHaveLength(1);
     });
 
@@ -162,22 +194,32 @@ describe('a redirect URL for an MCP login', () => {
                 reason: 'That doesn\'t look like a redirect URL for this sign-in',
             }),
         });
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, editable, sent,
-        } = setup(loggedInUntil(30), [session], [DATADOG_NEEDS_LOGIN]);
+        } = setup(loggedInUntilResult, [session], [DATADOG_NEEDS_LOGIN]);
 
         await assistant.handleMcpButton('login', 'datadog', PANEL_ID);
-        await expect(assistant.handleText('wrong')).resolves.toBe(true);
+        const handleTextResult = assistant.handleText('wrong');
+
+        await expect(handleTextResult).resolves.toBe(true);
         await assistant.handleText('again');
 
-        expect(editable[0]?.texts.at(-1)).toBe(plain('❌ The login to datadog failed: That doesn\'t look like a redirect URL for this sign-in'));
-        expect(sent.at(-1)).toBe(plain('No login is waiting for a code. Send /claude_auth or /claude_mcp to start one.'));
+        const item2 = editable[0]?.texts.at(-1);
+        const plainResult2 = plain('❌ The login to datadog failed: That doesn\'t look like a redirect URL for this sign-in');
+
+        expect(item2).toBe(plainResult2);
+        const item = sent.at(-1);
+        const plainResult = plain('No login is waiting for a code. Send /claude_auth or /claude_mcp to start one.');
+
+        expect(item).toBe(plainResult);
     });
 
     it('posts a new panel when the panel message is not known', async () => {
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, panelEdits, sent, setMcpServers,
-        } = setup(loggedInUntil(30), [], [DATADOG_NEEDS_LOGIN]);
+        } = setup(loggedInUntilResult, [], [DATADOG_NEEDS_LOGIN]);
 
         await assistant.handleMcpButton('login', 'datadog', undefined);
         setMcpServers([DATADOG_CONNECTED]);
@@ -191,16 +233,19 @@ describe('a redirect URL for an MCP login', () => {
 describe('the saved notices', () => {
     it('are written again at the next check when a write failed', async () => {
         const writes: string[][] = [];
-        const assistant = createLoginAssistant(dependenciesWith({
+        const dependenciesWithResult = dependenciesWith({
             listMcpServers: () => Promise.resolve([DATADOG_NEEDS_LOGIN]),
             writeMcpNotices: (serverNames) => {
                 writes.push(serverNames);
 
                 return writes.length === 1 ? Promise.reject(new Error('disk full')) : Promise.resolve();
             },
-        }));
+        });
+        const assistant = createLoginAssistant(dependenciesWithResult);
 
-        await expect(assistant.checkMcpServers()).rejects.toThrow('disk full');
+        const checkMcpServersResult = assistant.checkMcpServers();
+
+        await expect(checkMcpServersResult).rejects.toThrow('disk full');
         await assistant.checkMcpServers();
 
         expect(writes).toEqual([
@@ -213,17 +258,23 @@ describe('the saved notices', () => {
 describe('the logout button', () => {
     it('logs out, stops a login of that server, rewrites the panel, and adds no notice', async () => {
         const mcpLogin = createSession();
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, editable, sent, panelEdits, mcpLogouts, setMcpServers, storedNotices,
-        } = setup(loggedInUntil(30), [mcpLogin], [DATADOG_CONNECTED]);
+        } = setup(loggedInUntilResult, [mcpLogin], [DATADOG_CONNECTED]);
 
         await assistant.handleMcpButton('login', 'datadog', PANEL_ID);
         setMcpServers([DATADOG_NEEDS_LOGIN]);
 
-        await expect(assistant.handleMcpButton('logout', 'datadog', PANEL_ID)).resolves.toBe('🚪 Logged out');
+        const handleMcpButtonResult = assistant.handleMcpButton('logout', 'datadog', PANEL_ID);
+
+        await expect(handleMcpButtonResult).resolves.toBe('🚪 Logged out');
 
         expect(mcpLogin.cancel).toHaveBeenCalledOnce();
-        expect(editable[0]?.texts.at(-1)).toBe(plain('⏹ The login to datadog was stopped.'));
+        const item = editable[0]?.texts.at(-1);
+        const plainResult = plain('⏹ The login to datadog was stopped.');
+
+        expect(item).toBe(plainResult);
         expect(mcpLogouts).toEqual(['datadog']);
         expect(panelEdits).toEqual([
             {
@@ -231,7 +282,9 @@ describe('the logout button', () => {
                 ...panel([DATADOG_NEEDS_LOGIN], '🚪 Logged out of datadog.'),
             },
         ]);
-        expect(storedNotices()).toEqual(['datadog']);
+        const storedNoticesResult = storedNotices();
+
+        expect(storedNoticesResult).toEqual(['datadog']);
 
         await assistant.checkMcpServers();
 
@@ -240,16 +293,19 @@ describe('the logout button', () => {
 
     it('shows a failure in the panel', async () => {
         const panelEdits: string[] = [];
-        const assistant = createLoginAssistant(dependenciesWith({
+        const dependenciesWithResult = dependenciesWith({
             logoutMcpServer: () => Promise.reject(new Error('claude mcp logout failed with exit code 1')),
             editMarkdown: (_, markdown) => {
                 panelEdits.push(markdown);
 
                 return Promise.resolve();
             },
-        }));
+        });
+        const assistant = createLoginAssistant(dependenciesWithResult);
 
-        await expect(assistant.handleMcpButton('logout', 'datadog', PANEL_ID)).resolves.toBe('❌ The logout failed');
+        const handleMcpButtonResult = assistant.handleMcpButton('logout', 'datadog', PANEL_ID);
+
+        await expect(handleMcpButtonResult).resolves.toBe('❌ The logout failed');
 
         expect(panelEdits).toEqual([panel([DATADOG_CONNECTED], '❌ Could not log out of datadog: claude mcp logout failed with exit code 1').markdown]);
     });
@@ -257,9 +313,10 @@ describe('the logout button', () => {
 
 describe('the MCP server check', () => {
     it('posts the panel once for the servers that need a login, and again after one was logged in and lost it', async () => {
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, sent, keyboards, setMcpServers, storedNotices,
-        } = setup(loggedInUntil(30), [], [
+        } = setup(loggedInUntilResult, [], [
             DATADOG_NEEDS_LOGIN,
             GRAFANA_NEEDS_LOGIN,
         ]);
@@ -273,7 +330,9 @@ describe('the MCP server check', () => {
 
         expect(sent).toEqual([panel(bothNeedLogin, '⚠️ Some MCP servers of Claude Code need a login: datadog, grafana.').markdown]);
         expect(keyboards).toEqual([panel(bothNeedLogin).replyMarkup]);
-        expect(storedNotices()).toEqual([
+        const storedNoticesResult = storedNotices();
+
+        expect(storedNoticesResult).toEqual([
             'datadog',
             'grafana',
         ]);
@@ -286,14 +345,17 @@ describe('the MCP server check', () => {
         setMcpServers(bothNeedLogin);
         await assistant.checkMcpServers();
 
-        expect(sent.at(-1)).toBe(panel(bothNeedLogin, '⚠️ Some MCP servers of Claude Code need a login: datadog.').markdown);
+        const item = sent.at(-1);
+
+        expect(item).toBe(panel(bothNeedLogin, '⚠️ Some MCP servers of Claude Code need a login: datadog.').markdown);
         expect(sent).toHaveLength(2);
     });
 
     it('does not repeat the notice after a restart', async () => {
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, sent, setStoredNotices,
-        } = setup(loggedInUntil(30), [], [DATADOG_NEEDS_LOGIN]);
+        } = setup(loggedInUntilResult, [], [DATADOG_NEEDS_LOGIN]);
 
         setStoredNotices(['datadog']);
         await assistant.checkMcpServers();
@@ -302,7 +364,8 @@ describe('the MCP server check', () => {
     });
 
     it('says nothing when every server is connected', async () => {
-        const { assistant, sent } = setup(loggedInUntil(30), [], [DATADOG_CONNECTED]);
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant, sent } = setup(loggedInUntilResult, [], [DATADOG_CONNECTED]);
 
         await assistant.checkMcpServers();
 

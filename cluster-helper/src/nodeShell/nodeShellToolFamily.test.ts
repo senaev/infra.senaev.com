@@ -38,8 +38,9 @@ function createFamily() {
 describe('node-shell tools', () => {
     it('submits the command request', async () => {
         const { requests, family } = createFamily();
+        const response = await family.call('submit', args);
 
-        await expect(family.call('submit', args)).resolves.toEqual({
+        expect(response).toEqual({
             isError: false,
             body: {
                 status: 'ok',
@@ -95,8 +96,9 @@ describe('node-shell tools', () => {
         ],
     ])('refuses invalid arguments without asking anyone: %j', async (invalid, message) => {
         const { requests, family } = createFamily();
+        const response = await family.call('submit', invalid);
 
-        await expect(family.call('submit', invalid)).resolves.toEqual({
+        expect(response).toEqual({
             isError: true,
             body: {
                 status: 'error',
@@ -108,13 +110,15 @@ describe('node-shell tools', () => {
 
     it('accepts an explanation longer than the suggested length', async () => {
         const { requests, family } = createFamily();
+        const context = 'x'.repeat(1000);
 
         await family.call('submit', {
             ...args,
-            context: 'x'.repeat(1000),
+            context,
         });
+        const expectedArguments = expect.objectContaining({ context });
 
-        expect(requests.submit).toHaveBeenCalledWith(expect.objectContaining({ context: 'x'.repeat(1000) }));
+        expect(requests.submit).toHaveBeenCalledWith(expectedArguments);
     });
 
     it('looks up status by request ID and returns not_found for an unknown request', async () => {
@@ -125,10 +129,12 @@ describe('node-shell tools', () => {
             status: { type: 'not_found' },
         });
 
-        await expect(family.call('status', {
+        const response = await family.call('status', {
             requestId: 'r1',
             waitSeconds: 25,
-        })).resolves.toEqual({
+        });
+
+        expect(response).toEqual({
             isError: false,
             body: {
                 status: 'ok',
@@ -139,16 +145,20 @@ describe('node-shell tools', () => {
             },
         });
         expect(requests.status).toHaveBeenCalledWith('r1', 25);
-        await expect(family.call('status', {
+
+        const invalidResponse = await family.call('status', {
             requestId: 'r1',
             waitSeconds: 26,
-        })).resolves.toMatchObject({ isError: true });
+        });
+
+        expect(invalidResponse).toMatchObject({ isError: true });
     });
 
     it('stops an execution by request ID and reports the outcome', async () => {
         const { requests, family } = createFamily();
+        const response = await family.call('stop', { requestId: 'r1' });
 
-        await expect(family.call('stop', { requestId: 'r1' })).resolves.toEqual({
+        expect(response).toEqual({
             isError: false,
             body: {
                 status: 'ok',
@@ -168,8 +178,9 @@ describe('node-shell tools', () => {
         },
     ])('rejects invalid stop arguments: %j', async (invalid) => {
         const { requests, family } = createFamily();
+        const response = await family.call('stop', invalid);
 
-        await expect(family.call('stop', invalid)).resolves.toMatchObject({ isError: true });
+        expect(response).toMatchObject({ isError: true });
         expect(requests.stop).not.toHaveBeenCalled();
     });
 });

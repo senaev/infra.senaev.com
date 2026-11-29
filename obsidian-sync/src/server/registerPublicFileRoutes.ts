@@ -43,7 +43,9 @@ async function servePublicFile(
             return badRequest(reply, 'Parameter "note" must not be empty');
         }
 
-        const safeName = basename(note.trim());
+        const trimmedNote = note.trim();
+
+        const safeName = basename(trimmedNote);
         const fileName = safeName.endsWith('.md') ? safeName : `${safeName}.md`;
         const filePath = findFileRecursively(PUBLIC_DIR, fileName);
 
@@ -67,7 +69,9 @@ async function servePublicFile(
             return badRequest(reply, 'Parameter "file" must not be empty');
         }
 
-        const safeName = basename(file.trim());
+        const trimmedFile = file.trim();
+
+        const safeName = basename(trimmedFile);
         const extension = extname(safeName).toLowerCase();
 
         if (!extension) {
@@ -82,8 +86,10 @@ async function servePublicFile(
 
         try {
             const content = await readFile(filePath);
+            const response = reply.code(200);
+            const mimeType = getMimeTypeByExtension(extension);
 
-            return reply.code(200).type(getMimeTypeByExtension(extension)).send(content);
+            return response.type(mimeType).send(content);
         } catch (error) {
             logger.error(error, '❌ Failed to read file from vault');
 

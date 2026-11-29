@@ -30,12 +30,15 @@ export function createLoginAssistant(dependencies: AssistantDependencies): Login
             const waiting = slot.take();
 
             if (waiting === null) {
-                await dependencies.sendMarkdown(escapeTelegramMarkdown('No login is waiting for a code. Send /claude_auth or /claude_mcp to start one.'));
+                const escapeTelegramMarkdownResult = escapeTelegramMarkdown('No login is waiting for a code. Send /claude_auth or /claude_mcp to start one.');
+
+                await dependencies.sendMarkdown(escapeTelegramMarkdownResult);
 
                 return false;
             }
 
-            const result = await waiting.session.submitCode(text.trim());
+            const trimmedText = text.trim();
+            const result = await waiting.session.submitCode(trimmedText);
 
             // The text was taken as a code, so the caller must get `true` and delete the message,
             // also when the status or the answer to the user fails.

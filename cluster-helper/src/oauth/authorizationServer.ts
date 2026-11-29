@@ -306,7 +306,7 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
     }: TokenKind, {
         clientId, provenance, resource,
     }: TokenGrant, issuedAt: number): Promise<string> {
-        return new SignJWT({
+        const token = new SignJWT({
             client_id: clientId,
             scope: MCP_SCOPE,
             idp: provenance.idp,
@@ -320,9 +320,10 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
             .setAudience(resource)
             .setSubject(TOKEN_SUBJECT)
             .setIssuedAt(issuedAt)
-            .setExpirationTime(issuedAt + ttlSeconds)
-            .setJti(randomBytes(16).toString('base64url'))
-            .sign(signingKey);
+            .setExpirationTime(issuedAt + ttlSeconds);
+        const tokenId = randomBytes(16).toString('base64url');
+
+        return token.setJti(tokenId).sign(signingKey);
     }
 
     async function issueTokens(grant: TokenGrant): Promise<TokenResponse> {
@@ -390,7 +391,9 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
             return tokenError('invalid_grant', 'client_id, redirect_uri or resource does not match the authorization request');
         }
 
-        if (!isPkceVerifierValid(readString(params, 'code_verifier'), request.codeChallenge)) {
+        const codeVerifier = readString(params, 'code_verifier');
+
+        if (!isPkceVerifierValid(codeVerifier, request.codeChallenge)) {
             return tokenError('invalid_grant', 'PKCE verification failed');
         }
 

@@ -25,8 +25,12 @@ describe('useObservableMap', () => {
 
         const { result } = renderHook(() => useObservableMap(initialMap));
 
-        expect(result.current[0].get('key1')).toBe('value1');
-        expect(result.current[0].get('key2')).toBe('value2');
+        const item2 = result.current[0].get('key1');
+
+        expect(item2).toBe('value1');
+        const item = result.current[0].get('key2');
+
+        expect(item).toBe('value2');
         expect(result.current[1]).toBe(0);
     });
 
@@ -40,7 +44,9 @@ describe('useObservableMap', () => {
             result.current[0].set('newKey', 'newValue');
         });
 
-        expect(result.current[0].get('newKey')).toBe('newValue');
+        const item = result.current[0].get('newKey');
+
+        expect(item).toBe('newValue');
         expect(result.current[1]).toBe(1);
     });
 
@@ -59,7 +65,9 @@ describe('useObservableMap', () => {
             result.current[0].set('key1', 'value1');
         });
 
-        expect(result.current[0].get('key1')).toBe('value1');
+        const item = result.current[0].get('key1');
+
+        expect(item).toBe('value1');
         expect(result.current[1]).toBe(0);
     });
 
@@ -78,7 +86,9 @@ describe('useObservableMap', () => {
             result.current[0].set('key1', 'updatedValue');
         });
 
-        expect(result.current[0].get('key1')).toBe('updatedValue');
+        const item = result.current[0].get('key1');
+
+        expect(item).toBe('updatedValue');
         expect(result.current[1]).toBe(1);
     });
 
@@ -103,8 +113,12 @@ describe('useObservableMap', () => {
             expect(deleted).toBe(true);
         });
 
-        expect(result.current[0].get('key1')).toBeUndefined();
-        expect(result.current[0].get('key2')).toBe('value2');
+        const item2 = result.current[0].get('key1');
+
+        expect(item2).toBeUndefined();
+        const item = result.current[0].get('key2');
+
+        expect(item).toBe('value2');
         expect(result.current[1]).toBe(1);
     });
 
@@ -141,7 +155,8 @@ describe('useObservableMap', () => {
         ]);
         const { result } = renderHook(() => useObservableMap(initialMap));
 
-        const keys = Array.from(result.current[0].keys());
+        const keysResult = result.current[0].keys();
+        const keys = Array.from(keysResult);
 
         expect(keys).toEqual([
             'key1',
@@ -162,7 +177,8 @@ describe('useObservableMap', () => {
         ]);
         const { result } = renderHook(() => useObservableMap(initialMap));
 
-        const entries = Array.from(result.current[0].entries());
+        const entriesResult = result.current[0].entries();
+        const entries = Array.from(entriesResult);
 
         expect(entries).toEqual([
             [
@@ -189,7 +205,8 @@ describe('useObservableMap', () => {
         ]);
         const { result } = renderHook(() => useObservableMap(initialMap));
 
-        const values = Array.from(result.current[0].values());
+        const valuesResult = result.current[0].values();
+        const values = Array.from(valuesResult);
 
         expect(values).toEqual([
             'value1',
@@ -244,9 +261,15 @@ describe('useObservableMap', () => {
         ]);
         const { result } = renderHook(() => useObservableMap(initialMap));
 
-        expect(result.current[0].has('key1')).toBe(true);
-        expect(result.current[0].has('key2')).toBe(true);
-        expect(result.current[0].has('nonExistentKey')).toBe(false);
+        const hasItem2 = result.current[0].has('key1');
+
+        expect(hasItem2).toBe(true);
+        const hasItem = result.current[0].has('key2');
+
+        expect(hasItem).toBe(true);
+        const hasItem3 = result.current[0].has('nonExistentKey');
+
+        expect(hasItem3).toBe(false);
     });
 
     it('should work with different data types', () => {
@@ -266,9 +289,15 @@ describe('useObservableMap', () => {
         ]);
         const { result } = renderHook(() => useObservableMap(initialMap));
 
-        expect(result.current[0].get(1)).toBe('number key');
-        expect(result.current[0].get('string')).toBe(42);
-        expect(result.current[0].get(true)).toEqual({ complex: 'object' });
+        const item2 = result.current[0].get(1);
+
+        expect(item2).toBe('number key');
+        const item = result.current[0].get('string');
+
+        expect(item).toBe(42);
+        const item3 = result.current[0].get(true);
+
+        expect(item3).toEqual({ complex: 'object' });
     });
 
     it('should handle multiple operations and increment reload index', () => {

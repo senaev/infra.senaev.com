@@ -12,7 +12,8 @@ describe('forOwn', () => {
     it('should use only own property', () => {
         let sum = 0;
 
-        const obj = Object.assign(Object.create({ c }), {
+        const created = Object.create({ c });
+        const obj = Object.assign(created, {
             a,
             b,
         });

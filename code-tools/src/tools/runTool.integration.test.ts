@@ -78,17 +78,23 @@ describe('runTool', () => {
     });
 
     it('refuses a folder that does not exist, a file and a relative folder', async () => {
-        await expect(runTool(repos.config, {
+        const runToolResult2 = runTool(repos.config, {
             cwd: repos.path('nope'),
             command: 'true',
-        })).rejects.toMatchObject({ code: 'not_found' });
-        await expect(runTool(repos.config, {
+        });
+
+        await expect(runToolResult2).rejects.toMatchObject({ code: 'not_found' });
+        const runToolResult3 = runTool(repos.config, {
             cwd: repos.path('demo', 'AGENTS.md'),
             command: 'true',
-        })).rejects.toMatchObject({ code: 'not_found' });
-        await expect(runTool(repos.config, {
+        });
+
+        await expect(runToolResult3).rejects.toMatchObject({ code: 'not_found' });
+        const runToolResult = runTool(repos.config, {
             cwd: 'demo',
             command: 'true',
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(runToolResult).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 });

@@ -65,10 +65,26 @@ describe('mcpEndpoints HTTP wiring', () => {
             signingSecret: 'signing-secret',
             googleAdminEmails: new Set([GOOGLE_EMAIL]),
         });
-        replyToObsidianMessage = vi.fn<McpEndpointsOptions['replyToObsidianMessage']>((_message, reply) => Promise.resolve(reply.code(200).send({ from: 'obsidian' })));
-        replyToCodeMessage = vi.fn<McpEndpointsOptions['replyToCodeMessage']>((_message, reply) => Promise.resolve(reply.code(200).send({ from: 'code' })));
-        replyToTelegramMessage = vi.fn<McpEndpointsOptions['replyToTelegramMessage']>((_message, reply) => Promise.resolve(reply.code(200).send({ from: 'telegram' })));
-        replyToNodeShellMessage = vi.fn<McpEndpointsOptions['replyToNodeShellMessage']>((_message, reply) => Promise.resolve(reply.code(200).send({ from: 'node-shell' })));
+        replyToObsidianMessage = vi.fn<McpEndpointsOptions['replyToObsidianMessage']>((_message, reply) => {
+            const sendResult = reply.code(200).send({ from: 'obsidian' });
+
+            return Promise.resolve(sendResult);
+        });
+        replyToCodeMessage = vi.fn<McpEndpointsOptions['replyToCodeMessage']>((_message, reply) => {
+            const sendResult = reply.code(200).send({ from: 'code' });
+
+            return Promise.resolve(sendResult);
+        });
+        replyToTelegramMessage = vi.fn<McpEndpointsOptions['replyToTelegramMessage']>((_message, reply) => {
+            const sendResult = reply.code(200).send({ from: 'telegram' });
+
+            return Promise.resolve(sendResult);
+        });
+        replyToNodeShellMessage = vi.fn<McpEndpointsOptions['replyToNodeShellMessage']>((_message, reply) => {
+            const sendResult = reply.code(200).send({ from: 'node-shell' });
+
+            return Promise.resolve(sendResult);
+        });
         fetchGrafana = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{"from":"grafana"}', {
             status: 200,
             headers: { 'content-type': 'application/json' },
@@ -171,7 +187,9 @@ describe('mcpEndpoints HTTP wiring', () => {
                 });
 
                 expect(response.statusCode).toBe(200);
-                expect(response.json()).toMatchObject({
+                const body = response.json();
+
+                expect(body).toMatchObject({
                     resource: mcpResource(MCP_DOMAIN, path),
                     authorization_servers: [`https://${AUTH_DOMAIN}`],
                 });
@@ -180,9 +198,12 @@ describe('mcpEndpoints HTTP wiring', () => {
             it('accepts a token for its resource and rejects a token for another one', async () => {
                 const otherPath = MCP_PATHS.find((candidate) => candidate !== path) ?? '';
 
-                expect((await postMcp(path, await getAccessToken(path))).statusCode).toBe(200);
+                const accessToken2 = await getAccessToken(path);
 
-                const rejected = await postMcp(path, await getAccessToken(otherPath));
+                expect((await postMcp(path, accessToken2)).statusCode).toBe(200);
+
+                const accessToken = await getAccessToken(otherPath);
+                const rejected = await postMcp(path, accessToken);
 
                 expect(rejected.statusCode).toBe(401);
                 expect(rejected.headers['www-authenticate']).toContain('error="invalid_token"');
@@ -190,9 +211,12 @@ describe('mcpEndpoints HTTP wiring', () => {
         });
 
         it('sends a valid /obsidian request to the Obsidian MCP server only', async () => {
-            const response = await postMcp(OBSIDIAN_MCP_PATH, await getAccessToken(OBSIDIAN_MCP_PATH));
+            const accessToken = await getAccessToken(OBSIDIAN_MCP_PATH);
+            const response = await postMcp(OBSIDIAN_MCP_PATH, accessToken);
 
-            expect(response.json()).toEqual({ from: 'obsidian' });
+            const body = response.json();
+
+            expect(body).toEqual({ from: 'obsidian' });
             expect(replyToObsidianMessage).toHaveBeenCalledTimes(1);
             expect(replyToCodeMessage).not.toHaveBeenCalled();
             expect(replyToTelegramMessage).not.toHaveBeenCalled();
@@ -200,9 +224,12 @@ describe('mcpEndpoints HTTP wiring', () => {
         });
 
         it('sends a valid /code-tools request to the code MCP server only', async () => {
-            const response = await postMcp(CODE_MCP_PATH, await getAccessToken(CODE_MCP_PATH));
+            const accessToken = await getAccessToken(CODE_MCP_PATH);
+            const response = await postMcp(CODE_MCP_PATH, accessToken);
 
-            expect(response.json()).toEqual({ from: 'code' });
+            const body = response.json();
+
+            expect(body).toEqual({ from: 'code' });
             expect(replyToCodeMessage).toHaveBeenCalledTimes(1);
             expect(replyToObsidianMessage).not.toHaveBeenCalled();
             expect(replyToTelegramMessage).not.toHaveBeenCalled();
@@ -210,9 +237,12 @@ describe('mcpEndpoints HTTP wiring', () => {
         });
 
         it('sends a valid /telegram request to the Telegram MCP server only', async () => {
-            const response = await postMcp(TELEGRAM_MCP_PATH, await getAccessToken(TELEGRAM_MCP_PATH));
+            const accessToken = await getAccessToken(TELEGRAM_MCP_PATH);
+            const response = await postMcp(TELEGRAM_MCP_PATH, accessToken);
 
-            expect(response.json()).toEqual({ from: 'telegram' });
+            const body = response.json();
+
+            expect(body).toEqual({ from: 'telegram' });
             expect(replyToTelegramMessage).toHaveBeenCalledTimes(1);
             expect(replyToObsidianMessage).not.toHaveBeenCalled();
             expect(replyToCodeMessage).not.toHaveBeenCalled();
@@ -223,33 +253,43 @@ describe('mcpEndpoints HTTP wiring', () => {
             CHATGPT_CLIENT,
             CLAUDE_CODE_CLIENT,
         ])('routes a /node-shell request authenticated as $id', async (client) => {
-            const response = await postMcp(NODE_SHELL_MCP_PATH, await getAccessToken(NODE_SHELL_MCP_PATH, client));
+            const accessToken = await getAccessToken(NODE_SHELL_MCP_PATH, client);
+            const response = await postMcp(NODE_SHELL_MCP_PATH, accessToken);
+            const body = response.json();
+            const argument = expect.anything();
 
-            expect(response.json()).toEqual({ from: 'node-shell' });
-            expect(replyToNodeShellMessage).toHaveBeenCalledWith(expect.anything(), expect.anything());
+            expect(body).toEqual({ from: 'node-shell' });
+            expect(replyToNodeShellMessage).toHaveBeenCalledWith(argument, argument);
             expect(replyToTelegramMessage).not.toHaveBeenCalled();
             expect(fetchGrafana).not.toHaveBeenCalled();
         });
 
         it('rejects a /telegram token at /node-shell', async () => {
-            const response = await postMcp(NODE_SHELL_MCP_PATH, await getAccessToken(TELEGRAM_MCP_PATH));
+            const accessToken = await getAccessToken(TELEGRAM_MCP_PATH);
+            const response = await postMcp(NODE_SHELL_MCP_PATH, accessToken);
 
             expect(response.statusCode).toBe(401);
             expect(replyToNodeShellMessage).not.toHaveBeenCalled();
         });
 
         it('sends a valid /grafana request to mcp-grafana', async () => {
-            const response = await postMcp(GRAFANA_MCP_PATH, await getAccessToken(GRAFANA_MCP_PATH));
+            const accessToken = await getAccessToken(GRAFANA_MCP_PATH);
+            const response = await postMcp(GRAFANA_MCP_PATH, accessToken);
 
-            expect(response.json()).toEqual({ from: 'grafana' });
-            expect(fetchGrafana).toHaveBeenCalledWith(GRAFANA_UPSTREAM_URL, expect.anything());
+            const body = response.json();
+
+            expect(body).toEqual({ from: 'grafana' });
+            const anythingResult = expect.anything();
+
+            expect(fetchGrafana).toHaveBeenCalledWith(GRAFANA_UPSTREAM_URL, anythingResult);
             expect(replyToObsidianMessage).not.toHaveBeenCalled();
             expect(replyToCodeMessage).not.toHaveBeenCalled();
             expect(replyToTelegramMessage).not.toHaveBeenCalled();
         });
 
         it('no longer serves the combined /chat-gpt endpoint', async () => {
-            const response = await postMcp('/chat-gpt', await getAccessToken(OBSIDIAN_MCP_PATH));
+            const accessToken = await getAccessToken(OBSIDIAN_MCP_PATH);
+            const response = await postMcp('/chat-gpt', accessToken);
 
             expect(response.statusCode).toBe(404);
         });

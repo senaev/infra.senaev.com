@@ -12,6 +12,8 @@ export function createCommandAdapter<Config, Input, Output>(
     return async (config: Config, input: unknown, execution: CommandExecution = createCommandExecution()): Promise<Output> => {
         execution.throwIfAborted();
 
-        return await execute(config, parse(input), execution);
+        const parseResult = parse(input);
+
+        return await execute(config, parseResult, execution);
     };
 }

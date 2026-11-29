@@ -6,19 +6,33 @@ import { assertObject, isObject } from './Object';
 
 describe('isObject', () => {
     test('accepts objects and functions', () => {
-        expect(isObject({ foo: 'bar' })).toBe(true);
-        expect(isObject(() => undefined)).toBe(true);
+        const isObjectResult = isObject({ foo: 'bar' });
+
+        expect(isObjectResult).toBe(true);
+        const isObjectResult2 = isObject(() => undefined);
+
+        expect(isObjectResult2).toBe(true);
     });
 
     test('rejects arrays', () => {
-        expect(isObject([])).toBe(false);
-        expect(isObject([1])).toBe(false);
+        const isObjectResult = isObject([]);
+
+        expect(isObjectResult).toBe(false);
+        const isObjectResult2 = isObject([1]);
+
+        expect(isObjectResult2).toBe(false);
     });
 
     test('rejects null and primitives', () => {
-        expect(isObject(null)).toBe(false);
-        expect(isObject(undefined)).toBe(false);
-        expect(isObject('foobar')).toBe(false);
+        const isObjectResult = isObject(null);
+
+        expect(isObjectResult).toBe(false);
+        const isObjectResult3 = isObject(undefined);
+
+        expect(isObjectResult3).toBe(false);
+        const isObjectResult2 = isObject('foobar');
+
+        expect(isObjectResult2).toBe(false);
     });
 });
 

@@ -20,7 +20,9 @@ function formatDate(dateString: string): string {
 function isUnsetAlertEnd(dateString: string): boolean {
     const date = new Date(dateString);
 
-    return Number.isNaN(date.getTime()) || date.getUTCFullYear() <= 1;
+    const time = date.getTime();
+
+    return Number.isNaN(time) || date.getUTCFullYear() <= 1;
 }
 
 function formatAlertTimeRange(startsAt: string, endsAt: string): string {
@@ -142,13 +144,19 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
         const severityEmoji = ALERT_SEVERITIES[severity as keyof typeof ALERT_SEVERITIES] ?? '';
 
         const normalizedGeneratorUrl = normalizeGrafanaUrl(generatorURL);
+        const stringField = getStringField(labels, 'node');
+        const stringField2 = getStringField(annotations, 'summary');
+        const stringField3 = getStringField(annotations, 'description');
+        const alertTimeRange = formatAlertTimeRange(startsAt, endsAt);
+        const stringField4 = getStringField(labels, 'job');
+        const stringField5 = getStringField(labels, 'pod');
         const fieldLines = [
-            formatField('VPS', getStringField(labels, 'node'), { code: true }),
-            formatField('Summary', getStringField(annotations, 'summary')),
-            formatField('Description', getStringField(annotations, 'description')),
-            formatField('Time', formatAlertTimeRange(startsAt, endsAt)),
-            formatField('Job', getStringField(labels, 'job'), { code: true }),
-            formatField('Pod', getStringField(labels, 'pod'), { code: true }),
+            formatField('VPS', stringField, { code: true }),
+            formatField('Summary', stringField2),
+            formatField('Description', stringField3),
+            formatField('Time', alertTimeRange),
+            formatField('Job', stringField4, { code: true }),
+            formatField('Pod', stringField5, { code: true }),
         ].filter((line) => line !== null);
         const lines = [
             `${statusEmoji}${severityEmoji} ${telegramBold(alertname)} ${telegramLink({
@@ -157,10 +165,11 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
             })}`,
             ...fieldLines,
         ];
+        const parts = JSON.stringify(alert, null, 2).split('\n');
         const message = [
             // Telegram Markdown joins lines that end with a plain newline; two spaces make a line break.
             lines.join(TELEGRAM_LINE_BREAK),
-            telegramExpandableBlockquote(JSON.stringify(alert, null, 2).split('\n')),
+            telegramExpandableBlockquote(parts),
         ].join('\n\n');
 
         items.push({ message });
@@ -186,8 +195,10 @@ export async function handleAlertmanagerWebhook(requestBody: unknown): Promise<v
         logger.error(err, '❌ Error handling Alertmanager webhook');
 
         logger.info('👉 Sending error to Telegram');
+        const stringifyUnknownErrorResult = stringifyUnknownError(err);
+
         await sendTelegramMessage({
-            text: `❌ Error handling Alertmanager webhook:\n${escapeTelegramMarkdown(stringifyUnknownError(err))}\n\nReceived body:\n${escapeTelegramMarkdown(JSON.stringify(requestBody) ?? 'undefined')}`,
+            text: `❌ Error handling Alertmanager webhook:\n${escapeTelegramMarkdown(stringifyUnknownErrorResult)}\n\nReceived body:\n${escapeTelegramMarkdown(JSON.stringify(requestBody) ?? 'undefined')}`,
             token: TG_TOKEN_SENAEV_COM_BOT,
             chatId: TG_CLUSTER_CHAT_ID,
         });

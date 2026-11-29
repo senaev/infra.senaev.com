@@ -27,7 +27,9 @@ it('downloads original PDF bytes and rejects a changed version', async () => {
         10,
     ]);
 
-    await writeFile(vault.path('payslips/a b.pdf'), bytes);
+    const aBPath = vault.path('payslips/a b.pdf');
+
+    await writeFile(aBPath, bytes);
     const result = await downloadTool(vault.config, { path: 'payslips/a b.pdf' });
 
     expect(result.resource).toMatchObject({
@@ -36,12 +38,19 @@ it('downloads original PDF bytes and rejects a changed version', async () => {
         mimeType: 'application/pdf',
         size: 4,
     });
-    expect(JSON.stringify(result)).not.toContain('blob');
+    const json = JSON.stringify(result);
+
+    expect(json).not.toContain('blob');
     const read = await readVaultFileResource(vault.config, { uri: result.resource.uri });
 
-    expect(Buffer.from(read.contents[0]?.blob ?? '', 'base64')).toEqual(bytes);
-    await writeFile(vault.path('payslips/a b.pdf'), 'changed');
-    await expect(readVaultFileResource(vault.config, { uri: result.resource.uri })).rejects.toMatchObject({ code: 'conflict' });
+    const buffer = Buffer.from(read.contents[0]?.blob ?? '', 'base64');
+
+    expect(buffer).toEqual(bytes);
+
+    await writeFile(aBPath, 'changed');
+    const readVaultFileResourceResult = readVaultFileResource(vault.config, { uri: result.resource.uri });
+
+    await expect(readVaultFileResourceResult).rejects.toMatchObject({ code: 'conflict' });
 });
 
 it.each([
@@ -50,23 +59,39 @@ it.each([
     'plugins/a.pdf',
 ])('rejects forbidden download path %s', async (path) => {
     vault = await createTestVault({});
-    await expect(downloadTool(vault.config, { path })).rejects.toMatchObject({ code: 'forbidden_path' });
+    const downloadResult = downloadTool(vault.config, { path });
+
+    await expect(downloadResult).rejects.toMatchObject({ code: 'forbidden_path' });
 });
 
 it('rejects symlinks, missing files, oversized data and cancellation', async () => {
     vault = await createTestVault({ 'a.pdf': '' });
-    await symlink(vault.path('a.pdf'), vault.path('alias.pdf'));
-    await expect(downloadTool(vault.config, { path: 'alias.pdf' })).rejects.toMatchObject({ code: 'forbidden_path' });
-    await expect(downloadTool(vault.config, { path: 'missing.pdf' })).rejects.toMatchObject({ code: 'not_found' });
+    const aPath2 = vault.path('a.pdf');
+    const aliasPath = vault.path('alias.pdf');
+
+    await symlink(aPath2, aliasPath);
+    const downloadResult3 = downloadTool(vault.config, { path: 'alias.pdf' });
+
+    await expect(downloadResult3).rejects.toMatchObject({ code: 'forbidden_path' });
+    const downloadResult2 = downloadTool(vault.config, { path: 'missing.pdf' });
+
+    await expect(downloadResult2).rejects.toMatchObject({ code: 'not_found' });
     const result = await downloadTool(vault.config, { path: 'a.pdf' });
 
-    await truncate(vault.path('a.pdf'), MAX_FILE_BYTES + 1);
-    await expect(downloadTool(vault.config, { path: 'a.pdf' })).rejects.toMatchObject({ code: 'file_too_large' });
-    await expect(readVaultFileResource(vault.config, { uri: result.resource.uri })).rejects.toMatchObject({ code: 'file_too_large' });
+    await truncate(aPath2, MAX_FILE_BYTES + 1);
+    const downloadResult = downloadTool(vault.config, { path: 'a.pdf' });
+
+    await expect(downloadResult).rejects.toMatchObject({ code: 'file_too_large' });
+    const readVaultFileResourceResult = readVaultFileResource(vault.config, { uri: result.resource.uri });
+
+    await expect(readVaultFileResourceResult).rejects.toMatchObject({ code: 'file_too_large' });
     const abort = new AbortController();
 
     abort.abort();
-    await expect(downloadTool(vault.config, { path: 'a.pdf' }, createCommandExecution({ signal: abort.signal }))).rejects.toThrow();
+    const commandExecution = createCommandExecution({ signal: abort.signal });
+    const downloadResult4 = downloadTool(vault.config, { path: 'a.pdf' }, commandExecution);
+
+    await expect(downloadResult4).rejects.toThrow();
 });
 
 it.each([
@@ -74,5 +99,7 @@ it.each([
     `obsidian-vault://file/%ZZ?sha256=${'a'.repeat(64)}`,
 ])('rejects invalid resource URI %s', async (uri) => {
     vault = await createTestVault({});
-    await expect(readVaultFileResource(vault.config, { uri })).rejects.toMatchObject({ code: 'invalid_arguments' });
+    const readVaultFileResourceResult = readVaultFileResource(vault.config, { uri });
+
+    await expect(readVaultFileResourceResult).rejects.toMatchObject({ code: 'invalid_arguments' });
 });

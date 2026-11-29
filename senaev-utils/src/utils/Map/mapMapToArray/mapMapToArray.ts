@@ -1,5 +1,7 @@
 export function mapMapToArray<K, V, R>(map: Map<K, V>, callback: (value: V, key: K) => R): R[] {
-    return Array.from(map.entries(), ([
+    const entries2 = map.entries();
+
+    return Array.from(entries2, ([
         key,
         value,
     ]) => callback(value, key));

@@ -26,8 +26,11 @@ function decodeWithin(buffer: OutputBuffer, maxBytes: number): { text: string; t
     }
 
     // StringDecoder holds back an incomplete last character, so the text ends on a whole one.
+    const decoder = new StringDecoder('utf8');
+    const truncatedBytes = encoded.subarray(0, maxBytes);
+
     return {
-        text: new StringDecoder('utf8').write(encoded.subarray(0, maxBytes)),
+        text: decoder.write(truncatedBytes),
         truncated: true,
     };
 }
@@ -84,8 +87,12 @@ export function runCommand({
             }
         };
 
-        child.stdout.on('data', collect(stdout));
-        child.stderr.on('data', collect(stderr));
+        const collectStdout = collect(stdout);
+
+        child.stdout.on('data', collectStdout);
+        const collectStderr = collect(stderr);
+
+        child.stderr.on('data', collectStderr);
 
         const timer = setTimeout(() => {
             deadlineExceeded = true;

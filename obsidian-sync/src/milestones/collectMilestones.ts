@@ -43,7 +43,9 @@ function parseFrontmatterDate(value: unknown): CalendarDay | null {
     }
 
     if (isString(value)) {
-        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+        const trimmedValue = value.trim();
+
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmedValue);
 
         if (!match) {
             return null;

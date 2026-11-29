@@ -36,11 +36,14 @@ export type StopResult =
 function hashRequest({
     host, command, timeoutSeconds,
 }: NodeCommand): string {
-    return createHash('sha256').update(JSON.stringify([
+    const hash = createHash('sha256');
+    const serialized = JSON.stringify([
         host,
         command,
         timeoutSeconds,
-    ])).digest('hex');
+    ]);
+
+    return hash.update(serialized).digest('hex');
 }
 
 function existingResult(record: ExecutionRecord, requestHash: string): StartResult {

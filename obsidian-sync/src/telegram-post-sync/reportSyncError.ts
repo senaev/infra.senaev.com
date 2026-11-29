@@ -17,8 +17,10 @@ export async function reportSyncError(context: string, error: unknown): Promise<
         context,
     }, '❌ Telegram post sync failed');
 
+    const errorText = stringifyUnknownError(error);
+
     const result = await trySendTelegramMessage({
-        text: `❌ obsidian-sync\n${escapeTelegramMarkdown(context)}\n${escapeTelegramMarkdown(stringifyUnknownError(error))}`,
+        text: `❌ obsidian-sync\n${escapeTelegramMarkdown(context)}\n${escapeTelegramMarkdown(errorText)}`,
         chatId: TG_CLUSTER_CHAT_ID,
         token: TG_TOKEN_SENAEV_COM_BOT,
         disableLinkPreview: true,

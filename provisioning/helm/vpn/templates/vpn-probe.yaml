@@ -28,7 +28,7 @@ metadata:
     vpn-source: {{ $probe.source }}
     {{- end }}
 spec:
-  replicas: {{ if and $.Values.vpnProbe.controlledExperiment (not (has $index (list 1 3 4 10))) }}0{{ else }}1{{ end }}
+  replicas: {{ if and $.Values.vpnProbe.controlledExperiment (not (has $index (list 1 2 3 4))) }}0{{ else }}1{{ end }}
   strategy:
     type: Recreate
   selector:
@@ -75,7 +75,7 @@ spec:
             capabilities:
               drop: [ALL]
           env:
-            {{- if eq $index 1 }}
+            {{- if eq $index 2 }}
             - name: WEBSITE_CHECK
               value: "true"
             {{- end }}

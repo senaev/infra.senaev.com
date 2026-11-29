@@ -6,7 +6,8 @@ import { vaultFileResourceUri } from 'senaev-utils/src/obsidianVaultTools/vaultF
 import { handleMcpMessage, describeMcpExchange } from './handleMcpMessage';
 import { createObsidianToolFamily } from './toolFamilies';
 
-const uri = vaultFileResourceUri('payslips/a.pdf', 'a'.repeat(64));
+const repeatResult = 'a'.repeat(64);
+const uri = vaultFileResourceUri('payslips/a.pdf', repeatResult);
 const resource = {
     type: 'resource_link',
     uri,
@@ -37,10 +38,13 @@ it('preserves download resource links on direct and deferred completion', async 
         }),
     ];
 
-    expect(await handleMcpMessage(request('tools/call', {
+    const requestResult2 = request('tools/call', {
         name: 'obsidian-download',
         arguments: { path: 'payslips/a.pdf' },
-    }), families))
+    });
+    const handleMcpMessageResult2 = await handleMcpMessage(requestResult2, families);
+
+    expect(handleMcpMessageResult2)
         .toMatchObject({ result: { content: expect.arrayContaining([resource]) } });
     callVaultTool.mockResolvedValue({
         isError: false,
@@ -53,10 +57,13 @@ it('preserves download resource links on direct and deferred completion', async 
             result: { resource },
         },
     });
-    expect(await handleMcpMessage(request('tools/call', {
+    const requestResult = request('tools/call', {
         name: 'obsidian-operation_result',
         arguments: { id: 'id' },
-    }), families))
+    });
+    const handleMcpMessageResult = await handleMcpMessage(requestResult, families);
+
+    expect(handleMcpMessageResult)
         .toMatchObject({ result: { content: expect.arrayContaining([resource]) } });
 });
 
@@ -82,7 +89,8 @@ it('reads binary resources without copying base64 into text or structured result
         }),
     ];
     const { signal } = new AbortController();
-    const response = await handleMcpMessage(request('resources/read', { uri }), families, { signal });
+    const requestResult = request('resources/read', { uri });
+    const response = await handleMcpMessage(requestResult, families, { signal });
 
     expect(readVaultResource).toHaveBeenCalledWith(uri, signal);
 
@@ -91,8 +99,14 @@ it('reads binary resources without copying base64 into text or structured result
         id: 1,
         result: { contents },
     });
-    expect(describeMcpExchange(request('resources/read', { uri }), response)).not.toHaveProperty('arguments', { uri });
-    expect(await handleMcpMessage(request('initialize', {}), families)).toMatchObject({ result: { capabilities: { resources: {} } } });
+    const requestResult2 = request('resources/read', { uri });
+    const describeMcpExchangeResult = describeMcpExchange(requestResult2, response);
+
+    expect(describeMcpExchangeResult).not.toHaveProperty('arguments', { uri });
+    const requestResult3 = request('initialize', {});
+    const handleMcpMessageResult = await handleMcpMessage(requestResult3, families);
+
+    expect(handleMcpMessageResult).toMatchObject({ result: { capabilities: { resources: {} } } });
 });
 
 it('rejects foreign URIs before backend access and sanitizes transport errors', async () => {
@@ -104,12 +118,18 @@ it('rejects foreign URIs before backend access and sanitizes transport errors', 
         }),
     ];
 
-    expect(await handleMcpMessage(request('resources/read', { uri: 'https://evil.test/a' }), families)).toHaveProperty('error');
+    const requestResult2 = request('resources/read', { uri: 'https://evil.test/a' });
+    const handleMcpMessageResult = await handleMcpMessage(requestResult2, families);
+
+    expect(handleMcpMessageResult).toHaveProperty('error');
     expect(readVaultResource).not.toHaveBeenCalled();
-    const response = await handleMcpMessage(request('resources/read', { uri }), families);
+    const requestResult = request('resources/read', { uri });
+    const response = await handleMcpMessage(requestResult, families);
 
     expect(response).toHaveProperty('error');
-    expect(JSON.stringify(response)).not.toContain('internal-secret-address');
+    const serialized = JSON.stringify(response);
+
+    expect(serialized).not.toContain('internal-secret-address');
 });
 
 it('forwards chunk arguments and bytes, including deferred results, without logging file data', async () => {
@@ -150,8 +170,14 @@ it('forwards chunk arguments and bytes, including deferred results, without logg
             isError: false,
         },
     });
-    expect(JSON.stringify(describeMcpExchange(message, response))).not.toContain(chunk.path);
-    expect(JSON.stringify(describeMcpExchange(message, response))).not.toContain(chunk.data);
+    const describeMcpExchangeResult = describeMcpExchange(message, response);
+    const serialized = JSON.stringify(describeMcpExchangeResult);
+
+    expect(serialized).not.toContain(chunk.path);
+    const describeMcpExchangeResult2 = describeMcpExchange(message, response);
+    const serialized2 = JSON.stringify(describeMcpExchangeResult2);
+
+    expect(serialized2).not.toContain(chunk.data);
     callVaultTool.mockResolvedValue({
         isError: false,
         body: {
@@ -163,10 +189,13 @@ it('forwards chunk arguments and bytes, including deferred results, without logg
             result: chunk,
         },
     });
-    expect(await handleMcpMessage(request('tools/call', {
+    const requestResult = request('tools/call', {
         name: 'obsidian-operation_result',
         arguments: { id: 'operation-id' },
-    }), families)).toMatchObject({
+    });
+    const handleMcpMessageResult = await handleMcpMessage(requestResult, families);
+
+    expect(handleMcpMessageResult).toMatchObject({
         result: {
             structuredContent: { result: chunk },
             isError: false,

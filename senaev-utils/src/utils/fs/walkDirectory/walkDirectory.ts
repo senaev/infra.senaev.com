@@ -45,10 +45,13 @@ export async function walkDirectory(
         const folder = pending.pop() ?? '';
 
         try {
+            const folderPath = join(root, folder);
+            const entries = await readdir(folderPath, { withFileTypes: true });
+
             for (const [
                 index,
                 entry,
-            ] of (await readdir(join(root, folder), { withFileTypes: true })).entries()) {
+            ] of entries.entries()) {
                 if (index % 128 === 0) {
                     await execution.checkpoint();
                 }

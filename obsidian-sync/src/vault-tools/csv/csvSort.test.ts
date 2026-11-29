@@ -39,24 +39,33 @@ function run(paramsText?: string, sql = 'UPDATE t SET id=id', csv = text) {
 }
 
 it('sorts purchase timestamps descending, keeps ties stable and persists no computed columns', () => {
-    const result = run(JSON.stringify({ sort: [sort('"occurred_datetime"')] })).result?.mutation;
+    const json = JSON.stringify({ sort: [sort('"occurred_datetime"')] });
+    const result = run(json).result?.mutation;
 
     expect(result?.csv).toBe('id,occurred_datetime,amount\nb,2026-10-24T09:00,10\nc,2026-10-24T09:00,2\na,2026-10-23T12:30,2\nd,,3\n');
     expect(result?.records).toBe(4);
 });
 
 it('supports ordered keys, SQL casts, case-insensitive directions and quoted punctuation', () => {
-    expect(run(JSON.stringify({
+    const json4 = JSON.stringify({
         sort: [
             sort('occurred_datetime'),
             sort('CAST(amount AS REAL)', 'asc'),
         ],
-    })).result?.mutation?.csv)
+    });
+
+    expect(run(json4).result?.mutation?.csv)
         .toBe('id,occurred_datetime,amount\nc,2026-10-24T09:00,2\nb,2026-10-24T09:00,10\na,2026-10-23T12:30,2\nd,,3\n');
-    expect(run(JSON.stringify({ sort: [sort('coalesce(NULLIF(occurred_datetime, \'\'), \'2026-10-25\')')] })).result?.mutation?.csv)
+    const json3 = JSON.stringify({ sort: [sort('coalesce(NULLIF(occurred_datetime, \'\'), \'2026-10-25\')')] });
+
+    expect(run(json3).result?.mutation?.csv)
         .toMatch(/^id,occurred_datetime,amount\nd,,3\n/);
-    expect(run(JSON.stringify({ sort: [sort('length(\'(; -- /* ? : @ $\')')] })).result?.mutation?.csv).toBe(text);
-    expect(run(JSON.stringify({ sort: [sort('"a"";--?"')] }), 'UPDATE t SET id=id', 'id,"a"";--?"\nx,z\ny,a\n').result?.mutation?.csv)
+    const json = JSON.stringify({ sort: [sort('length(\'(; -- /* ? : @ $\')')] });
+
+    expect(run(json).result?.mutation?.csv).toBe(text);
+    const json2 = JSON.stringify({ sort: [sort('"a"";--?"')] });
+
+    expect(run(json2, 'UPDATE t SET id=id', 'id,"a"";--?"\nx,z\ny,a\n').result?.mutation?.csv)
         .toBe('id,"a"";--?"\nx,z\ny,a\n');
 });
 
@@ -71,6 +80,8 @@ it('keeps existing order without settings or with an empty sort array and ignore
     ]);
 });
 
+const oversizedSortExpression = 'x'.repeat(1001);
+
 it.each([
     '',
     'null',
@@ -84,7 +95,7 @@ it.each([
         {},
         { expression: 'id' },
         sort(''),
-        sort('x'.repeat(1001)),
+        sort(oversizedSortExpression),
         sort('id', 'DESC LIMIT 1'),
         {
             ...sort('id'),
@@ -93,7 +104,9 @@ it.each([
     ]
         .map((entry) => JSON.stringify({ sort: [entry] })),
 ])('rejects malformed settings: %s', (params) => {
-    expect(run(params)).toHaveProperty('error');
+    const runResult = run(params);
+
+    expect(runResult).toHaveProperty('error');
 });
 
 it.each([
@@ -117,7 +130,8 @@ it.each([
     '(SELECT sql FROM sqlite_master LIMIT 1)',
     '(SELECT name FROM pragma_table_info(\'t\') LIMIT 1)',
 ])('rejects invalid or unsafe expressions without producing a CSV: %s', (expression) => {
-    const result = run(JSON.stringify({ sort: [sort(expression)] }));
+    const json = JSON.stringify({ sort: [sort(expression)] });
+    const result = run(json);
 
     expect(result).toHaveProperty('error');
     expect(result.result).toBeUndefined();

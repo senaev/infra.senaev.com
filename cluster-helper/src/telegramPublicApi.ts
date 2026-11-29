@@ -63,10 +63,13 @@ export const telegramPublicApi: FastifyPluginCallback<TelegramPublicApiOptions> 
                 status: response.status,
             }, '📨 Telegram public API call');
 
-            return reply
+            const responseReply = reply
                 .code(response.status)
-                .header('content-type', response.headers.get('content-type') ?? 'application/json')
-                .send(Buffer.from(await response.arrayBuffer()));
+                .header('content-type', response.headers.get('content-type') ?? 'application/json');
+            const responseBytes = await response.arrayBuffer();
+            const responseBody = Buffer.from(responseBytes);
+
+            return responseReply.send(responseBody);
         } catch (error) {
             request.log.error({
                 method,

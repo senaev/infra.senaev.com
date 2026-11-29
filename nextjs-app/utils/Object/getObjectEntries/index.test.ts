@@ -23,7 +23,9 @@ describe('getObjectEntries', () => {
     const testInstance = new TestClass(1, 2);
 
     it('native (just own properties)', () => {
-        expect(getObjectEntries(testInstance)).toStrictEqual([
+        const objectEntries = getObjectEntries(testInstance);
+
+        expect(objectEntries).toStrictEqual([
             [
                 'prop1',
                 1,

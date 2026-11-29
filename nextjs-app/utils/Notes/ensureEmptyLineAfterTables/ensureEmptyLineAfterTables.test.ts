@@ -21,7 +21,9 @@ describe('ensureEmptyLineAfterTables', () => {
 
 Иногда сравнительная степень наречий выражается оборотами:`;
 
-        expect(ensureEmptyLineAfterTables(input)).toEqual(expected);
+        const ensureEmptyLineAfterTablesResult = ensureEmptyLineAfterTables(input);
+
+        expect(ensureEmptyLineAfterTablesResult).toEqual(expected);
     });
 
     it('should not add empty line if it already exists after table', () => {
@@ -31,7 +33,9 @@ describe('ensureEmptyLineAfterTables', () => {
 
 Some text after table.`;
 
-        expect(ensureEmptyLineAfterTables(input)).toEqual(input);
+        const ensureEmptyLineAfterTablesResult = ensureEmptyLineAfterTables(input);
+
+        expect(ensureEmptyLineAfterTablesResult).toEqual(input);
     });
 
     it('should not modify text without tables', () => {
@@ -39,7 +43,9 @@ Some text after table.`;
 No tables here.
 Just paragraphs.`;
 
-        expect(ensureEmptyLineAfterTables(input)).toEqual(input);
+        const ensureEmptyLineAfterTablesResult = ensureEmptyLineAfterTables(input);
+
+        expect(ensureEmptyLineAfterTablesResult).toEqual(input);
     });
 
     it('should handle table at the end of document', () => {
@@ -47,7 +53,9 @@ Just paragraphs.`;
 |---|---|
 | 1 | 2 |`;
 
-        expect(ensureEmptyLineAfterTables(input)).toEqual(input);
+        const ensureEmptyLineAfterTablesResult = ensureEmptyLineAfterTables(input);
+
+        expect(ensureEmptyLineAfterTablesResult).toEqual(input);
     });
 
     it('should handle multiple tables with text between them', () => {
@@ -71,7 +79,9 @@ Text between tables
 
 Final text.`;
 
-        expect(ensureEmptyLineAfterTables(input)).toEqual(expected);
+        const ensureEmptyLineAfterTablesResult = ensureEmptyLineAfterTables(input);
+
+        expect(ensureEmptyLineAfterTablesResult).toEqual(expected);
     });
 
     it('should handle table with empty lines inside table (should not break table)', () => {
@@ -90,6 +100,8 @@ Text after table.`;
 
 Text after table.`;
 
-        expect(ensureEmptyLineAfterTables(input)).toEqual(expected);
+        const ensureEmptyLineAfterTablesResult = ensureEmptyLineAfterTables(input);
+
+        expect(ensureEmptyLineAfterTablesResult).toEqual(expected);
     });
 });

@@ -28,10 +28,17 @@ export type TlsCredentials = TlsFiles & {
 };
 
 export function readTlsFiles(): Promise<TlsFiles> {
+    const keyPath = join(MTLS_DIRECTORY, TLS_KEY_FILE);
+    const keyFile = readFile(keyPath, 'utf8');
+    const certPath = join(MTLS_DIRECTORY, TLS_CERT_FILE);
+    const certFile = readFile(certPath, 'utf8');
+    const caPath = join(MTLS_DIRECTORY, TLS_CA_FILE);
+    const caFile = readFile(caPath, 'utf8');
+
     return Promise.all([
-        readFile(join(MTLS_DIRECTORY, TLS_KEY_FILE), 'utf8'),
-        readFile(join(MTLS_DIRECTORY, TLS_CERT_FILE), 'utf8'),
-        readFile(join(MTLS_DIRECTORY, TLS_CA_FILE), 'utf8'),
+        keyFile,
+        certFile,
+        caFile,
     ]).then(([
         key,
         cert,
@@ -58,7 +65,9 @@ export function parseTlsCredentials(files: TlsFiles): TlsCredentials {
     const cert = new X509Certificate(files.cert);
     const ca = new X509Certificate(files.ca);
 
-    if (!cert.checkPrivateKey(createPrivateKey(files.key))) {
+    const privateKey = createPrivateKey(files.key);
+
+    if (!cert.checkPrivateKey(privateKey)) {
         throw new Error('The TLS private key does not belong to the TLS certificate');
     }
 

@@ -24,7 +24,9 @@ export function sum(x: IterableWithIndexAccess<number>): number {
     }
 
     for (let i = 1; i < x.length; i++) {
-        if (!isNumber(x.at(i))) {
+        const item = x.at(i);
+
+        if (!isNumber(item)) {
             return Number.NaN;
         }
 
@@ -32,7 +34,9 @@ export function sum(x: IterableWithIndexAccess<number>): number {
 
         // Here we need to update the correction in a different fashion
         // if the new absolute value is greater than the absolute sum
-        if (Math.abs(sumResult) >= Math.abs(x.at(i)!)) {
+        const item2 = x.at(i)!;
+
+        if (Math.abs(sumResult) >= Math.abs(item2)) {
             correction += sumResult - transition + x.at(i)!;
         } else {
             correction += x.at(i)! - transition + sumResult;

@@ -52,7 +52,7 @@ spec:
             route: senaev-com-alerts
           annotations:
             summary: "{{`{{ $value | humanizePercentage }}`}} free on {{`{{ $labels.mountpoint }}`}} ({{`{{ $labels.device }}`}}); k3s evicts pods below 5%"
-    # VPN profiles 10 (Hysteria2 with salamander) and 1 (VLESS/Reality) work from home; both go
+    # VPN profiles 1 (Hysteria2 Salamander) and 2 (TCP Reality) work from home. Both go
     # home -> FirstVDS -> Tailscale -> Hetzner. See projects/2026-06-10-debug-vpn-connection/README.md
     - name: vpn
       rules:
@@ -60,22 +60,24 @@ spec:
         # profile. Only the checks whose direct twin (same target and size, without the VPN) mostly
         # passes in the same window count, so an outage of a target or of the home internet does
         # not fire it.
+        # Match the current transport names because historical index 1 identifies the TCP route.
+        {{- $firstVdsProfileMatchers := `profile_index=~"1|2", profile=~".* firstvds (Hysteria2 Salamander|TCP Reality) → hetzner.*"` }}
         - alert: vpn-profile-failing
           expr: |
             (
               sum by (profile_index) (
-                sum by (profile_index, check) (increase(vpn_probe_checks_total{profile_index=~"1|10", route="vpn", check=~"parity_.*", result="failure"}[30m]))
+                sum by (profile_index, check) (increase(vpn_probe_checks_total{ {{ $firstVdsProfileMatchers }}, route="vpn", check=~"parity_.*", result="failure"}[30m]))
                 and on(profile_index, check) (
-                  sum by (profile_index, check) (increase(vpn_probe_checks_total{profile_index=~"1|10", route="direct", check=~"parity_.*", result="success"}[30m]))
-                  / sum by (profile_index, check) (increase(vpn_probe_checks_total{profile_index=~"1|10", route="direct", check=~"parity_.*"}[30m]))
+                  sum by (profile_index, check) (increase(vpn_probe_checks_total{ {{ $firstVdsProfileMatchers }}, route="direct", check=~"parity_.*", result="success"}[30m]))
+                  / sum by (profile_index, check) (increase(vpn_probe_checks_total{ {{ $firstVdsProfileMatchers }}, route="direct", check=~"parity_.*"}[30m]))
                   > 0.5
                 )
               )
               / sum by (profile_index) (
-                sum by (profile_index, check) (increase(vpn_probe_checks_total{profile_index=~"1|10", route="vpn", check=~"parity_.*"}[30m]))
+                sum by (profile_index, check) (increase(vpn_probe_checks_total{ {{ $firstVdsProfileMatchers }}, route="vpn", check=~"parity_.*"}[30m]))
                 and on(profile_index, check) (
-                  sum by (profile_index, check) (increase(vpn_probe_checks_total{profile_index=~"1|10", route="direct", check=~"parity_.*", result="success"}[30m]))
-                  / sum by (profile_index, check) (increase(vpn_probe_checks_total{profile_index=~"1|10", route="direct", check=~"parity_.*"}[30m]))
+                  sum by (profile_index, check) (increase(vpn_probe_checks_total{ {{ $firstVdsProfileMatchers }}, route="direct", check=~"parity_.*", result="success"}[30m]))
+                  / sum by (profile_index, check) (increase(vpn_probe_checks_total{ {{ $firstVdsProfileMatchers }}, route="direct", check=~"parity_.*"}[30m]))
                   > 0.5
                 )
               )
@@ -88,7 +90,7 @@ spec:
             summary: "{{`{{ $value | humanizePercentage }}`}} of VPN profile {{`{{ $labels.profile_index }}`}} checks fail from home in 30 minutes; the same checks pass directly"
             description: "Check firstvds (vpn-firstvds-stalled) and the Tailscale link firstvds <-> hetzner (smokeping, iperf3)."
         # Tailscale ping to firstvds from all nodes: normally 17-70 ms. On 2026-11-26 19:40-21:30 UTC
-        # it was 0.5-16 s (the VM stalled at the provider) and profile 1 failed.
+        # it was 0.5-16 s (the VM stalled at the provider) and the TCP profile failed.
         - alert: vpn-firstvds-stalled
           expr: |
             label_replace(
@@ -104,7 +106,7 @@ spec:
             route: senaev-com-alerts
           annotations:
             summary: "Tailscale ping to firstvds takes {{`{{ $value | humanizeDuration }}`}} on average (normally under 0.1 s)"
-            description: "firstvds (VPN entry of profile 1, senaev.ru) stalls or is overloaded; VPN profile 1 likely fails."
+            description: "FirstVDS (senaev.ru) is stalled or overloaded. VPN profiles 1 and 2 may fail."
     - name: obsidian-vault
       rules:
         - alert: obsidian-vault-file-too-large

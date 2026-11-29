@@ -17,8 +17,9 @@ const PERMISSION_BITS = 0o7777;
  */
 async function writeTemporaryFile(absolutePath: string, content: string | Uint8Array, signal?: AbortSignal): Promise<string> {
     signal?.throwIfAborted();
+    const directory = dirname(absolutePath);
     const temporaryPath = join(
-        dirname(absolutePath),
+        directory,
         `.${basename(absolutePath)}.${randomBytes(6).toString('hex')}.tmp`
     );
 

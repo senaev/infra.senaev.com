@@ -37,7 +37,8 @@ function shortenLine(text: string, matchStart: number): string {
         return text;
     }
 
-    const start = Math.max(0, Math.min(matchStart - CHARS_BEFORE_MATCH, text.length - MAX_LINE_CHARS));
+    const minResult = Math.min(matchStart - CHARS_BEFORE_MATCH, text.length - MAX_LINE_CHARS);
+    const start = Math.max(0, minResult);
 
     return `${start > 0 ? '…' : ''}${text.slice(start, start + MAX_LINE_CHARS)}…`;
 }
@@ -199,7 +200,8 @@ export async function searchCommand(config: CodeToolsConfig, input: SearchComman
     const folder = normalizeAbsolutePath(input.folder, 'folder');
 
     await assertExistingFolder(folder, execution);
-    const result = await runProcess('rg', buildRipgrepArgs(input), {
+    const ripgrepArgs = buildRipgrepArgs(input);
+    const result = await runProcess('rg', ripgrepArgs, {
         cwd: folder,
         signal: execution.signal,
         onOutput: execution.log,

@@ -165,7 +165,9 @@ describe('grafanaMcpProxy', () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({ echoed: body });
+        const body2 = response.json();
+
+        expect(body2).toEqual({ echoed: body });
 
         const [received] = receivedRequests;
 
@@ -189,7 +191,9 @@ describe('grafanaMcpProxy', () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({
+        const body = response.json();
+
+        expect(body).toEqual({
             jsonrpc: '2.0',
             id: 7,
             error: {
@@ -256,7 +260,9 @@ describe('grafanaMcpProxy', () => {
         });
 
         expect(response.statusCode).toBe(502);
-        expect(response.json()).toMatchObject({
+        const body = response.json();
+
+        expect(body).toMatchObject({
             jsonrpc: '2.0',
             error: { code: -32603 },
         });

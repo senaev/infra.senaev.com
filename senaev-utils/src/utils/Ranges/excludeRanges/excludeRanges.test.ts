@@ -250,7 +250,9 @@ describe('excludeRanges', () => {
         ], expectedOutput,
     }, i) => {
         test(`${i}`, () => {
-            expect(excludeRanges(initialRange, sortedRangesToExclude)).toEqual(expectedOutput);
+            const excludeRangesResult = excludeRanges(initialRange, sortedRangesToExclude);
+
+            expect(excludeRangesResult).toEqual(expectedOutput);
         });
     });
 });

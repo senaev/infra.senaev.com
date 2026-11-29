@@ -48,7 +48,8 @@ function parseJsonRpcMessage(body: unknown): Record<string, unknown> | undefined
     }
 
     try {
-        const message: unknown = JSON.parse(body.toString('utf8'));
+        const text = body.toString('utf8');
+        const message: unknown = JSON.parse(text);
 
         return isObjectOrArray(message) ? message : undefined;
     } catch {

@@ -17,7 +17,9 @@ describe('requireEnv', () => {
     test('returns the value when the variable is set', () => {
         process.env[VARIABLE_NAME] = 'value';
 
-        expect(requireEnv(VARIABLE_NAME)).toBe('value');
+        const requireEnvResult = requireEnv(VARIABLE_NAME);
+
+        expect(requireEnvResult).toBe('value');
     });
 
     test('throws naming the variable when it is unset', () => {
@@ -34,6 +36,8 @@ describe('requireEnv', () => {
     test('keeps a value that is falsy as a string but present', () => {
         process.env[VARIABLE_NAME] = '0';
 
-        expect(requireEnv(VARIABLE_NAME)).toBe('0');
+        const requireEnvResult = requireEnv(VARIABLE_NAME);
+
+        expect(requireEnvResult).toBe('0');
     });
 });

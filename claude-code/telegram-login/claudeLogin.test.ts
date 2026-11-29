@@ -22,7 +22,8 @@ vi.mock('./logger', () => {
 
 describe('the Claude login', () => {
     it('sends the login link', async () => {
-        const { assistant, sent } = setup(loggedInUntil(30));
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant, sent } = setup(loggedInUntilResult);
 
         await assistant.handleClaudeButton('login', undefined);
 
@@ -31,7 +32,8 @@ describe('the Claude login', () => {
 
     it('stops the earlier login when it starts a new one', async () => {
         const first = createSession();
-        const { assistant } = setup(loggedInUntil(30), [
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant } = setup(loggedInUntilResult, [
             first,
             createSession(),
         ]);
@@ -44,7 +46,8 @@ describe('the Claude login', () => {
 
     it('tells the user when the link does not come', async () => {
         const failing = createSession({ authorizationUrl: Promise.reject(new Error('no link')) });
-        const { assistant, sent } = setup(loggedInUntil(30), [failing]);
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant, sent } = setup(loggedInUntilResult, [failing]);
 
         await assistant.handleClaudeButton('login', undefined);
 
@@ -55,23 +58,30 @@ describe('the Claude login', () => {
 
 describe('a login code', () => {
     it('is refused when no login waits for it', async () => {
-        const { assistant, sent } = setup(loggedInUntil(30));
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant, sent } = setup(loggedInUntilResult);
 
-        await expect(assistant.handleText('code')).resolves.toBe(false);
+        const handleTextResult = assistant.handleText('code');
+
+        await expect(handleTextResult).resolves.toBe(false);
 
         expect(sent).toEqual([plain('No login is waiting for a code. Send /claude_auth or /claude_mcp to start one.')]);
     });
 
     it('goes to the login command without the spaces around it, and the user hears until when the login is valid', async () => {
         const session = createSession();
-        const { assistant, sent } = setup(loggedInUntil(30), [session]);
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant, sent } = setup(loggedInUntilResult, [session]);
 
         await assistant.handleClaudeButton('login', undefined);
         const wasCode = await assistant.handleText('  the-code#state  ');
 
         expect(wasCode).toBe(true);
         expect(session.submitCode).toHaveBeenCalledWith('the-code#state');
-        expect(sent.at(-1)).toBe(plain('Logged in. The login is valid until 2027-01-09.'));
+        const item = sent.at(-1);
+        const plainResult = plain('Logged in. The login is valid until 2027-01-09.');
+
+        expect(item).toBe(plainResult);
     });
 
     it('still counts as a code when the status cannot be read or the answer cannot be sent', async () => {
@@ -92,7 +102,11 @@ describe('a login code', () => {
             now: () => NOW,
         });
         const failingSend = createLoginAssistant({
-            getAuthStatus: () => Promise.resolve(loggedInUntil(30)),
+            getAuthStatus: () => {
+                const loggedInUntilResult = loggedInUntil(30);
+
+                return Promise.resolve(loggedInUntilResult);
+            },
             startLogin: () => createSession(),
             logout: () => Promise.resolve(),
             listMcpServers: () => Promise.resolve([]),
@@ -113,8 +127,12 @@ describe('a login code', () => {
         await failingStatus.handleClaudeButton('login', undefined);
         await failingSend.handleClaudeButton('login', undefined);
 
-        await expect(failingStatus.handleText('code')).resolves.toBe(true);
-        await expect(failingSend.handleText('code')).resolves.toBe(true);
+        const handleTextResult2 = failingStatus.handleText('code');
+
+        await expect(handleTextResult2).resolves.toBe(true);
+        const handleTextResult = failingSend.handleText('code');
+
+        await expect(handleTextResult).resolves.toBe(true);
     });
 
     it('is reported when the login fails, and the next text starts nothing', async () => {
@@ -127,11 +145,19 @@ describe('a login code', () => {
         const { assistant, sent } = setup(LOGGED_OUT, [session]);
 
         await assistant.handleClaudeButton('login', undefined);
-        await expect(assistant.handleText('bad')).resolves.toBe(true);
+        const handleTextResult = assistant.handleText('bad');
+
+        await expect(handleTextResult).resolves.toBe(true);
         await assistant.handleText('bad again');
 
-        expect(sent.at(-2)).toBe(plain('The login failed: exit code 1: invalid code\n\nSend /claude_auth to try again.'));
-        expect(sent.at(-1)).toBe(plain('No login is waiting for a code. Send /claude_auth or /claude_mcp to start one.'));
+        const item2 = sent.at(-2);
+        const plainResult2 = plain('The login failed: exit code 1: invalid code\n\nSend /claude_auth to try again.');
+
+        expect(item2).toBe(plainResult2);
+        const item = sent.at(-1);
+        const plainResult = plain('No login is waiting for a code. Send /claude_auth or /claude_mcp to start one.');
+
+        expect(item).toBe(plainResult);
     });
 
     it('is reported as a failure when the command succeeded but Claude Code is still logged out', async () => {
@@ -140,14 +166,19 @@ describe('a login code', () => {
         await assistant.handleClaudeButton('login', undefined);
         await assistant.handleText('code');
 
-        expect(sent.at(-1)).toContain('still not logged in');
-        expect(sent.at(-1)).toContain('failed');
+        const item2 = sent.at(-1);
+
+        expect(item2).toContain('still not logged in');
+        const item = sent.at(-1);
+
+        expect(item).toContain('failed');
     });
 });
 
 describe('the login check', () => {
     it('stays silent while the login is valid for more than 5 days', async () => {
-        const { assistant, sent } = setup(loggedInUntil(6));
+        const loggedInUntilResult = loggedInUntil(6);
+        const { assistant, sent } = setup(loggedInUntilResult);
 
         await assistant.checkLogin();
 
@@ -155,9 +186,10 @@ describe('the login check', () => {
     });
 
     it('warns once a day from 5 days before the expiry', async () => {
+        const loggedInUntilResult = loggedInUntil(5);
         const {
             assistant, sent, advance,
-        } = setup(loggedInUntil(5));
+        } = setup(loggedInUntilResult);
 
         await assistant.checkLogin();
         advance(EXPIRY_NOTICE_REPEAT_MS - 1);
@@ -172,14 +204,19 @@ describe('the login check', () => {
     });
 
     it('warns again when a renewal is followed by a new warning window', async () => {
+        const loggedInUntilResult3 = loggedInUntil(2);
         const {
             assistant, sent, setStatus,
-        } = setup(loggedInUntil(2));
+        } = setup(loggedInUntilResult3);
 
         await assistant.checkLogin();
-        setStatus(loggedInUntil(30));
+        const loggedInUntilResult2 = loggedInUntil(30);
+
+        setStatus(loggedInUntilResult2);
         await assistant.checkLogin();
-        setStatus(loggedInUntil(2));
+        const loggedInUntilResult = loggedInUntil(2);
+
+        setStatus(loggedInUntilResult);
         await assistant.checkLogin();
 
         expect(sent).toHaveLength(2);
@@ -203,7 +240,9 @@ describe('the login check', () => {
         } = setup(LOGGED_OUT);
 
         await assistant.checkLogin();
-        setStatus(loggedInUntil(30));
+        const loggedInUntilResult = loggedInUntil(30);
+
+        setStatus(loggedInUntilResult);
         await assistant.checkLogin();
         setStatus(LOGGED_OUT);
         await assistant.checkLogin();
@@ -232,7 +271,9 @@ describe('the login check', () => {
             now: () => NOW,
         });
 
-        await expect(assistant.checkLogin()).rejects.toThrow('Telegram is down');
+        const checkLoginResult = assistant.checkLogin();
+
+        await expect(checkLoginResult).rejects.toThrow('Telegram is down');
         await assistant.checkLogin();
 
         expect(send).toHaveBeenCalledTimes(2);
@@ -243,7 +284,11 @@ describe('the login check', () => {
             .mockRejectedValueOnce(new Error('Telegram is down'))
             .mockResolvedValue(undefined);
         const assistant = createLoginAssistant({
-            getAuthStatus: () => Promise.resolve(loggedInUntil(3)),
+            getAuthStatus: () => {
+                const loggedInUntilResult = loggedInUntil(3);
+
+                return Promise.resolve(loggedInUntilResult);
+            },
             startLogin: () => createSession(),
             logout: () => Promise.resolve(),
             listMcpServers: () => Promise.resolve([]),
@@ -259,7 +304,9 @@ describe('the login check', () => {
             now: () => NOW,
         });
 
-        await expect(assistant.checkLogin()).rejects.toThrow('Telegram is down');
+        const checkLoginResult = assistant.checkLogin();
+
+        await expect(checkLoginResult).rejects.toThrow('Telegram is down');
         await assistant.checkLogin();
 
         expect(send).toHaveBeenCalledTimes(2);
@@ -267,9 +314,10 @@ describe('the login check', () => {
 
     it('keeps a login that waits for a code while the user is still logged in, for a renewal', async () => {
         const session = createSession();
+        const loggedInUntilResult = loggedInUntil(3);
         const {
             assistant, sent,
-        } = setup(loggedInUntil(3), [session]);
+        } = setup(loggedInUntilResult, [session]);
 
         await assistant.handleClaudeButton('login', undefined);
         await assistant.checkLogin();
@@ -277,16 +325,20 @@ describe('the login check', () => {
 
         expect(session.cancel).not.toHaveBeenCalled();
         expect(session.submitCode).toHaveBeenCalledWith('the-code#state');
-        expect(sent.at(-1)).toBe(plain('Logged in. The login is valid until 2026-12-13.'));
+        const item = sent.at(-1);
+        const plainResult = plain('Logged in. The login is valid until 2026-12-13.');
+
+        expect(item).toBe(plainResult);
     });
 });
 
 describe('the /claude_auth command', () => {
     it('shows the status with the renew and logout buttons when Claude Code is logged in, and starts no login', async () => {
         const session = createSession();
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, sent, keyboards,
-        } = setup(loggedInUntil(30), [session]);
+        } = setup(loggedInUntilResult, [session]);
 
         await assistant.handleAuthCommand();
 
@@ -307,7 +359,9 @@ describe('the /claude_auth command', () => {
                 ],
             },
         ]);
-        await expect(assistant.handleText('code')).resolves.toBe(false);
+        const handleTextResult = assistant.handleText('code');
+
+        await expect(handleTextResult).resolves.toBe(false);
     });
 
     it('sends the login link when Claude Code is logged out', async () => {
@@ -320,14 +374,15 @@ describe('the /claude_auth command', () => {
 
     it('sends the login link when the status cannot be read', async () => {
         const sent: string[] = [];
-        const assistant = createLoginAssistant(dependenciesWith({
+        const dependenciesWithResult = dependenciesWith({
             getAuthStatus: () => Promise.reject(new Error('status failed')),
             sendMarkdown: (markdown) => {
                 sent.push(markdown);
 
                 return Promise.resolve();
             },
-        }));
+        });
+        const assistant = createLoginAssistant(dependenciesWithResult);
 
         await assistant.handleAuthCommand();
 
@@ -337,24 +392,34 @@ describe('the /claude_auth command', () => {
 
 describe('the buttons of the Claude status', () => {
     it('renew: sends a login link while Claude Code stays logged in', async () => {
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, sent, logouts,
-        } = setup(loggedInUntil(30));
+        } = setup(loggedInUntilResult);
 
-        await expect(assistant.handleClaudeButton('login', 5)).resolves.toBe('🔑 Login link sent');
+        const handleClaudeButtonResult = assistant.handleClaudeButton('login', 5);
+
+        await expect(handleClaudeButtonResult).resolves.toBe('🔑 Login link sent');
 
         expect(sent).toEqual([LINK_MESSAGE]);
-        expect(logouts()).toBe(0);
+        const logoutsResult = logouts();
+
+        expect(logoutsResult).toBe(0);
     });
 
     it('logout: logs out, rewrites the status message, and sends no logged-out notice for it', async () => {
+        const loggedInUntilResult = loggedInUntil(30);
         const {
             assistant, sent, panelEdits, logouts,
-        } = setup(loggedInUntil(30));
+        } = setup(loggedInUntilResult);
 
-        await expect(assistant.handleClaudeButton('logout', 5)).resolves.toBe('🚪 Logged out');
+        const handleClaudeButtonResult = assistant.handleClaudeButton('logout', 5);
 
-        expect(logouts()).toBe(1);
+        await expect(handleClaudeButtonResult).resolves.toBe('🚪 Logged out');
+
+        const logoutsResult = logouts();
+
+        expect(logoutsResult).toBe(1);
         expect(panelEdits).toEqual([
             {
                 messageId: 5,
@@ -370,18 +435,30 @@ describe('the buttons of the Claude status', () => {
 
     it('logout: stops a Claude login that waits for a code', async () => {
         const session = createSession();
-        const { assistant } = setup(loggedInUntil(30), [session]);
+        const loggedInUntilResult = loggedInUntil(30);
+        const { assistant } = setup(loggedInUntilResult, [session]);
 
         await assistant.handleClaudeButton('login', undefined);
         await assistant.handleClaudeButton('logout', 5);
 
         expect(session.cancel).toHaveBeenCalledOnce();
-        await expect(assistant.handleText('code')).resolves.toBe(false);
+        const handleTextResult = assistant.handleText('code');
+
+        await expect(handleTextResult).resolves.toBe(false);
     });
 
     it('logout: says so when Claude Code is still logged in after it', async () => {
-        const assistant = createLoginAssistant(dependenciesWith({ getAuthStatus: () => Promise.resolve(loggedInUntil(30)) }));
+        const dependenciesWithResult = dependenciesWith({
+            getAuthStatus: () => {
+                const loggedInUntilResult = loggedInUntil(30);
 
-        await expect(assistant.handleClaudeButton('logout', 5)).resolves.toBe('❌ Still logged in, see the logs');
+                return Promise.resolve(loggedInUntilResult);
+            },
+        });
+        const assistant = createLoginAssistant(dependenciesWithResult);
+
+        const handleClaudeButtonResult = assistant.handleClaudeButton('logout', 5);
+
+        await expect(handleClaudeButtonResult).resolves.toBe('❌ Still logged in, see the logs');
     });
 });

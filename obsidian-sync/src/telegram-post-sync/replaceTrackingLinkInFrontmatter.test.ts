@@ -100,7 +100,9 @@ describe('replaceTrackingLinkInFrontmatter', () => {
 
         const result = await rewrite(lines);
 
-        expect(result.filter((line, index) => line !== lines[index])).toHaveLength(1);
+        const filterResult = result.filter((line, index) => line !== lines[index]);
+
+        expect(filterResult).toHaveLength(1);
     });
 
     it('replaces only the first entry when the same channel is listed twice', async () => {
@@ -129,25 +131,31 @@ describe('replaceTrackingLinkInFrontmatter', () => {
     // Writing a link the sync cannot parse would make the note look untracked, and the next
     // edit would publish a second post for it.
     it('refuses to write a link that is not a post link, without touching the file', async () => {
-        await expect(replaceTrackingLinkInFrontmatter('note.md', CHANNEL_LINK, CHANNEL_LINK))
+        const replaceTrackingLinkInFrontmatterResult = replaceTrackingLinkInFrontmatter('note.md', CHANNEL_LINK, CHANNEL_LINK);
+
+        await expect(replaceTrackingLinkInFrontmatterResult)
             .rejects.toThrow(/Refusing to write an unusable/);
 
         expect(updateNoteFrontmatter).not.toHaveBeenCalled();
     });
 
     it('fails when the note no longer lists the link', async () => {
-        await expect(rewrite([
+        const rewriteResult = rewrite([
             '---',
             'telegram-post-clone: https://t.me/c/555',
             '---',
-        ])).rejects.toThrow(/no longer lists/);
+        ]);
+
+        await expect(rewriteResult).rejects.toThrow(/no longer lists/);
     });
 
     it('fails when the tracking key is gone', async () => {
-        await expect(rewrite([
+        const rewriteResult = rewrite([
             '---',
             'title: Something else',
             '---',
-        ])).rejects.toThrow(/no longer has a telegram-post-clone key/);
+        ]);
+
+        await expect(rewriteResult).rejects.toThrow(/no longer has a telegram-post-clone key/);
     });
 });

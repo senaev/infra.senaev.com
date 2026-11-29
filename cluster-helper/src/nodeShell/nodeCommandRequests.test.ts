@@ -115,7 +115,9 @@ describe('NodeCommandRequests', () => {
                 error: 'Telegram could not deliver the approval message.',
             },
         });
-        expect(vi.getTimerCount()).toBe(1);
+        const timerCount = vi.getTimerCount();
+
+        expect(timerCount).toBe(1);
         requests.decide(requestId, 'approve');
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
     });
@@ -132,7 +134,9 @@ describe('NodeCommandRequests', () => {
             command: 'hostname',
             timeoutSeconds: 30,
         });
-        await expect(requests.status(requestId, 25)).resolves.toEqual({
+        const state = await requests.status(requestId, 25);
+
+        expect(state).toEqual({
             requestId,
             host: 'hetzner',
             createdAt: NOW.toISOString(),
@@ -157,7 +161,9 @@ describe('NodeCommandRequests', () => {
     });
 
     it('returns not_found for an unknown request ID', async () => {
-        await expect(requests.status('unknown', 0)).resolves.toEqual({
+        const state = await requests.status('unknown', 0);
+
+        expect(state).toEqual({
             requestId: 'unknown',
             status: { type: 'not_found' },
         });
@@ -171,7 +177,9 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(10_000);
 
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'user_rejected',
@@ -205,7 +213,9 @@ describe('NodeCommandRequests', () => {
         expect(nodeShell.stopExecution).toHaveBeenCalledExactlyOnceWith(requestId);
 
         await vi.advanceTimersByTimeAsync(2000);
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'stopped',
@@ -222,12 +232,16 @@ describe('NodeCommandRequests', () => {
         const requestId = submit();
 
         await vi.advanceTimersByTimeAsync(599_999);
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const beforeExpiry = await requests.status(requestId, 0);
+
+        expect(beforeExpiry).toMatchObject({
             status: { type: 'pending_approval' },
         });
         await vi.advanceTimersByTimeAsync(1);
 
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const afterExpiry = await requests.status(requestId, 0);
+
+        expect(afterExpiry).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'approval_expired',
@@ -246,7 +260,9 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(10_000);
 
         expect(nodeShell.startExecution).toHaveBeenCalledOnce();
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'failed',
@@ -266,7 +282,9 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(0);
 
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'failed',
@@ -287,7 +305,9 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(6000);
 
         expect(nodeShell.getExecution).toHaveBeenCalledTimes(3);
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'failed',
@@ -310,7 +330,9 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(2000);
 
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'failed',
@@ -334,7 +356,9 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(2000);
 
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'failed',
@@ -366,7 +390,9 @@ describe('NodeCommandRequests', () => {
                 completionReason: 'succeeded',
             },
         });
-        expect(vi.getTimerCount()).toBe(1); // Only the result retention timer remains.
+        const timerCount = vi.getTimerCount();
+
+        expect(timerCount).toBe(1); // Only the result retention timer remains.
     });
 
     it('answers a waiting status after the wait when nothing changed', async () => {
@@ -376,7 +402,9 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(5000);
 
         await expect(waiting).resolves.toMatchObject({ status: { type: 'pending_approval' } });
-        expect(vi.getTimerCount()).toBe(1); // Only the approval expiry timer remains.
+        const timerCount = vi.getTimerCount();
+
+        expect(timerCount).toBe(1); // Only the approval expiry timer remains.
     });
 
     it('forgets a final result after 1 hour', async () => {
@@ -384,7 +412,9 @@ describe('NodeCommandRequests', () => {
 
         requests.decide(requestId, 'reject');
         await vi.advanceTimersByTimeAsync(60 * 60 * 1000 - 1);
-        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+        const beforeExpiry = await requests.status(requestId, 0);
+
+        expect(beforeExpiry).toMatchObject({
             status: {
                 type: 'completed',
                 completionReason: 'user_rejected',
@@ -392,7 +422,9 @@ describe('NodeCommandRequests', () => {
         });
         await vi.advanceTimersByTimeAsync(1);
 
-        await expect(requests.status(requestId, 0)).resolves.toEqual({
+        const afterExpiry = await requests.status(requestId, 0);
+
+        expect(afterExpiry).toEqual({
             requestId,
             status: { type: 'not_found' },
         });

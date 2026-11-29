@@ -23,54 +23,74 @@ const REMINDER: DailyReminder = {
 
 describe('isActiveDailyDate', () => {
     test('today and the future are active, the past is not', () => {
-        expect(isActiveDailyDate({
+        const isActiveDailyDateResult = isActiveDailyDate({
             noteDate: TODAY,
             today: TODAY,
-        })).toBe(true);
-        expect(isActiveDailyDate({
+        });
+
+        expect(isActiveDailyDateResult).toBe(true);
+        const isActiveDailyDateResult2 = isActiveDailyDate({
             noteDate: '2026-10-18',
             today: TODAY,
-        })).toBe(true);
-        expect(isActiveDailyDate({
+        });
+
+        expect(isActiveDailyDateResult2).toBe(true);
+        const isActiveDailyDateResult3 = isActiveDailyDate({
             noteDate: '2026-10-16',
             today: TODAY,
-        })).toBe(false);
+        });
+
+        expect(isActiveDailyDateResult3).toBe(false);
     });
 
     test('a note whose name is not a date is active', () => {
-        expect(isActiveDailyDate({
+        const isActiveDailyDateResult = isActiveDailyDate({
             noteDate: 'Daily note template',
             today: TODAY,
-        })).toBe(true);
+        });
+
+        expect(isActiveDailyDateResult).toBe(true);
     });
 });
 
 describe('isReminderInDailyNote', () => {
     test('lists past and current open reminders, not future ones', () => {
-        expect(isReminderInDailyNote({
+        const isReminderInDailyNoteResult2 = isReminderInDailyNote({
             ...REMINDER,
             date: '2026-10-01',
-        }, ACTIVE)).toBe(true);
-        expect(isReminderInDailyNote({
+        }, ACTIVE);
+
+        expect(isReminderInDailyNoteResult2).toBe(true);
+        const isReminderInDailyNoteResult = isReminderInDailyNote({
             ...REMINDER,
             date: TODAY,
-        }, ACTIVE)).toBe(true);
-        expect(isReminderInDailyNote({
+        }, ACTIVE);
+
+        expect(isReminderInDailyNoteResult).toBe(true);
+        const isReminderInDailyNoteResult3 = isReminderInDailyNote({
             ...REMINDER,
             date: '2026-10-18',
-        }, ACTIVE)).toBe(false);
+        }, ACTIVE);
+
+        expect(isReminderInDailyNoteResult3).toBe(false);
     });
 
     test('lists undated open reminders unless their priority is low or lowest', () => {
-        expect(isReminderInDailyNote(REMINDER, ACTIVE)).toBe(true);
-        expect(isReminderInDailyNote({
+        const isReminderInDailyNoteResult = isReminderInDailyNote(REMINDER, ACTIVE);
+
+        expect(isReminderInDailyNoteResult).toBe(true);
+        const isReminderInDailyNoteResult2 = isReminderInDailyNote({
             ...REMINDER,
             priority: 'low',
-        }, ACTIVE)).toBe(false);
-        expect(isReminderInDailyNote({
+        }, ACTIVE);
+
+        expect(isReminderInDailyNoteResult2).toBe(false);
+        const isReminderInDailyNoteResult3 = isReminderInDailyNote({
             ...REMINDER,
             priority: 'lowest',
-        }, ACTIVE)).toBe(false);
+        }, ACTIVE);
+
+        expect(isReminderInDailyNoteResult3).toBe(false);
     });
 
     test('an inactive note lists only the reminders closed on its day', () => {
@@ -79,27 +99,35 @@ describe('isReminderInDailyNote', () => {
             isActiveNote: false,
         };
 
-        expect(isReminderInDailyNote({
+        const isReminderInDailyNoteResult = isReminderInDailyNote({
             ...REMINDER,
             date: '2026-10-01',
-        }, past)).toBe(false);
-        expect(isReminderInDailyNote({
+        }, past);
+
+        expect(isReminderInDailyNoteResult).toBe(false);
+        const isReminderInDailyNoteResult2 = isReminderInDailyNote({
             ...REMINDER,
             status: 'done',
             closedDate: '2026-10-10',
-        }, past)).toBe(true);
-        expect(isReminderInDailyNote({
+        }, past);
+
+        expect(isReminderInDailyNoteResult2).toBe(true);
+        const isReminderInDailyNoteResult3 = isReminderInDailyNote({
             ...REMINDER,
             status: 'cancelled',
             closedDate: '2026-10-11',
-        }, past)).toBe(false);
+        }, past);
+
+        expect(isReminderInDailyNoteResult3).toBe(false);
     });
 
     test('never lists reminders of periodic notes', () => {
-        expect(isReminderInDailyNote({
+        const isReminderInDailyNoteResult = isReminderInDailyNote({
             ...REMINDER,
             path: 'periodic/day/2026-10-17.md',
-        }, ACTIVE)).toBe(false);
+        }, ACTIVE);
+
+        expect(isReminderInDailyNoteResult).toBe(false);
     });
 });
 
@@ -128,7 +156,9 @@ describe('compareReminders', () => {
             },
         ];
 
-        expect(reminders.sort(compareReminders).map(({ path, line }) => `${path}:${line}`)).toEqual([
+        const mappedItems = reminders.sort(compareReminders).map(({ path, line }) => `${path}:${line}`);
+
+        expect(mappedItems).toEqual([
             'z.md:1',
             'a/z.md:9',
             'a/z.md:10',
@@ -139,11 +169,23 @@ describe('compareReminders', () => {
 
 describe('isReminderPathExcluded', () => {
     test('excludes dot-folders and the excluded root folders', () => {
-        expect(isReminderPathExcluded('.obsidian/x.md')).toBe(true);
-        expect(isReminderPathExcluded('notes/.trash/x.md')).toBe(true);
-        expect(isReminderPathExcluded('_templates/Daily note template.md')).toBe(true);
-        expect(isReminderPathExcluded('plugins/senaev-personal-tools/README.md')).toBe(true);
-        expect(isReminderPathExcluded('notes/_templates/x.md')).toBe(false);
-        expect(isReminderPathExcluded('@senaev/reminders/reminders_stream.md')).toBe(false);
+        const isReminderPathExcludedResult = isReminderPathExcluded('.obsidian/x.md');
+
+        expect(isReminderPathExcludedResult).toBe(true);
+        const isReminderPathExcludedResult2 = isReminderPathExcluded('notes/.trash/x.md');
+
+        expect(isReminderPathExcludedResult2).toBe(true);
+        const isReminderPathExcludedResult4 = isReminderPathExcluded('_templates/Daily note template.md');
+
+        expect(isReminderPathExcludedResult4).toBe(true);
+        const isReminderPathExcludedResult6 = isReminderPathExcluded('plugins/senaev-personal-tools/README.md');
+
+        expect(isReminderPathExcludedResult6).toBe(true);
+        const isReminderPathExcludedResult3 = isReminderPathExcluded('notes/_templates/x.md');
+
+        expect(isReminderPathExcludedResult3).toBe(false);
+        const isReminderPathExcludedResult5 = isReminderPathExcluded('@senaev/reminders/reminders_stream.md');
+
+        expect(isReminderPathExcludedResult5).toBe(false);
     });
 });

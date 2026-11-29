@@ -8,7 +8,9 @@ import { registerMtlsCallerAllowlist } from './registerMtlsCallerAllowlist';
 const servers: FastifyInstance[] = [];
 
 afterEach(async () => {
-    await Promise.all(servers.splice(0).map((server) => server.close()));
+    const mappedItems = servers.splice(0).map((server) => server.close());
+
+    await Promise.all(mappedItems);
 });
 
 describe('registerMtlsCallerAllowlist', () => {

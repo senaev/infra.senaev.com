@@ -40,10 +40,13 @@ describe('createTool', () => {
         });
 
         expect(result.path).toBe('places/cities/Lisbon.md');
-        expect(await readFile(testVault.path('places/cities/Lisbon.md'), 'utf8'))
+        const lisbonPath = testVault.path('places/cities/Lisbon.md');
+        const lisbonContents = await readFile(lisbonPath, 'utf8');
+
+        expect(lisbonContents)
             .toBe('---\naliases:\n  - Lisboa\n---\n# Lisbon\n');
         expect(result).not.toHaveProperty('hash');
-        expect(result.diff).toBe([
+        const joinResult = [
             '--- a/places/cities/Lisbon.md',
             '+++ b/places/cities/Lisbon.md',
             '@@ -0,0 +1,5 @@',
@@ -53,27 +56,44 @@ describe('createTool', () => {
             '+---',
             '+# Lisbon',
             '',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(result.diff).toBe(joinResult);
     });
 
     it('fails without touching an existing note', async () => {
         const testVault = await vaultWith({ 'Note.md': 'original' });
 
-        await expect(createTool(testVault.config, {
+        const createResult = createTool(testVault.config, {
             path: 'Note.md',
             content: 'new',
-        })).rejects.toMatchObject({ code: 'already_exists' });
-        expect(await readFile(testVault.path('Note.md'), 'utf8')).toBe('original');
-        expect(await readdir(testVault.config.root)).toEqual(['Note.md']);
+        });
+
+        await expect(createResult).rejects.toMatchObject({ code: 'already_exists' });
+        const notePath = testVault.path('Note.md');
+        const noteContents = await readFile(notePath, 'utf8');
+
+        expect(noteContents).toBe('original');
+        const entries = await readdir(testVault.config.root);
+
+        expect(entries).toEqual(['Note.md']);
     });
 
     it('applies the same access rules as reads', async () => {
         const testVault = await vaultWith({});
 
-        await expect(createTool(testVault.config, { path: '.obsidian/x.md' })).rejects.toMatchObject({ code: 'forbidden_path' });
-        await expect(createTool(testVault.config, { path: 'plugins/x.md' })).rejects.toMatchObject({ code: 'forbidden_path' });
-        await expect(createTool(testVault.config, { path: '../outside.md' })).rejects.toMatchObject({ code: 'forbidden_path' });
-        await expect(createTool(testVault.config, { path: 'image.png' })).rejects.toMatchObject({ code: 'forbidden_path' });
+        const createResult4 = createTool(testVault.config, { path: '.obsidian/x.md' });
+
+        await expect(createResult4).rejects.toMatchObject({ code: 'forbidden_path' });
+        const createResult2 = createTool(testVault.config, { path: 'plugins/x.md' });
+
+        await expect(createResult2).rejects.toMatchObject({ code: 'forbidden_path' });
+        const createResult3 = createTool(testVault.config, { path: '../outside.md' });
+
+        await expect(createResult3).rejects.toMatchObject({ code: 'forbidden_path' });
+        const createResult = createTool(testVault.config, { path: 'image.png' });
+
+        await expect(createResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 });
 
@@ -101,7 +121,7 @@ describe('patchTool', () => {
         const testVault = await vaultWith({ 'Note.md': NOTE });
         const currentHash = await hashOf(testVault, 'Note.md');
 
-        await expect(patchTool(testVault.config, {
+        const patchResult = patchTool(testVault.config, {
             path: 'Note.md',
             expectedHash: 'a'.repeat(64),
             operations: [
@@ -110,17 +130,22 @@ describe('patchTool', () => {
                     text: 'more',
                 },
             ],
-        })).rejects.toMatchObject({
+        });
+
+        await expect(patchResult).rejects.toMatchObject({
             code: 'conflict',
             details: { currentHash },
         });
-        expect(await readFile(testVault.path('Note.md'), 'utf8')).toBe(NOTE);
+        const notePath = testVault.path('Note.md');
+        const noteContents = await readFile(notePath, 'utf8');
+
+        expect(noteContents).toBe(NOTE);
     });
 
     it('requires the expected hash', async () => {
         const testVault = await vaultWith({ 'Note.md': NOTE });
 
-        await expect(patchTool(testVault.config, {
+        const patchResult = patchTool(testVault.config, {
             path: 'Note.md',
             operations: [
                 {
@@ -128,7 +153,9 @@ describe('patchTool', () => {
                     text: 'x',
                 },
             ],
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(patchResult).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 
     it('applies several operations in order, keeps the rest of the note, and requires a fresh read for another edit', async () => {
@@ -164,9 +191,10 @@ describe('patchTool', () => {
             ],
         });
 
-        const updated = await readFile(testVault.path('Note.md'), 'utf8');
+        const notePath = testVault.path('Note.md');
+        const updated = await readFile(notePath, 'utf8');
 
-        expect(updated).toBe([
+        const joinResult = [
             '---',
             '# a comment the edit must keep',
             'status: active',
@@ -183,7 +211,9 @@ describe('patchTool', () => {
             '',
             '- four',
             '',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(updated).toBe(joinResult);
         expect(result).toMatchObject({
             changed: true,
             diffTruncated: false,
@@ -195,7 +225,9 @@ describe('patchTool', () => {
         expect(result.diff).toContain('-# Plans\n+# My plans\n');
         expect(result.diff).toContain('+- three\n');
         expect(result.diff).toContain('-- two\n-- two\n+- four\n');
-        expect(await readdir(testVault.config.root)).toEqual(['Note.md']);
+        const entries = await readdir(testVault.config.root);
+
+        expect(entries).toEqual(['Note.md']);
     });
 
     it('returns an empty diff and writes nothing when the operations change nothing', async () => {
@@ -234,13 +266,16 @@ describe('patchTool', () => {
             ],
         });
 
-        expect(await readFile(testVault.path('Note.md'), 'utf8')).toBe('no trailing newline\n\nnew paragraph\n');
+        const notePath = testVault.path('Note.md');
+        const noteContents = await readFile(notePath, 'utf8');
+
+        expect(noteContents).toBe('no trailing newline\n\nnew paragraph\n');
     });
 
     it('rejects a replacement whose text occurs more than once, and writes nothing', async () => {
         const testVault = await vaultWith({ 'Note.md': NOTE });
 
-        await expect(patchTool(testVault.config, {
+        const patchResult = patchTool(testVault.config, {
             path: 'Note.md',
             expectedHash: await hashOf(testVault, 'Note.md'),
             operations: [
@@ -254,7 +289,9 @@ describe('patchTool', () => {
                     replace: '- 2',
                 },
             ],
-        })).rejects.toMatchObject({
+        });
+
+        await expect(patchResult).rejects.toMatchObject({
             code: 'ambiguous',
             details: {
                 lines: [
@@ -263,13 +300,16 @@ describe('patchTool', () => {
                 ],
             },
         });
-        expect(await readFile(testVault.path('Note.md'), 'utf8')).toBe(NOTE);
+        const notePath = testVault.path('Note.md');
+        const noteContents = await readFile(notePath, 'utf8');
+
+        expect(noteContents).toBe(NOTE);
     });
 
     it('rejects a replacement whose text does not occur', async () => {
         const testVault = await vaultWith({ 'Note.md': NOTE });
 
-        await expect(patchTool(testVault.config, {
+        const patchResult = patchTool(testVault.config, {
             path: 'Note.md',
             expectedHash: await hashOf(testVault, 'Note.md'),
             operations: [
@@ -279,7 +319,9 @@ describe('patchTool', () => {
                     replace: 'x',
                 },
             ],
-        })).rejects.toMatchObject({ code: 'not_found' });
+        });
+
+        await expect(patchResult).rejects.toMatchObject({ code: 'not_found' });
     });
 
     it('creates a frontmatter block when the note has none', async () => {
@@ -296,19 +338,24 @@ describe('patchTool', () => {
             ],
         });
 
-        expect(await readFile(testVault.path('Note.md'), 'utf8')).toBe('---\nbirthday: 2020-08-20\n---\n# Title\n');
+        const notePath = testVault.path('Note.md');
+        const noteContents = await readFile(notePath, 'utf8');
+
+        expect(noteContents).toBe('---\nbirthday: 2020-08-20\n---\n# Title\n');
     });
 
     it('rejects an unknown operation and an unknown operation field', async () => {
         const testVault = await vaultWith({ 'Note.md': NOTE });
         const expectedHash = await hashOf(testVault, 'Note.md');
 
-        await expect(patchTool(testVault.config, {
+        const patchResult = patchTool(testVault.config, {
             path: 'Note.md',
             expectedHash,
             operations: [{ type: 'delete' }],
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(patchTool(testVault.config, {
+        });
+
+        await expect(patchResult).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const patchResult2 = patchTool(testVault.config, {
             path: 'Note.md',
             expectedHash,
             operations: [
@@ -318,6 +365,8 @@ describe('patchTool', () => {
                     position: 'top',
                 },
             ],
-        })).rejects.toThrow('Unknown argument(s): position');
+        });
+
+        await expect(patchResult2).rejects.toThrow('Unknown argument(s): position');
     });
 });

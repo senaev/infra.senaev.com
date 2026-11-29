@@ -12,8 +12,11 @@ describe('approval message', () => {
     it('reads back the decision of its own buttons, within the 64 bytes of callback data', () => {
         const [buttons] = approvalButtons(REQUEST_ID).inline_keyboard;
         const data = (buttons ?? []).map((button) => ('callback_data' in button ? button.callback_data : ''));
+        const parsedCallbacks = data.map((value) => parseApprovalCallback(value));
+        const callbackByteLengths = data.map((value) => Buffer.byteLength(value));
+        const longestCallbackLength = Math.max(...callbackByteLengths);
 
-        expect(data.map((value) => parseApprovalCallback(value))).toEqual([
+        expect(parsedCallbacks).toEqual([
             {
                 decision: 'approve',
                 requestId: REQUEST_ID,
@@ -23,7 +26,7 @@ describe('approval message', () => {
                 requestId: REQUEST_ID,
             },
         ]);
-        expect(Math.max(...data.map((value) => Buffer.byteLength(value)))).toBeLessThanOrEqual(64);
+        expect(longestCallbackLength).toBeLessThanOrEqual(64);
     });
 
     it.each([
@@ -37,7 +40,9 @@ describe('approval message', () => {
         'node-shell:approve:abcé',
         'node-shell:approve:abc\n',
     ])('rejects invalid callback data %j', (data) => {
-        expect(parseApprovalCallback(data)).toBeUndefined();
+        const callback = parseApprovalCallback(data);
+
+        expect(callback).toBeUndefined();
     });
 
     it('shows the command as a code block and escapes the explanations', () => {
@@ -54,10 +59,11 @@ describe('approval message', () => {
             expiresAt: new Date('2026-11-28T12:10:00.000Z'),
             outcome: '✅ Approved, running…',
         });
+        const endsWithOutcome = text.endsWith('✅ Approved, running…');
 
         expect(text).toContain('````\necho ``` && ls\n````');
         expect(text).toContain('Fix \\*the\\* \\[link\\]\\(x\\)');
         expect(text).toContain('Approve before 12:10:00 UTC');
-        expect(text.endsWith('✅ Approved, running…')).toBe(true);
+        expect(endsWithOutcome).toBe(true);
     });
 });

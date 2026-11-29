@@ -276,7 +276,9 @@ describe('CircularBuffer', () => {
         it('should return undefined for empty buffer', () => {
             const buffer = new CircularBuffer<number>(3);
 
-            expect(buffer.shift()).toBeUndefined();
+            const shifted = buffer.shift();
+
+            expect(shifted).toBeUndefined();
             expect(buffer.length).toBe(0);
         });
 
@@ -287,7 +289,9 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.shift()).toBe(1);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(1);
             expect(buffer.length).toBe(2);
             expect([...buffer]).toEqual([
                 2,
@@ -302,9 +306,15 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.shift()).toBe(1);
-            expect(buffer.shift()).toBe(2);
-            expect(buffer.shift()).toBe(3);
+            const shifted3 = buffer.shift();
+
+            expect(shifted3).toBe(1);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(2);
+            const shifted2 = buffer.shift();
+
+            expect(shifted2).toBe(3);
             expect(buffer.length).toBe(0);
         });
 
@@ -315,7 +325,9 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3); // overwrites 1
 
-            expect(buffer.shift()).toBe(2);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(2);
             expect(buffer.length).toBe(1);
             expect([...buffer]).toEqual([3]);
         });
@@ -328,9 +340,15 @@ describe('CircularBuffer', () => {
             buffer.push(3);
             buffer.push(4);
 
-            expect(buffer.shift()).toBe(3);
-            expect(buffer.shift()).toBe(4);
-            expect(buffer.shift()).toBeUndefined();
+            const shifted2 = buffer.shift();
+
+            expect(shifted2).toBe(3);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(4);
+            const shifted3 = buffer.shift();
+
+            expect(shifted3).toBeUndefined();
             expect(buffer.length).toBe(0);
         });
 
@@ -341,9 +359,15 @@ describe('CircularBuffer', () => {
             buffer.push(undefined);
             buffer.push(3);
 
-            expect(buffer.shift()).toBe(1);
-            expect(buffer.shift()).toBe(undefined);
-            expect(buffer.shift()).toBe(3);
+            const shifted2 = buffer.shift();
+
+            expect(shifted2).toBe(1);
+            const shifted3 = buffer.shift();
+
+            expect(shifted3).toBe(undefined);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(3);
         });
 
         it('should handle null values', () => {
@@ -353,9 +377,15 @@ describe('CircularBuffer', () => {
             buffer.push(null);
             buffer.push(3);
 
-            expect(buffer.shift()).toBe(1);
-            expect(buffer.shift()).toBe(null);
-            expect(buffer.shift()).toBe(3);
+            const shifted2 = buffer.shift();
+
+            expect(shifted2).toBe(1);
+            const shifted3 = buffer.shift();
+
+            expect(shifted3).toBe(null);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(3);
         });
     });
 
@@ -363,7 +393,9 @@ describe('CircularBuffer', () => {
         it('should return undefined for empty buffer', () => {
             const buffer = new CircularBuffer<number>(3);
 
-            expect(buffer.pop()).toBeUndefined();
+            const popped = buffer.pop();
+
+            expect(popped).toBeUndefined();
             expect(buffer.length).toBe(0);
         });
 
@@ -374,7 +406,9 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.pop()).toBe(3);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(3);
             expect(buffer.length).toBe(2);
             expect([...buffer]).toEqual([
                 1,
@@ -389,9 +423,15 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.pop()).toBe(3);
-            expect(buffer.pop()).toBe(2);
-            expect(buffer.pop()).toBe(1);
+            const popped3 = buffer.pop();
+
+            expect(popped3).toBe(3);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(2);
+            const popped2 = buffer.pop();
+
+            expect(popped2).toBe(1);
             expect(buffer.length).toBe(0);
         });
 
@@ -402,7 +442,9 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3); // overwrites 1
 
-            expect(buffer.pop()).toBe(3);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(3);
             expect(buffer.length).toBe(1);
             expect([...buffer]).toEqual([2]);
         });
@@ -415,9 +457,15 @@ describe('CircularBuffer', () => {
             buffer.push(3);
             buffer.push(4);
 
-            expect(buffer.pop()).toBe(4);
-            expect(buffer.pop()).toBe(3);
-            expect(buffer.pop()).toBeUndefined();
+            const popped2 = buffer.pop();
+
+            expect(popped2).toBe(4);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(3);
+            const popped3 = buffer.pop();
+
+            expect(popped3).toBeUndefined();
             expect(buffer.length).toBe(0);
         });
 
@@ -428,9 +476,15 @@ describe('CircularBuffer', () => {
             buffer.push(undefined);
             buffer.push(3);
 
-            expect(buffer.pop()).toBe(3);
-            expect(buffer.pop()).toBe(undefined);
-            expect(buffer.pop()).toBe(1);
+            const popped2 = buffer.pop();
+
+            expect(popped2).toBe(3);
+            const popped3 = buffer.pop();
+
+            expect(popped3).toBe(undefined);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(1);
         });
 
         it('should handle null values', () => {
@@ -440,9 +494,15 @@ describe('CircularBuffer', () => {
             buffer.push(null);
             buffer.push(3);
 
-            expect(buffer.pop()).toBe(3);
-            expect(buffer.pop()).toBe(null);
-            expect(buffer.pop()).toBe(1);
+            const popped2 = buffer.pop();
+
+            expect(popped2).toBe(3);
+            const popped3 = buffer.pop();
+
+            expect(popped3).toBe(null);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(1);
         });
 
         it('should handle alternating push and pop', () => {
@@ -450,7 +510,9 @@ describe('CircularBuffer', () => {
 
             buffer.push(1);
             buffer.push(2);
-            expect(buffer.pop()).toBe(2);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(2);
             expect([...buffer]).toEqual([1]);
 
             buffer.push(3);
@@ -461,8 +523,12 @@ describe('CircularBuffer', () => {
                 4,
             ]);
 
-            expect(buffer.pop()).toBe(4);
-            expect(buffer.pop()).toBe(3);
+            const popped3 = buffer.pop();
+
+            expect(popped3).toBe(4);
+            const popped2 = buffer.pop();
+
+            expect(popped2).toBe(3);
             expect([...buffer]).toEqual([1]);
         });
     });
@@ -599,7 +665,9 @@ describe('CircularBuffer', () => {
 
             buffer.unshift(1);
             buffer.unshift(2);
-            expect(buffer.shift()).toBe(2);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(2);
             expect([...buffer]).toEqual([1]);
 
             buffer.unshift(3);
@@ -610,8 +678,12 @@ describe('CircularBuffer', () => {
                 1,
             ]);
 
-            expect(buffer.shift()).toBe(4);
-            expect(buffer.shift()).toBe(3);
+            const shifted3 = buffer.shift();
+
+            expect(shifted3).toBe(4);
+            const shifted2 = buffer.shift();
+
+            expect(shifted2).toBe(3);
             expect([...buffer]).toEqual([1]);
         });
     });
@@ -637,14 +709,18 @@ describe('CircularBuffer', () => {
             ]);
 
             // Remove from front
-            expect(buffer.shift()).toBe(0);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(0);
             expect([...buffer]).toEqual([
                 1,
                 2,
             ]);
 
             // Remove from back
-            expect(buffer.pop()).toBe(2);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(2);
             expect([...buffer]).toEqual([1]);
 
             // Add more items
@@ -698,8 +774,12 @@ describe('CircularBuffer', () => {
             ]);
 
             // Remove from both ends
-            expect(buffer.shift()).toBe(1);
-            expect(buffer.pop()).toBe(3);
+            const shifted = buffer.shift();
+
+            expect(shifted).toBe(1);
+            const popped = buffer.pop();
+
+            expect(popped).toBe(3);
             expect([...buffer]).toEqual([2]);
 
             // Add to both ends
@@ -971,7 +1051,9 @@ describe('CircularBuffer', () => {
             buffer.push(1);
             expect(buffer.length).toBe(0);
             expect([...buffer]).toEqual([]);
-            expect(buffer.shift()).toBeUndefined();
+            const shifted = buffer.shift();
+
+            expect(shifted).toBeUndefined();
         });
     });
 
@@ -1561,9 +1643,15 @@ describe('CircularBuffer', () => {
         it('should return undefined for empty buffer', () => {
             const buffer = new CircularBuffer<number>(3);
 
-            expect(buffer.at(0)).toBeUndefined();
-            expect(buffer.at(-1)).toBeUndefined();
-            expect(buffer.at(1)).toBeUndefined();
+            const item2 = buffer.at(0);
+
+            expect(item2).toBeUndefined();
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBeUndefined();
+            const item = buffer.at(1);
+
+            expect(item).toBeUndefined();
         });
 
         it('should return correct item for positive indices', () => {
@@ -1573,9 +1661,15 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.at(0)).toBe(1);
-            expect(buffer.at(1)).toBe(2);
-            expect(buffer.at(2)).toBe(3);
+            const item3 = buffer.at(0);
+
+            expect(item3).toBe(1);
+            const item = buffer.at(1);
+
+            expect(item).toBe(2);
+            const item2 = buffer.at(2);
+
+            expect(item2).toBe(3);
         });
 
         it('should return correct item for negative indices', () => {
@@ -1585,9 +1679,15 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.at(-1)).toBe(3);
-            expect(buffer.at(-2)).toBe(2);
-            expect(buffer.at(-3)).toBe(1);
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBe(3);
+            const item = buffer.at(-2);
+
+            expect(item).toBe(2);
+            const item2 = buffer.at(-3);
+
+            expect(item2).toBe(1);
         });
 
         it('should return undefined for out of bounds positive indices', () => {
@@ -1596,9 +1696,15 @@ describe('CircularBuffer', () => {
             buffer.push(1);
             buffer.push(2);
 
-            expect(buffer.at(2)).toBeUndefined();
-            expect(buffer.at(3)).toBeUndefined();
-            expect(buffer.at(10)).toBeUndefined();
+            const item2 = buffer.at(2);
+
+            expect(item2).toBeUndefined();
+            const item = buffer.at(3);
+
+            expect(item).toBeUndefined();
+            const item3 = buffer.at(10);
+
+            expect(item3).toBeUndefined();
         });
 
         it('should return undefined for out of bounds negative indices', () => {
@@ -1607,9 +1713,15 @@ describe('CircularBuffer', () => {
             buffer.push(1);
             buffer.push(2);
 
-            expect(buffer.at(-3)).toBeUndefined();
-            expect(buffer.at(-4)).toBeUndefined();
-            expect(buffer.at(-10)).toBeUndefined();
+            const item2 = buffer.at(-3);
+
+            expect(item2).toBeUndefined();
+            const item = buffer.at(-4);
+
+            expect(item).toBeUndefined();
+            const item3 = buffer.at(-10);
+
+            expect(item3).toBeUndefined();
         });
 
         it('should work with capacity 1 buffer', () => {
@@ -1617,10 +1729,18 @@ describe('CircularBuffer', () => {
 
             buffer.push('single');
 
-            expect(buffer.at(0)).toBe('single');
-            expect(buffer.at(-1)).toBe('single');
-            expect(buffer.at(1)).toBeUndefined();
-            expect(buffer.at(-2)).toBeUndefined();
+            const item = buffer.at(0);
+
+            expect(item).toBe('single');
+            const item2 = buffer.at(-1);
+
+            expect(item2).toBe('single');
+            const item3 = buffer.at(1);
+
+            expect(item3).toBeUndefined();
+            const item4 = buffer.at(-2);
+
+            expect(item4).toBeUndefined();
         });
 
         it('should work with circular buffer that has wrapped around', () => {
@@ -1633,12 +1753,24 @@ describe('CircularBuffer', () => {
             buffer.push(4); // This should overwrite 1
             buffer.push(5); // This should overwrite 2
 
-            expect(buffer.at(0)).toBe(3);
-            expect(buffer.at(1)).toBe(4);
-            expect(buffer.at(2)).toBe(5);
-            expect(buffer.at(-1)).toBe(5);
-            expect(buffer.at(-2)).toBe(4);
-            expect(buffer.at(-3)).toBe(3);
+            const item6 = buffer.at(0);
+
+            expect(item6).toBe(3);
+            const item = buffer.at(1);
+
+            expect(item).toBe(4);
+            const item2 = buffer.at(2);
+
+            expect(item2).toBe(5);
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBe(5);
+            const item4 = buffer.at(-2);
+
+            expect(item4).toBe(4);
+            const item5 = buffer.at(-3);
+
+            expect(item5).toBe(3);
         });
 
         it('should work with different data types', () => {
@@ -1648,9 +1780,15 @@ describe('CircularBuffer', () => {
             buffer.push('b');
             buffer.push('c');
 
-            expect(buffer.at(0)).toBe('a');
-            expect(buffer.at(-1)).toBe('c');
-            expect(buffer.at(1)).toBe('b');
+            const item2 = buffer.at(0);
+
+            expect(item2).toBe('a');
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBe('c');
+            const item = buffer.at(1);
+
+            expect(item).toBe('b');
         });
 
         it('should work with objects', () => {
@@ -1673,9 +1811,15 @@ describe('CircularBuffer', () => {
             buffer.push(obj2);
             buffer.push(obj3);
 
-            expect(buffer.at(0)).toBe(obj1);
-            expect(buffer.at(-1)).toBe(obj3);
-            expect(buffer.at(1)).toBe(obj2);
+            const item2 = buffer.at(0);
+
+            expect(item2).toBe(obj1);
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBe(obj3);
+            const item = buffer.at(1);
+
+            expect(item).toBe(obj2);
         });
 
         it('should handle undefined values', () => {
@@ -1685,12 +1829,24 @@ describe('CircularBuffer', () => {
             buffer.push(undefined);
             buffer.push(3);
 
-            expect(buffer.at(0)).toBe(1);
-            expect(buffer.at(1)).toBe(undefined);
-            expect(buffer.at(2)).toBe(3);
-            expect(buffer.at(-1)).toBe(3);
-            expect(buffer.at(-2)).toBe(undefined);
-            expect(buffer.at(-3)).toBe(1);
+            const item2 = buffer.at(0);
+
+            expect(item2).toBe(1);
+            const item5 = buffer.at(1);
+
+            expect(item5).toBe(undefined);
+            const item = buffer.at(2);
+
+            expect(item).toBe(3);
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBe(3);
+            const item6 = buffer.at(-2);
+
+            expect(item6).toBe(undefined);
+            const item4 = buffer.at(-3);
+
+            expect(item4).toBe(1);
         });
 
         it('should handle null values', () => {
@@ -1700,12 +1856,24 @@ describe('CircularBuffer', () => {
             buffer.push(null);
             buffer.push(3);
 
-            expect(buffer.at(0)).toBe(1);
-            expect(buffer.at(1)).toBe(null);
-            expect(buffer.at(2)).toBe(3);
-            expect(buffer.at(-1)).toBe(3);
-            expect(buffer.at(-2)).toBe(null);
-            expect(buffer.at(-3)).toBe(1);
+            const item2 = buffer.at(0);
+
+            expect(item2).toBe(1);
+            const item5 = buffer.at(1);
+
+            expect(item5).toBe(null);
+            const item = buffer.at(2);
+
+            expect(item).toBe(3);
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBe(3);
+            const item6 = buffer.at(-2);
+
+            expect(item6).toBe(null);
+            const item4 = buffer.at(-3);
+
+            expect(item4).toBe(1);
         });
 
         it('should work correctly with mixed operations', () => {
@@ -1716,14 +1884,30 @@ describe('CircularBuffer', () => {
             buffer.unshift(0);
             buffer.push(3);
 
-            expect(buffer.at(0)).toBe(0);
-            expect(buffer.at(1)).toBe(1);
-            expect(buffer.at(2)).toBe(2);
-            expect(buffer.at(3)).toBe(3);
-            expect(buffer.at(-1)).toBe(3);
-            expect(buffer.at(-2)).toBe(2);
-            expect(buffer.at(-3)).toBe(1);
-            expect(buffer.at(-4)).toBe(0);
+            const item4 = buffer.at(0);
+
+            expect(item4).toBe(0);
+            const item = buffer.at(1);
+
+            expect(item).toBe(1);
+            const item2 = buffer.at(2);
+
+            expect(item2).toBe(2);
+            const item3 = buffer.at(3);
+
+            expect(item3).toBe(3);
+            const item5 = buffer.at(-1);
+
+            expect(item5).toBe(3);
+            const item6 = buffer.at(-2);
+
+            expect(item6).toBe(2);
+            const item7 = buffer.at(-3);
+
+            expect(item7).toBe(1);
+            const item8 = buffer.at(-4);
+
+            expect(item8).toBe(0);
         });
 
         it('should work with large negative indices', () => {
@@ -1733,11 +1917,21 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.at(-100)).toBeUndefined();
-            expect(buffer.at(-4)).toBeUndefined();
-            expect(buffer.at(-3)).toBe(1);
-            expect(buffer.at(-2)).toBe(2);
-            expect(buffer.at(-1)).toBe(3);
+            const item5 = buffer.at(-100);
+
+            expect(item5).toBeUndefined();
+            const item4 = buffer.at(-4);
+
+            expect(item4).toBeUndefined();
+            const item = buffer.at(-3);
+
+            expect(item).toBe(1);
+            const item2 = buffer.at(-2);
+
+            expect(item2).toBe(2);
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBe(3);
         });
 
         it('should work with large positive indices', () => {
@@ -1747,11 +1941,21 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.at(0)).toBe(1);
-            expect(buffer.at(1)).toBe(2);
-            expect(buffer.at(2)).toBe(3);
-            expect(buffer.at(3)).toBeUndefined();
-            expect(buffer.at(100)).toBeUndefined();
+            const item3 = buffer.at(0);
+
+            expect(item3).toBe(1);
+            const item = buffer.at(1);
+
+            expect(item).toBe(2);
+            const item2 = buffer.at(2);
+
+            expect(item2).toBe(3);
+            const item4 = buffer.at(3);
+
+            expect(item4).toBeUndefined();
+            const item5 = buffer.at(100);
+
+            expect(item5).toBeUndefined();
         });
 
         it('should maintain consistency after operations', () => {
@@ -1761,21 +1965,39 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.at(0)).toBe(1);
-            expect(buffer.at(-1)).toBe(3);
+            const item2 = buffer.at(0);
+
+            expect(item2).toBe(1);
+            const item3 = buffer.at(-1);
+
+            expect(item3).toBe(3);
 
             buffer.shift(); // Remove first element
 
-            expect(buffer.at(0)).toBe(2);
-            expect(buffer.at(1)).toBe(3);
-            expect(buffer.at(-1)).toBe(3);
-            expect(buffer.at(-2)).toBe(2);
+            const item9 = buffer.at(0);
+
+            expect(item9).toBe(2);
+            const item = buffer.at(1);
+
+            expect(item).toBe(3);
+            const item4 = buffer.at(-1);
+
+            expect(item4).toBe(3);
+            const item5 = buffer.at(-2);
+
+            expect(item5).toBe(2);
 
             buffer.pop(); // Remove last element
 
-            expect(buffer.at(0)).toBe(2);
-            expect(buffer.at(-1)).toBe(2);
-            expect(buffer.at(1)).toBeUndefined();
+            const item8 = buffer.at(0);
+
+            expect(item8).toBe(2);
+            const item6 = buffer.at(-1);
+
+            expect(item6).toBe(2);
+            const item7 = buffer.at(1);
+
+            expect(item7).toBeUndefined();
         });
 
         it('should work with fractional indices (should be treated as out of bounds)', () => {
@@ -1785,10 +2007,18 @@ describe('CircularBuffer', () => {
             buffer.push(2);
             buffer.push(3);
 
-            expect(buffer.at(0.5)).toBeUndefined();
-            expect(buffer.at(1.7)).toBeUndefined();
-            expect(buffer.at(-0.5)).toBeUndefined();
-            expect(buffer.at(-1.3)).toBeUndefined();
+            const item2 = buffer.at(0.5);
+
+            expect(item2).toBeUndefined();
+            const item = buffer.at(1.7);
+
+            expect(item).toBeUndefined();
+            const item3 = buffer.at(-0.5);
+
+            expect(item3).toBeUndefined();
+            const item4 = buffer.at(-1.3);
+
+            expect(item4).toBeUndefined();
         });
     });
 });

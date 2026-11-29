@@ -9,7 +9,9 @@ export function scheduleDeadline(seconds: number, abort: () => void): () => void
         if (remaining <= 0) {
             abort();
         } else if (!stopped) {
-            timer = setTimeout(tick, Math.min(remaining * 1000, 2_147_483_647));
+            const minResult = Math.min(remaining * 1000, 2_147_483_647);
+
+            timer = setTimeout(tick, minResult);
         }
     };
 

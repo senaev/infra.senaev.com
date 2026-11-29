@@ -4,7 +4,9 @@ import { parse } from 'yaml';
 
 /** The frontmatter of a note as an object, or `null` when it has none. Throws for bad YAML. */
 export function parseNoteFrontmatter(content: string): Record<string, unknown> | null {
-    const { frontmatter } = stripFrontmatter(content.replaceAll('\r\n', '\n'));
+    const normalizedContent = content.replaceAll('\r\n', '\n');
+
+    const { frontmatter } = stripFrontmatter(normalizedContent);
 
     if (frontmatter === '') {
         return null;

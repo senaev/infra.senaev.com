@@ -20,7 +20,9 @@ const command = {
 
 describe('buildStopCommand', () => {
     it('stops the unit of the execution on the local host', () => {
-        expect(buildStopCommand({ kind: 'local' }, 'abc-123').slice(7)).toEqual([
+        const slice = buildStopCommand({ kind: 'local' }, 'abc-123').slice(7);
+
+        expect(slice).toEqual([
             '/bin/sh',
             '-c',
             'touch \'/run/node-shell-abc-123.stop\' && systemctl stop node-shell-abc-123',
@@ -28,10 +30,12 @@ describe('buildStopCommand', () => {
     });
 
     it('stops it through ssh on another host', () => {
-        expect(buildStopCommand({
+        const slice = buildStopCommand({
             kind: 'ssh',
             destination: 'root@senaev-madrid',
-        }, 'abc-123').slice(-3)).toEqual([
+        }, 'abc-123').slice(-3);
+
+        expect(slice).toEqual([
             'root@senaev-madrid',
             '--',
             '\'/bin/sh\' \'-c\' \'touch \'\\\'\'/run/node-shell-abc-123.stop\'\\\'\' && systemctl stop node-shell-abc-123\'',
@@ -41,10 +45,12 @@ describe('buildStopCommand', () => {
 
 describe('buildNodeCommand', () => {
     it('runs the command of the local host in the host, in a systemd unit', () => {
-        expect(buildNodeCommand(local, {
+        const nodeCommand = buildNodeCommand(local, {
             ...command,
             host: 'hetzner',
-        })).toEqual([
+        });
+
+        expect(nodeCommand).toEqual([
             'nsenter',
             '--target',
             '1',
@@ -76,7 +82,9 @@ describe('buildNodeCommand', () => {
             host: 'senaev-madrid',
         });
 
-        expect(argv.slice(0, 8)).toEqual([
+        const slice = argv.slice(0, 8);
+
+        expect(slice).toEqual([
             'nsenter',
             '--target',
             '1',
@@ -88,7 +96,9 @@ describe('buildNodeCommand', () => {
         ]);
         expect(argv).toContain('BatchMode=yes');
         expect(argv).toContain('StrictHostKeyChecking=yes');
-        expect(argv.slice(-3)).toEqual([
+        const slice2 = argv.slice(-3);
+
+        expect(slice2).toEqual([
             'root@senaev-madrid',
             '--',
             '\'systemd-run\' \'--unit=node-shell-abc-123\' \'--description=node-shell abc-123\' \'--wait\' \'--pipe\' \'--collect\' \'--quiet\' ' + '\'--service-type=exec\' \'--property=RuntimeMaxSec=30\' \'--property=TimeoutStopSec=15\' \'--\' \'/bin/sh\' \'-c\' ' + '\'if [ -e \'\\\'\'/run/node-shell-abc-123.stop\'\\\'\' ]; then exit 143; fi; exec /bin/sh -c "$$0"\' ' + '\'echo \'\\\'\'hi\'\\\'\' && id\'',
@@ -102,15 +112,21 @@ describe('buildNodeCommand', () => {
             command: 'curl -H "Authorization: secret-token" https://example.com',
         });
 
-        expect(argv.filter((argument) => argument.startsWith('--description='))).toEqual(['--description=node-shell abc-123']);
+        const filteredItems = argv.filter((argument) => argument.startsWith('--description='));
+
+        expect(filteredItems).toEqual(['--description=node-shell abc-123']);
     });
 
     it('escapes every $ for systemd, so the shell gets its own variables', () => {
-        expect(escapeForSystemd('v=ok; echo "${v}" $HOME $$')).toBe('v=ok; echo "$${v}" $$HOME $$$$');
-        expect(buildNodeCommand(local, {
+        const escapeForSystemdResult = escapeForSystemd('v=ok; echo "${v}" $HOME $$');
+
+        expect(escapeForSystemdResult).toBe('v=ok; echo "$${v}" $$HOME $$$$');
+        const item = buildNodeCommand(local, {
             ...command,
             host: 'hetzner',
             command: 'echo $HOME',
-        }).at(-1)).toBe('echo $$HOME');
+        }).at(-1);
+
+        expect(item).toBe('echo $$HOME');
     });
 });

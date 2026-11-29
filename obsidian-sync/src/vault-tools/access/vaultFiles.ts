@@ -91,7 +91,9 @@ export async function readFileBytes(path: string, execution: CommandExecution, m
     try {
         for (;;) {
             await execution.checkpoint();
-            const chunk = Buffer.alloc(Math.min(65536, maxBytes - size + 1));
+            const chunkSize = Math.min(65536, maxBytes - size + 1);
+
+            const chunk = Buffer.alloc(chunkSize);
             const { bytesRead } = await handle.read(chunk);
 
             if (bytesRead === 0) {
@@ -103,7 +105,9 @@ export async function readFileBytes(path: string, execution: CommandExecution, m
                 throw new CommandError('file_too_large', `File exceeds ${maxBytes} bytes`);
             }
 
-            chunks.push(chunk.subarray(0, bytesRead));
+            const readBytes = chunk.subarray(0, bytesRead);
+
+            chunks.push(readBytes);
         }
     } finally {
         await handle.close();
@@ -112,7 +116,9 @@ export async function readFileBytes(path: string, execution: CommandExecution, m
 
 /** Classify by extension only; preserve BOM, control characters and line endings. */
 export function decodeText(path: string, data: Uint8Array, maxBytes = MAX_TEXT_BYTES): string {
-    if (!TEXT_EXTENSIONS.has(extname(path).toLowerCase())) {
+    const fileExtension = extname(path).toLowerCase();
+
+    if (!TEXT_EXTENSIONS.has(fileExtension)) {
         throw new CommandError('binary_file', 'This file type is not supported for text reading or editing');
     }
 

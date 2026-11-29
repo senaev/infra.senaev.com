@@ -13,7 +13,11 @@ export function isoDayToUtcDate(day: IsoDay): Date {
     const date = new Date(0);
 
     // `Date.UTC` maps years 0-99 onto 1900-1999, `setUTCFullYear` does not.
-    date.setUTCFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    const year = Number(match[1]);
+    const monthIndex = Number(match[2]) - 1;
+    const dayOfMonth = Number(match[3]);
+
+    date.setUTCFullYear(year, monthIndex, dayOfMonth);
 
     return date;
 }
@@ -24,7 +28,13 @@ export function utcDateToIsoDay(date: Date): IsoDay {
 
 /** A strict `YYYY-MM-DD` of a day that exists, so `2027-03-00` and `2026-02-30` are not. */
 export function isIsoDay(value: string): boolean {
-    return ISO_DAY.test(value) && utcDateToIsoDay(isoDayToUtcDate(value)) === value;
+    if (!ISO_DAY.test(value)) {
+        return false;
+    }
+
+    const date = isoDayToUtcDate(value);
+
+    return utcDateToIsoDay(date) === value;
 }
 
 /** Today in the given time zone, e.g. `Europe/Madrid`. */

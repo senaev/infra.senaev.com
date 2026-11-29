@@ -190,10 +190,12 @@ export class OperationManager {
             throw invalidArguments('requestId must be a nonempty string of at most 200 characters');
         }
 
-        const fingerprint = createHash('sha256').update(canonical({
+        const hash = createHash('sha256');
+        const canonicalRequest = canonical({
             tool,
             args,
-        })).digest('hex');
+        });
+        const fingerprint = hash.update(canonicalRequest).digest('hex');
         const admitted = await this.exclusive(() => {
             if (this.closing) {
                 throw new CommandError('conflict', 'Operation executor unavailable');
@@ -301,7 +303,8 @@ export class OperationManager {
             return { operations: [...this.entries.values()].reverse().map((entry) => this.view(entry.data)) };
         }
 
-        const entry = this.entries.get(String(args.id));
+        const stringValue = String(args.id);
+        const entry = this.entries.get(stringValue);
 
         if (entry === undefined) {
             throw new CommandError('not_found', 'Operation not found in this backend');
@@ -318,7 +321,9 @@ export class OperationManager {
         if (name === 'operation_cancel') {
             await this.exclusive(() => {
                 if (entry.data.state === 'queued') {
-                    this.queue.splice(this.queue.indexOf(entry), 1);
+                    const indexOfResult = this.queue.indexOf(entry);
+
+                    this.queue.splice(indexOfResult, 1);
                     entry.data.state = 'cancelled';
                     entry.data.updatedAt = Date.now();
                     entry.data.resultJson = JSON.stringify({
@@ -358,10 +363,17 @@ export class OperationManager {
                 text: '',
             }).length + 1;
             const budget = PAGE_CHARS - chars - overhead;
-            let length = Math.min(remaining.length, Math.max(0, budget));
+            const maxResult = Math.max(0, budget);
+            let length = Math.min(remaining.length, maxResult);
 
             // Use the existing page quota for JSON metadata and escaped text too.
-            while (length > 0 && JSON.stringify(remaining.slice(0, length)).length - 2 > budget) {
+            while (length > 0) {
+                const pageText = remaining.slice(0, length);
+
+                if (JSON.stringify(pageText).length - 2 <= budget) {
+                    break;
+                }
+
                 length = Math.floor(length / 2);
             }
 
@@ -430,7 +442,9 @@ export class OperationManager {
             entry.controller.abort(new Error('interrupted'));
         }
 
-        await Promise.all(running.map((entry) => entry.done));
+        const mappedItems = running.map((entry) => entry.done);
+
+        await Promise.all(mappedItems);
         await this.lock;
         this.entries.clear();
     }

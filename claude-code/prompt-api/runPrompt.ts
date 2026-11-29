@@ -133,7 +133,9 @@ export function createPromptRunner({
         child.onError((error) => settle(() => reject(error)));
         child.onClose((stdout, stderr) => settle(() => {
             try {
-                resolve(parsePromptResult(stdout));
+                const promptResult = parsePromptResult(stdout);
+
+                resolve(promptResult);
             } catch {
                 // Only the end of stderr: it says why the CLI stopped, and it holds no prompt text.
                 reject(new Error(`claude -p printed no result: ${stderr.trim().slice(-500)}`));

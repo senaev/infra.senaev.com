@@ -46,6 +46,8 @@ describe('public websites', () => {
         const response = await request(SHORT_LINK.url);
 
         expect(response.status).toBe(302);
-        expect(response.headers.get('location')).toBe(SHORT_LINK.location);
+        const item = response.headers.get('location');
+
+        expect(item).toBe(SHORT_LINK.location);
     });
 });

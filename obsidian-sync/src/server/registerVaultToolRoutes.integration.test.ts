@@ -42,7 +42,9 @@ describe('vault tool routes', () => {
         const response = await callTool('list', {});
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toMatchObject({
+        const jsonResult = response.json();
+
+        expect(jsonResult).toMatchObject({
             status: 'ok',
             entries: [{ path: 'Note.md' }],
         });
@@ -52,7 +54,9 @@ describe('vault tool routes', () => {
         const response = await callTool('read', { paths: ['Missing.md'] });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toMatchObject({
+        const jsonResult = response.json();
+
+        expect(jsonResult).toMatchObject({
             operation: { state: 'failed' },
             status: 'error',
             code: 'not_found',
@@ -68,7 +72,9 @@ describe('vault tool routes', () => {
             const response = await callTool(tool, {});
 
             expect(response.statusCode).toBe(404);
-            expect(response.json()).toMatchObject({ code: 'unknown_tool' });
+            const jsonResult = response.json();
+
+            expect(jsonResult).toMatchObject({ code: 'unknown_tool' });
         }
     });
 });
@@ -85,13 +91,17 @@ it('serves private resource bytes', async () => {
     expect(response.statusCode).toBe(200);
     const body = response.json<{ contents: { blob: string }[] }>();
 
-    expect(Buffer.from(body.contents[0]?.blob ?? '', 'base64').toString('utf8')).toBe('# Note\n');
+    const string = Buffer.from(body.contents[0]?.blob ?? '', 'base64').toString('utf8');
+
+    expect(string).toBe('# Note\n');
 });
 
 it('transfers a resource larger than the managed result quota without pagination', async () => {
     const text = 'x'.repeat(800_000);
 
-    await writeFile(vault.path('large.csv'), text);
+    const largePath = vault.path('large.csv');
+
+    await writeFile(largePath, text);
     const download = await downloadTool(vault.config, { path: 'large.csv' });
     const response = await server.inject({
         method: 'POST',
@@ -102,7 +112,9 @@ it('transfers a resource larger than the managed result quota without pagination
     expect(response.statusCode).toBe(200);
     const body = response.json<{ contents: { blob: string }[] }>();
 
-    expect(Buffer.from(body.contents[0]?.blob ?? '', 'base64').toString('utf8')).toBe(text);
+    const string = Buffer.from(body.contents[0]?.blob ?? '', 'base64').toString('utf8');
+
+    expect(string).toBe(text);
 });
 
 it('refuses concurrent resource transfers and admits the next one after completion', async () => {
@@ -148,7 +160,9 @@ it('refuses concurrent resource transfers and admits the next one after completi
 it('delivers managed chunks with exact bytes and rejects stale versions', async () => {
     const bytes = Buffer.from('\ufeffcategory,amount\r\n"food, drinks",12.50\r\n');
 
-    await writeFile(vault.path('transactions.csv'), bytes);
+    const transactionsPath = vault.path('transactions.csv');
+
+    await writeFile(transactionsPath, bytes);
     const metadataResponse = await callTool('download', { path: 'transactions.csv' });
     const metadata = metadataResponse.json<{ hash: string; chunkCount: number }>();
     const args = {
@@ -161,7 +175,9 @@ it('delivers managed chunks with exact bytes and rejects stale versions', async 
     const response = await callTool('download_chunk', args);
     const chunk = response.json<{ data: string }>();
 
-    expect(response.json()).toMatchObject({
+    const jsonResult2 = response.json();
+
+    expect(jsonResult2).toMatchObject({
         status: 'ok',
         operation: {
             tool: 'download_chunk',
@@ -169,9 +185,14 @@ it('delivers managed chunks with exact bytes and rejects stale versions', async 
         },
         isLast: true,
     });
-    expect(Buffer.from(chunk.data, 'base64')).toEqual(bytes);
-    await writeFile(vault.path('transactions.csv'), 'changed');
-    expect((await callTool('download_chunk', args)).json()).toMatchObject({
+    const buffer = Buffer.from(chunk.data, 'base64');
+
+    expect(buffer).toEqual(bytes);
+
+    await writeFile(transactionsPath, 'changed');
+    const jsonResult = (await callTool('download_chunk', args)).json();
+
+    expect(jsonResult).toMatchObject({
         status: 'error',
         code: 'conflict',
     });

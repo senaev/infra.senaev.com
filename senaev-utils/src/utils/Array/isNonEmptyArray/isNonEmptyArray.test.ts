@@ -38,6 +38,8 @@ describe('isNonEmptyArray', () => {
             expected: false,
         },
     ])('returns $expected for $value', ({ value, expected }) => {
-        expect(isNonEmptyArray(value)).toBe(expected);
+        const isNonEmptyArrayResult = isNonEmptyArray(value);
+
+        expect(isNonEmptyArrayResult).toBe(expected);
     });
 });

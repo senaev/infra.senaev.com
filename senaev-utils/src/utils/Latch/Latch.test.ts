@@ -16,14 +16,20 @@ describe('Latch', () => {
 
         const latch = new Latch<number>();
 
-        expect(latch.isDispatched()).to.equal(false);
+        const isDispatchedResult2 = latch.isDispatched();
+
+        expect(isDispatchedResult2).to.equal(false);
 
         latch.subscribe(spy1);
         latch.subscribe(spy2);
         latch.dispatch(111);
 
-        expect(latch.isDispatched()).to.equal(true);
-        expect(latch.getValue()).to.equal(111);
+        const isDispatchedResult = latch.isDispatched();
+
+        expect(isDispatchedResult).to.equal(true);
+        const value = latch.getValue();
+
+        expect(value).to.equal(111);
 
         expect(spy1.mock.calls).toEqual([[111]]);
         expect(spy2.mock.calls).toEqual([[111]]);
@@ -44,7 +50,9 @@ describe('Latch', () => {
         expect(spy2.mock.calls).toEqual([[111]]);
         expect(spy3.mock.calls).toEqual([[111]]);
         expect(spy4.mock.calls).toEqual([[111]]);
-        expect(latch.getValue()).to.equal(111);
+        const value2 = latch.getValue();
+
+        expect(value2).to.equal(111);
     });
 
     test('should be able to unsubscribe event before dispatch', () => {
@@ -60,18 +68,26 @@ describe('Latch', () => {
 
         unsubscribe();
 
-        expect(latch.isDispatched()).to.equal(false);
+        const isDispatchedResult3 = latch.isDispatched();
+
+        expect(isDispatchedResult3).to.equal(false);
 
         latch.dispatch(obj);
 
-        expect(latch.isDispatched()).to.equal(true);
+        const isDispatchedResult = latch.isDispatched();
+
+        expect(isDispatchedResult).to.equal(true);
 
         expect(spy1.mock.calls.length).toBe(0);
         expect(spy2.mock.calls.length).toBe(1);
         expect(spy2.mock.calls[0]![0]).to.equal(obj);
 
-        expect(latch.isDispatched()).to.equal(true);
-        expect(latch.getValue()).to.equal(obj);
+        const isDispatchedResult2 = latch.isDispatched();
+
+        expect(isDispatchedResult2).to.equal(true);
+        const value = latch.getValue();
+
+        expect(value).to.equal(obj);
     });
 
     test('should handle latch with undefined', () => {
@@ -80,13 +96,19 @@ describe('Latch', () => {
 
         latch.subscribe(spy);
 
-        expect(latch.isDispatched()).to.equal(false);
+        const isDispatchedResult2 = latch.isDispatched();
+
+        expect(isDispatchedResult2).to.equal(false);
         expect(spy.mock.calls.length).toBe(0);
 
         latch.dispatch(undefined);
 
-        expect(latch.isDispatched()).to.equal(true);
-        expect(latch.getValue()).to.equal(undefined);
+        const isDispatchedResult = latch.isDispatched();
+
+        expect(isDispatchedResult).to.equal(true);
+        const value = latch.getValue();
+
+        expect(value).to.equal(undefined);
         expect(spy.mock.calls.length).toBe(1);
         expect(spy.mock.calls[0]![0]).to.equal(undefined);
     });

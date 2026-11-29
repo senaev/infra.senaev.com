@@ -26,7 +26,9 @@ it('retains other entries and advances pagination when a file disappears after s
     const resolve = vaultFiles.resolveExistingFile;
 
     vi.spyOn(vaultFiles, 'resolveExistingFile').mockImplementationOnce(async (...args) => {
-        await unlink(vault.path('a.csv'));
+        const aPath = vault.path('a.csv');
+
+        await unlink(aPath);
 
         return resolve(...args);
     });
@@ -46,7 +48,9 @@ it('retains other entries and advances pagination when a file disappears after s
             },
         ],
     });
-    expect(result.entries.map((entry) => entry.path)).toEqual(['b.csv']);
+    const entriesItems = result.entries.map((entry) => entry.path);
+
+    expect(entriesItems).toEqual(['b.csv']);
 });
 
 it('reports a hashing read failure without losing other entries', async () => {
@@ -67,7 +71,9 @@ it('reports a hashing read failure without losing other entries', async () => {
             message: 'Permission denied',
         },
     ]);
-    expect(result.entries.map((entry) => entry.path)).toEqual(['b.csv']);
+    const entriesItems = result.entries.map((entry) => entry.path);
+
+    expect(entriesItems).toEqual(['b.csv']);
 });
 
 it('propagates cancellation during hashing rather than reporting an entry error', async () => {
@@ -84,6 +90,9 @@ it('propagates cancellation during hashing rather than reporting an entry error'
 
         return Buffer.alloc(0);
     });
-    await expect(listTool(vault.config, { includeAttachments: true }, createCommandExecution({ signal: abort.signal })))
+    const commandExecution = createCommandExecution({ signal: abort.signal });
+    const listResult = listTool(vault.config, { includeAttachments: true }, commandExecution);
+
+    await expect(listResult)
         .rejects.toThrow('cancelled');
 });

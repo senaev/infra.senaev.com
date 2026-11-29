@@ -14,7 +14,8 @@ import { publishCsv } from './publishCsv';
 let vault: TestVault | undefined;
 const original = 'id\n001\n';
 const updated = 'id\n002\n';
-const expectedHash = hashBytes(Buffer.from(original));
+const buffer = Buffer.from(original);
+const expectedHash = hashBytes(buffer);
 
 afterEach(async () => {
     vi.restoreAllMocks();
@@ -26,17 +27,25 @@ it('rechecks the source before publishing', async () => {
 
     vault = active;
     vi.spyOn(vaultFiles, 'resolveExistingFile').mockImplementationOnce(async () => {
-        await writeFile(active.path('data.csv'), 'id\nexternal\n');
+        const dataPath = active.path('data.csv');
+
+        await writeFile(dataPath, 'id\nexternal\n');
 
         return active.path('data.csv');
     });
-    await expect(publishCsv(active.config, {
+    const commandExecution = createCommandExecution();
+    const publishCsvResult = publishCsv(active.config, {
         path: 'data.csv',
         expectedHash,
         original,
         csv: updated,
-    }, createCommandExecution())).rejects.toMatchObject({ code: 'conflict' });
-    expect(await readFile(active.path('data.csv'), 'utf8')).toBe('id\nexternal\n');
+    }, commandExecution);
+
+    await expect(publishCsvResult).rejects.toMatchObject({ code: 'conflict' });
+    const dataPath = active.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe('id\nexternal\n');
 });
 
 it('reserves the path while preparing a publication and releases it after cancellation', async () => {
@@ -65,23 +74,33 @@ it('reserves the path while preparing a publication and releases it after cancel
         original,
         csv: updated,
     };
-    const first = publishCsv(active.config, args, createCommandExecution({ signal: controller.signal }));
+    const commandExecution2 = createCommandExecution({ signal: controller.signal });
+    const first = publishCsv(active.config, args, commandExecution2);
     const aborted = expect(first).rejects.toThrow('cancelled');
 
     await started;
-    await expect(publishCsv(active.config, args, createCommandExecution())).rejects.toMatchObject({ code: 'conflict' });
+    const commandExecution3 = createCommandExecution();
+    const publishCsvResult = publishCsv(active.config, args, commandExecution3);
+
+    await expect(publishCsvResult).rejects.toMatchObject({ code: 'conflict' });
     controller.abort(new Error('cancelled'));
     release();
     await aborted;
-    expect(await readFile(active.path('data.csv'), 'utf8')).toBe(original);
+    const dataPath = active.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(original);
     vi.restoreAllMocks();
-    const saved = await publishCsv(active.config, args, createCommandExecution());
+    const commandExecution = createCommandExecution();
+    const saved = await publishCsv(active.config, args, commandExecution);
 
     expect(saved).not.toHaveProperty('diff');
     expect(saved).not.toHaveProperty('diffTruncated');
+    const updatedBytes = Buffer.from(updated);
+
     expect(saved).toMatchObject({
         changed: true,
-        hash: hashBytes(Buffer.from(updated)),
+        hash: hashBytes(updatedBytes),
     });
 });
 
@@ -100,19 +119,37 @@ it.each([
     vault = active;
     vi.spyOn(vaultFiles, 'resolveExistingFile').mockImplementationOnce(async () => {
         if (mode === 'removed') {
-            await unlink(active.path('csv.params.json'));
+            const csvParamsPath = active.path('csv.params.json');
+
+            await unlink(csvParamsPath);
         } else {
-            await writeFile(active.path('csv.params.json'), '{"sort":[{"expression":"id","direction":"DESC"}]}');
+            const csvParamsPath2 = active.path('csv.params.json');
+
+            await writeFile(csvParamsPath2, '{"sort":[{"expression":"id","direction":"DESC"}]}');
         }
 
         return active.path('data.csv');
     });
-    await expect(publishCsv(active.config, {
+    let paramsHash: string | null = null;
+
+    if (mode !== 'created') {
+        const paramsBuffer = Buffer.from(params);
+
+        paramsHash = hashBytes(paramsBuffer);
+    }
+
+    const execution = createCommandExecution();
+    const publishCsvResult = publishCsv(active.config, {
         path: 'data.csv',
         expectedHash,
         original,
         csv: updated,
-        paramsHash: mode === 'created' ? null : hashBytes(Buffer.from(params)),
-    }, createCommandExecution())).rejects.toMatchObject({ code: 'conflict' });
-    expect(await readFile(active.path('data.csv'), 'utf8')).toBe(original);
+        paramsHash,
+    }, execution);
+
+    await expect(publishCsvResult).rejects.toMatchObject({ code: 'conflict' });
+    const dataPath = active.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(original);
 });

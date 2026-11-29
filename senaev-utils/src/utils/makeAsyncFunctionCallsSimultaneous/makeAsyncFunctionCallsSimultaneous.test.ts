@@ -39,7 +39,9 @@ describe('makeAsyncFunctionCallsSimultaneous', () => {
 
         const wrappedFunction = makeAsyncFunctionCallsSimultaneous(asyncOperation);
 
-        await Promise.all(delays.map((_delay, index) => wrappedFunction(index)));
+        const mappedItems = delays.map((_delay, index) => wrappedFunction(index));
+
+        await Promise.all(mappedItems);
 
         // Operations should be executed in order of calling
         expect(executionOrder).toEqual([

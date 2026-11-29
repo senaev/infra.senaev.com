@@ -143,7 +143,10 @@ describe('createCodexLogin', () => {
         logins[0]?.finish({ ok: true });
         await settle();
 
-        expect(sent.at(-1)).toBe(escapeTelegramMarkdown('✅ Codex is logged in.'));
+        const item = sent.at(-1);
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown('✅ Codex is logged in.');
+
+        expect(item).toBe(escapeTelegramMarkdownResult);
     });
 
     it('reports a failed login with its reason', async () => {
@@ -158,7 +161,10 @@ describe('createCodexLogin', () => {
         });
         await settle();
 
-        expect(sent.at(-1)).toBe(escapeTelegramMarkdown('❌ The Codex login failed: exit code 1: device auth timed out after 15 minutes\n\nSend /codex_auth to try again.'));
+        const item = sent.at(-1);
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown('❌ The Codex login failed: exit code 1: device auth timed out after 15 minutes\n\nSend /codex_auth to try again.');
+
+        expect(item).toBe(escapeTelegramMarkdownResult);
     });
 
     it('does not confirm a login that the status does not show', async () => {
@@ -170,7 +176,9 @@ describe('createCodexLogin', () => {
         logins[0]?.finish({ ok: true });
         await settle();
 
-        expect(sent.at(-1)).toContain('still not logged in');
+        const item = sent.at(-1);
+
+        expect(item).toContain('still not logged in');
     });
 
     it('stops the running login on a new /codex_auth, and reports only the new one', async () => {
@@ -202,7 +210,11 @@ describe('createCodexLogin', () => {
         const sent: string[] = [];
         const codexLogin = createCodexLogin({
             isLoggedIn: () => Promise.resolve(false),
-            startLogin: () => createDeviceLogin(Promise.reject(new Error('the login command did not print a link and a code in time'))).login,
+            startLogin: () => {
+                const rejected = Promise.reject(new Error('the login command did not print a link and a code in time'));
+
+                return createDeviceLogin(rejected).login;
+            },
             logout: () => Promise.resolve(),
             startPairing: () => Promise.reject(new Error('not used')),
             readLastConnectionError: () => Promise.resolve(undefined),
@@ -311,7 +323,9 @@ describe('createCodexLogin', () => {
             codexLogin, logins, edits, logout,
         } = setup(true);
 
-        await expect(codexLogin.handleLogoutButton(7)).resolves.toBe('🚪 Logged out');
+        const handleLogoutButtonResult = codexLogin.handleLogoutButton(7);
+
+        await expect(handleLogoutButtonResult).resolves.toBe('🚪 Logged out');
 
         expect(logout).toHaveBeenCalledTimes(1);
         expect(edits).toEqual([
@@ -333,7 +347,9 @@ describe('createCodexLogin', () => {
     it('says so when Codex is still logged in after the logout', async () => {
         const { codexLogin, edits } = setup(true, false);
 
-        await expect(codexLogin.handleLogoutButton(7)).resolves.toBe('❌ Still logged in, see the logs');
+        const handleLogoutButtonResult = codexLogin.handleLogoutButton(7);
+
+        await expect(handleLogoutButtonResult).resolves.toBe('❌ Still logged in, see the logs');
         expect(edits).toEqual([]);
     });
 });
@@ -366,12 +382,12 @@ describe('the /codex_pair command', () => {
 
         await codexLogin.handlePairCommand();
 
-        expect(sent).toEqual([
-            escapeTelegramMarkdown([
-                '❌ Could not create a pairing code: remoteControl/pairing/start failed: remote control pairing is unavailable until enrollment completes',
-                'The last error of the remote control connection: remote control server enrollment failed: HTTP 403 Forbidden, body: {"detail":"Multi-factor authentication required"}',
-            ].join('\n\n')),
-        ]);
+        const joined = [
+            '❌ Could not create a pairing code: remoteControl/pairing/start failed: remote control pairing is unavailable until enrollment completes',
+            'The last error of the remote control connection: remote control server enrollment failed: HTTP 403 Forbidden, body: {"detail":"Multi-factor authentication required"}',
+        ].join('\n\n');
+
+        expect(sent).toEqual([escapeTelegramMarkdown(joined)]);
     });
 
     it('says that remote control does not run when the daemon socket is missing', async () => {
@@ -379,7 +395,9 @@ describe('the /codex_pair command', () => {
 
         await codexLogin.handlePairCommand();
 
-        expect(sent[0]).toContain(escapeTelegramMarkdown('The helper cannot reach the Codex daemon'));
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown('The helper cannot reach the Codex daemon');
+
+        expect(sent[0]).toContain(escapeTelegramMarkdownResult);
     });
 
     it('asks for a login first when Codex is logged out', async () => {

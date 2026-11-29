@@ -15,16 +15,22 @@ describe('shared text operations', () => {
         '\none\nlast',
         'a\n\n',
     ])('keeps synchronous and cooperative line boundaries equal for %j', async (content) => {
-        expect(await createLineOffsetsAsync(content, () => Promise.resolve())).toEqual(createLineOffsets(content));
+        const lineOffsetsAsync = await createLineOffsetsAsync(content, () => Promise.resolve());
+        const lineOffsets = createLineOffsets(content);
+
+        expect(lineOffsetsAsync).toEqual(lineOffsets);
     });
 
     it('uses the same exact replacement semantics in sync and async consumers', async () => {
         const content = 'До\nunique\nПосле';
 
-        expect(await replaceExactlyOnceAsync(content, 'unique', 'новое', {
+        const replaceExactlyOnceAsyncResult = await replaceExactlyOnceAsync(content, 'unique', 'новое', {
             documentName: 'note',
             execution: createCommandExecution(),
-        })).toBe(replaceExactlyOnce(content, 'unique', 'новое', 'note'));
+        });
+        const replaceExactlyOnceResult = replaceExactlyOnce(content, 'unique', 'новое', 'note');
+
+        expect(replaceExactlyOnceAsyncResult).toBe(replaceExactlyOnceResult);
     });
 
     it.each([
@@ -58,9 +64,11 @@ describe('shared text operations', () => {
             code,
             ...(details ? { details } : {}),
         });
-        await expect(replaceExactlyOnceAsync(content, find, 'new', {
+        const replaceExactlyOnceAsyncResult = replaceExactlyOnceAsync(content, find, 'new', {
             documentName: 'note',
             execution: createCommandExecution(),
-        })).rejects.toMatchObject(synchronous as Error);
+        });
+
+        await expect(replaceExactlyOnceAsyncResult).rejects.toMatchObject(synchronous as Error);
     });
 });
