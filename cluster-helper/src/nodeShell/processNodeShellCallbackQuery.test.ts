@@ -3,65 +3,72 @@ import {
 } from 'vitest';
 import { answerTelegramCallbackQuery } from 'senaev-utils/src/utils/TelegramApi/answerTelegramCallbackQuery';
 
-import type { NodeCommandRequests } from './nodeCommandRequests';
 import { processNodeShellCallbackQuery } from './processNodeShellCallbackQuery';
 
 vi.mock('../env', () => {
-    return {
-        TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID: '1001',
-        TG_TOKEN_SENAEV_COM_BOT: 'token',
-    };
+    return { TG_TOKEN_SENAEV_COM_BOT: 'token' };
+});
+vi.mock('../logger', () => {
+    return { logger: { warn: vi.fn() } };
 });
 vi.mock('senaev-utils/src/utils/TelegramApi/answerTelegramCallbackQuery', () => {
     return { answerTelegramCallbackQuery: vi.fn(() => Promise.resolve()) };
 });
 
-const decide = vi.fn<NodeCommandRequests['decide']>(() => '✅ Approved');
-
-function press(fromId: number, data: string) {
-    return processNodeShellCallbackQuery({
-        callbackQuery: {
-            id: 'q1',
-            data,
-            from: {
-                id: fromId,
-                is_bot: false,
-                first_name: 'Andrei',
-                username: 'andrei',
-            },
-        },
-        requests: { decide },
-    });
-}
+const answer = vi.mocked(answerTelegramCallbackQuery);
 
 beforeEach(() => {
-    decide.mockClear();
-    vi.mocked(answerTelegramCallbackQuery).mockClear();
+    answer.mockClear();
 });
 
 describe('processNodeShellCallbackQuery', () => {
-    it('passes the decision of the owner and shows its notice', async () => {
-        await press(1001, 'node-shell:approve:r1');
+    it('returns the decision after acknowledging the button press', async () => {
+        const acknowledgment = Promise.withResolvers<void>();
 
-        expect(decide).toHaveBeenCalledWith('r1', 'approve');
-        expect(answerTelegramCallbackQuery).toHaveBeenCalledWith({
+        answer.mockReturnValueOnce(acknowledgment.promise);
+        const result = processNodeShellCallbackQuery({
+            id: 'q1',
+            data: 'node-shell:approve:r1',
+        });
+
+        expect(answer).toHaveBeenCalledWith({
             token: 'token',
             callbackQueryId: 'q1',
-            text: '✅ Approved',
+        });
+        await expect(Promise.race([
+            result,
+            Promise.resolve('waiting'),
+        ])).resolves.toBe('waiting');
+
+        acknowledgment.resolve();
+        await expect(result).resolves.toEqual({
+            requestId: 'r1',
+            decision: 'approve',
         });
     });
 
-    it('lets nobody else decide', async () => {
-        await press(2002, 'node-shell:approve:r1');
+    it('returns the decision if Telegram fails to acknowledge the button press', async () => {
+        answer.mockRejectedValueOnce(new Error('Telegram unavailable'));
 
-        expect(decide).not.toHaveBeenCalled();
-        expect(answerTelegramCallbackQuery).toHaveBeenCalledWith(expect.objectContaining({ text: 'Only the owner can decide' }));
+        await expect(processNodeShellCallbackQuery({
+            id: 'q1',
+            data: 'node-shell:reject:r1',
+        })).resolves.toEqual({
+            requestId: 'r1',
+            decision: 'reject',
+        });
     });
 
-    it('decides nothing for another button', async () => {
-        await press(1001, 'node-shell:delete:r1');
+    it('shows a notice and returns no decision for another button', async () => {
+        await expect(processNodeShellCallbackQuery({
+            id: 'q1',
+            data: 'node-shell:delete:r1',
+        })).resolves.toBeUndefined();
 
-        expect(decide).not.toHaveBeenCalled();
-        expect(answerTelegramCallbackQuery).toHaveBeenCalledWith(expect.objectContaining({ text: 'Unknown button' }));
+        expect(answer).toHaveBeenCalledWith({
+            token: 'token',
+            callbackQueryId: 'q1',
+            text: 'Unknown button',
+        });
     });
 });

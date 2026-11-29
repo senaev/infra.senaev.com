@@ -48,10 +48,11 @@ export async function processTelegramWebhookData({
 
         if (chatIdStr === TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID) {
             logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in owner direct message chat');
-            await processNodeShellCallbackQuery({
-                callbackQuery: callback_query as unknown as TelegramCallbackQuery,
-                requests: nodeCommandRequests,
-            });
+            const approval = await processNodeShellCallbackQuery(callback_query as unknown as TelegramCallbackQuery);
+
+            if (approval !== undefined) {
+                nodeCommandRequests.decide(approval.requestId, approval.decision);
+            }
 
             return;
         }

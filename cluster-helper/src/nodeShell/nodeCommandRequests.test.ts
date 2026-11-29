@@ -85,11 +85,10 @@ describe('NodeCommandRequests', () => {
     it('runs an approved command once under the request ID, and keeps its result', async () => {
         const requestId = submit();
 
-        expect(requests.decide(requestId, 'approve')).toBe('✅ Approved');
-        expect(requests.decide(requestId, 'approve')).toBe('This request is already running');
+        requests.decide(requestId, 'approve');
+        requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(2000);
 
-        expect(nodeShell.startExecution).toHaveBeenCalledOnce();
         expect(nodeShell.startExecution).toHaveBeenCalledWith(requestId, {
             host: 'hetzner',
             command: 'hostname',
@@ -111,7 +110,8 @@ describe('NodeCommandRequests', () => {
                 finishedAt: '2026-11-28T12:00:02.000Z',
             },
         });
-        expect(requests.decide(requestId, 'approve')).toBe('This request has already finished (succeeded)');
+        requests.decide(requestId, 'approve');
+        expect(nodeShell.startExecution).toHaveBeenCalledOnce();
         expect(approvalMessage.edit).toHaveBeenLastCalledWith({
             text: expect.stringContaining('Completed, exit code 0'),
             replyMarkup: { inline_keyboard: [] },
@@ -128,7 +128,7 @@ describe('NodeCommandRequests', () => {
     it('never contacts node-shell for a rejected request', async () => {
         const requestId = submit();
 
-        expect(requests.decide(requestId, 'reject')).toBe('❌ Rejected');
+        requests.decide(requestId, 'reject');
         await vi.advanceTimersByTimeAsync(10_000);
 
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
@@ -159,7 +159,7 @@ describe('NodeCommandRequests', () => {
                 completionReason: 'approval_expired',
             },
         });
-        expect(requests.decide(requestId, 'approve')).toBe('This request has already finished (approval expired)');
+        requests.decide(requestId, 'approve');
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
     });
 
@@ -318,6 +318,7 @@ describe('NodeCommandRequests', () => {
             requestId,
             status: { type: 'not_found' },
         });
-        expect(requests.decide(requestId, 'approve')).toBe('This request is no longer known');
+        requests.decide(requestId, 'approve');
+        expect(nodeShell.startExecution).not.toHaveBeenCalled();
     });
 });

@@ -183,28 +183,18 @@ export class NodeCommandRequests {
         return this.entries.get(requestId)?.state ?? notFound;
     }
 
-    /** The owner pressed a button; returns the notice to show in Telegram. */
-    public decide(requestId: string, decision: ApprovalDecision): string {
+    /** Applies the owner's decision to a pending request. */
+    public decide(requestId: string, decision: ApprovalDecision): void {
         const entry = this.entries.get(requestId);
 
-        if (entry === undefined) {
-            return 'This request is no longer known';
+        if (entry?.state.status.type !== 'pending_approval') {
+            return;
         }
 
-        const { status, expiresAt } = entry.state;
-
-        if (status.type === 'completed') {
-            return `This request has already finished (${status.completionReason.replaceAll('_', ' ')})`;
-        }
-
-        if (status.type === 'execution') {
-            return 'This request is already running';
-        }
-
-        if (Date.now() >= Date.parse(expiresAt)) {
+        if (Date.now() >= Date.parse(entry.state.expiresAt)) {
             this.expire(requestId);
 
-            return 'The approval has expired';
+            return;
         }
 
         clearTimeout(entry.expiryTimer);
@@ -217,13 +207,11 @@ export class NodeCommandRequests {
         if (decision === 'reject') {
             this.finish(entry, { completionReason: 'user_rejected' }, '❌ Rejected.');
 
-            return '❌ Rejected';
+            return;
         }
 
         this.update(entry, { type: 'execution' }, '✅ Approved, running…');
         void this.run(entry);
-
-        return '✅ Approved';
     }
 
     private async run(entry: Entry): Promise<void> {

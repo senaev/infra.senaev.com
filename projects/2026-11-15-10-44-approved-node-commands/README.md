@@ -134,7 +134,7 @@ The owner has ten minutes from request creation to approve the command.
   open longer than the `waitSeconds` limit.
 - After a 5-minute wait for approval, polling `status` returns the result.
 - After a cluster-helper restart, `status.type` is `not_found` for earlier requests. Pressing
-  Approve on an earlier request shows "This request is no longer known" and starts no command.
+  Approve on an earlier request starts no command.
 - A second client authenticated to `/node-shell` can read the same status with the request ID.
 - After one hour a completed request returns a `status.type` of `not_found`.
 
