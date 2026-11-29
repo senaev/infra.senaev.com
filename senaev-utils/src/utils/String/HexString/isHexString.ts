@@ -9,7 +9,9 @@ export function isHexString(str: unknown): str is HexString {
     }
 
     for (const char of str) {
-        if (HEX_SYMBOLS.indexOf(char.toLowerCase()) < 0) {
+        const toLowerCaseResult = char.toLowerCase();
+
+        if (HEX_SYMBOLS.indexOf(toLowerCaseResult) < 0) {
             return false;
         }
     }

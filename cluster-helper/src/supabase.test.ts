@@ -27,7 +27,9 @@ describe('insertSupabaseRows', () => {
         await insertSupabaseRows('items', [{ title: 'Bread' }]);
 
         expect(timeout).toHaveBeenCalledWith(30_000);
-        expect(fetchMock).toHaveBeenCalledWith('https://supabase.example/rest/v1/items', expect.objectContaining({ signal }));
+        const expectedObject = expect.objectContaining({ signal });
+
+        expect(fetchMock).toHaveBeenCalledWith('https://supabase.example/rest/v1/items', expectedObject);
     });
 
     it('keeps the abort signal attached while reading an error response body', async () => {

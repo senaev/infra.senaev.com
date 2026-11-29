@@ -23,7 +23,9 @@ describe('isAllowedAlisaRequest', () => {
             user: { user_id: 'allowed-user' },
         });
 
-        expect(isAllowedAlisaRequest(body, allowedUserIds)).toBe(true);
+        const isAllowedAlisaRequestResult = isAllowedAlisaRequest(body, allowedUserIds);
+
+        expect(isAllowedAlisaRequestResult).toBe(true);
     });
 
     it.each([
@@ -69,13 +71,17 @@ describe('isAllowedAlisaRequest', () => {
             }),
         ],
     ])('rejects %s', (_case, body) => {
-        expect(isAllowedAlisaRequest(body, allowedUserIds)).toBe(false);
+        const isAllowedAlisaRequestResult = isAllowedAlisaRequest(body, allowedUserIds);
+
+        expect(isAllowedAlisaRequestResult).toBe(false);
     });
 });
 
 describe('parseAlisaAllowedUserIds', () => {
     it('trims the entries and skips empty ones', () => {
-        expect(parseAlisaAllowedUserIds(' a , b,,')).toEqual(new Set([
+        const parsedAlisaAllowedUserIds = parseAlisaAllowedUserIds(' a , b,,');
+
+        expect(parsedAlisaAllowedUserIds).toEqual(new Set([
             'a',
             'b',
         ]));

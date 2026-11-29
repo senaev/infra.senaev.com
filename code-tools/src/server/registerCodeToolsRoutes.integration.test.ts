@@ -32,7 +32,9 @@ describe('registerCodeToolsRoutes', () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toMatchObject({
+        const body = response.json();
+
+        expect(body).toMatchObject({
             status: 'ok',
             files: [{ content: 'hello\n' }],
         });
@@ -51,7 +53,9 @@ describe('registerCodeToolsRoutes', () => {
         });
 
         expect(unknown.statusCode).toBe(404);
-        expect(unknown.json()).toMatchObject({ code: 'unknown_tool' });
+        const body = unknown.json();
+
+        expect(body).toMatchObject({ code: 'unknown_tool' });
         const relativePath = await server.inject({
             method: 'POST',
             url: '/code/read',
@@ -59,12 +63,16 @@ describe('registerCodeToolsRoutes', () => {
         });
 
         expect(relativePath.statusCode).toBe(200);
-        expect(relativePath.json()).toMatchObject({
+        const body3 = relativePath.json();
+
+        expect(body3).toMatchObject({
             code: 'invalid_arguments',
             operation: { state: 'failed' },
         });
         expect(missingFile.statusCode).toBe(200);
-        expect(missingFile.json()).toMatchObject({
+        const body2 = missingFile.json();
+
+        expect(body2).toMatchObject({
             code: 'not_found',
             operation: { state: 'failed' },
         });

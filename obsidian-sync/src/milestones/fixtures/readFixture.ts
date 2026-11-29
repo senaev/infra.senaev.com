@@ -6,5 +6,8 @@ import { join } from 'node:path';
  * Keep both copies in sync when updating the vectors.
  */
 export function readFixture(fileName: 'rule-test-vectors.json'): unknown {
-    return JSON.parse(readFileSync(join(__dirname, fileName), 'utf8'));
+    const fixturePath = join(__dirname, fileName);
+    const fixtureContent = readFileSync(fixturePath, 'utf8');
+
+    return JSON.parse(fixtureContent);
 }

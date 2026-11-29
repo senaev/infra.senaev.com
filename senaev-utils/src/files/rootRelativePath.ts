@@ -84,10 +84,13 @@ export async function prepareNewFilePath(root: string, relativePath: string, exe
     }
 
     execution.throwIfAborted();
-    const created = await mkdir(join(root, parent), { recursive: true });
+    const joinedPath = join(root, parent);
+    const created = await mkdir(joinedPath, { recursive: true });
 
     if (created !== undefined) {
-        execution.changedPath(relative(root, created));
+        const createdRelativePath = relative(root, created);
+
+        execution.changedPath(createdRelativePath);
     }
 
     execution.throwIfAborted();

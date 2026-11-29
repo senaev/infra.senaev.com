@@ -103,7 +103,9 @@ function rewriteMarkdownLink(sourcePath: string, link: ExtractedLink, targetPath
     const pathAndSubpath = isAngled ? destination.written.slice(1, -1) : destination.written;
     const hashIndex = pathAndSubpath.indexOf('#');
     const start = link.offset + destination.start + (isAngled ? 1 : 0);
-    const relativePath = posix.relative(posix.dirname(sourcePath), targetPath);
+    const sourceFolder = posix.dirname(sourcePath);
+
+    const relativePath = posix.relative(sourceFolder, targetPath);
 
     return {
         start,
@@ -114,7 +116,10 @@ function rewriteMarkdownLink(sourcePath: string, link: ExtractedLink, targetPath
 
 /** True when the link, read as a path relative to its note, names `targetPath`. */
 export function pointsRelativelyAt(sourcePath: string, link: ExtractedLink, targetPath: string): boolean {
-    const joined = posix.normalize(posix.join(posix.dirname(sourcePath), link.target)).toLowerCase();
+    const sourceFolder = posix.dirname(sourcePath);
+    const relativePath = posix.join(sourceFolder, link.target);
+
+    const joined = posix.normalize(relativePath).toLowerCase();
     const target = targetPath.toLowerCase();
 
     return joined === target || `${joined}${NOTE_EXTENSION}` === target;

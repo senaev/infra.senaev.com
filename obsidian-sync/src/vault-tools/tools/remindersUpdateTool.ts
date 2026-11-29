@@ -51,9 +51,11 @@ function readChanges(args: ToolArguments): Partial<ReminderFields> {
         recurrence: nullable(changes, 'recurrence', () => optionalString(changes, 'recurrence', REMINDER_WRITE_LIMITS.maxRecurrenceLength)),
     };
 
-    return Object.fromEntries(Object.entries(values).filter(([
+    const definedEntries = Object.entries(values).filter(([
         , value,
-    ]) => value !== undefined)) as Partial<ReminderFields>;
+    ]) => value !== undefined);
+
+    return Object.fromEntries(definedEntries) as Partial<ReminderFields>;
 }
 
 function parseRemindersUpdateInput(input: unknown): RemindersUpdateCommandInput {

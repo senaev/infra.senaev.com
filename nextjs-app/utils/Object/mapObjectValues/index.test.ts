@@ -35,7 +35,9 @@ describe('mapObjectValues', () => {
         expectedResult,
     ]) => {
         it(`${JSON.stringify(obj)} -> ${String(expectedResult)}`, () => {
-            expect(mapObjectValues(obj, (value, key) => `${key}-${String(value)}`)).toEqual(expectedResult);
+            const mapObjectValuesResult = mapObjectValues(obj, (value, key) => `${key}-${String(value)}`);
+
+            expect(mapObjectValuesResult).toEqual(expectedResult);
         });
     });
 

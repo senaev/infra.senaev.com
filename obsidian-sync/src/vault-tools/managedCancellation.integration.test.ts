@@ -64,24 +64,38 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
         const controller = new AbortController();
 
         hooks.afterRead = () => setImmediate(() => controller.abort(new Error('cancelled')));
-        await expect(withCommandExecution({
+        const withCommandExecutionResult = withCommandExecution({
             signal: controller.signal,
             changedPaths: new Set(),
             log: () => {},
-        }, (execution) => readVaultNotes(vault.config, execution))).rejects.toThrow('cancelled');
+        }, (execution) => readVaultNotes(vault.config, execution));
+
+        await expect(withCommandExecutionResult).rejects.toThrow('cancelled');
         expect(readFile).toHaveBeenCalledTimes(1);
     });
 
     it('preserves a source edited by an external writer after the target was published', async () => {
         vault = await createTestVault({ 'Source.md': 'original' });
-        hooks.afterPublish = () => writeFileSync(vault.path('Source.md'), 'external edit');
+        hooks.afterPublish = () => {
+            const sourcePath = vault.path('Source.md');
 
-        await expect(moveTool(vault.config, {
+            return writeFileSync(sourcePath, 'external edit');
+        };
+
+        const moveResult = moveTool(vault.config, {
             path: 'Source.md',
             newPath: 'Target.md',
-        })).rejects.toMatchObject({ code: 'conflict' });
-        expect(await readFile(vault.path('Source.md'), 'utf8')).toBe('external edit');
-        expect(await readFile(vault.path('Target.md'), 'utf8')).toBe('original');
+        });
+
+        await expect(moveResult).rejects.toMatchObject({ code: 'conflict' });
+        const sourcePath = vault.path('Source.md');
+        const sourceContents = await readFile(sourcePath, 'utf8');
+
+        expect(sourceContents).toBe('external edit');
+        const targetPath = vault.path('Target.md');
+        const targetContents = await readFile(targetPath, 'utf8');
+
+        expect(targetContents).toBe('original');
     });
 
     it('preserves a backlink edited externally after target publication and reports the partial move', async () => {
@@ -91,18 +105,34 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
         });
         const changedPaths = new Set<string>();
 
-        hooks.afterPublish = () => writeFileSync(vault.path('Backlink.md'), '[[Source]]\nexternal edit');
-        await expect(withCommandExecution({
+        hooks.afterPublish = () => {
+            const backlinkPath = vault.path('Backlink.md');
+
+            return writeFileSync(backlinkPath, '[[Source]]\nexternal edit');
+        };
+
+        const withCommandExecutionResult = withCommandExecution({
             signal: new AbortController().signal,
             changedPaths,
             log: () => {},
         }, (execution: CommandExecution) => moveTool(vault.config, {
             path: 'Source.md',
             newPath: 'Target.md',
-        }, execution))).rejects.toMatchObject({ code: 'conflict' });
-        expect(await readFile(vault.path('Backlink.md'), 'utf8')).toBe('[[Source]]\nexternal edit');
-        expect(await readFile(vault.path('Source.md'), 'utf8')).toBe('original');
-        expect(await readFile(vault.path('Target.md'), 'utf8')).toBe('original');
+        }, execution));
+
+        await expect(withCommandExecutionResult).rejects.toMatchObject({ code: 'conflict' });
+        const backlinkPath = vault.path('Backlink.md');
+        const backlinkContents = await readFile(backlinkPath, 'utf8');
+
+        expect(backlinkContents).toBe('[[Source]]\nexternal edit');
+        const sourcePath = vault.path('Source.md');
+        const sourceContents = await readFile(sourcePath, 'utf8');
+
+        expect(sourceContents).toBe('original');
+        const targetPath = vault.path('Target.md');
+        const targetContents = await readFile(targetPath, 'utf8');
+
+        expect(targetContents).toBe('original');
         expect([...changedPaths]).toEqual(['Target.md']);
     });
 
@@ -115,18 +145,29 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
         const changedPaths = new Set<string>();
 
         hooks.afterPublish = () => controller.abort(new Error('cancelled after publication'));
-        await expect(withCommandExecution({
+        const withCommandExecutionResult = withCommandExecution({
             signal: controller.signal,
             changedPaths,
             log: () => {},
         }, (execution: CommandExecution) => moveTool(vault.config, {
             path: 'Source.md',
             newPath: 'Target.md',
-        }, execution))).rejects.toThrow('cancelled after publication');
+        }, execution));
+
+        await expect(withCommandExecutionResult).rejects.toThrow('cancelled after publication');
         expect([...changedPaths]).toEqual(['Target.md']);
-        expect(await readFile(vault.path('Source.md'), 'utf8')).toBe('original');
-        expect(await readFile(vault.path('Target.md'), 'utf8')).toBe('original');
-        expect(await readFile(vault.path('Backlink.md'), 'utf8')).toBe('[[Source]]');
+        const sourcePath = vault.path('Source.md');
+        const sourceContents = await readFile(sourcePath, 'utf8');
+
+        expect(sourceContents).toBe('original');
+        const targetPath = vault.path('Target.md');
+        const targetContents = await readFile(targetPath, 'utf8');
+
+        expect(targetContents).toBe('original');
+        const backlinkPath = vault.path('Backlink.md');
+        const backlinkContents = await readFile(backlinkPath, 'utf8');
+
+        expect(backlinkContents).toBe('[[Source]]');
         hooks.afterPublish = undefined;
         const manager = new OperationManager('obsidian');
 

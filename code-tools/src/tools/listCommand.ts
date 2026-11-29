@@ -37,7 +37,13 @@ async function listOneLevel(folder: string, execution: CommandExecution): Promis
             continue;
         }
 
-        const isFolderEntry = dirent.isDirectory() || (dirent.isSymbolicLink() && await isFolder(posix.join(folder, dirent.name)));
+        let isFolderEntry = dirent.isDirectory();
+
+        if (!isFolderEntry && dirent.isSymbolicLink()) {
+            const entryPath = posix.join(folder, dirent.name);
+
+            isFolderEntry = await isFolder(entryPath);
+        }
 
         (isFolderEntry ? folders : files).push(dirent.name);
     }
@@ -131,7 +137,9 @@ export async function listCommand(config: CodeToolsConfig, input: ListCommandInp
     const resultEntries = [];
 
     for (const entry of page) {
-        resultEntries.push(await toResultEntry(folder, entry, execution));
+        const resultEntry = await toResultEntry(folder, entry, execution);
+
+        resultEntries.push(resultEntry);
     }
 
     execution.throwIfAborted();

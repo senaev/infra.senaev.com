@@ -69,8 +69,12 @@ describe('startCodexDeviceLogin', () => {
         const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
         const middle = PROMPT_OUTPUT.indexOf('SXSO-F4') + 'SXSO-F4'.length;
 
-        fake.output(PROMPT_OUTPUT.slice(0, middle));
-        fake.output(PROMPT_OUTPUT.slice(middle));
+        const slice2 = PROMPT_OUTPUT.slice(0, middle);
+
+        fake.output(slice2);
+        const slice = PROMPT_OUTPUT.slice(middle);
+
+        fake.output(slice);
 
         await expect(login.prompt).resolves.toEqual({
             url: 'https://auth.openai.com/codex/device',
@@ -145,7 +149,9 @@ describe('startCodexDeviceLogin', () => {
             ok: false,
             reason: 'the login command gave no answer in time',
         });
-        expect(fake.wasKilled()).toBe(true);
+        const wasKilledResult = fake.wasKilled();
+
+        expect(wasKilledResult).toBe(true);
     });
 
     it('stops the command on cancel', () => {
@@ -154,7 +160,9 @@ describe('startCodexDeviceLogin', () => {
 
         login.cancel();
 
-        expect(fake.wasKilled()).toBe(true);
+        const wasKilledResult = fake.wasKilled();
+
+        expect(wasKilledResult).toBe(true);
     });
 });
 
@@ -170,8 +178,12 @@ describe('isCodexLoggedIn', () => {
                 exitCode: 1,
             });
 
-        await expect(isCodexLoggedIn(run)).resolves.toBe(true);
-        await expect(isCodexLoggedIn(run)).resolves.toBe(false);
+        const isCodexLoggedInResult = isCodexLoggedIn(run);
+
+        await expect(isCodexLoggedInResult).resolves.toBe(true);
+        const isCodexLoggedInResult2 = isCodexLoggedIn(run);
+
+        await expect(isCodexLoggedInResult2).resolves.toBe(false);
         expect(run).toHaveBeenCalledWith('codex', [
             'login',
             'status',
@@ -186,7 +198,9 @@ describe('startCodexPairing', () => {
             exitCode: 0,
         });
 
-        await expect(startCodexPairing(run)).resolves.toEqual({
+        const startCodexPairingResult = startCodexPairing(run);
+
+        await expect(startCodexPairingResult).resolves.toEqual({
             code: 'ABCD-EFGH',
             expiresAt: new Date(1795201800 * 1000),
         });
@@ -204,7 +218,9 @@ describe('startCodexPairing', () => {
             exitCode: 1,
         });
 
-        await expect(startCodexPairing(run)).rejects.toThrow(/^failed to connect to \/home\/codex\/\.codex\/app-server-control\/app-server-control\.sock: No such file or directory \(os error 2\)$/);
+        const startCodexPairingResult = startCodexPairing(run);
+
+        await expect(startCodexPairingResult).rejects.toThrow(/^failed to connect to \/home\/codex\/\.codex\/app-server-control\/app-server-control\.sock: No such file or directory \(os error 2\)$/);
     });
 
     it('fails with the first line of the error of the command', async () => {
@@ -214,7 +230,9 @@ describe('startCodexPairing', () => {
             exitCode: 1,
         });
 
-        await expect(startCodexPairing(run)).rejects.toThrow(/^remoteControl\/pairing\/start failed: remote control pairing is unavailable until enrollment completes$/);
+        const startCodexPairingResult = startCodexPairing(run);
+
+        await expect(startCodexPairingResult).rejects.toThrow(/^remoteControl\/pairing\/start failed: remote control pairing is unavailable until enrollment completes$/);
     });
 
     it('fails when the JSON has no manual code', async () => {
@@ -223,7 +241,9 @@ describe('startCodexPairing', () => {
             exitCode: 0,
         });
 
-        await expect(startCodexPairing(run)).rejects.toThrow('no manual pairing code');
+        const startCodexPairingResult = startCodexPairing(run);
+
+        await expect(startCodexPairingResult).rejects.toThrow('no manual pairing code');
     });
 });
 
@@ -239,7 +259,9 @@ describe('findLastConnectionError', () => {
             '',
         ].join('\n');
 
-        expect(findLastConnectionError(log)).toBe('remote control server enrollment failed: HTTP 403 Forbidden, body: {"detail":"Multi-factor authentication required"}; retrying after auth recovery');
+        const findLastConnectionErrorResult = findLastConnectionError(log);
+
+        expect(findLastConnectionErrorResult).toBe('remote control server enrollment failed: HTTP 403 Forbidden, body: {"detail":"Multi-factor authentication required"}; retrying after auth recovery');
     });
 
     it('gives nothing when a later connection succeeded', () => {
@@ -249,10 +271,14 @@ describe('findLastConnectionError', () => {
             '',
         ].join('\n');
 
-        expect(findLastConnectionError(log)).toBeUndefined();
+        const findLastConnectionErrorResult = findLastConnectionError(log);
+
+        expect(findLastConnectionErrorResult).toBeUndefined();
     });
 
     it('gives nothing when no connection failed', () => {
-        expect(findLastConnectionError('2026-11-20T13:17:31Z  INFO connected to app-server remote control websocket\n')).toBeUndefined();
+        const findLastConnectionErrorResult = findLastConnectionError('2026-11-20T13:17:31Z  INFO connected to app-server remote control websocket\n');
+
+        expect(findLastConnectionErrorResult).toBeUndefined();
     });
 });

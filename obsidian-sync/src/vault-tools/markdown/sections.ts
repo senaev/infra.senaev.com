@@ -75,6 +75,8 @@ export function collectSections(content: string): Section[] {
 
         ancestors.push(heading);
 
+        const endOffset = Math.max(heading.start, end - 1);
+
         return {
             headingPath,
             depth: heading.depth,
@@ -82,7 +84,7 @@ export function collectSections(content: string): Section[] {
             bodyStart: heading.bodyStart,
             end,
             startLine: lineOf(heading.start),
-            endLine: lineOf(Math.max(heading.start, end - 1)),
+            endLine: lineOf(endOffset),
         };
     });
 }

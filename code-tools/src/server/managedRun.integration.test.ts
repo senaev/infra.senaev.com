@@ -62,7 +62,10 @@ describe('managed shell execution', () => {
             },
         });
         expect(duplicate.operation.id).toBe(first.operation.id);
-        expect(await readFile(repos.path('demo', 'counter'), 'utf8')).toBe('once\n');
+        const pathResult = repos.path('demo', 'counter');
+        const contents = await readFile(pathResult, 'utf8');
+
+        expect(contents).toBe('once\n');
         expect((await call('operation_result', { id: first.operation.id })).json<Reply>().result?.exitCode).toBe(7);
         expect((await run('true', args)).statusCode).toBe(409);
     });
@@ -75,7 +78,9 @@ describe('managed shell execution', () => {
             signal: 'SIGTERM',
             operation: { state: 'failed' },
         });
-        expect((await call('operation_result', { id: body.operation.id })).json())
+        const body2 = (await call('operation_result', { id: body.operation.id })).json();
+
+        expect(body2)
             .toMatchObject({
                 result: {
                     exitCode: null,
@@ -98,10 +103,12 @@ describe('managed shell execution', () => {
             expect(id).not.toBe('');
             const status = (await call('operation_status', { id })).json<Reply>();
 
-            expect(status.logs).toEqual(expect.arrayContaining([
+            const expectedItems = expect.arrayContaining([
                 expect.objectContaining({ text: 'ready\n' }),
                 expect.objectContaining({ text: 'diagnostic\n' }),
-            ]));
+            ]);
+
+            expect(status.logs).toEqual(expectedItems);
         }, { timeout: 5000 });
         const active = (await call('operation_status', { id })).json<Reply>();
 
@@ -111,7 +118,7 @@ describe('managed shell execution', () => {
         });
         const status = (await call('operation_status', { id })).json<Reply>();
 
-        expect(status.logs).toEqual(expect.arrayContaining([
+        const expectedItems = expect.arrayContaining([
             expect.objectContaining({
                 stream: 'stdout',
                 text: 'ready\n',
@@ -120,7 +127,9 @@ describe('managed shell execution', () => {
                 stream: 'stderr',
                 text: 'diagnostic\n',
             }),
-        ]));
+        ]);
+
+        expect(status.logs).toEqual(expectedItems);
         expect((await call('operation_status', {
             id,
             cursor: status.nextCursor,
@@ -138,12 +147,16 @@ describe('managed shell execution', () => {
                 state: 'completed',
             },
         });
-        expect((await run('echo independent', parallelArgs)).json<Reply>()).toEqual(parallel);
+        const body = (await run('echo independent', parallelArgs)).json<Reply>();
+
+        expect(body).toEqual(parallel);
         expect((await run('echo independent', {
             ...parallelArgs,
             executionPolicy: 'queued',
         })).statusCode).toBe(409);
-        expect((await call('operation_result', { id: parallel.operation.id })).json<Reply>())
+        const body2 = (await call('operation_result', { id: parallel.operation.id })).json<Reply>();
+
+        expect(body2)
             .toMatchObject({ result: { stdout: 'independent\n' } });
         expect((await call('operation_status', { id })).json<Reply>().operation.state).toBe('running');
         const queued = (await run('echo should-not-run > forbidden', { timeoutSeconds: 1 })).json<Reply>();
@@ -170,7 +183,10 @@ describe('managed shell execution', () => {
         await vi.waitFor(async () => {
             expect((await call('operation_result', { id: next.operation.id })).json<Reply>().operation.state).toBe('completed');
         });
-        await expect(readFile(repos.path('demo', 'forbidden'))).rejects.toMatchObject({ code: 'ENOENT' });
+        const pathResult = repos.path('demo', 'forbidden');
+        const contents = readFile(pathResult);
+
+        await expect(contents).rejects.toMatchObject({ code: 'ENOENT' });
     }, 12000);
 
     it('terminates TERM-resistant subprocesses at the runtime deadline without polling', async () => {
@@ -184,7 +200,9 @@ describe('managed shell execution', () => {
         });
         expect(performance.now() - before).toBeGreaterThanOrEqual(1900);
         expect(performance.now() - before).toBeLessThan(4500);
-        expect((await call('operation_result', { id: body.operation.id })).json<Reply>()).toMatchObject({
+        const body2 = (await call('operation_result', { id: body.operation.id })).json<Reply>();
+
+        expect(body2).toMatchObject({
             result: { code: 'timed_out' },
             logs: expect.arrayContaining([expect.objectContaining({ text: 'started\n' })]),
         });

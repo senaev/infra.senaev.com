@@ -25,15 +25,18 @@ vi.mock('../vaultPaths', async () => {
     };
 });
 
+const dirnameResult = dirname(SHORT_LINKS_FILE_PATH);
 const paths = {
-    vault: dirname(dirname(SHORT_LINKS_FILE_PATH)),
+    vault: dirname(dirnameResult),
     csv: SHORT_LINKS_FILE_PATH,
 };
 
 let server: FastifyInstance;
 
 beforeEach(async () => {
-    await mkdir(join(paths.vault, 'short_links'), { recursive: true });
+    const shortLinksPath = join(paths.vault, 'short_links');
+
+    await mkdir(shortLinksPath, { recursive: true });
     server = Fastify({
         loggerInstance: logger,
     });
@@ -43,7 +46,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
     await server.close();
-    await rm(join(paths.vault, 'short_links'), {
+    const shortLinksPath = join(paths.vault, 'short_links');
+
+    await rm(shortLinksPath, {
         recursive: true,
         force: true,
     });
@@ -81,27 +86,40 @@ describe('short link routes', () => {
         const secondId = second.json<{ id: string }>().id;
 
         expect(first.statusCode).toBe(201);
-        expect(await resolve(firstId)).toBe('https://example.com/a');
-        expect(await resolve(secondId)).toBe('https://example.com/?b=1,2');
-        expect(await readFile(paths.csv, 'utf8')).toBe(`id,url\n${firstId},https://example.com/a\n${secondId},"https://example.com/?b=1,2"\n`);
+        const absolutePath = await resolve(firstId);
+
+        expect(absolutePath).toBe('https://example.com/a');
+        const absolutePath2 = await resolve(secondId);
+
+        expect(absolutePath2).toBe('https://example.com/?b=1,2');
+        const fileContents = await readFile(paths.csv, 'utf8');
+
+        expect(fileContents).toBe(`id,url\n${firstId},https://example.com/a\n${secondId},"https://example.com/?b=1,2"\n`);
     });
 
     it('reads a table changed by hand, and keeps its extra columns on append', async () => {
         await writeFile(paths.csv, 'id,url,comment\na1,https://example.com/a,first\nevil01,javascript:alert(1),\n');
 
-        expect(await resolve('a1')).toBe('https://example.com/a');
-        expect(await resolve('evil01')).toBe(404);
+        const absolutePath2 = await resolve('a1');
+
+        expect(absolutePath2).toBe('https://example.com/a');
+        const absolutePath = await resolve('evil01');
+
+        expect(absolutePath).toBe(404);
 
         const { id } = (await create('https://example.com/b')).json<{ id: string }>();
 
-        expect(await readFile(paths.csv, 'utf8')).toBe(`id,url,comment\na1,https://example.com/a,first\nevil01,javascript:alert(1),\n${id},https://example.com/b,\n`);
+        const fileContents = await readFile(paths.csv, 'utf8');
+
+        expect(fileContents).toBe(`id,url,comment\na1,https://example.com/a,first\nevil01,javascript:alert(1),\n${id},https://example.com/b,\n`);
     });
 
     it('answers 409 while another tool edits the table', async () => {
         let release!: () => void;
+        const commandExecution = createCommandExecution();
         const editing = withFileMutation(paths.csv, () => new Promise<void>((done) => {
             release = done;
-        }), createCommandExecution());
+        }), commandExecution);
 
         expect((await create('https://example.com/a')).statusCode).toBe(409);
         release();
@@ -116,6 +134,8 @@ describe('short link routes', () => {
         const response = await create(link);
 
         expect(response.statusCode).toBe(400);
-        expect(response.json()).toMatchObject({ message: 'Field "link" must be a valid http(s) URL' });
+        const jsonResult = response.json();
+
+        expect(jsonResult).toMatchObject({ message: 'Field "link" must be a valid http(s) URL' });
     });
 });

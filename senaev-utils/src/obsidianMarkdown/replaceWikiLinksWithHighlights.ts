@@ -10,7 +10,8 @@ const HIGHLIGHT_MARKER = /(?<!\\)==/g;
  * inside code is not a highlight marker.
  */
 function maskLinksAndCode(body: string, links: ExtractedLink[]): string {
-    let masked = maskCode(body, parseMarkdown(body));
+    const markdown = parseMarkdown(body);
+    let masked = maskCode(body, markdown);
 
     for (const link of links) {
         // Newlines are kept: a Markdown link can span lines, and the line of a wikilink

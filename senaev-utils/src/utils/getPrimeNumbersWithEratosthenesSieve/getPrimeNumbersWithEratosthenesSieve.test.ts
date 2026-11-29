@@ -6,20 +6,32 @@ import { getPrimeNumbersWithEratosthenesSieve } from './getPrimeNumbersWithErato
 
 describe('getPrimeNumbersWithEratosthenesSieve', () => {
     it('get primes', () => {
-        expect(getPrimeNumbersWithEratosthenesSieve(0)).toStrictEqual([]);
-        expect(getPrimeNumbersWithEratosthenesSieve(1)).toStrictEqual([]);
-        expect(getPrimeNumbersWithEratosthenesSieve(2)).toStrictEqual([2]);
-        expect(getPrimeNumbersWithEratosthenesSieve(3)).toStrictEqual([
+        const primeNumbersWithEratosthenesSieve = getPrimeNumbersWithEratosthenesSieve(0);
+
+        expect(primeNumbersWithEratosthenesSieve).toStrictEqual([]);
+        const primeNumbersWithEratosthenesSieve2 = getPrimeNumbersWithEratosthenesSieve(1);
+
+        expect(primeNumbersWithEratosthenesSieve2).toStrictEqual([]);
+        const primeNumbersWithEratosthenesSieve3 = getPrimeNumbersWithEratosthenesSieve(2);
+
+        expect(primeNumbersWithEratosthenesSieve3).toStrictEqual([2]);
+        const primeNumbersWithEratosthenesSieve4 = getPrimeNumbersWithEratosthenesSieve(3);
+
+        expect(primeNumbersWithEratosthenesSieve4).toStrictEqual([
             2,
             3,
         ]);
-        expect(getPrimeNumbersWithEratosthenesSieve(7)).toStrictEqual([
+        const primeNumbersWithEratosthenesSieve5 = getPrimeNumbersWithEratosthenesSieve(7);
+
+        expect(primeNumbersWithEratosthenesSieve5).toStrictEqual([
             2,
             3,
             5,
             7,
         ]);
-        expect(getPrimeNumbersWithEratosthenesSieve(100)).toStrictEqual([
+        const primeNumbersWithEratosthenesSieve6 = getPrimeNumbersWithEratosthenesSieve(100);
+
+        expect(primeNumbersWithEratosthenesSieve6).toStrictEqual([
             2,
             3,
             5,

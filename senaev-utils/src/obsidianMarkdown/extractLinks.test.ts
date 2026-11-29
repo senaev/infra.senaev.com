@@ -18,7 +18,10 @@ describe('extractLinks', () => {
         const parse = vi.spyOn(markdown, 'parseMarkdown');
 
         try {
-            expect(extractLinks('x'.repeat(5 * 1024 * 1024 + 1))).toEqual([]);
+            const repeatResult = 'x'.repeat(5 * 1024 * 1024 + 1);
+            const links = extractLinks(repeatResult);
+
+            expect(links).toEqual([]);
             expect(parse).not.toHaveBeenCalled();
         } finally {
             parse.mockRestore();
@@ -32,11 +35,15 @@ describe('extractLinks', () => {
         'person@example.com',
         '<https://example.com>',
     ])('preserves GFM autolinks without Markdown brackets: %s', (content) => {
-        expect(extractLinks(content)).toHaveLength(1);
+        const links = extractLinks(content);
+
+        expect(links).toHaveLength(1);
     });
 
     it('reads a plain wikilink', () => {
-        expect(only('See [[My Note]] here')).toEqual({
+        const onlyResult = only('See [[My Note]] here');
+
+        expect(onlyResult).toEqual({
             kind: 'wikilink',
             embed: false,
             raw: '[[My Note]]',
@@ -50,21 +57,27 @@ describe('extractLinks', () => {
     });
 
     it('splits the display alias off a wikilink', () => {
-        expect(only('[[@luli|Luli]]')).toMatchObject({
+        const onlyResult = only('[[@luli|Luli]]');
+
+        expect(onlyResult).toMatchObject({
             target: '@luli',
             displayText: 'Luli',
         });
     });
 
     it('reads an escaped pipe in a table as the alias separator', () => {
-        expect(only('| [[Note\\|Alias]] |')).toMatchObject({
+        const onlyResult = only('| [[Note\\|Alias]] |');
+
+        expect(onlyResult).toMatchObject({
             target: 'Note',
             displayText: 'Alias',
         });
     });
 
     it('reads heading references, including nested headings', () => {
-        expect(only('[[Note#Plans]]')).toMatchObject({
+        const onlyResult = only('[[Note#Plans]]');
+
+        expect(onlyResult).toMatchObject({
             target: 'Note',
             subpath: {
                 type: 'heading',
@@ -78,7 +91,9 @@ describe('extractLinks', () => {
     });
 
     it('reads block references', () => {
-        expect(only('[[Note#^abc123|quote]]')).toMatchObject({
+        const onlyResult = only('[[Note#^abc123|quote]]');
+
+        expect(onlyResult).toMatchObject({
             target: 'Note',
             subpath: {
                 type: 'block',
@@ -89,7 +104,9 @@ describe('extractLinks', () => {
     });
 
     it('reads a link to a heading in the same note with an empty target', () => {
-        expect(only('[[#Plans]]')).toMatchObject({
+        const onlyResult = only('[[#Plans]]');
+
+        expect(onlyResult).toMatchObject({
             target: '',
             subpath: {
                 type: 'heading',
@@ -99,12 +116,16 @@ describe('extractLinks', () => {
     });
 
     it('marks embeds, for wikilinks and Markdown images', () => {
-        expect(only('![[daily_note_stream]]')).toMatchObject({
+        const onlyResult = only('![[daily_note_stream]]');
+
+        expect(onlyResult).toMatchObject({
             kind: 'wikilink',
             embed: true,
             target: 'daily_note_stream',
         });
-        expect(only('![photo](_Resources/photo%201.png)')).toMatchObject({
+        const onlyResult2 = only('![photo](_Resources/photo%201.png)');
+
+        expect(onlyResult2).toMatchObject({
             kind: 'markdown',
             embed: true,
             target: '_Resources/photo 1.png',
@@ -112,7 +133,9 @@ describe('extractLinks', () => {
     });
 
     it('decodes Markdown link paths and splits the heading off', () => {
-        expect(only('[plans](../Some%20Note.md#Next%20year)')).toMatchObject({
+        const onlyResult = only('[plans](../Some%20Note.md#Next%20year)');
+
+        expect(onlyResult).toMatchObject({
             kind: 'markdown',
             embed: false,
             target: '../Some Note.md',
@@ -125,7 +148,9 @@ describe('extractLinks', () => {
     });
 
     it('marks external links and keeps their URL untouched', () => {
-        expect(only('[site](https://senaev.com/a#b)')).toMatchObject({
+        const onlyResult = only('[site](https://senaev.com/a#b)');
+
+        expect(onlyResult).toMatchObject({
             kind: 'markdown',
             target: 'https://senaev.com/a#b',
             subpath: null,
@@ -134,7 +159,9 @@ describe('extractLinks', () => {
     });
 
     it('reads reference-style link definitions', () => {
-        expect(extractLinks('[text][ref]\n\n[ref]: other.md').map((link) => link.target)).toEqual(['other.md']);
+        const mappedItems = extractLinks('[text][ref]\n\n[ref]: other.md').map((link) => link.target);
+
+        expect(mappedItems).toEqual(['other.md']);
     });
 
     it('ignores links in code blocks and inline code', () => {
@@ -149,13 +176,17 @@ describe('extractLinks', () => {
             '[[Real]]',
         ].join('\n');
 
-        expect(extractLinks(content).map((link) => link.target)).toEqual(['Real']);
+        const mappedItems = extractLinks(content).map((link) => link.target);
+
+        expect(mappedItems).toEqual(['Real']);
     });
 
     it('counts links in frontmatter properties, as Obsidian does', () => {
         const content = '---\nauthor: "[[@senaev]]"\n---\n# Title\n';
 
-        expect(only(content)).toMatchObject({
+        const onlyResult = only(content);
+
+        expect(onlyResult).toMatchObject({
             target: '@senaev',
             line: 2,
         });
@@ -164,10 +195,12 @@ describe('extractLinks', () => {
     it('reports line numbers and keeps the order of the note', () => {
         const content = '# A\n\n[b](b.md) and [[c]]\n\n[[d]]\n';
 
-        expect(extractLinks(content).map((link) => [
+        const mappedItems = extractLinks(content).map((link) => [
             link.target,
             link.line,
-        ])).toEqual([
+        ]);
+
+        expect(mappedItems).toEqual([
             [
                 'b.md',
                 3,

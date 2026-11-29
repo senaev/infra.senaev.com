@@ -29,7 +29,10 @@ const TEST_GIT_ENV = {
 
 /** A temporary folder with one committed git repository per entry, for tests only. */
 export async function createTestRepositories(repos: Record<string, Record<string, string>>): Promise<TestRepositories> {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'code-tools-test-')));
+    const tempDirectory = tmpdir();
+    const tempDirectoryPrefix = join(tempDirectory, 'code-tools-test-');
+    const createdDirectory = await mkdtemp(tempDirectoryPrefix);
+    const root = await realpath(createdDirectory);
     const config = createCodeToolsConfig({
         ...process.env,
         ...TEST_GIT_ENV,
@@ -44,14 +47,19 @@ export async function createTestRepositories(repos: Record<string, Record<string
         repository,
         files,
     ] of Object.entries(repos)) {
-        await mkdir(join(root, repository));
+        const repositoryPath = join(root, repository);
+
+        await mkdir(repositoryPath);
 
         for (const [
             relativePath,
             content,
         ] of Object.entries(files)) {
-            await mkdir(dirname(join(root, repository, relativePath)), { recursive: true });
-            await writeFile(join(root, repository, relativePath), content, 'utf8');
+            const filePath = join(repositoryPath, relativePath);
+            const directory = dirname(filePath);
+
+            await mkdir(directory, { recursive: true });
+            await writeFile(filePath, content, 'utf8');
         }
 
         git(repository, [

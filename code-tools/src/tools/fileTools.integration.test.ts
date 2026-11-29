@@ -39,17 +39,28 @@ function demo(path = ''): string {
 }
 
 async function readHash(path: string): Promise<string> {
-    return hashContent(await readFile(demo(path), 'utf8'));
+    const demoResult = demo(path);
+    const contents = await readFile(demoResult, 'utf8');
+
+    return hashContent(contents);
 }
 
 /** A folder with files that is not in a git repository. */
 async function createPlainFolder(): Promise<string> {
     const folder = repos.path('plain');
 
-    await mkdir(repos.path('plain', 'sub'), { recursive: true });
-    await writeFile(repos.path('plain', '.hidden'), 'hidden\n');
-    await writeFile(repos.path('plain', 'note.txt'), 'note\n');
-    await writeFile(repos.path('plain', 'sub/deep.txt'), 'deep\n');
+    const pathResult3 = repos.path('plain', 'sub');
+
+    await mkdir(pathResult3, { recursive: true });
+    const pathResult2 = repos.path('plain', '.hidden');
+
+    await writeFile(pathResult2, 'hidden\n');
+    const pathResult = repos.path('plain', 'note.txt');
+
+    await writeFile(pathResult, 'note\n');
+    const pathResult4 = repos.path('plain', 'sub/deep.txt');
+
+    await writeFile(pathResult4, 'deep\n');
 
     return folder;
 }
@@ -58,8 +69,12 @@ describe('listTool', () => {
     it('lists one level with absolute paths, folders first, with ignored entries and without .git', async () => {
         const result = await listTool(repos.config, { folder: demo() });
 
-        expect(result.folder).toBe(demo());
-        expect(result.entries.map((entry) => entry.path)).toEqual([
+        const demoResult = demo();
+
+        expect(result.folder).toBe(demoResult);
+        const mappedItems = result.entries.map((entry) => entry.path);
+
+        expect(mappedItems).toEqual([
             demo('.github'),
             demo('dist'),
             demo('src'),
@@ -69,10 +84,18 @@ describe('listTool', () => {
     });
 
     it('lists an empty folder and types symbolic links by their target at one level', async () => {
-        await mkdir(demo('empty'));
-        await symlink('src', demo('linked-folder'));
-        await symlink('README.md', demo('linked-file'));
-        await symlink('missing', demo('dangling'));
+        const demoResult = demo('empty');
+
+        await mkdir(demoResult);
+        const demoResult3 = demo('linked-folder');
+
+        await symlink('src', demoResult3);
+        const demoResult4 = demo('linked-file');
+
+        await symlink('README.md', demoResult4);
+        const demoResult2 = demo('dangling');
+
+        await symlink('missing', demoResult2);
 
         const result = await listTool(repos.config, { folder: demo() });
 
@@ -120,22 +143,30 @@ describe('listTool', () => {
     });
 
     it('applies a .gitignore of a parent folder to a recursive list of a subfolder', async () => {
-        await writeFile(demo('.gitignore'), 'dist/\n*.log\n');
-        await writeFile(demo('src/x.log'), 'log\n');
+        const demoResult2 = demo('.gitignore');
+
+        await writeFile(demoResult2, 'dist/\n*.log\n');
+        const demoResult = demo('src/x.log');
+
+        await writeFile(demoResult, 'log\n');
 
         const result = await listTool(repos.config, {
             folder: demo('src'),
             recursive: true,
         });
 
-        expect(result.entries.map((entry) => entry.path)).toEqual([
+        const mappedItems = result.entries.map((entry) => entry.path);
+
+        expect(mappedItems).toEqual([
             demo('src/a.ts'),
             demo('src/lib/c.ts'),
         ]);
     });
 
     it('lists files at any depth with "recursive" or "glob", and shows new untracked files', async () => {
-        await writeFile(demo('src/new.ts'), '');
+        const demoResult = demo('src/new.ts');
+
+        await writeFile(demoResult, '');
 
         const recursive = await listTool(repos.config, {
             folder: demo('src'),
@@ -163,7 +194,9 @@ describe('listTool', () => {
                 size: 0,
             },
         ]);
-        expect(globbed.entries.map((entry) => entry.path)).toEqual([demo('src/lib/c.ts')]);
+        const mappedItems = globbed.entries.map((entry) => entry.path);
+
+        expect(mappedItems).toEqual([demo('src/lib/c.ts')]);
     });
 
     it('pages the entries', async () => {
@@ -178,7 +211,9 @@ describe('listTool', () => {
             total: 5,
             nextOffset: 3,
         });
-        expect(result.entries.map((entry) => entry.path)).toEqual([
+        const mappedItems = result.entries.map((entry) => entry.path);
+
+        expect(mappedItems).toEqual([
             demo('.gitignore'),
             demo('README.md'),
         ]);
@@ -191,7 +226,9 @@ describe('listTool', () => {
             recursive: true,
         });
 
-        expect(result.entries.map((entry) => entry.path)).toEqual([
+        const mappedItems = result.entries.map((entry) => entry.path);
+
+        expect(mappedItems).toEqual([
             repos.path('plain', '.hidden'),
             repos.path('plain', 'note.txt'),
             repos.path('plain', 'sub/deep.txt'),
@@ -201,14 +238,23 @@ describe('listTool', () => {
     it('normalizes the folder path', async () => {
         const result = await listTool(repos.config, { folder: `${demo('src/lib/../..')}/` });
 
-        expect(result.folder).toBe(demo());
-        expect(result.entries.map((entry) => entry.path)).toContain(demo('README.md'));
+        const demoResult = demo();
+
+        expect(result.folder).toBe(demoResult);
+        const mappedItems = result.entries.map((entry) => entry.path);
+        const demoResult2 = demo('README.md');
+
+        expect(mappedItems).toContain(demoResult2);
     });
 
     it('returns no entries for an empty folder', async () => {
-        await mkdir(repos.path('empty'));
+        const pathResult = repos.path('empty');
 
-        expect(await listTool(repos.config, { folder: repos.path('empty') })).toEqual({
+        await mkdir(pathResult);
+
+        const listToolResult = await listTool(repos.config, { folder: repos.path('empty') });
+
+        expect(listToolResult).toEqual({
             folder: repos.path('empty'),
             total: 0,
             entries: [],
@@ -217,8 +263,12 @@ describe('listTool', () => {
     });
 
     it('rejects a missing folder and a relative folder', async () => {
-        await expect(listTool(repos.config, { folder: demo('missing') })).rejects.toMatchObject({ code: 'not_found' });
-        await expect(listTool(repos.config, { folder: 'demo/src' })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const listToolResult = listTool(repos.config, { folder: demo('missing') });
+
+        await expect(listToolResult).rejects.toMatchObject({ code: 'not_found' });
+        const listToolResult2 = listTool(repos.config, { folder: 'demo/src' });
+
+        await expect(listToolResult2).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 });
 
@@ -226,10 +276,12 @@ describe('sliceLines', () => {
     const content = 'one\ntwo\nthree\n';
 
     it('returns whole lines from a start line', () => {
-        expect(sliceLines(content, {
+        const sliceLinesResult = sliceLines(content, {
             startLine: 2,
             lineCount: 1,
-        }, 100)).toEqual({
+        }, 100);
+
+        expect(sliceLinesResult).toEqual({
             totalLines: 3,
             startLine: 2,
             endLine: 2,
@@ -240,10 +292,12 @@ describe('sliceLines', () => {
     });
 
     it('stops before a line that does not fit and rejects an unpageable line', () => {
-        expect(sliceLines(content, {
+        const sliceLinesResult = sliceLines(content, {
             startLine: 1,
             lineCount: 10,
-        }, 9)).toMatchObject({
+        }, 9);
+
+        expect(sliceLinesResult).toMatchObject({
             content: 'one\ntwo\n',
             endLine: 2,
             nextStartLine: 3,
@@ -255,18 +309,22 @@ describe('sliceLines', () => {
     });
 
     it('reads an empty file and a file without a final newline', () => {
-        expect(sliceLines('', {
+        const sliceLinesResult2 = sliceLines('', {
             startLine: 1,
             lineCount: 10,
-        }, 100)).toMatchObject({
+        }, 100);
+
+        expect(sliceLinesResult2).toMatchObject({
             totalLines: 0,
             content: '',
             truncated: false,
         });
-        expect(sliceLines('a\nb', {
+        const sliceLinesResult = sliceLines('a\nb', {
             startLine: 2,
             lineCount: 10,
-        }, 100)).toMatchObject({
+        }, 100);
+
+        expect(sliceLinesResult).toMatchObject({
             totalLines: 2,
             content: 'b',
         });
@@ -279,8 +337,12 @@ describe('readTool', () => {
             'x'.repeat(40000),
             `${'x'.repeat(40000)}\nEND\n`,
         ]) {
-            await writeFile(demo('long.txt'), text);
-            await expect(readTool(repos.config, { paths: [demo('long.txt')] }))
+            const demoResult = demo('long.txt');
+
+            await writeFile(demoResult, text);
+            const tool = readTool(repos.config, { paths: [demo('long.txt')] });
+
+            await expect(tool)
                 .rejects.toMatchObject({
                     code: 'command_failed',
                     message: expect.stringContaining('use head, tail or sed'),
@@ -292,8 +354,12 @@ describe('readTool', () => {
         const first = `${'a'.repeat(29999)}\n`;
         const second = `${'b'.repeat(24999)}\n`;
 
-        await writeFile(demo('first.txt'), first);
-        await writeFile(demo('second.txt'), second);
+        const demoResult = demo('first.txt');
+
+        await writeFile(demoResult, first);
+        const demoResult2 = demo('second.txt');
+
+        await writeFile(demoResult2, second);
         const page = await readTool(repos.config, {
             paths: [
                 demo('first.txt'),
@@ -301,12 +367,16 @@ describe('readTool', () => {
             ],
         });
 
-        expect(page.files.map((file) => file.content)).toEqual([first]);
+        const mappedItems = page.files.map((file) => file.content);
+
+        expect(mappedItems).toEqual([first]);
         expect(page.remainingPaths).toEqual([demo('second.txt')]);
         const next = await readTool(repos.config, { paths: page.remainingPaths });
 
         expect(next.files[0]?.content).toBe(second);
-        expect(next.files[0]?.hash).toBe(hashContent(second));
+        const hashContentResult = hashContent(second);
+
+        expect(next.files[0]?.hash).toBe(hashContentResult);
     });
 
     it('reads files with their hash, and reports a bad path without failing the others', async () => {
@@ -319,10 +389,12 @@ describe('readTool', () => {
             ],
         });
 
-        expect(result.files.map((file) => [
+        const mappedItems = result.files.map((file) => [
             file.path,
             file.content,
-        ])).toEqual([
+        ]);
+
+        expect(mappedItems).toEqual([
             [
                 demo('src/a.ts'),
                 'export const a = 1;\nexport const b = 2;\n',
@@ -332,7 +404,9 @@ describe('readTool', () => {
                 '# Demo\n',
             ],
         ]);
-        expect(result.files[0]?.hash).toBe(await readHash('src/a.ts'));
+        const hash = await readHash('src/a.ts');
+
+        expect(result.files[0]?.hash).toBe(hash);
         expect(result.errors).toEqual([
             {
                 path: demo('missing.ts'),
@@ -352,10 +426,12 @@ describe('readTool', () => {
 
         const result = await readTool(repos.config, { paths: [repos.path('plain', 'sub/../note.txt')] });
 
-        expect(result.files.map((file) => [
+        const mappedItems = result.files.map((file) => [
             file.path,
             file.content,
-        ])).toEqual([
+        ]);
+
+        expect(mappedItems).toEqual([
             [
                 repos.path('plain', 'note.txt'),
                 'note\n',
@@ -364,14 +440,21 @@ describe('readTool', () => {
     });
 
     it('rejects a relative path and refuses to read a binary file', async () => {
-        await writeFile(demo('image.bin'), Buffer.from([
+        const demoResult = demo('image.bin');
+        const fromResult = Buffer.from([
             1,
             0,
             2,
-        ]));
+        ]);
 
-        await expect(readTool(repos.config, { paths: ['src/a.ts'] })).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(readTool(repos.config, { paths: [demo('image.bin')] })).rejects.toMatchObject({ code: 'forbidden_path' });
+        await writeFile(demoResult, fromResult);
+
+        const tool = readTool(repos.config, { paths: ['src/a.ts'] });
+
+        await expect(tool).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const tool2 = readTool(repos.config, { paths: [demo('image.bin')] });
+
+        await expect(tool2).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 });
 
@@ -389,16 +472,21 @@ describe('writeTool', () => {
         });
         expect(created.diff).toContain(`+++ b${demo('src/new/d.ts')}\n`);
         expect(created.diff).toContain('+export const d = 4;');
-        await expect(writeTool(repos.config, {
+        const writeToolResult = writeTool(repos.config, {
             path: demo('src/new/d.ts'),
             content: 'x',
-        })).rejects.toMatchObject({ code: 'already_exists' });
+        });
+
+        await expect(writeToolResult).rejects.toMatchObject({ code: 'already_exists' });
     });
 
     it('replaces a file with the right hash, keeps its mode, and refuses a stale hash', async () => {
         // The umask of the runner trims the requested mode, so compare with the actual one.
-        await writeFile(demo('run.sh'), 'echo 1\n', { mode: 0o755 });
-        const modeBefore = (await stat(demo('run.sh'))).mode & 0o777;
+        const demoResult3 = demo('run.sh');
+
+        await writeFile(demoResult3, 'echo 1\n', { mode: 0o755 });
+        const demoResult = demo('run.sh');
+        const modeBefore = (await stat(demoResult)).mode & 0o777;
 
         expect(modeBefore & 0o100).toBe(0o100);
 
@@ -413,12 +501,16 @@ describe('writeTool', () => {
             created: false,
             changed: true,
         });
-        expect((await stat(demo('run.sh'))).mode & 0o777).toBe(modeBefore);
-        await expect(writeTool(repos.config, {
+        const demoResult2 = demo('run.sh');
+
+        expect((await stat(demoResult2)).mode & 0o777).toBe(modeBefore);
+        const writeToolResult = writeTool(repos.config, {
             path: demo('run.sh'),
             content: 'echo 3\n',
             expectedHash: hash,
-        })).rejects.toMatchObject({ code: 'conflict' });
+        });
+
+        await expect(writeToolResult).rejects.toMatchObject({ code: 'conflict' });
     });
 
     it('writes outside any git repository at a normalized path, and rejects a relative path', async () => {
@@ -427,50 +519,73 @@ describe('writeTool', () => {
             content: 'plain\n',
         });
 
-        expect(written.path).toBe(repos.path('plain', 'new.txt'));
-        expect(await readFile(repos.path('plain', 'new.txt'), 'utf8')).toBe('plain\n');
-        await expect(writeTool(repos.config, {
+        const pathResult = repos.path('plain', 'new.txt');
+
+        expect(written.path).toBe(pathResult);
+        const pathResult2 = repos.path('plain', 'new.txt');
+        const contents = await readFile(pathResult2, 'utf8');
+
+        expect(contents).toBe('plain\n');
+        const writeToolResult = writeTool(repos.config, {
             path: 'plain/other.txt',
             content: 'x',
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(writeToolResult).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 
     it('replaces the target of a symbolic link and keeps the link', async () => {
-        await symlink('AGENTS.md', demo('CLAUDE.md'));
-        await writeFile(demo('AGENTS.md'), 'rules\n');
+        const demoResult = demo('CLAUDE.md');
+
+        await symlink('AGENTS.md', demoResult);
+        const demoResult2 = demo('AGENTS.md');
+
+        await writeFile(demoResult2, 'rules\n');
         const changedPaths: string[] = [];
 
-        const written = await writeTool(repos.config, {
+        const writeArgs = {
             path: demo('CLAUDE.md'),
             content: 'new rules\n',
             expectedHash: hashContent('rules\n'),
-        }, createCommandExecution({ changedPath: (path) => changedPaths.push(path) }));
+        };
+        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const written = await writeTool(repos.config, writeArgs, execution);
 
         expect(written).toMatchObject({
             path: demo('CLAUDE.md'),
             changed: true,
         });
         expect(written.diff).toContain(`+++ b${demo('CLAUDE.md')}\n`);
-        expect(await readFile(demo('AGENTS.md'), 'utf8')).toBe('new rules\n');
-        expect((await lstat(demo('CLAUDE.md'))).isSymbolicLink()).toBe(true);
+        const demoResult4 = demo('AGENTS.md');
+        const contents = await readFile(demoResult4, 'utf8');
+
+        expect(contents).toBe('new rules\n');
+        const demoResult3 = demo('CLAUDE.md');
+        const isSymbolicLinkResult = (await lstat(demoResult3)).isSymbolicLink();
+
+        expect(isSymbolicLinkResult).toBe(true);
         expect(changedPaths).toEqual([demo('AGENTS.md')]);
     });
 
     it('rejects a new file at the path of a folder', async () => {
-        await expect(writeTool(repos.config, {
+        const writeToolResult = writeTool(repos.config, {
             path: demo('src'),
             content: 'x',
-        })).rejects.toMatchObject({
+        });
+
+        await expect(writeToolResult).rejects.toMatchObject({
             code: 'invalid_arguments',
             message: expect.stringContaining('is a folder'),
         });
     });
 
     it('rejects a new file at "/"', async () => {
-        await expect(writeTool(repos.config, {
+        const writeToolResult = writeTool(repos.config, {
             path: '/',
             content: 'x',
-        })).rejects.toMatchObject({
+        });
+
+        await expect(writeToolResult).rejects.toMatchObject({
             code: 'invalid_arguments',
             message: expect.stringContaining('is a folder'),
         });
@@ -479,22 +594,31 @@ describe('writeTool', () => {
     it('fails when a parent of the new file is a regular file', async () => {
         const changedPaths: string[] = [];
 
-        await expect(writeTool(repos.config, {
+        const writeArgs = {
             path: demo('README.md/x.txt'),
             content: 'x',
-        }, createCommandExecution({ changedPath: (path) => changedPaths.push(path) })))
-            .rejects.toMatchObject({ code: 'command_failed' });
+        };
+        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const write = writeTool(repos.config, writeArgs, execution);
+
+        await expect(write).rejects.toMatchObject({ code: 'command_failed' });
         expect(changedPaths).toEqual([]);
-        expect(await readFile(demo('README.md'), 'utf8')).toBe('# Demo\n');
+        const demoResult = demo('README.md');
+        const contents = await readFile(demoResult, 'utf8');
+
+        expect(contents).toBe('# Demo\n');
     });
 
     it('reports the first folder that it created as changed', async () => {
         const changedPaths: string[] = [];
 
-        await writeTool(repos.config, {
+        const writeArgs = {
             path: repos.path('plain', 'deep/new.txt'),
             content: 'x',
-        }, createCommandExecution({ changedPath: (path) => changedPaths.push(path) }));
+        };
+        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+
+        await writeTool(repos.config, writeArgs, execution);
 
         expect(changedPaths).toEqual([
             repos.path('plain'),
@@ -526,19 +650,28 @@ describe('patchTool', () => {
             ],
         });
 
-        expect(first.path).toBe(demo('src/a.ts'));
+        const demoResult = demo('src/a.ts');
+
+        expect(first.path).toBe(demoResult);
         expect(first.diff).toContain(`--- a${demo('src/a.ts')}\n+++ b${demo('src/a.ts')}\n`);
         expect(first.diff).toContain('-export const a = 1;\n+export const a = 10;');
         expect(second.changed).toBe(true);
-        expect(await readFile(demo('src/a.ts'), 'utf8')).toBe('export const a = 10;\nexport const b = 20;\n');
+        const demoResult2 = demo('src/a.ts');
+        const contents = await readFile(demoResult2, 'utf8');
+
+        expect(contents).toBe('export const a = 10;\nexport const b = 20;\n');
     });
 
     it('patches the target of a symbolic link and keeps the link', async () => {
-        await symlink('AGENTS.md', demo('CLAUDE.md'));
-        await writeFile(demo('AGENTS.md'), 'rules\n');
+        const demoResult = demo('CLAUDE.md');
+
+        await symlink('AGENTS.md', demoResult);
+        const demoResult2 = demo('AGENTS.md');
+
+        await writeFile(demoResult2, 'rules\n');
         const changedPaths: string[] = [];
 
-        const patched = await patchTool(repos.config, {
+        const patchArgs = {
             path: demo('CLAUDE.md'),
             expectedHash: hashContent('rules\n'),
             operations: [
@@ -547,14 +680,22 @@ describe('patchTool', () => {
                     replace: 'new rules',
                 },
             ],
-        }, createCommandExecution({ changedPath: (path) => changedPaths.push(path) }));
+        };
+        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const patched = await patchTool(repos.config, patchArgs, execution);
 
         expect(patched).toMatchObject({
             path: demo('CLAUDE.md'),
             changed: true,
         });
-        expect(await readFile(demo('AGENTS.md'), 'utf8')).toBe('new rules\n');
-        expect((await lstat(demo('CLAUDE.md'))).isSymbolicLink()).toBe(true);
+        const demoResult4 = demo('AGENTS.md');
+        const contents = await readFile(demoResult4, 'utf8');
+
+        expect(contents).toBe('new rules\n');
+        const demoResult3 = demo('CLAUDE.md');
+        const isSymbolicLinkResult = (await lstat(demoResult3)).isSymbolicLink();
+
+        expect(isSymbolicLinkResult).toBe(true);
         expect(changedPaths).toEqual([demo('AGENTS.md')]);
     });
 
@@ -583,7 +724,10 @@ describe('patchTool', () => {
                 ],
             },
         });
-        expect(await readFile(demo('src/a.ts'), 'utf8')).toBe('export const a = 1;\nexport const b = 2;\n');
+        const demoResult = demo('src/a.ts');
+        const contents = await readFile(demoResult, 'utf8');
+
+        expect(contents).toBe('export const a = 1;\nexport const b = 2;\n');
     });
 
     it('rejects a relative path and a missing file', async () => {
@@ -594,15 +738,19 @@ describe('patchTool', () => {
             },
         ];
 
-        await expect(patchTool(repos.config, {
+        const patchToolResult2 = patchTool(repos.config, {
             path: 'src/a.ts',
             expectedHash: await readHash('src/a.ts'),
             operations,
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(patchTool(repos.config, {
+        });
+
+        await expect(patchToolResult2).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const patchToolResult = patchTool(repos.config, {
             path: demo('missing.ts'),
             expectedHash: await readHash('src/a.ts'),
             operations,
-        })).rejects.toMatchObject({ code: 'not_found' });
+        });
+
+        await expect(patchToolResult).rejects.toMatchObject({ code: 'not_found' });
     });
 });

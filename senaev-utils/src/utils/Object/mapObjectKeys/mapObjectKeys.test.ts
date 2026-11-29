@@ -10,7 +10,9 @@ import { mapObjectKeys } from './mapObjectKeys';
 
 describe('mapObjectKeys', () => {
     test('empty object', () => {
-        expect(mapObjectKeys({}, () => '123321123')).to.eql({});
+        const mapObjectKeysResult = mapObjectKeys({}, () => '123321123');
+
+        expect(mapObjectKeysResult).to.eql({});
     });
 
     test('passing key and value params', () => {
@@ -20,7 +22,9 @@ describe('mapObjectKeys', () => {
             3: 6,
         };
 
-        expect(mapObjectKeys(initialObject, (key, value) => `propertyName_${key}_${value}`)).to.eql({
+        const mapObjectKeysResult = mapObjectKeys(initialObject, (key, value) => `propertyName_${key}_${value}`);
+
+        expect(mapObjectKeysResult).to.eql({
             propertyName_1_4: 4,
             propertyName_2_5: 5,
             propertyName_3_6: 6,
@@ -37,7 +41,9 @@ describe('mapObjectKeys', () => {
         const entries = getObjectEntries(initialObject);
         const lastIterableValue = entries[entries.length - 1]![1];
 
-        expect(mapObjectKeys(initialObject, () => 'propertyName')).to.eql({
+        const mapObjectKeysResult = mapObjectKeys(initialObject, () => 'propertyName');
+
+        expect(mapObjectKeysResult).to.eql({
             propertyName: lastIterableValue,
         });
     });

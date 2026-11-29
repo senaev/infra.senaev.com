@@ -40,7 +40,9 @@ describe('dateToUnixTimeSec', () => {
         ];
 
         testCases.forEach(({ date, expectedSec }) => {
-            expect(dateToUnixTimeSec(date)).toBe(expectedSec);
+            const dateToUnixTimeSecResult = dateToUnixTimeSec(date);
+
+            expect(dateToUnixTimeSecResult).toBe(expectedSec);
         });
     });
 
@@ -61,7 +63,9 @@ describe('dateToUnixTimeSec', () => {
         ];
 
         testCases.forEach(({ date, expectedSec }) => {
-            expect(dateToUnixTimeSec(date)).toBe(expectedSec);
+            const dateToUnixTimeSecResult = dateToUnixTimeSec(date);
+
+            expect(dateToUnixTimeSecResult).toBe(expectedSec);
         });
     });
 
@@ -69,7 +73,9 @@ describe('dateToUnixTimeSec', () => {
         const now = new Date();
         const expectedSec = Math.floor(now.getTime() / 1000);
 
-        expect(dateToUnixTimeSec(now)).toBe(expectedSec);
+        const dateToUnixTimeSecResult = dateToUnixTimeSec(now);
+
+        expect(dateToUnixTimeSecResult).toBe(expectedSec);
     });
 
     it('should be consistent with Date.getTime() and Math.floor division', () => {
@@ -119,7 +125,9 @@ describe('dateToUnixTimeSec', () => {
         ];
 
         testCases.forEach(({ date, expectedSec }) => {
-            expect(dateToUnixTimeSec(date)).toBe(expectedSec);
+            const dateToUnixTimeSecResult = dateToUnixTimeSec(date);
+
+            expect(dateToUnixTimeSecResult).toBe(expectedSec);
         });
     });
 
@@ -136,7 +144,9 @@ describe('dateToUnixTimeSec', () => {
         ];
 
         testCases.forEach(({ date, expectedSec }) => {
-            expect(dateToUnixTimeSec(date)).toBe(expectedSec);
+            const dateToUnixTimeSecResult = dateToUnixTimeSec(date);
+
+            expect(dateToUnixTimeSecResult).toBe(expectedSec);
         });
     });
 
@@ -169,7 +179,9 @@ describe('dateToUnixTimeSec', () => {
         ];
 
         testCases.forEach(({ date, expectedSec }) => {
-            expect(dateToUnixTimeSec(date)).toBe(expectedSec);
+            const dateToUnixTimeSecResult = dateToUnixTimeSec(date);
+
+            expect(dateToUnixTimeSecResult).toBe(expectedSec);
         });
     });
 
@@ -187,7 +199,9 @@ describe('dateToUnixTimeSec', () => {
         ];
 
         testCases.forEach(({ date, expectedSec }) => {
-            expect(dateToUnixTimeSec(date)).toBe(expectedSec);
+            const dateToUnixTimeSecResult = dateToUnixTimeSec(date);
+
+            expect(dateToUnixTimeSecResult).toBe(expectedSec);
         });
     });
 
@@ -202,7 +216,9 @@ describe('dateToUnixTimeSec', () => {
         testDates.forEach((date) => {
             const result = dateToUnixTimeSec(date);
 
-            expect(Number.isInteger(result)).toBe(true);
+            const isIntegerResult = Number.isInteger(result);
+
+            expect(isIntegerResult).toBe(true);
         });
     });
 
@@ -210,6 +226,8 @@ describe('dateToUnixTimeSec', () => {
         const invalidDate = new Date('invalid');
 
         // Invalid dates return NaN for getTime(), which when divided and floored becomes 0
-        expect(dateToUnixTimeSec(invalidDate)).toBe(NaN);
+        const dateToUnixTimeSecResult = dateToUnixTimeSec(invalidDate);
+
+        expect(dateToUnixTimeSecResult).toBe(NaN);
     });
 });

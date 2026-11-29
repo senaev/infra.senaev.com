@@ -85,7 +85,9 @@ describe('startTelegramProgressMessage', () => {
 
         await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
 
-        expect(editedTexts()).toEqual([
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual([
             'waiting 10',
             'waiting 20',
         ]);
@@ -131,7 +133,9 @@ describe('startTelegramProgressMessage', () => {
         await progress.finish({ text: 'done' });
         await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
 
-        expect(editedTexts()).toEqual(['done']);
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual(['done']);
     });
 
     // finish stops the refresh before it queues its own write, so nothing keeps ticking even
@@ -141,7 +145,9 @@ describe('startTelegramProgressMessage', () => {
 
         const progress = start();
 
-        await expect(progress.finish({ text: 'done' })).rejects.toThrow();
+        const finishResult = progress.finish({ text: 'done' });
+
+        await expect(finishResult).rejects.toThrow();
         await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
 
         expect(editTelegramRichMessageMock).toHaveBeenCalledTimes(1);
@@ -172,7 +178,9 @@ describe('startTelegramProgressMessage', () => {
         releaseRefresh();
         await finished;
 
-        expect(editedTexts()).toEqual([
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual([
             'waiting 10',
             'done',
         ]);
@@ -198,7 +206,9 @@ describe('startTelegramProgressMessage', () => {
         await finished;
 
         // The queued second refresh is dropped rather than overwriting the outcome.
-        expect(editedTexts()).toEqual([
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual([
             'waiting 10',
             'done',
         ]);
@@ -221,7 +231,9 @@ describe('startTelegramProgressMessage', () => {
         postPlaceholder();
         await finished;
 
-        expect(editedTexts()).toEqual(['done']);
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual(['done']);
     });
 
     it('should report a failed refresh through onWriteError without stopping later writes', async () => {
@@ -238,7 +250,9 @@ describe('startTelegramProgressMessage', () => {
 
         await progress.finish({ text: 'done' });
 
-        expect(editedTexts()).toEqual([
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual([
             'waiting 10',
             'done',
         ]);
@@ -251,7 +265,9 @@ describe('startTelegramProgressMessage', () => {
 
         const progress = start();
 
-        await expect(progress.finish({ text: 'done' })).rejects.toBe(failure);
+        const finishResult = progress.finish({ text: 'done' });
+
+        await expect(finishResult).rejects.toBe(failure);
     });
 
     it('should still apply a later finish after an earlier one failed', async () => {
@@ -259,10 +275,14 @@ describe('startTelegramProgressMessage', () => {
 
         const progress = start();
 
-        await expect(progress.finish({ text: 'done' })).rejects.toThrow();
+        const finishResult = progress.finish({ text: 'done' });
+
+        await expect(finishResult).rejects.toThrow();
         await progress.finish({ text: 'error report' });
 
-        expect(editedTexts()).toEqual([
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual([
             'done',
             'error report',
         ]);
@@ -274,10 +294,12 @@ describe('startTelegramProgressMessage', () => {
 
         await progress.finish({ text: content });
 
-        expect(editTelegramRichMessageMock).toHaveBeenCalledWith(expect.objectContaining({
+        const expectedObject = expect.objectContaining({
             messageId: MESSAGE_ID,
             markdown: content,
-        }));
+        });
+
+        expect(editTelegramRichMessageMock).toHaveBeenCalledWith(expectedObject);
         expect(createTelegramRichMessageMock).toHaveBeenCalledTimes(1);
     });
 
@@ -288,12 +310,16 @@ describe('startTelegramProgressMessage', () => {
 
         editTelegramRichMessageMock.mockRejectedValueOnce(telegramError);
 
-        await expect(progress.finish({ text: content })).rejects.toBe(telegramError);
+        const finishResult = progress.finish({ text: content });
 
-        expect(editTelegramRichMessageMock).toHaveBeenCalledWith(expect.objectContaining({
+        await expect(finishResult).rejects.toBe(telegramError);
+
+        const expectedObject = expect.objectContaining({
             messageId: MESSAGE_ID,
             markdown: content,
-        }));
+        });
+
+        expect(editTelegramRichMessageMock).toHaveBeenCalledWith(expectedObject);
         expect(createTelegramRichMessageMock).toHaveBeenCalledTimes(1);
     });
 
@@ -317,7 +343,9 @@ describe('startTelegramProgressMessage', () => {
         it('should resolve finish without writing anything', async () => {
             const progress = start();
 
-            await expect(progress.finish({ text: 'done' })).resolves.toBeUndefined();
+            const finishResult = progress.finish({ text: 'done' });
+
+            await expect(finishResult).resolves.toBeUndefined();
 
             expect(editTelegramRichMessageMock).not.toHaveBeenCalled();
             expect(createTelegramRichMessageMock).toHaveBeenCalledTimes(1);

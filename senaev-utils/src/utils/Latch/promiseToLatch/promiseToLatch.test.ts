@@ -11,44 +11,61 @@ describe('promiseToLatch', () => {
     test('should not dispatch while promise is pending', () => {
         const latch = promiseToLatch(new Promise(() => {}));
 
-        expect(latch.isDispatched()).to.equal(false);
-        expect(latch.getValue()).to.equal(undefined);
+        const isDispatchedResult = latch.isDispatched();
+
+        expect(isDispatchedResult).to.equal(false);
+        const value = latch.getValue();
+
+        expect(value).to.equal(undefined);
     });
 
     test('should dispatch data on resolve', async () => {
         const spy = vi.fn();
-        const latch = promiseToLatch(Promise.resolve(111));
+        const resolved = Promise.resolve(111);
+        const latch = promiseToLatch(resolved);
 
         latch.subscribe(spy);
 
         await vi.waitFor(() => {
-            expect(latch.isDispatched()).to.equal(true);
+            const isDispatchedResult = latch.isDispatched();
+
+            expect(isDispatchedResult).to.equal(true);
         });
 
-        expect(latch.getValue()).toEqual({ data: 111 });
+        const value = latch.getValue();
+
+        expect(value).toEqual({ data: 111 });
         expect(spy.mock.calls).toEqual([[{ data: 111 }]]);
     });
 
     test('should dispatch error on reject', async () => {
         const error = new Error('nope');
         const spy = vi.fn();
-        const latch = promiseToLatch(Promise.reject(error));
+        const rejected = Promise.reject(error);
+        const latch = promiseToLatch(rejected);
 
         latch.subscribe(spy);
 
         await vi.waitFor(() => {
-            expect(latch.isDispatched()).to.equal(true);
+            const isDispatchedResult = latch.isDispatched();
+
+            expect(isDispatchedResult).to.equal(true);
         });
 
-        expect(latch.getValue()).toEqual({ error });
+        const value = latch.getValue();
+
+        expect(value).toEqual({ error });
         expect(spy.mock.calls).toEqual([[{ error }]]);
     });
 
     test('should call late subscribers immediately with settled value', async () => {
-        const latch = promiseToLatch(Promise.resolve('done'));
+        const resolved = Promise.resolve('done');
+        const latch = promiseToLatch(resolved);
 
         await vi.waitFor(() => {
-            expect(latch.isDispatched()).to.equal(true);
+            const isDispatchedResult = latch.isDispatched();
+
+            expect(isDispatchedResult).to.equal(true);
         });
 
         const spy = vi.fn();

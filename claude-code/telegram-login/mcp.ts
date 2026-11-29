@@ -21,7 +21,11 @@ export function parseMcpList(stdout: string): McpServer[] {
     return stdout
         .replace(ANSI_ESCAPE, '')
         .split('\n')
-        .map((line) => SERVER_LINE.exec(line.trim()))
+        .map((line) => {
+            const trimmedText = line.trim();
+
+            return SERVER_LINE.exec(trimmedText);
+        })
         .filter((match) => match !== null)
         .map(([
             , name = '',

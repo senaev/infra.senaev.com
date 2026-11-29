@@ -58,7 +58,11 @@ describe('renderInstructionsPage', () => {
     it('adds no list items when there are no announcements', () => {
         const countListItems = (html: string): number => html.split('<li>').length - 1;
 
-        expect(countListItems(render({ announcements: [] })))
-            .toBe(countListItems(render({ announcements: ['Only one'] })) - 1);
+        const renderResult = render({ announcements: [] });
+        const countListItemsResult = countListItems(renderResult);
+        const renderResult2 = render({ announcements: ['Only one'] });
+
+        expect(countListItemsResult)
+            .toBe(countListItems(renderResult2) - 1);
     });
 });

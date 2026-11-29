@@ -53,7 +53,9 @@ export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteSc
         let content: string;
 
         try {
-            content = await readTextFile(join(config.root, path), execution);
+            const absolutePath = join(config.root, path);
+
+            content = await readTextFile(absolutePath, execution);
         } catch (error) {
             execution.throwIfAborted();
             readErrors.push({
@@ -68,10 +70,12 @@ export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteSc
 
         for (const reminderLine of reminderLines) {
             if (reminderLine.parsed.ok) {
-                reminders.push(toVaultReminder(path, hash, {
+                const vaultReminder = toVaultReminder(path, hash, {
                     ...reminderLine,
                     reminder: reminderLine.parsed.reminder,
-                }));
+                });
+
+                reminders.push(vaultReminder);
             } else {
                 parseErrors.push({
                     path,

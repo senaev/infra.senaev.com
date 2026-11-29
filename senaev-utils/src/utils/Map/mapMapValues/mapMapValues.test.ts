@@ -26,9 +26,15 @@ describe('mapMapValues', () => {
         const result = mapMapValues(originalMap, (value) => value * 2);
 
         expect(result.size).toBe(3);
-        expect(result.get('a')).toBe(2);
-        expect(result.get('b')).toBe(4);
-        expect(result.get('c')).toBe(6);
+        const item = result.get('a');
+
+        expect(item).toBe(2);
+        const item2 = result.get('b');
+
+        expect(item2).toBe(4);
+        const item3 = result.get('c');
+
+        expect(item3).toBe(6);
     });
 
     it('should pass both value and key to the callback function', () => {
@@ -45,8 +51,12 @@ describe('mapMapValues', () => {
 
         const result = mapMapValues(originalMap, (value, key) => `${key}:${value}`);
 
-        expect(result.get('x')).toBe('x:10');
-        expect(result.get('y')).toBe('y:20');
+        const item2 = result.get('x');
+
+        expect(item2).toBe('x:10');
+        const item = result.get('y');
+
+        expect(item).toBe('y:20');
     });
 
     it('should not modify the original map', () => {
@@ -61,11 +71,15 @@ describe('mapMapValues', () => {
             ],
         ]);
 
-        const originalEntries = Array.from(originalMap.entries());
+        const entriesResult = originalMap.entries();
+        const originalEntries = Array.from(entriesResult);
 
         mapMapValues(originalMap, (value) => value * 10);
 
-        expect(Array.from(originalMap.entries())).toEqual(originalEntries);
+        const entriesResult2 = originalMap.entries();
+        const items = Array.from(entriesResult2);
+
+        expect(items).toEqual(originalEntries);
     });
 
     it('should return an empty map when given an empty map', () => {
@@ -73,7 +87,10 @@ describe('mapMapValues', () => {
         const result = mapMapValues(originalMap, (value) => value * 2);
 
         expect(result.size).toBe(0);
-        expect(Array.from(result.entries())).toEqual([]);
+        const entriesResult = result.entries();
+        const items = Array.from(entriesResult);
+
+        expect(items).toEqual([]);
     });
 
     it('should work with different value types', () => {
@@ -90,8 +107,12 @@ describe('mapMapValues', () => {
 
         const result = mapMapValues(originalMap, (value) => value.toUpperCase());
 
-        expect(result.get('a')).toBe('HELLO');
-        expect(result.get('b')).toBe('WORLD');
+        const item2 = result.get('a');
+
+        expect(item2).toBe('HELLO');
+        const item = result.get('b');
+
+        expect(item).toBe('WORLD');
     });
 
     it('should work with different key types', () => {
@@ -108,8 +129,12 @@ describe('mapMapValues', () => {
 
         const result = mapMapValues(originalMap, (value, key) => `${key}-${value}`);
 
-        expect(result.get(1)).toBe('1-one');
-        expect(result.get(2)).toBe('2-two');
+        const item2 = result.get(1);
+
+        expect(item2).toBe('1-one');
+        const item = result.get(2);
+
+        expect(item).toBe('2-two');
     });
 
     it('should work with object keys', () => {
@@ -128,8 +153,12 @@ describe('mapMapValues', () => {
 
         const result = mapMapValues(originalMap, (value) => value / 10);
 
-        expect(result.get(key1)).toBe(10);
-        expect(result.get(key2)).toBe(20);
+        const item2 = result.get(key1);
+
+        expect(item2).toBe(10);
+        const item = result.get(key2);
+
+        expect(item).toBe(20);
     });
 
     it('should work with complex transformation functions', () => {
@@ -157,11 +186,15 @@ describe('mapMapValues', () => {
             };
         });
 
-        expect(result.get('user1')).toEqual({
+        const item2 = result.get('user1');
+
+        expect(item2).toEqual({
             id: 'user1',
             displayName: 'Alice (5)',
         });
-        expect(result.get('user2')).toEqual({
+        const item = result.get('user2');
+
+        expect(item).toEqual({
             id: 'user2',
             displayName: 'Bob (3)',
         });
@@ -181,8 +214,12 @@ describe('mapMapValues', () => {
 
         const result = mapMapValues(originalMap, (value) => value > 1);
 
-        expect(result.get('a')).toBe(false);
-        expect(result.get('b')).toBe(true);
+        const item2 = result.get('a');
+
+        expect(item2).toBe(false);
+        const item = result.get('b');
+
+        expect(item).toBe(true);
     });
 
     it('should preserve map order', () => {
@@ -203,8 +240,10 @@ describe('mapMapValues', () => {
 
         const result = mapMapValues(originalMap, (value) => value * 2);
 
-        const resultKeys = Array.from(result.keys());
-        const originalKeys = Array.from(originalMap.keys());
+        const keysResult = result.keys();
+        const resultKeys = Array.from(keysResult);
+        const keysResult2 = originalMap.keys();
+        const originalKeys = Array.from(keysResult2);
 
         expect(resultKeys).toEqual(originalKeys);
     });

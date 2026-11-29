@@ -28,5 +28,9 @@ export function isValidBearerAuthorizationHeader(header: unknown, expectedToken:
         return false;
     }
 
-    return timingSafeEqual(sha256(token), sha256(expectedToken));
+    const sha256Result = sha256(token);
+
+    const sha256Result2 = sha256(expectedToken);
+
+    return timingSafeEqual(sha256Result, sha256Result2);
 }

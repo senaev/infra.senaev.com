@@ -10,7 +10,9 @@ const logger = pino({ level: 'silent' });
 const servers: ReturnType<typeof createHealthServer>[] = [];
 
 afterEach(async () => {
-    await Promise.all(servers.splice(0).map((server) => server.close()));
+    const mappedItems = servers.splice(0).map((server) => server.close());
+
+    await Promise.all(mappedItems);
 });
 
 describe('createHealthServer', () => {
@@ -25,7 +27,9 @@ describe('createHealthServer', () => {
         const response = await server.inject({ url: '/health' });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({ status: 'ok' });
+        const body = response.json();
+
+        expect(body).toEqual({ status: 'ok' });
     });
 
     it('does not register any service routes', async () => {

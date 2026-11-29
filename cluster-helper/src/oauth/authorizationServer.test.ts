@@ -68,7 +68,8 @@ function checkedRequest(resource = RESOURCE): AuthorizeRequest {
 
 // What the Google callback does after Google confirmed an allowed email.
 function logIn(resource = RESOURCE): string {
-    const outcome = server.completeAuthorization(checkedRequest(resource), {
+    const checkedRequestResult = checkedRequest(resource);
+    const outcome = server.completeAuthorization(checkedRequestResult, {
         method: 'google',
         email: GOOGLE_EMAIL,
     });
@@ -79,8 +80,12 @@ function logIn(resource = RESOURCE): string {
 
     const params = redirectParams(outcome.location);
 
-    expect(params.get('state')).toBe('state-1');
-    expect(params.get('iss')).toBe(ISSUER);
+    const item2 = params.get('state');
+
+    expect(item2).toBe('state-1');
+    const item = params.get('iss');
+
+    expect(item).toBe(ISSUER);
 
     return params.get('code') ?? '';
 }
@@ -98,7 +103,8 @@ function exchangeCode(code: string, overrides: Record<string, string> = {}) {
 }
 
 async function getTokens(resource = RESOURCE) {
-    const { status, body } = await exchangeCode(logIn(resource), { resource });
+    const logInResult = logIn(resource);
+    const { status, body } = await exchangeCode(logInResult, { resource });
 
     expect(status).toBe(200);
 
@@ -120,7 +126,9 @@ beforeEach(() => {
 
 describe('authorize', () => {
     it('asks for the login form for a valid ChatGPT request', () => {
-        expect(server.authorize(authorizeParams)).toMatchObject({
+        const authorizeResult = server.authorize(authorizeParams);
+
+        expect(authorizeResult).toMatchObject({
             kind: 'show-login',
             request: {
                 clientId: CLIENT_ID,
@@ -175,7 +183,9 @@ describe('authorize', () => {
             redirect_uri: redirectUri,
         }).kind;
 
-        expect(authorize('https://opencode.senaev.com/auth/mcp/callback')).toBe('show-login');
+        const authorizeResult = authorize('https://opencode.senaev.com/auth/mcp/callback');
+
+        expect(authorizeResult).toBe('show-login');
 
         for (const redirectUri of [
             'http://127.0.0.1:4100/auth/mcp/callback',
@@ -183,7 +193,9 @@ describe('authorize', () => {
             'https://opencode.senaev.com.evil.example.com/auth/mcp/callback',
             'https://omp.senaev.com/auth/mcp/callback',
         ]) {
-            expect(authorize(redirectUri)).toBe('reject');
+            const rejectedAuthorization = authorize(redirectUri);
+
+            expect(rejectedAuthorization).toBe('reject');
         }
     });
 
@@ -258,9 +270,15 @@ describe('authorize', () => {
 
             const query = redirectParams(outcome.kind === 'redirect' ? outcome.location : '');
 
-            expect(query.get('error')).not.toBeNull();
-            expect(query.get('iss')).toBe(ISSUER);
-            expect(query.get('code')).toBeNull();
+            const item3 = query.get('error');
+
+            expect(item3).not.toBeNull();
+            const item2 = query.get('iss');
+
+            expect(item2).toBe(ISSUER);
+            const item = query.get('code');
+
+            expect(item).toBeNull();
         }
     });
 });
@@ -269,7 +287,9 @@ describe('Google login', () => {
     it('issues tokens for the same account with a hashed email, not the plain email', async () => {
         const { access_token: accessToken, refresh_token: refreshToken } = await getTokens();
 
-        expect(await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toEqual({
+        const checkAccessTokenResult = await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({
             kind: 'valid',
             subject: 'owner',
         });
@@ -278,12 +298,17 @@ describe('Google login', () => {
             accessToken,
             refreshToken,
         ]) {
-            expect(decodeJwt(token)).toMatchObject({
+            const decodedJwt2 = decodeJwt(token);
+
+            expect(decodedJwt2).toMatchObject({
                 sub: 'owner',
                 idp: 'google',
                 email_hash: expect.stringMatching(/^[\w-]{43}$/),
             });
-            expect(JSON.stringify(decodeJwt(token))).not.toContain('admin');
+            const decodedJwt = decodeJwt(token);
+            const serialized = JSON.stringify(decodedJwt);
+
+            expect(serialized).not.toContain('admin');
         }
     });
 
@@ -292,7 +317,10 @@ describe('Google login', () => {
         const { status, body } = await refresh(refreshToken);
 
         expect(status).toBe(200);
-        expect(decodeJwt(String((body as { refresh_token: string }).refresh_token))).toMatchObject({ idp: 'google' });
+        const StringResult = String((body as { refresh_token: string }).refresh_token);
+        const decodedJwt = decodeJwt(StringResult);
+
+        expect(decodedJwt).toMatchObject({ idp: 'google' });
     });
 
     it('rejects the refresh after the email is removed, but keeps the access token until it expires', async () => {
@@ -300,28 +328,39 @@ describe('Google login', () => {
         const serverWithoutEmail = createServer('signing-secret', ['other@gmail.com']);
 
         expect((await refresh(refreshToken, serverWithoutEmail)).body).toMatchObject({ error: 'invalid_grant' });
-        expect(await serverWithoutEmail.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toMatchObject({ kind: 'valid' });
+        const checkAccessTokenResult = await serverWithoutEmail.checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toMatchObject({ kind: 'valid' });
     });
 
     it('rejects the tokens of the removed password login, signed with the key that depended on the password', async () => {
         const oldKey = createHmac('sha256', 'signing-secret').update('secret-password').digest();
-        const sign = (type: string) => new SignJWT({
-            client_id: CLIENT_ID,
-            scope: 'mcp',
-        })
-            .setProtectedHeader({
-                alg: 'HS256',
-                typ: type,
+        const sign = (type: string) => {
+            const token = new SignJWT({
+                client_id: CLIENT_ID,
+                scope: 'mcp',
             })
-            .setIssuer(ISSUER)
-            .setAudience(RESOURCE)
-            .setSubject('andrei')
-            .setIssuedAt(Math.floor(currentTime / 1000))
-            .setExpirationTime(Math.floor(currentTime / 1000) + 3600)
-            .sign(oldKey);
+                .setProtectedHeader({
+                    alg: 'HS256',
+                    typ: type,
+                })
+                .setIssuer(ISSUER)
+                .setAudience(RESOURCE)
+                .setSubject('andrei');
+            const issuedAt = Math.floor(currentTime / 1000);
 
-        expect(await server.checkAccessToken(`Bearer ${await sign('at+jwt')}`, RESOURCE)).toEqual({ kind: 'invalid' });
-        expect((await refresh(await sign('refresh+jwt'))).body).toMatchObject({ error: 'invalid_grant' });
+            return token
+                .setIssuedAt(issuedAt)
+                .setExpirationTime(Math.floor(currentTime / 1000) + 3600)
+                .sign(oldKey);
+        };
+
+        const checkAccessTokenResult = await server.checkAccessToken(`Bearer ${await sign('at+jwt')}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({ kind: 'invalid' });
+        const signResult = await sign('refresh+jwt');
+
+        expect((await refresh(signResult)).body).toMatchObject({ error: 'invalid_grant' });
     });
 });
 
@@ -329,7 +368,9 @@ describe('token', () => {
     it('exchanges a code for tokens that grant access to the resource', async () => {
         const { access_token: accessToken } = await getTokens();
 
-        expect(await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toEqual({
+        const checkAccessTokenResult = await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({
             kind: 'valid',
             subject: 'owner',
         });
@@ -356,14 +397,18 @@ describe('token', () => {
             { redirect_uri: 'https://chatgpt.com/connector/oauth/other' },
             { resource: 'https://other.example.com' },
         ]) {
-            expect((await exchangeCode(logIn(), overrides)).body).toMatchObject({ error: 'invalid_grant' });
+            const logInResult = logIn();
+
+            expect((await exchangeCode(logInResult, overrides)).body).toMatchObject({ error: 'invalid_grant' });
         }
     });
 
     it('issues new tokens for a refresh token, but never accepts it as an access token', async () => {
         const { refresh_token: refreshToken } = await getTokens();
 
-        expect(await server.checkAccessToken(`Bearer ${refreshToken}`, RESOURCE)).toEqual({ kind: 'invalid' });
+        const checkAccessTokenResult = await server.checkAccessToken(`Bearer ${refreshToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({ kind: 'invalid' });
 
         const { status, body } = await server.token({
             grant_type: 'refresh_token',
@@ -382,8 +427,12 @@ describe('token', () => {
 
 describe('checkAccessToken', () => {
     it('reports a missing or malformed header as missing', async () => {
-        expect(await server.checkAccessToken(undefined, RESOURCE)).toEqual({ kind: 'missing' });
-        expect(await server.checkAccessToken('Basic abc', RESOURCE)).toEqual({ kind: 'missing' });
+        const checkAccessTokenResult = await server.checkAccessToken(undefined, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({ kind: 'missing' });
+        const checkAccessTokenResult2 = await server.checkAccessToken('Basic abc', RESOURCE);
+
+        expect(checkAccessTokenResult2).toEqual({ kind: 'missing' });
     });
 
     it('rejects an expired access token', async () => {
@@ -391,13 +440,17 @@ describe('checkAccessToken', () => {
 
         currentTime += 61 * 60_000;
 
-        expect(await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toEqual({ kind: 'invalid' });
+        const checkAccessTokenResult = await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({ kind: 'invalid' });
     });
 
     it('rejects every token after the signing secret changes', async () => {
         const { access_token: accessToken } = await getTokens();
 
-        expect(await createServer('new-signing-secret').checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toEqual({ kind: 'invalid' });
+        const checkAccessTokenResult = await createServer('new-signing-secret').checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({ kind: 'invalid' });
     });
 });
 
@@ -405,21 +458,31 @@ describe('several resources', () => {
     it('issues a token for the requested resource, valid only for that resource', async () => {
         const { access_token: accessToken } = await getTokens(OTHER_RESOURCE);
 
-        expect(decodeJwt(accessToken)).toMatchObject({ aud: OTHER_RESOURCE });
-        expect(await server.checkAccessToken(`Bearer ${accessToken}`, OTHER_RESOURCE)).toMatchObject({ kind: 'valid' });
-        expect(await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toEqual({ kind: 'invalid' });
+        const decodedJwt = decodeJwt(accessToken);
+
+        expect(decodedJwt).toMatchObject({ aud: OTHER_RESOURCE });
+        const checkAccessTokenResult2 = await server.checkAccessToken(`Bearer ${accessToken}`, OTHER_RESOURCE);
+
+        expect(checkAccessTokenResult2).toMatchObject({ kind: 'valid' });
+        const checkAccessTokenResult = await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({ kind: 'invalid' });
     });
 
     it('rejects a token of the first resource on the other one', async () => {
         const { access_token: accessToken } = await getTokens();
 
-        expect(await server.checkAccessToken(`Bearer ${accessToken}`, OTHER_RESOURCE)).toEqual({ kind: 'invalid' });
+        const checkAccessTokenResult = await server.checkAccessToken(`Bearer ${accessToken}`, OTHER_RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({ kind: 'invalid' });
     });
 
     it('uses the first resource when the client sends none', () => {
         const { resource: _resource, ...paramsWithoutResource } = authorizeParams;
 
-        expect(server.authorize(paramsWithoutResource)).toMatchObject({
+        const authorizeResult = server.authorize(paramsWithoutResource);
+
+        expect(authorizeResult).toMatchObject({
             kind: 'show-login',
             request: { resource: RESOURCE },
         });
@@ -435,8 +498,12 @@ describe('several resources', () => {
         });
         const accessToken = String((body as { access_token: string }).access_token);
 
-        expect(decodeJwt(accessToken)).toMatchObject({ aud: OTHER_RESOURCE });
-        expect(await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toEqual({ kind: 'invalid' });
+        const decodedJwt = decodeJwt(accessToken);
+
+        expect(decodedJwt).toMatchObject({ aud: OTHER_RESOURCE });
+        const checkAccessTokenResult = await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toEqual({ kind: 'invalid' });
     });
 
     it('keeps accepting tokens issued by a server that knew only the first resource', async () => {
@@ -449,7 +516,9 @@ describe('several resources', () => {
             now: () => currentTime,
         });
 
-        expect(await singleResourceServer.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toMatchObject({ kind: 'valid' });
+        const checkAccessTokenResult = await singleResourceServer.checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
+
+        expect(checkAccessTokenResult).toMatchObject({ kind: 'valid' });
         expect((await refresh(refreshToken, singleResourceServer)).status).toBe(200);
     });
 
@@ -467,7 +536,9 @@ describe('several resources', () => {
     });
 
     it('describes each resource in its metadata', () => {
-        expect(server.protectedResourceMetadata(OTHER_RESOURCE)).toMatchObject({
+        const protectedResourceMetadataResult = server.protectedResourceMetadata(OTHER_RESOURCE);
+
+        expect(protectedResourceMetadataResult).toMatchObject({
             resource: OTHER_RESOURCE,
             authorization_servers: [ISSUER],
         });

@@ -52,5 +52,7 @@ export async function updateNoteFrontmatter(
         closingIndex,
     });
 
-    await replaceFileAtomically(absolutePath, updated.join('\n'));
+    const updatedContent = updated.join('\n');
+
+    await replaceFileAtomically(absolutePath, updatedContent);
 }

@@ -39,7 +39,8 @@ export function dailyDateFromPath(path: string): string | null {
         return null;
     }
 
-    const match = DAILY_NOTE_FILE_NAME.exec(path.slice(DAILY_NOTE_FOLDER.length));
+    const slice2 = path.slice(DAILY_NOTE_FOLDER.length);
+    const match = DAILY_NOTE_FILE_NAME.exec(slice2);
 
     return match?.[1] !== undefined && isDailyNoteDate(match[1]) ? match[1] : null;
 }

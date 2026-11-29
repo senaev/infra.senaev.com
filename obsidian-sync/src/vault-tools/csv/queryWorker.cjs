@@ -237,14 +237,19 @@ function query(input) {
             truncated: false,
             truncationReason: null,
         };
-        const metadataReserve = Buffer.byteLength(JSON.stringify(sources.map(({ path, hash }) => {
+        const sourceIdentities = sources.map(({ path, hash }) => {
             return {
                 path,
                 hash,
             };
-        }))) + 1024;
+        });
+        const sourcesJson = JSON.stringify(sourceIdentities);
+
+        const metadataReserve = Buffer.byteLength(sourcesJson) + 1024;
         let rowBytes = 0;
-        const baseBytes = Buffer.byteLength(JSON.stringify(result));
+        const resultJson = JSON.stringify(result);
+
+        const baseBytes = Buffer.byteLength(resultJson);
 
         stage = 'SQL execution/result conversion';
         for (const raw of statement.iterate(...input.params)) {
@@ -270,7 +275,9 @@ function query(input) {
 
                 return value;
             });
-            const bytes = Buffer.byteLength(JSON.stringify(row)) + 1;
+            const rowJson = JSON.stringify(row);
+
+            const bytes = Buffer.byteLength(rowJson) + 1;
 
             if (baseBytes + rowBytes + bytes > 262144 - metadataReserve) {
                 result.truncated = true;
@@ -282,7 +289,9 @@ function query(input) {
             result.rows.push(row);
         }
 
-        if (Buffer.byteLength(JSON.stringify(result)) > 262144 - metadataReserve) {
+        const finalResultJson = JSON.stringify(result);
+
+        if (Buffer.byteLength(finalResultJson) > 262144 - metadataReserve) {
             fail('Result metadata exceeds output limit');
         }
 
@@ -321,12 +330,19 @@ if (require.main === module) {
     });
     process.stdin.on('end', () => {
         try {
-            const input = JSON.parse(Buffer.concat(inputChunks).toString('utf8'));
+            const inputText = Buffer.concat(inputChunks).toString('utf8');
+
+            const input = JSON.parse(inputText);
 
             inputChunks.length = 0;
-            process.stdout.write(JSON.stringify(execute(input)));
+            const queryResult = execute(input);
+            const outputJson = JSON.stringify(queryResult);
+
+            process.stdout.write(outputJson);
         } catch {
-            process.stdout.write(JSON.stringify({ error: 'Invalid CSV query input' }));
+            const errorJson = JSON.stringify({ error: 'Invalid CSV query input' });
+
+            process.stdout.write(errorJson);
         }
     });
 }
@@ -351,7 +367,9 @@ function classifyAndPrepare(db, input, sources) {
     let altering = false;
     const authorize = (action, first, second, database) => {
         if (action === constants.SQLITE_ALTER_TABLE) {
-            const target = tables.get(second?.toLowerCase());
+            const tableName = second?.toLowerCase();
+
+            const target = tables.get(tableName);
 
             const targetsExistingTable = alter && first === 'main' && target?.headers;
             const matchesAlter = targetsExistingTable && target.name.toLowerCase() === alter.table.toLowerCase() && target.sources.length === 1;
@@ -366,7 +384,9 @@ function classifyAndPrepare(db, input, sources) {
             return constants.SQLITE_DENY;
         }
 
-        const table = tables.get(first?.toLowerCase());
+        const sourceTableName = first?.toLowerCase();
+
+        const table = tables.get(sourceTableName);
 
         // Defensive SQLite forbids direct schema writes; CREATE TABLE needs these internal actions.
         if (creating && action === constants.SQLITE_READ && first === 'sqlite_master') {
@@ -392,8 +412,12 @@ function classifyAndPrepare(db, input, sources) {
                 return constants.SQLITE_DENY;
             }
 
-            if (action === constants.SQLITE_UPDATE && reserved.has(second?.toLowerCase())) {
-                return constants.SQLITE_DENY;
+            if (action === constants.SQLITE_UPDATE) {
+                const columnName = second?.toLowerCase();
+
+                if (reserved.has(columnName)) {
+                    return constants.SQLITE_DENY;
+                }
             }
 
             if (action === constants.SQLITE_CREATE_TABLE && table.headers) {
@@ -454,7 +478,11 @@ function classifyAndPrepare(db, input, sources) {
         let offset = 0;
 
         for (const source of sources.filter((candidate) => candidate.table === table.name)) {
-            db.prepare(`UPDATE ${quote(table.name)} SET _source_path=?, _source_record=CAST(rowid-? AS TEXT) WHERE rowid>? AND rowid<=?`).run(source.path, BigInt(offset), BigInt(offset), BigInt(offset + source.records));
+            const statement = db.prepare(`UPDATE ${quote(table.name)} SET _source_path=?, _source_record=CAST(rowid-? AS TEXT) WHERE rowid>? AND rowid<=?`);
+            const startRowId = BigInt(offset);
+            const endRowId = BigInt(offset + source.records);
+
+            statement.run(source.path, startRowId, startRowId, endRowId);
             offset += source.records;
         }
     }
@@ -615,7 +643,10 @@ function parseColumnAlter(sql) {
             '\'',
             '`',
         ].includes(token[0]) && token.at(-1) === token[0]) {
-            return token.slice(1, -1).replaceAll(token[0].repeat(2), token[0]);
+            const unquoted = token.slice(1, -1);
+            const doubledQuote = token[0].repeat(2);
+
+            return unquoted.replaceAll(doubledQuote, token[0]);
         }
 
         return undefined;
@@ -678,7 +709,10 @@ function applyColumnAlter(db, table, alter) {
         '_source_record',
     ]);
 
-    if (!alter.column.trim() || alter.column.includes('\0') || reserved.has(alter.column.toLowerCase())) {
+    const invalidColumn = !alter.column.trim() || alter.column.includes('\0');
+    const columnName = invalidColumn ? undefined : alter.column.toLowerCase();
+
+    if (invalidColumn || reserved.has(columnName)) {
         fail('Invalid or reserved CSV column name');
     }
 
@@ -732,10 +766,11 @@ function parseSort(text) {
         const unsupportedExpression = invalidExpression || item.expression.length > 1000 || item.expression.includes('\0');
 
         // eslint-disable-next-line no-restricted-syntax -- This standalone CommonJS worker runs without application modules.
-        if (unsupportedExpression || typeof item.direction !== 'string' || ![
-            'ASC',
-            'DESC',
-        ].includes(item.direction.toUpperCase())) {
+        const direction = unsupportedExpression || typeof item.direction !== 'string'
+            ? undefined
+            : item.direction.toUpperCase();
+
+        if (direction !== 'ASC' && direction !== 'DESC') {
             fail('Each CSV sort entry requires an expression (1..1000 characters) and ASC/DESC direction');
         }
 

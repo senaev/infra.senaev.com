@@ -259,10 +259,11 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
         }
     }
 
-    const { description, source } = splitSource([
+    const joinedPath = [
         rest,
         ...tags,
-    ].filter((part) => part !== '').join(' '));
+    ].filter((part) => part !== '').join(' ');
+    const { description, source } = splitSource(joinedPath);
     const priorityEmoji = fields.priority;
     const priority = REMINDER_PRIORITIES.find((name) => priorityEmoji !== undefined && PRIORITY_EMOJI[name] === priorityEmoji.replace('\uFE0F', '')) ?? 'normal';
 
@@ -398,7 +399,8 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
         }
     }
 
-    const reread = parseReminderLine(serializeReminder(reminder));
+    const reminder2 = serializeReminder(reminder);
+    const reread = parseReminderLine(reminder2);
 
     if (reread === null || !reread.ok || !isSameReminder(reread.reminder, reminder)) {
         return 'The reminder does not read back as the same fields: the description or source must not end with reminder fields (📅, 🔁, ⏫, ✅, #tags, …) or contain " 🌱 "';

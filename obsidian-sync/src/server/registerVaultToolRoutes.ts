@@ -43,7 +43,11 @@ export function registerVaultToolRoutes(
             const { statusCode, body } = await runToolCall({
                 name: 'read_file_resource',
                 logger,
-                run: () => readVaultFileResource(config, request.body, createCommandExecution({ signal: transfer.signal })),
+                run: () => {
+                    const execution = createCommandExecution({ signal: transfer.signal });
+
+                    return readVaultFileResource(config, request.body, execution);
+                },
             });
 
             return reply.code(statusCode).send(body);

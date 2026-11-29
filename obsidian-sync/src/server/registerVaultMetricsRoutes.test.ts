@@ -17,20 +17,28 @@ const servers: FastifyInstance[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-    await Promise.all(servers.map((server) => server.close()));
-    await Promise.all(roots.map((root) => rm(root, {
+    const serversItems = servers.map((server) => server.close());
+
+    await Promise.all(serversItems);
+    const rootsItems = roots.map((root) => rm(root, {
         recursive: true,
         force: true,
-    })));
+    }));
+
+    await Promise.all(rootsItems);
     servers.length = 0;
     roots.length = 0;
 });
 
 it('serves the scrape metrics', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'vault-metrics-route-'));
+    const tempDir = tmpdir();
+    const vaultMetricsRoutePath = join(tempDir, 'vault-metrics-route-');
+    const root = await mkdtemp(vaultMetricsRoutePath);
 
     roots.push(root);
-    await writeFile(join(root, 'file.csv'), 'hello');
+    const filePath = join(root, 'file.csv');
+
+    await writeFile(filePath, 'hello');
     const server = Fastify({
         loggerInstance: logger,
     });
@@ -50,7 +58,8 @@ it('serves the scrape metrics', async () => {
 });
 
 it('indicates scan failure instead of serving stale inventory as healthy', async () => {
-    const root = join(tmpdir(), 'this-vault-does-not-exist');
+    const tempDir = tmpdir();
+    const root = join(tempDir, 'this-vault-does-not-exist');
     const server = Fastify({
         loggerInstance: logger,
     });

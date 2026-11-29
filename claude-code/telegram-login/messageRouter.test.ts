@@ -106,11 +106,17 @@ describe('the message router', () => {
     it('starts a login on /claude_auth, also when the command names the bot', async () => {
         const { assistant, route } = setup();
 
-        await route(message({ text: '/claude_auth' }));
-        await route(message({ text: '/claude_auth@senaev_claude_helper_bot' }));
+        const messageResult = message({ text: '/claude_auth' });
+
+        await route(messageResult);
+        const messageResult2 = message({ text: '/claude_auth@senaev_claude_helper_bot' });
+
+        await route(messageResult2);
 
         expect(assistant.handleAuthCommand).toHaveBeenCalledTimes(2);
-        expect(loggedMessages()).toEqual([
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual([
             '👉 Handling the /claude_auth command',
             '✅ Handled the /claude_auth command',
             '👉 Handling the /claude_auth command',
@@ -121,12 +127,18 @@ describe('the message router', () => {
     it('ignores the old /auth and /mcp commands', async () => {
         const { assistant, route } = setup();
 
-        await route(message({ text: '/auth' }));
-        await route(message({ text: '/mcp' }));
+        const messageResult2 = message({ text: '/auth' });
+
+        await route(messageResult2);
+        const messageResult = message({ text: '/mcp' });
+
+        await route(messageResult);
 
         expect(assistant.handleAuthCommand).not.toHaveBeenCalled();
         expect(assistant.handleMcpCommand).not.toHaveBeenCalled();
-        expect(loggedMessages()).toEqual([
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual([
             '👉 Ignored an unknown command',
             '👉 Ignored an unknown command',
         ]);
@@ -137,11 +149,15 @@ describe('the message router', () => {
             assistant, codexLogin, route,
         } = setup(true, true);
 
-        await route(message({ text: '/codex_auth' }));
+        const messageResult = message({ text: '/codex_auth' });
+
+        await route(messageResult);
 
         expect(codexLogin.handleAuthCommand).toHaveBeenCalledTimes(1);
         expect(assistant.handleAuthCommand).not.toHaveBeenCalled();
-        expect(loggedMessages()).toEqual([
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual([
             '👉 Handling the /codex_auth command',
             '✅ Handled the /codex_auth command',
         ]);
@@ -150,10 +166,14 @@ describe('the message router', () => {
     it('sends a pairing code on /codex_pair when Codex is enabled', async () => {
         const { codexLogin, route } = setup(true, true);
 
-        await route(message({ text: '/codex_pair' }));
+        const messageResult = message({ text: '/codex_pair' });
+
+        await route(messageResult);
 
         expect(codexLogin.handlePairCommand).toHaveBeenCalledTimes(1);
-        expect(loggedMessages()).toEqual([
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual([
             '👉 Handling the /codex_pair command',
             '✅ Handled the /codex_pair command',
         ]);
@@ -162,17 +182,25 @@ describe('the message router', () => {
     it('ignores /codex_auth as an unknown command when Codex is not enabled', async () => {
         const { codexLogin, route } = setup();
 
-        await route(message({ text: '/codex_auth' }));
+        const messageResult = message({ text: '/codex_auth' });
+
+        await route(messageResult);
 
         expect(codexLogin.handleAuthCommand).not.toHaveBeenCalled();
-        expect(loggedMessages()).toEqual(['👉 Ignored an unknown command']);
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual(['👉 Ignored an unknown command']);
     });
 
     it('posts the MCP panel on /claude_mcp, with or without more words', async () => {
         const { assistant, route } = setup();
 
-        await route(message({ text: '/claude_mcp' }));
-        await route(message({ text: '/claude_mcp@senaev_claude_helper_bot datadog' }));
+        const messageResult = message({ text: '/claude_mcp' });
+
+        await route(messageResult);
+        const messageResult2 = message({ text: '/claude_mcp@senaev_claude_helper_bot datadog' });
+
+        await route(messageResult2);
 
         expect(assistant.handleMcpCommand).toHaveBeenCalledTimes(2);
         expect(assistant.handleText).not.toHaveBeenCalled();
@@ -183,14 +211,18 @@ describe('the message router', () => {
             assistant, deleteMessage, route,
         } = setup(true);
 
-        await route(message({
+        const messageResult = message({
             text: 'the-code#state',
             messageId: 9,
-        }));
+        });
+
+        await route(messageResult);
 
         expect(assistant.handleText).toHaveBeenCalledWith('the-code#state');
         expect(deleteMessage).toHaveBeenCalledWith(ALLOWED_USER_ID, 9);
-        expect(loggedMessages()).toEqual([
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual([
             '👉 Handling a text message',
             '✅ Handled a login code',
             '👉 Deleting the message with the login code',
@@ -201,7 +233,9 @@ describe('the message router', () => {
     it('never logs the text of a message', async () => {
         const { route } = setup(true);
 
-        await route(message({ text: 'the-code#state' }));
+        const messageResult = message({ text: 'the-code#state' });
+
+        await route(messageResult);
 
         const logged = JSON.stringify([
             ...vi.mocked(logger.info).mock.calls,
@@ -214,10 +248,14 @@ describe('the message router', () => {
     it('keeps the message when it was not a code', async () => {
         const { deleteMessage, route } = setup(false);
 
-        await route(message({ text: 'hello' }));
+        const messageResult = message({ text: 'hello' });
+
+        await route(messageResult);
 
         expect(deleteMessage).not.toHaveBeenCalled();
-        expect(loggedMessages()).toEqual([
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual([
             '👉 Handling a text message',
             '✅ Handled a text message that is not a login code',
         ]);
@@ -228,9 +266,14 @@ describe('the message router', () => {
 
         deleteMessage.mockRejectedValueOnce(new Error('too old'));
 
-        await expect(route(message({ text: 'code' }))).resolves.toBeUndefined();
+        const messageResult = message({ text: 'code' });
+        const routeResult = route(messageResult);
+
+        await expect(routeResult).resolves.toBeUndefined();
+        const expectedObject = expect.objectContaining({ messageId: 7 });
+
         expect(logger.warn).toHaveBeenCalledWith(
-            expect.objectContaining({ messageId: 7 }),
+            expectedObject,
             '⚠️ Could not delete the message with the login code'
         );
     });
@@ -238,12 +281,18 @@ describe('the message router', () => {
     it('ignores other commands and messages without text', async () => {
         const { assistant, route } = setup();
 
-        await route(message({ text: '/start' }));
-        await route(message({ text: null }));
+        const messageResult2 = message({ text: '/start' });
+
+        await route(messageResult2);
+        const messageResult = message({ text: null });
+
+        await route(messageResult);
 
         expect(assistant.handleAuthCommand).not.toHaveBeenCalled();
         expect(assistant.handleText).not.toHaveBeenCalled();
-        expect(loggedMessages()).toEqual([
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual([
             '👉 Ignored an unknown command',
             '👉 Ignored a message without text',
         ]);
@@ -252,18 +301,24 @@ describe('the message router', () => {
     it('ignores every message of another user or another chat', async () => {
         const { assistant, route } = setup();
 
-        await route(message({
+        const messageResult2 = message({
             userId: 1,
             text: '/claude_auth',
-        }));
-        await route(message({
+        });
+
+        await route(messageResult2);
+        const messageResult3 = message({
             chatId: -100,
             text: '/claude_auth',
-        }));
-        await route(message({
+        });
+
+        await route(messageResult3);
+        const messageResult = message({
             userId: 1,
             text: 'code',
-        }));
+        });
+
+        await route(messageResult);
 
         expect(assistant.handleAuthCommand).not.toHaveBeenCalled();
         expect(assistant.handleText).not.toHaveBeenCalled();
@@ -316,7 +371,9 @@ describe('the button router', () => {
             assistant, answerCallbackQuery, routeCallbackQuery,
         } = setup();
 
-        await routeCallbackQuery(buttonPress({ data: 'mcp:logout:my-server' }));
+        const buttonPressResult = buttonPress({ data: 'mcp:logout:my-server' });
+
+        await routeCallbackQuery(buttonPressResult);
 
         expect(assistant.handleMcpButton).toHaveBeenCalledWith('logout', 'my-server', 3);
         expect(answerCallbackQuery).toHaveBeenCalledWith('query-1', '🚪 Logged out');
@@ -327,8 +384,12 @@ describe('the button router', () => {
             assistant, answerCallbackQuery, routeCallbackQuery,
         } = setup();
 
-        await routeCallbackQuery(buttonPress({ data: CLAUDE_LOGOUT_BUTTON_DATA }));
-        await routeCallbackQuery(buttonPress({ data: CLAUDE_LOGIN_BUTTON_DATA }));
+        const buttonPressResult2 = buttonPress({ data: CLAUDE_LOGOUT_BUTTON_DATA });
+
+        await routeCallbackQuery(buttonPressResult2);
+        const buttonPressResult = buttonPress({ data: CLAUDE_LOGIN_BUTTON_DATA });
+
+        await routeCallbackQuery(buttonPressResult);
 
         expect(assistant.handleClaudeButton).toHaveBeenNthCalledWith(1, 'logout', 3);
         expect(assistant.handleClaudeButton).toHaveBeenNthCalledWith(2, 'login', 3);
@@ -341,7 +402,9 @@ describe('the button router', () => {
             assistant, codexLogin, answerCallbackQuery, routeCallbackQuery,
         } = setup(true, true);
 
-        await routeCallbackQuery(buttonPress({ data: CODEX_LOGOUT_BUTTON_DATA }));
+        const buttonPressResult = buttonPress({ data: CODEX_LOGOUT_BUTTON_DATA });
+
+        await routeCallbackQuery(buttonPressResult);
 
         expect(codexLogin.handleLogoutButton).toHaveBeenCalledWith(3);
         expect(assistant.handleMcpButton).not.toHaveBeenCalled();
@@ -353,7 +416,9 @@ describe('the button router', () => {
             codexLogin, answerCallbackQuery, routeCallbackQuery,
         } = setup();
 
-        await routeCallbackQuery(buttonPress({ data: CODEX_LOGOUT_BUTTON_DATA }));
+        const buttonPressResult = buttonPress({ data: CODEX_LOGOUT_BUTTON_DATA });
+
+        await routeCallbackQuery(buttonPressResult);
 
         expect(codexLogin.handleLogoutButton).not.toHaveBeenCalled();
         expect(answerCallbackQuery).toHaveBeenCalledWith('query-1', '❓ Unknown button');
@@ -364,8 +429,12 @@ describe('the button router', () => {
             assistant, answerCallbackQuery, routeCallbackQuery,
         } = setup();
 
-        await routeCallbackQuery(buttonPress({ userId: 7 }));
-        await routeCallbackQuery(buttonPress({ chatId: 7 }));
+        const buttonPressResult2 = buttonPress({ userId: 7 });
+
+        await routeCallbackQuery(buttonPressResult2);
+        const buttonPressResult = buttonPress({ chatId: 7 });
+
+        await routeCallbackQuery(buttonPressResult);
 
         expect(answerCallbackQuery).not.toHaveBeenCalled();
         expect(assistant.handleMcpButton).not.toHaveBeenCalled();
@@ -376,7 +445,9 @@ describe('the button router', () => {
             assistant, answerCallbackQuery, routeCallbackQuery,
         } = setup();
 
-        await routeCallbackQuery(buttonPress({ data: 'mcp:login:bad name' }));
+        const buttonPressResult = buttonPress({ data: 'mcp:login:bad name' });
+
+        await routeCallbackQuery(buttonPressResult);
 
         expect(answerCallbackQuery).toHaveBeenCalledWith('query-1', '❓ Unknown button');
         expect(assistant.handleMcpButton).not.toHaveBeenCalled();
@@ -390,7 +461,10 @@ describe('the button router', () => {
         vi.mocked(assistant.handleMcpButton).mockRejectedValueOnce(new Error('boom'));
         answerCallbackQuery.mockRejectedValueOnce(new Error('query is too old'));
 
-        await expect(routeCallbackQuery(buttonPress({}))).resolves.toBeUndefined();
+        const buttonPressResult = buttonPress({});
+        const routeCallbackQueryResult = routeCallbackQuery(buttonPressResult);
+
+        await expect(routeCallbackQueryResult).resolves.toBeUndefined();
         expect(answerCallbackQuery).toHaveBeenCalledWith('query-1', '❌ Something went wrong, see the logs');
     });
 });

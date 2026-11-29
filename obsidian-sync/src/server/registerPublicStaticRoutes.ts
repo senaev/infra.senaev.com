@@ -58,12 +58,16 @@ export function registerPublicStaticRoutes(server: Pick<FastifyInstance, 'regist
          */
         allowedPath: (pathName: string): boolean => {
             try {
-                let realPath = realpathSync(join(realRoot, pathName));
+                const candidatePath = join(realRoot, pathName);
+
+                let realPath = realpathSync(candidatePath);
 
                 // The static plugin selects an index after allowedPath. Validate that
                 // file too, rather than authorizing only its containing directory.
                 if (statSync(realPath).isDirectory()) {
-                    realPath = realpathSync(join(realPath, 'index.html'));
+                    const indexPath = join(realPath, 'index.html');
+
+                    realPath = realpathSync(indexPath);
                 }
 
                 // The separator stops a sibling such as `public-static-private` from passing.

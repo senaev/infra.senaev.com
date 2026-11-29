@@ -8,23 +8,27 @@ import { omitKeys } from './omitKeys';
 
 describe('omitKeys', () => {
     test('should omit requested keys', () => {
-        expect(omitKeys({
+        const omitKeysResult = omitKeys({
             foo: 1,
             bar: 2,
             baz: 3,
         }, [
             'bar',
             'baz',
-        ])).to.eql({
+        ]);
+
+        expect(omitKeysResult).to.eql({
             foo: 1,
         });
     });
 
     test('should return same object shape when no keys omitted', () => {
-        expect(omitKeys({
+        const omitKeysResult = omitKeys({
             foo: 1,
             bar: 2,
-        }, [])).to.eql({
+        }, []);
+
+        expect(omitKeysResult).to.eql({
             foo: 1,
             bar: 2,
         });

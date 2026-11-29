@@ -19,13 +19,15 @@ function planAddReminders(reminders: ReminderWithDate[]): PlannedTrickyDadAction
         reportChatId: OBSIDIAN_TASKS_CHAT_ID,
         entries: reminders.map(({ title }) => title),
         run: async ({ source, obsidianSyncApi }) => {
-            await obsidianSyncApi.addObsidianReminders(reminders.map(({ title, date }): ObsidianReminderInput => {
+            const mappedItems = reminders.map(({ title, date }): ObsidianReminderInput => {
                 return {
                     title,
                     date,
                     source,
                 };
-            }));
+            });
+
+            await obsidianSyncApi.addObsidianReminders(mappedItems);
 
             return [];
         },
@@ -91,7 +93,9 @@ export const ADD_REMINDERS_ACTION: TrickyDadAction = {
             throw new Error(`${TYPE}: reminders must be a non-empty array, got [${JSON.stringify(reminders)}]`);
         }
 
-        return planAddReminders(reminders.map(parseReminder));
+        const mappedItems = reminders.map(parseReminder);
+
+        return planAddReminders(mappedItems);
     },
     fromRawCommand: (command) => planAddReminders([
         {

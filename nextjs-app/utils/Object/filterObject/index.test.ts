@@ -58,7 +58,9 @@ describe('filterObject', () => {
         name, filter, result,
     }) => {
         it(name, () => {
-            expect(filterObject(object, filter)).toEqual(result);
+            const filterObjectResult = filterObject(object, filter);
+
+            expect(filterObjectResult).toEqual(result);
         });
     });
 });

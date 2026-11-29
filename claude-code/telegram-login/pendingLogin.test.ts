@@ -30,7 +30,9 @@ describe('the pending login slot', () => {
 
         expect(first.session.cancel).toHaveBeenCalledOnce();
         expect(first.onCancel).toHaveBeenCalledOnce();
-        expect(slot.current()).toBe(second);
+        const currentResult = slot.current();
+
+        expect(currentResult).toBe(second);
     });
 
     it('hands the waiting login over once, without stopping it', () => {
@@ -39,8 +41,12 @@ describe('the pending login slot', () => {
 
         slot.begin(waiting);
 
-        expect(slot.take()).toBe(waiting);
-        expect(slot.take()).toBeNull();
+        const takeResult2 = slot.take();
+
+        expect(takeResult2).toBe(waiting);
+        const takeResult = slot.take();
+
+        expect(takeResult).toBeNull();
         expect(waiting.session.cancel).not.toHaveBeenCalled();
     });
 
@@ -54,11 +60,15 @@ describe('the pending login slot', () => {
         slot.cancel(first.session);
 
         expect(second.session.cancel).not.toHaveBeenCalled();
-        expect(slot.current()).toBe(second);
+        const currentResult2 = slot.current();
+
+        expect(currentResult2).toBe(second);
 
         slot.cancel(second.session);
 
         expect(second.session.cancel).toHaveBeenCalledOnce();
-        expect(slot.current()).toBeNull();
+        const currentResult = slot.current();
+
+        expect(currentResult).toBeNull();
     });
 });

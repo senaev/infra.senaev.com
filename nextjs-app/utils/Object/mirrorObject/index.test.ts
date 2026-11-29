@@ -33,7 +33,9 @@ describe('mirrorObject', () => {
         expectedResult,
     ]) => {
         it(`${JSON.stringify(obj)} -> ${String(expectedResult)}`, () => {
-            expect(mirrorObject(obj!)).toEqual(expectedResult);
+            const mirrorObjectResult = mirrorObject(obj!);
+
+            expect(mirrorObjectResult).toEqual(expectedResult);
         });
     });
 });

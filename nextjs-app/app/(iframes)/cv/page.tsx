@@ -35,7 +35,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Page (): Promise<JSX.Element> {
-    const markdownFilePath = resolve(getNextJsRootDirectory(), './public/cv/cv.md');
+    const nextJsRootDirectory = getNextJsRootDirectory();
+    const markdownFilePath = resolve(nextJsRootDirectory, './public/cv/cv.md');
 
     const markdownContent = await getNoteByFilePath({ filePath: markdownFilePath });
 

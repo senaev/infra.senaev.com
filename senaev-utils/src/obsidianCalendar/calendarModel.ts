@@ -34,10 +34,12 @@ export type CalendarModel<Kind extends string> = {
 };
 
 function emptyCounts<Kind extends string>(kinds: readonly Kind[]): KindCounts<Kind> {
-    return Object.fromEntries(kinds.map((kind) => [
+    const mappedItems = kinds.map((kind) => [
         kind,
         0,
-    ])) as KindCounts<Kind>;
+    ]);
+
+    return Object.fromEntries(mappedItems) as KindCounts<Kind>;
 }
 
 /**
@@ -57,7 +59,8 @@ export function buildCalendarModel<Kind extends string>(
             continue;
         }
 
-        const year = Number(day.slice(0, 4));
+        const slice2 = day.slice(0, 4);
+        const year = Number(slice2);
         const yearData = byYear.get(year) ?? {
             counts: emptyCounts(kinds),
             days: new Map(),

@@ -63,7 +63,9 @@ describe('runTrickyDadCommand', () => {
         expect(addItemsToSupabaseGroceryList).toHaveBeenCalledWith(['Арбуз']);
         expect(obsidianSyncApi.addObsidianReminders).not.toHaveBeenCalled();
         expect(result.llmProvider).toBe('openrouter');
-        expect(result.actionResults.map(({ error }) => error)).toEqual([null]);
+        const mappedItems = result.actionResults.map(({ error }) => error);
+
+        expect(mappedItems).toEqual([null]);
     });
 
     it('adds the reminders from the Tasks chat with their source, and never a shopping item', async () => {

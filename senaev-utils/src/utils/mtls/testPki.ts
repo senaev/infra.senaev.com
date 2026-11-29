@@ -29,7 +29,8 @@ type Validity = {
 };
 
 async function exportPrivateKeyPem(key: CryptoKey): Promise<string> {
-    const der = Buffer.from(await crypto.subtle.exportKey('pkcs8', key)).toString('base64');
+    const exportKeyResult = await crypto.subtle.exportKey('pkcs8', key);
+    const der = Buffer.from(exportKeyResult).toString('base64');
 
     return `-----BEGIN PRIVATE KEY-----\n${der.match(/.{1,64}/gu)?.join('\n') ?? ''}\n-----END PRIVATE KEY-----\n`;
 }

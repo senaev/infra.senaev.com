@@ -52,7 +52,9 @@ describe('POST /job-search/round-report', () => {
         const response = await post(report);
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({ status: 'ok' });
+        const body = response.json();
+
+        expect(body).toEqual({ status: 'ok' });
         expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith('**Job search round, 2026-11-25**\n\nSee ==Career opportunities in Nebius==');
         expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith(report);
     });
@@ -79,7 +81,9 @@ describe('POST /job-search/round-report', () => {
         const response = await post(report);
 
         expect(response.statusCode).toBe(502);
-        expect(response.json()).toEqual({
+        const body = response.json();
+
+        expect(body).toEqual({
             status: 'error',
             message: 'LLM Recommendations Log: obsidian-sync is down',
         });
@@ -92,7 +96,9 @@ describe('POST /job-search/round-report', () => {
         const response = await post(report);
 
         expect(response.statusCode).toBe(502);
-        expect(response.json()).toEqual({
+        const body = response.json();
+
+        expect(body).toEqual({
             status: 'error',
             message: 'Telegram: Telegram answered 500',
         });
@@ -106,7 +112,9 @@ describe('POST /job-search/round-report', () => {
         const response = await post(report);
 
         expect(response.statusCode).toBe(502);
-        expect(response.json()).toEqual({
+        const body = response.json();
+
+        expect(body).toEqual({
             status: 'error',
             message: 'Telegram: a; LLM Recommendations Log: b',
         });

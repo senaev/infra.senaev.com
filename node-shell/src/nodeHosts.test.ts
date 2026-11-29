@@ -30,7 +30,10 @@ const listed = (stdout: string, exitCode: number) => {
 
 describe('resolveHost', () => {
     beforeEach(() => {
-        vi.mocked(runCommand).mockReset().mockResolvedValue(listed('hetzner\nsenaev-madrid\n\n-oProxyCommand=id\nfirstvds\n', 0));
+        const commandMock = vi.mocked(runCommand).mockReset();
+        const nodeList = listed('hetzner\nsenaev-madrid\n\n-oProxyCommand=id\nfirstvds\n', 0);
+
+        commandMock.mockResolvedValue(nodeList);
     });
 
     it('rejects a node list cut at the output limit', async () => {
@@ -39,33 +42,52 @@ describe('resolveHost', () => {
             outputTruncated: true,
         });
 
-        await expect(resolveHost('senaev-madrid')).rejects.toThrow('more than the limit');
+        const resolveHostResult = resolveHost('senaev-madrid');
+
+        await expect(resolveHostResult).rejects.toThrow('more than the limit');
     });
 
     it('runs the local host locally without reading the node list', async () => {
-        await expect(resolveHost('hetzner')).resolves.toEqual({ kind: 'local' });
+        const resolveHostResult = resolveHost('hetzner');
+
+        await expect(resolveHostResult).resolves.toEqual({ kind: 'local' });
         expect(runCommand).not.toHaveBeenCalled();
     });
 
     it('reaches another cluster node through ssh, reading the node list on every call', async () => {
-        await expect(resolveHost('senaev-madrid')).resolves.toEqual({
+        const resolveHostResult2 = resolveHost('senaev-madrid');
+
+        await expect(resolveHostResult2).resolves.toEqual({
             kind: 'ssh',
             destination: 'root@senaev-madrid',
         });
-        await expect(resolveHost('firstvds')).resolves.toMatchObject({ kind: 'ssh' });
+        const resolveHostResult = resolveHost('firstvds');
+
+        await expect(resolveHostResult).resolves.toMatchObject({ kind: 'ssh' });
         expect(runCommand).toHaveBeenCalledTimes(2);
         expect(vi.mocked(runCommand).mock.lastCall?.[0].argv).toBe(LIST_NODES_ARGV);
     });
 
     it('refuses a host that is not a node, and a name that is not a valid label', async () => {
-        await expect(resolveHost('galkin')).resolves.toBeUndefined();
-        await expect(resolveHost('-oProxyCommand=id')).resolves.toBeUndefined();
-        await expect(resolveHost('root@senaev-madrid')).resolves.toBeUndefined();
+        const resolveHostResult = resolveHost('galkin');
+
+        await expect(resolveHostResult).resolves.toBeUndefined();
+        const resolveHostResult2 = resolveHost('-oProxyCommand=id');
+
+        await expect(resolveHostResult2).resolves.toBeUndefined();
+        const resolveHostResult3 = resolveHost('root@senaev-madrid');
+
+        await expect(resolveHostResult3).resolves.toBeUndefined();
     });
 
     it('rejects when kubectl fails', async () => {
-        vi.mocked(runCommand).mockResolvedValue(listed('', 1));
+        const commandMock = vi.mocked(runCommand);
+        const failedList = listed('', 1);
 
-        await expect(resolveHost('senaev-madrid')).rejects.toThrow('kubectl get nodes failed with exit code 1: connection refused');
+        commandMock.mockResolvedValue(failedList);
+
+        const resolveHostResult = resolveHost('senaev-madrid');
+
+        await expect(resolveHostResult).rejects.toThrow('kubectl get nodes failed with exit code 1: connection refused');
     });
 });

@@ -50,15 +50,20 @@ function parseSubpath(value: string): LinkSubpath | null {
 function splitTargetAndSubpath(value: string): { target: string; subpath: LinkSubpath | null } {
     const hashIndex = value.indexOf('#');
 
-    return hashIndex === -1
-        ? {
+    if (hashIndex === -1) {
+        return {
             target: value.trim(),
             subpath: null,
-        }
-        : {
-            target: value.slice(0, hashIndex).trim(),
-            subpath: parseSubpath(value.slice(hashIndex + 1)),
         };
+    }
+
+    const target = value.slice(0, hashIndex).trim();
+    const subpathText = value.slice(hashIndex + 1);
+
+    return {
+        target,
+        subpath: parseSubpath(subpathText),
+    };
 }
 
 function decodeUrlPath(value: string): string {
@@ -85,7 +90,11 @@ export function maskCode(content: string, root: Nodes): string {
 
         if (isCode && start !== undefined && end !== undefined) {
             // Newlines are kept, so a wikilink can never match across a masked block.
-            parts.push(content.slice(position, start), content.slice(start, end).replace(/[^\n]/g, ' '));
+            const precedingText = content.slice(position, start);
+
+            const maskedCode = content.slice(start, end).replace(/[^\n]/g, ' ');
+
+            parts.push(precedingText, maskedCode);
             position = end;
 
             return;
@@ -97,7 +106,9 @@ export function maskCode(content: string, root: Nodes): string {
     };
 
     visit(root);
-    parts.push(content.slice(position));
+    const trailingText = content.slice(position);
+
+    parts.push(trailingText);
 
     return parts.join('');
 }
@@ -146,6 +157,17 @@ export function extractLinks(content: string): ExtractedLink[] {
             const { url } = node;
             const isExternal = URL_SCHEME.test(url);
             const raw = content.slice(node.position.start.offset, node.position.end.offset);
+            const line = lineOf(node.position.start.offset);
+            let linkTarget: Pick<ExtractedLink, 'target' | 'subpath'> = {
+                target: url,
+                subpath: null,
+            };
+
+            if (!isExternal) {
+                const decodedUrl = decodeUrlPath(url);
+
+                linkTarget = splitTargetAndSubpath(decodedUrl);
+            }
 
             links.push({
                 offset: node.position.start.offset,
@@ -154,13 +176,8 @@ export function extractLinks(content: string): ExtractedLink[] {
                     embed: node.type === 'image',
                     raw,
                     offset: node.position.start.offset,
-                    line: lineOf(node.position.start.offset),
-                    ...isExternal
-                        ? {
-                            target: url,
-                            subpath: null,
-                        }
-                        : splitTargetAndSubpath(decodeUrlPath(url)),
+                    line,
+                    ...linkTarget,
                     displayText: node.type === 'definition' ? node.label ?? null : null,
                     externalUrl: isExternal ? url : null,
                 },

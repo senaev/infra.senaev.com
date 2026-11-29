@@ -43,7 +43,9 @@ function shorten(line: string, matchIndex = 0): string {
         return text;
     }
 
-    const start = Math.max(0, Math.min(matchIndex - SNIPPET_CHARS_BEFORE_MATCH, text.length - SNIPPET_MAX_CHARS));
+    const latestStart = Math.min(matchIndex - SNIPPET_CHARS_BEFORE_MATCH, text.length - SNIPPET_MAX_CHARS);
+
+    const start = Math.max(0, latestStart);
     const end = start + SNIPPET_MAX_CHARS;
 
     return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
@@ -92,11 +94,13 @@ async function searchNote(path: string, content: string, options: SearchOptions,
         const firstQueryIndex = lineQueries[0] ?? 0;
         const matchIndex = options.patterns[firstQueryIndex]?.exec(line)?.index ?? 0;
 
+        const startLine = Math.max(0, lineIndex - options.contextLines);
+
         matches.push({
             line: lineIndex + 1,
             text: shorten(line, matchIndex),
             queries: lineQueries.map((index) => options.queries[index] ?? ''),
-            before: lines.slice(Math.max(0, lineIndex - options.contextLines), lineIndex).map((context) => shorten(context)),
+            before: lines.slice(startLine, lineIndex).map((context) => shorten(context)),
             after: lines.slice(lineIndex + 1, lineIndex + 1 + options.contextLines).map((context) => shorten(context)),
         });
     }
@@ -160,7 +164,9 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
         let content: string;
 
         try {
-            content = await readTextFile(join(config.root, path), execution);
+            const absolutePath = join(config.root, path);
+
+            content = await readTextFile(absolutePath, execution);
         } catch (error) {
             execution.throwIfAborted();
             readErrors.push({

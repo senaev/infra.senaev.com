@@ -103,7 +103,8 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
         replyToMessage,
     ] of localMcpServers) {
         instance.post<{ Body: unknown }>(path, onMcpDomain, async (request, reply) => {
-            const check = await authorizationServer.checkAccessToken(request.headers.authorization, mcpResource(mcpDomain, path));
+            const mcpResourceResult = mcpResource(mcpDomain, path);
+            const check = await authorizationServer.checkAccessToken(request.headers.authorization, mcpResourceResult);
 
             if (check.kind !== 'valid') {
                 return sendBearerChallenge(reply, {
@@ -123,7 +124,11 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
         path: GRAFANA_MCP_PATH,
         mcpDomain,
         resourceMetadataUrl: mcpResourceMetadataUrl(mcpDomain, GRAFANA_MCP_PATH),
-        checkAccessToken: (authorizationHeader) => authorizationServer.checkAccessToken(authorizationHeader, mcpResource(mcpDomain, GRAFANA_MCP_PATH)),
+        checkAccessToken: (authorizationHeader) => {
+            const mcpResourceResult = mcpResource(mcpDomain, GRAFANA_MCP_PATH);
+
+            return authorizationServer.checkAccessToken(authorizationHeader, mcpResourceResult);
+        },
         upstreamUrl: grafanaUpstreamUrl,
         ...(fetch !== undefined && { fetch }),
     });

@@ -35,7 +35,9 @@ describe('createPromptApiServer', () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({
+        const body = response.json();
+
+        expect(body).toEqual({
             status: 'ok',
             ...RESULT,
         });
@@ -86,7 +88,9 @@ describe('createPromptApiServer', () => {
         });
 
         expect(failed.statusCode).toBe(502);
-        expect(failed.json()).toEqual({
+        const body = failed.json();
+
+        expect(body).toEqual({
             status: 'error',
             message: 'claude -p printed no result: not logged in',
         });

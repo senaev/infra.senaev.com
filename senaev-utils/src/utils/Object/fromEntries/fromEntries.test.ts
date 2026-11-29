@@ -9,7 +9,7 @@ import { fromEntries } from './fromEntries';
 
 describe('fromEntries', () => {
     test('normal logic', () => {
-        expect(fromEntries([
+        const fromEntriesResult = fromEntries([
             [
                 'prop1',
                 1,
@@ -18,7 +18,9 @@ describe('fromEntries', () => {
                 'prop2',
                 2,
             ],
-        ])).to.eql({
+        ]);
+
+        expect(fromEntriesResult).to.eql({
             prop1: 1,
             prop2: 2,
         });
@@ -67,7 +69,10 @@ describe('fromEntries', () => {
 
         const testInstance = new TestClass(1, 2);
 
-        expect(fromEntries(getObjectEntries(testInstance))).to.eql({
+        const objectEntries = getObjectEntries(testInstance);
+        const fromEntriesResult = fromEntries(objectEntries);
+
+        expect(fromEntriesResult).to.eql({
             prop1: 1,
             prop2: 2,
         });

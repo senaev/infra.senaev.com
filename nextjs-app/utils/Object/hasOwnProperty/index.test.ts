@@ -8,11 +8,15 @@ import { hasOwnProperty } from './';
 
 describe('hasOwnProperty', () => {
     it('should return true if checks own property', () => {
-        expect(hasOwnProperty({ a: 1 }, 'a')).toEqual(true);
+        const hasOwnPropertyResult = hasOwnProperty({ a: 1 }, 'a');
+
+        expect(hasOwnPropertyResult).toEqual(true);
     });
 
     it('should return false if checks proto\'s property', () => {
-        expect(hasOwnProperty({ a: 1 }, 'toString')).toEqual(false);
+        const hasOwnPropertyResult = hasOwnProperty({ a: 1 }, 'toString');
+
+        expect(hasOwnPropertyResult).toEqual(false);
     });
 
     it('should return true if checks own property in object without proto', () => {
@@ -22,7 +26,9 @@ describe('hasOwnProperty', () => {
 
         obj.a = 1;
 
-        expect(hasOwnProperty(obj, 'a')).toEqual(true);
+        const hasOwnPropertyResult = hasOwnProperty(obj, 'a');
+
+        expect(hasOwnPropertyResult).toEqual(true);
     });
 
     it('should return true if checks own property in object with redeclared hasOwnProperty method', () => {
@@ -33,6 +39,8 @@ describe('hasOwnProperty', () => {
             },
         };
 
-        expect(hasOwnProperty(obj, 'a')).toEqual(true);
+        const hasOwnPropertyResult = hasOwnProperty(obj, 'a');
+
+        expect(hasOwnPropertyResult).toEqual(true);
     });
 });

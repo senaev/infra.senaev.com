@@ -8,14 +8,20 @@ describe('MinMaxHeap', () => {
     it('add correctly', () => {
         const heap = new MinMaxHeap((a: number, b: number) => a - b);
 
-        expect(heap.getFirst()).toStrictEqual(undefined);
-        expect(heap.getSize()).toStrictEqual(0);
+        const first3 = heap.getFirst();
+
+        expect(first3).toStrictEqual(undefined);
+        const size = heap.getSize();
+
+        expect(size).toStrictEqual(0);
 
         heap.push([
             8,
             '-8',
         ]);
-        expect(heap.getSize()).toStrictEqual(1);
+        const size2 = heap.getSize();
+
+        expect(size2).toStrictEqual(1);
         heap.push([
             1,
             1,
@@ -45,27 +51,41 @@ describe('MinMaxHeap', () => {
             5,
         ]);
 
-        expect(heap.getSize()).toStrictEqual(8);
+        const size4 = heap.getSize();
 
-        expect(heap.pop()).toStrictEqual([
+        expect(size4).toStrictEqual(8);
+
+        const popped9 = heap.pop();
+
+        expect(popped9).toStrictEqual([
             -1,
             -1,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped2 = heap.pop();
+
+        expect(popped2).toStrictEqual([
             1,
             1,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped3 = heap.pop();
+
+        expect(popped3).toStrictEqual([
             3,
             3,
         ]);
 
-        expect(heap.getSize()).toStrictEqual(5);
-        expect(heap.pop()).toStrictEqual([
+        const size5 = heap.getSize();
+
+        expect(size5).toStrictEqual(5);
+        const popped4 = heap.pop();
+
+        expect(popped4).toStrictEqual([
             4,
             4,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped5 = heap.pop();
+
+        expect(popped5).toStrictEqual([
             5,
             5,
         ]);
@@ -79,44 +99,68 @@ describe('MinMaxHeap', () => {
             44,
         ]);
 
-        expect(heap.pop()).toStrictEqual([
+        const popped7 = heap.pop();
+
+        expect(popped7).toStrictEqual([
             4,
             4,
         ]);
 
-        expect(heap.getFirst()).toStrictEqual([
+        const first4 = heap.getFirst();
+
+        expect(first4).toStrictEqual([
             6,
             6,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped6 = heap.pop();
+
+        expect(popped6).toStrictEqual([
             6,
             6,
         ]);
-        expect(heap.getFirst()).toStrictEqual([
+        const first5 = heap.getFirst();
+
+        expect(first5).toStrictEqual([
             8,
             '-8',
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped10 = heap.pop();
+
+        expect(popped10).toStrictEqual([
             8,
             '-8',
         ]);
 
-        expect(heap.getFirst()).toStrictEqual([
+        const first6 = heap.getFirst();
+
+        expect(first6).toStrictEqual([
             44,
             44,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped8 = heap.pop();
+
+        expect(popped8).toStrictEqual([
             44,
             44,
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped11 = heap.pop();
+
+        expect(popped11).toStrictEqual([
             3000,
             3000,
         ]);
-        expect(heap.getFirst()).toStrictEqual(undefined);
-        expect(heap.pop()).toStrictEqual(undefined);
-        expect(heap.getFirst()).toStrictEqual(undefined);
-        expect(heap.getSize()).toStrictEqual(0);
+        const first = heap.getFirst();
+
+        expect(first).toStrictEqual(undefined);
+        const popped = heap.pop();
+
+        expect(popped).toStrictEqual(undefined);
+        const first2 = heap.getFirst();
+
+        expect(first2).toStrictEqual(undefined);
+        const size3 = heap.getSize();
+
+        expect(size3).toStrictEqual(0);
     });
 
     it('add correctly', () => {
@@ -135,18 +179,26 @@ describe('MinMaxHeap', () => {
             'b',
         ]);
 
-        expect(heap.pop()).toStrictEqual([
+        const popped4 = heap.pop();
+
+        expect(popped4).toStrictEqual([
             3,
             'c',
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped2 = heap.pop();
+
+        expect(popped2).toStrictEqual([
             2,
             'b',
         ]);
-        expect(heap.pop()).toStrictEqual([
+        const popped3 = heap.pop();
+
+        expect(popped3).toStrictEqual([
             1,
             'a',
         ]);
-        expect(heap.pop()).toStrictEqual(undefined);
+        const popped = heap.pop();
+
+        expect(popped).toStrictEqual(undefined);
     });
 });

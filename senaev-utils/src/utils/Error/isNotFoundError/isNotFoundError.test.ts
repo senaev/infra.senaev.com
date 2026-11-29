@@ -12,23 +12,37 @@ function errorWithCode(code: string): Error {
 
 describe('isNotFoundError', () => {
     test('accepts an Error carrying ENOENT', () => {
-        expect(isNotFoundError(errorWithCode('ENOENT'))).toBe(true);
+        const errorWithCodeResult = errorWithCode('ENOENT');
+        const isNotFoundErrorResult = isNotFoundError(errorWithCodeResult);
+
+        expect(isNotFoundErrorResult).toBe(true);
     });
 
     test('rejects another filesystem error code', () => {
-        expect(isNotFoundError(errorWithCode('EACCES'))).toBe(false);
+        const errorWithCodeResult = errorWithCode('EACCES');
+        const isNotFoundErrorResult = isNotFoundError(errorWithCodeResult);
+
+        expect(isNotFoundErrorResult).toBe(false);
     });
 
     test('rejects an Error with no code', () => {
-        expect(isNotFoundError(new Error('boom'))).toBe(false);
+        const isNotFoundErrorResult = isNotFoundError(new Error('boom'));
+
+        expect(isNotFoundErrorResult).toBe(false);
     });
 
     test('rejects a non-Error that merely carries the code', () => {
-        expect(isNotFoundError({ code: 'ENOENT' })).toBe(false);
+        const isNotFoundErrorResult = isNotFoundError({ code: 'ENOENT' });
+
+        expect(isNotFoundErrorResult).toBe(false);
     });
 
     test('rejects null and undefined', () => {
-        expect(isNotFoundError(null)).toBe(false);
-        expect(isNotFoundError(undefined)).toBe(false);
+        const isNotFoundErrorResult = isNotFoundError(null);
+
+        expect(isNotFoundErrorResult).toBe(false);
+        const isNotFoundErrorResult2 = isNotFoundError(undefined);
+
+        expect(isNotFoundErrorResult2).toBe(false);
     });
 });

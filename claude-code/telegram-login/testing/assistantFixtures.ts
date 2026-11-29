@@ -170,7 +170,11 @@ export const PANEL_ID = 77;
 
 export function dependenciesWith(overrides: Partial<AssistantDependencies>): AssistantDependencies {
     return {
-        getAuthStatus: () => Promise.resolve(loggedInUntil(30)),
+        getAuthStatus: () => {
+            const loggedInUntilResult = loggedInUntil(30);
+
+            return Promise.resolve(loggedInUntilResult);
+        },
         startLogin: () => createSession(),
         logout: () => Promise.resolve(),
         listMcpServers: () => Promise.resolve([DATADOG_CONNECTED]),

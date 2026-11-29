@@ -17,7 +17,9 @@ describe('getObjectEntries', () => {
     const testInstance = new TestClass(1, 2);
 
     test('native (just own properties)', () => {
-        expect(getObjectEntries(testInstance)).to.eql([
+        const objectEntries = getObjectEntries(testInstance);
+
+        expect(objectEntries).to.eql([
             [
                 'prop1',
                 1,

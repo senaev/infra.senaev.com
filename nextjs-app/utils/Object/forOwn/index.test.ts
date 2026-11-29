@@ -14,9 +14,10 @@ describe('forOwn', () => {
     it('should use only own property', () => {
         let sum = 0;
 
-        const obj = Object.assign(Object.create({ c }) as {
+        const created = Object.create({ c }) as {
             c: number;
-        }, {
+        };
+        const obj = Object.assign(created, {
             a,
             b,
         });
@@ -32,16 +33,17 @@ describe('forOwn', () => {
     it('should call callback with scope', () => {
         let sum = 0;
 
-        const obj = Object.assign(
-            Object.create({
-                c,
-                run(elem: number) {
-                    sum += (this as { c: number }).c + elem;
-                },
-            }) as {
-                c: number;
-                run: () => void;
+        const created = Object.create({
+            c,
+            run(elem: number) {
+                sum += (this as { c: number }).c + elem;
             },
+        }) as {
+            c: number;
+            run: () => void;
+        };
+        const obj = Object.assign(
+            created,
             {
                 a,
                 b,
@@ -101,7 +103,7 @@ describe('forOwn', () => {
         forOwn(testObj, saver);
 
         expect(iteratedEntries.length).toEqual(3);
-        expect(iteratedEntries).toEqual(expect.arrayContaining([
+        const expectedItems = expect.arrayContaining([
             [
                 a,
                 'a',
@@ -114,6 +116,8 @@ describe('forOwn', () => {
                 c,
                 'c',
             ],
-        ]));
+        ]);
+
+        expect(iteratedEntries).toEqual(expectedItems);
     });
 });

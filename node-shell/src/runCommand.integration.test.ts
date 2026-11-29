@@ -6,7 +6,7 @@ import { runCommand } from './runCommand';
 
 describe('runCommand', () => {
     it('returns stdout, stderr and the exit code', async () => {
-        await expect(runCommand({
+        const runCommandResult = runCommand({
             argv: [
                 '/bin/sh',
                 '-c',
@@ -14,7 +14,9 @@ describe('runCommand', () => {
             ],
             deadlineMs: 5000,
             maxOutputBytes: 1024,
-        })).resolves.toEqual({
+        });
+
+        await expect(runCommandResult).resolves.toEqual({
             exitCode: 3,
             signal: null,
             stdout: 'out',
@@ -83,16 +85,20 @@ describe('runCommand', () => {
             maxOutputBytes: 6,
         });
 
-        expect(Buffer.byteLength(result.stdout)).toBeLessThanOrEqual(6);
+        const byteLengthResult = Buffer.byteLength(result.stdout);
+
+        expect(byteLengthResult).toBeLessThanOrEqual(6);
         expect(result.stdout).toBe('\uFFFD\uFFFD');
         expect(result.outputTruncated).toBe(true);
     });
 
     it('rejects when the program does not exist', async () => {
-        await expect(runCommand({
+        const runCommandResult = runCommand({
             argv: ['/nonexistent/program'],
             deadlineMs: 5000,
             maxOutputBytes: 1024,
-        })).rejects.toMatchObject({ code: 'ENOENT' });
+        });
+
+        await expect(runCommandResult).rejects.toMatchObject({ code: 'ENOENT' });
     });
 });

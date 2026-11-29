@@ -91,7 +91,8 @@ async function forwardToolCall(family: ToolFamily, toolName: string, args: unkno
         return toolResult(`${family.backendName} is not available right now: ${stringifyUnknownError(error)}`, true);
     }
 
-    const result = toolResult(JSON.stringify(reply.body), reply.isError, reply.body);
+    const serialized = JSON.stringify(reply.body);
+    const result = toolResult(serialized, reply.isError, reply.body);
     // Only promote resource links from our download command, including its completed operation result.
     let payload: Record<string, unknown> | null = null;
 

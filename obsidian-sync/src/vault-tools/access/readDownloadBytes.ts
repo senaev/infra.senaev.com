@@ -56,7 +56,9 @@ async function readOpenedFile(config: VaultToolsConfig, path: string, execution:
 
         for (;;) {
             await execution.checkpoint();
-            const { bytesRead } = await handle.read(chunk, 0, Math.min(chunk.length, maxBytes - size + 1));
+            const readLength = Math.min(chunk.length, maxBytes - size + 1);
+
+            const { bytesRead } = await handle.read(chunk, 0, readLength);
 
             if (bytesRead === 0) {
                 break;
@@ -66,12 +68,17 @@ async function readOpenedFile(config: VaultToolsConfig, path: string, execution:
                 throw new CommandError('file_too_large', `File exceeds ${maxBytes} byte read limit`);
             }
 
-            digest.update(chunk.subarray(0, bytesRead));
+            const readBytes = chunk.subarray(0, bytesRead);
+
+            digest.update(readBytes);
             const from = range === undefined ? 0 : Math.max(0, range.offset - size);
             const to = range === undefined ? bytesRead : Math.min(bytesRead, range.offset + range.length - size);
 
             if (to > from) {
-                chunks.push(Buffer.from(chunk.subarray(from, to)));
+                const capturedSlice = chunk.subarray(from, to);
+                const capturedBytes = Buffer.from(capturedSlice);
+
+                chunks.push(capturedBytes);
             }
 
             size += bytesRead;

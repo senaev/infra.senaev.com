@@ -100,34 +100,48 @@ describe('parseReminderLine', () => {
             ...OPEN,
             ...fields,
         });
-        expect(serializeReminder(parsed.reminder)).toBe(line);
-        expect(findReminderEditBlocker(line, parsed)).toBeNull();
+        const serializedReminder = serializeReminder(parsed.reminder);
+
+        expect(serializedReminder).toBe(line);
+        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
+
+        expect(findReminderEditBlockerResult).toBeNull();
     });
 
     test('returns null for a line that is not a reminder', () => {
-        expect(parseReminderLine('- ❌ Don\'t need it, will just change the battery')).toBeNull();
-        expect(parseReminderLine('Some text')).toBeNull();
+        const parsedReminderLine2 = parseReminderLine('- ❌ Don\'t need it, will just change the battery');
+
+        expect(parsedReminderLine2).toBeNull();
+        const parsedReminderLine = parseReminderLine('Some text');
+
+        expect(parsedReminderLine).toBeNull();
     });
 
     test('an invalid date is an error', () => {
-        expect(parseReminderLine('- [ ] Call mom 📅 2027-03-00')).toEqual({
+        const parsedReminderLine = parseReminderLine('- [ ] Call mom 📅 2027-03-00');
+
+        expect(parsedReminderLine).toEqual({
             ok: false,
             error: 'invalid date "2027-03-00"',
         });
     });
 
     test('an unknown status is an error', () => {
-        expect(parseReminderLine('- [/] In progress')).toMatchObject({ ok: false });
+        const parsedReminderLine = parseReminderLine('- [/] In progress');
+
+        expect(parsedReminderLine).toMatchObject({ ok: false });
     });
 
     test('reads every priority', () => {
-        expect([
+        const mappedItems = [
             '🔺',
             '⏫',
             '🔼',
             '🔽',
             '⏬',
-        ].map((emoji) => parse(`- [ ] Reminder ${emoji}`).reminder.priority)).toEqual([
+        ].map((emoji) => parse(`- [ ] Reminder ${emoji}`).reminder.priority);
+
+        expect(mappedItems).toEqual([
             'highest',
             'high',
             'medium',
@@ -146,7 +160,9 @@ describe('parseReminderLine', () => {
             priority: 'high',
             date: '2026-11-01',
         });
-        expect(findReminderEditBlocker(line, parsed)).toMatchObject({ expected: '- [ ] Pay #money ⏫ 📅 2026-11-01' });
+        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
+
+        expect(findReminderEditBlockerResult).toMatchObject({ expected: '- [ ] Pay #money ⏫ 📅 2026-11-01' });
     });
 
     test('a line with an unsupported field cannot be edited', () => {
@@ -154,7 +170,9 @@ describe('parseReminderLine', () => {
         const parsed = parse(line);
 
         expect(parsed.reminder.date).toBe('2026-11-05');
-        expect(findReminderEditBlocker(line, parsed)).toEqual({
+        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
+
+        expect(findReminderEditBlockerResult).toEqual({
             reason: expect.any(String),
             expected: '- [ ] Plan the trip 📅 2026-11-05',
             actual: line,
@@ -169,7 +187,9 @@ describe('parseReminderLine', () => {
         ]) {
             const parsed = parse(line);
 
-            expect(parsed.reminder.description).toBe(line.replace(/^.*\] /u, ''));
+            const updatedText = line.replace(/^.*\] /u, '');
+
+            expect(parsed.reminder.description).toBe(updatedText);
             expect(findReminderEditBlocker(line, parsed)?.expected).toBe(`- [ ] ${parsed.reminder.description}`);
         }
     });
@@ -177,56 +197,72 @@ describe('parseReminderLine', () => {
     test('a double space before the source cannot be edited', () => {
         const line = '- [ ] Get a card [[Santander]]  🌱 Obsidian Tasks 📅 2026-10-29';
 
-        expect(findReminderEditBlocker(line, parse(line))).not.toBeNull();
+        const parsed = parse(line);
+        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
+
+        expect(findReminderEditBlockerResult).not.toBeNull();
     });
 
     test('a block link and an uppercase X are read but not editable', () => {
         expect(parse('- [ ] Reminder ^abc-1').reminder.description).toBe('Reminder');
         expect(parse('- [X] Reminder ✅ 2026-01-01').reminder.status).toBe('done');
-        expect(findReminderEditBlocker('- [X] Reminder ✅ 2026-01-01', parse('- [X] Reminder ✅ 2026-01-01'))).not.toBeNull();
+        const parsed = parse('- [X] Reminder ✅ 2026-01-01');
+        const findReminderEditBlockerResult = findReminderEditBlocker('- [X] Reminder ✅ 2026-01-01', parsed);
+
+        expect(findReminderEditBlockerResult).not.toBeNull();
     });
 });
 
 describe('findReminderFieldsError', () => {
     test('accepts a valid reminder', () => {
-        expect(findReminderFieldsError({
+        const findReminderFieldsErrorResult = findReminderFieldsError({
             ...OPEN,
             description: 'Buy milk',
             source: 'Agent',
             date: '2026-11-01',
             recurrence: 'every week',
-        })).toBeNull();
+        });
+
+        expect(findReminderFieldsErrorResult).toBeNull();
     });
 
     test('a description that ends with a field is refused', () => {
-        expect(findReminderFieldsError({
+        const findReminderFieldsErrorResult = findReminderFieldsError({
             ...OPEN,
             description: 'Buy milk 📅 2026-11-01',
-        })).toMatch(/read back/u);
+        });
+
+        expect(findReminderFieldsErrorResult).toMatch(/read back/u);
     });
 
     test('a recurring reminder needs a date', () => {
-        expect(findReminderFieldsError({
+        const findReminderFieldsErrorResult = findReminderFieldsError({
             ...OPEN,
             description: 'Water plants',
             recurrence: 'every week',
-        })).toBe('A recurring reminder needs "date"');
+        });
+
+        expect(findReminderFieldsErrorResult).toBe('A recurring reminder needs "date"');
     });
 
     test('an invalid recurrence is refused', () => {
-        expect(findReminderFieldsError({
+        const findReminderFieldsErrorResult = findReminderFieldsError({
             ...OPEN,
             description: 'Water plants',
             recurrence: 'sometimes',
             date: '2026-11-01',
-        })).toMatch(/invalid recurrence/u);
+        });
+
+        expect(findReminderFieldsErrorResult).toMatch(/invalid recurrence/u);
     });
 
     test('an open reminder has no closed date', () => {
-        expect(findReminderFieldsError({
+        const findReminderFieldsErrorResult = findReminderFieldsError({
             ...OPEN,
             description: 'Reminder',
             closedDate: '2026-11-01',
-        })).toMatch(/closedDate/u);
+        });
+
+        expect(findReminderFieldsErrorResult).toMatch(/closedDate/u);
     });
 });

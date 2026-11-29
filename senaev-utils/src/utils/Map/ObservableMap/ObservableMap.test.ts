@@ -29,8 +29,12 @@ describe('ObservableMap', () => {
             const map = new ObservableMap(entries);
 
             expect(map.size).toBe(2);
-            expect(map.get('a')).toBe(1);
-            expect(map.get('b')).toBe(2);
+            const item = map.get('a');
+
+            expect(item).toBe(1);
+            const item2 = map.get('b');
+
+            expect(item2).toBe(2);
         });
 
         it('should create ObservableMap from another Map', () => {
@@ -47,8 +51,12 @@ describe('ObservableMap', () => {
             const map = new ObservableMap(sourceMap);
 
             expect(map.size).toBe(2);
-            expect(map.get('x')).toBe(10);
-            expect(map.get('y')).toBe(20);
+            const item = map.get('x');
+
+            expect(item).toBe(10);
+            const item2 = map.get('y');
+
+            expect(item2).toBe(20);
         });
     });
 
@@ -111,7 +119,9 @@ describe('ObservableMap', () => {
             map.subscribe(callback);
             map.set('key', 42);
 
-            expect(map.get('key')).toBe(42);
+            const item = map.get('key');
+
+            expect(item).toBe(42);
             expect(callback).toHaveBeenCalledTimes(1);
             expect(callback).toHaveBeenCalledWith({
                 type: 'set',
@@ -128,7 +138,9 @@ describe('ObservableMap', () => {
             map.subscribe(callback);
             map.set('key', 20);
 
-            expect(map.get('key')).toBe(20);
+            const item = map.get('key');
+
+            expect(item).toBe(20);
             expect(callback).toHaveBeenCalledTimes(1);
             expect(callback).toHaveBeenCalledWith({
                 type: 'set',
@@ -152,7 +164,9 @@ describe('ObservableMap', () => {
             map.subscribe(callback);
             map.set(123, 'test');
 
-            expect(map.get(123)).toBe('test');
+            const item = map.get(123);
+
+            expect(item).toBe('test');
             expect(callback).toHaveBeenCalledWith({
                 type: 'set',
                 key: 123,
@@ -169,7 +183,9 @@ describe('ObservableMap', () => {
             map.subscribe(callback);
             map.set(key, value);
 
-            expect(map.get(key)).toBe(value);
+            const item = map.get(key);
+
+            expect(item).toBe(value);
             expect(callback).toHaveBeenCalledWith({
                 type: 'set',
                 key,
@@ -188,7 +204,9 @@ describe('ObservableMap', () => {
             const result = map.delete('key');
 
             expect(result).toBe(true);
-            expect(map.has('key')).toBe(false);
+            const hasItem = map.has('key');
+
+            expect(hasItem).toBe(false);
             expect(callback).toHaveBeenCalledTimes(1);
             expect(callback).toHaveBeenCalledWith({
                 type: 'delete',
@@ -251,14 +269,21 @@ describe('ObservableMap', () => {
 
             // Test various Map methods
             expect(map.size).toBe(0);
-            expect(map.has('key')).toBe(false);
+            const hasItem2 = map.has('key');
+
+            expect(hasItem2).toBe(false);
 
             map.set('key', 42);
             expect(map.size).toBe(1);
-            expect(map.has('key')).toBe(true);
-            expect(map.get('key')).toBe(42);
+            const hasItem = map.has('key');
 
-            const entries = Array.from(map.entries());
+            expect(hasItem).toBe(true);
+            const item = map.get('key');
+
+            expect(item).toBe(42);
+
+            const entriesResult = map.entries();
+            const entries = Array.from(entriesResult);
 
             expect(entries).toEqual([
                 [
@@ -267,11 +292,13 @@ describe('ObservableMap', () => {
                 ],
             ]);
 
-            const keys = Array.from(map.keys());
+            const keysResult = map.keys();
+            const keys = Array.from(keysResult);
 
             expect(keys).toEqual(['key']);
 
-            const values = Array.from(map.values());
+            const valuesResult = map.values();
+            const values = Array.from(valuesResult);
 
             expect(values).toEqual([42]);
 
@@ -388,8 +415,12 @@ describe('ObservableMap', () => {
             map.set(key2, value2); // Should create separate entry
 
             expect(map.size).toBe(2);
-            expect(map.get(key1)).toBe(value1);
-            expect(map.get(key2)).toBe(value2);
+            const item = map.get(key1);
+
+            expect(item).toBe(value1);
+            const item2 = map.get(key2);
+
+            expect(item2).toBe(value2);
             expect(callback).toHaveBeenCalledTimes(2);
         });
     });

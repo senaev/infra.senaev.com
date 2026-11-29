@@ -51,10 +51,11 @@ export function parseAuthStatus(stdout: string): AuthStatus {
     }
 
     const expiresAt = isString(loginExpiresAt) ? new Date(loginExpiresAt) : null;
+    const expiresAtTime = expiresAt?.getTime() ?? NaN;
 
     return {
         loggedIn,
-        loginExpiresAt: expiresAt !== null && !Number.isNaN(expiresAt.getTime()) ? expiresAt : null,
+        loginExpiresAt: !Number.isNaN(expiresAtTime) ? expiresAt : null,
     };
 }
 

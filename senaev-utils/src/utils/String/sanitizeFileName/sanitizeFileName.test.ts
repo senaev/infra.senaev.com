@@ -8,22 +8,32 @@ import { sanitizeFileName } from './sanitizeFileName';
 
 describe('sanitizeFileName', () => {
     test('keeps letters, digits, dot, underscore and hyphen', () => {
-        expect(sanitizeFileName('Ubuntu_24.04-LTS.torrent')).toBe('Ubuntu_24.04-LTS.torrent');
+        const sanitizeFileNameResult = sanitizeFileName('Ubuntu_24.04-LTS.torrent');
+
+        expect(sanitizeFileNameResult).toBe('Ubuntu_24.04-LTS.torrent');
     });
 
     test('replaces spaces and punctuation', () => {
-        expect(sanitizeFileName('my file (1).torrent')).toBe('my_file__1_.torrent');
+        const sanitizeFileNameResult = sanitizeFileName('my file (1).torrent');
+
+        expect(sanitizeFileNameResult).toBe('my_file__1_.torrent');
     });
 
     test('replaces path separators, so the result stays a single segment', () => {
-        expect(sanitizeFileName('../../etc/passwd')).toBe('.._.._etc_passwd');
+        const sanitizeFileNameResult = sanitizeFileName('../../etc/passwd');
+
+        expect(sanitizeFileNameResult).toBe('.._.._etc_passwd');
     });
 
     test('replaces non-ascii characters', () => {
-        expect(sanitizeFileName('Тест.torrent')).toBe('____.torrent');
+        const sanitizeFileNameResult = sanitizeFileName('Тест.torrent');
+
+        expect(sanitizeFileNameResult).toBe('____.torrent');
     });
 
     test('leaves an empty string unchanged', () => {
-        expect(sanitizeFileName('')).toBe('');
+        const sanitizeFileNameResult = sanitizeFileName('');
+
+        expect(sanitizeFileNameResult).toBe('');
     });
 });

@@ -69,7 +69,8 @@ function getMarkdownImageAttributes({
         height?: string;
     } {
     const isNoteRelativeLink = checkIfItIsNoteRelativeLink(href);
-    const filename = decodeURIComponent(basename(href));
+    const fileName = basename(href);
+    const filename = decodeURIComponent(fileName);
 
     // It's not a note's file
     if (!isNoteRelativeLink) {

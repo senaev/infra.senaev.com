@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -39,12 +39,12 @@ function isExecutionRequestBody(value: unknown): value is ExecutionRequestBody {
     return isPositiveInteger(timeoutSeconds) && timeoutSeconds <= MAX_TIMEOUT_SECONDS;
 }
 
-function errorBody(code: string, message: string) {
-    return {
+function sendError(reply: FastifyReply, statusCode: number, code: string, message: string): FastifyReply {
+    return reply.code(statusCode).send({
         status: 'error',
         code,
         message,
-    };
+    });
 }
 
 export function registerExecutionRoutes(
@@ -58,14 +58,16 @@ export function registerExecutionRoutes(
         const { executionId } = request.params;
 
         if (!EXECUTION_ID.test(executionId)) {
-            return reply.code(400).send(errorBody('invalid_execution_id', 'The execution ID must be 1-64 letters, digits or dashes'));
+            return sendError(reply, 400, 'invalid_execution_id', 'The execution ID must be 1-64 letters, digits or dashes');
         }
 
         if (!isExecutionRequestBody(request.body)) {
-            return reply.code(400).send(errorBody(
+            return sendError(
+                reply,
+                400,
                 'invalid_request',
                 `Expected { host, command (1-${MAX_COMMAND_BYTES} bytes), timeoutSeconds (1-${MAX_TIMEOUT_SECONDS}) }`
-            ));
+            );
         }
 
         const result = await manager.start({
@@ -84,18 +86,18 @@ export function registerExecutionRoutes(
         }
 
         if (result.kind === 'conflict') {
-            return reply.code(409).send(errorBody('execution_id_conflict', 'This execution ID was used for another request'));
+            return sendError(reply, 409, 'execution_id_conflict', 'This execution ID was used for another request');
         }
 
         if (result.kind === 'hosts-unavailable') {
-            return reply.code(503).send(errorBody('hosts_unavailable', 'The list of cluster nodes cannot be read; try again later'));
+            return sendError(reply, 503, 'hosts_unavailable', 'The list of cluster nodes cannot be read; try again later');
         }
 
         if (result.kind === 'unknown-host') {
-            return reply.code(400).send(errorBody('unknown_host', 'This host is not a node of the cluster'));
+            return sendError(reply, 400, 'unknown_host', 'This host is not a node of the cluster');
         }
 
-        return reply.code(429).send(errorBody('busy', 'Another command is running; try again later'));
+        return sendError(reply, 429, 'busy', 'Another command is running; try again later');
     });
 
     server.get<{ Params: { executionId: string } }>('/executions/:executionId', (request, reply) => {
@@ -104,7 +106,7 @@ export function registerExecutionRoutes(
             : undefined;
 
         if (record === undefined) {
-            return reply.code(404).send(errorBody('not_found', 'No such execution'));
+            return sendError(reply, 404, 'not_found', 'No such execution');
         }
 
         return reply.send({ execution: toPublicExecution(record) });
@@ -114,17 +116,17 @@ export function registerExecutionRoutes(
         const { executionId } = request.params;
 
         if (!EXECUTION_ID.test(executionId)) {
-            return reply.code(404).send(errorBody('not_found', 'No such execution'));
+            return sendError(reply, 404, 'not_found', 'No such execution');
         }
 
         const result = await manager.stop(executionId);
 
         if (result.kind === 'not-found') {
-            return reply.code(404).send(errorBody('not_found', 'No such execution'));
+            return sendError(reply, 404, 'not_found', 'No such execution');
         }
 
         if (result.kind === 'stop-failed') {
-            return reply.code(502).send(errorBody('stop_failed', 'The command could not be stopped on its host; try again'));
+            return sendError(reply, 502, 'stop_failed', 'The command could not be stopped on its host; try again');
         }
 
         // 202: the command has stopped, and its result is saved soon after; 200: nothing ran any more.

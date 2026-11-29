@@ -21,10 +21,13 @@ describe('vault tool definitions', () => {
         ] of Object.entries(VAULT_COMMAND_ARGUMENTS)) {
             const definition = VAULT_TOOL_DEFINITIONS[name as keyof typeof VAULT_TOOL_DEFINITIONS];
 
-            expect(Object.keys(definition.inputSchema.properties).sort()).toEqual([
+            const sortedItems = Object.keys(definition.inputSchema.properties).sort();
+            const sortedItems2 = [
                 ...keys,
                 ...MANAGED_ARGUMENT_KEYS,
-            ].sort());
+            ].sort();
+
+            expect(sortedItems).toEqual(sortedItems2);
         }
     });
 
@@ -50,13 +53,17 @@ describe('vault tool definitions', () => {
     });
 
     test('accept exactly the keys of the input schema', () => {
-        expect(getVaultToolArgumentKeys('diary_append')).toEqual([
+        const vaultToolArgumentKeys = getVaultToolArgumentKeys('diary_append');
+
+        expect(vaultToolArgumentKeys).toEqual([
             'executionPolicy',
             'timeoutSeconds',
             'requestId',
             'records',
         ]);
-        expect(getVaultToolArgumentKeys('list')).toEqual([
+        const vaultToolArgumentKeys2 = getVaultToolArgumentKeys('list');
+
+        expect(vaultToolArgumentKeys2).toEqual([
             'executionPolicy',
             'timeoutSeconds',
             'requestId',
@@ -88,9 +95,15 @@ describe('vault tool definitions', () => {
     });
 
     test('recognise only own tool names, not inherited object keys', () => {
-        expect(isVaultToolName('read')).toBe(true);
-        expect(isVaultToolName('toString')).toBe(false);
-        expect(isVaultToolName('obsidian-read')).toBe(false);
+        const isVaultToolNameResult = isVaultToolName('read');
+
+        expect(isVaultToolNameResult).toBe(true);
+        const isVaultToolNameResult2 = isVaultToolName('toString');
+
+        expect(isVaultToolNameResult2).toBe(false);
+        const isVaultToolNameResult3 = isVaultToolName('obsidian-read');
+
+        expect(isVaultToolNameResult3).toBe(false);
     });
 
     test('build the schemas and descriptions from the shared limits', () => {
@@ -113,6 +126,10 @@ test('announces one SQL command as potentially mutating with nested version prec
         destructiveHint: true,
         idempotentHint: false,
     });
-    expect(JSON.stringify(VAULT_TOOL_DEFINITIONS.csv_query.inputSchema)).toContain('expectedHash');
-    expect(VAULT_TOOL_NAMES.filter((name) => name.startsWith('csv_'))).toEqual(['csv_query']);
+    const serialized = JSON.stringify(VAULT_TOOL_DEFINITIONS.csv_query.inputSchema);
+
+    expect(serialized).toContain('expectedHash');
+    const filteredItems = VAULT_TOOL_NAMES.filter((name) => name.startsWith('csv_'));
+
+    expect(filteredItems).toEqual(['csv_query']);
 });

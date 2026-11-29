@@ -38,7 +38,9 @@ function collect(node: Node, blocks: RawBlock[]): void {
 export function findRawBlocks(content: string): RawBlock[] {
     const blocks: RawBlock[] = [];
 
-    collect(parseMarkdown(content), blocks);
+    const tokens = parseMarkdown(content);
+
+    collect(tokens, blocks);
 
     return blocks;
 }

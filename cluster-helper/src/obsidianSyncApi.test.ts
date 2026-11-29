@@ -41,7 +41,9 @@ describe('callVaultTool', () => {
 
         expect(url).toBe('https://obsidian-sync.senaev-com.svc.cluster.local:8443/vault/search');
         expect(init.method).toBe('POST');
-        expect(JSON.parse(init.body as string)).toEqual(args);
+        const parsed = JSON.parse(init.body as string);
+
+        expect(parsed).toEqual(args);
         expect((init.headers as Record<string, string>).authorization).toBeUndefined();
     });
 
@@ -50,7 +52,9 @@ describe('callVaultTool', () => {
             status: 'ok',
             files: [],
         });
-        expect(await callVaultTool('search', {})).toEqual({
+        const callVaultToolResult2 = await callVaultTool('search', {});
+
+        expect(callVaultToolResult2).toEqual({
             isError: false,
             body: {
                 status: 'ok',
@@ -65,7 +69,9 @@ describe('callVaultTool', () => {
         };
 
         mockFetch(409, error);
-        expect(await callVaultTool('patch', {})).toEqual({
+        const callVaultToolResult = await callVaultTool('patch', {});
+
+        expect(callVaultToolResult).toEqual({
             isError: true,
             body: error,
         });
@@ -77,7 +83,9 @@ describe('callVaultTool', () => {
             'an object',
         ]);
 
-        await expect(callVaultTool('list', {})).rejects.toThrow('not a JSON object');
+        const callVaultToolResult = callVaultTool('list', {});
+
+        await expect(callVaultToolResult).rejects.toThrow('not a JSON object');
     });
 });
 
@@ -114,6 +122,8 @@ describe('file-reference forwarding', () => {
         const { url, init } = sentRequest(fetchMock);
 
         expect(url).toBe('https://obsidian-sync.senaev-com.svc.cluster.local:8443/vault/upload');
-        expect(JSON.parse(init.body as string)).toEqual(args);
+        const parsed = JSON.parse(init.body as string);
+
+        expect(parsed).toEqual(args);
     });
 });

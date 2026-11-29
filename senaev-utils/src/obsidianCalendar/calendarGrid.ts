@@ -52,7 +52,9 @@ export function buildYearGrid(year: number, weekStart: WeekStart = 1): CalendarM
         const weeks: (IsoDay | null)[][] = [];
 
         for (let index = 0; index < slots.length; index += 7) {
-            weeks.push(slots.slice(index, index + 7));
+            const slice2 = slots.slice(index, index + 7);
+
+            weeks.push(slice2);
         }
 
         const previousLastWeek = months[months.length - 1]?.weeks.at(-1);

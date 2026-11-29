@@ -38,11 +38,13 @@ function startReconcileLoop(signal: AbortSignal, track: (work: Promise<void>) =>
         }
 
         running = true;
-        track(reconcileTrackedNotes(signal)
+        const reconcileTask = reconcileTrackedNotes(signal)
             .catch((error) => reportSyncError('Reconcile pass failed', error))
             .finally(() => {
                 running = false;
-            }));
+            });
+
+        track(reconcileTask);
     }, RECONCILE_INTERVAL_MS);
 
     return () => clearInterval(timer);
@@ -80,11 +82,15 @@ async function startTelegramPostSync(options: {
 
     loadPushedNoteHashes();
 
-    own(watchVaultForNoteChanges((relativePath) => {
+    const stopWatching = watchVaultForNoteChanges((relativePath) => {
         if (!signal.aborted) {
-            track(syncNoteToTelegramPost(relativePath));
+            const syncTask = syncNoteToTelegramPost(relativePath);
+
+            track(syncTask);
         }
-    }));
+    });
+
+    own(stopWatching);
 
     const tracked = await scanVaultForTrackedNotes();
 
@@ -100,7 +106,9 @@ async function startTelegramPostSync(options: {
         return;
     }
 
-    own(startReconcileLoop(signal, track));
+    const stopReconcileLoop = startReconcileLoop(signal, track);
+
+    own(stopReconcileLoop);
 
     logger.info(
         {
@@ -137,7 +145,7 @@ export function startTelegramPostSyncInBackground(): { close: () => Promise<void
     };
 
     signal.addEventListener('abort', stopScheduling, { once: true });
-    track(startTelegramPostSync({
+    const startTask = startTelegramPostSync({
         signal,
         track,
         own,
@@ -145,7 +153,9 @@ export function startTelegramPostSyncInBackground(): { close: () => Promise<void
         if (!signal.aborted) {
             await reportSyncError('Telegram post sync failed to start', error);
         }
-    }));
+    });
+
+    track(startTask);
 
     return {
         close: async () => {

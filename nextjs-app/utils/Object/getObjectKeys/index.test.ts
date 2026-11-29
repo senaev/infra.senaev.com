@@ -18,7 +18,9 @@ describe('getObjectKeys', () => {
     const testInstance = new TestClass(1, 2);
 
     it('native (just own properties)', () => {
-        expect(getObjectKeys(testInstance)).toEqual([
+        const objectKeys = getObjectKeys(testInstance);
+
+        expect(objectKeys).toEqual([
             'prop1',
             'prop2',
         ]);

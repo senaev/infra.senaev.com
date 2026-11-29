@@ -40,12 +40,13 @@ export function parseCsvQuery(input: unknown) {
             'expectedHash',
         ]);
         const name = requiredNonEmptyString(table, 'name');
+        const lowerName = name.toLowerCase();
 
-        if (!/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(name) || name.toLowerCase().startsWith('sqlite_') || names.has(name.toLowerCase())) {
+        if (!/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(name) || lowerName.startsWith('sqlite_') || names.has(lowerName)) {
             throw invalidArguments('Table names must be unique SQL identifiers, excluding sqlite_ names');
         }
 
-        names.add(name.toLowerCase());
+        names.add(lowerName);
         const { folder } = table;
         const hasFolder = folder !== undefined;
 
@@ -119,7 +120,9 @@ export function parseCsvQuery(input: unknown) {
         throw invalidArguments('params must contain at most 100 strings (up to 65536 characters) or null values');
     }
 
-    if (Buffer.byteLength(JSON.stringify(params)) > 65536) {
+    const paramsJson = JSON.stringify(params);
+
+    if (Buffer.byteLength(paramsJson) > 65536) {
         throw invalidArguments('Serialized params must fit within 64 KiB total');
     }
 
@@ -167,7 +170,11 @@ const executeCsvQuery = createCommandAdapter(parseCsvQuery, async (config: Vault
                 const names = await readdir(absolute);
 
                 paths = names.filter((name) => name.toLowerCase().endsWith('.csv'))
-                    .map((name) => normalizeVaultPath(join(table.folder!, name), 'path'))
+                    .map((name) => {
+                        const csvPath = join(table.folder!, name);
+
+                        return normalizeVaultPath(csvPath, 'path');
+                    })
                     .sort();
             }
 

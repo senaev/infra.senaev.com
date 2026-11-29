@@ -65,7 +65,11 @@ export function buildActionRequest(action: TrickyDadAction): LlmRequest<PlannedT
                 additionalProperties: false,
             },
         },
-        parse: (value) => action.parseArgs(requireObject(value, action.type)),
+        parse: (value) => {
+            const requireObjectResult = requireObject(value, action.type);
+
+            return action.parseArgs(requireObjectResult);
+        },
     };
 }
 

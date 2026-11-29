@@ -24,6 +24,9 @@ describe('shellQuote with a real shell', () => {
         '; rm -rf / #',
         '',
     ])('reaches the shell unchanged: %j', (value) => {
-        expect(parseWithShell(shellQuote(value))).toBe(value);
+        const shellQuoteResult = shellQuote(value);
+        const parsedWithShell = parseWithShell(shellQuoteResult);
+
+        expect(parsedWithShell).toBe(value);
     });
 });

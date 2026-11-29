@@ -54,7 +54,9 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
     let autoLoginStarted = false;
 
     function sendText(text: string): Promise<void> {
-        return dependencies.sendMarkdown(escapeTelegramMarkdown(text));
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown(text);
+
+        return dependencies.sendMarkdown(escapeTelegramMarkdownResult);
     }
 
     async function reportResult(login: CodexDeviceLogin, result: LoginResult): Promise<void> {
@@ -102,7 +104,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
         }
 
         logger.info('👉 Sending the Codex login link');
-        await dependencies.sendMarkdown([
+        const joinedPath = [
             escapeTelegramMarkdown(intro),
             escapeTelegramMarkdown('Open the link, sign in to ChatGPT, and enter this code. It expires in 15 minutes.'),
             telegramLink({
@@ -110,7 +112,9 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
                 url: prompt.url,
             }),
             telegramCode(prompt.code),
-        ].join('\n\n'));
+        ].join('\n\n');
+
+        await dependencies.sendMarkdown(joinedPath);
 
         void login.result
             .then((result) => reportResult(login, result))
@@ -122,7 +126,9 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
     return {
         async handleAuthCommand() {
             if (running === null && await dependencies.isLoggedIn()) {
-                await dependencies.sendMarkdown(escapeTelegramMarkdown('✅ Codex is logged in.'), LOGGED_IN_KEYBOARD);
+                const escapeTelegramMarkdownResult = escapeTelegramMarkdown('✅ Codex is logged in.');
+
+                await dependencies.sendMarkdown(escapeTelegramMarkdownResult, LOGGED_IN_KEYBOARD);
 
                 return;
             }
@@ -186,17 +192,21 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
                     reason,
                     connectionError,
                 }, '⚠️ Could not create a Codex pairing code');
-                await sendText(lines.join('\n\n'));
+                const joinedPath = lines.join('\n\n');
+
+                await sendText(joinedPath);
 
                 return;
             }
 
             logger.info({ expiresAt: pairing.expiresAt.toISOString() }, '👉 Sending a Codex pairing code');
-            await dependencies.sendMarkdown([
+            const joinedPath2 = [
                 escapeTelegramMarkdown('🔗 Pairing code for Codex on the server:'),
                 telegramCode(pairing.code),
                 escapeTelegramMarkdown(`In the ChatGPT app: Codex → Connect computer → Start pairing → Pair manually. The code is valid until ${pairing.expiresAt.toISOString().slice(11, 16)} UTC.`),
-            ].join('\n\n'));
+            ].join('\n\n');
+
+            await dependencies.sendMarkdown(joinedPath2);
         },
 
         async checkLogin() {

@@ -12,7 +12,10 @@ import { assertExistingFile, assertExistingFolder } from './fileAccess';
 let root: string;
 
 beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'file-access-cancel-regression-'));
+    const tmpdirResult = tmpdir();
+    const joined = join(tmpdirResult, 'file-access-cancel-regression-');
+
+    root = await mkdtemp(joined);
 });
 afterEach(async () => {
     await rm(root, {
@@ -48,11 +51,19 @@ describe.each([
         const controller = new AbortController();
         const reason = Object.assign(new Error('cancelled during path checking'), { code: 'ENOENT' });
 
-        await expect(assertExisting(join(root, 'missing'), abortDuringPathCheck(controller, reason))).rejects.toBe(reason);
+        const joined = join(root, 'missing');
+        const abortDuringPathCheckResult = abortDuringPathCheck(controller, reason);
+        const assertExistingResult = assertExisting(joined, abortDuringPathCheckResult);
+
+        await expect(assertExistingResult).rejects.toBe(reason);
         expect(controller.signal.aborted).toBe(true);
     });
 
     it('reports a missing path as not_found', async () => {
-        await expect(assertExisting(join(root, 'missing'), createCommandExecution())).rejects.toMatchObject({ code: 'not_found' });
+        const joined = join(root, 'missing');
+        const commandExecution = createCommandExecution();
+        const assertExistingResult = assertExisting(joined, commandExecution);
+
+        await expect(assertExistingResult).rejects.toMatchObject({ code: 'not_found' });
     });
 });

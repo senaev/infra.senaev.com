@@ -6,73 +6,89 @@ import { checkRangesIntersection } from './checkRangesIntersection';
 
 describe('checkRangesIntersection', () => {
     it('should return true when ranges overlap', () => {
-        expect(checkRangesIntersection([
+        const checkRangesIntersectionResult = checkRangesIntersection([
             1,
             5,
         ], [
             3,
             7,
-        ])).toBe(true);
+        ]);
 
-        expect(checkRangesIntersection([
+        expect(checkRangesIntersectionResult).toBe(true);
+
+        const checkRangesIntersectionResult2 = checkRangesIntersection([
             3,
             7,
         ], [
             1,
             5,
-        ])).toBe(true);
+        ]);
+
+        expect(checkRangesIntersectionResult2).toBe(true);
     });
 
     it('should return true when one range is contained within another', () => {
-        expect(checkRangesIntersection([
+        const checkRangesIntersectionResult = checkRangesIntersection([
             1,
             10,
         ], [
             3,
             7,
-        ])).toBe(true);
+        ]);
 
-        expect(checkRangesIntersection([
+        expect(checkRangesIntersectionResult).toBe(true);
+
+        const checkRangesIntersectionResult2 = checkRangesIntersection([
             3,
             7,
         ], [
             1,
             10,
-        ])).toBe(true);
+        ]);
+
+        expect(checkRangesIntersectionResult2).toBe(true);
     });
 
     it('should return false when ranges touch at endpoints', () => {
-        expect(checkRangesIntersection([
+        const checkRangesIntersectionResult = checkRangesIntersection([
             1,
             5,
         ], [
             5,
             10,
-        ])).toBe(false);
+        ]);
 
-        expect(checkRangesIntersection([
+        expect(checkRangesIntersectionResult).toBe(false);
+
+        const checkRangesIntersectionResult2 = checkRangesIntersection([
             5,
             10,
         ], [
             1,
             5,
-        ])).toBe(false);
+        ]);
+
+        expect(checkRangesIntersectionResult2).toBe(false);
     });
 
     it('should return false when ranges do not intersect', () => {
-        expect(checkRangesIntersection([
+        const checkRangesIntersectionResult = checkRangesIntersection([
             1,
             5,
         ], [
             6,
             10,
-        ])).toBe(false);
-        expect(checkRangesIntersection([
+        ]);
+
+        expect(checkRangesIntersectionResult).toBe(false);
+        const checkRangesIntersectionResult2 = checkRangesIntersection([
             6,
             10,
         ], [
             1,
             5,
-        ])).toBe(false);
+        ]);
+
+        expect(checkRangesIntersectionResult2).toBe(false);
     });
 });

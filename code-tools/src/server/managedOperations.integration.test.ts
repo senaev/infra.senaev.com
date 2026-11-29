@@ -61,8 +61,10 @@ describe('managed execution HTTP contract', () => {
     }
 
     async function completed(tool: string, payload: Record<string, unknown>) {
+        const body = (await call(tool, payload)).json<OperationLaunchReply>();
+
         return await completeOperation(
-            (await call(tool, payload)).json<OperationLaunchReply>(),
+            body,
             async (args) => (await call('operation_result', args)).json<OperationObservation>()
         ) as unknown as Reply;
     }
@@ -111,14 +113,19 @@ describe('managed execution HTTP contract', () => {
         });
         const { id } = body.operation;
 
-        expect((await call('operation_result', { id })).json<Reply>()).toMatchObject({
+        const body2 = (await call('operation_result', { id })).json<Reply>();
+
+        expect(body2).toMatchObject({
             result: { entries: body.entries },
             operation: {
                 id,
                 state: 'completed',
             },
         });
-        expect((await call('operations')).json<Reply>().operations).toContainEqual(expect.objectContaining({ id }));
+        const { operations } = (await call('operations')).json<Reply>();
+        const expectedOperation = expect.objectContaining({ id });
+
+        expect(operations).toContainEqual(expectedOperation);
     });
 
     it('does not abort execution when the observation client disconnects', async () => {
@@ -191,7 +198,9 @@ describe('managed execution HTTP contract', () => {
             expect.objectContaining({ text: 'started\n' }),
             expect.objectContaining({ text: 'diagnostic\n' }),
         ]);
-        expect((await call('operation_status', { id })).json<Reply>()).toEqual(status);
+        const body2 = (await call('operation_status', { id })).json<Reply>();
+
+        expect(body2).toEqual(status);
         expect((await list({
             timeoutSeconds: 10800,
             requestId: 'slow',
@@ -199,7 +208,9 @@ describe('managed execution HTTP contract', () => {
         expect(run).toHaveBeenCalledTimes(1);
         await call('operation_cancel', { id });
         await vi.waitFor(async () => {
-            expect((await call('operation_result', { id })).json<Reply>()).toMatchObject({
+            const cancelledResult = (await call('operation_result', { id })).json<Reply>();
+
+            expect(cancelledResult).toMatchObject({
                 operation: { state: 'cancelled' },
                 result: { code: 'cancelled' },
             });
@@ -290,7 +301,9 @@ describe('managed execution HTTP contract', () => {
         await vi.advanceTimersByTimeAsync(1000);
         const response = await pending;
 
-        expect(response.json<Reply>()).toMatchObject({
+        const body = response.json<Reply>();
+
+        expect(body).toMatchObject({
             status: 'error',
             code: 'timed_out',
             operation: {

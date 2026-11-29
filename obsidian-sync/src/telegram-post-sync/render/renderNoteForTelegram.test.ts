@@ -22,7 +22,8 @@ describe('renderNoteForTelegram', () => {
             'Last line',
         ].join('\n');
 
-        expect(renderNoteForTelegram(note).markdown).toBe([
+        const { markdown } = renderNoteForTelegram(note);
+        const expectedMarkdown = [
             '# 🪨 Song',
             '',
             'C Am F G',
@@ -33,7 +34,9 @@ describe('renderNoteForTelegram', () => {
             '',
             'Second verse  ',
             'Last line',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(markdown).toBe(expectedMarkdown);
     });
 
     it('preserves paragraph breaks around escaped autolinks', () => {
@@ -49,7 +52,8 @@ describe('renderNoteForTelegram', () => {
             'Last',
         ].join('\n');
 
-        expect(renderNoteForTelegram(note).markdown).toBe([
+        const { markdown } = renderNoteForTelegram(note);
+        const expectedMarkdown = [
             '# 🪨 Song',
             '',
             'First  ',
@@ -59,7 +63,9 @@ describe('renderNoteForTelegram', () => {
             'Existing\\',
             'www&#46;example.com  ',
             'Last',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(markdown).toBe(expectedMarkdown);
     });
 
     it('keeps existing hard breaks and block structure around paragraph breaks', () => {
@@ -89,7 +95,8 @@ describe('renderNoteForTelegram', () => {
             'Next line',
         ].join('\n');
 
-        expect(renderNoteForTelegram(note).markdown).toBe([
+        const { markdown } = renderNoteForTelegram(note);
+        const expectedMarkdown = [
             '# 🪨 Song',
             '',
             'Existing  ',
@@ -113,6 +120,8 @@ describe('renderNoteForTelegram', () => {
             'Inline `code on',
             'two lines`  ',
             'Next line',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(markdown).toBe(expectedMarkdown);
     });
 });

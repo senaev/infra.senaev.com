@@ -102,16 +102,20 @@ beforeAll(async () => {
     ]);
     protectedOrigin = originOf(protectedServer, 'https');
     publicOrigin = originOf(publicServer, 'http');
-    allowedClient = createClient(protectedOrigin, await issueTestCertificate({
+    const issueTestCertificateResult = await issueTestCertificate({
         ca,
         dnsName: CLUSTER_HELPER,
         usage: 'client',
-    }));
-    otherServiceClient = createClient(protectedOrigin, await issueTestCertificate({
+    });
+
+    allowedClient = createClient(protectedOrigin, issueTestCertificateResult);
+    const issueTestCertificateResult2 = await issueTestCertificate({
         ca,
         dnsName: 'nextjs-app.test.svc.cluster.local',
         usage: 'client',
-    }));
+    });
+
+    otherServiceClient = createClient(protectedOrigin, issueTestCertificateResult2);
 });
 
 afterAll(async () => {
@@ -153,7 +157,9 @@ describe('public vault routes', () => {
         const response = await fetch(`${publicOrigin}/`);
 
         expect(response.status).toBe(400);
-        expect(await response.text()).toContain('Missing required query parameter');
+        const textResult = await response.text();
+
+        expect(textResult).toContain('Missing required query parameter');
     });
 
     it.each(PROTECTED_REQUESTS)('do not carry the protected route $method $path', async ({ method, path }) => {
@@ -161,6 +167,8 @@ describe('public vault routes', () => {
 
         // A GET falls into the catch-all of the published-file routes, which needs a ?note= or ?file=.
         expect(response.status).toBe(method === 'GET' ? 400 : 404);
-        expect(await response.text()).not.toContain('"status":"ok"');
+        const textResult = await response.text();
+
+        expect(textResult).not.toContain('"status":"ok"');
     });
 });

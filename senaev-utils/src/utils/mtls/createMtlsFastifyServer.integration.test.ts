@@ -21,28 +21,38 @@ const clients: MtlsClient[] = [];
 
 afterEach(async () => {
     vi.useRealTimers();
-    await Promise.all(clients.splice(0).map((client) => client.close()));
-    await Promise.all(servers.splice(0).map((server) => server.close()));
+    const mappedItems = clients.splice(0).map((client) => client.close());
+
+    await Promise.all(mappedItems);
+    const mappedItems2 = servers.splice(0).map((server) => server.close());
+
+    await Promise.all(mappedItems2);
 });
 
 async function issuePair(ca: Awaited<ReturnType<typeof createTestCa>>) {
+    const serverCertificate = await issueTestCertificate({
+        ca,
+        dnsName: 'localhost',
+        usage: 'server',
+    });
+    const server = parseTlsCredentials(serverCertificate);
+    const clientCertificate = await issueTestCertificate({
+        ca,
+        dnsName: CALLER_NAME,
+        usage: 'client',
+    });
+    const client = parseTlsCredentials(clientCertificate);
+
     return {
-        server: parseTlsCredentials(await issueTestCertificate({
-            ca,
-            dnsName: 'localhost',
-            usage: 'server',
-        })),
-        client: parseTlsCredentials(await issueTestCertificate({
-            ca,
-            dnsName: CALLER_NAME,
-            usage: 'client',
-        })),
+        server,
+        client,
     };
 }
 
 describe('createMtlsFastifyServer', () => {
     it('gives the routes the caller of a valid certificate, and answers 401 once the certificate has expired on an open connection', async () => {
-        const pair = await issuePair(await createTestCa());
+        const testCa = await createTestCa();
+        const pair = await issuePair(testCa);
         const server = createMtlsFastifyServer({
             Fastify,
             logger: pino({ level: 'silent' }),
@@ -50,7 +60,11 @@ describe('createMtlsFastifyServer', () => {
         });
 
         servers.push(server);
-        server.get('/', (request) => String((request as FastifyRequestWithMtls).mtlsCaller?.hasDnsName(CALLER_NAME)));
+        server.get('/', (request) => {
+            const hasDnsNameResult = (request as FastifyRequestWithMtls).mtlsCaller?.hasDnsName(CALLER_NAME);
+
+            return String(hasDnsNameResult);
+        });
         await server.listen({
             port: 0,
             host: '127.0.0.1',
@@ -67,7 +81,9 @@ describe('createMtlsFastifyServer', () => {
         const valid = await client.fetch(`${origin}/`);
 
         expect(valid.status).toBe(200);
-        expect(await valid.text()).toBe('true');
+        const text = await valid.text();
+
+        expect(text).toBe('true');
 
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(pair.client.validTo.getTime() + 1000);
@@ -75,12 +91,16 @@ describe('createMtlsFastifyServer', () => {
         const expired = await client.fetch(`${origin}/`);
 
         expect(expired.status).toBe(401);
-        expect(await expired.json()).toMatchObject({ message: 'The client certificate is expired' });
+        const body = await expired.json();
+
+        expect(body).toMatchObject({ message: 'The client certificate is expired' });
     });
 
     it('serves a client with a certificate of the CA, and takes a renewal from the signal for new connections', async () => {
-        const first = await issuePair(await createTestCa());
-        const renewed = await issuePair(await createTestCa('renewed-ca'));
+        const testCa = await createTestCa();
+        const first = await issuePair(testCa);
+        const testCa2 = await createTestCa('renewed-ca');
+        const renewed = await issuePair(testCa2);
         const serverCredentials = new Signal(first.server);
         const server = createMtlsFastifyServer({
             Fastify,

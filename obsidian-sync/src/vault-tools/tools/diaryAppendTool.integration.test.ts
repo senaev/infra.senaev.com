@@ -53,8 +53,10 @@ describe('diaryAppendTool', () => {
                 },
             ],
         });
-        const day = await readFile(path(DAY), 'utf8');
-        const other = await readFile(path(OTHER_DAY), 'utf8');
+        const filePath = path(DAY);
+        const day = await readFile(filePath, 'utf8');
+        const filePath2 = path(OTHER_DAY);
+        const other = await readFile(filePath2, 'utf8');
 
         expect(day).toMatch(new RegExp(`^Morning\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n\\n${record('2026-11-18', 'Second\\.').source}\\n\\n${MARKER}\\nEnd\\n$`));
         expect(other).toMatch(new RegExp(`^Before\\n\\n${record('2026-11-17', 'Yesterday\\.').source}\\n\\n${MARKER}\\nAfter\\n$`));
@@ -90,13 +92,15 @@ describe('diaryAppendTool', () => {
                 },
             ],
         });
-        const content = await readFile(path(DAY), 'utf8');
+        const filePath = path(DAY);
+        const content = await readFile(filePath, 'utf8');
 
         expect(result.notes[0]).toMatchObject({
             path: DAY,
             created: true,
         });
-        expect(content.replace(/\n\[\[2026-11-18\|.*✍️\n/, '')).toBe(renderDailyNote('2026-11-18', {
+        const replaceResult = content.replace(/\n\[\[2026-11-18\|.*✍️\n/, '');
+        const dailyNote = renderDailyNote('2026-11-18', {
             notePaths: [
                 'habits/Reminder.md',
                 'archive/Reminder.md',
@@ -115,7 +119,9 @@ describe('diaryAppendTool', () => {
                     },
                 },
             ],
-        }));
+        });
+
+        expect(replaceResult).toBe(dailyNote);
         expect(content).toContain('- [ ] [[Read]]');
         expect(content).toContain('- [ ] [[habits/Reminder|Check the calendar]]');
         expect(content).toMatch(new RegExp(`---\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n\\n${MARKER}\\n\\n---`));
@@ -133,7 +139,10 @@ describe('diaryAppendTool', () => {
             ],
         });
 
-        expect(await readFile(path(DAY), 'utf8')).toContain('window.senaevPersonalTools.filterRemindersForDaily');
+        const filePath = path(DAY);
+        const fileContents = await readFile(filePath, 'utf8');
+
+        expect(fileContents).toContain('window.senaevPersonalTools.filterRemindersForDaily');
     });
 
     it('fails without writing anything when a note has no place for the record', async () => {
@@ -142,7 +151,7 @@ describe('diaryAppendTool', () => {
             [OTHER_DAY]: 'No anchor here\n',
         });
 
-        await expect(diaryAppendTool(config, {
+        const diaryAppendResult = diaryAppendTool(config, {
             records: [
                 {
                     date: '2026-11-18',
@@ -153,12 +162,20 @@ describe('diaryAppendTool', () => {
                     text: 'y',
                 },
             ],
-        })).rejects.toMatchObject({
+        });
+
+        await expect(diaryAppendResult).rejects.toMatchObject({
             code: 'conflict',
             message: expect.stringContaining(OTHER_DAY) as unknown,
         });
-        expect(await readFile(path(DAY), 'utf8')).toBe(`Text\n${MARKER}\n`);
-        expect(await readFile(path(OTHER_DAY), 'utf8')).toBe('No anchor here\n');
+        const filePath = path(DAY);
+        const fileContents = await readFile(filePath, 'utf8');
+
+        expect(fileContents).toBe(`Text\n${MARKER}\n`);
+        const filePath2 = path(OTHER_DAY);
+        const fileContents2 = await readFile(filePath2, 'utf8');
+
+        expect(fileContents2).toBe('No anchor here\n');
     });
 
     it('rejects invalid records and unknown arguments without writing', async () => {
@@ -216,13 +233,18 @@ describe('diaryAppendTool', () => {
             input,
             message,
         ] of invalid) {
-            await expect(diaryAppendTool(config, input)).rejects.toMatchObject({
+            const diaryAppendResult = diaryAppendTool(config, input);
+
+            await expect(diaryAppendResult).rejects.toMatchObject({
                 code: 'invalid_arguments',
                 message: expect.stringContaining(message) as unknown,
             });
         }
 
-        expect(await readFile(path(DAY), 'utf8')).toBe('keep');
+        const filePath = path(DAY);
+        const fileContents = await readFile(filePath, 'utf8');
+
+        expect(fileContents).toBe('keep');
     });
 
     it('never loses an edit that another writer saves while the call runs', async () => {
@@ -242,7 +264,9 @@ describe('diaryAppendTool', () => {
             execution.checkpoint = async () => {
                 calls++;
                 if (calls === k) {
-                    await appendFile(path(DAY), edit);
+                    const filePath = path(DAY);
+
+                    await appendFile(filePath, edit);
                 }
 
                 await checkpoint();
@@ -256,7 +280,8 @@ describe('diaryAppendTool', () => {
                     },
                 ],
             }, execution).then(() => undefined, (reason: unknown) => reason);
-            const content = await readFile(path(DAY), 'utf8');
+            const filePath = path(DAY);
+            const content = await readFile(filePath, 'utf8');
             const edited = calls >= k;
 
             if (error === undefined) {
@@ -279,31 +304,46 @@ describe('diaryAppendTool', () => {
     it('rejects a record that contains an anchor line without writing', async () => {
         const { config, path } = await vaultWith({ [DAY]: `Text\n${MARKER}\n` });
 
-        await expect(diaryAppendTool(config, {
+        const diaryAppendResult = diaryAppendTool(config, {
             records: [
                 {
                     date: '2026-11-18',
                     text: `First\n${MARKER}\nSecond`,
                 },
             ],
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
-        expect(await readFile(path(DAY), 'utf8')).toBe(`Text\n${MARKER}\n`);
+        });
+
+        await expect(diaryAppendResult).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const filePath = path(DAY);
+        const fileContents = await readFile(filePath, 'utf8');
+
+        expect(fileContents).toBe(`Text\n${MARKER}\n`);
     });
 
     it('refuses to write through a symlinked folder', async () => {
         const { config, path } = await vaultWith({ '.obsidian/day/2026-11-18.md': `${MARKER}\n` });
 
-        await mkdir(path('periodic'));
-        await symlink(path('.obsidian/day'), path('periodic/day'));
+        const periodicPath = path('periodic');
 
-        await expect(diaryAppendTool(config, {
+        await mkdir(periodicPath);
+        const dayPath = path('.obsidian/day');
+        const dayPath2 = path('periodic/day');
+
+        await symlink(dayPath, dayPath2);
+
+        const diaryAppendResult = diaryAppendTool(config, {
             records: [
                 {
                     date: '2026-11-18',
                     text: 'x',
                 },
             ],
-        })).rejects.toMatchObject({ code: 'forbidden_path' });
-        expect(await readFile(path('.obsidian/day/2026-11-18.md'), 'utf8')).toBe(`${MARKER}\n`);
+        });
+
+        await expect(diaryAppendResult).rejects.toMatchObject({ code: 'forbidden_path' });
+        const filePath = path('.obsidian/day/2026-11-18.md');
+        const fileContents = await readFile(filePath, 'utf8');
+
+        expect(fileContents).toBe(`${MARKER}\n`);
     });
 });

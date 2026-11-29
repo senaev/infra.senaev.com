@@ -14,7 +14,10 @@ export function createSimpleMovingAverageSeries({
         if (i < windowSize - 1) {
             movingAverageData.push(undefined);
         } else {
-            movingAverageData.push(mean(series.slice(i - windowSize + 1, i + 1)));
+            const slice2 = series.slice(i - windowSize + 1, i + 1);
+            const meanResult = mean(slice2);
+
+            movingAverageData.push(meanResult);
         }
     }
 

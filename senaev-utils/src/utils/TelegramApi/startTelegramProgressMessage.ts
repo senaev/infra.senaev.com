@@ -40,8 +40,10 @@ export function startTelegramProgressMessage({
     });
 
     const timer = setInterval(() => {
+        const roundResult = Math.round((Date.now() - startedAt) / 1000);
+
         void message
-            .edit({ text: buildText(Math.round((Date.now() - startedAt) / 1000)) })
+            .edit({ text: buildText(roundResult) })
             .catch((error: unknown) => {
                 onWriteError?.(error);
             });

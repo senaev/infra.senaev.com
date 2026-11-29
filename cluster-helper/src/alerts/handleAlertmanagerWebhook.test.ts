@@ -54,14 +54,15 @@ function getMessage(alert: ReturnType<typeof createAlert>): string {
 
 describe('handleAlertmanagerWebhookInternal', () => {
     it('puts the VPS, summary, time, job and pod each on its own line', () => {
-        const message = getMessage(createAlert({
+        const alert = createAlert({
             labels: {
                 node: 'galkin',
                 job: 'node-exporter',
                 pod: 'vm-stack-prometheus-node-exporter-x8dzm',
             },
             annotations: { summary: '3.7GiB free on / (/dev/vda1)' },
-        }));
+        });
+        const message = getMessage(alert);
         const [header] = message.split('</details>');
         const visibleLines = header?.split('<details>')[0]?.trim().split('  \n');
 
@@ -76,7 +77,8 @@ describe('handleAlertmanagerWebhookInternal', () => {
     });
 
     it('skips the lines of missing labels instead of failing', () => {
-        const message = getMessage(createAlert());
+        const alert = createAlert();
+        const message = getMessage(alert);
 
         expect(message).not.toContain('**VPS:**');
         expect(message).not.toContain('**Job:**');

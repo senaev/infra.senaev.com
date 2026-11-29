@@ -49,7 +49,9 @@ describe('remindersListTool', () => {
 
         const result = await remindersListTool(testVault.config, {});
 
-        expect(result.reminders.map((reminder) => `${reminder.path}:${reminder.line} ${reminder.description}`)).toEqual([
+        const remindersItems = result.reminders.map((reminder) => `${reminder.path}:${reminder.line} ${reminder.description}`);
+
+        expect(remindersItems).toEqual([
             'b.md:2 B urgent',
             'a.md:4 A done',
             'a.md:8 in a callout',
@@ -94,31 +96,45 @@ describe('remindersListTool', () => {
 
         const listDescriptions = async (args: Record<string, unknown>) => (await remindersListTool(testVault.config, args)).reminders.map((reminder) => reminder.description);
 
-        expect(await listDescriptions({
+        const listDescriptionsResult7 = await listDescriptions({
             status: [
                 'done',
                 'cancelled',
             ],
-        })).toEqual([
+        });
+
+        expect(listDescriptionsResult7).toEqual([
             'Buy milk',
             'Buy bread',
         ]);
-        expect(await listDescriptions({ queries: ['pay'] })).toEqual([
+        const listDescriptionsResult5 = await listDescriptions({ queries: ['pay'] });
+
+        expect(listDescriptionsResult5).toEqual([
             'Pay electricity',
             'Pay rent',
             'Pay taxes',
         ]);
-        expect(await listDescriptions({
+        const listDescriptionsResult6 = await listDescriptions({
             queries: [
                 'pay',
                 'rent',
             ],
             match: 'all',
-        })).toEqual(['Pay rent']);
-        expect(await listDescriptions({ dateTo: '2026-11-15' })).toEqual(['Pay rent']);
-        expect(await listDescriptions({ closedFrom: '2026-10-11' })).toEqual(['Buy bread']);
-        expect(await listDescriptions({ priority: ['low'] })).toEqual(['Pay taxes']);
-        expect(await listDescriptions({ folder: 'work' })).toHaveLength(4);
+        });
+
+        expect(listDescriptionsResult6).toEqual(['Pay rent']);
+        const listDescriptionsResult3 = await listDescriptions({ dateTo: '2026-11-15' });
+
+        expect(listDescriptionsResult3).toEqual(['Pay rent']);
+        const listDescriptionsResult4 = await listDescriptions({ closedFrom: '2026-10-11' });
+
+        expect(listDescriptionsResult4).toEqual(['Buy bread']);
+        const listDescriptionsResult2 = await listDescriptions({ priority: ['low'] });
+
+        expect(listDescriptionsResult2).toEqual(['Pay taxes']);
+        const listDescriptionsResult = await listDescriptions({ folder: 'work' });
+
+        expect(listDescriptionsResult).toHaveLength(4);
 
         const page = await remindersListTool(testVault.config, {
             limit: 2,
@@ -151,18 +167,24 @@ describe('remindersListTool', () => {
             date: '2026-10-14',
             isActive: false,
         });
-        expect(past.reminders.map((reminder) => reminder.description)).toEqual(['closed another day']);
+        const remindersItems2 = past.reminders.map((reminder) => reminder.description);
+
+        expect(remindersItems2).toEqual(['closed another day']);
 
         // A past note is not active, also when it is the latest one and today's note does not exist.
         const latest = await remindersListTool(testVault.config, { dailyNote: '2026-10-15' });
 
         expect(latest.dailyNote?.isActive).toBe(false);
-        expect(latest.reminders.map((reminder) => reminder.description)).toEqual(['closed that day']);
+        const remindersItems = latest.reminders.map((reminder) => reminder.description);
+
+        expect(remindersItems).toEqual(['closed that day']);
 
         const today = await remindersListTool(testVault.config, { dailyNote: 'today' });
 
         expect(today.dailyNote?.isActive).toBe(true);
-        expect(today.reminders.map((reminder) => reminder.description)).toEqual([
+        const remindersItems3 = today.reminders.map((reminder) => reminder.description);
+
+        expect(remindersItems3).toEqual([
             'overdue',
             'undated',
         ]);
@@ -185,7 +207,10 @@ describe('remindersCreateTool', () => {
 
         const written = '- [ ] Buy a [[Travel scale]] 🌱 Agent 📅 2026-11-01\n\n- [ ] Old reminder 🌱 Alisa\n';
 
-        expect(await readFile(testVault.path(STREAM), 'utf8')).toBe(written);
+        const filePath = testVault.path(STREAM);
+        const fileContents = await readFile(filePath, 'utf8');
+
+        expect(fileContents).toBe(written);
         expect(result).toMatchObject({
             path: STREAM,
             hash: hashContent(written),
@@ -226,7 +251,9 @@ describe('remindersCreateTool', () => {
             date: '2026-11-02',
         });
 
-        expect(await readFile(testVault.path('n.md'), 'utf8')).toBe([
+        const nPath = testVault.path('n.md');
+        const nContents = await readFile(nPath, 'utf8');
+        const joinResult = [
             '# Title',
             'Text',
             '',
@@ -236,7 +263,9 @@ describe('remindersCreateTool', () => {
             '',
             '## Next',
             '',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(nContents).toBe(joinResult);
     });
 
     it('refuses a missing line, a raw block, a stale hash and a bad reminder', async () => {
@@ -254,37 +283,50 @@ describe('remindersCreateTool', () => {
             4,
             7,
         ]) {
-            await expect(remindersCreateTool(testVault.config, {
+            const remindersCreateResult2 = remindersCreateTool(testVault.config, {
                 ...base,
                 afterLine,
-            })).rejects.toMatchObject({ code: 'invalid_arguments' });
+            });
+
+            await expect(remindersCreateResult2).rejects.toMatchObject({ code: 'invalid_arguments' });
         }
 
-        await expect(remindersCreateTool(testVault.config, {
+        const remindersCreateResult = remindersCreateTool(testVault.config, {
             ...base,
             afterLine: 99,
-        })).rejects.toThrow(/does not exist: the note has 9 lines/u);
-        await expect(remindersCreateTool(testVault.config, {
+        });
+
+        await expect(remindersCreateResult).rejects.toThrow(/does not exist: the note has 9 lines/u);
+        const remindersCreateResult5 = remindersCreateTool(testVault.config, {
             ...base,
             afterLine: 3,
             expectedHash: hashContent('old'),
-        })).rejects.toMatchObject({ code: 'conflict' });
-        await expect(remindersCreateTool(testVault.config, {
+        });
+
+        await expect(remindersCreateResult5).rejects.toMatchObject({ code: 'conflict' });
+        const remindersCreateResult3 = remindersCreateTool(testVault.config, {
             ...base,
             afterLine: 3,
             recurrence: 'every week',
-        })).rejects.toThrow(/needs "date"/u);
-        await expect(remindersCreateTool(testVault.config, {
+        });
+
+        await expect(remindersCreateResult3).rejects.toThrow(/needs "date"/u);
+        const remindersCreateResult4 = remindersCreateTool(testVault.config, {
             ...base,
             path: 'missing.md',
             afterLine: 0,
-        })).rejects.toMatchObject({ code: 'not_found' });
+        });
+
+        await expect(remindersCreateResult4).rejects.toMatchObject({ code: 'not_found' });
 
         await remindersCreateTool(testVault.config, {
             ...base,
             afterLine: 3,
         });
-        expect(await readFile(testVault.path('n.md'), 'utf8')).toContain('---\n- [ ] Reminder 🌱 Agent\n```');
+        const nPath = testVault.path('n.md');
+        const nContents = await readFile(nPath, 'utf8');
+
+        expect(nContents).toContain('---\n- [ ] Reminder 🌱 Agent\n```');
     });
 });
 
@@ -303,13 +345,17 @@ describe('remindersUpdateTool', () => {
             },
         });
 
-        expect(await readFile(testVault.path('w.md'), 'utf8')).toBe([
+        const wPath = testVault.path('w.md');
+        const wContents = await readFile(wPath, 'utf8');
+        const joinResult = [
             'Intro',
             '- [x] Reimburse kindergarten 🔁 every 3 months 📅 2026-05-01 ✅ 2026-06-25',
             '- [ ] Reimburse kindergarten 🔁 every 3 months 📅 2026-08-01',
             'End',
             '',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(wContents).toBe(joinResult);
         expect(result.reminder).toMatchObject({
             line: 2,
             status: 'done',
@@ -363,43 +409,60 @@ describe('remindersUpdateTool', () => {
             changes: { status: 'done' },
         };
 
-        await expect(remindersUpdateTool(testVault.config, {
+        const remindersUpdateResult7 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 1,
-        })).rejects.toMatchObject({
+        });
+
+        await expect(remindersUpdateResult7).rejects.toMatchObject({
             code: 'invalid_arguments',
             details: {
                 expected: '- [ ] Plan',
                 actual: '- [ ] Plan ⏳ 2026-11-01',
             },
         });
-        await expect(remindersUpdateTool(testVault.config, {
+        const remindersUpdateResult4 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 2,
-        })).rejects.toMatchObject({ details: { expected: '- [ ] Nested' } });
-        await expect(remindersUpdateTool(testVault.config, {
+        });
+
+        await expect(remindersUpdateResult4).rejects.toMatchObject({ details: { expected: '- [ ] Nested' } });
+        const remindersUpdateResult3 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 3,
-        })).rejects.toThrow('Line 3 is not a reminder');
-        await expect(remindersUpdateTool(testVault.config, {
+        });
+
+        await expect(remindersUpdateResult3).rejects.toThrow('Line 3 is not a reminder');
+        const remindersUpdateResult = remindersUpdateTool(testVault.config, {
             ...base,
             line: 4,
-        })).rejects.toThrow(/needs "date"/u);
-        await expect(remindersUpdateTool(testVault.config, {
+        });
+
+        await expect(remindersUpdateResult).rejects.toThrow(/needs "date"/u);
+        const remindersUpdateResult2 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 9,
-        })).rejects.toThrow(/does not exist/u);
-        await expect(remindersUpdateTool(testVault.config, {
+        });
+
+        await expect(remindersUpdateResult2).rejects.toThrow(/does not exist/u);
+        const remindersUpdateResult5 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 1,
             changes: { status: null },
-        })).rejects.toThrow(/cannot be null/u);
-        await expect(remindersUpdateTool(testVault.config, {
+        });
+
+        await expect(remindersUpdateResult5).rejects.toThrow(/cannot be null/u);
+        const remindersUpdateResult6 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 5,
             changes: { description: 'Plain 📅 2026-01-01' },
-        })).rejects.toThrow(/read back/u);
-        expect(await readFile(testVault.path('t.md'), 'utf8')).toBe(content);
+        });
+
+        await expect(remindersUpdateResult6).rejects.toThrow(/read back/u);
+        const tPath = testVault.path('t.md');
+        const tContents = await readFile(tPath, 'utf8');
+
+        expect(tContents).toBe(content);
     });
 });
 

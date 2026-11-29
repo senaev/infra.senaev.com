@@ -12,7 +12,9 @@ async function readVaultNote(path: string): Promise<VaultNote | null> {
     let content: string;
 
     try {
-        content = await readFile(join(OBSIDIAN_VAULT_PATH, path), 'utf8');
+        const absolutePath = join(OBSIDIAN_VAULT_PATH, path);
+
+        content = await readFile(absolutePath, 'utf8');
     } catch (error) {
         // A note can vanish between the walk and the read while sync is running.
         logger.warn({

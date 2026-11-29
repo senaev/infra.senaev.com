@@ -91,7 +91,8 @@ function buildRemovedFilesTree(removedFiles: FileToRemove[]): {
     rootPath: string;
     tree: RemovedFilesTreeNode;
 } {
-    const rootPath = getCommonPathPrefix(removedFiles.map((file) => dirname(file.path)));
+    const mappedItems = removedFiles.map((file) => dirname(file.path));
+    const rootPath = getCommonPathPrefix(mappedItems);
     const tree = createTreeNode();
 
     for (const file of removedFiles) {
@@ -137,7 +138,9 @@ function renderRemovedFilesTree(node: RemovedFilesTreeNode, prefix = ''): string
         const childPrefix = `${prefix}${isLastEntry ? '    ' : '│   '}`;
 
         lines.push(`${prefix}${branchPrefix}${directoryName}/`);
-        lines.push(...renderRemovedFilesTree(childNode, childPrefix));
+        const renderRemovedFilesTreeResult = renderRemovedFilesTree(childNode, childPrefix);
+
+        lines.push(...renderRemovedFilesTreeResult);
     }
 
     for (const file of fileEntries) {
@@ -185,9 +188,10 @@ export async function sendRemovalNotification({
         `${rootPath}/`,
         ...renderRemovedFilesTree(tree),
     ];
+    const joinedPath = treeLines.join('\n');
     const fileLines = [
         telegramBold('Removed:'),
-        telegramCodeBlock(treeLines.join('\n')),
+        telegramCodeBlock(joinedPath),
     ];
     const message = [
         ...summaryLines,
@@ -211,14 +215,18 @@ export async function sendManualCleanupRequiredNotification({
     usedBytes: number;
     occupiedPercent: number;
 }): Promise<void> {
+    const bytes = formatBytes(bytesToRemove, { fractionDigits: 2 });
+    const bytes2 = formatBytes(removableBytes, { fractionDigits: 2 });
+    const bytes3 = formatBytes(usedBytes, { fractionDigits: 2 });
+    const bytes4 = formatBytes(totalBytes, { fractionDigits: 2 });
     const message = [
         telegramBold('⚠️ Manual cleanup required'),
         '',
         'Automatic cleanup could not free enough space.',
-        `${telegramBold('Needed to remove:')} ${telegramCode(formatBytes(bytesToRemove, { fractionDigits: 2 }))}`,
-        `${telegramBold('Can remove automatically:')} ${telegramCode(formatBytes(removableBytes, { fractionDigits: 2 }))}`,
-        `${telegramBold('Disk used now:')} ${telegramCode(formatBytes(usedBytes, { fractionDigits: 2 }))} (${occupiedPercent.toFixed(2)}%)`,
-        `${telegramBold('Total disk size:')} ${telegramCode(formatBytes(totalBytes, { fractionDigits: 2 }))}`,
+        `${telegramBold('Needed to remove:')} ${telegramCode(bytes)}`,
+        `${telegramBold('Can remove automatically:')} ${telegramCode(bytes2)}`,
+        `${telegramBold('Disk used now:')} ${telegramCode(bytes3)} (${occupiedPercent.toFixed(2)}%)`,
+        `${telegramBold('Total disk size:')} ${telegramCode(bytes4)}`,
         '❗️❗️❗️ Please free additional space manually.',
     ].join('\n');
 
@@ -233,7 +241,9 @@ export async function removeFiles(filesToRemove: FileToRemove[]): Promise<void> 
             sizeBytes: file.size,
         }, '🗑️ Removed file');
         try {
-            await rmdir(dirname(file.path));
+            const directory = dirname(file.path);
+
+            await rmdir(directory);
             logger.info({ path: dirname(file.path) }, '🗑️ Removed empty folder');
         } catch {
             // Ignore directories that still contain files or cannot be removed.

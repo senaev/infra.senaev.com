@@ -16,9 +16,15 @@ import {
 
 describe('normalizeRootRelativePath', () => {
     it('reads a leading slash as the root and drops "./" and trailing slashes', () => {
-        expect(normalizeRootRelativePath('/src/a.ts', 'path', 'project')).toBe('src/a.ts');
-        expect(normalizeRootRelativePath('./src/', 'path', 'project')).toBe('src');
-        expect(normalizeRootRelativePath('', 'path', 'project')).toBe('');
+        const normalizeRootRelativePathResult3 = normalizeRootRelativePath('/src/a.ts', 'path', 'project');
+
+        expect(normalizeRootRelativePathResult3).toBe('src/a.ts');
+        const normalizeRootRelativePathResult2 = normalizeRootRelativePath('./src/', 'path', 'project');
+
+        expect(normalizeRootRelativePathResult2).toBe('src');
+        const normalizeRootRelativePathResult = normalizeRootRelativePath('', 'path', 'project');
+
+        expect(normalizeRootRelativePathResult).toBe('');
     });
 
     it('names the root in the error for a path that climbs out of it', () => {
@@ -31,8 +37,13 @@ describe('file system checks', () => {
     let root: string;
 
     beforeEach(async () => {
-        root = await mkdtemp(join(tmpdir(), 'root-relative-path-'));
-        await mkdir(join(root, 'src'));
+        const tmpdirResult = tmpdir();
+        const joined2 = join(tmpdirResult, 'root-relative-path-');
+
+        root = await mkdtemp(joined2);
+        const joined = join(root, 'src');
+
+        await mkdir(joined);
     });
 
     afterEach(async () => {
@@ -43,23 +54,46 @@ describe('file system checks', () => {
     });
 
     it('returns the absolute path when there is no symlink on the way', async () => {
-        await expect(assertNoSymlinkOnPath(root, 'src', createCommandExecution())).resolves.toBe(join(root, 'src'));
+        const commandExecution = createCommandExecution();
+        const assertNoSymlinkOnPathResult = assertNoSymlinkOnPath(root, 'src', commandExecution);
+        const joined = join(root, 'src');
+
+        await expect(assertNoSymlinkOnPathResult).resolves.toBe(joined);
     });
 
     it('rejects a path through a symlink', async () => {
-        await symlink(join(root, 'src'), join(root, 'link'));
+        const joined = join(root, 'src');
+        const joined2 = join(root, 'link');
 
-        await expect(assertNoSymlinkOnPath(root, 'link', createCommandExecution())).rejects.toMatchObject({ code: 'forbidden_path' });
+        await symlink(joined, joined2);
+
+        const commandExecution = createCommandExecution();
+        const assertNoSymlinkOnPathResult = assertNoSymlinkOnPath(root, 'link', commandExecution);
+
+        await expect(assertNoSymlinkOnPathResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 
     it('creates the missing folders for a new file', async () => {
-        await expect(prepareNewFilePath(root, 'src/a/b/c.ts', createCommandExecution())).resolves.toBe(join(root, 'src/a/b/c.ts'));
-        expect((await stat(join(root, 'src/a/b'))).isDirectory()).toBe(true);
+        const commandExecution = createCommandExecution();
+        const prepareNewFilePathResult = prepareNewFilePath(root, 'src/a/b/c.ts', commandExecution);
+        const joined2 = join(root, 'src/a/b/c.ts');
+
+        await expect(prepareNewFilePathResult).resolves.toBe(joined2);
+        const joined = join(root, 'src/a/b');
+        const isDirectoryResult = (await stat(joined)).isDirectory();
+
+        expect(isDirectoryResult).toBe(true);
     });
 
     it('does not create folders below a symlinked folder', async () => {
-        await symlink(join(root, 'src'), join(root, 'link'));
+        const joined = join(root, 'src');
+        const joined2 = join(root, 'link');
 
-        await expect(prepareNewFilePath(root, 'link/new/c.ts', createCommandExecution())).rejects.toMatchObject({ code: 'forbidden_path' });
+        await symlink(joined, joined2);
+
+        const commandExecution = createCommandExecution();
+        const prepareNewFilePathResult = prepareNewFilePath(root, 'link/new/c.ts', commandExecution);
+
+        await expect(prepareNewFilePathResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 });

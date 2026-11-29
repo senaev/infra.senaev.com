@@ -24,57 +24,65 @@ describe('formatTorrentEvent', () => {
     // The result is sent to Telegram as Rich Markdown, so an unescaped character in a
     // torrent name would break the message rather than merely look wrong.
     it('escapes Markdown in the torrent name', () => {
-        const text = formatTorrentEvent(buildEvent({ name: 'Tom & Jerry <1940>' }));
+        const event = buildEvent({ name: 'Tom & Jerry <1940>' });
+        const text = formatTorrentEvent(event);
 
         expect(text).toContain('Tom & Jerry \\<1940\\>');
         expect(text).not.toContain('<1940>');
     });
 
     it('escapes the ampersand before the other entities', () => {
-        const text = formatTorrentEvent(buildEvent({ name: '&<' }));
+        const event = buildEvent({ name: '&<' });
+        const text = formatTorrentEvent(event);
 
         expect(text).toContain('&\\<');
         expect(text).not.toContain('&amp;lt;');
     });
 
     it('reports size and file count for a started download', () => {
-        const text = formatTorrentEvent(buildEvent());
+        const event = buildEvent();
+        const text = formatTorrentEvent(event);
 
         expect(text).toContain('🚀 **Началась загрузка:** Some Release');
         expect(text).toContain('1.0 GB · 3 files');
     });
 
     it('uses the singular form for a single file', () => {
-        const text = formatTorrentEvent(buildEvent({ fileCount: '1' }));
+        const event = buildEvent({ fileCount: '1' });
+        const text = formatTorrentEvent(event);
 
         expect(text).toContain('1 file');
         expect(text).not.toContain('1 files');
     });
 
     it('omits the details line when size and file count are unusable', () => {
-        const text = formatTorrentEvent(buildEvent({
+        const event = buildEvent({
             fileCount: 'not-a-number',
             sizeBytes: '0',
-        }));
+        });
+        const text = formatTorrentEvent(event);
 
         expect(text).not.toContain('💾');
     });
 
     it('shows only the tracker hostname', () => {
-        const text = formatTorrentEvent(buildEvent());
+        const event = buildEvent();
+        const text = formatTorrentEvent(event);
 
         expect(text).toContain('🌐 tracker\\.example\\.com');
     });
 
     // qBittorrent reports pseudo-trackers such as "** [DHT] **", which are not URLs.
     it('falls back to the raw tracker value when it is not a URL', () => {
-        const text = formatTorrentEvent(buildEvent({ tracker: '** [DHT] **' }));
+        const event = buildEvent({ tracker: '** [DHT] **' });
+        const text = formatTorrentEvent(event);
 
         expect(text).toContain('🌐 \\*\\* \\[DHT\\] \\*\\*');
     });
 
     it('renders the finished template instead of the download details', () => {
-        const text = formatTorrentEvent(buildEvent({ event: 'torrent_finished' }));
+        const event = buildEvent({ event: 'torrent_finished' });
+        const text = formatTorrentEvent(event);
 
         expect(text).toContain('🏁 **Загрузка завершена:** Some Release');
         expect(text).not.toContain('💾');

@@ -85,11 +85,13 @@ function createDownloadProgressText({
     elapsedSeconds: number;
     release: ProwlarrRelease;
 }): string {
-    return escapeTelegramMarkdown([
+    const joinedPath = [
         `⬇️ ${release.title ?? 'Untitled'}`,
         '',
         `⏳ Отправляю в qBittorrent… ${elapsedSeconds} сек`,
-    ].join('\n'));
+    ].join('\n');
+
+    return escapeTelegramMarkdown(joinedPath);
 }
 
 async function sendCallbackQueryErrorMessage({
@@ -225,12 +227,14 @@ async function processMediaServerCallbackQueryInternal({
         await downloadProwlarrRelease(release);
 
         logger.info('👉 Editing Telegram message with started download details');
+        const downloadStartedText = createDownloadStartedText({
+            release,
+            startedAt: new Date(),
+            user: from,
+        });
+
         await progressMessage.finish({
-            text: escapeTelegramMarkdown(createDownloadStartedText({
-                release,
-                startedAt: new Date(),
-                user: from,
-            })),
+            text: escapeTelegramMarkdown(downloadStartedText),
         });
         logger.info({ title: release.title }, '✅ Started torrent download');
 

@@ -42,7 +42,9 @@ describe('requestChatCompletion', () => {
 
         vi.stubGlobal('fetch', fetchMock);
 
-        await expect(request()).resolves.toBe('{"a":1}');
+        const requestResult = request();
+
+        await expect(requestResult).resolves.toBe('{"a":1}');
 
         const [
             url,
@@ -54,7 +56,10 @@ describe('requestChatCompletion', () => {
             'Content-Type': 'application/json',
             'X-Test': 'yes',
         });
-        expect(JSON.parse(String(init?.body))).toEqual({
+        const StringResult = String(init?.body);
+        const parsed = JSON.parse(StringResult);
+
+        expect(parsed).toEqual({
             model: 'default',
             temperature: 0,
             max_tokens: 256,
@@ -85,19 +90,30 @@ describe('requestChatCompletion', () => {
             maxTokens: null,
         });
 
-        expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1].body))).not.toHaveProperty('max_tokens');
+        const StringResult = String(fetchMock.mock.calls[0]?.[1].body);
+        const parsed = JSON.parse(StringResult);
+
+        expect(parsed).not.toHaveProperty('max_tokens');
     });
 
     it('throws on an HTTP error', async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('loading model', { status: 503 }))));
+        const mock = vi.fn(() => Promise.resolve(new Response('loading model', { status: 503 })));
 
-        await expect(request()).rejects.toThrow('llm-server request failed: 503 loading model');
+        vi.stubGlobal('fetch', mock);
+
+        const requestResult = request();
+
+        await expect(requestResult).rejects.toThrow('llm-server request failed: 503 loading model');
     });
 
     it('throws when the response has no message content', async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ choices: [] })))));
+        const mock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ choices: [] }))));
 
-        await expect(request()).rejects.toThrow('llm-server response did not contain message content');
+        vi.stubGlobal('fetch', mock);
+
+        const requestResult = request();
+
+        await expect(requestResult).rejects.toThrow('llm-server response did not contain message content');
     });
 
     it.each([
@@ -115,7 +131,7 @@ describe('requestChatCompletion', () => {
         vi.useFakeTimers();
         let signal: AbortSignal | undefined;
 
-        vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => {
+        const mock = vi.fn((_url: string, init: RequestInit) => {
             signal = init.signal as AbortSignal;
             const readBody = () => new Promise<never>((_resolve, reject) => {
                 signal?.addEventListener('abort', () => reject(signal?.reason), { once: true });
@@ -127,21 +143,28 @@ describe('requestChatCompletion', () => {
                 json: method === 'json' ? readBody : vi.fn(),
                 text: method === 'text' ? readBody : vi.fn(),
             } as unknown as Response);
-        }));
+        });
 
-        const assertion = expect(request()).rejects.toThrow('llm-server request timed out after 1000ms');
+        vi.stubGlobal('fetch', mock);
+
+        const requestResult = request();
+        const assertion = expect(requestResult).rejects.toThrow('llm-server request timed out after 1000ms');
 
         await vi.advanceTimersByTimeAsync(1000);
         await assertion;
         expect(signal?.aborted).toBe(true);
-        expect(vi.getTimerCount()).toBe(0);
+        const timerCount = vi.getTimerCount();
+
+        expect(timerCount).toBe(0);
     });
 
     it('aborts the request after the provider timeout', async () => {
         vi.useFakeTimers();
-        vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+        const mock = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
             init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
-        })));
+        }));
+
+        vi.stubGlobal('fetch', mock);
 
         const result = request();
         const assertion = expect(result).rejects.toThrow('llm-server request timed out after 1000ms');

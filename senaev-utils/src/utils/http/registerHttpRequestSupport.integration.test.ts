@@ -19,7 +19,9 @@ describe('HTTP request support', () => {
         vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
         await server.register(async (scope) => {
             await registerHttpRequestSupport(scope);
-            scope.post('/login', httpRateLimit('login', { max: 2 }), (request, reply) => reply
+            const httpRateLimitResult2 = httpRateLimit('login', { max: 2 });
+
+            scope.post('/login', httpRateLimitResult2, (request, reply) => reply
                 .setCookie('session', 'test', { httpOnly: true })
                 .send({
                     body: request.body,
@@ -28,7 +30,9 @@ describe('HTTP request support', () => {
             scope.get('/unlimited-inside', () => {
                 return { ok: true };
             });
-            scope.post('/token', httpRateLimit('token', { max: 2 }), () => {
+            const httpRateLimitResult = httpRateLimit('token', { max: 2 });
+
+            scope.post('/token', httpRateLimitResult, () => {
                 return { ok: true };
             });
         });
@@ -46,7 +50,9 @@ describe('HTTP request support', () => {
         });
         const first = await login();
 
-        expect(first.json()).toEqual({
+        const body2 = first.json();
+
+        expect(body2).toEqual({
             body: { name: 'hello world' },
             cookie: 'sample',
         });
@@ -57,7 +63,9 @@ describe('HTTP request support', () => {
 
         expect(blocked.statusCode).toBe(429);
         expect(blocked.headers['retry-after']).toBe('60');
-        expect(blocked.json()).toMatchObject({ statusCode: 429 });
+        const body = blocked.json();
+
+        expect(body).toMatchObject({ statusCode: 429 });
         expect((await server.inject({
             method: 'POST',
             url: '/token',

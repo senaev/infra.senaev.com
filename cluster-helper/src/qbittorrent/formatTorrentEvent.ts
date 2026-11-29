@@ -37,10 +37,12 @@ function extractTrackerDomain(tracker: string): string {
 function formatTorrentAdded(event: TorrentEvent): string {
     const lines: string[] = [`🚀 ${telegramBold('Началась загрузка:')} ${escapeTelegramMarkdown(event.name)}`];
 
-    lines.push(telegramLink({
+    const telegramLinkResult = telegramLink({
         text: 'Отслеживать',
         url: 'https://qbittorrent.senaev.ru/',
-    }));
+    });
+
+    lines.push(telegramLinkResult);
     lines.push('');
 
     const size = Number(event.sizeBytes);
@@ -48,7 +50,9 @@ function formatTorrentAdded(event: TorrentEvent): string {
     const details: string[] = [];
 
     if (!isNaN(size) && size > 0) {
-        details.push(formatBytes(size));
+        const bytes = formatBytes(size);
+
+        details.push(bytes);
     }
 
     if (!isNaN(fileCount) && fileCount > 0) {
@@ -60,7 +64,9 @@ function formatTorrentAdded(event: TorrentEvent): string {
     }
 
     if (event.tracker) {
-        lines.push(`🌐 ${escapeTelegramMarkdown(extractTrackerDomain(event.tracker))}`);
+        const trackerDomain = extractTrackerDomain(event.tracker);
+
+        lines.push(`🌐 ${escapeTelegramMarkdown(trackerDomain)}`);
     }
 
     return lines.join('\n');

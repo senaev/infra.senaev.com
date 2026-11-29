@@ -50,7 +50,9 @@ describe('collectMilestones', () => {
             note('_wiki/milestones/Day.md', { holiday: '0001-04-15' }),
         ];
 
-        expect(milestonesOn(notes, '2026-04-14')).toEqual({
+        const milestonesOnResult = milestonesOn(notes, '2026-04-14');
+
+        expect(milestonesOnResult).toEqual({
             today: {
                 date: '2026-04-14',
                 milestones: [
@@ -79,7 +81,9 @@ describe('collectMilestones', () => {
     });
 
     it('gives empty lists for a day without milestones', () => {
-        expect(summaryOn([], '2026-04-14')).toEqual({
+        const summaryOnResult = summaryOn([], '2026-04-14');
+
+        expect(summaryOnResult).toEqual({
             today: [],
             tomorrow: [],
         });
@@ -95,21 +99,30 @@ describe('calculated milestones (`holiday-rule`)', () => {
     ];
 
     it('is listed today on the calculated date, without an age', () => {
-        expect(summaryOn(mothersDay(), '2026-11-29')).toEqual({
+        const mothersDayResult = mothersDay();
+        const summaryOnResult = summaryOn(mothersDayResult, '2026-11-29');
+
+        expect(summaryOnResult).toEqual({
             today: ['Mother\'s Day holiday null'],
             tomorrow: [],
         });
     });
 
     it('is listed as tomorrow on the day before', () => {
-        expect(summaryOn(mothersDay(), '2026-11-28')).toEqual({
+        const mothersDayResult = mothersDay();
+        const summaryOnResult = summaryOn(mothersDayResult, '2026-11-28');
+
+        expect(summaryOnResult).toEqual({
             today: [],
             tomorrow: ['Mother\'s Day holiday null'],
         });
     });
 
     it('is gone the day after', () => {
-        expect(summaryOn(mothersDay(), '2026-11-30')).toEqual({
+        const mothersDayResult = mothersDay();
+        const summaryOnResult = summaryOn(mothersDayResult, '2026-11-30');
+
+        expect(summaryOnResult).toEqual({
             today: [],
             tomorrow: [],
         });
@@ -122,7 +135,9 @@ describe('calculated milestones (`holiday-rule`)', () => {
     });
 
     it('is hidden by `milestones-hidden: true`', () => {
-        expect(summaryOn(mothersDay({ 'milestones-hidden': true }), '2026-11-29').today).toEqual([]);
+        const mothersDayResult = mothersDay({ 'milestones-hidden': true });
+
+        expect(summaryOn(mothersDayResult, '2026-11-29').today).toEqual([]);
     });
 
     it('is ignored for a type without a rule property, or when the rule is not a string', () => {
@@ -157,7 +172,9 @@ describe('milestones-hidden', () => {
             }),
         ];
 
-        expect(summaryOn(notes, '2026-04-14')).toEqual({
+        const summaryOnResult = summaryOn(notes, '2026-04-14');
+
+        expect(summaryOnResult).toEqual({
             today: [],
             tomorrow: [],
         });
@@ -230,7 +247,9 @@ describe('frontmatter milestones', () => {
             note('_people/@unparsable.md', { birthday: 'sometime in April' }),
         ];
 
-        expect(summaryOn(notes, '2026-04-14')).toEqual({
+        const summaryOnResult = summaryOn(notes, '2026-04-14');
+
+        expect(summaryOnResult).toEqual({
             today: [],
             tomorrow: [],
         });

@@ -42,7 +42,9 @@ export function renderMcpPanel(servers: McpServer[], intro?: string): McpPanel {
     const parts = intro === undefined ? [] : [escapeTelegramMarkdown(intro)];
 
     if (servers.length === 0) {
-        parts.push(escapeTelegramMarkdown(NO_MCP_SERVERS));
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown(NO_MCP_SERVERS);
+
+        parts.push(escapeTelegramMarkdownResult);
 
         return {
             markdown: parts.join('\n\n'),
@@ -50,7 +52,9 @@ export function renderMcpPanel(servers: McpServer[], intro?: string): McpPanel {
         };
     }
 
-    parts.push(telegramBold('MCP servers of Claude Code'));
+    const telegramBoldResult = telegramBold('MCP servers of Claude Code');
+
+    parts.push(telegramBoldResult);
 
     const rows = servers.flatMap((server) => {
         const button = serverButton(server);

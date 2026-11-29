@@ -52,8 +52,16 @@ export function wrapChildProcess(file: string, args: string[]): LoginProcess {
 
     return {
         onOutput: (listener) => {
-            child.stdout.on('data', (chunk: Buffer) => listener(chunk.toString()));
-            child.stderr.on('data', (chunk: Buffer) => listener(chunk.toString()));
+            child.stdout.on('data', (chunk: Buffer) => {
+                const text = chunk.toString();
+
+                return listener(text);
+            });
+            child.stderr.on('data', (chunk: Buffer) => {
+                const text = chunk.toString();
+
+                return listener(text);
+            });
         },
         onExit: (listener) => {
             child.on('close', (exitCode) => listener(exitCode));
@@ -157,7 +165,9 @@ export function startLogin(
             const rejection = rejectionPattern.exec(outputAfterCode);
 
             if (rejection !== null) {
-                resolveRejected(rejection[0].trim());
+                const trimmedText = rejection[0].trim();
+
+                resolveRejected(trimmedText);
             }
         }
     });

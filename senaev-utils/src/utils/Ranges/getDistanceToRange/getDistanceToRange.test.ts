@@ -15,9 +15,15 @@ describe('getDistanceToRange', () => {
             5,
         ];
 
-        expect(getDistanceToRange(range, 1)).toBe(0);
-        expect(getDistanceToRange(range, 3)).toBe(0);
-        expect(getDistanceToRange(range, 5)).toBe(0);
+        const distanceToRange3 = getDistanceToRange(range, 1);
+
+        expect(distanceToRange3).toBe(0);
+        const distanceToRange = getDistanceToRange(range, 3);
+
+        expect(distanceToRange).toBe(0);
+        const distanceToRange2 = getDistanceToRange(range, 5);
+
+        expect(distanceToRange2).toBe(0);
     });
 
     it('should return 0 when value is at range boundaries', () => {
@@ -26,8 +32,12 @@ describe('getDistanceToRange', () => {
             20,
         ];
 
-        expect(getDistanceToRange(range, 10)).toBe(0);
-        expect(getDistanceToRange(range, 20)).toBe(0);
+        const distanceToRange2 = getDistanceToRange(range, 10);
+
+        expect(distanceToRange2).toBe(0);
+        const distanceToRange = getDistanceToRange(range, 20);
+
+        expect(distanceToRange).toBe(0);
     });
 
     it('should return positive distance when value is below range', () => {
@@ -36,9 +46,15 @@ describe('getDistanceToRange', () => {
             10,
         ];
 
-        expect(getDistanceToRange(range, 0)).toBe(5);
-        expect(getDistanceToRange(range, 2)).toBe(3);
-        expect(getDistanceToRange(range, 4)).toBe(1);
+        const distanceToRange3 = getDistanceToRange(range, 0);
+
+        expect(distanceToRange3).toBe(5);
+        const distanceToRange = getDistanceToRange(range, 2);
+
+        expect(distanceToRange).toBe(3);
+        const distanceToRange2 = getDistanceToRange(range, 4);
+
+        expect(distanceToRange2).toBe(1);
     });
 
     it('should return positive distance when value is above range', () => {
@@ -47,9 +63,15 @@ describe('getDistanceToRange', () => {
             10,
         ];
 
-        expect(getDistanceToRange(range, 11)).toBe(-1);
-        expect(getDistanceToRange(range, 15)).toBe(-5);
-        expect(getDistanceToRange(range, 100)).toBe(-90);
+        const distanceToRange2 = getDistanceToRange(range, 11);
+
+        expect(distanceToRange2).toBe(-1);
+        const distanceToRange = getDistanceToRange(range, 15);
+
+        expect(distanceToRange).toBe(-5);
+        const distanceToRange3 = getDistanceToRange(range, 100);
+
+        expect(distanceToRange3).toBe(-90);
     });
 
     it('should handle negative ranges', () => {
@@ -59,17 +81,31 @@ describe('getDistanceToRange', () => {
         ];
 
         // Value within range
-        expect(getDistanceToRange(range, -10)).toBe(0);
-        expect(getDistanceToRange(range, -7)).toBe(0);
-        expect(getDistanceToRange(range, -5)).toBe(0);
+        const distanceToRange7 = getDistanceToRange(range, -10);
+
+        expect(distanceToRange7).toBe(0);
+        const distanceToRange = getDistanceToRange(range, -7);
+
+        expect(distanceToRange).toBe(0);
+        const distanceToRange2 = getDistanceToRange(range, -5);
+
+        expect(distanceToRange2).toBe(0);
 
         // Value below range
-        expect(getDistanceToRange(range, -15)).toBe(5);
-        expect(getDistanceToRange(range, -12)).toBe(2);
+        const distanceToRange5 = getDistanceToRange(range, -15);
+
+        expect(distanceToRange5).toBe(5);
+        const distanceToRange4 = getDistanceToRange(range, -12);
+
+        expect(distanceToRange4).toBe(2);
 
         // Value above range
-        expect(getDistanceToRange(range, -4)).toBe(-1);
-        expect(getDistanceToRange(range, 0)).toBe(-5);
+        const distanceToRange6 = getDistanceToRange(range, -4);
+
+        expect(distanceToRange6).toBe(-1);
+        const distanceToRange3 = getDistanceToRange(range, 0);
+
+        expect(distanceToRange3).toBe(-5);
     });
 
     it('should handle ranges crossing zero', () => {
@@ -79,17 +115,31 @@ describe('getDistanceToRange', () => {
         ];
 
         // Value within range
-        expect(getDistanceToRange(range, -5)).toBe(0);
-        expect(getDistanceToRange(range, 0)).toBe(0);
-        expect(getDistanceToRange(range, 5)).toBe(0);
+        const distanceToRange6 = getDistanceToRange(range, -5);
+
+        expect(distanceToRange6).toBe(0);
+        const distanceToRange = getDistanceToRange(range, 0);
+
+        expect(distanceToRange).toBe(0);
+        const distanceToRange2 = getDistanceToRange(range, 5);
+
+        expect(distanceToRange2).toBe(0);
 
         // Value below range
-        expect(getDistanceToRange(range, -10)).toBe(5);
-        expect(getDistanceToRange(range, -7)).toBe(2);
+        const distanceToRange7 = getDistanceToRange(range, -10);
+
+        expect(distanceToRange7).toBe(5);
+        const distanceToRange3 = getDistanceToRange(range, -7);
+
+        expect(distanceToRange3).toBe(2);
 
         // Value above range
-        expect(getDistanceToRange(range, 7)).toBe(-2);
-        expect(getDistanceToRange(range, 10)).toBe(-5);
+        const distanceToRange5 = getDistanceToRange(range, 7);
+
+        expect(distanceToRange5).toBe(-2);
+        const distanceToRange4 = getDistanceToRange(range, 10);
+
+        expect(distanceToRange4).toBe(-5);
     });
 
     it('should handle single-point ranges', () => {
@@ -98,9 +148,15 @@ describe('getDistanceToRange', () => {
             5,
         ];
 
-        expect(getDistanceToRange(range, 5)).toBe(0);
-        expect(getDistanceToRange(range, 3)).toBe(2);
-        expect(getDistanceToRange(range, 7)).toBe(-2);
+        const distanceToRange2 = getDistanceToRange(range, 5);
+
+        expect(distanceToRange2).toBe(0);
+        const distanceToRange = getDistanceToRange(range, 3);
+
+        expect(distanceToRange).toBe(2);
+        const distanceToRange3 = getDistanceToRange(range, 7);
+
+        expect(distanceToRange3).toBe(-2);
     });
 
     it('should handle decimal values', () => {
@@ -110,17 +166,31 @@ describe('getDistanceToRange', () => {
         ];
 
         // Value within range
-        expect(getDistanceToRange(range, 1.5)).toBe(0);
-        expect(getDistanceToRange(range, 2.6)).toBe(0);
-        expect(getDistanceToRange(range, 3.7)).toBe(0);
+        const distanceToRange6 = getDistanceToRange(range, 1.5);
+
+        expect(distanceToRange6).toBe(0);
+        const distanceToRange = getDistanceToRange(range, 2.6);
+
+        expect(distanceToRange).toBe(0);
+        const distanceToRange2 = getDistanceToRange(range, 3.7);
+
+        expect(distanceToRange2).toBe(0);
 
         // Value below range
-        expect(getDistanceToRange(range, 0.5)).toBe(1);
-        expect(getDistanceToRange(range, 1.2)).toBe(0.30000000000000004);
+        const distanceToRange5 = getDistanceToRange(range, 0.5);
+
+        expect(distanceToRange5).toBe(1);
+        const distanceToRange3 = getDistanceToRange(range, 1.2);
+
+        expect(distanceToRange3).toBe(0.30000000000000004);
 
         // Value above range
-        expect(getDistanceToRange(range, 4.0)).toBe(-0.2999999999999998);
-        expect(getDistanceToRange(range, 5.5)).toBe(-1.7999999999999998);
+        const distanceToRange7 = getDistanceToRange(range, 4.0);
+
+        expect(distanceToRange7).toBe(-0.2999999999999998);
+        const distanceToRange4 = getDistanceToRange(range, 5.5);
+
+        expect(distanceToRange4).toBe(-1.7999999999999998);
     });
 
     it('should handle very large numbers', () => {
@@ -129,11 +199,21 @@ describe('getDistanceToRange', () => {
             2000000,
         ];
 
-        expect(getDistanceToRange(range, 1000000)).toBe(0);
-        expect(getDistanceToRange(range, 1500000)).toBe(0);
-        expect(getDistanceToRange(range, 2000000)).toBe(0);
-        expect(getDistanceToRange(range, 500000)).toBe(500000);
-        expect(getDistanceToRange(range, 3000000)).toBe(-1000000);
+        const distanceToRange3 = getDistanceToRange(range, 1000000);
+
+        expect(distanceToRange3).toBe(0);
+        const distanceToRange = getDistanceToRange(range, 1500000);
+
+        expect(distanceToRange).toBe(0);
+        const distanceToRange2 = getDistanceToRange(range, 2000000);
+
+        expect(distanceToRange2).toBe(0);
+        const distanceToRange4 = getDistanceToRange(range, 500000);
+
+        expect(distanceToRange4).toBe(500000);
+        const distanceToRange5 = getDistanceToRange(range, 3000000);
+
+        expect(distanceToRange5).toBe(-1000000);
     });
 
     it('should handle very small numbers', () => {
@@ -142,10 +222,20 @@ describe('getDistanceToRange', () => {
             0.0002,
         ];
 
-        expect(getDistanceToRange(range, 0.0001)).toBe(0);
-        expect(getDistanceToRange(range, 0.00015)).toBe(0);
-        expect(getDistanceToRange(range, 0.0002)).toBe(0);
-        expect(getDistanceToRange(range, 0.00005)).toBe(0.00005);
-        expect(getDistanceToRange(range, 0.0003)).toBe(-0.00009999999999999996);
+        const distanceToRange2 = getDistanceToRange(range, 0.0001);
+
+        expect(distanceToRange2).toBe(0);
+        const distanceToRange3 = getDistanceToRange(range, 0.00015);
+
+        expect(distanceToRange3).toBe(0);
+        const distanceToRange = getDistanceToRange(range, 0.0002);
+
+        expect(distanceToRange).toBe(0);
+        const distanceToRange4 = getDistanceToRange(range, 0.00005);
+
+        expect(distanceToRange4).toBe(0.00005);
+        const distanceToRange5 = getDistanceToRange(range, 0.0003);
+
+        expect(distanceToRange5).toBe(-0.00009999999999999996);
     });
 });

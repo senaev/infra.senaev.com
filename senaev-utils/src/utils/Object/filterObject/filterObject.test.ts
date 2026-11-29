@@ -51,7 +51,9 @@ describe('filterObject', () => {
         name, filter, result,
     }) => {
         it(name, () => {
-            expect(filterObject(object, filter)).to.eql(result);
+            const filterObjectResult = filterObject(object, filter);
+
+            expect(filterObjectResult).to.eql(result);
         });
     });
 });

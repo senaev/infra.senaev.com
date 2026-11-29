@@ -98,8 +98,10 @@ const TIER_SEPARATOR = '|';
  * `sort by function` accepts only one scalar. Compare keys with `compareReminderSortKeys`.
  */
 export function getReminderSortKey(reminder: SortableReminder): string {
+    const indexOfResult = REMINDER_PRIORITIES.indexOf(reminder.priority);
+
     return [
-        String(REMINDER_PRIORITIES.indexOf(reminder.priority)),
+        String(indexOfResult),
         reminder.path,
         String(reminder.line).padStart(7, '0'),
     ].join(TIER_SEPARATOR);
@@ -111,5 +113,9 @@ export function compareReminderSortKeys(a: string, b: string): number {
 }
 
 export function compareReminders(a: SortableReminder, b: SortableReminder): number {
-    return compareReminderSortKeys(getReminderSortKey(a), getReminderSortKey(b));
+    const reminderSortKey = getReminderSortKey(a);
+
+    const reminderSortKey2 = getReminderSortKey(b);
+
+    return compareReminderSortKeys(reminderSortKey, reminderSortKey2);
 }

@@ -96,12 +96,16 @@ async function startGoogleLogin() {
     });
     const [transactionCookie] = response.cookies;
     const google = new URL(String(response.headers.location));
+    const stateParameter = google.searchParams.get('state');
+    const state = String(stateParameter);
+    const nonceParameter = google.searchParams.get('nonce');
+    const nonce = String(nonceParameter);
 
     return {
         response,
         transactionCookie,
-        state: String(google.searchParams.get('state')),
-        nonce: String(google.searchParams.get('nonce')),
+        state,
+        nonce,
     };
 }
 
@@ -152,7 +156,9 @@ describe('registerOAuthRoutes', () => {
         });
 
         expect(onAuthDomain.statusCode).toBe(200);
-        expect(onAuthDomain.json()).toMatchObject({ issuer: `https://${AUTH_DOMAIN}` });
+        const body = onAuthDomain.json();
+
+        expect(body).toMatchObject({ issuer: `https://${AUTH_DOMAIN}` });
 
         const onOtherDomain = await server.inject({
             url: '/.well-known/oauth-authorization-server',
@@ -178,7 +184,9 @@ describe('registerOAuthRoutes', () => {
                 headers: { host: MCP_DOMAIN },
             });
 
-            expect(response.json()).toMatchObject({
+            const body = response.json();
+
+            expect(body).toMatchObject({
                 resource,
                 authorization_servers: [`https://${AUTH_DOMAIN}`],
             });
@@ -278,20 +286,27 @@ describe('registerOAuthRoutes', () => {
         expect(response.headers['referrer-policy']).toBe('no-referrer');
         expect(response.headers['content-security-policy']).toContain('form-action');
         expect(response.body).toContain('Signed in successfully');
-        const nonce = /script-src 'nonce-([^']+)'/.exec(String(response.headers['content-security-policy']))?.[1];
+        const StringResult = String(response.headers['content-security-policy']);
+        const nonce = /script-src 'nonce-([^']+)'/.exec(StringResult)?.[1];
 
         expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
         expect(response.body).toContain(`<script nonce="${nonce}">`);
         expect(response.body).toContain('window.location.assign(link.href)');
-        expect(String(response.headers['content-security-policy'])).not.toContain('script-src \'unsafe-inline\'');
+        const StringResult2 = String(response.headers['content-security-policy']);
+
+        expect(StringResult2).not.toContain('script-src \'unsafe-inline\'');
         expect(response.body).not.toContain('<form');
         expect(response.body).not.toContain('http-equiv="refresh"');
 
         const location = continueUrlOf(response.body);
 
         expect(location.origin).toBe('https://chatgpt.com');
-        expect(location.searchParams.get('code')).toBeTruthy();
-        expect(location.searchParams.get('state')).toBe('original-state');
+        const item = location.searchParams.get('code');
+
+        expect(item).toBeTruthy();
+        const item2 = location.searchParams.get('state');
+
+        expect(item2).toBe('original-state');
 
         const anotherLogin = await signInWithGoogle();
 
@@ -333,7 +348,9 @@ describe('registerOAuthRoutes', () => {
         });
 
         expect(token.statusCode).toBe(400);
-        expect(token.json()).toMatchObject({ error: 'invalid_grant' });
+        const body = token.json();
+
+        expect(body).toMatchObject({ error: 'invalid_grant' });
     });
 });
 
@@ -370,7 +387,9 @@ describe('Google sign-in routes', () => {
         } = await startGoogleLogin();
 
         expect(response.statusCode).toBe(302);
-        expect(String(response.headers.location)).toMatch(/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
+        const StringResult = String(response.headers.location);
+
+        expect(StringResult).toMatch(/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
         expect(response.headers['cache-control']).toBe('no-store');
         expect(transactionCookie).toMatchObject({
             name: `__Host-google-login-${state}`,
@@ -400,10 +419,12 @@ describe('Google sign-in routes', () => {
 
         expect(callback.statusCode).toBe(200);
         expect(callback.body).toContain('Signed in successfully');
-        expect(callback.cookies).toContainEqual(expect.objectContaining({
+        const expectedObject = expect.objectContaining({
             name: transactionCookie?.name,
             value: '',
-        }));
+        });
+
+        expect(callback.cookies).toContainEqual(expectedObject);
         expect(loginAttempts).toEqual([
             {
                 method: 'google',
@@ -415,15 +436,18 @@ describe('Google sign-in routes', () => {
         const location = continueUrlOf(callback.body);
 
         expect(location.origin).toBe('https://chatgpt.com');
-        expect(location.searchParams.get('state')).toBe('original-state');
+        const item = location.searchParams.get('state');
 
+        expect(item).toBe('original-state');
+
+        const item2 = location.searchParams.get('code');
         const token = await server.inject({
             method: 'POST',
             url: '/token',
             headers: FORM_HEADERS,
             payload: new URLSearchParams({
                 grant_type: 'authorization_code',
-                code: String(location.searchParams.get('code')),
+                code: String(item2),
                 client_id: AUTHORIZE_QUERY.client_id,
                 redirect_uri: AUTHORIZE_QUERY.redirect_uri,
                 code_verifier: CODE_VERIFIER,
@@ -431,7 +455,9 @@ describe('Google sign-in routes', () => {
         });
 
         expect(token.statusCode).toBe(200);
-        expect(token.json()).toMatchObject({ token_type: 'Bearer' });
+        const body = token.json();
+
+        expect(body).toMatchObject({ token_type: 'Bearer' });
     });
 
     it('shows the login form again for a denied account or cancelled consent', async () => {

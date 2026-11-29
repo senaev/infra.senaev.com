@@ -240,7 +240,9 @@ describe('runParallelTimescalesProcessing', () => {
             ],
         ]);
 
-        expect(extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length)).toEqual([
+        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length);
+
+        expect(mappedItems).toEqual([
             1,
             1,
             1,
@@ -408,7 +410,9 @@ describe('runParallelTimescalesProcessing', () => {
             ],
         ]);
 
-        expect(extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls)).toEqual([
+        const mappedItems2 = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls);
+
+        expect(mappedItems2).toEqual([
             [
                 [3],
                 [3],
@@ -423,7 +427,8 @@ describe('runParallelTimescalesProcessing', () => {
         ]);
 
         const resultPromisesArrays = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.results.map((result) => result.value));
-        const results = await Promise.all(resultPromisesArrays.map((resultPromises) => Promise.all(resultPromises)));
+        const mappedItems = resultPromisesArrays.map((resultPromises) => Promise.all(resultPromises));
+        const results = await Promise.all(mappedItems);
 
         expect(results).toEqual([
             [
@@ -622,7 +627,9 @@ describe('runParallelTimescalesProcessing', () => {
             ],
         ]);
 
-        expect(extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length)).toEqual([
+        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length);
+
+        expect(mappedItems).toEqual([
             3,
             3,
         ]);
@@ -657,7 +664,9 @@ describe('runParallelTimescalesProcessing', () => {
 
         expect(callback).toHaveBeenCalledTimes(0);
 
-        expect(extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length)).toEqual([
+        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length);
+
+        expect(mappedItems).toEqual([
             1,
             1,
             1,
@@ -844,7 +853,9 @@ describe('runParallelTimescalesProcessing', () => {
             ],
         ]);
 
-        expect(extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length)).toEqual([
+        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length);
+
+        expect(mappedItems).toEqual([
             4,
             3,
             3,

@@ -41,4 +41,6 @@ export const VPN_SUBSCRIPTION_SECRET = requireEnv('VPN_SUBSCRIPTION_SECRET');
 export const VPN_SUBSCRIPTION_CHAT = requireEnv('VPN_SUBSCRIPTION_CHAT');
 export const XRAY_USER_UUID = requireEnv('XRAY_USER_UUID');
 export const XRAY_REALITY_PUBLIC_KEY = requireEnv('XRAY_REALITY_PUBLIC_KEY');
-export const SUBSCRIPTION_ENTRIES = parseEntries(requireEnv('SUBSCRIPTION_ENTRIES'));
+const envValue = requireEnv('SUBSCRIPTION_ENTRIES');
+
+export const SUBSCRIPTION_ENTRIES = parseEntries(envValue);

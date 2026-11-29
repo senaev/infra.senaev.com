@@ -92,7 +92,9 @@ describe('pollTelegramMessages', () => {
             1,
             2,
         ]);
-        expect(polledOffsets()).toEqual([
+        const polledOffsetsResult = polledOffsets();
+
+        expect(polledOffsetsResult).toEqual([
             undefined,
             13,
         ]);
@@ -182,7 +184,9 @@ describe('pollTelegramMessages', () => {
 
         await run();
 
-        expect(polledOffsets()).toEqual([
+        const polledOffsetsResult = polledOffsets();
+
+        expect(polledOffsetsResult).toEqual([
             undefined,
             6,
             6,
@@ -214,7 +218,9 @@ describe('pollTelegramMessages', () => {
 
         await run({ skipMessagesSentBeforeStart: true });
 
-        expect(polledOffsets()).toEqual([
+        const polledOffsetsResult = polledOffsets();
+
+        expect(polledOffsetsResult).toEqual([
             -1,
             100,
         ]);
@@ -254,7 +260,9 @@ describe('pollTelegramMessages', () => {
         await running;
 
         expect(errors).toEqual([failure]);
-        expect(polledOffsets()).toEqual([
+        const polledOffsetsResult = polledOffsets();
+
+        expect(polledOffsetsResult).toEqual([
             -1,
             -1,
             100,
@@ -322,7 +330,9 @@ describe('pollTelegramMessages', () => {
 
         expect(errors).toEqual([failure]);
         expect(onMessage).toHaveBeenCalledTimes(2);
-        expect(polledOffsets()).toEqual([
+        const polledOffsetsResult = polledOffsets();
+
+        expect(polledOffsetsResult).toEqual([
             undefined,
             12,
         ]);

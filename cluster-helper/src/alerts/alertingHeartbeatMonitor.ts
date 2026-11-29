@@ -31,7 +31,8 @@ function formatTime(timeMs: number): string {
 }
 
 export function formatDurationMinutes(durationMs: number): string {
-    const totalMinutes = Math.max(1, Math.round(durationMs / 60_000));
+    const roundResult = Math.round(durationMs / 60_000);
+    const totalMinutes = Math.max(1, roundResult);
     const hours = Math.floor(totalMinutes / 60);
     const minutes = totalMinutes % 60;
 
@@ -100,14 +101,18 @@ export function createAlertingHeartbeatMonitor({ notify }: AlertingHeartbeatMoni
                 const isDown = Date.now() - silentSince >= ALERTING_HEARTBEAT_TIMEOUT_MS;
 
                 if (isDown && reportedOutage === null) {
-                    if (!await trySend(formatDownMessage(silentSince))) {
+                    const downMessage = formatDownMessage(silentSince);
+
+                    if (!await trySend(downMessage)) {
                         return;
                     }
 
                     reportedOutage = { silentSince };
                     logger.warn({ lastHeartbeatAt }, '🚨 Alerting heartbeat lost, reported to Telegram');
                 } else if (!isDown && reportedOutage !== null) {
-                    if (!await trySend(formatRecoveredMessage(reportedOutage.silentSince, lastHeartbeatAt ?? Date.now()))) {
+                    const recoveredMessage = formatRecoveredMessage(reportedOutage.silentSince, lastHeartbeatAt ?? Date.now());
+
+                    if (!await trySend(recoveredMessage)) {
                         return;
                     }
 

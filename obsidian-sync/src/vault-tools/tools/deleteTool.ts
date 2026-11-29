@@ -23,8 +23,10 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 function parse(input: unknown) {
     const args = readVaultToolArguments(input, 'delete');
 
+    const rawPath = requiredNonEmptyString(args, 'path');
+
     return {
-        path: normalizeVaultPath(requiredNonEmptyString(args, 'path'), 'path'),
+        path: normalizeVaultPath(rawPath, 'path'),
         expectedHash: readExpectedHash(args, 'expectedHash'),
     };
 }
@@ -65,7 +67,9 @@ async function trash(config: VaultToolsConfig, input: ReturnType<typeof parse>, 
 
         await createFileExclusively(target, data, execution.signal, () => execution.changedPath(trashPath));
         await execution.checkpoint();
-        assertByteHash(await readFileBytes(source, execution), input.expectedHash);
+        const fileBytes = await readFileBytes(source, execution);
+
+        assertByteHash(fileBytes, input.expectedHash);
         await unlink(source);
         execution.changedPath(input.path);
 

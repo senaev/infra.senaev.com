@@ -72,7 +72,8 @@ export async function assertExistingFolder(path: string, execution: CommandExecu
 export async function createParentFolders(path: string, execution: CommandExecution): Promise<void> {
     await execution.checkpoint();
     try {
-        const created = await mkdir(posix.dirname(path), { recursive: true });
+        const directory = posix.dirname(path);
+        const created = await mkdir(directory, { recursive: true });
 
         if (created !== undefined) {
             execution.changedPath(created);

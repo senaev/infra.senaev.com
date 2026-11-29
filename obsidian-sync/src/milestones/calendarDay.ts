@@ -37,7 +37,9 @@ export function parseIsoCalendarDay(value: string): CalendarDay | null {
         month: Number(match[2]),
         date: Number(match[3]),
     };
-    const normalized = toCalendarDay(utcDate(day.year, day.month - 1, day.date));
+    const utcDay = utcDate(day.year, day.month - 1, day.date);
+
+    const normalized = toCalendarDay(utcDay);
 
     if (normalized.month !== day.month || normalized.date !== day.date) {
         return null;
@@ -54,7 +56,9 @@ export function formatIsoCalendarDay(day: CalendarDay): string {
 }
 
 export function addDays(day: CalendarDay, days: number): CalendarDay {
-    return toCalendarDay(utcDate(day.year, day.month - 1, day.date + days));
+    const shiftedDate = utcDate(day.year, day.month - 1, day.date + days);
+
+    return toCalendarDay(shiftedDate);
 }
 
 export function todayInTimeZone(timeZone: string, now: Date = new Date()): CalendarDay {

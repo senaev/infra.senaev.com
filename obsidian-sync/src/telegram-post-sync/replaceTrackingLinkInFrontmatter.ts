@@ -133,7 +133,9 @@ function replaceItem({
             break;
         }
 
-        if (unquoteFrontmatterItem(trimmed.slice(1)) !== originalLink) {
+        const rawItem = trimmed.slice(1);
+
+        if (unquoteFrontmatterItem(rawItem) !== originalLink) {
             continue;
         }
 

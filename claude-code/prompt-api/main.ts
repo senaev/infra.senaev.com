@@ -17,11 +17,12 @@ const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 // container, so these files are lost on restart. It does not limit access.
 const RUN_DIRECTORY = '/prompt-api';
 
-const server = createPromptApiServer(createPromptRunner({
+const promptRunner = createPromptRunner({
     spawnClaude,
     model: requireEnv('CLAUDE_CODE_MODEL'),
     timeoutMs: RUN_TIMEOUT_MS,
-}));
+});
+const server = createPromptApiServer(promptRunner);
 
 const subscribeShutdown = createShutdownController(
     process,

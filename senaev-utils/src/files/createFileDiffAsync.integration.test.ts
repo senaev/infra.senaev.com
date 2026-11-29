@@ -30,7 +30,11 @@ describe('createFileDiffAsync', { timeout: 15000 }, () => {
             after: 'unchanged',
         },
     ])('uses the same headers, context and truncation as the synchronous core', async ({ before, after }) => {
-        expect(await createFileDiffAsync('Note.md', before, after, createCommandExecution())).toEqual(createFileDiff('Note.md', before, after));
+        const commandExecution = createCommandExecution();
+        const fileDiffAsync = await createFileDiffAsync('Note.md', before, after, commandExecution);
+        const fileDiff = createFileDiff('Note.md', before, after);
+
+        expect(fileDiffAsync).toEqual(fileDiff);
     });
 
     it('rejects an already aborted context before creating a worker', async () => {
@@ -38,6 +42,9 @@ describe('createFileDiffAsync', { timeout: 15000 }, () => {
         const reason = new Error('cancelled');
 
         controller.abort(reason);
-        await expect(createFileDiffAsync('Note.md', 'before', 'after', createCommandExecution({ signal: controller.signal }))).rejects.toBe(reason);
+        const commandExecution = createCommandExecution({ signal: controller.signal });
+        const fileDiffAsync = createFileDiffAsync('Note.md', 'before', 'after', commandExecution);
+
+        await expect(fileDiffAsync).rejects.toBe(reason);
     });
 });

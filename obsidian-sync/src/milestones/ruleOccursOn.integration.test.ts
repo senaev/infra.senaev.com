@@ -44,7 +44,9 @@ describe('rule-test-vectors.json', () => {
 
     for (const vector of vectors) {
         it(`${vector.name}, ${vector.year}`, () => {
-            expect(datesOfRuleIn(vector.rule, vector.year)).toEqual(vector.dates);
+            const datesOfRuleInResult = datesOfRuleIn(vector.rule, vector.year);
+
+            expect(datesOfRuleInResult).toEqual(vector.dates);
         });
     }
 });
@@ -59,7 +61,9 @@ describe('last Sunday of November', () => {
             const [match] = matches;
 
             expect(match?.month).toBe(11);
-            expect(new Date(Date.UTC(year, 10, match?.date)).getUTCDay()).toBe(0);
+            const uTCDay = new Date(Date.UTC(year, 10, match?.date)).getUTCDay();
+
+            expect(uTCDay).toBe(0);
             expect(match?.date).toBeGreaterThanOrEqual(24);
         }
     });

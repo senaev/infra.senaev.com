@@ -9,7 +9,9 @@ describe('parseAuthStatus', () => {
         const status = parseAuthStatus('{"loggedIn": true, "authMethod": "claude.ai", "loginExpiresAt": "2026-12-15T01:13:42.953Z"}');
 
         expect(status.loggedIn).toBe(true);
-        expect(status.loginExpiresAt?.toISOString()).toBe('2026-12-15T01:13:42.953Z');
+        const isoDate = status.loginExpiresAt?.toISOString();
+
+        expect(isoDate).toBe('2026-12-15T01:13:42.953Z');
     });
 
     it('has no expiry date when the field is missing or is not a date', () => {

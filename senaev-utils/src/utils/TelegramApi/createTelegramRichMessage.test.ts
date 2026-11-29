@@ -28,14 +28,16 @@ describe('createTelegramRichMessage', () => {
         });
 
         expect(messageId).toBe(42);
-        expect(callTelegramRichMessageMethod).toHaveBeenCalledWith(expect.objectContaining({
+        const expectedObject = expect.objectContaining({
             method: 'sendRichMessage',
             markdown: '**hello**',
             base: {
                 chat_id: '123',
                 reply_parameters: '{"message_id":7}',
             },
-        }));
+        });
+
+        expect(callTelegramRichMessageMethod).toHaveBeenCalledWith(expectedObject);
     });
 
     it('forwards oversized Markdown without splitting, preserving media, replies and buttons', async () => {
@@ -57,14 +59,16 @@ describe('createTelegramRichMessage', () => {
             ],
         };
 
-        await expect(createTelegramRichMessage({
+        const telegramRichMessage = createTelegramRichMessage({
             token: 'token',
             chatId: '123',
             markdown,
             media,
             replyToMessageId: 9,
             replyMarkup,
-        })).resolves.toBe(42);
+        });
+
+        await expect(telegramRichMessage).resolves.toBe(42);
 
         expect(callTelegramRichMessageMethod).toHaveBeenCalledExactlyOnceWith({
             method: 'sendRichMessage',
@@ -85,12 +89,14 @@ describe('createTelegramRichMessage', () => {
 
         vi.mocked(callTelegramRichMessageMethod).mockRejectedValueOnce(telegramError);
 
-        await expect(createTelegramRichMessage({
+        const telegramRichMessage = createTelegramRichMessage({
             token: 'token',
             chatId: '123',
             markdown: 'x'.repeat(70_000),
             media: [],
-        })).rejects.toBe(telegramError);
+        });
+
+        await expect(telegramRichMessage).rejects.toBe(telegramError);
         expect(callTelegramRichMessageMethod).toHaveBeenCalledTimes(1);
     });
 });

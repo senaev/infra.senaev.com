@@ -9,7 +9,7 @@ import {
 
 describe('renderMcpPanel', () => {
     it('shows only the title, and one button for each server with the action that its status needs', () => {
-        expect(renderMcpPanel([
+        const renderMcpPanelResult = renderMcpPanel([
             DATADOG_CONNECTED,
             GRAFANA_NEEDS_LOGIN,
             {
@@ -17,7 +17,9 @@ describe('renderMcpPanel', () => {
                 status: 'Failed to connect',
                 needsLogin: false,
             },
-        ])).toEqual({
+        ]);
+
+        expect(renderMcpPanelResult).toEqual({
             markdown: '**MCP servers of Claude Code**',
             replyMarkup: {
                 inline_keyboard: [
@@ -59,7 +61,9 @@ describe('renderMcpPanel', () => {
     });
 
     it('says where the servers come from when there are none', () => {
-        expect(renderMcpPanel([])).toEqual({
+        const renderMcpPanelResult = renderMcpPanel([]);
+
+        expect(renderMcpPanelResult).toEqual({
             markdown: plain('Claude Code has no MCP servers. They come from claudeCode.mcp of the workspace in the Helm values.'),
             replyMarkup: undefined,
         });

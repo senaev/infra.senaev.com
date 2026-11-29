@@ -18,7 +18,9 @@ export function getDiaryDate(config: VaultToolsConfig, path: string): string | n
         return null;
     }
 
-    return DIARY_FILE_NAME.exec(posix.basename(path))?.[1] ?? null;
+    const fileName = posix.basename(path);
+
+    return DIARY_FILE_NAME.exec(fileName)?.[1] ?? null;
 }
 
 export function isDiaryRangeRequested(scope: Pick<NoteScope, 'diaryFrom' | 'diaryTo'>): boolean {

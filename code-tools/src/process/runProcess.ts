@@ -78,7 +78,8 @@ class OutputBuffer {
 
 /** stderr gets at most half of the budget, stdout gets the rest. */
 function splitOutputBudget(stdout: OutputBuffer, stderr: OutputBuffer, maxChars: number) {
-    const stderrBudget = Math.min(stderr.length, Math.floor(maxChars / 2));
+    const wholeValue = Math.floor(maxChars / 2);
+    const stderrBudget = Math.min(stderr.length, wholeValue);
     const stdoutPart = stdout.take(maxChars - stderrBudget);
     const stderrPart = stderr.take(maxChars - stdoutPart.text.length);
 

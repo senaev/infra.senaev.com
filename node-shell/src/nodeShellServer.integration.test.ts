@@ -64,26 +64,32 @@ const validBody = {
 
 beforeAll(async () => {
     testCa = await createTestCa();
-    server = createNodeShellServer(new Signal(parseTlsCredentials(await issueTestCertificate({
+    const issueTestCertificateResult3 = await issueTestCertificate({
         ca: testCa,
         dnsName: 'localhost',
         usage: 'server',
-    }))), manager);
+    });
+
+    server = createNodeShellServer(new Signal(parseTlsCredentials(issueTestCertificateResult3)), manager);
     await server.listen({
         port: 0,
         host: '127.0.0.1',
     });
     origin = `https://localhost:${(server.server.address() as AddressInfo).port}`;
-    clusterHelperClient = createClient(await issueTestCertificate({
+    const issueTestCertificateResult = await issueTestCertificate({
         ca: testCa,
         dnsName: CLUSTER_HELPER,
         usage: 'client',
-    }));
-    otherServiceClient = createClient(await issueTestCertificate({
+    });
+
+    clusterHelperClient = createClient(issueTestCertificateResult);
+    const issueTestCertificateResult2 = await issueTestCertificate({
         ca: testCa,
         dnsName: 'senaev-code-tools.senaev-com.svc.cluster.local',
         usage: 'client',
-    }));
+    });
+
+    otherServiceClient = createClient(issueTestCertificateResult2);
 });
 
 beforeEach(() => {
@@ -106,10 +112,13 @@ describe('createNodeShellServer', () => {
             record,
         });
 
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, put(validBody));
+        const putResult = put(validBody);
+        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, putResult);
 
         expect(response.status).toBe(202);
-        await expect(response.json()).resolves.toEqual({
+        const body = response.json();
+
+        await expect(body).resolves.toEqual({
             execution: {
                 executionId: 'e1',
                 host: 'hetzner',
@@ -153,7 +162,8 @@ describe('createNodeShellServer', () => {
             }
             : { kind });
 
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, put(validBody));
+        const putResult = put(validBody);
+        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, putResult);
 
         expect(response.status).toBe(status);
     });
@@ -188,14 +198,16 @@ describe('createNodeShellServer', () => {
             },
         ],
     ])('answers 400 to %s and starts nothing', async (_case, body) => {
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, put(body));
+        const putResult = put(body);
+        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, putResult);
 
         expect(response.status).toBe(400);
         expect(manager.start).not.toHaveBeenCalled();
     });
 
     it('answers 400 to an execution ID that is not safe as a unit name', async () => {
-        const response = await clusterHelperClient.fetch(`${origin}/executions/a.b_c`, put(validBody));
+        const putResult = put(validBody);
+        const response = await clusterHelperClient.fetch(`${origin}/executions/a.b_c`, putResult);
 
         expect(response.status).toBe(400);
         expect(manager.start).not.toHaveBeenCalled();
@@ -215,7 +227,9 @@ describe('createNodeShellServer', () => {
         const missing = await clusterHelperClient.fetch(`${origin}/executions/e2`);
 
         expect(found.status).toBe(200);
-        await expect(found.json()).resolves.toMatchObject({
+        const body = found.json();
+
+        await expect(body).resolves.toMatchObject({
             execution: {
                 status: 'completed',
                 exitCode: 0,
@@ -243,7 +257,9 @@ describe('createNodeShellServer', () => {
         const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, { method: 'DELETE' });
 
         expect(response.status).toBe(status);
-        await expect(response.json()).resolves.toMatchObject({ execution: { executionId: 'e1' } });
+        const body = response.json();
+
+        await expect(body).resolves.toMatchObject({ execution: { executionId: 'e1' } });
         expect(manager.stop).toHaveBeenCalledExactlyOnceWith('e1');
     });
 
@@ -265,14 +281,18 @@ describe('createNodeShellServer', () => {
     });
 
     it('refuses another service with a valid certificate and starts nothing', async () => {
-        const response = await otherServiceClient.fetch(`${origin}/executions/e1`, put(validBody));
+        const putResult = put(validBody);
+        const response = await otherServiceClient.fetch(`${origin}/executions/e1`, putResult);
 
         expect(response.status).toBe(403);
         expect(manager.start).not.toHaveBeenCalled();
     });
 
     it('refuses a caller without a certificate at the handshake', async () => {
-        await expect(fetchWithoutClientCertificate(`${origin}/executions/e1`, testCa, put(validBody)))
+        const putResult = put(validBody);
+        const fetchWithoutClientCertificateResult = fetchWithoutClientCertificate(`${origin}/executions/e1`, testCa, putResult);
+
+        await expect(fetchWithoutClientCertificateResult)
             .rejects.toMatchObject({ cause: { code: CONNECTION_CLOSED_BY_SERVER } });
         expect(manager.start).not.toHaveBeenCalled();
     });
