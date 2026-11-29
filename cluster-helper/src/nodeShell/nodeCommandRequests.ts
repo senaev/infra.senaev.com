@@ -4,8 +4,12 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { NodeShellCommand, NodeShellExecutionOutput } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
+import type { TelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
+import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
-import { type ApprovalDecision, formatApprovalMessage } from './approvalMessage';
+import {
+    approvalButtons, type ApprovalDecision, formatApprovalMessage,
+} from './approvalMessage';
 import type { NodeShellApi, NodeShellExecutionResult } from './nodeShellApi';
 
 export const MAX_STATUS_WAIT_SECONDS = 25;
@@ -47,18 +51,15 @@ type NodeCommandStatusResult = NodeCommandState | {
     status: { type: 'not_found' };
 };
 
-/** The Telegram message of a request, in the private chat with the owner. */
-export type ApprovalMessages = {
-    /** Posts the message with the Approve and Reject buttons; returns its message ID. */
-    post: (text: string, requestId: string) => Promise<number>;
-    /** Rewrites the message, without the buttons. */
-    rewrite: (messageId: number, text: string) => Promise<void>;
-};
+export type PostApprovalMessage = (parameters: {
+    text: string;
+    replyMarkup: InlineKeyboardMarkup;
+}) => TelegramEditableMessage;
 
 type Entry = {
     request: NodeCommandRequest;
     state: NodeCommandState;
-    messageId?: number;
+    message: TelegramEditableMessage;
     expiryTimer: NodeJS.Timeout;
     /** Resolves at the next change of `state`, for the long poll of `status`. */
     changed: Promise<void>;
@@ -102,18 +103,18 @@ function outputOf({
 export class NodeCommandRequests {
     private readonly entries = new Map<string, Entry>();
     private readonly nodeShell: NodeShellApi;
-    private readonly messages: ApprovalMessages;
+    private readonly postApprovalMessage: PostApprovalMessage;
     private readonly logger: Pick<FastifyBaseLogger, 'info' | 'warn' | 'error'>;
 
     public constructor({
-        nodeShell, messages, logger,
+        nodeShell, postApprovalMessage, logger,
     }: {
         nodeShell: NodeShellApi;
-        messages: ApprovalMessages;
+        postApprovalMessage: PostApprovalMessage;
         logger: Pick<FastifyBaseLogger, 'info' | 'warn' | 'error'>;
     }) {
         this.nodeShell = nodeShell;
-        this.messages = messages;
+        this.postApprovalMessage = postApprovalMessage;
         this.logger = logger;
     }
 
@@ -122,6 +123,15 @@ export class NodeCommandRequests {
         const requestId = randomUUID();
         const createdAt = new Date();
         const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
+        const message = this.postApprovalMessage({
+            text: formatApprovalMessage({
+                requestId,
+                request,
+                expiresAt,
+                outcome: undefined,
+            }),
+            replyMarkup: approvalButtons(requestId),
+        });
         const entry: Entry = {
             request,
             state: {
@@ -131,20 +141,16 @@ export class NodeCommandRequests {
                 createdAt: createdAt.toISOString(),
                 expiresAt: expiresAt.toISOString(),
             },
+            message,
             expiryTimer: setTimeout(() => this.expire(requestId), APPROVAL_TTL_MS).unref(),
             ...createChange(),
         };
 
-        // Before the message is posted: a button pressed at once finds the request.
+        // Register before awaiting the send so an immediate button press finds the request.
         this.entries.set(requestId, entry);
 
         try {
-            entry.messageId = await this.messages.post(formatApprovalMessage({
-                requestId,
-                request,
-                expiresAt,
-                outcome: undefined,
-            }), requestId);
+            await message.waitUntilSent();
         } catch (error) {
             clearTimeout(entry.expiryTimer);
             this.entries.delete(requestId);
@@ -363,19 +369,18 @@ export class NodeCommandRequests {
     }
 
     private rewriteMessage(entry: Entry, outcome: string): void {
-        const { messageId, request } = entry;
+        const { message, request } = entry;
         const { requestId, expiresAt } = entry.state;
 
-        if (messageId === undefined) {
-            return;
-        }
-
-        this.messages.rewrite(messageId, formatApprovalMessage({
-            requestId,
-            request,
-            expiresAt: new Date(expiresAt),
-            outcome,
-        })).catch((error: unknown) => {
+        message.edit({
+            text: formatApprovalMessage({
+                requestId,
+                request,
+                expiresAt: new Date(expiresAt),
+                outcome,
+            }),
+            replyMarkup: { inline_keyboard: [] },
+        }).catch((error: unknown) => {
             this.logger.error({
                 err: wrapError(error),
                 requestId,

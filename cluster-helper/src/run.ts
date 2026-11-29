@@ -5,7 +5,7 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 import { callTelegramApi } from 'senaev-utils/src/utils/TelegramApi/callTelegramApi';
 import { getCurrentTelegramBotInfo } from 'senaev-utils/src/utils/TelegramApi/getCurrentTelegramBotInfo';
-import { editTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/editTelegramMessage';
+import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
@@ -20,7 +20,6 @@ import { logger } from './logger';
 import {
     CODE_TOOLS_URL, MEDIA_SERVER_HELPER_URL, NODE_SHELL_URL, OBSIDIAN_SYNC_URL,
 } from './mtlsServiceUrls';
-import { approvalButtons } from './nodeShell/approvalMessage';
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createNodeShellApi } from './nodeShell/nodeShellApi';
 import { createObsidianSyncApi } from './obsidianSyncApi';
@@ -78,26 +77,12 @@ export async function run(): Promise<void> {
     const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL);
     const nodeCommandRequests = new NodeCommandRequests({
         nodeShell: createNodeShellApi(createServiceClient(NODE_SHELL_URL)),
-        messages: {
-            post: async (text, requestId) => {
-                const { message_id: messageId } = await sendTelegramMessage({
-                    chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
-                    text,
-                    token: TG_TOKEN_SENAEV_COM_BOT,
-                    replyMarkup: approvalButtons(requestId),
-                });
-
-                return messageId;
-            },
-            rewrite: (messageId, text) => editTelegramMessage({
-                chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
-                messageId,
-                text,
-                token: TG_TOKEN_SENAEV_COM_BOT,
-                // An empty keyboard removes the buttons.
-                replyMarkup: { inline_keyboard: [] },
-            }),
-        },
+        postApprovalMessage: ({ text, replyMarkup }) => sendTelegramEditableMessage({
+            chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
+            text,
+            token: TG_TOKEN_SENAEV_COM_BOT,
+            replyMarkup,
+        }),
         logger,
     });
 

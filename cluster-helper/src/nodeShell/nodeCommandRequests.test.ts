@@ -1,9 +1,10 @@
 import {
-    afterEach, beforeEach, describe, expect, it, vi,
+    afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi,
 } from 'vitest';
 
+import { approvalButtons, parseApprovalCallback } from './approvalMessage';
 import {
-    type ApprovalMessages, type NodeCommandRequest, NodeCommandRequests,
+    type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
 } from './nodeCommandRequests';
 import type { NodeShellApi, NodeShellExecutionResult } from './nodeShellApi';
 
@@ -28,7 +29,8 @@ const completed: NodeShellExecutionResult = {
 };
 
 let nodeShell: { startExecution: ReturnType<typeof vi.fn<NodeShellApi['startExecution']>>; getExecution: ReturnType<typeof vi.fn<NodeShellApi['getExecution']>> };
-let messages: { post: ReturnType<typeof vi.fn<ApprovalMessages['post']>>; rewrite: ReturnType<typeof vi.fn<ApprovalMessages['rewrite']>> };
+let postApprovalMessage: Mock<PostApprovalMessage>;
+let approvalMessage: Mocked<ReturnType<PostApprovalMessage>>;
 let requests: NodeCommandRequests;
 
 beforeEach(() => {
@@ -38,13 +40,14 @@ beforeEach(() => {
         startExecution: vi.fn<NodeShellApi['startExecution']>(() => Promise.resolve({ kind: 'started' })),
         getExecution: vi.fn<NodeShellApi['getExecution']>(() => Promise.resolve(completed)),
     };
-    messages = {
-        post: vi.fn<ApprovalMessages['post']>(() => Promise.resolve(42)),
-        rewrite: vi.fn<ApprovalMessages['rewrite']>(() => Promise.resolve()),
+    approvalMessage = {
+        waitUntilSent: vi.fn<ReturnType<PostApprovalMessage>['waitUntilSent']>().mockResolvedValue(undefined),
+        edit: vi.fn<ReturnType<PostApprovalMessage>['edit']>().mockResolvedValue(undefined),
     };
+    postApprovalMessage = vi.fn<PostApprovalMessage>(() => approvalMessage);
     requests = new NodeCommandRequests({
         nodeShell,
-        messages,
+        postApprovalMessage,
         logger: {
             info: vi.fn(),
             warn: vi.fn(),
@@ -73,7 +76,10 @@ describe('NodeCommandRequests', () => {
             createdAt: NOW.toISOString(),
             expiresAt: '2026-11-28T12:10:00.000Z',
         });
-        expect(messages.post).toHaveBeenCalledWith(expect.stringContaining('```\nhostname\n```'), state.requestId);
+        expect(postApprovalMessage).toHaveBeenCalledWith({
+            text: expect.stringContaining('```\nhostname\n```'),
+            replyMarkup: approvalButtons(state.requestId),
+        });
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
     });
 
@@ -107,7 +113,10 @@ describe('NodeCommandRequests', () => {
             },
         });
         expect(requests.decide(requestId, 'approve')).toBe('This request has already finished (succeeded)');
-        expect(messages.rewrite).toHaveBeenLastCalledWith(42, expect.stringContaining('Completed, exit code 0'));
+        expect(approvalMessage.edit).toHaveBeenLastCalledWith({
+            text: expect.stringContaining('Completed, exit code 0'),
+            replyMarkup: { inline_keyboard: [] },
+        });
     });
 
     it('returns not_found for an unknown request ID', async () => {
@@ -130,7 +139,40 @@ describe('NodeCommandRequests', () => {
                 completionReason: 'user_rejected',
             },
         });
-        expect(messages.rewrite).toHaveBeenCalledWith(42, expect.stringContaining('Rejected'));
+        expect(approvalMessage.edit).toHaveBeenCalledWith({
+            text: expect.stringContaining('Rejected'),
+            replyMarkup: { inline_keyboard: [] },
+        });
+    });
+
+    it('queues an outcome edit when the owner decides before Telegram confirms the post', async () => {
+        const send = Promise.withResolvers<void>();
+
+        approvalMessage.waitUntilSent.mockReturnValueOnce(send.promise);
+        const submission = requests.submit(request);
+        const rejectButton = postApprovalMessage.mock.calls[0]?.[0].replyMarkup.inline_keyboard[0]?.[1];
+        const callback = parseApprovalCallback(rejectButton && 'callback_data' in rejectButton
+            ? rejectButton.callback_data
+            : undefined);
+
+        if (callback === undefined) {
+            throw new Error('Expected the approval message to have a reject button');
+        }
+
+        expect(requests.decide(callback.requestId, callback.decision)).toBe('❌ Rejected');
+        expect(approvalMessage.edit).toHaveBeenCalledWith({
+            text: expect.stringContaining('Rejected'),
+            replyMarkup: { inline_keyboard: [] },
+        });
+
+        send.resolve();
+        await expect(submission).resolves.toMatchObject({
+            requestId: callback.requestId,
+            status: {
+                type: 'completed',
+                completionReason: 'user_rejected',
+            },
+        });
     });
 
     it('expires an unapproved request after ten minutes and refuses a late approval', async () => {
@@ -311,11 +353,11 @@ describe('NodeCommandRequests', () => {
     });
 
     it('keeps no request whose message could not be posted', async () => {
-        messages.post.mockRejectedValue(new Error('Bad Request'));
+        approvalMessage.waitUntilSent.mockRejectedValue(new Error('Bad Request'));
 
         await expect(requests.submit(request)).rejects.toThrow('Bad Request');
         await vi.advanceTimersByTimeAsync(600_000);
 
-        expect(messages.rewrite).not.toHaveBeenCalled();
+        expect(approvalMessage.edit).not.toHaveBeenCalled();
     });
 });

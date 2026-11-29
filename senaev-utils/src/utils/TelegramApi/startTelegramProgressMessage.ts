@@ -30,6 +30,7 @@ export function startTelegramProgressMessage({
         token,
         disableLinkPreview: true,
         text: buildText(0),
+        replyMarkup: undefined,
         ...(replyToMessageId !== undefined && { replyToMessageId }),
         // Nothing is left to refresh if the message was never posted. This runs no earlier
         // than the next microtask, by which point the timer below exists.
