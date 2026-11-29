@@ -1,6 +1,6 @@
 # 2026-11-15 — Telegram-approved node commands
 
-- [ ] Allow LLM workspaces to request commands on Kubernetes nodes with explicit user approval.
+- [x] Allow LLM workspaces to request commands on Kubernetes nodes with explicit user approval.
 
 ## Goal
 
@@ -19,9 +19,8 @@ Approve / Reject buttons before running a command on the chosen node.
   - on any other node, it runs `ssh root@<node> -- <command>` from the host, over the
     tailnet by Tailscale hostname, with the SSH key of hetzner's root, which every node
     already accepts (confirmed by the user, 2026-11-20).
-  - The nodes are not listed in the chart: the executor reads their `vps` labels with
-    hetzner's `k3s kubectl get nodes` for every command (2026-11-27). A host that is
-    not a cluster node is refused, so a node that joins or leaves needs no change.
+  - The configured local host is always eligible. The executor discovers other eligible
+    hosts from Kubernetes node `vps` labels on each request (2026-11-27).
 - No SSH key in Kubernetes: not in Vault, a Secret or an `ssh-agent` sidecar. The key
   stays on hetzner's disk, and no node needs a change. SSH starts in the host network
   namespace, where the tailnet already works, so the pod keeps `hostNetwork: false`
@@ -38,8 +37,6 @@ Approve / Reject buttons before running a command on the chosen node.
   systemd stops the unit's whole cgroup at the limit (SIGTERM, then SIGKILL after the stop
   timeout), including children that left the process group. Every node runs systemd (k3s).
   `DELETE /executions/:id` creates a stop marker on the host and runs `systemctl stop` on the unit by its name, derived from the execution ID; a unit that starts after the marker exits without running the command.
-- SSH can also reach machines outside Kubernetes, such as the `proxmox-madrid` host.
-  Which hosts the executor accepts is an explicit list in its configuration.
 - Restrict executor API ingress with NetworkPolicy to cluster-helper's pod and the API port.
   No public Ingress or host port. NetworkPolicy is not authentication.
 - Decision (2026-11-22): cluster-helper → executor is mTLS, with the internal CA that is now
@@ -52,27 +49,23 @@ Approve / Reject buttons before running a command on the chosen node.
 
 ## Request fields
 
-In addition to the node, command, and execution timeout, every submission includes these
-three explanatory fields, all shown in Telegram:
+Every submission includes the `host`, the exact `command`, and three explanations shown
+in Telegram.
 
 | Field | Description for the calling agent | Example |
 |---|---|---|
-| `context` | Overall project/work purpose. One short sentence, maximum 128 characters. | Diagnose intermittent VPN transfer stalls. |
+| `context` | Overall project purpose. Aim for one sentence of at most 128 characters. | Diagnose intermittent VPN transfer stalls. |
 | `actionDescription` | Concisely explain what this particular command does. | Read current TCP socket statistics on the home node. |
 | `expectedOutcome` | Concisely describe the result expected from this command. | Socket counters showing retransmissions and connection states. |
 
-The 128-character and one-sentence guidance belongs in the command/tool description
-and skill instructions only. Do not add runtime length/sentence validation,
-truncation, or schema `maxLength` for these explanatory fields. Keep action description
-and expected outcome concise as description guidance as well. The full formatted approval
-message must fit in one Telegram message.
-
-The explanations assist the user; execution always uses the exact displayed command.
-Bind the approval to an immutable request, including its node and explanatory fields.
+Telegram shows the full approval text and highlights the host in the bold title. After completion,
+the same message shows the outcome and the last 256 characters of stdout when available.
+Approval applies to the exact displayed command, host, and explanations.
 
 ## Asynchronous API
 
-The owner has ten minutes from request creation to approve the command.
+The owner has ten minutes from request creation to approve the command. An approved
+command can run for up to one hour.
 
 - `submit` returns a `requestId` while it sends the Telegram approval message.
 - `status(requestId, waitSeconds?)` returns a request whose `status.type` is `not_found`,
@@ -86,70 +79,43 @@ The owner has ten minutes from request creation to approve the command.
   and `approval_expired`, respectively.
   Read `status.exitCode`, `status.stdout`, `status.stderr`, `status.signal`, and `status.outputTruncated`
   when present. Executor and approval delivery failures include a diagnostic `status.error`.
-- Submit once, then poll `status` with `waitSeconds` until `status.type` is `completed`. Any client
-  authenticated to `/node-shell` can check the status or stop an execution with the request ID.
+- Submit once, then poll `status` with `waitSeconds` until `status.type` is `completed`.
   Completed results are available for up to one hour.
 
 ## Plan
 
-1. Check on hetzner, as root, that SSH reaches every node non-interactively and that
-   `known_hosts` has their keys (read-only, run by the user):
-   `ssh -o BatchMode=yes -o StrictHostKeyChecking=yes root@<node> hostname`.
-2. ~~Decide the cluster-helper → executor authentication~~: mTLS (2026-11-22).
-3. Check from a test pod with `privileged: true` and `hostPID: true` on hetzner that
-   `nsenter -t 1 -a -- hostname` and `nsenter -t 1 -a -- ssh ... root@<node> hostname` work.
-4. **Done in [`cluster-helper/src/nodeShell/`](../../cluster-helper/src/nodeShell/) (not deployed yet).**
-   Implement request/approval state in cluster-helper, in memory (2026-11-28), with the asynchronous
-   `submit` / `status` / `stop` API (see Asynchronous API). Only the authorized Telegram user can approve.
-   The `requestId` is also the execution ID: a request runs at most once, so it needs no other
-   ID. It uses the execution ID format of node-shell (`[A-Za-z0-9-]`, at most 64 characters).
-   One approval sends one `PUT`. cluster-helper has no logic for repeated requests: a command
-   runs once because the user approves it once. A `PUT` without an answer completes the request
-   with reason `failed`, without a retry.
-5. **Done in [`node-shell/`](../../node-shell/) (not deployed yet).** Implement the executor: authenticated API, `nsenter` into the hetzner host, then SSH; bounded
-   output, runtime bounded on the node by the systemd unit (see Context);
-   returns stdout, stderr and exit code.
-6. ~~Persist execution IDs in node-shell~~: dropped on 2026-11-28. node-shell keeps them in
-   memory; a command runs once because the user approves it once. No automatic retries.
-7. Add the workspace client/skill (submit, then poll `status` with `waitSeconds`) and narrowly
-   scoped network access to cluster-helper.
+- [x] Deploy the mTLS executor and route approved commands to the selected node.
+  [#284](https://github.com/senaev/infra.senaev.com/pull/284/changes)
+- [x] Deploy Telegram approval and the asynchronous submit, status, and stop tools.
+  [#359](https://github.com/senaev/infra.senaev.com/pull/359/changes)
+- [x] Register Node Shell in the `senaev` Claude Code workspace and connect it to the ChatGPT
+  account used by Codex. [#361](https://github.com/senaev/infra.senaev.com/pull/361/changes)
+- [x] Ship highlighted hosts in Telegram, completion previews, and the fixed execution limit.
+  [#362](https://github.com/senaev/infra.senaev.com/pull/362/changes)
+- [x] Document the request workflow for workspace agents in
+  [AGENTS.md](../../AGENTS.md#node-shell).
 
 ## Verification
 
-- No command starts before approval. Rejection and expiry complete the request with the
-  corresponding reason. Only the owner can approve or reject a pending request.
-- Requests awaiting approval expire ten minutes after creation. Late approvals fail.
-- An unreachable node fails without queuing: when the TCP connection gives up (about 2 minutes), or at the command's deadline if that is sooner.
-- Commands execute as root on every cluster node, including hetzner itself.
-- Existing cluster logs expose execution events; no separate history store is introduced.
-- Telegram displays node, exact command, context, action description and expected outcome.
-- Long explanatory text is not rejected or truncated by a new 128-character code limit.
-- A command that outlives its timeout, including a child that detaches
-  (`sh -c 'setsid sleep 600 & sleep 600'` with a 5-second timeout), leaves no process on the node.
-- Approved diagnostic commands (`hostname`, `id`) complete with `succeeded` and report the
-  intended node and root in their output.
-- A nonzero exit completes with `failed` and returns its exit code and available output. An
-  executor failure also completes with `failed` and returns the diagnostic error.
-- Direct executor requests from a workspace fail; a caller without the right identity fails even if reachable.
-- The SSH key is not in any Kubernetes Secret or container image; a changed host key fails the command.
-- The executor pod runs with `hostNetwork: false`; only cluster-helper reaches its API port.
-- Duplicate requests, service restarts and interrupted connections never cause automatic reexecution.
-- `submit` returns `requestId` in under a second while approval is pending; no call stays
-  open longer than the `waitSeconds` limit.
-- After a 5-minute wait for approval, polling `status` returns the result.
-- After a cluster-helper restart, `status.type` is `not_found` for earlier requests. Pressing
-  Approve on an earlier request starts no command.
-- A second client authenticated to `/node-shell` can read the same status with the request ID.
-- After one hour a completed request returns a `status.type` of `not_found`.
+- [x] Verify approved commands from Codex on all six cluster nodes, a rejected request with
+  no execution, and intentional failures with exit code, stdout, and stderr on `hetzner`
+  and `firstvds`.
+- [x] Exercise a command with more than 256 characters of stdout on the deployed service.
+  The command succeeded and the logs recorded no Telegram edit error.
+- [x] Cover stop, late approvals, status waits, and result retention in the automated
+  [request tests](../../cluster-helper/src/nodeShell/nodeCommandRequests.test.ts) and verify
+  the executor's mTLS and stop behavior in the
+  [integration tests](../../node-shell/src/nodeShellServer.integration.test.ts).
 
 ## Result
 
-The executor is implemented as `node-shell` (steps 3 and 5), and the approval in cluster-helper as
-the `/node-shell` MCP endpoint (step 4; see
-"Node shell" in [AGENTS.md](../../AGENTS.md)). Its API, `PUT` / `GET /executions/:executionId`, is
-already asynchronous: `PUT` answers at once. Executions are kept in memory only: a restart
-forgets them, and a command that still runs goes on by itself on its host. Not deployed or verified on the cluster yet. Still to do: the workspace skill and the MCP
-server entries of the workspaces (step 7).
+Completed on 2026-11-29. Node Shell is deployed at `https://mcp.senaev.com/node-shell`
+and verified through the ChatGPT account connector in Codex. The deployment and smoke
+checks passed. [Deployment](https://github.com/senaev/infra.senaev.com/actions/runs/46245730070)
+
+All six cluster nodes use UTC and were Ready after approved timezone changes
+on `firstvds`, `proxmox-madrid`, and `senaev-madrid`. The user accepted the delivered
+scope and verification as complete. [Worklog](project-worklog.md)
 
 ## Confirmed execution decisions
 
@@ -159,8 +125,8 @@ server entries of the workspaces (step 7).
   fine that the ID exists before the approval (2026-11-28).
 - One privileged executor on hetzner (`hostPID: true`, `nsenter` into the host) reaches the
   other nodes over SSH with the existing key of hetzner's root; no DaemonSet (2026-11-20).
-- Set the approval deadline to ten minutes after request creation. Check it before
-  execution. The execution timeout remains a separate field.
+- Set the approval deadline to ten minutes after request creation and the execution limit
+  to one hour from the start of the command.
 - Fail immediately when the selected node is unreachable; no offline queue
   or automatic execution when the node returns. Connection failure detection is bounded by the TCP connect timeout and the command's deadline.
 - Use existing cluster logging and its retention for operational/audit history.

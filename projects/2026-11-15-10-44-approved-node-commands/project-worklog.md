@@ -1,3 +1,88 @@
+## 2026-11-29 14:48 UTC — Complete the Node Shell project
+
+The user accepted the deployed tools, Telegram approval workflow, and recorded verification
+as complete. The workspace usage guidance is in [AGENTS.md](../../AGENTS.md#node-shell).
+
+The project closed with Claude Code registration deployed. Claude Code sign-in and a live
+command, a live stop, visual checks of the Telegram output preview and long message edits,
+and further live checks of expiry, restarts, timeout cleanup, and cross-client status
+lookup were dropped from the final verification scope.
+
+## 2026-11-29 10:00 UTC — Check all six node timezones and standardize three to UTC
+
+Read-only Node Shell requests checked the host timezone on `firstvds`, `hetzner`, `proxmox`,
+`proxmox-madrid`, `senaev-madrid`, and `senaev-media`. After approval, Node Shell set
+`proxmox-madrid`, `senaev-madrid`, and `firstvds` to `Etc/UTC` and verified each result. The last
+change completed at 09:59:49 UTC. Grafana showed all six cluster nodes Ready afterward.
+
+Each changed host reported:
+
+```text
+Etc/UTC
+UTC +0000
+```
+
+## 2026-11-29 09:36 UTC — Verify approval, rejection and nonzero exit in production
+
+An approved 311-character stdout test on `hetzner` ran once and completed with `succeeded`
+and exit code 0. A separate request was rejected in Telegram and completed with `user_rejected`,
+with no matching executor events. Approved commands that intentionally exited 7 on `hetzner`
+and `firstvds` each ran once and returned `failed`, exit code 7, and the expected stdout and stderr.
+
+ClickHouse matched each request across cluster-helper and node-shell and recorded no Telegram
+edit errors. A visual check of the Telegram preview remained open at this stage. The successful
+test's logs show when the executor and MCP recorded completion.
+
+```text
+["2026-11-29 09:20:31.626976301","2026-11-29 09:20:33.570010841"]
+["🏁 Node command finished","🏁 Node command request finished"]
+```
+
+## 2026-11-29 09:10 UTC — Simplify submission and show stdout on completion
+
+[PR #362](https://github.com/senaev/infra.senaev.com/pull/362/changes) highlighted the target node
+and removed the visible request ID from Telegram. The MCP submit schema no longer takes
+`timeoutSeconds`. The executor uses a fixed one-hour runtime limit for these requests, and the
+ten-minute approval window still applies. Completion edits include the last 256 stdout characters
+when available. node-shell retains that tail separately when it clips the captured stdout prefix,
+so the existing MCP output fields still return the same captured strings.
+
+[Deploy 46245730070](https://github.com/senaev/infra.senaev.com/actions/runs/46245730070) passed.
+Grafana showed one updated and available replica with zero restarts for each service. Logs
+confirmed cluster-helper readiness, Telegram webhook registration, and node-shell listener startup.
+
+```json
+{"completedAt":"2026-11-29T09:10:29Z","conclusion":"success"}
+```
+
+## 2026-11-29 08:41 UTC — Register Node Shell in Claude Code and verify ChatGPT access
+
+[PR #361](https://github.com/senaev/infra.senaev.com/pull/361/changes) registered the HTTP MCP in the
+`senaev` Claude Code workspace. [Deploy 46243353866](https://github.com/senaev/infra.senaev.com/actions/runs/46243353866)
+passed and the new Claude Code pod started its prompt API. The ChatGPT account connector submitted
+a live Node Shell request and returned its status. Hosted Codex gets tools through the account's
+ChatGPT connectors.
+
+```json
+{"completedAt":"2026-11-29T08:38:33Z","conclusion":"success"}
+```
+
+## 2026-11-29 08:23 UTC — Deploy the Node Shell approval API
+
+[PR #359](https://github.com/senaev/infra.senaev.com/pull/359/changes) deployed the OAuth-protected
+`/node-shell` MCP with submit, status, and stop tools. An authenticated client can use a shared
+request ID to check status or stop a running request. The status object reports the lifecycle and
+completion reason. Telegram approval expires after ten minutes. The executor transport uses the
+shared Node Shell types and API wrapper in `senaev-utils` over mTLS.
+
+[Deploy 46241979902](https://github.com/senaev/infra.senaev.com/actions/runs/46241979902) passed, after
+the executor from [PR #284](https://github.com/senaev/infra.senaev.com/pull/284/changes) had deployed in
+[run 46143496305](https://github.com/senaev/infra.senaev.com/actions/runs/46143496305).
+
+```json
+{"completedAt":"2026-11-29T08:23:35Z","conclusion":"success"}
+```
+
 ## 2026-11-29 06:58 UTC — Group node command status and completion details
 
 The user chose a `request.status` object. Clients read its `type` for every state, including
