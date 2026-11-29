@@ -49,12 +49,16 @@ describe('renderDailyNote', () => {
         expect(saturday).toContain('[[Beta|Prepare]]\n- [ ] [[Alpha|Start]]');
         expect(saturday).toContain('[[Alpha|Finish]]\n- [ ] [[Beta|Review]]');
         expect(saturday).toContain('[[Delta|Daily]]\n- [ ] [[Gamma|Weekly]]');
-        expect(renderDailyNote('2026-08-02', { notes })).not.toContain('Weekly');
+        const renderDailyNoteResult = renderDailyNote('2026-08-02', { notes });
+
+        expect(renderDailyNoteResult).not.toContain('Weekly');
         // The Tasks plugin gives each checkbox line to these expressions as `task`.
-        expect(saturday).toContain([
+        const joined = [
             'filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})',
             'sort by function window.senaevPersonalTools.sortKeyForDaily({task})',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(saturday).toContain(joined);
         expect(saturday).toContain('⬆️ Daily Note ⬆️');
     });
 
@@ -143,10 +147,12 @@ describe('renderDailyNote', () => {
         });
 
         expect(daily).not.toContain('- [ ]');
-        expect(invalid).toEqual(notes.map(({ path }) => [
+        const mappedItems = notes.map(({ path }) => [
             path,
             'day-reminder-heading',
-        ]));
+        ]);
+
+        expect(invalid).toEqual(mappedItems);
     });
 
     it('rejects days that do not exist', () => {
@@ -156,7 +162,9 @@ describe('renderDailyNote', () => {
             '2026-03-29',
             '2026-10-25',
         ]) {
-            expect(isDailyNoteDate(value), value).toBe(true);
+            const isDailyNoteDateResult = isDailyNoteDate(value);
+
+            expect(isDailyNoteDateResult, value).toBe(true);
         }
 
         for (const value of [
@@ -168,7 +176,9 @@ describe('renderDailyNote', () => {
             '2026-10-00',
             '2026-1-01',
         ]) {
-            expect(isDailyNoteDate(value), value).toBe(false);
+            const isDailyNoteDateResult = isDailyNoteDate(value);
+
+            expect(isDailyNoteDateResult, value).toBe(false);
             expect(() => renderDailyNote(value)).toThrow('Invalid daily note date');
             expect(() => dailyNotePath(value)).toThrow('Invalid daily note date');
         }
@@ -177,11 +187,15 @@ describe('renderDailyNote', () => {
 
 describe('daily note paths', () => {
     it('maps a day to its note in the daily folder', () => {
-        expect(dailyNotePath('2026-11-08')).toBe('periodic/day/2026-11-08.md');
+        const dailyNotePathResult = dailyNotePath('2026-11-08');
+
+        expect(dailyNotePathResult).toBe('periodic/day/2026-11-08.md');
     });
 
     it('accepts only direct daily-folder children with real dates', () => {
-        expect(dailyDateFromPath('periodic/day/2026-10-29.md')).toBe('2026-10-29');
+        const dailyDate = dailyDateFromPath('periodic/day/2026-10-29.md');
+
+        expect(dailyDate).toBe('2026-10-29');
 
         for (const path of [
             '2026-10-29.md',
@@ -190,13 +204,19 @@ describe('daily note paths', () => {
             'periodic/day/2026-02-30.md',
             'periodic/day/2026-10-29.txt',
         ]) {
-            expect(dailyDateFromPath(path), path).toBeNull();
-            expect(initializeDailyNote(path, '')).toBe('');
+            const dailyDateFromPathResult = dailyDateFromPath(path);
+
+            expect(dailyDateFromPathResult, path).toBeNull();
+            const initializeDailyNoteResult = initializeDailyNote(path, '');
+
+            expect(initializeDailyNoteResult).toBe('');
         }
     });
 
     it('maps only date-named vault-root notes to the daily folder', () => {
-        expect(dailyNotePathForRootNote('2026-11-08.md')).toBe('periodic/day/2026-11-08.md');
+        const movedNotePath = dailyNotePathForRootNote('2026-11-08.md');
+
+        expect(movedNotePath).toBe('periodic/day/2026-11-08.md');
 
         for (const path of [
             'periodic/day/2026-11-08.md',
@@ -206,7 +226,9 @@ describe('daily note paths', () => {
             '2026-11-08.txt',
             'note.md',
         ]) {
-            expect(dailyNotePathForRootNote(path), path).toBeNull();
+            const dailyNotePathForRootNoteResult = dailyNotePathForRootNote(path);
+
+            expect(dailyNotePathForRootNoteResult, path).toBeNull();
         }
     });
 });
@@ -220,7 +242,9 @@ describe('initializeDailyNote', () => {
             '',
             '\n  ',
         ]) {
-            expect(initializeDailyNote(path, input)).toBe(generated);
+            const initializeDailyNoteResult = initializeDailyNote(path, input);
+
+            expect(initializeDailyNoteResult).toBe(generated);
         }
     });
 
@@ -231,15 +255,23 @@ describe('initializeDailyNote', () => {
             'My diary text',
             '<!-- senaev:daily-note-template -->',
         ]) {
-            expect(initializeDailyNote(path, input)).toBe(input);
+            const initializeDailyNoteResult = initializeDailyNote(path, input);
+
+            expect(initializeDailyNoteResult).toBe(input);
         }
     });
 
     it('keeps frontmatter and fills the body under it', () => {
         const yaml = '---\ntags: [daily]\n---\n';
 
-        expect(initializeDailyNote(path, '---\n---\n')).toBe(`---\n---\n\n${generated}`);
-        expect(initializeDailyNote(path, yaml)).toBe(`${yaml}\n${generated}`);
-        expect(initializeDailyNote(path, `${yaml}Existing entry`)).toBe(`${yaml}Existing entry`);
+        const initializeDailyNoteResult2 = initializeDailyNote(path, '---\n---\n');
+
+        expect(initializeDailyNoteResult2).toBe(`---\n---\n\n${generated}`);
+        const initializeDailyNoteResult = initializeDailyNote(path, yaml);
+
+        expect(initializeDailyNoteResult).toBe(`${yaml}\n${generated}`);
+        const initializeDailyNoteResult3 = initializeDailyNote(path, `${yaml}Existing entry`);
+
+        expect(initializeDailyNoteResult3).toBe(`${yaml}Existing entry`);
     });
 });

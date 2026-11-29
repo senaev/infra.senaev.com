@@ -13,7 +13,9 @@ function createServerWithLogLines() {
     const lines: string[] = [];
     const stream = new Writable({
         write(chunk: Buffer, _encoding, callback) {
-            lines.push(chunk.toString());
+            const text = chunk.toString();
+
+            lines.push(text);
             callback();
         },
     });
@@ -44,7 +46,9 @@ describe('request logging', () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(getLog()).toBe('');
+        const log = getLog();
+
+        expect(log).toBe('');
     });
 
     it('logs nothing about a request that matches no route', async () => {
@@ -56,7 +60,9 @@ describe('request logging', () => {
         });
 
         expect(response.statusCode).toBe(404);
-        expect(getLog()).toBe('');
+        const log = getLog();
+
+        expect(log).toBe('');
     });
 
     it('logs the error of a failed request, without its path', async () => {
@@ -68,10 +74,18 @@ describe('request logging', () => {
         });
 
         expect(response.statusCode).toBe(500);
-        expect(response.json()).toMatchObject({ message: 'Cannot send Telegram message' });
-        expect(getLog()).toContain('❌ Request failed');
-        expect(getLog()).toContain('Cannot send Telegram message');
-        expect(getLog()).not.toContain(SECRET);
+        const body = response.json();
+
+        expect(body).toMatchObject({ message: 'Cannot send Telegram message' });
+        const log2 = getLog();
+
+        expect(log2).toContain('❌ Request failed');
+        const log3 = getLog();
+
+        expect(log3).toContain('Cannot send Telegram message');
+        const log = getLog();
+
+        expect(log).not.toContain(SECRET);
     });
 
     it('does not log a client error as a failure', async () => {
@@ -85,6 +99,8 @@ describe('request logging', () => {
         });
 
         expect(response.statusCode).toBe(400);
-        expect(getLog()).toBe('');
+        const log = getLog();
+
+        expect(log).toBe('');
     });
 });

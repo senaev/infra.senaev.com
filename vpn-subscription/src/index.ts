@@ -112,10 +112,14 @@ function getClosestBirthday(): string {
     const januaryTenthThisYear = Date.UTC(year, 0, 10, 0, 0, 0);
 
     if (now.getTime() < januaryTenthThisYear) {
-        return String(Math.floor(januaryTenthThisYear / 1000));
+        const wholeValue = Math.floor(januaryTenthThisYear / 1000);
+
+        return String(wholeValue);
     }
 
-    return String(Math.floor(Date.UTC(year + 1, 0, 10, 0, 0, 0) / 1000));
+    const wholeValue2 = Math.floor(Date.UTC(year + 1, 0, 10, 0, 0, 0) / 1000);
+
+    return String(wholeValue2);
 }
 
 let configRequestsCount = 0;
@@ -137,8 +141,11 @@ const HAPP_SUBSCRIPTION_HEADERS: Record<string, HeaderValue> = {
     announce: toBase64HeaderValue(announcement),
 };
 
-const subscriptionBody = `${SUBSCRIPTION_ENTRIES.map((entry) =>
-    withName(replaceMacros(entry.link), entry.name)).join('\n')}\n`;
+const subscriptionBody = `${SUBSCRIPTION_ENTRIES.map((entry) => {
+    const replaceMacrosResult = replaceMacros(entry.link);
+
+    return withName(replaceMacrosResult, entry.name);
+}).join('\n')}\n`;
 
 function validateSecret(secret: string, reply: FastifyReply) {
     if (secret !== VPN_SUBSCRIPTION_SECRET) {
@@ -191,15 +198,17 @@ server.get<{ Params: { secret: string } }>('/:secret', (request, reply) => {
 
     htmlRequestsCount++;
 
-    return reply
+    const htmlReply = reply
         .header('Cache-Control', 'no-store')
-        .type('text/html; charset=utf-8')
-        .send(renderInstructionsPage({
-            title: TITLE,
-            subscriptionUrl,
-            announcements: ANNOUNCEMENTS,
-            telegramChatUrl: VPN_SUBSCRIPTION_CHAT,
-        }));
+        .type('text/html; charset=utf-8');
+    const html = renderInstructionsPage({
+        title: TITLE,
+        subscriptionUrl,
+        announcements: ANNOUNCEMENTS,
+        telegramChatUrl: VPN_SUBSCRIPTION_CHAT,
+    });
+
+    return htmlReply.send(html);
 });
 
 server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) => {

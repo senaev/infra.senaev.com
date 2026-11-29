@@ -57,7 +57,10 @@ describe('parseTlsCredentials', () => {
     it('accepts a key, a certificate and the CA that fit together', async () => {
         const files = await issueFiles();
 
-        expect(parseTlsCredentials(files).validTo.getTime()).toBeGreaterThan(Date.now());
+        const time = parseTlsCredentials(files).validTo.getTime();
+        const timestamp = Date.now();
+
+        expect(time).toBeGreaterThan(timestamp);
     });
 
     it('refuses a key of another certificate', async () => {
@@ -93,10 +96,18 @@ describe('parseTlsCredentials', () => {
         const files = await issueFiles();
         const credentials = parseTlsCredentials(files);
 
-        expect(isTlsCredentialsValidAt(credentials, new Date())).toBe(true);
-        expect(isTlsCredentialsValidAt(credentials, new Date(credentials.validFrom.getTime() - 1))).toBe(false);
-        expect(isTlsCredentialsValidAt(credentials, credentials.validFrom)).toBe(true);
-        expect(isTlsCredentialsValidAt(credentials, credentials.validTo)).toBe(false);
+        const isTlsCredentialsValidAtResult = isTlsCredentialsValidAt(credentials, new Date());
+
+        expect(isTlsCredentialsValidAtResult).toBe(true);
+        const isTlsCredentialsValidAtResult4 = isTlsCredentialsValidAt(credentials, new Date(credentials.validFrom.getTime() - 1));
+
+        expect(isTlsCredentialsValidAtResult4).toBe(false);
+        const isTlsCredentialsValidAtResult3 = isTlsCredentialsValidAt(credentials, credentials.validFrom);
+
+        expect(isTlsCredentialsValidAtResult3).toBe(true);
+        const isTlsCredentialsValidAtResult2 = isTlsCredentialsValidAt(credentials, credentials.validTo);
+
+        expect(isTlsCredentialsValidAtResult2).toBe(false);
     });
 });
 
@@ -131,9 +142,10 @@ describe('watchTlsCredentials', () => {
     }
 
     it('uses a renewal at the next poll, and stays quiet while the files do not change', async () => {
+        const issueFilesResult = await issueFiles();
         const {
             watcher, onChange, onError, replaceFiles,
-        } = await watch(await issueFiles());
+        } = await watch(issueFilesResult);
         const renewed = await issueFiles();
 
         await vi.advanceTimersByTimeAsync(TLS_POLL_INTERVAL_MS);
@@ -151,13 +163,16 @@ describe('watchTlsCredentials', () => {
     });
 
     it('logs a renewal once and gives it to every subscriber', async () => {
+        const issueFilesResult2 = await issueFiles();
         const {
             watcher, onChange, logger, replaceFiles,
-        } = await watch(await issueFiles());
+        } = await watch(issueFilesResult2);
         const secondSubscriber = vi.fn();
 
         watcher.credentials.subscribe(secondSubscriber);
-        replaceFiles(await issueFiles());
+        const issueFilesResult = await issueFiles();
+
+        replaceFiles(issueFilesResult);
         await vi.advanceTimersByTimeAsync(TLS_POLL_INTERVAL_MS);
 
         expect(onChange).toHaveBeenCalledTimes(1);
@@ -200,7 +215,9 @@ describe('watchTlsCredentials', () => {
             watcher, onChange, onError, replaceFiles,
         } = await watch(expiring);
 
-        expect(onError).toHaveBeenCalledWith(...errorWith('The TLS certificate in use is not valid now'));
+        const errorWithResult = errorWith('The TLS certificate in use is not valid now');
+
+        expect(onError).toHaveBeenCalledWith(...errorWithResult);
 
         const renewed = await issueFiles({
             ca,
@@ -215,41 +232,52 @@ describe('watchTlsCredentials', () => {
     });
 
     it('does not replace good credentials with an expired renewal', async () => {
+        const issueFilesResult2 = await issueFiles();
         const {
             watcher, onChange, onError, replaceFiles,
-        } = await watch(await issueFiles());
+        } = await watch(issueFilesResult2);
         const initialCert = watcher.credentials.getValue().cert;
 
-        replaceFiles(await issueFiles({ validTo: new Date(Date.now() - 1) }));
+        const issueFilesResult = await issueFiles({ validTo: new Date(Date.now() - 1) });
+
+        replaceFiles(issueFilesResult);
         await vi.advanceTimersByTimeAsync(TLS_POLL_INTERVAL_MS);
 
         expect(onChange).not.toHaveBeenCalled();
-        expect(onError).toHaveBeenCalledWith(...errorWith('The renewed TLS certificate is not valid now'));
+        const errorWithResult = errorWith('The renewed TLS certificate is not valid now');
+
+        expect(onError).toHaveBeenCalledWith(...errorWithResult);
         expect(watcher.credentials.getValue().cert).toBe(initialCert);
     });
 
     it('does not replace good credentials with a renewal that is not valid yet', async () => {
+        const issueFilesResult2 = await issueFiles();
         const {
             watcher, onChange, onError, replaceFiles,
-        } = await watch(await issueFiles());
+        } = await watch(issueFilesResult2);
         const initialCert = watcher.credentials.getValue().cert;
 
-        replaceFiles(await issueFiles({ validFrom: new Date(Date.now() + HOUR_MS) }));
+        const issueFilesResult = await issueFiles({ validFrom: new Date(Date.now() + HOUR_MS) });
+
+        replaceFiles(issueFilesResult);
         await vi.advanceTimersByTimeAsync(TLS_POLL_INTERVAL_MS);
 
         expect(onChange).not.toHaveBeenCalled();
-        expect(onError).toHaveBeenCalledWith(...errorWith('The renewed TLS certificate is not valid now'));
+        const errorWithResult = errorWith('The renewed TLS certificate is not valid now');
+
+        expect(onError).toHaveBeenCalledWith(...errorWithResult);
         expect(watcher.credentials.getValue().cert).toBe(initialCert);
     });
 
     it('reports once that the credentials in use have expired, and again after a renewal expires', async () => {
         const ca = await createTestCa();
-        const {
-            onError, replaceFiles,
-        } = await watch(await issueFiles({
+        const issueFilesResult2 = await issueFiles({
             ca,
             validTo: new Date(Date.now() + HOUR_MS),
-        }));
+        });
+        const {
+            onError, replaceFiles,
+        } = await watch(issueFilesResult2);
 
         await vi.advanceTimersByTimeAsync(TLS_POLL_INTERVAL_MS);
         expect(onError).not.toHaveBeenCalled();
@@ -258,12 +286,16 @@ describe('watchTlsCredentials', () => {
         await vi.advanceTimersByTimeAsync(TLS_POLL_INTERVAL_MS);
         await vi.advanceTimersByTimeAsync(TLS_POLL_INTERVAL_MS);
         expect(onError).toHaveBeenCalledTimes(1);
-        expect(onError).toHaveBeenCalledWith(...errorWith('The TLS certificate in use is not valid now'));
+        const errorWithResult = errorWith('The TLS certificate in use is not valid now');
 
-        replaceFiles(await issueFiles({
+        expect(onError).toHaveBeenCalledWith(...errorWithResult);
+
+        const issueFilesResult = await issueFiles({
             ca,
             validTo: new Date(Date.now() + HOUR_MS),
-        }));
+        });
+
+        replaceFiles(issueFilesResult);
         await vi.advanceTimersByTimeAsync(TLS_POLL_INTERVAL_MS);
         expect(onError).toHaveBeenCalledTimes(1);
 
@@ -293,11 +325,13 @@ describe('watchTlsCredentials', () => {
     it('fails to start without any credentials', async () => {
         mocks.readTlsFiles.mockRejectedValue(new Error('ENOENT'));
 
-        await expect(watchTlsCredentials({
+        const watchTlsCredentialsResult = watchTlsCredentials({
             logger: {
                 info: vi.fn(),
                 error: vi.fn(),
             },
-        })).rejects.toThrow('ENOENT');
+        });
+
+        await expect(watchTlsCredentialsResult).rejects.toThrow('ENOENT');
     });
 });

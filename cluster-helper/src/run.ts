@@ -69,8 +69,10 @@ export async function run(): Promise<void> {
 
         return client;
     };
-    const obsidianSyncApi = createObsidianSyncApi(createServiceClient(OBSIDIAN_SYNC_URL));
-    const codeToolsApi = createCodeToolsApi(createServiceClient(CODE_TOOLS_URL));
+    const obsidianSyncClient = createServiceClient(OBSIDIAN_SYNC_URL);
+    const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
+    const codeToolsClient = createServiceClient(CODE_TOOLS_URL);
+    const codeToolsApi = createCodeToolsApi(codeToolsClient);
     const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL);
 
     logStartupStep('mTLS clients started');

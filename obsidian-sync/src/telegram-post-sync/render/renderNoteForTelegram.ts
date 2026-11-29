@@ -37,7 +37,9 @@ export function renderNoteForTelegram(rawContent: string): RenderedNote {
     const { markdown: withImages, media } = resolveImageEmbeds(withoutHistory);
     const withLinks = replaceWikiLinksWithHighlights(withImages);
     const spaced = ensureEmptyLineAfterTables(withLinks);
-    const withLineBreaks = preserveParagraphLineBreaks(spaced.trim());
+    const trimmedMarkdown = spaced.trim();
+
+    const withLineBreaks = preserveParagraphLineBreaks(trimmedMarkdown);
     const marked = markTitleAsProvisioned(withLineBreaks);
 
     return {

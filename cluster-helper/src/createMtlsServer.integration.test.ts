@@ -64,16 +64,20 @@ beforeAll(async () => {
         host: '127.0.0.1',
     });
     origin = `https://localhost:${(server.server.address() as AddressInfo).port}`;
-    vpnSubscriptionClient = createClient(await issueTestCertificate({
+    const issueTestCertificateResult = await issueTestCertificate({
         ca,
         dnsName: VPN_SUBSCRIPTION,
         usage: 'client',
-    }));
-    otherServiceClient = createClient(await issueTestCertificate({
+    });
+
+    vpnSubscriptionClient = createClient(issueTestCertificateResult);
+    const issueTestCertificateResult2 = await issueTestCertificate({
         ca,
         dnsName: 'obsidian-sync.senaev-com.svc.cluster.local',
         usage: 'client',
-    }));
+    });
+
+    otherServiceClient = createClient(issueTestCertificateResult2);
 });
 
 beforeEach(() => {
@@ -90,7 +94,8 @@ afterAll(async () => {
 
 describe('the mTLS server of cluster-helper', () => {
     it('sends a Telegram message for vpn-subscription with the bot token', async () => {
-        const response = await vpnSubscriptionClient.fetch(`${origin}/telegram/send-message`, sendMessageRequest());
+        const sendMessageRequestResult = sendMessageRequest();
+        const response = await vpnSubscriptionClient.fetch(`${origin}/telegram/send-message`, sendMessageRequestResult);
 
         expect(response.status).toBe(204);
         expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith({
@@ -100,14 +105,18 @@ describe('the mTLS server of cluster-helper', () => {
     });
 
     it('refuses another service with a valid certificate and sends nothing', async () => {
-        const response = await otherServiceClient.fetch(`${origin}/telegram/send-message`, sendMessageRequest());
+        const sendMessageRequestResult = sendMessageRequest();
+        const response = await otherServiceClient.fetch(`${origin}/telegram/send-message`, sendMessageRequestResult);
 
         expect(response.status).toBe(403);
         expect(sendTelegramMessage).not.toHaveBeenCalled();
     });
 
     it('refuses a caller without a certificate at the handshake and sends nothing', async () => {
-        await expect(fetchWithoutClientCertificate(`${origin}/telegram/send-message`, testCa, sendMessageRequest())).rejects.toMatchObject({ cause: { code: CONNECTION_CLOSED_BY_SERVER } });
+        const sendMessageRequestResult = sendMessageRequest();
+        const fetchWithoutClientCertificateResult = fetchWithoutClientCertificate(`${origin}/telegram/send-message`, testCa, sendMessageRequestResult);
+
+        await expect(fetchWithoutClientCertificateResult).rejects.toMatchObject({ cause: { code: CONNECTION_CLOSED_BY_SERVER } });
         expect(sendTelegramMessage).not.toHaveBeenCalled();
     });
 

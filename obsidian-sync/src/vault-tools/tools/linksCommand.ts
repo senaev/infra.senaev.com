@@ -116,7 +116,10 @@ export async function linksCommand(config: VaultToolsConfig, input: LinksCommand
                 await execution.checkpoint();
             }
 
-            outgoing.push(describeLink(link, resolveLink(index, path, link)));
+            const linkTarget = resolveLink(index, path, link);
+            const description = describeLink(link, linkTarget);
+
+            outgoing.push(description);
         }
     }
 

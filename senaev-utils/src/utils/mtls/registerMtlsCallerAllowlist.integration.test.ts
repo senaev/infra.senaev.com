@@ -45,13 +45,14 @@ async function startServer(allowedCallers: readonly string[]): Promise<string> {
 }
 
 async function startClient(origin: string, serviceName: string): Promise<MtlsClient> {
+    const issueTestCertificateResult = await issueTestCertificate({
+        ca,
+        dnsName: serviceName,
+        usage: 'client',
+    });
     const client = createMtlsClient({
         origin,
-        credentials: new Signal(parseTlsCredentials(await issueTestCertificate({
-            ca,
-            dnsName: serviceName,
-            usage: 'client',
-        }))),
+        credentials: new Signal(parseTlsCredentials(issueTestCertificateResult)),
     });
 
     clients.push(client);
@@ -95,7 +96,9 @@ describe('registerMtlsCallerAllowlist', () => {
         const response = await client.fetch(`${origin}/route`);
 
         expect(response.status).toBe(403);
-        expect(await response.json()).toMatchObject({
+        const body = await response.json();
+
+        expect(body).toMatchObject({
             code: 'forbidden',
             message: 'This service is not allowed to call this API',
         });

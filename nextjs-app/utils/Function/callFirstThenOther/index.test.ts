@@ -20,7 +20,9 @@ describe('callFirstThenOther', () => {
     it('should call first once and other for all other calls', () => {
         const wrapper = callFirstThenOther(first, other);
 
-        expect(wrapper('foo', 'bar')).toEqual(1);
+        const wrapperResult2 = wrapper('foo', 'bar');
+
+        expect(wrapperResult2).toEqual(1);
         expect(first.mock.calls.length).toEqual(1);
         expect(other.mock.calls.length).toEqual(0);
         expect(first.mock.calls[0]).toEqual([
@@ -28,7 +30,9 @@ describe('callFirstThenOther', () => {
             'bar',
         ]);
 
-        expect(wrapper('bla', 'foo')).toEqual(2);
+        const wrapperResult3 = wrapper('bla', 'foo');
+
+        expect(wrapperResult3).toEqual(2);
         expect(first.mock.calls.length).toEqual(1);
         expect(other.mock.calls.length).toEqual(1);
         expect(other.mock.calls[0]).toEqual([
@@ -36,7 +40,9 @@ describe('callFirstThenOther', () => {
             'foo',
         ]);
 
-        expect(wrapper('foobar')).toEqual(2);
+        const wrapperResult = wrapper('foobar');
+
+        expect(wrapperResult).toEqual(2);
         expect(first.mock.calls.length).toEqual(1);
         expect(other.mock.calls.length).toEqual(2);
         expect(other.mock.calls[1]).toEqual(['foobar']);

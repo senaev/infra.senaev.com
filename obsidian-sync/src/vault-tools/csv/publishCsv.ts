@@ -18,7 +18,9 @@ export type CsvPublication = { path: string; expectedHash: string | null; origin
 
 /** Process-local reservation plus a fresh hash check before atomic publication. */
 export function publishCsv(config: VaultToolsConfig, input: CsvPublication, execution: CommandExecution) {
-    return withFileMutation(join(config.root, input.path), async () => {
+    const absolutePath = join(config.root, input.path);
+
+    return withFileMutation(absolutePath, async () => {
         const target = input.expectedHash === null
             ? await prepareNewVaultFile(config, input.path, execution)
             : await resolveExistingFile(config, input.path, execution);
@@ -62,9 +64,11 @@ export function publishCsv(config: VaultToolsConfig, input: CsvPublication, exec
             }
         }
 
+        const csvBytes = Buffer.from(input.csv);
+
         return {
             changed,
-            hash: hashBytes(Buffer.from(input.csv)),
+            hash: hashBytes(csvBytes),
             size: Buffer.byteLength(input.csv),
         };
     }, execution);

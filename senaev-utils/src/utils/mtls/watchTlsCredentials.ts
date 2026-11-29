@@ -45,7 +45,8 @@ const FILES_UNUSABLE_MESSAGE = '❌ mTLS certificate files cannot be used, keepi
  */
 export async function watchTlsCredentials({ logger }: WatchOptions): Promise<TlsCredentialsWatcher> {
     let stopped = false;
-    const initialCredentials = parseTlsCredentials(await readTlsFiles());
+    const tlsFiles = await readTlsFiles();
+    const initialCredentials = parseTlsCredentials(tlsFiles);
     const credentials = new Signal(initialCredentials);
     const watcher: TlsCredentialsWatcher = {
         credentials,
@@ -57,7 +58,13 @@ export async function watchTlsCredentials({ logger }: WatchOptions): Promise<Tls
     let polling = false;
     let invalidityReported = false;
     const reportInvalidityOnce = () => {
-        if (invalidityReported || isTlsCredentialsValidAt(credentials.getValue(), new Date())) {
+        if (invalidityReported) {
+            return;
+        }
+
+        const currentCredentials = credentials.getValue();
+
+        if (isTlsCredentialsValidAt(currentCredentials, new Date())) {
             return;
         }
 
@@ -81,7 +88,9 @@ export async function watchTlsCredentials({ logger }: WatchOptions): Promise<Tls
                 return;
             }
 
-            if (isSameTlsFiles(latest, credentials.getValue())) {
+            const value = credentials.getValue();
+
+            if (isSameTlsFiles(latest, value)) {
                 reportInvalidityOnce();
 
                 return;

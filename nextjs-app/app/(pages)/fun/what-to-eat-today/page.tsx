@@ -38,7 +38,9 @@ export default async function Page ({ searchParams }: { searchParams: Promise<{ 
     const { offset } = await searchParams;
 
     if (offset !== undefined) {
-        if (!Number.isInteger(Number(offset))) {
+        const numberValue = Number(offset);
+
+        if (!Number.isInteger(numberValue)) {
             throw new Error(`offset=[${offset}] is NOT valid`);
         }
 
@@ -50,9 +52,12 @@ export default async function Page ({ searchParams }: { searchParams: Promise<{ 
     date.setDate(date.getDate() + resultOffset);
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
+    const date2 = date.getDate();
+    const day = String(date2).padStart(2, '0');
     const todayString = `${year}-${month}-${day}`;
-    const hash = String(Math.abs(getHashFromString(todayString))).padStart(Object.keys(GROCCERY).length, String(day)[0]).split('').reverse();
+    const hashFromString = getHashFromString(todayString);
+    const absResult = Math.abs(hashFromString);
+    const hash = String(absResult).padStart(Object.keys(GROCCERY).length, String(day)[0]).split('').reverse();
 
     const randoms = getObjectEntries(GROCCERY).map(([
         name,

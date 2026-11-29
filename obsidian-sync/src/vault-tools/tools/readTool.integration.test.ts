@@ -47,16 +47,21 @@ describe('readTool', () => {
 
         const [note] = (await readTool(config, { paths: ['Note.md'] })).notes;
 
+        const notePath = path('Note.md');
+        const noteContents = await readFile(notePath, 'utf8');
+
         expect(note).toMatchObject({
             path: 'Note.md',
-            hash: hashContent(await readFile(path('Note.md'), 'utf8')),
+            hash: hashContent(noteContents),
             frontmatter: {
                 aliases: ['Plans'],
                 birthday: '2020-08-20',
             },
             truncated: false,
         });
-        expect(note?.content.startsWith('# Year')).toBe(true);
+        const startsWithResult = note?.content.startsWith('# Year');
+
+        expect(startsWithResult).toBe(true);
     });
 
     it('reads one section by a heading path, and rejects an ambiguous heading', async () => {
@@ -74,10 +79,12 @@ describe('readTool', () => {
                 startLine: 14,
             },
         });
-        await expect(readTool(config, {
+        const readResult = readTool(config, {
             paths: ['Note.md'],
             section: 'Notes',
-        })).rejects.toMatchObject({
+        });
+
+        await expect(readResult).rejects.toMatchObject({
             code: 'ambiguous',
             details: {
                 candidates: [
@@ -124,10 +131,12 @@ describe('readTool', () => {
             ],
         });
 
-        expect(result.notes.map((note) => [
+        const notesItems = result.notes.map((note) => [
             note.path,
             note.truncated,
-        ])).toEqual([
+        ]);
+
+        expect(notesItems).toEqual([
             [
                 'a.md',
                 false,
@@ -160,12 +169,16 @@ describe('readTool', () => {
             diaryTo: '2026-01-31',
         });
 
-        expect(first.notes.map((note) => note.diaryDate)).toEqual([
+        const notesItems2 = first.notes.map((note) => note.diaryDate);
+
+        expect(notesItems2).toEqual([
             '2026-01-01',
             '2026-01-02',
         ]);
         expect(first.nextDiaryFrom).toBe('2026-01-03');
-        expect(second.notes.map((note) => note.diaryDate)).toEqual(['2026-01-03']);
+        const notesItems = second.notes.map((note) => note.diaryDate);
+
+        expect(notesItems).toEqual(['2026-01-03']);
         expect(second).toMatchObject({
             complete: true,
             nextDiaryFrom: null,
@@ -182,7 +195,9 @@ describe('readTool', () => {
             ],
         });
 
-        expect(result.notes.map((note) => note.path)).toEqual(['a.md']);
+        const notesItems = result.notes.map((note) => note.path);
+
+        expect(notesItems).toEqual(['a.md']);
         expect(result.errors).toEqual([
             expect.objectContaining({
                 path: 'missing.md',

@@ -74,7 +74,10 @@ function buildResult(overrides: Partial<TrickyDadCommandResult> = {}): TrickyDad
 
 describe('getTrickyDadReportChatIds', () => {
     it('sends a shopping result from the Tricky Dad chat only there', () => {
-        expect(getTrickyDadReportChatIds(buildResult(), 'Tricky Dad Telegram chat')).toEqual(['tricky-dad-chat']);
+        const result = buildResult();
+        const trickyDadReportChatIds = getTrickyDadReportChatIds(result, 'Tricky Dad Telegram chat');
+
+        expect(trickyDadReportChatIds).toEqual(['tricky-dad-chat']);
     });
 
     it('sends a reminder from the Tricky Dad chat to the tasks chat and back to the source chat', () => {
@@ -89,14 +92,19 @@ describe('getTrickyDadReportChatIds', () => {
             ],
         });
 
-        expect(getTrickyDadReportChatIds(result, 'Tricky Dad Telegram chat')).toEqual([
+        const trickyDadReportChatIds = getTrickyDadReportChatIds(result, 'Tricky Dad Telegram chat');
+
+        expect(trickyDadReportChatIds).toEqual([
             'tasks-chat',
             'tricky-dad-chat',
         ]);
     });
 
     it('sends a command fallback to the tasks chat, where failures are watched', () => {
-        expect(getTrickyDadReportChatIds(buildResult({ isCommandFallback: true }), 'Alisa')).toEqual(['tasks-chat']);
+        const result = buildResult({ isCommandFallback: true });
+        const trickyDadReportChatIds = getTrickyDadReportChatIds(result, 'Alisa');
+
+        expect(trickyDadReportChatIds).toEqual(['tasks-chat']);
     });
 });
 
@@ -118,7 +126,9 @@ describe('isTrickyDadCommandFailed', () => {
             ],
         });
 
-        expect(isTrickyDadCommandFailed(result)).toBe(false);
+        const isTrickyDadCommandFailedResult = isTrickyDadCommandFailed(result);
+
+        expect(isTrickyDadCommandFailedResult).toBe(false);
     });
 
     it('counts a failed action as a failure', () => {
@@ -133,7 +143,9 @@ describe('isTrickyDadCommandFailed', () => {
             ],
         });
 
-        expect(isTrickyDadCommandFailed(result)).toBe(true);
+        const isTrickyDadCommandFailedResult = isTrickyDadCommandFailed(result);
+
+        expect(isTrickyDadCommandFailedResult).toBe(true);
     });
 });
 
@@ -251,8 +263,12 @@ describe('sendTrickyDadReport', () => {
             ? Promise.reject(new Error('chat blocked'))
             : Promise.resolve(1));
 
-        await expect(sendTrickyDadReport(params)).rejects.toThrow('one or more chats');
-        expect(vi.mocked(createTelegramRichMessage).mock.calls.map(([{ chatId }]) => chatId)).toEqual([
+        const sendTrickyDadReportResult = sendTrickyDadReport(params);
+
+        await expect(sendTrickyDadReportResult).rejects.toThrow('one or more chats');
+        const mappedItems = vi.mocked(createTelegramRichMessage).mock.calls.map(([{ chatId }]) => chatId);
+
+        expect(mappedItems).toEqual([
             'tasks-chat',
             'tricky-dad-chat',
         ]);
@@ -280,8 +296,12 @@ describe('sendTrickyDadReport', () => {
 
         const markdown = vi.mocked(createTelegramRichMessage).mock.calls[0]?.[0].markdown;
 
-        expect(markdown).toBe(formatTrickyDadReport(args));
-        expect(markdown).toContain('🎬'.repeat(17000));
+        const formattedTrickyDadReport = formatTrickyDadReport(args);
+
+        expect(markdown).toBe(formattedTrickyDadReport);
+        const repeatResult = '🎬'.repeat(17000);
+
+        expect(markdown).toContain(repeatResult);
     });
 
     it('passes complete generic errors to the shared sender', async () => {
@@ -292,6 +312,8 @@ describe('sendTrickyDadReport', () => {
 
         const markdown = vi.mocked(createTelegramRichMessage).mock.calls[0]?.[0].markdown;
 
-        expect(markdown).toContain('A'.repeat(9000));
+        const repeatResult = 'A'.repeat(9000);
+
+        expect(markdown).toContain(repeatResult);
     });
 });

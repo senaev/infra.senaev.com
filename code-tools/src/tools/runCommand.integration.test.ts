@@ -16,8 +16,13 @@ let root: string;
 let config: CodeToolsConfig;
 
 beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'typed-run-command-'));
-    await mkdir(join(root, 'demo'));
+    const tmpdirResult = tmpdir();
+    const joined2 = join(tmpdirResult, 'typed-run-command-');
+
+    root = await mkdtemp(joined2);
+    const joined = join(root, 'demo');
+
+    await mkdir(joined);
     config = createCodeToolsConfig();
 });
 
@@ -31,10 +36,12 @@ afterEach(async () => {
 describe('standalone typed run command', () => {
     it('returns typed output and exit status without an operation manager', async () => {
         const log = vi.fn();
+        const cwd = join(root, 'demo');
+        const execution = createCommandExecution({ log });
         const result: RunCommandResult = await runCommand(config, {
-            cwd: join(root, 'demo'),
+            cwd,
             command: 'printf hello; printf problem >&2; exit 7',
-        }, createCommandExecution({ log }));
+        }, execution);
 
         expect(result).toMatchObject({
             cwd: join(root, 'demo'),
@@ -52,24 +59,33 @@ describe('standalone typed run command', () => {
         const reason = new Error('cancel before admission');
 
         controller.abort(reason);
-        await expect(runCommand(config, {
-            cwd: join(root, 'demo'),
+        const cwd = join(root, 'demo');
+        const execution = createCommandExecution({ signal: controller.signal });
+        const run = runCommand(config, {
+            cwd,
             command: 'touch should-not-exist',
-        }, createCommandExecution({ signal: controller.signal }))).rejects.toBe(reason);
-        await expect(stat(join(root, 'demo/should-not-exist'))).rejects.toMatchObject({ code: 'ENOENT' });
+        }, execution);
+
+        await expect(run).rejects.toBe(reason);
+        const joined = join(root, 'demo/should-not-exist');
+        const stats = stat(joined);
+
+        await expect(stats).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
     it('waits for cooperative group cleanup when a standalone caller cancels a running shell', async () => {
         const controller = new AbortController();
         const log = vi.fn();
         const reason = new Error('standalone cancellation');
-        const execution = runCommand(config, {
-            cwd: join(root, 'demo'),
-            command: 'trap \'wait; exit 0\' TERM; sleep 30 & echo $$ > shell.pid; printf ready; wait',
-        }, createCommandExecution({
+        const cwd = join(root, 'demo');
+        const commandExecution = createCommandExecution({
             signal: controller.signal,
             log,
-        }));
+        });
+        const execution = runCommand(config, {
+            cwd,
+            command: 'trap \'wait; exit 0\' TERM; sleep 30 & echo $$ > shell.pid; printf ready; wait',
+        }, commandExecution);
         const observed = execution.then((result) => {
             return { result };
         }, (error: unknown) => {
@@ -78,12 +94,16 @@ describe('standalone typed run command', () => {
 
         try {
             await vi.waitFor(() => expect(log).toHaveBeenCalledWith('stdout', 'ready'), { timeout: 10000 });
-            const pid = Number((await readFile(join(root, 'demo/shell.pid'), 'utf8')).trim());
+            const joined = join(root, 'demo/shell.pid');
+            const trimmed = (await readFile(joined, 'utf8')).trim();
+            const pid = Number(trimmed);
 
             expect(Number.isInteger(pid) && pid > 0).toBe(true);
             controller.abort(reason);
             expect(await observed).toEqual({ error: reason });
-            expect(() => process.kill(-pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }));
+            const expectedObject = expect.objectContaining({ code: 'ESRCH' });
+
+            expect(() => process.kill(-pid, 0)).toThrow(expectedObject);
         } finally {
             controller.abort(reason);
             await observed;

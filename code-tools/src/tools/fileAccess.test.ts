@@ -6,10 +6,18 @@ import { normalizeAbsolutePath } from './fileAccess';
 
 describe('normalizeAbsolutePath', () => {
     it('normalizes an absolute path and removes a trailing "/"', () => {
-        expect(normalizeAbsolutePath('/', 'path')).toBe('/');
-        expect(normalizeAbsolutePath('//a//b/', 'path')).toBe('/a/b');
-        expect(normalizeAbsolutePath('/a/../..', 'path')).toBe('/');
-        expect(normalizeAbsolutePath('/a/./b', 'path')).toBe('/a/b');
+        const normalizeAbsolutePathResult = normalizeAbsolutePath('/', 'path');
+
+        expect(normalizeAbsolutePathResult).toBe('/');
+        const normalizeAbsolutePathResult4 = normalizeAbsolutePath('//a//b/', 'path');
+
+        expect(normalizeAbsolutePathResult4).toBe('/a/b');
+        const normalizeAbsolutePathResult2 = normalizeAbsolutePath('/a/../..', 'path');
+
+        expect(normalizeAbsolutePathResult2).toBe('/');
+        const normalizeAbsolutePathResult3 = normalizeAbsolutePath('/a/./b', 'path');
+
+        expect(normalizeAbsolutePathResult3).toBe('/a/b');
     });
 
     it('rejects a relative path, an empty path and a NUL character', () => {
@@ -18,10 +26,12 @@ describe('normalizeAbsolutePath', () => {
             '',
             '/a\0/b',
         ]) {
-            expect(() => normalizeAbsolutePath(input, 'path')).toThrow(expect.objectContaining({
+            const expectedObject = expect.objectContaining({
                 code: 'invalid_arguments',
                 message: expect.stringContaining('"path"'),
-            }));
+            });
+
+            expect(() => normalizeAbsolutePath(input, 'path')).toThrow(expectedObject);
         }
     });
 });

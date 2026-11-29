@@ -37,10 +37,14 @@ export async function readVaultNotes(config: VaultToolsConfig, execution: Comman
     for (const notePath of notePaths) {
         await execution.checkpoint();
         try {
-            const content = await readTextFile(join(config.root, notePath), execution);
+            const absolutePath = join(config.root, notePath);
+
+            const content = await readTextFile(absolutePath, execution);
 
             contents.set(notePath, content);
-            aliasesByNote.set(notePath, readAliases(splitNote(content).frontmatter));
+            const aliases = readAliases(splitNote(content).frontmatter);
+
+            aliasesByNote.set(notePath, aliases);
         } catch (error) {
             execution.throwIfAborted();
             readErrors.push({

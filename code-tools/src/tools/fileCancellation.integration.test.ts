@@ -34,7 +34,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
             handle.writeFile = async (...writeArgs: Parameters<typeof handle.writeFile>) => {
                 await write(...writeArgs);
-                await hooks.afterWrite(String(args[0]));
+                const StringResult = String(args[0]);
+
+                await hooks.afterWrite(StringResult);
             };
 
             return handle;
@@ -44,10 +46,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
             hooks.afterRename();
         },
         readFile: async (...args: Parameters<typeof original.readFile>) => {
-            hooks.beforeRead(String(args[0]));
+            const StringResult = String(args[0]);
+
+            hooks.beforeRead(StringResult);
             const result = await original.readFile(...args);
 
-            hooks.afterRead(String(args[0]));
+            const StringResult2 = String(args[0]);
+
+            hooks.afterRead(StringResult2);
 
             return result;
         },
@@ -106,10 +112,16 @@ describe('cooperative file cancellation and atomicity', () => {
         ];
 
         for (const run of calls) {
-            await expect(withCommandExecution<unknown>(context(controller), run)).rejects.toBe(reason);
+            const contextResult = context(controller);
+            const withCommandExecutionResult = withCommandExecution<unknown>(contextResult, run);
+
+            await expect(withCommandExecutionResult).rejects.toBe(reason);
         }
 
-        expect(await readFile(repos.path('demo', 'README.md'), 'utf8')).toBe('old\n');
+        const pathResult = repos.path('demo', 'README.md');
+        const contents = await readFile(pathResult, 'utf8');
+
+        expect(contents).toBe('old\n');
     });
 
     it('does not swallow mid-read abort or schedule the next file', async () => {
@@ -124,12 +136,15 @@ describe('cooperative file cancellation and atomicity', () => {
             }
         };
 
-        await expect(withCommandExecution(context(controller), (execution: CommandExecution) => readTool(repos.config, {
+        const contextResult = context(controller);
+        const withCommandExecutionResult = withCommandExecution(contextResult, (execution: CommandExecution) => readTool(repos.config, {
             paths: [
                 repos.path('demo', 'README.md'),
                 repos.path('demo', 'second.md'),
             ],
-        }, execution))).rejects.toBe(reason);
+        }, execution));
+
+        await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(reads).toEqual([repos.path('demo', 'README.md')]);
     });
 
@@ -165,10 +180,18 @@ describe('cooperative file cancellation and atomicity', () => {
                 ...tool === 'create' ? {} : { expectedHash: hashContent('old\n') },
             }, execution);
 
-        await expect(withCommandExecution(ctx, run)).rejects.toBe(reason);
+        const withCommandExecutionResult = withCommandExecution(ctx, run);
+
+        await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(ctx.changedPaths.size).toBe(0);
-        expect(await readFile(repos.path('demo', 'README.md'), 'utf8')).toBe('old\n');
-        expect((await readdir(repos.path('demo'))).filter((path) => path.endsWith('.tmp') || path === 'new.md')).toEqual([]);
+        const pathResult = repos.path('demo', 'README.md');
+        const contents = await readFile(pathResult, 'utf8');
+
+        expect(contents).toBe('old\n');
+        const pathResult2 = repos.path('demo');
+        const filteredItems = (await readdir(pathResult2)).filter((path) => path.endsWith('.tmp') || path === 'new.md');
+
+        expect(filteredItems).toEqual([]);
     });
 
     it('publication winning the abort race remains atomic and reports changedPaths', async () => {
@@ -178,14 +201,22 @@ describe('cooperative file cancellation and atomicity', () => {
         hooks.afterRename = () => controller.abort(reason);
         const ctx = context(controller);
 
-        await expect(withCommandExecution(ctx, (execution: CommandExecution) => writeTool(repos.config, {
+        const withCommandExecutionResult = withCommandExecution(ctx, (execution: CommandExecution) => writeTool(repos.config, {
             path: repos.path('demo', 'README.md'),
             content: 'new\n',
             expectedHash: hashContent('old\n'),
-        }, execution))).rejects.toBe(reason);
+        }, execution));
+
+        await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(ctx.changedPaths).toEqual(new Set([repos.path('demo', 'README.md')]));
-        expect(await readFile(repos.path('demo', 'README.md'), 'utf8')).toBe('new\n');
-        expect((await readdir(repos.path('demo'))).filter((path) => path.endsWith('.tmp'))).toEqual([]);
+        const pathResult = repos.path('demo', 'README.md');
+        const contents = await readFile(pathResult, 'utf8');
+
+        expect(contents).toBe('new\n');
+        const pathResult2 = repos.path('demo');
+        const filteredItems = (await readdir(pathResult2)).filter((path) => path.endsWith('.tmp'));
+
+        expect(filteredItems).toEqual([]);
     });
 
     it('rejects competing parallel hash mutations while releasing the reservation after abort', async () => {
@@ -204,14 +235,16 @@ describe('cooperative file cancellation and atomicity', () => {
             await gate;
         };
 
-        const first = withCommandExecution(context(controller), (execution: CommandExecution) => writeTool(repos.config, {
+        const contextResult = context(controller);
+        const first = withCommandExecution(contextResult, (execution: CommandExecution) => writeTool(repos.config, {
             path: repos.path('demo', 'README.md'),
             expectedHash: hashContent('old\n'),
             content: 'first',
         }, execution)).catch((error: unknown) => error);
 
         await started;
-        await expect(withCommandExecution(context(), (execution: CommandExecution) => patchTool(repos.config, {
+        const contextResult2 = context();
+        const withCommandExecutionResult = withCommandExecution(contextResult2, (execution: CommandExecution) => patchTool(repos.config, {
             path: repos.path('demo', 'README.md'),
             expectedHash: hashContent('old\n'),
             operations: [
@@ -220,21 +253,28 @@ describe('cooperative file cancellation and atomicity', () => {
                     replace: 'second',
                 },
             ],
-        }, execution))).rejects.toMatchObject({ code: 'conflict' });
+        }, execution));
+
+        await expect(withCommandExecutionResult).rejects.toMatchObject({ code: 'conflict' });
         controller.abort(new Error('stop'));
         release();
         await first;
         hooks.afterWrite = () => Promise.resolve();
-        expect(await writeTool(repos.config, {
+        const writeToolResult = await writeTool(repos.config, {
             path: repos.path('demo', 'README.md'),
             expectedHash: hashContent('old\n'),
             content: 'last',
-        }))
+        });
+
+        expect(writeToolResult)
             .toMatchObject({ changed: true });
     });
 
     it('cancels a real multi-file read during cooperative line traversal', async () => {
-        await writeFile(repos.path('demo', 'README.md'), 'line\n'.repeat(100000));
+        const pathResult = repos.path('demo', 'README.md');
+        const repeatResult = 'line\n'.repeat(100000);
+
+        await writeFile(pathResult, repeatResult);
         const controller = new AbortController();
         const reason = new Error('read traversal cancelled');
         const reads: string[] = [];
@@ -250,12 +290,15 @@ describe('cooperative file cancellation and atomicity', () => {
             }
         };
 
-        await expect(withCommandExecution(context(controller), (execution: CommandExecution) => readTool(repos.config, {
+        const contextResult = context(controller);
+        const withCommandExecutionResult = withCommandExecution(contextResult, (execution: CommandExecution) => readTool(repos.config, {
             paths: [
                 repos.path('demo', 'README.md'),
                 repos.path('demo', 'second.md'),
             ],
-        }, execution))).rejects.toBe(reason);
+        }, execution));
+
+        await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(reads).toEqual([repos.path('demo', 'README.md')]);
     });
 });

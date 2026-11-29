@@ -23,10 +23,13 @@ describe('code tool definitions', () => {
         ] of Object.entries(CODE_COMMAND_ARGUMENTS)) {
             const definition = CODE_TOOL_DEFINITIONS[name as keyof typeof CODE_TOOL_DEFINITIONS];
 
-            expect(Object.keys(definition.inputSchema.properties).sort()).toEqual([
+            const sortedItems = Object.keys(definition.inputSchema.properties).sort();
+            const sortedItems2 = [
                 ...keys,
                 ...MANAGED_ARGUMENT_KEYS,
-            ].sort());
+            ].sort();
+
+            expect(sortedItems).toEqual(sortedItems2);
         }
     });
 
@@ -42,7 +45,9 @@ describe('code tool definitions', () => {
     });
 
     test('accept exactly the keys of the input schema', () => {
-        expect(getCodeToolArgumentKeys('run')).toEqual([
+        const codeToolArgumentKeys = getCodeToolArgumentKeys('run');
+
+        expect(codeToolArgumentKeys).toEqual([
             'cwd',
             'command',
             'executionPolicy',
@@ -75,9 +80,15 @@ describe('code tool definitions', () => {
     });
 
     test('recognise only own tool names, not inherited object keys', () => {
-        expect(isCodeToolName('run')).toBe(true);
-        expect(isCodeToolName('toString')).toBe(false);
-        expect(isCodeToolName('code-run')).toBe(false);
+        const isCodeToolNameResult = isCodeToolName('run');
+
+        expect(isCodeToolNameResult).toBe(true);
+        const isCodeToolNameResult2 = isCodeToolName('toString');
+
+        expect(isCodeToolNameResult2).toBe(false);
+        const isCodeToolNameResult3 = isCodeToolName('code-run');
+
+        expect(isCodeToolNameResult3).toBe(false);
     });
 
     test('require an absolute location in every tool', () => {
@@ -95,17 +106,27 @@ describe('code tool definitions', () => {
             const property: unknown = inputSchema.properties[locations[name]];
 
             expect(inputSchema.required).toContain(locations[name]);
-            expect(JSON.stringify(property)).toContain(`"pattern":"${ABSOLUTE_PATH_PATTERN}"`);
+            const serialized = JSON.stringify(property);
+
+            expect(serialized).toContain(`"pattern":"${ABSOLUTE_PATH_PATTERN}"`);
         }
     });
 
     test('accept only absolute paths', () => {
         const pattern = new RegExp(ABSOLUTE_PATH_PATTERN);
 
-        expect(pattern.test('/code/projects/infra.senaev.com')).toBe(true);
-        expect(pattern.test('/')).toBe(true);
-        expect(pattern.test('src/index.ts')).toBe(false);
-        expect(pattern.test('')).toBe(false);
+        const matches4 = pattern.test('/code/projects/infra.senaev.com');
+
+        expect(matches4).toBe(true);
+        const matches = pattern.test('/');
+
+        expect(matches).toBe(true);
+        const matches3 = pattern.test('src/index.ts');
+
+        expect(matches3).toBe(false);
+        const matches2 = pattern.test('');
+
+        expect(matches2).toBe(false);
     });
 
     test('build the schemas and descriptions from the shared limits', () => {

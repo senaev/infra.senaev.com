@@ -60,7 +60,9 @@ it('enforces the production OAuth threshold and independent windows with the rea
 
                 expect(response.statusCode).toBe(400);
                 expect(response.headers['x-ratelimit-limit']).toBe('60');
-                expect(response.headers['x-ratelimit-remaining']).toBe(String(59 - attempt));
+                const StringResult = String(59 - attempt);
+
+                expect(response.headers['x-ratelimit-remaining']).toBe(StringResult);
             }
 
             const blocked = await post(url);

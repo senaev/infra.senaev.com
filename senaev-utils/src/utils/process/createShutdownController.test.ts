@@ -21,7 +21,8 @@ function createFakeProcess() {
 describe('createShutdownController', () => {
     it('closes in the reverse order, awaiting each closer, then exits with 0', async () => {
         const process = createFakeProcess();
-        const subscribeShutdown = createShutdownController(process, vi.fn());
+        const mock = vi.fn();
+        const subscribeShutdown = createShutdownController(process, mock);
         const events: string[] = [];
         let finishSecond: () => void = () => undefined;
         let secondStarted: () => void = () => undefined;
@@ -80,7 +81,8 @@ describe('createShutdownController', () => {
 
     it('shuts down once, even when both signals arrive', async () => {
         const process = createFakeProcess();
-        const subscribeShutdown = createShutdownController(process, vi.fn());
+        const mock = vi.fn();
+        const subscribeShutdown = createShutdownController(process, mock);
         const close = vi.fn();
 
         subscribeShutdown(close);
@@ -95,13 +97,21 @@ describe('createShutdownController', () => {
     it('listens once for each signal, so a second signal is left to the default handler', () => {
         const process = createFakeProcess();
 
-        createShutdownController(process, vi.fn());
+        const mock = vi.fn();
 
-        expect(process.listenerCount('SIGTERM')).toBe(1);
-        expect(process.listenerCount('SIGINT')).toBe(1);
+        createShutdownController(process, mock);
+
+        const listenerCountResult2 = process.listenerCount('SIGTERM');
+
+        expect(listenerCountResult2).toBe(1);
+        const listenerCountResult = process.listenerCount('SIGINT');
+
+        expect(listenerCountResult).toBe(1);
 
         process.emit('SIGTERM');
 
-        expect(process.listenerCount('SIGTERM')).toBe(0);
+        const listenerCountResult3 = process.listenerCount('SIGTERM');
+
+        expect(listenerCountResult3).toBe(0);
     });
 });

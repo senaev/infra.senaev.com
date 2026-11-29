@@ -39,7 +39,9 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
         throw invalidArguments(fieldsError);
     }
 
-    return await withFileMutation(join(config.root, path), async () => {
+    const lockPath = join(config.root, path);
+
+    return await withFileMutation(lockPath, async () => {
         const absolutePath = await resolveExistingNote(config, path, execution);
         const original = await readTextFile(absolutePath, execution);
 
@@ -52,7 +54,9 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
         });
         const diff = await createFileDiffAsync(path, original, updated, execution);
 
-        assertExpectedHash(await readTextFile(absolutePath, execution), expectedHash, 'note');
+        const currentContent = await readTextFile(absolutePath, execution);
+
+        assertExpectedHash(currentContent, expectedHash, 'note');
         await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
 
         const hash = hashContent(updated);

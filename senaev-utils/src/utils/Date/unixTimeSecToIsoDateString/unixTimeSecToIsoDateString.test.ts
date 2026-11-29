@@ -36,7 +36,9 @@ describe('unixTimeSecToIsoDateString', () => {
         ];
 
         testCases.forEach(({ unixTimeSec, expectedIsoDate }) => {
-            expect(unixTimeSecToIsoDateString(unixTimeSec)).toBe(expectedIsoDate);
+            const unixTimeSecToIsoDateStringResult = unixTimeSecToIsoDateString(unixTimeSec);
+
+            expect(unixTimeSecToIsoDateStringResult).toBe(expectedIsoDate);
         });
     });
 
@@ -57,7 +59,9 @@ describe('unixTimeSecToIsoDateString', () => {
         ];
 
         testCases.forEach(({ unixTimeSec, expectedIsoDate }) => {
-            expect(unixTimeSecToIsoDateString(unixTimeSec)).toBe(expectedIsoDate);
+            const unixTimeSecToIsoDateStringResult = unixTimeSecToIsoDateString(unixTimeSec);
+
+            expect(unixTimeSecToIsoDateStringResult).toBe(expectedIsoDate);
         });
     });
 
@@ -66,7 +70,9 @@ describe('unixTimeSecToIsoDateString', () => {
         const unixTimeSec = Math.floor(now.getTime() / 1000);
         const expectedIsoDate = new Date(unixTimeSec * 1000).toISOString();
 
-        expect(unixTimeSecToIsoDateString(unixTimeSec)).toBe(expectedIsoDate);
+        const unixTimeSecToIsoDateStringResult = unixTimeSecToIsoDateString(unixTimeSec);
+
+        expect(unixTimeSecToIsoDateStringResult).toBe(expectedIsoDate);
     });
 
     it('should be consistent with Date constructor and toISOString', () => {
@@ -118,7 +124,9 @@ describe('unixTimeSecToIsoDateString', () => {
         ];
 
         testCases.forEach(({ unixTimeSec, expectedIsoDate }) => {
-            expect(unixTimeSecToIsoDateString(unixTimeSec)).toBe(expectedIsoDate);
+            const unixTimeSecToIsoDateStringResult = unixTimeSecToIsoDateString(unixTimeSec);
+
+            expect(unixTimeSecToIsoDateStringResult).toBe(expectedIsoDate);
         });
     });
 
@@ -135,7 +143,9 @@ describe('unixTimeSecToIsoDateString', () => {
         ];
 
         testCases.forEach(({ unixTimeSec, expectedIsoDate }) => {
-            expect(unixTimeSecToIsoDateString(unixTimeSec)).toBe(expectedIsoDate);
+            const unixTimeSecToIsoDateStringResult = unixTimeSecToIsoDateString(unixTimeSec);
+
+            expect(unixTimeSecToIsoDateStringResult).toBe(expectedIsoDate);
         });
     });
 });

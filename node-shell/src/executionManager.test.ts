@@ -66,19 +66,23 @@ beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     run.mockReset();
-    vi.mocked(resolveHost).mockReset().mockImplementation((host) => Promise.resolve(new Map<string, HostTarget>([
-        [
-            'hetzner',
-            { kind: 'local' },
-        ],
-        [
-            'senaev-madrid',
-            {
-                kind: 'ssh',
-                destination: 'root@senaev-madrid',
-            },
-        ],
-    ]).get(host)));
+    vi.mocked(resolveHost).mockReset().mockImplementation((host) => {
+        const item = new Map<string, HostTarget>([
+            [
+                'hetzner',
+                { kind: 'local' },
+            ],
+            [
+                'senaev-madrid',
+                {
+                    kind: 'ssh',
+                    destination: 'root@senaev-madrid',
+                },
+            ],
+        ]).get(host);
+
+        return Promise.resolve(item);
+    });
     manager = new ExecutionManager({ logger });
 });
 
@@ -103,7 +107,9 @@ describe('ExecutionManager', () => {
             record: { status: 'running' },
         });
         expect(run).toHaveBeenCalledOnce();
-        expect(run.mock.lastCall?.[0].argv.slice(0, 8)).toEqual([
+        const slice = run.mock.lastCall?.[0].argv.slice(0, 8);
+
+        expect(slice).toEqual([
             'nsenter',
             '--target',
             '1',
@@ -117,7 +123,9 @@ describe('ExecutionManager', () => {
         pending.resolve(result);
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({
+        const item = manager.get('e1');
+
+        expect(item).toMatchObject({
             status: 'completed',
             exitCode: 0,
             stdout: 'hetzner\n',
@@ -131,14 +139,18 @@ describe('ExecutionManager', () => {
         await manager.start(request);
         await settle();
 
-        await expect(manager.start(request)).resolves.toMatchObject({
+        const startResult2 = manager.start(request);
+
+        await expect(startResult2).resolves.toMatchObject({
             kind: 'existing',
             record: { status: 'completed' },
         });
-        await expect(manager.start({
+        const startResult = manager.start({
             ...request,
             command: 'reboot',
-        })).resolves.toEqual({ kind: 'conflict' });
+        });
+
+        await expect(startResult).resolves.toEqual({ kind: 'conflict' });
         expect(run).toHaveBeenCalledOnce();
     });
 
@@ -152,7 +164,9 @@ describe('ExecutionManager', () => {
             manager.start(request),
         ]);
 
-        expect(results.map(({ kind }) => kind).sort()).toEqual([
+        const sortedItems = results.map(({ kind }) => kind).sort();
+
+        expect(sortedItems).toEqual([
             'existing',
             'started',
         ]);
@@ -163,11 +177,15 @@ describe('ExecutionManager', () => {
     });
 
     it('refuses an unknown host without recording anything', async () => {
-        await expect(manager.start({
+        const startResult = manager.start({
             ...request,
             host: 'galkin',
-        })).resolves.toEqual({ kind: 'unknown-host' });
-        expect(manager.get('e1')).toBeUndefined();
+        });
+
+        await expect(startResult).resolves.toEqual({ kind: 'unknown-host' });
+        const item = manager.get('e1');
+
+        expect(item).toBeUndefined();
         expect(run).not.toHaveBeenCalled();
     });
 
@@ -183,11 +201,15 @@ describe('ExecutionManager', () => {
             });
         }
 
-        await expect(manager.start({
+        const startResult = manager.start({
             ...request,
             executionId: 'one-more',
-        })).resolves.toEqual({ kind: 'busy' });
-        expect(manager.get('one-more')).toBeUndefined();
+        });
+
+        await expect(startResult).resolves.toEqual({ kind: 'busy' });
+        const item = manager.get('one-more');
+
+        expect(item).toBeUndefined();
 
         pending.resolve(result);
         await settle();
@@ -204,27 +226,37 @@ describe('ExecutionManager', () => {
         }));
         const results = await Promise.all(starts);
 
-        expect(results.filter(({ kind }) => kind === 'started')).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
-        expect(results.filter(({ kind }) => kind === 'busy')).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
+        const filteredItems2 = results.filter(({ kind }) => kind === 'started');
+
+        expect(filteredItems2).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
+        const filteredItems = results.filter(({ kind }) => kind === 'busy');
+
+        expect(filteredItems).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
         expect(run).toHaveBeenCalledTimes(MAX_CONCURRENT_EXECUTIONS);
 
         pending.resolve(result);
         await settle();
 
-        await expect(manager.start({
+        const startResult = manager.start({
             ...request,
             executionId: 'after',
-        })).resolves.toMatchObject({ kind: 'started' });
+        });
+
+        await expect(startResult).resolves.toMatchObject({ kind: 'started' });
         await settle();
     });
     it('answers hosts-unavailable without recording anything when the node list cannot be read', async () => {
         vi.mocked(resolveHost).mockRejectedValue(new Error('kubectl failed'));
 
-        await expect(manager.start({
+        const startResult = manager.start({
             ...request,
             host: 'senaev-madrid',
-        })).resolves.toEqual({ kind: 'hosts-unavailable' });
-        expect(manager.get('e1')).toBeUndefined();
+        });
+
+        await expect(startResult).resolves.toEqual({ kind: 'hosts-unavailable' });
+        const item = manager.get('e1');
+
+        expect(item).toBeUndefined();
         expect(run).not.toHaveBeenCalled();
     });
 
@@ -238,10 +270,12 @@ describe('ExecutionManager', () => {
 
         vi.mocked(resolveHost).mockRejectedValue(new Error('kubectl failed'));
 
-        await expect(manager.start({
+        const startResult = manager.start({
             ...request,
             host: 'senaev-madrid',
-        })).resolves.toMatchObject({
+        });
+
+        await expect(startResult).resolves.toMatchObject({
             kind: 'existing',
             record: { status: 'completed' },
         });
@@ -261,15 +295,19 @@ describe('ExecutionManager', () => {
 
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({
+        const item = manager.get('e1');
+
+        expect(item).toMatchObject({
             status: 'failed',
             exitCode: 255,
             error: `ssh exited with 255: the connection failed, or the command exited with 255; it may still run on the host until ${started.kind === 'started' ? started.record.endsBy : ''}`,
         });
-        await expect(manager.start({
+        const startResult = manager.start({
             ...request,
             executionId: 'e2',
-        })).resolves.toMatchObject({ kind: 'started' });
+        });
+
+        await expect(startResult).resolves.toMatchObject({ kind: 'started' });
     });
 
     it('records a command whose wait a signal ended as failed', async () => {
@@ -282,7 +320,9 @@ describe('ExecutionManager', () => {
         await manager.start(request);
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({
+        const item = manager.get('e1');
+
+        expect(item).toMatchObject({
             status: 'failed',
             signal: 'SIGTERM',
             error: expect.stringMatching(/^A signal ended the wait for the command; it may still run on the host until /) as unknown,
@@ -306,7 +346,9 @@ describe('ExecutionManager', () => {
         await manager.start(request);
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({
+        const item = manager.get('e1');
+
+        expect(item).toMatchObject({
             status: 'failed',
             error: 'spawn nsenter ENOENT',
         });
@@ -323,7 +365,9 @@ describe('ExecutionManager', () => {
         await manager.start(request);
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({
+        const item = manager.get('e1');
+
+        expect(item).toMatchObject({
             status: 'failed',
             signal: 'SIGKILL',
             stdout: 'hetzner\n',
@@ -342,7 +386,9 @@ describe('ExecutionManager', () => {
         });
         await settle();
 
-        expect(JSON.stringify(logger.info.mock.calls)).not.toMatch(/secret/);
+        const serialized = JSON.stringify(logger.info.mock.calls);
+
+        expect(serialized).not.toMatch(/secret/);
     });
 });
 
@@ -360,11 +406,15 @@ describe('stop', () => {
             : pending.promise));
         await manager.start(request);
 
-        await expect(manager.stop('e1')).resolves.toMatchObject({
+        const stopResult = manager.stop('e1');
+
+        await expect(stopResult).resolves.toMatchObject({
             kind: 'stopped',
             record: { status: 'running' },
         });
-        expect(run.mock.lastCall?.[0].argv.slice(7)).toEqual([
+        const slice = run.mock.lastCall?.[0].argv.slice(7);
+
+        expect(slice).toEqual([
             '/bin/sh',
             '-c',
             'touch \'/run/node-shell-e1.stop\' && systemctl stop node-shell-e1',
@@ -376,7 +426,9 @@ describe('stop', () => {
         });
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({
+        const item = manager.get('e1');
+
+        expect(item).toMatchObject({
             status: 'stopped',
             exitCode: 143,
             stoppedAt: NOW.toISOString(),
@@ -394,15 +446,21 @@ describe('stop', () => {
             host: 'senaev-madrid',
         });
 
-        await expect(manager.stop('e1')).resolves.toMatchObject({ kind: 'stopped' });
+        const stopResult = manager.stop('e1');
+
+        await expect(stopResult).resolves.toMatchObject({ kind: 'stopped' });
         pending.resolve({
             ...result,
             exitCode: 255,
         });
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({ status: 'stopped' });
-        expect(manager.get('e1')).not.toHaveProperty('error');
+        const item2 = manager.get('e1');
+
+        expect(item2).toMatchObject({ status: 'stopped' });
+        const item = manager.get('e1');
+
+        expect(item).not.toHaveProperty('error');
     });
 
     it('keeps a confirmed stop when the same stop is asked for again', async () => {
@@ -416,23 +474,31 @@ describe('stop', () => {
             host: 'senaev-madrid',
         });
 
-        await expect(manager.stop('e1')).resolves.toMatchObject({ kind: 'stopped' });
+        const stopResult2 = manager.stop('e1');
+
+        await expect(stopResult2).resolves.toMatchObject({ kind: 'stopped' });
         run.mockImplementation(() => Promise.resolve({
             ...result,
             exitCode: 255,
         }));
-        await expect(manager.stop('e1')).resolves.toMatchObject({ kind: 'stopped' });
+        const stopResult = manager.stop('e1');
+
+        await expect(stopResult).resolves.toMatchObject({ kind: 'stopped' });
         pending.resolve({
             ...result,
             exitCode: 255,
         });
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({ status: 'stopped' });
-        await expect(manager.start({
+        const item = manager.get('e1');
+
+        expect(item).toMatchObject({ status: 'stopped' });
+        const startResult = manager.start({
             ...request,
             executionId: 'e2',
-        })).resolves.toMatchObject({ kind: 'started' });
+        });
+
+        await expect(startResult).resolves.toMatchObject({ kind: 'started' });
     });
     it('tries a stop again when the last one failed', async () => {
         const pending = deferred<CommandResult>();
@@ -448,10 +514,16 @@ describe('stop', () => {
             host: 'senaev-madrid',
         });
 
-        await expect(manager.stop('e1')).resolves.toEqual({ kind: 'stop-failed' });
+        const stopResult = manager.stop('e1');
+
+        await expect(stopResult).resolves.toEqual({ kind: 'stop-failed' });
         run.mockImplementation(({ argv }) => (isStop(argv) ? Promise.resolve(result) : pending.promise));
-        await expect(manager.stop('e1')).resolves.toMatchObject({ kind: 'stopped' });
-        expect(run.mock.calls.filter(([{ argv }]) => isStop(argv))).toHaveLength(2);
+        const stopResult2 = manager.stop('e1');
+
+        await expect(stopResult2).resolves.toMatchObject({ kind: 'stopped' });
+        const filteredItems = run.mock.calls.filter(([{ argv }]) => isStop(argv));
+
+        expect(filteredItems).toHaveLength(2);
 
         pending.resolve({
             ...result,
@@ -459,7 +531,9 @@ describe('stop', () => {
         });
         await settle();
 
-        expect(manager.get('e1')).toMatchObject({ status: 'stopped' });
+        const item = manager.get('e1');
+
+        expect(item).toMatchObject({ status: 'stopped' });
     });
 
     it('treats a unit that is already gone as stopped', async () => {
@@ -473,7 +547,9 @@ describe('stop', () => {
             : pending.promise));
         await manager.start(request);
 
-        await expect(manager.stop('e1')).resolves.toMatchObject({ kind: 'stopped' });
+        const stopResult = manager.stop('e1');
+
+        await expect(stopResult).resolves.toMatchObject({ kind: 'stopped' });
         pending.resolve(result);
         await settle();
     });
@@ -492,13 +568,17 @@ describe('stop', () => {
             host: 'senaev-madrid',
         });
 
-        await expect(manager.stop('e1')).resolves.toEqual({ kind: 'stop-failed' });
+        const stopResult = manager.stop('e1');
+
+        await expect(stopResult).resolves.toEqual({ kind: 'stop-failed' });
         expect(manager.get('e1')?.status).toBe('running');
         pending.resolve(result);
         await settle();
 
         expect(manager.get('e1')?.status).toBe('completed');
-        expect(manager.get('e1')).not.toHaveProperty('stoppedAt');
+        const item = manager.get('e1');
+
+        expect(item).not.toHaveProperty('stoppedAt');
     });
 
     it('runs nothing for a finished execution, and answers not-found for an unknown one', async () => {
@@ -507,11 +587,15 @@ describe('stop', () => {
         await settle();
         run.mockClear();
 
-        await expect(manager.stop('e1')).resolves.toMatchObject({
+        const stopResult2 = manager.stop('e1');
+
+        await expect(stopResult2).resolves.toMatchObject({
             kind: 'not-running',
             record: { status: 'completed' },
         });
-        await expect(manager.stop('unknown')).resolves.toEqual({ kind: 'not-found' });
+        const stopResult = manager.stop('unknown');
+
+        await expect(stopResult).resolves.toEqual({ kind: 'not-found' });
         expect(run).not.toHaveBeenCalled();
     });
 });
@@ -529,9 +613,15 @@ describe('removeFinishedOlderThan', () => {
             executionId: 'e2',
         });
 
-        expect(manager.removeFinishedOlderThan(60_000)).toBe(0);
-        expect(manager.removeFinishedOlderThan(59_999)).toBe(1);
-        expect(manager.get('e1')).toBeUndefined();
+        const removeFinishedOlderThanResult2 = manager.removeFinishedOlderThan(60_000);
+
+        expect(removeFinishedOlderThanResult2).toBe(0);
+        const removeFinishedOlderThanResult = manager.removeFinishedOlderThan(59_999);
+
+        expect(removeFinishedOlderThanResult).toBe(1);
+        const item = manager.get('e1');
+
+        expect(item).toBeUndefined();
         expect(manager.get('e2')?.status).toBe('running');
 
         pending.resolve(result);

@@ -94,7 +94,9 @@ describe('createRemoteDataProcessingWindow', () => {
             lastItem: undefined,
         });
 
-        expect(await extractItems(3)).toEqual({
+        const items = await extractItems(3);
+
+        expect(items).toEqual({
             items: [],
             isLast: true,
         });
@@ -308,8 +310,10 @@ describe('createRemoteDataProcessingWindow', () => {
     it('should handle slow remote data loading', async () => {
         const loadNextItems = vi.fn().mockImplementation(({ count }) => new Promise((resolve) => {
             setTimeout(() => {
+                const randomResult = Math.random();
+
                 resolve({
-                    items: createArray(count, Math.random()),
+                    items: createArray(count, randomResult),
                     isLast: false,
                 });
             }, 10);
@@ -372,8 +376,12 @@ describe('createRemoteDataProcessingWindow', () => {
 
         await promiseTimeout(10);
 
-        await expect(extractItems(0)).rejects.toThrow();
-        await expect(extractItems(-1)).rejects.toThrow();
+        const items = extractItems(0);
+
+        await expect(items).rejects.toThrow();
+        const items2 = extractItems(-1);
+
+        await expect(items2).rejects.toThrow();
     });
 
     it('should handle wrong items count from remote source when isLast=false', async () => {
@@ -393,7 +401,9 @@ describe('createRemoteDataProcessingWindow', () => {
 
         await promiseTimeout(10);
 
-        await expect(extractItems(2)).rejects.toThrow('createRemoteDataProcessingWindow: loadNextItems for isLast=false returned wrong items count=[3] expected=[5]');
+        const items = extractItems(2);
+
+        await expect(items).rejects.toThrow('createRemoteDataProcessingWindow: loadNextItems for isLast=false returned wrong items count=[3] expected=[5]');
     });
 
     it('should handle remote data loading errors', async () => {
@@ -406,7 +416,9 @@ describe('createRemoteDataProcessingWindow', () => {
 
         await promiseTimeout(10);
 
-        await expect(extractItems(3)).rejects.toThrow('Network error');
+        const items = extractItems(3);
+
+        await expect(items).rejects.toThrow('Network error');
         expect(loadNextItems).toHaveBeenCalledTimes(1);
     });
 
@@ -557,7 +569,8 @@ describe('createRemoteDataProcessingWindow', () => {
     it('should fulfill buffer without parallel requests', async () => {
         let promise: Promise<unknown> | undefined = undefined;
 
-        const loadNextItems = vi.fn().mockImplementation(restrictParallelCalls(({ count }) => {
+        const loadNextItems = vi.fn();
+        const loadSequentially = restrictParallelCalls(({ count }: { count: number }) => {
             promise = Promise
                 .resolve({
                     items: createArray(count, 'item'),
@@ -570,7 +583,9 @@ describe('createRemoteDataProcessingWindow', () => {
                 });
 
             return promise;
-        }));
+        });
+
+        loadNextItems.mockImplementation(loadSequentially);
 
         const extractItems = createRemoteDataProcessingWindow({
             bufferSize: 100,
@@ -710,7 +725,8 @@ describe('createRemoteDataProcessingWindow', () => {
     });
 
     it('load testing', async () => {
-        const loadNextItems = vi.fn().mockImplementation(restrictParallelCalls(async ({ count }) => {
+        const loadNextItems = vi.fn();
+        const loadSequentially = restrictParallelCalls(async ({ count }: { count: number }) => {
             const response = {
                 items: createArray(count, 0),
                 isLast: false,
@@ -721,7 +737,9 @@ describe('createRemoteDataProcessingWindow', () => {
             }
 
             return response;
-        }));
+        });
+
+        loadNextItems.mockImplementation(loadSequentially);
 
         const extractItems = createRemoteDataProcessingWindow({
             bufferSize: 10000,
@@ -729,7 +747,9 @@ describe('createRemoteDataProcessingWindow', () => {
         });
 
         for (let i = 0; i < 50; i++) {
-            await extractItems(getRandomIntegerInARange(1, 10));
+            const randomIntegerInARange = getRandomIntegerInARange(1, 10);
+
+            await extractItems(randomIntegerInARange);
 
             if (Math.random() < 0.1) {
                 await promiseTimeout(Math.random() * 4);
@@ -766,7 +786,9 @@ describe('createRemoteDataProcessingWindow', () => {
             isLast: false,
         });
 
-        await expect(extractItems(1)).rejects.toThrow('Network error');
+        const items = extractItems(1);
+
+        await expect(items).rejects.toThrow('Network error');
     });
 
     it('should NOT return items after load error', async () => {
@@ -794,13 +816,21 @@ describe('createRemoteDataProcessingWindow', () => {
 
         await promiseTimeout(10);
 
-        await expect(extractItems(1)).rejects.toThrow('Network error');
+        const items3 = extractItems(1);
+
+        await expect(items3).rejects.toThrow('Network error');
 
         await promiseTimeout(10);
 
-        await expect(extractItems(1)).rejects.toThrow('Network error');
-        await expect(extractItems(1)).rejects.toThrow('Network error');
-        await expect(extractItems(1)).rejects.toThrow('Network error');
+        const items4 = extractItems(1);
+
+        await expect(items4).rejects.toThrow('Network error');
+        const items = extractItems(1);
+
+        await expect(items).rejects.toThrow('Network error');
+        const items2 = extractItems(1);
+
+        await expect(items2).rejects.toThrow('Network error');
     });
 
     it('undefined error protection', async () => {
@@ -812,7 +842,9 @@ describe('createRemoteDataProcessingWindow', () => {
             },
         });
 
-        await expect(extractItems(1)).rejects.toThrow();
+        const items = extractItems(1);
+
+        await expect(items).rejects.toThrow();
     });
 
     it('should handle last data with lack of items on async waiting for data status', async () => {
@@ -848,13 +880,17 @@ describe('createRemoteDataProcessingWindow', () => {
         await promiseTimeout(0);
 
         // Cause empty buffer and data loading
-        expect(await extractItems(90)).toEqual({
+        const items2 = await extractItems(90);
+
+        expect(items2).toEqual({
             items: createArray(90, 0),
             isLast: false,
         });
 
         // Cause waiting for the next items
-        expect(await extractItems(99)).toEqual({
+        const items = await extractItems(99);
+
+        expect(items).toEqual({
             items: createArray(70, 0),
             isLast: true,
         });

@@ -49,7 +49,9 @@ async function buildForm(
         }),
     };
 
-    form.append('rich_message', JSON.stringify(richMessage));
+    const serialized = JSON.stringify(richMessage);
+
+    form.append('rich_message', serialized);
 
     for (const { id, absolutePath } of media) {
         const bytes = await readFile(absolutePath);
@@ -57,7 +59,10 @@ async function buildForm(
         // Copied into a plain Uint8Array because this package is typed against the DOM lib,
         // whose Blob rejects a Node Buffer: its backing store is ArrayBufferLike, which may
         // be a SharedArrayBuffer.
-        form.append(`${id}_file`, new Blob([new Uint8Array(bytes)]), basename(absolutePath));
+        const blob = new Blob([new Uint8Array(bytes)]);
+        const fileName = basename(absolutePath);
+
+        form.append(`${id}_file`, blob, fileName);
     }
 
     return form;

@@ -11,8 +11,12 @@ describe('httpRateLimit', () => {
 
         expect(login.max).toBe(60);
         expect(login.timeWindow).toBe('1 minute');
-        expect(login.keyGenerator()).toBe('login');
-        expect(token.keyGenerator()).toBe('token');
+        const keyGeneratorResult = login.keyGenerator();
+
+        expect(keyGeneratorResult).toBe('login');
+        const keyGeneratorResult2 = token.keyGenerator();
+
+        expect(keyGeneratorResult2).toBe('token');
     });
 
     it('supports a controlled threshold and window', () => {

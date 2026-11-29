@@ -6,34 +6,50 @@ import { sum } from './sum';
 
 describe('sum', () => {
     it('can get the sum of two numbers', () => {
-        expect(sum([
+        const sumResult = sum([
             1,
             2,
-        ])).toBe(3);
+        ]);
+
+        expect(sumResult).toBe(3);
     });
 
     it('the sum of no numbers is zero', () => {
-        expect(sum([])).toBe(0);
+        const sumResult = sum([]);
+
+        expect(sumResult).toBe(0);
     });
 
     it('returns NaN if a non-number is given', () => {
-        expect(Number.isNaN(sum([
+        const sumResult = sum([
             1,
             null as unknown as number,
-        ])));
-        expect(Number.isNaN(sum([
+        ]);
+        const isNaNResult = Number.isNaN(sumResult);
+
+        expect(isNaNResult);
+        const sumResult2 = sum([
             null as unknown as number,
             1,
-        ])));
-        expect(Number.isNaN(sum([
+        ]);
+        const isNaNResult2 = Number.isNaN(sumResult2);
+
+        expect(isNaNResult2);
+        const sumResult3 = sum([
             1,
             2,
             null as unknown as number,
-        ])));
-        expect(Number.isNaN(sum([
+        ]);
+        const isNaNResult3 = Number.isNaN(sumResult3);
+
+        expect(isNaNResult3);
+        const sumResult4 = sum([
             1,
             2,
             true as unknown as number,
-        ])));
+        ]);
+        const isNaNResult4 = Number.isNaN(sumResult4);
+
+        expect(isNaNResult4);
     });
 });

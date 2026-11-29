@@ -45,14 +45,22 @@ describe('buildNodeCommand through a real shell', () => {
         });
         const remoteCommand = remote.at(-1) ?? '';
 
-        expect(argumentsSeenByRemoteShell(remoteCommand)).toEqual(local.slice(7));
-        expect(argumentsSeenByRemoteShell(remoteCommand).at(-1)).toBe(escapeForSystemd(command));
+        const argumentsSeenByRemoteShellResult = argumentsSeenByRemoteShell(remoteCommand);
+        const slice = local.slice(7);
+
+        expect(argumentsSeenByRemoteShellResult).toEqual(slice);
+        const item = argumentsSeenByRemoteShell(remoteCommand).at(-1);
+        const escapeForSystemdResult = escapeForSystemd(command);
+
+        expect(item).toBe(escapeForSystemdResult);
     });
 });
 
 describe('guardCommand in a real shell', () => {
     it('runs the command without a stop marker, and exits 143 without running it after a stop', () => {
-        const directory = mkdtempSync(join(tmpdir(), 'node-shell guard-'));
+        const tmpdirResult = tmpdir();
+        const joined = join(tmpdirResult, 'node-shell guard-');
+        const directory = mkdtempSync(joined);
         const marker = join(directory, 'e1.stop');
         const run = () => spawnSync('/bin/sh', [
             '-c',
@@ -61,14 +69,18 @@ describe('guardCommand in a real shell', () => {
         ], { encoding: 'utf8' });
 
         try {
-            expect(run()).toMatchObject({
+            const result = run();
+
+            expect(result).toMatchObject({
                 status: 7,
                 stdout: 'ran',
             });
 
             writeFileSync(marker, '');
 
-            expect(run()).toMatchObject({
+            const result2 = run();
+
+            expect(result2).toMatchObject({
                 status: 143,
                 stdout: '',
             });

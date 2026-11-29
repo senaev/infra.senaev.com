@@ -58,7 +58,9 @@ export async function processTelegramWebhookData({
     }
 
     if (!isObjectOrArray(message)) {
-        throw new Error(`❌ Unsupported Telegram update type received in Webhook Data topic [${JSON.stringify(describeTelegramUpdate(update))}]`);
+        const describeTelegramUpdateResult = describeTelegramUpdate(update);
+
+        throw new Error(`❌ Unsupported Telegram update type received in Webhook Data topic [${JSON.stringify(describeTelegramUpdateResult)}]`);
     }
 
     const { chat, from } = message;

@@ -34,10 +34,12 @@ describe('linksTool', () => {
             direction: 'outgoing',
         });
 
-        expect(result.outgoing?.items.map((link) => [
+        const itemsItems = result.outgoing?.items.map((link) => [
             link.raw,
             link.resolution,
-        ])).toEqual([
+        ]);
+
+        expect(itemsItems).toEqual([
             [
                 '[[Flex]]',
                 {
@@ -136,7 +138,9 @@ describe('linksTool', () => {
     it('returns both directions by default', async () => {
         const result = await linksTool(vault.config, { path: '_people/@luli.md' });
 
-        expect(result.outgoing?.items.map((link) => link.resolution)).toEqual([
+        const itemsItems = result.outgoing?.items.map((link) => link.resolution);
+
+        expect(itemsItems).toEqual([
             {
                 status: 'resolved',
                 path: '_people/@senaev.md',
@@ -158,7 +162,9 @@ describe('linksTool', () => {
             offset: first.backlinks?.nextOffset,
         });
 
-        expect(first.backlinks?.sources.map((source) => source.source)).toEqual(['periodic/day/2026-10-07.md']);
+        const sourcesItems = first.backlinks?.sources.map((source) => source.source);
+
+        expect(sourcesItems).toEqual(['periodic/day/2026-10-07.md']);
         expect(second.backlinks).toMatchObject({
             nextOffset: null,
             sources: [{ source: 'periodic/day/2026-10-08.md' }],
@@ -166,7 +172,11 @@ describe('linksTool', () => {
     });
 
     it('rejects a missing or excluded note', async () => {
-        await expect(linksTool(vault.config, { path: 'Missing.md' })).rejects.toMatchObject({ code: 'not_found' });
-        await expect(linksTool(vault.config, { path: '.trash/@luli old.md' })).rejects.toMatchObject({ code: 'forbidden_path' });
+        const linksResult = linksTool(vault.config, { path: 'Missing.md' });
+
+        await expect(linksResult).rejects.toMatchObject({ code: 'not_found' });
+        const linksResult2 = linksTool(vault.config, { path: '.trash/@luli old.md' });
+
+        await expect(linksResult2).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 });

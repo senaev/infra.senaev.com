@@ -33,17 +33,22 @@ it('rejects an in-place same-size change detected after hashing', async () => {
         const read = handle.read.bind(handle);
 
         vi.spyOn(handle, 'read').mockImplementationOnce(async (...readArgs: Parameters<typeof read>) => {
-            await writeFile(vault.path('a.pdf'), 'modified');
+            const aPath = vault.path('a.pdf');
+
+            await writeFile(aPath, 'modified');
             // Filesystem clocks can give rapid writes identical timestamps. Make the
             // simulated version change explicit without sleeping for another tick.
-            await utimes(vault.path('a.pdf'), new Date(0), new Date(0));
+
+            await utimes(aPath, new Date(0), new Date(0));
 
             return await read(...readArgs);
         });
 
         return handle;
     });
-    await expect(downloadTool(vault.config, { path: 'a.pdf' })).rejects.toMatchObject({
+    const downloadResult = downloadTool(vault.config, { path: 'a.pdf' });
+
+    await expect(downloadResult).rejects.toMatchObject({
         code: 'conflict',
         details: { reason: 'version_changed' },
     });

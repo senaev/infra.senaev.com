@@ -8,7 +8,9 @@ import { registerMtlsAuthentication } from './registerMtlsAuthentication';
 const servers: ReturnType<typeof Fastify>[] = [];
 
 afterEach(async () => {
-    await Promise.all(servers.splice(0).map((server) => server.close()));
+    const mappedItems = servers.splice(0).map((server) => server.close());
+
+    await Promise.all(mappedItems);
 });
 
 describe('registerMtlsAuthentication', () => {
@@ -25,7 +27,9 @@ describe('registerMtlsAuthentication', () => {
         });
 
         expect(response.statusCode).toBe(401);
-        expect(response.json()).toMatchObject({
+        const body = response.json();
+
+        expect(body).toMatchObject({
             code: 'unauthorized',
             message: 'No verified client certificate',
         });

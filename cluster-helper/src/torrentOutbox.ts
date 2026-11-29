@@ -28,7 +28,10 @@ export async function enqueueTorrentFile(input: EnqueueTorrentFileInput): Promis
     const targetDir = join(TORRENT_OUTBOX_DIR, id);
 
     await mkdir(tempDir, { recursive: true });
-    await writeFile(join(tempDir, sanitizeFileName(input.fileName)), input.buffer);
+    const fileName2 = sanitizeFileName(input.fileName);
+    const joinedPath = join(tempDir, fileName2);
+
+    await writeFile(joinedPath, input.buffer);
     await rename(tempDir, targetDir);
 
     return id;
@@ -87,7 +90,8 @@ async function processTorrentOutboxItem(client: MediaServerHelperClient, itemNam
         throw new Error(`Queued torrent item has no file: id=[${itemName}]`);
     }
 
-    const payload = await readFile(join(itemDir, fileName));
+    const joinedPath = join(itemDir, fileName);
+    const payload = await readFile(joinedPath);
 
     logger.info({
         itemName,

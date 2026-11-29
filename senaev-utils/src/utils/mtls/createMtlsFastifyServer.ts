@@ -31,16 +31,19 @@ export function createMtlsFastifyServer({
     /** Maximum request body size in bytes. When omitted, Fastify uses its own default. */
     bodyLimit?: number;
 }): FastifyInstance<HttpsServer> {
+    const value = credentials.getValue();
     const server = Fastify({
         loggerInstance: logger,
-        https: createMtlsServerOptions(credentials.getValue()),
+        https: createMtlsServerOptions(value),
         ...bodyLimit === undefined ? {} : { bodyLimit },
     });
 
     registerMtlsAuthentication(server);
 
     const unsubscribe = credentials.subscribe((renewed) => {
-        server.server.setSecureContext(createSecureContextOptions(renewed));
+        const secureContextOptions = createSecureContextOptions(renewed);
+
+        server.server.setSecureContext(secureContextOptions);
     });
 
     server.addHook('onClose', (_instance, done) => {

@@ -23,8 +23,12 @@ async function fakeRipgrep(body: string) {
     const bin = repos.path('bin');
 
     await mkdir(bin, { recursive: true });
-    await writeFile(repos.path('bin', 'rg'), `#!/bin/bash\n${body}\n`);
-    await chmod(repos.path('bin', 'rg'), 0o755);
+    const pathResult2 = repos.path('bin', 'rg');
+
+    await writeFile(pathResult2, `#!/bin/bash\n${body}\n`);
+    const pathResult = repos.path('bin', 'rg');
+
+    await chmod(pathResult, 0o755);
     repos.config.commandEnv.PATH = `${bin}:${process.env.PATH ?? ''}`;
 }
 
@@ -39,7 +43,9 @@ describe('listFiles with a failing ripgrep', () => {
     it('fails when ripgrep exits with an error and lists nothing', async () => {
         await fakeRipgrep('echo "rg: broken" >&2\nexit 2');
 
-        await expect(listRecursively()).rejects.toMatchObject({
+        const listRecursivelyResult = listRecursively();
+
+        await expect(listRecursivelyResult).rejects.toMatchObject({
             code: 'command_failed',
             message: expect.stringContaining('rg: broken'),
         });
@@ -50,7 +56,9 @@ describe('listFiles with a failing ripgrep', () => {
 
         const result = await listRecursively();
 
-        expect(result.entries.map((entry) => entry.path)).toEqual([
+        const mappedItems = result.entries.map((entry) => entry.path);
+
+        expect(mappedItems).toEqual([
             repos.path('demo', 'a.txt'),
             repos.path('demo', 'b.txt'),
         ]);
@@ -60,7 +68,9 @@ describe('listFiles with a failing ripgrep', () => {
     it('fails when ripgrep is stopped by a signal', async () => {
         await fakeRipgrep('printf "a.txt\\0"\nkill -KILL $$');
 
-        await expect(listRecursively()).rejects.toMatchObject({
+        const listRecursivelyResult = listRecursively();
+
+        await expect(listRecursivelyResult).rejects.toMatchObject({
             code: 'command_failed',
             message: expect.stringContaining('SIGKILL'),
         });
@@ -69,7 +79,9 @@ describe('listFiles with a failing ripgrep', () => {
     it('fails when the output of ripgrep is truncated', async () => {
         await fakeRipgrep('head -c 20000100 /dev/zero');
 
-        await expect(listRecursively()).rejects.toMatchObject({
+        const listRecursivelyResult = listRecursively();
+
+        await expect(listRecursivelyResult).rejects.toMatchObject({
             code: 'command_failed',
             message: expect.stringContaining('too many files'),
         });

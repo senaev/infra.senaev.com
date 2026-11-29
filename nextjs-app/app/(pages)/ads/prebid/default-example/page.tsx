@@ -124,16 +124,20 @@ export default function Page (): JSX.Element {
                 }, FAILSAFE_TIMEOUT);
 
                 googletag.cmd.push(() => {
-                    googletag.defineSlot('/19968336/header-bid-tag-0', div1Sizes, 'div-1')
-                        .addService(googletag.pubads());
+                    const slot = googletag.defineSlot('/19968336/header-bid-tag-0', div1Sizes, 'div-1');
+                    const pubads = googletag.pubads();
+
+                    slot.addService(pubads);
 
                     googletag.pubads().enableSingleRequest();
                     googletag.enableServices();
                 });
 
                 googletag.cmd.push(() => {
-                    googletag.defineSlot('/19968336/header-bid-tag-1', div2Sizes, 'div-2')
-                        .addService(googletag.pubads());
+                    const slot = googletag.defineSlot('/19968336/header-bid-tag-1', div2Sizes, 'div-2');
+                    const pubads = googletag.pubads();
+
+                    slot.addService(pubads);
                     googletag.pubads().enableSingleRequest();
                     googletag.enableServices();
                 });

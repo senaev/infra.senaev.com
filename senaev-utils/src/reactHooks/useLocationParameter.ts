@@ -29,7 +29,9 @@ export function useLocationParameter({
         if (stateValue === defaultValue) {
             params.delete(parameterName);
         } else {
-            params.set(parameterName, String(stateValue));
+            const stringValue = String(stateValue);
+
+            params.set(parameterName, stringValue);
         }
 
         navigate(`?${params.toString()}`, { replace: true });

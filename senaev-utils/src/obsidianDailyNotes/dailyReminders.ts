@@ -145,7 +145,9 @@ export function renderReminders(day: string, section: Section, source: ReminderS
             const name = target.slice(target.lastIndexOf('/') + 1);
             let link = name;
 
-            if (ambiguous.has(name.normalize().toLowerCase())) {
+            const toLowerCaseResult = name.normalize().toLowerCase();
+
+            if (ambiguous.has(toLowerCaseResult)) {
                 link = target.includes('/') ? target : relativeRoot + target;
             }
 

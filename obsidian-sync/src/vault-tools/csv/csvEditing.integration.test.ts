@@ -25,7 +25,8 @@ vi.mock('./runCsvQuery', async () => {
 
     return {
         runCsvQuery: vi.fn((input: CsvQueryInput) => {
-            const reply = execute(structuredClone(input));
+            const clonedInput = structuredClone(input);
+            const reply = execute(clonedInput);
 
             if (reply.error || !reply.result) {
                 throw new CommandError('invalid_arguments', reply.error ?? 'Invalid engine result');
@@ -57,10 +58,16 @@ afterEach(async () => {
 
 it('creates a CSV and uses its returned hash for the next INSERT', async () => {
     vault = await createTestVault({});
-    const created = await csvQueryTool(vault.config, request('CREATE TABLE t(id TEXT, value TEXT)', null));
+    const createRequest = request('CREATE TABLE t(id TEXT, value TEXT)', null);
+    const created = await csvQueryTool(vault.config, createRequest);
 
-    expect(created.hash).toBe(hash('id,value\n'));
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('id,value\n');
+    const expectedHash = hash('id,value\n');
+
+    expect(created.hash).toBe(expectedHash);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe('id,value\n');
     const inserted = await csvQueryTool(vault.config, {
         ...request('INSERT INTO t VALUES (?, ?)', created.hash as string),
         params: [
@@ -78,10 +85,14 @@ it('creates a CSV and uses its returned hash for the next INSERT', async () => {
 it('updates through WITH and reads all source values as text', async () => {
     vault = await createTestVault({ 'data.csv': 'id,value\n00123,first\n' });
     const inserted = { hash: hash('id,value\n00123,first\n') };
-    const updated = await csvQueryTool(vault.config, request('WITH chosen AS (SELECT \'00123\' AS id) UPDATE t SET value=\'updated\' WHERE id IN (SELECT id FROM chosen)', inserted.hash as string));
+    const queryRequest = request('WITH chosen AS (SELECT \'00123\' AS id) UPDATE t SET value=\'updated\' WHERE id IN (SELECT id FROM chosen)', inserted.hash as string);
+    const updated = await csvQueryTool(vault.config, queryRequest);
 
-    expect(updated.hash).toBe(hash('id,value\n00123,updated\n'));
-    const selected = await csvQueryTool(vault.config, request('SELECT id,value,typeof(id) FROM t'));
+    const expectedHash = hash('id,value\n00123,updated\n');
+
+    expect(updated.hash).toBe(expectedHash);
+    const selectRequest = request('SELECT id,value,typeof(id) FROM t');
+    const selected = await csvQueryTool(vault.config, selectRequest);
 
     expect(selected).toMatchObject({
         hash: updated.hash,
@@ -98,55 +109,90 @@ it('updates through WITH and reads all source values as text', async () => {
 it('returns unchanged hashes for unmatched deletes and keeps headers after deleting all rows', async () => {
     vault = await createTestVault({ 'data.csv': 'id,value\n00123,updated\n' });
     const updated = { hash: hash('id,value\n00123,updated\n') };
-    const noop = await csvQueryTool(vault.config, request('DELETE FROM t WHERE id=\'missing\'', updated.hash as string));
+    const deleteRequest2 = request('DELETE FROM t WHERE id=\'missing\'', updated.hash as string);
+    const noop = await csvQueryTool(vault.config, deleteRequest2);
 
     expect(noop).toMatchObject({
         changed: false,
         affectedRows: 0,
         hash: updated.hash,
     });
-    const deleted = await csvQueryTool(vault.config, request('DELETE FROM t', updated.hash as string));
+    const deleteRequest = request('DELETE FROM t', updated.hash as string);
+    const deleted = await csvQueryTool(vault.config, deleteRequest);
 
-    expect(deleted.hash).toBe(hash('id,value\n'));
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('id,value\n');
+    const expectedHash = hash('id,value\n');
+
+    expect(deleted.hash).toBe(expectedHash);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe('id,value\n');
 });
 
 it('initializes a zero-byte CSV through CREATE TABLE without upload', async () => {
     vault = await createTestVault({ 'data.csv': '' });
-    const result = await csvQueryTool(vault.config, request('CREATE TABLE t(id, value)', hash('')));
+    const expectedHash2 = hash('');
+    const createRequest = request('CREATE TABLE t(id, value)', expectedHash2);
+    const result = await csvQueryTool(vault.config, createRequest);
 
-    expect(result.hash).toBe(hash('id,value\n'));
+    const expectedHash = hash('id,value\n');
+
+    expect(result.hash).toBe(expectedHash);
 });
 
 it('preserves hashes on errors and rejects stale hashes without overwriting data', async () => {
     const text = 'id,value\n00123,first\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET value=\'changed\'', 'a'.repeat(64)))).rejects.toMatchObject({
+    const placeholderHash = 'a'.repeat(64);
+    const updateRequest = request('UPDATE t SET value=\'changed\'', placeholderHash);
+    const updateQuery = csvQueryTool(vault.config, updateRequest);
+
+    await expect(updateQuery).rejects.toMatchObject({
         code: 'conflict',
         details: { hash: hash(text) },
     });
-    await expect(csvQueryTool(vault.config, request('INSERT INTO t VALUES (\'x\',NULL)', hash(text)))).rejects.toMatchObject({
+    const textHash = hash(text);
+    const insertRequest = request('INSERT INTO t VALUES (\'x\',NULL)', textHash);
+    const insertQuery = csvQueryTool(vault.config, insertRequest);
+
+    await expect(insertQuery).rejects.toMatchObject({
         code: 'invalid_arguments',
         details: { hash: hash(text) },
     });
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET value=\'changed\'', undefined))).rejects.toMatchObject({
+    const updateRequest2 = request('UPDATE t SET value=\'changed\'', undefined);
+    const updateQuery2 = csvQueryTool(vault.config, updateRequest2);
+
+    await expect(updateQuery2).rejects.toMatchObject({
         code: 'invalid_arguments',
         details: { hash: hash(text) },
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('rechecks the file hash at publication and rejects create races', async () => {
     vault = await createTestVault({ 'data.csv': 'id\nnew\n' });
-    await expect(publishCsv(vault.config, {
+    const publication = {
         path: 'data.csv',
         expectedHash: hash('id\nold\n'),
         original: 'id\nold\n',
         csv: 'id\nedited\n',
-    }, createCommandExecution())).rejects.toMatchObject({ code: 'conflict' });
-    await expect(csvQueryTool(vault.config, request('CREATE TABLE t(id)', null))).rejects.toMatchObject({ code: 'conflict' });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('id\nnew\n');
+    };
+    const execution = createCommandExecution();
+    const publishCsvResult = publishCsv(vault.config, publication, execution);
+
+    await expect(publishCsvResult).rejects.toMatchObject({ code: 'conflict' });
+    const createRequest = request('CREATE TABLE t(id)', null);
+    const createQuery = csvQueryTool(vault.config, createRequest);
+
+    await expect(createQuery).rejects.toMatchObject({ code: 'conflict' });
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe('id\nnew\n');
 });
 
 it.each([
@@ -161,33 +207,49 @@ it.each([
     const text = 'id,value\n00123,first\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    await expect(csvQueryTool(vault.config, request(sql, hash(text)))).rejects.toMatchObject({
+    const textHash = hash(text);
+    const queryRequest = request(sql, textHash);
+    const csvQueryResult = csvQueryTool(vault.config, queryRequest);
+
+    await expect(csvQueryResult).rejects.toMatchObject({
         code: 'invalid_arguments',
         details: { hash: hash(text) },
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('preserves BOM, CRLF, quoting, Unicode and leading zeros across edits', async () => {
     const text = '\uFEFFid,value\r\n00123,"café, 猫"\r\n';
 
     vault = await createTestVault({ 'data.csv': text });
+    const textHash = hash(text);
     const result = await csvQueryTool(vault.config, {
-        ...request('UPDATE t SET value=?', hash(text)),
+        ...request('UPDATE t SET value=?', textHash),
         params: ['new,"quoted"\nline'],
     });
 
-    const updated = await readFile(vault.path('data.csv'), 'utf8');
+    const dataPath2 = vault.path('data.csv');
+    const updated = await readFile(dataPath2, 'utf8');
 
-    expect(updated.startsWith('\uFEFFid,value\r\n')).toBe(true);
-    expect(result.hash).toBe(hash(updated));
-    expect((await csvQueryTool(vault.config, request('SELECT id,value FROM t'))).rows).toEqual([
+    const startsWithResult = updated.startsWith('\uFEFFid,value\r\n');
+
+    expect(startsWithResult).toBe(true);
+    const updatedHash = hash(updated);
+
+    expect(result.hash).toBe(updatedHash);
+    const selectRequest = request('SELECT id,value FROM t');
+
+    expect((await csvQueryTool(vault.config, selectRequest)).rows).toEqual([
         [
             '00123',
             'new,"quoted"\nline',
         ],
     ]);
-    await writeFile(vault.path('data.csv'), text);
+
+    await writeFile(dataPath2, text);
 });
 
 it.each([
@@ -204,16 +266,23 @@ it.each([
     'UPDATE sqlite_master SET sql=\'x\'',
 ])('rejects unsafe/unpersistable CREATE/schema SQL without creating a file: %s', async (sql) => {
     vault = await createTestVault({});
-    await expect(csvQueryTool(vault.config, request(sql, null))).rejects.toMatchObject({
+    const queryRequest = request(sql, null);
+    const csvQueryResult = csvQueryTool(vault.config, queryRequest);
+
+    await expect(csvQueryResult).rejects.toMatchObject({
         code: 'invalid_arguments',
         details: { hash: null },
     });
-    await expect(readFile(vault.path('data.csv'))).rejects.toMatchObject({ code: 'ENOENT' });
+    const dataPath = vault.path('data.csv');
+    const dataRead = readFile(dataPath);
+
+    await expect(dataRead).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 it('supports quoted keyword column names without treating their text as schema features', async () => {
     vault = await createTestVault({});
-    const result = await csvQueryTool(vault.config, request('CREATE TABLE t("CHECK" TEXT, "a""b" TEXT)', null));
+    const createRequest = request('CREATE TABLE t("CHECK" TEXT, "a""b" TEXT)', null);
+    const result = await csvQueryTool(vault.config, createRequest);
 
     expect(result).toMatchObject({
         affectedRows: 0,
@@ -251,51 +320,83 @@ it('can read a joined table while updating exactly one physical CSV', async () =
             hash: hash('id,label\n001,updated\n'),
         },
     ]);
-    expect(await readFile(vault.path('labels.csv'), 'utf8')).toBe('id,label\n001,updated\n');
+    const labelsPath = vault.path('labels.csv');
+    const labelsContents = await readFile(labelsPath, 'utf8');
+
+    expect(labelsContents).toBe('id,label\n001,updated\n');
 });
 
 it('preserves byte formatting and hashes when an edit matches no rows', async () => {
     const text = '"id","value"\r\n"001","first"\r\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    const result = await csvQueryTool(vault.config, request('UPDATE t SET value=\'x\' WHERE id=\'missing\'', hash(text)));
+    const textHash = hash(text);
+    const updateRequest = request('UPDATE t SET value=\'x\' WHERE id=\'missing\'', textHash);
+    const result = await csvQueryTool(vault.config, updateRequest);
 
     expect(result).toMatchObject({
         affectedRows: 0,
         changed: false,
         hash: hash(text),
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('rejects SQL edits that exceed export bounds without publishing partial changes', async () => {
     const text = 'id,value\n001,first\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET value=printf(\'%70000s\',\'x\')', hash(text)))).rejects.toMatchObject({
+    const textHash = hash(text);
+    const updateRequest = request('UPDATE t SET value=printf(\'%70000s\',\'x\')', textHash);
+    const updateQuery = csvQueryTool(vault.config, updateRequest);
+
+    await expect(updateQuery).rejects.toMatchObject({
         code: 'invalid_arguments',
         details: { hash: hash(text) },
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('keeps LF record delimiters when a quoted cell contains CRLF', async () => {
     const text = 'id,value\n001,"line1\r\nline2"\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    await csvQueryTool(vault.config, request('UPDATE t SET id=\'002\'', hash(text)));
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('id,value\n002,"line1\r\nline2"\n');
+    const textHash = hash(text);
+    const updateRequest = request('UPDATE t SET id=\'002\'', textHash);
+
+    await csvQueryTool(vault.config, updateRequest);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe('id,value\n002,"line1\r\nline2"\n');
 });
 
 it('rejects symlink paths for existing edits and new-file creation', async () => {
     const { symlink, mkdir } = await import('node:fs/promises');
 
     vault = await createTestVault({ 'original.csv': 'id\n001\n' });
-    await symlink(vault.path('original.csv'), vault.path('data.csv'));
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET id=\'002\'', hash('id\n001\n')))).rejects.toMatchObject({ code: 'forbidden_path' });
-    await mkdir(vault.path('real'));
-    await symlink(vault.path('real'), vault.path('alias'));
-    await expect(csvQueryTool(vault.config, {
+    const originalPath = vault.path('original.csv');
+    const dataPath = vault.path('data.csv');
+
+    await symlink(originalPath, dataPath);
+    const expectedHash2 = hash('id\n001\n');
+    const updateRequest = request('UPDATE t SET id=\'002\'', expectedHash2);
+    const updateQuery = csvQueryTool(vault.config, updateRequest);
+
+    await expect(updateQuery).rejects.toMatchObject({ code: 'forbidden_path' });
+    const realPath = vault.path('real');
+
+    await mkdir(realPath);
+    const aliasPath = vault.path('alias');
+
+    await symlink(realPath, aliasPath);
+    const csvQueryResult2 = csvQueryTool(vault.config, {
         tables: [
             {
                 name: 't',
@@ -304,35 +405,58 @@ it('rejects symlink paths for existing edits and new-file creation', async () =>
             },
         ],
         sql: 'CREATE TABLE t(id)',
-    })).rejects.toMatchObject({ code: 'forbidden_path' });
-    expect(await readFile(vault.path('original.csv'), 'utf8')).toBe('id\n001\n');
-    await expect(readFile(vault.path('real/new.csv'))).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    await expect(csvQueryResult2).rejects.toMatchObject({ code: 'forbidden_path' });
+    const originalContents = await readFile(originalPath, 'utf8');
+
+    expect(originalContents).toBe('id\n001\n');
+    const newPath = vault.path('real/new.csv');
+    const newRead = readFile(newPath);
+
+    await expect(newRead).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 it('rejects generated NUL values so edits cannot create an unreadable CSV', async () => {
     const text = 'id,value\n001,first\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET value=CAST(x\'00\' AS TEXT)', hash(text)))).rejects.toMatchObject({
+    const textHash = hash(text);
+    const updateRequest = request('UPDATE t SET value=CAST(x\'00\' AS TEXT)', textHash);
+    const updateQuery = csvQueryTool(vault.config, updateRequest);
+
+    await expect(updateQuery).rejects.toMatchObject({
         code: 'invalid_arguments',
         details: { hash: hash(text) },
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('preserves a literal BOM inside the first column name', async () => {
     const text = '"\uFEFFid",value\n001,first\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    await csvQueryTool(vault.config, request('UPDATE t SET value=\'updated\'', hash(text)));
-    expect((await csvQueryTool(vault.config, request('SELECT * FROM t'))).columns[0]?.name).toBe('\uFEFFid');
+    const textHash = hash(text);
+    const updateRequest = request('UPDATE t SET value=\'updated\'', textHash);
+
+    await csvQueryTool(vault.config, updateRequest);
+    const selectRequest = request('SELECT * FROM t');
+
+    expect((await csvQueryTool(vault.config, selectRequest)).columns[0]?.name).toBe('\uFEFFid');
 });
 
 it('treats a SELECT with expectedHash as a read and checks its precondition', async () => {
     const text = '"id","value"\r\n"001","first"\r\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    expect(await csvQueryTool(vault.config, request('SELECT id,value,_source_record FROM t', hash(text)))).toMatchObject({
+    const textHash = hash(text);
+    const selectRequest2 = request('SELECT id,value,_source_record FROM t', textHash);
+    const selectResult = await csvQueryTool(vault.config, selectRequest2);
+
+    expect(selectResult).toMatchObject({
         changed: false,
         hash: hash(text),
         rows: [
@@ -343,8 +467,15 @@ it('treats a SELECT with expectedHash as a read and checks its precondition', as
             ],
         ],
     });
-    await expect(csvQueryTool(vault.config, request('SELECT * FROM t', 'a'.repeat(64)))).rejects.toMatchObject({ code: 'conflict' });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const placeholderHash = 'a'.repeat(64);
+    const selectRequest = request('SELECT * FROM t', placeholderHash);
+    const selectQuery = csvQueryTool(vault.config, selectRequest);
+
+    await expect(selectQuery).rejects.toMatchObject({ code: 'conflict' });
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('exports a full-size edited CSV under the production worker limits', async () => {
@@ -354,27 +485,42 @@ it('exports a full-size edited CSV under the production worker limits', async ()
     const count = 1000;
     const row = `${'x'.repeat(4000)},,,\n`;
     const padding = 10 * 1024 * 1024 - Buffer.byteLength(header) - count * Buffer.byteLength(row);
-    const text = header + 'y'.repeat(padding % 1000) + Array.from({ length: count }, () => 'y'.repeat(Math.floor(padding / count)) + row).join('');
+    const text = header + 'y'.repeat(padding % 1000) + Array.from({ length: count }, () => {
+        const floorResult = Math.floor(padding / count);
+
+        return 'y'.repeat(floorResult) + row;
+    }).join('');
     const actual = await vi.importActual<typeof import('./runCsvQuery')>('./runCsvQuery');
 
     vi.mocked(runCsvQuery).mockImplementationOnce(actual.runCsvQuery);
-    expect(Buffer.byteLength(text)).toBe(10 * 1024 * 1024);
+    const byteLength2 = Buffer.byteLength(text);
+
+    expect(byteLength2).toBe(10 * 1024 * 1024);
     vault = await createTestVault({ 'data.csv': text });
-    const result = await csvQueryTool(vault.config, request('UPDATE t SET c0=\'changed\' WHERE rowid=1', hash(text)));
-    const saved = await readFile(vault.path('data.csv'), 'utf8');
+    const textHash = hash(text);
+    const updateRequest = request('UPDATE t SET c0=\'changed\' WHERE rowid=1', textHash);
+    const result = await csvQueryTool(vault.config, updateRequest);
+    const dataPath = vault.path('data.csv');
+    const saved = await readFile(dataPath, 'utf8');
 
     expect(result).toMatchObject({
         affectedRows: 1,
         changed: true,
         hash: hash(saved),
     });
-    expect(saved.startsWith(`${header}changed,`)).toBe(true);
-    expect(saved.split('\n')).toHaveLength(count + 2);
+    const startsWithResult = saved.startsWith(`${header}changed,`);
+
+    expect(startsWithResult).toBe(true);
+    const splitResult = saved.split('\n');
+
+    expect(splitResult).toHaveLength(count + 2);
 }, 10000);
 
 it('imports entirely empty records as empty TEXT cells alongside nonempty records', async () => {
     vault = await createTestVault({ 'data.csv': 'id,value\n,\n001,\n' });
-    expect((await csvQueryTool(vault.config, request('SELECT id,value,typeof(id),typeof(value) FROM t'))).rows).toEqual([
+    const selectRequest = request('SELECT id,value,typeof(id),typeof(value) FROM t');
+
+    expect((await csvQueryTool(vault.config, selectRequest)).rows).toEqual([
         [
             '',
             '',
@@ -392,14 +538,19 @@ it('imports entirely empty records as empty TEXT cells alongside nonempty record
 
 it('initializes a BOM-only file instead of treating CREATE as an unmatched edit', async () => {
     vault = await createTestVault({ 'data.csv': '\uFEFF' });
-    const result = await csvQueryTool(vault.config, request('CREATE TABLE t(id TEXT, value TEXT)', hash('\uFEFF')));
+    const expectedHash = hash('\uFEFF');
+    const createRequest = request('CREATE TABLE t(id TEXT, value TEXT)', expectedHash);
+    const result = await csvQueryTool(vault.config, createRequest);
 
     expect(result).toMatchObject({
         changed: true,
         affectedRows: 0,
         hash: hash('\uFEFFid,value\n'),
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('\uFEFFid,value\n');
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe('\uFEFFid,value\n');
 });
 
 it.each([
@@ -413,15 +564,22 @@ it.each([
     const saved = 'id,value,extra\n00123,first,\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    const result = await csvQueryTool(vault.config, request(sql, hash(text)));
+    const textHash = hash(text);
+    const queryRequest = request(sql, textHash);
+    const result = await csvQueryTool(vault.config, queryRequest);
 
     expect(result).toMatchObject({
         changed: true,
         affectedRows: 0,
         hash: hash(saved),
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(saved);
-    expect((await csvQueryTool(vault.config, request('SELECT id,value,extra,typeof(extra) FROM t'))).rows).toEqual([
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(saved);
+    const selectRequest = request('SELECT id,value,extra,typeof(extra) FROM t');
+
+    expect((await csvQueryTool(vault.config, selectRequest)).rows).toEqual([
         [
             '00123',
             'first',
@@ -440,23 +598,40 @@ it.each([
     const saved = 'id\n00123\n00124\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    expect(await csvQueryTool(vault.config, request(sql, hash(text)))).toMatchObject({
+    const textHash = hash(text);
+    const queryRequest = request(sql, textHash);
+    const csvQueryResult = await csvQueryTool(vault.config, queryRequest);
+
+    expect(csvQueryResult).toMatchObject({
         changed: true,
         affectedRows: 0,
         hash: hash(saved),
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(saved);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(saved);
 });
 
 it('changes headers in an empty table even though no rows are affected', async () => {
     vault = await createTestVault({ 'data.csv': 'id,value\n' });
-    const added = await csvQueryTool(vault.config, request('ALTER TABLE t ADD extra', hash('id,value\n')));
+    const expectedHash3 = hash('id,value\n');
+    const alterRequest = request('ALTER TABLE t ADD extra', expectedHash3);
+    const added = await csvQueryTool(vault.config, alterRequest);
 
-    expect(added.hash).toBe(hash('id,value,extra\n'));
-    const dropped = await csvQueryTool(vault.config, request('ALTER TABLE t DROP value', added.hash as string));
+    const expectedHash2 = hash('id,value,extra\n');
 
-    expect(dropped.hash).toBe(hash('id,extra\n'));
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('id,extra\n');
+    expect(added.hash).toBe(expectedHash2);
+    const alterRequest2 = request('ALTER TABLE t DROP value', added.hash as string);
+    const dropped = await csvQueryTool(vault.config, alterRequest2);
+
+    const expectedHash = hash('id,extra\n');
+
+    expect(dropped.hash).toBe(expectedHash);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe('id,extra\n');
 });
 
 it.each([
@@ -482,11 +657,18 @@ it.each([
     const text = 'id,value\n00123,first\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    await expect(csvQueryTool(vault.config, request(sql, hash(text)))).rejects.toMatchObject({
+    const textHash = hash(text);
+    const queryRequest = request(sql, textHash);
+    const csvQueryResult = csvQueryTool(vault.config, queryRequest);
+
+    await expect(csvQueryResult).rejects.toMatchObject({
         code: 'invalid_arguments',
         details: { hash: hash(text) },
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('requires the latest hash and a single-file target for column changes', async () => {
@@ -496,9 +678,16 @@ it('requires the latest hash and a single-file target for column changes', async
         'data.csv': text,
         'second.csv': text,
     });
-    await expect(csvQueryTool(vault.config, request('ALTER TABLE t ADD extra', undefined))).rejects.toMatchObject({ code: 'invalid_arguments' });
-    await expect(csvQueryTool(vault.config, request('ALTER TABLE t DROP value', 'a'.repeat(64)))).rejects.toMatchObject({ code: 'conflict' });
-    await expect(csvQueryTool(vault.config, {
+    const alterRequest2 = request('ALTER TABLE t ADD extra', undefined);
+    const alterQuery = csvQueryTool(vault.config, alterRequest2);
+
+    await expect(alterQuery).rejects.toMatchObject({ code: 'invalid_arguments' });
+    const placeholderHash = 'a'.repeat(64);
+    const alterRequest = request('ALTER TABLE t DROP value', placeholderHash);
+    const alterQuery2 = csvQueryTool(vault.config, alterRequest);
+
+    await expect(alterQuery2).rejects.toMatchObject({ code: 'conflict' });
+    const csvQueryResult3 = csvQueryTool(vault.config, {
         tables: [
             {
                 name: 't',
@@ -509,8 +698,13 @@ it('requires the latest hash and a single-file target for column changes', async
             },
         ],
         sql: 'ALTER TABLE t ADD extra',
-    })).rejects.toMatchObject({ code: 'invalid_arguments' });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    });
+
+    await expect(csvQueryResult3).rejects.toMatchObject({ code: 'invalid_arguments' });
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('rejects dropping the last column and adding a 101st column', async () => {
@@ -520,8 +714,12 @@ it('rejects dropping the last column and adding a 101st column', async () => {
         'data.csv': 'id\n00123\n',
         'wide.csv': wide,
     });
-    await expect(csvQueryTool(vault.config, request('ALTER TABLE t DROP id', hash('id\n00123\n')))).rejects.toMatchObject({ code: 'invalid_arguments' });
-    await expect(csvQueryTool(vault.config, {
+    const expectedHash2 = hash('id\n00123\n');
+    const alterRequest = request('ALTER TABLE t DROP id', expectedHash2);
+    const alterQuery = csvQueryTool(vault.config, alterRequest);
+
+    await expect(alterQuery).rejects.toMatchObject({ code: 'invalid_arguments' });
+    const csvQueryResult2 = csvQueryTool(vault.config, {
         tables: [
             {
                 name: 't',
@@ -530,29 +728,46 @@ it('rejects dropping the last column and adding a 101st column', async () => {
             },
         ],
         sql: 'ALTER TABLE t ADD extra',
-    })).rejects.toMatchObject({ code: 'invalid_arguments' });
-    expect(await readFile(vault.path('wide.csv'), 'utf8')).toBe(wide);
+    });
+
+    await expect(csvQueryResult2).rejects.toMatchObject({ code: 'invalid_arguments' });
+    const widePath = vault.path('wide.csv');
+    const wideContents = await readFile(widePath, 'utf8');
+
+    expect(wideContents).toBe(wide);
 });
 
 it('quotes column identifiers safely and preserves BOM and CRLF across schema changes', async () => {
     const text = '\uFEFFid,value\r\n00123,"café, 猫"\r\n';
 
     vault = await createTestVault({ 'data.csv': text });
-    const result = await csvQueryTool(vault.config, request('ALTER TABLE t ADD COLUMN "x""; DROP TABLE t; --" TEXT', hash(text)));
-    const saved = await readFile(vault.path('data.csv'), 'utf8');
+    const textHash2 = hash(text);
+    const alterRequest = request('ALTER TABLE t ADD COLUMN "x""; DROP TABLE t; --" TEXT', textHash2);
+    const result = await csvQueryTool(vault.config, alterRequest);
+    const dataPath = vault.path('data.csv');
+    const saved = await readFile(dataPath, 'utf8');
 
     expect(saved).toBe('\uFEFFid,value,"x""; DROP TABLE t; --"\r\n00123,"café, 猫",\r\n');
-    expect(result.hash).toBe(hash(saved));
-    expect((await csvQueryTool(vault.config, request('SELECT id,value FROM t'))).rows).toEqual([
+    const savedHash = hash(saved);
+
+    expect(result.hash).toBe(savedHash);
+    const selectRequest = request('SELECT id,value FROM t');
+
+    expect((await csvQueryTool(vault.config, selectRequest)).rows).toEqual([
         [
             '00123',
             'café, 猫',
         ],
     ]);
-    const dropped = await csvQueryTool(vault.config, request('ALTER TABLE t DROP COLUMN "x""; DROP TABLE t; --"', result.hash as string));
+    const alterRequest2 = request('ALTER TABLE t DROP COLUMN "x""; DROP TABLE t; --"', result.hash as string);
+    const dropped = await csvQueryTool(vault.config, alterRequest2);
 
-    expect(dropped.hash).toBe(hash(text));
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const textHash = hash(text);
+
+    expect(dropped.hash).toBe(textHash);
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('runs ADD and DROP through the restricted subprocess and atomic publisher', async () => {
@@ -561,14 +776,24 @@ it('runs ADD and DROP through the restricted subprocess and atomic publisher', a
 
     vault = await createTestVault({ 'data.csv': text });
     vi.mocked(runCsvQuery).mockImplementationOnce(actual.runCsvQuery);
-    const added = await csvQueryTool(vault.config, request('ALTER TABLE t ADD extra TEXT', hash(text)));
+    const textHash2 = hash(text);
+    const alterRequest = request('ALTER TABLE t ADD extra TEXT', textHash2);
+    const added = await csvQueryTool(vault.config, alterRequest);
 
-    expect(added.hash).toBe(hash('id,value,extra\n00123,first,\n'));
+    const expectedHash = hash('id,value,extra\n00123,first,\n');
+
+    expect(added.hash).toBe(expectedHash);
     vi.mocked(runCsvQuery).mockImplementationOnce(actual.runCsvQuery);
-    const dropped = await csvQueryTool(vault.config, request('ALTER TABLE t DROP extra', added.hash as string));
+    const alterRequest2 = request('ALTER TABLE t DROP extra', added.hash as string);
+    const dropped = await csvQueryTool(vault.config, alterRequest2);
 
-    expect(dropped.hash).toBe(hash(text));
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const textHash = hash(text);
+
+    expect(dropped.hash).toBe(textHash);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 // Full header-size parsing is the behavior under test: retain real CSV/SQLite
@@ -580,11 +805,19 @@ it('rejects header growth beyond import limits without rewriting the CSV', async
     expect(headers.reduce((bytes, header) => bytes + Buffer.byteLength(header), 0) + 6500).toBeGreaterThan(65536);
 
     vault = await createTestVault({ 'data.csv': text });
-    await expect(csvQueryTool(vault.config, request(`ALTER TABLE t ADD COLUMN "${'b'.repeat(6500)}" TEXT`, hash(text)))).rejects.toMatchObject({
+    const statement = `ALTER TABLE t ADD COLUMN "${'b'.repeat(6500)}" TEXT`;
+    const textHash = hash(text);
+    const queryRequest = request(statement, textHash);
+    const csvQueryResult = csvQueryTool(vault.config, queryRequest);
+
+    await expect(csvQueryResult).rejects.toMatchObject({
         code: 'invalid_arguments',
         details: { hash: hash(text) },
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('loads sidecar sorting on INSERT, UPDATE and DELETE through the production subprocess', async () => {
@@ -603,14 +836,26 @@ it('loads sidecar sorting on INSERT, UPDATE and DELETE through the production su
         }),
     });
     vi.mocked(runCsvQuery).mockImplementationOnce(actual.runCsvQuery);
-    const inserted = await csvQueryTool(vault.config, request('INSERT INTO t VALUES (\'d\',\'3\')', hash(text)));
+    const textHash = hash(text);
+    const insertRequest = request('INSERT INTO t VALUES (\'d\',\'3\')', textHash);
+    const inserted = await csvQueryTool(vault.config, insertRequest);
 
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('\uFEFFid,value\r\nb,10\r\nd,3\r\na,2\r\nc,2\r\n');
-    const updated = await csvQueryTool(vault.config, request('UPDATE t SET value=\'20\' WHERE id=\'c\'', inserted.hash as string));
+    const dataPath2 = vault.path('data.csv');
+    const dataContents2 = await readFile(dataPath2, 'utf8');
 
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('\uFEFFid,value\r\nc,20\r\nb,10\r\nd,3\r\na,2\r\n');
-    await csvQueryTool(vault.config, request('DELETE FROM t WHERE id=\'d\'', updated.hash as string));
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe('\uFEFFid,value\r\nc,20\r\nb,10\r\na,2\r\n');
+    expect(dataContents2).toBe('\uFEFFid,value\r\nb,10\r\nd,3\r\na,2\r\nc,2\r\n');
+    const updateRequest = request('UPDATE t SET value=\'20\' WHERE id=\'c\'', inserted.hash as string);
+    const updated = await csvQueryTool(vault.config, updateRequest);
+
+    const dataContents3 = await readFile(dataPath2, 'utf8');
+
+    expect(dataContents3).toBe('\uFEFFid,value\r\nc,20\r\nb,10\r\nd,3\r\na,2\r\n');
+    const deleteRequest = request('DELETE FROM t WHERE id=\'d\'', updated.hash as string);
+
+    await csvQueryTool(vault.config, deleteRequest);
+    const dataContents = await readFile(dataPath2, 'utf8');
+
+    expect(dataContents).toBe('\uFEFFid,value\r\nc,20\r\nb,10\r\na,2\r\n');
 });
 
 it('does not publish edits with invalid sidecars or removed sort columns', async () => {
@@ -627,10 +872,23 @@ it('does not publish edits with invalid sidecars or removed sort columns', async
             ],
         }),
     });
-    await expect(csvQueryTool(vault.config, request('ALTER TABLE t DROP value', hash(text)))).rejects.toMatchObject({ code: 'invalid_arguments' });
-    await writeFile(vault.path('csv.params.json'), '{invalid');
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET id=id', hash(text)))).rejects.toMatchObject({ code: 'invalid_arguments' });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const textHash2 = hash(text);
+    const alterRequest = request('ALTER TABLE t DROP value', textHash2);
+    const alterQuery = csvQueryTool(vault.config, alterRequest);
+
+    await expect(alterQuery).rejects.toMatchObject({ code: 'invalid_arguments' });
+    const csvParamsPath = vault.path('csv.params.json');
+
+    await writeFile(csvParamsPath, '{invalid');
+    const textHash = hash(text);
+    const updateRequest = request('UPDATE t SET id=id', textHash);
+    const updateQuery = csvQueryTool(vault.config, updateRequest);
+
+    await expect(updateQuery).rejects.toMatchObject({ code: 'invalid_arguments' });
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('bounds sidecar reads and rejects invalid UTF-8 and symlinks without changing the CSV', async () => {
@@ -641,13 +899,33 @@ it('bounds sidecar reads and rejects invalid UTF-8 and symlinks without changing
         'data.csv': text,
         'csv.params.json': 'x'.repeat(16385),
     });
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET id=id', hash(text)))).rejects.toMatchObject({ code: 'file_too_large' });
-    await writeFile(vault.path('csv.params.json'), Buffer.from([255]));
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET id=id', hash(text)))).rejects.toMatchObject({ code: 'invalid_arguments' });
-    await unlink(vault.path('csv.params.json'));
-    await symlink(vault.path('data.csv'), vault.path('csv.params.json'));
-    await expect(csvQueryTool(vault.config, request('UPDATE t SET id=id', hash(text)))).rejects.toMatchObject({ code: 'forbidden_path' });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const textHash = hash(text);
+    const updateRequest = request('UPDATE t SET id=id', textHash);
+    const updateQuery = csvQueryTool(vault.config, updateRequest);
+
+    await expect(updateQuery).rejects.toMatchObject({ code: 'file_too_large' });
+    const csvParamsPath2 = vault.path('csv.params.json');
+    const buffer = Buffer.from([255]);
+
+    await writeFile(csvParamsPath2, buffer);
+    const textHash3 = hash(text);
+    const updateRequest3 = request('UPDATE t SET id=id', textHash3);
+    const updateQuery2 = csvQueryTool(vault.config, updateRequest3);
+
+    await expect(updateQuery2).rejects.toMatchObject({ code: 'invalid_arguments' });
+
+    await unlink(csvParamsPath2);
+    const dataPath2 = vault.path('data.csv');
+
+    await symlink(dataPath2, csvParamsPath2);
+    const textHash2 = hash(text);
+    const updateRequest2 = request('UPDATE t SET id=id', textHash2);
+    const updateQuery3 = csvQueryTool(vault.config, updateRequest2);
+
+    await expect(updateQuery3).rejects.toMatchObject({ code: 'forbidden_path' });
+    const dataContents = await readFile(dataPath2, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('preserves an unmatched edit even when sidecar order differs', async () => {
@@ -664,11 +942,18 @@ it('preserves an unmatched edit even when sidecar order differs', async () => {
             ],
         }),
     });
-    expect(await csvQueryTool(vault.config, request('DELETE FROM t WHERE id=\'missing\'', hash(text)))).toMatchObject({
+    const textHash = hash(text);
+    const deleteRequest = request('DELETE FROM t WHERE id=\'missing\'', textHash);
+    const deleteResult = await csvQueryTool(vault.config, deleteRequest);
+
+    expect(deleteResult).toMatchObject({
         changed: false,
         hash: hash(text),
     });
-    expect(await readFile(vault.path('data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('applies one folder sorting policy to all sibling CSV files, with no per-file overrides', async () => {
@@ -708,8 +993,14 @@ it('applies one folder sorting policy to all sibling CSV files, with no per-file
     await edit('finances/2025.csv', 'id,value\na,2\nb,10\n');
     await edit('finances/2026.csv', 'id,value\nc,3\nd,20\n');
 
-    expect(await readFile(vault.path('finances/2025.csv'), 'utf8')).toBe('id,value\nb,10\na,2\nz,1\n');
-    expect(await readFile(vault.path('finances/2026.csv'), 'utf8')).toBe('id,value\nd,20\nc,3\nz,1\n');
+    const filePath = vault.path('finances/2025.csv');
+    const fileContents = await readFile(filePath, 'utf8');
+
+    expect(fileContents).toBe('id,value\nb,10\na,2\nz,1\n');
+    const filePath2 = vault.path('finances/2026.csv');
+    const fileContents2 = await readFile(filePath2, 'utf8');
+
+    expect(fileContents2).toBe('id,value\nd,20\nc,3\nz,1\n');
 });
 
 it('does not inherit a parent folder sorting policy into subfolders', async () => {
@@ -737,7 +1028,10 @@ it('does not inherit a parent folder sorting policy into subfolders', async () =
         sql: 'UPDATE t SET value=value',
     });
 
-    expect(await readFile(vault.path('nested/data.csv'), 'utf8')).toBe(text);
+    const dataPath = vault.path('nested/data.csv');
+    const dataContents = await readFile(dataPath, 'utf8');
+
+    expect(dataContents).toBe(text);
 });
 
 it('copies selected rows between CSVs using SQL while writing only the hash-guarded destination', async () => {
@@ -772,7 +1066,13 @@ it('copies selected rows between CSVs using SQL while writing only the hash-guar
     });
 
     expect(result.affectedRows).toBe(2);
-    expect(await readFile(vault.path('finances/2025.csv'), 'utf8'))
+    const filePath = vault.path('finances/2025.csv');
+    const fileContents = await readFile(filePath, 'utf8');
+
+    expect(fileContents)
         .toBe('id,occurred_datetime,value_datetime\nb,,2025-07-01\na,2025-01-10,\n');
-    expect(await readFile(vault.path('finances/transactions.csv'), 'utf8')).toBe(original);
+    const transactionsPath = vault.path('finances/transactions.csv');
+    const transactionsContents = await readFile(transactionsPath, 'utf8');
+
+    expect(transactionsContents).toBe(original);
 });

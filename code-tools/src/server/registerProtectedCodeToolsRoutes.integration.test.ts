@@ -48,16 +48,20 @@ beforeAll(async () => {
         host: '127.0.0.1',
     });
     origin = `https://localhost:${(server.server.address() as AddressInfo).port}`;
-    allowedClient = createClient(await issueTestCertificate({
+    const issueTestCertificateResult = await issueTestCertificate({
         ca,
         dnsName: CLUSTER_HELPER,
         usage: 'client',
-    }));
-    otherServiceClient = createClient(await issueTestCertificate({
+    });
+
+    allowedClient = createClient(issueTestCertificateResult);
+    const issueTestCertificateResult2 = await issueTestCertificate({
         ca,
         dnsName: 'vpn-subscription.test.svc.cluster.local',
         usage: 'client',
-    }));
+    });
+
+    otherServiceClient = createClient(issueTestCertificateResult2);
 });
 
 afterAll(async () => {
@@ -79,14 +83,19 @@ function listRequest(): RequestInit {
 
 describe('protected code tools routes', () => {
     it('run a tool for cluster-helper', async () => {
-        const response = await allowedClient.fetch(`${origin}/code/list`, listRequest());
+        const listRequestResult = listRequest();
+        const response = await allowedClient.fetch(`${origin}/code/list`, listRequestResult);
 
         expect(response.status).toBe(200);
-        expect(await response.json()).toMatchObject({ status: 'ok' });
+        const body = await response.json();
+
+        expect(body).toMatchObject({ status: 'ok' });
     });
 
     it('refuse another service with a valid certificate, also on an unknown path', async () => {
-        expect((await otherServiceClient.fetch(`${origin}/code/list`, listRequest())).status).toBe(403);
+        const listRequestResult = listRequest();
+
+        expect((await otherServiceClient.fetch(`${origin}/code/list`, listRequestResult)).status).toBe(403);
         expect((await otherServiceClient.fetch(`${origin}/no-such-route`)).status).toBe(403);
     });
 
@@ -105,6 +114,9 @@ describe('protected code tools routes', () => {
     });
 
     it('refuse a caller without a certificate at the handshake', async () => {
-        await expect(fetchWithoutClientCertificate(`${origin}/code/list`, testCa, listRequest())).rejects.toMatchObject({ cause: { code: CONNECTION_CLOSED_BY_SERVER } });
+        const listRequestResult = listRequest();
+        const fetchWithoutClientCertificateResult = fetchWithoutClientCertificate(`${origin}/code/list`, testCa, listRequestResult);
+
+        await expect(fetchWithoutClientCertificateResult).rejects.toMatchObject({ cause: { code: CONNECTION_CLOSED_BY_SERVER } });
     });
 });

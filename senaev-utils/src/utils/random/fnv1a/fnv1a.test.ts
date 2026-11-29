@@ -12,11 +12,17 @@ describe('fnv1a', () => {
     it('should return the same hash for the same string', () => {
         const str = 'hello world';
 
-        expect(fnv1a(str)).toBe(fnv1a(str));
+        const fnv1aResult = fnv1a(str);
+        const fnv1aResult2 = fnv1a(str);
+
+        expect(fnv1aResult).toBe(fnv1aResult2);
     });
 
     it('should return different hashes for different strings', () => {
-        expect(fnv1a('foo')).not.toBe(fnv1a('bar'));
+        const fnv1aResult = fnv1a('foo');
+        const fnv1aResult2 = fnv1a('bar');
+
+        expect(fnv1aResult).not.toBe(fnv1aResult2);
     });
 
     it('should return a number for any string', () => {
@@ -24,21 +30,33 @@ describe('fnv1a', () => {
     });
 
     it('should handle empty string', () => {
-        expect(fnv1a('')).toBe(0x811c9dc5n);
+        const fnv1aResult = fnv1a('');
+
+        expect(fnv1aResult).toBe(0x811c9dc5n);
     });
 
     it('should handle unicode characters', () => {
-        expect(fnv1a('😀')).toBe(fnv1a('😀'));
-        expect(fnv1a('😀')).not.toBe(fnv1a('😁'));
+        const fnv1aResult = fnv1a('😀');
+        const fnv1aResult2 = fnv1a('😀');
+
+        expect(fnv1aResult).toBe(fnv1aResult2);
+        const fnv1aResult3 = fnv1a('😀');
+        const fnv1aResult4 = fnv1a('😁');
+
+        expect(fnv1aResult3).not.toBe(fnv1aResult4);
     });
 
     it('should match known FNV-1a hash for "hello"', () => {
     // Precomputed FNV-1a 32-bit hash for "hello" with offset 0x811c9dc5
-        expect(fnv1a('hello')).toBe(1335831723n);
+        const fnv1aResult = fnv1a('hello');
+
+        expect(fnv1aResult).toBe(1335831723n);
     });
 
     it('should match known FNV-1a hash for "world"', () => {
-        expect(fnv1a('world')).toBe(933488787n);
+        const fnv1aResult = fnv1a('world');
+
+        expect(fnv1aResult).toBe(933488787n);
     });
 
     it('should make different results for similar strings', () => {
@@ -55,7 +73,14 @@ describe('fnv1a', () => {
             1007465396,
         ];
 
-        expect(createArray(10).map((_, i) => Number(fnv1a(String(i)))))
+        const mappedItems2 = createArray(10).map((_, i) => {
+            const StringResult = String(i);
+            const fnv1aResult = fnv1a(StringResult);
+
+            return Number(fnv1aResult);
+        });
+
+        expect(mappedItems2)
             .toEqual(SMALL_NUMBER_EXPECTATIONS);
 
         const BIG_NUMBER_EXPECTATIONS = [
@@ -71,7 +96,14 @@ describe('fnv1a', () => {
             941381951,
         ];
 
-        expect(createArray(10).map((_, i) => Number(fnv1a(String(1_000_000_000 + i)))))
+        const mappedItems3 = createArray(10).map((_, i) => {
+            const StringResult = String(1_000_000_000 + i);
+            const fnv1aResult = fnv1a(StringResult);
+
+            return Number(fnv1aResult);
+        });
+
+        expect(mappedItems3)
             .toEqual(BIG_NUMBER_EXPECTATIONS);
 
         const STRING_EXPECTATIONS = [
@@ -87,7 +119,13 @@ describe('fnv1a', () => {
             410183353,
         ];
 
-        expect(createArray(10).map((_, i) => Number(fnv1a(`hello! ${i}`))))
+        const mappedItems = createArray(10).map((_, i) => {
+            const fnv1aResult = fnv1a(`hello! ${i}`);
+
+            return Number(fnv1aResult);
+        });
+
+        expect(mappedItems)
             .toEqual(STRING_EXPECTATIONS);
     });
 });

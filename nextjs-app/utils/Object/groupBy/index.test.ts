@@ -74,7 +74,9 @@ describe('groupBy', () => {
             },
         ];
 
-        expect(groupBy(students, byGrade)).toEqual({
+        const groupByResult = groupBy(students, byGrade);
+
+        expect(groupByResult).toEqual({
             A: [
                 {
                     name: 'Dianne',

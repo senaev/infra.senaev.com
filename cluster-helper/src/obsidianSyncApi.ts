@@ -78,7 +78,8 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
      */
     async function getMilestones(date?: string): Promise<MilestonesOverview> {
         const query = date === undefined ? '' : `?date=${encodeURIComponent(date)}`;
-        const body = await readStatusResponse(await fetchObsidianSync(`/milestones${query}`)).catch((error: unknown) => {
+        const obsidianSync = await fetchObsidianSync(`/milestones${query}`);
+        const body = await readStatusResponse(obsidianSync).catch((error: unknown) => {
             throw new Error(`Failed to get milestones: ${stringifyUnknownError(error)}`, { cause: error });
         }) as MilestonesOverview;
 

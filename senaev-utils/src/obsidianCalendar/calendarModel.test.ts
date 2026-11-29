@@ -33,7 +33,9 @@ const GYM = {
 
 describe('wikiLinkPaths', () => {
     it('takes the path before a heading or an alias', () => {
-        expect(wikiLinkPaths('[[Gym]] [[work/Calendar#Week 1|Plan]] [[Journal|J]] [[#here]]')).toEqual([
+        const wikiLinkPathsResult = wikiLinkPaths('[[Gym]] [[work/Calendar#Week 1|Plan]] [[Journal|J]] [[#here]]');
+
+        expect(wikiLinkPathsResult).toEqual([
             'Gym',
             'work/Calendar',
             'Journal',
@@ -43,10 +45,18 @@ describe('wikiLinkPaths', () => {
 
 describe('linksToNote', () => {
     it('matches a plain, heading, aliased and path-qualified link to the note', () => {
-        expect(linksToNote('Do [[Gym]] now', 'periodic/day/2026-11-25.md', GYM, resolveLink)).toBe(true);
-        expect(linksToNote('[[Gym#2026-11-25|Gym]]', 'periodic/day/2026-11-25.md', GYM, resolveLink)).toBe(true);
-        expect(linksToNote('[[Gym|Training]]', 'periodic/day/2026-11-25.md', GYM, resolveLink)).toBe(true);
-        expect(linksToNote('[[health/Gym|Training]]', 'periodic/day/2026-11-25.md', GYM, resolveLink)).toBe(true);
+        const linksToNoteResult = linksToNote('Do [[Gym]] now', 'periodic/day/2026-11-25.md', GYM, resolveLink);
+
+        expect(linksToNoteResult).toBe(true);
+        const linksToNoteResult3 = linksToNote('[[Gym#2026-11-25|Gym]]', 'periodic/day/2026-11-25.md', GYM, resolveLink);
+
+        expect(linksToNoteResult3).toBe(true);
+        const linksToNoteResult2 = linksToNote('[[Gym|Training]]', 'periodic/day/2026-11-25.md', GYM, resolveLink);
+
+        expect(linksToNoteResult2).toBe(true);
+        const linksToNoteResult4 = linksToNote('[[health/Gym|Training]]', 'periodic/day/2026-11-25.md', GYM, resolveLink);
+
+        expect(linksToNoteResult4).toBe(true);
     });
 
     it('resolves a path-qualified link of the template, not just its name', () => {
@@ -59,8 +69,12 @@ describe('linksToNote', () => {
             path: 'Journal.md',
         };
 
-        expect(linksToNote('[[work/Calendar|Check the calendar]]', 'periodic/day/a.md', calendar, resolveLink)).toBe(true);
-        expect(linksToNote('[[../../Journal|Journal]]', 'periodic/day/a.md', journal, resolveLink)).toBe(true);
+        const linksToNoteResult2 = linksToNote('[[work/Calendar|Check the calendar]]', 'periodic/day/a.md', calendar, resolveLink);
+
+        expect(linksToNoteResult2).toBe(true);
+        const linksToNoteResult = linksToNote('[[../../Journal|Journal]]', 'periodic/day/a.md', journal, resolveLink);
+
+        expect(linksToNoteResult).toBe(true);
     });
 
     it('does not match another note with the same name, another note or unlinked text', () => {
@@ -69,9 +83,15 @@ describe('linksToNote', () => {
             path: 'home/Calendar.md',
         };
 
-        expect(linksToNote('[[work/Calendar]]', 'periodic/day/a.md', otherCalendar, resolveLink)).toBe(false);
-        expect(linksToNote('[[Other]] Gym', 'periodic/day/a.md', GYM, resolveLink)).toBe(false);
-        expect(linksToNote('Gym without a link', 'periodic/day/a.md', GYM, resolveLink)).toBe(false);
+        const linksToNoteResult3 = linksToNote('[[work/Calendar]]', 'periodic/day/a.md', otherCalendar, resolveLink);
+
+        expect(linksToNoteResult3).toBe(false);
+        const linksToNoteResult = linksToNote('[[Other]] Gym', 'periodic/day/a.md', GYM, resolveLink);
+
+        expect(linksToNoteResult).toBe(false);
+        const linksToNoteResult2 = linksToNote('Gym without a link', 'periodic/day/a.md', GYM, resolveLink);
+
+        expect(linksToNoteResult2).toBe(false);
     });
 });
 
@@ -160,7 +180,9 @@ describe('buildCalendarModel', () => {
             cancelled: 1,
             done: 2,
         });
-        expect(model.years.map((year) => year.year)).toEqual([
+        const mappedItems = model.years.map((year) => year.year);
+
+        expect(mappedItems).toEqual([
             '2024',
             '2025',
             '2026',
@@ -240,19 +262,27 @@ describe('buildYearGrid', () => {
             null,
             '2026-11-01',
         ]);
-        expect(november?.weeks.every((week) => week.length === 7)).toBe(true);
-        expect(november?.weeks.flat().filter((day) => day !== null)).toHaveLength(30);
+        const allMatch = november?.weeks.every((week) => week.length === 7);
+
+        expect(allMatch).toBe(true);
+        const filteredItems = november?.weeks.flat().filter((day) => day !== null);
+
+        expect(filteredItems).toHaveLength(30);
     });
 
     it('marks a month that starts right after a month that ends on the last row', () => {
         const months = buildYearGrid(2026);
 
         // 2026-05-31 is a Sunday, so June would touch May. No other month of 2026 ends on a Sunday.
-        expect(months.filter((month) => month.separated).map((month) => month.month)).toEqual([6]);
+        const mappedItems = months.filter((month) => month.separated).map((month) => month.month);
+
+        expect(mappedItems).toEqual([6]);
         expect(months[0]?.separated).toBe(false);
 
         // With Sunday-first weeks the last row is Saturday: 2026-01-31, 2026-02-28 and 2026-10-31 are Saturdays.
-        expect(buildYearGrid(2026, 0).filter((month) => month.separated).map((month) => month.month)).toEqual([
+        const mappedItems2 = buildYearGrid(2026, 0).filter((month) => month.separated).map((month) => month.month);
+
+        expect(mappedItems2).toEqual([
             2,
             3,
             11,
@@ -265,11 +295,15 @@ describe('buildYearGrid', () => {
 
         // Every month has its own columns: a month of 28 to 31 days spans 5 or 6 week columns, and 4 when it
         // is a February that starts on the first day of the week.
-        expect(weekColumns).toBe(months.reduce((sum, month) => sum + month.weeks.length, 0));
+        const reducedValue = months.reduce((sum, month) => sum + month.weeks.length, 0);
+
+        expect(weekColumns).toBe(reducedValue);
         expect(weekColumns).toBeGreaterThanOrEqual(12 * 4);
         expect(weekColumns).toBeLessThanOrEqual(12 * 6);
         expect(separators).toBe(1);
-        expect(countGridColumns([])).toEqual({
+        const countGridColumnsResult = countGridColumns([]);
+
+        expect(countGridColumnsResult).toEqual({
             weekColumns: 0,
             separators: 0,
         });
@@ -297,16 +331,25 @@ describe('buildYearGrid', () => {
         // Several of these years have the same number of columns, so only the gaps tell them apart.
         expect(new Set(years.map((months) => widestGrid([months])?.columns)).size).toBeLessThan(years.length);
         expect(widest).not.toBeNull();
+        const mappedItems = years.map(widthOf);
+        const maxResult = Math.max(...mappedItems);
+
         expect(widest === null ? 0 : widest.columns * cell + widest.cellGaps * gap + 11 * gap)
-            .toBe(Math.max(...years.map(widthOf)));
-        expect(widestGrid([])).toBeNull();
+            .toBe(maxResult);
+        const widestGridResult = widestGrid([]);
+
+        expect(widestGridResult).toBeNull();
     });
 
     it('starts the week on Sunday on request and handles leap years', () => {
         const february = buildYearGrid(2024, 0)[1];
 
         // 2024-02-01 is a Thursday.
-        expect(february?.weeks[0]?.indexOf('2024-02-01')).toBe(4);
-        expect(february?.weeks.flat().filter((day) => day !== null)).toHaveLength(29);
+        const indexOfResult = february?.weeks[0]?.indexOf('2024-02-01');
+
+        expect(indexOfResult).toBe(4);
+        const filteredItems = february?.weeks.flat().filter((day) => day !== null);
+
+        expect(filteredItems).toHaveLength(29);
     });
 });

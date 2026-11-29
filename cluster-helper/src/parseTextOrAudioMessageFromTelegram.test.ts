@@ -28,7 +28,8 @@ beforeEach(() => {
 
 describe('parseTextOrAudioMessageFromTelegram', () => {
     it('returns the text of a text message without transcribing anything', async () => {
-        const result = await parseTextOrAudioMessageFromTelegram(buildMessage({ text: 'buy milk' }));
+        const message = buildMessage({ text: 'buy milk' });
+        const result = await parseTextOrAudioMessageFromTelegram(message);
 
         expect(result).toBe('buy milk');
         expect(transcribeAudioFile).not.toHaveBeenCalled();
@@ -37,9 +38,10 @@ describe('parseTextOrAudioMessageFromTelegram', () => {
     it('transcribes a voice message', async () => {
         vi.mocked(transcribeAudioFile).mockResolvedValue('spoken words');
 
-        const result = await parseTextOrAudioMessageFromTelegram(buildMessage({
+        const message = buildMessage({
             voice: { file_id: 'voice-1' },
-        }));
+        });
+        const result = await parseTextOrAudioMessageFromTelegram(message);
 
         expect(transcribeAudioFile).toHaveBeenCalledWith('voice-1');
         expect(result).toBe('spoken words');
@@ -48,9 +50,10 @@ describe('parseTextOrAudioMessageFromTelegram', () => {
     it('transcribes an audio message', async () => {
         vi.mocked(transcribeAudioFile).mockResolvedValue('a song');
 
-        const result = await parseTextOrAudioMessageFromTelegram(buildMessage({
+        const message = buildMessage({
             audio: { file_id: 'audio-1' },
-        }));
+        });
+        const result = await parseTextOrAudioMessageFromTelegram(message);
 
         expect(transcribeAudioFile).toHaveBeenCalledWith('audio-1');
         expect(result).toBe('a song');
@@ -59,10 +62,12 @@ describe('parseTextOrAudioMessageFromTelegram', () => {
     it('prefers voice over audio when a message somehow carries both', async () => {
         vi.mocked(transcribeAudioFile).mockResolvedValue('');
 
-        await parseTextOrAudioMessageFromTelegram(buildMessage({
+        const message = buildMessage({
             voice: { file_id: 'voice-1' },
             audio: { file_id: 'audio-1' },
-        }));
+        });
+
+        await parseTextOrAudioMessageFromTelegram(message);
 
         expect(transcribeAudioFile).toHaveBeenCalledWith('voice-1');
     });
@@ -70,16 +75,18 @@ describe('parseTextOrAudioMessageFromTelegram', () => {
     // Telegram sends plenty of updates this parser has no answer for — stickers, photos,
     // service messages. None of them should reach the transcription API.
     it('returns null for a message with neither text nor audio', async () => {
-        const result = await parseTextOrAudioMessageFromTelegram(buildMessage({
+        const message = buildMessage({
             sticker: { file_id: 'sticker-1' },
-        }));
+        });
+        const result = await parseTextOrAudioMessageFromTelegram(message);
 
         expect(result).toBeNull();
         expect(transcribeAudioFile).not.toHaveBeenCalled();
     });
 
     it('treats an empty text as absent and looks for audio instead', async () => {
-        const result = await parseTextOrAudioMessageFromTelegram(buildMessage({ text: '' }));
+        const message = buildMessage({ text: '' });
+        const result = await parseTextOrAudioMessageFromTelegram(message);
 
         expect(result).toBeNull();
     });

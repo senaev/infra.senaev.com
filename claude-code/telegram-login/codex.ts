@@ -260,7 +260,9 @@ export async function readLastConnectionError(codexHome: string): Promise<string
     let file;
 
     try {
-        file = await open(join(codexHome, 'app-server-daemon', 'daemon.stderr.log'), 'r');
+        const joinedPath = join(codexHome, 'app-server-daemon', 'daemon.stderr.log');
+
+        file = await open(joinedPath, 'r');
     } catch {
         return undefined;
     }
@@ -272,7 +274,9 @@ export async function readLastConnectionError(codexHome: string): Promise<string
 
         await file.read(buffer, 0, length, size - length);
 
-        return findLastConnectionError(buffer.toString('utf8'));
+        const text = buffer.toString('utf8');
+
+        return findLastConnectionError(text);
     } finally {
         await file.close();
     }

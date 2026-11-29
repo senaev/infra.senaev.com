@@ -64,11 +64,15 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const originalEntries = Array.from(map.entries());
+        const entriesResult = map.entries();
+        const originalEntries = Array.from(entriesResult);
 
         mapMapToArray(map, (value) => value * 10);
 
-        expect(Array.from(map.entries())).toEqual(originalEntries);
+        const entriesResult2 = map.entries();
+        const items = Array.from(entriesResult2);
+
+        expect(items).toEqual(originalEntries);
     });
 
     it('should return an empty array when given an empty map', () => {

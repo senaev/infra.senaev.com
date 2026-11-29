@@ -8,34 +8,52 @@ import { escapeHtml } from './escapeHtml';
 
 describe('escapeHtml', () => {
     test('escapes the four characters it covers', () => {
-        expect(escapeHtml('&<>"')).toBe('&amp;&lt;&gt;&quot;');
+        const escapeHtmlResult = escapeHtml('&<>"');
+
+        expect(escapeHtmlResult).toBe('&amp;&lt;&gt;&quot;');
     });
 
     test('escapes an ampersand once, not twice', () => {
-        expect(escapeHtml('<a>')).toBe('&lt;a&gt;');
-        expect(escapeHtml('a & b')).toBe('a &amp; b');
+        const escapeHtmlResult = escapeHtml('<a>');
+
+        expect(escapeHtmlResult).toBe('&lt;a&gt;');
+        const escapeHtmlResult2 = escapeHtml('a & b');
+
+        expect(escapeHtmlResult2).toBe('a &amp; b');
     });
 
     test('does not double-escape an already-escaped entity', () => {
         // The input `&lt;` is literal text, so only its `&` is escaped.
-        expect(escapeHtml('&lt;')).toBe('&amp;lt;');
-        expect(escapeHtml('<')).not.toContain('&amp;lt;');
+        const escapeHtmlResult2 = escapeHtml('&lt;');
+
+        expect(escapeHtmlResult2).toBe('&amp;lt;');
+        const escapeHtmlResult = escapeHtml('<');
+
+        expect(escapeHtmlResult).not.toContain('&amp;lt;');
     });
 
     test('leaves apostrophes alone', () => {
-        expect(escapeHtml('it\'s')).toBe('it\'s');
+        const escapeHtmlResult = escapeHtml('it\'s');
+
+        expect(escapeHtmlResult).toBe('it\'s');
     });
 
     test('neutralises a tag injected into text', () => {
-        expect(escapeHtml('<script>alert(1)</script>'))
+        const escapeHtmlResult = escapeHtml('<script>alert(1)</script>');
+
+        expect(escapeHtmlResult)
             .toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
     });
 
     test('leaves text without special characters unchanged', () => {
-        expect(escapeHtml('plain text 123')).toBe('plain text 123');
+        const escapeHtmlResult = escapeHtml('plain text 123');
+
+        expect(escapeHtmlResult).toBe('plain text 123');
     });
 
     test('leaves an empty string unchanged', () => {
-        expect(escapeHtml('')).toBe('');
+        const escapeHtmlResult = escapeHtml('');
+
+        expect(escapeHtmlResult).toBe('');
     });
 });

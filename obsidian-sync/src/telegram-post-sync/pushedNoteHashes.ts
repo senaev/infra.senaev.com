@@ -14,9 +14,11 @@ const pushedNoteHashes = new Map<string, string>();
 
 function save(): void {
     try {
+        const hashesByNote = Object.fromEntries(pushedNoteHashes);
+
         writeFileSync(
             TELEGRAM_SYNC_HASHES_FILE_PATH,
-            `${JSON.stringify(Object.fromEntries(pushedNoteHashes), undefined, 4)}\n`,
+            `${JSON.stringify(hashesByNote, undefined, 4)}\n`,
             'utf8'
         );
     } catch (error) {
@@ -28,7 +30,9 @@ function save(): void {
 }
 
 export function loadPushedNoteHashes(): void {
-    mkdirSync(dirname(TELEGRAM_SYNC_HASHES_FILE_PATH), { recursive: true });
+    const hashesDirectory = dirname(TELEGRAM_SYNC_HASHES_FILE_PATH);
+
+    mkdirSync(hashesDirectory, { recursive: true });
 
     let content: string;
 

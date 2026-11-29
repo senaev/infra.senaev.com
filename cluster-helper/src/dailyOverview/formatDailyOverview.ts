@@ -33,8 +33,10 @@ function formatMilestone({
 }: Milestone): string {
     const label = TYPE_LABELS[type] ?? type;
 
+    const preventMentionLinksResult = preventMentionLinks(fileName);
+
     return [
-        markdownHighlight(preventMentionLinks(fileName)),
+        markdownHighlight(preventMentionLinksResult),
         label === '' ? null : label,
         age === null ? null : `(${age})`,
         emoji,

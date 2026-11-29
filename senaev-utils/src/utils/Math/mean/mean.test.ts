@@ -6,14 +6,18 @@ import { mean } from './mean';
 
 describe('mean', () => {
     it('can get the mean of two numbers', () => {
-        expect(mean([
+        const meanResult = mean([
             1,
             2,
-        ])).toBe(1.5);
+        ]);
+
+        expect(meanResult).toBe(1.5);
     });
 
     it('can get the mean of one number', () => {
-        expect(mean([1])).toBe(1);
+        const meanResult = mean([1]);
+
+        expect(meanResult).toBe(1);
     });
 
     it('an empty list has no average', () => {

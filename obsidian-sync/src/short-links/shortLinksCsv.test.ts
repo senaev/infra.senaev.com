@@ -11,7 +11,9 @@ describe('isAllowedShortLinkTarget', () => {
         'https://senaev.com/cv',
         'http://example.com',
     ])('allows %s', (url) => {
-        expect(isAllowedShortLinkTarget(url)).toBe(true);
+        const isAllowedShortLinkTargetResult = isAllowedShortLinkTarget(url);
+
+        expect(isAllowedShortLinkTargetResult).toBe(true);
     });
 
     it.each([
@@ -22,13 +24,15 @@ describe('isAllowedShortLinkTarget', () => {
         'senaev.com',
         '',
     ])('refuses %s', (url) => {
-        expect(isAllowedShortLinkTarget(url)).toBe(false);
+        const isAllowedShortLinkTargetResult = isAllowedShortLinkTarget(url);
+
+        expect(isAllowedShortLinkTargetResult).toBe(false);
     });
 });
 
 describe('parseShortLinksCsv', () => {
     it('reads the id and url columns by name, keeps other columns, and skips bad rows', () => {
-        const table = parseShortLinksCsv([
+        const joinResult = [
             '\uFEFFcomment,url,id',
             'CV,https://senaev.com/cv,1bxsl9',
             '"a, b",javascript:alert(1),bad001',
@@ -36,7 +40,8 @@ describe('parseShortLinksCsv', () => {
             '',
             'quoted,"https://example.com/?a=1,2",q1',
             '',
-        ].join('\r\n'));
+        ].join('\r\n');
+        const table = parseShortLinksCsv(joinResult);
 
         expect(table.headers).toEqual([
             'comment',
@@ -66,16 +71,20 @@ describe('parseShortLinksCsv', () => {
 
 describe('appendShortLinkRow', () => {
     it('writes the header row into an empty file', () => {
-        expect(appendShortLinkRow('', [
+        const appendShortLinkRowResult = appendShortLinkRow('', [
             'id',
             'url',
-        ], 'abc123', 'https://example.com')).toBe('id,url\nabc123,https://example.com\n');
+        ], 'abc123', 'https://example.com');
+
+        expect(appendShortLinkRowResult).toBe('id,url\nabc123,https://example.com\n');
     });
 
     it('puts the values in the columns of the file, keeps its line ending, and adds a missing one', () => {
         const content = 'url,note, Id\r\nhttps://a.com,x,a1';
         const { headers } = parseShortLinksCsv(content);
 
-        expect(appendShortLinkRow(content, headers, 'b2', 'https://b.com/?q=1,2')).toBe('url,note, Id\r\nhttps://a.com,x,a1\r\n"https://b.com/?q=1,2",,b2\r\n');
+        const appendShortLinkRowResult = appendShortLinkRow(content, headers, 'b2', 'https://b.com/?q=1,2');
+
+        expect(appendShortLinkRowResult).toBe('url,note, Id\r\nhttps://a.com,x,a1\r\n"https://b.com/?q=1,2",,b2\r\n');
     });
 });

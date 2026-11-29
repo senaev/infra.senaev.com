@@ -24,9 +24,15 @@ export function renderInstructionsPage({
         .map((announcement) => `<li>${escapeHtml(announcement)}</li>`)
         .join('');
 
+    const escapeHtmlResult = escapeHtml(title);
+
+    const escapeHtmlResult2 = escapeHtml(happLink);
+
+    const escapeHtmlResult3 = escapeHtml(telegramChatUrl);
+
     return template
-        .replaceAll('{TITLE}', escapeHtml(title))
-        .replaceAll('{HAPP_LINK}', escapeHtml(happLink))
-        .replaceAll('{TELEGRAM_CHAT_URL}', escapeHtml(telegramChatUrl))
+        .replaceAll('{TITLE}', escapeHtmlResult)
+        .replaceAll('{HAPP_LINK}', escapeHtmlResult2)
+        .replaceAll('{TELEGRAM_CHAT_URL}', escapeHtmlResult3)
         .replaceAll('{ANNOUNCEMENTS}', renderedAnnouncements);
 }

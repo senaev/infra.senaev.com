@@ -22,7 +22,9 @@ export function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addH
     // First, so the check covers every route registered below. The caller is already
     // authenticated by `createMtlsFastifyServer`.
     registerMtlsCallerAllowlist(server, ALLOWED_CALLERS);
-    registerVaultToolRoutes(server, createVaultToolsConfig(OBSIDIAN_VAULT_PATH));
+    const toolsConfig = createVaultToolsConfig(OBSIDIAN_VAULT_PATH);
+
+    registerVaultToolRoutes(server, toolsConfig);
     registerReminderRoutes(server);
     registerJobSearchRoutes(server);
     registerShortLinkRoutes(server);

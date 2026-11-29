@@ -11,7 +11,8 @@ export async function sendDailyOverview(
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones'>,
     date?: string
 ): Promise<{ messageId: number; text: string }> {
-    const text = formatDailyOverview(await obsidianSyncApi.getMilestones(date));
+    const milestones = await obsidianSyncApi.getMilestones(date);
+    const text = formatDailyOverview(milestones);
 
     // A rich message, so that headings and lists render as real blocks.
     const messageId = await createTelegramRichMessage({

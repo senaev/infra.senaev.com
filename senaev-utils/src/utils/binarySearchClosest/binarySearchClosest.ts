@@ -34,8 +34,10 @@ export function binarySearchClosest<T>(
         }
     }
 
-    const leftDistance = Math.abs(compareFunction(sortedArray[left]!));
-    const rightDistance = Math.abs(compareFunction(sortedArray[right]!));
+    const compareFunctionResult = compareFunction(sortedArray[left]!);
+    const leftDistance = Math.abs(compareFunctionResult);
+    const compareFunctionResult2 = compareFunction(sortedArray[right]!);
+    const rightDistance = Math.abs(compareFunctionResult2);
 
     if (leftDistance > rightDistance) {
         return right;

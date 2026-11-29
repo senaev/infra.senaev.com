@@ -8,7 +8,9 @@ import { separateArray } from './separateArray';
 
 describe('separateArray', () => {
     it('empty', () => {
-        expect(separateArray([], () => true)).to.eql([
+        const separateArrayResult = separateArray([], () => true);
+
+        expect(separateArrayResult).to.eql([
             [],
             [],
         ]);
@@ -85,10 +87,11 @@ describe('separateArray', () => {
                 3,
             ],
         ]);
+        const valuesResult = map.values();
         const [
             evenValues,
             oddValues,
-        ] = separateArray(map.values(), (val) => val % 2 === 0);
+        ] = separateArray(valuesResult, (val) => val % 2 === 0);
 
         expect(evenValues).to.eql([2]);
         expect(oddValues).to.eql([

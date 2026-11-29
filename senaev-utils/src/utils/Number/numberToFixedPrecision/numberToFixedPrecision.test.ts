@@ -64,7 +64,9 @@ describe('numberToFixedPrecision', () => {
         ];
 
         testCases.forEach(({ input, expected }) => {
-            expect(numberToFixedPrecision(input)).toBe(expected);
+            const numberToFixedPrecisionResult = numberToFixedPrecision(input);
+
+            expect(numberToFixedPrecisionResult).toBe(expected);
         });
     });
 
@@ -85,7 +87,9 @@ describe('numberToFixedPrecision', () => {
         ];
 
         testCases.forEach(({ input, expected }) => {
-            expect(numberToFixedPrecision(input)).toBe(expected);
+            const numberToFixedPrecisionResult = numberToFixedPrecision(input);
+
+            expect(numberToFixedPrecisionResult).toBe(expected);
         });
     });
 
@@ -109,11 +113,15 @@ describe('numberToFixedPrecision', () => {
         ];
 
         testCases.forEach(({ input, expected2 }) => {
-            expect(numberToFixedPrecision(input, 2)).toBe(expected2);
+            const numberToFixedPrecisionResult = numberToFixedPrecision(input, 2);
+
+            expect(numberToFixedPrecisionResult).toBe(expected2);
         });
 
         testCases.forEach(({ input, expected5 }) => {
-            expect(numberToFixedPrecision(input, 5)).toBe(expected5);
+            const numberToFixedPrecisionResult = numberToFixedPrecision(input, 5);
+
+            expect(numberToFixedPrecisionResult).toBe(expected5);
         });
     });
 
@@ -174,13 +182,21 @@ describe('numberToFixedPrecision', () => {
         ];
 
         testCases.forEach(({ input, expected }) => {
-            expect(numberToFixedPrecision(input)).toBe(expected);
+            const numberToFixedPrecisionResult = numberToFixedPrecision(input);
+
+            expect(numberToFixedPrecisionResult).toBe(expected);
         });
     });
 
     it('should handle zero correctly', () => {
-        expect(numberToFixedPrecision(0)).toBe('0');
-        expect(numberToFixedPrecision(0, 2)).toBe('0');
-        expect(numberToFixedPrecision(0, 5)).toBe('0');
+        const numberToFixedPrecisionResult = numberToFixedPrecision(0);
+
+        expect(numberToFixedPrecisionResult).toBe('0');
+        const numberToFixedPrecisionResult2 = numberToFixedPrecision(0, 2);
+
+        expect(numberToFixedPrecisionResult2).toBe('0');
+        const numberToFixedPrecisionResult3 = numberToFixedPrecision(0, 5);
+
+        expect(numberToFixedPrecisionResult3).toBe('0');
     });
 });

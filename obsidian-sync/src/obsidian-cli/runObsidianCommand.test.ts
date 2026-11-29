@@ -45,7 +45,9 @@ describe('Obsidian child cleanup', () => {
         const controller = new AbortController();
 
         controller.abort(new Error('stopping'));
-        await expect(runObsidianCommand(['login'], controller.signal)).rejects.toThrow('stopping');
+        const runObsidianCommandResult = runObsidianCommand(['login'], controller.signal);
+
+        await expect(runObsidianCommandResult).rejects.toThrow('stopping');
         expect(mocks.spawn).not.toHaveBeenCalled();
     });
 

@@ -62,8 +62,14 @@ describe('formatSnippet', () => {
             },
         ];
 
-        expect(await formatSnippet(lines, 5, 1, createCommandExecution())).toBe('1-a\n2:hit\n3-b\n--\n9:hit');
-        expect(await formatSnippet(lines, 1, 0, createCommandExecution())).toBe('2:hit');
+        const commandExecution2 = createCommandExecution();
+        const formattedSnippet2 = await formatSnippet(lines, 5, 1, commandExecution2);
+
+        expect(formattedSnippet2).toBe('1-a\n2:hit\n3-b\n--\n9:hit');
+        const commandExecution = createCommandExecution();
+        const formattedSnippet = await formatSnippet(lines, 1, 0, commandExecution);
+
+        expect(formattedSnippet).toBe('2:hit');
     });
 });
 
@@ -102,11 +108,15 @@ describe('searchTool', () => {
             glob: '*.yml',
         });
 
-        expect(all.files.map((file) => file.path)).toEqual([
+        const mappedItems2 = all.files.map((file) => file.path);
+
+        expect(mappedItems2).toEqual([
             repos.path('demo', '.github/ci.yml'),
             repos.path('demo', 'src/api.ts'),
         ]);
-        expect(yamlOnly.files.map((file) => file.path)).toEqual([repos.path('demo', '.github/ci.yml')]);
+        const mappedItems = yamlOnly.files.map((file) => file.path);
+
+        expect(mappedItems).toEqual([repos.path('demo', '.github/ci.yml')]);
     });
 
     it('reads queries as literal text unless "regex" is true', async () => {
@@ -123,7 +133,9 @@ describe('searchTool', () => {
             contextLines: 0,
         });
 
-        expect(literal.files.map((file) => file.path)).toEqual([repos.path('demo', 'src/util.ts')]);
+        const mappedItems = literal.files.map((file) => file.path);
+
+        expect(mappedItems).toEqual([repos.path('demo', 'src/util.ts')]);
         expect(regex.files).toEqual([
             {
                 path: repos.path('demo', 'src/api.ts'),
@@ -135,23 +147,41 @@ describe('searchTool', () => {
     });
 
     it('searches a folder outside any git repository at a normalized path', async () => {
-        await mkdir(repos.path('plain/sub'), { recursive: true });
-        await writeFile(repos.path('plain', 'sub/notes.txt'), 'fetchUser later\n');
+        const pathResult2 = repos.path('plain/sub');
+
+        await mkdir(pathResult2, { recursive: true });
+        const pathResult3 = repos.path('plain', 'sub/notes.txt');
+
+        await writeFile(pathResult3, 'fetchUser later\n');
 
         const result = await searchTool(repos.config, {
             folder: `${repos.path('plain', 'sub/..')}/`,
             queries: ['fetchUser'],
         });
 
-        expect(result.folder).toBe(repos.path('plain'));
-        expect(result.files.map((file) => file.path)).toEqual([repos.path('plain', 'sub/notes.txt')]);
+        const pathResult = repos.path('plain');
+
+        expect(result.folder).toBe(pathResult);
+        const mappedItems = result.files.map((file) => file.path);
+
+        expect(mappedItems).toEqual([repos.path('plain', 'sub/notes.txt')]);
     });
 
     it('skips symlinks inside the searched folder', async () => {
-        await mkdir(repos.path('other'));
-        await writeFile(repos.path('other', 'secret.txt'), 'fetchUser secret\n');
-        await symlink(repos.path('other'), repos.path('demo', 'src/outside-folder'));
-        await symlink(repos.path('other', 'secret.txt'), repos.path('demo', 'src/outside-file'));
+        const pathResult = repos.path('other');
+
+        await mkdir(pathResult);
+        const pathResult2 = repos.path('other', 'secret.txt');
+
+        await writeFile(pathResult2, 'fetchUser secret\n');
+        const pathResult3 = repos.path('other');
+        const pathResult4 = repos.path('demo', 'src/outside-folder');
+
+        await symlink(pathResult3, pathResult4);
+        const pathResult5 = repos.path('other', 'secret.txt');
+        const pathResult6 = repos.path('demo', 'src/outside-file');
+
+        await symlink(pathResult5, pathResult6);
 
         const result = await searchTool(repos.config, {
             folder: repos.path('demo'),
@@ -162,24 +192,30 @@ describe('searchTool', () => {
     });
 
     it('reports a missing folder as not found and a relative folder as an argument error', async () => {
-        await expect(searchTool(repos.config, {
+        const searchToolResult2 = searchTool(repos.config, {
             folder: repos.path('demo', 'missing'),
             queries: ['fetchUser'],
-        })).rejects.toMatchObject({
+        });
+
+        await expect(searchToolResult2).rejects.toMatchObject({
             code: 'not_found',
             message: `Folder "${repos.path('demo', 'missing')}" does not exist`,
         });
-        await expect(searchTool(repos.config, {
+        const searchToolResult = searchTool(repos.config, {
             folder: 'demo',
             queries: ['fetchUser'],
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(searchToolResult).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 
     it('reports a bad regular expression as an argument error', async () => {
-        await expect(searchTool(repos.config, {
+        const searchToolResult = searchTool(repos.config, {
             folder: repos.path('demo'),
             queries: ['('],
             regex: true,
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(searchToolResult).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 });

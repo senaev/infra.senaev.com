@@ -61,7 +61,9 @@ export function registerJobSearchRoundReportRoute<RawServer extends RawServerBas
             {
                 target: 'Telegram',
                 deliver: async () => {
-                    await targets.sendTelegramMessage(replaceWikiLinksWithHighlights(report.text));
+                    const replaceWikiLinksWithHighlightsResult = replaceWikiLinksWithHighlights(report.text);
+
+                    await targets.sendTelegramMessage(replaceWikiLinksWithHighlightsResult);
                 },
             },
             {
@@ -71,7 +73,8 @@ export function registerJobSearchRoundReportRoute<RawServer extends RawServerBas
                 },
             },
         ];
-        const results = await Promise.allSettled(deliveries.map(({ deliver }) => deliver()));
+        const mappedItems = deliveries.map(({ deliver }) => deliver());
+        const results = await Promise.allSettled(mappedItems);
         const failures: string[] = [];
 
         results.forEach((result, index) => {

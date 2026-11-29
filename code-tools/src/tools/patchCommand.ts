@@ -44,7 +44,9 @@ export async function patchCommand(_config: CodeToolsConfig, input: PatchCommand
         execution.throwIfAborted();
 
         if (updated !== original) {
-            assertExpectedHash(await readTextFile(target, execution), expectedHash, 'file');
+            const textFile = await readTextFile(target, execution);
+
+            assertExpectedHash(textFile, expectedHash, 'file');
             await replaceFileAtomically(target, updated, execution.signal, () => execution.changedPath(target));
         }
 

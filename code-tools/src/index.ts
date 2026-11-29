@@ -10,7 +10,8 @@ const subscribeShutdown = createShutdownController(
 );
 
 async function main(): Promise<void> {
-    const server = await runCodeToolsServer(createCodeToolsConfig());
+    const codeToolsConfig = createCodeToolsConfig();
+    const server = await runCodeToolsServer(codeToolsConfig);
 
     subscribeShutdown(() => server.close());
 }

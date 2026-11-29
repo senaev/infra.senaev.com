@@ -55,7 +55,10 @@ export default function Page (): JSX.Element {
         const reloadIframe = (): void => {
             const src = new URL(bannerFrame.src);
 
-            src.searchParams.set('rnd', String(getRandomInt(100000, 999999)));
+            const randomInt = getRandomInt(100000, 999999);
+            const stringValue = String(randomInt);
+
+            src.searchParams.set('rnd', stringValue);
 
             bannerFrame.src = src.toString();
         };

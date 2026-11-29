@@ -49,7 +49,9 @@ function terminal(id: string) {
 
 /** Even small worker-backed calls may outlive observation on a busy runner. */
 async function completed(tool: string, args: Record<string, unknown> = {}) {
-    return completeOperation(await call(tool, args), (input) => call('operation_result', input));
+    const callResult = await call(tool, args);
+
+    return completeOperation(callResult, (input) => call('operation_result', input));
 }
 
 function blockSearch() {
@@ -163,7 +165,9 @@ describe('managed vault routes', { timeout: 60000 }, () => {
                 state: 'completed',
                 executionPolicy,
             });
-            expect(await completed(tool, args)).toEqual(first);
+            const completedResult = await completed(tool, args);
+
+            expect(completedResult).toEqual(first);
             const retained = await call('operation_result', { id: first.operation.id });
             const {
                 status: _status, operation: _operation, ...result
@@ -201,12 +205,19 @@ describe('managed vault routes', { timeout: 60000 }, () => {
             ],
         });
         expect(again).toEqual(first);
-        expect((await readFile(vault.path(DAILY_NOTE), 'utf8')).match(/One record\./g)).toHaveLength(1);
-        expect(await call('diary_append', {
+        const filePath = vault.path(DAILY_NOTE);
+        const matchResult = (await readFile(filePath, 'utf8')).match(/One record\./g);
+
+        expect(matchResult).toHaveLength(1);
+        const callResult = await call('diary_append', {
             ...args,
             executionPolicy: 'queued',
-        })).toMatchObject({ code: 'conflict' });
-        expect(await call('operation_result', { id: first.operation.id })).toMatchObject({
+        });
+
+        expect(callResult).toMatchObject({ code: 'conflict' });
+        const callResult2 = await call('operation_result', { id: first.operation.id });
+
+        expect(callResult2).toMatchObject({
             result: {
                 notes: [
                     {
@@ -293,7 +304,10 @@ describe('managed vault routes', { timeout: 60000 }, () => {
         await runningReply;
         expect((await terminal(next.operation.id)).operation.state).toBe('completed');
         expect((await terminal(queued.operation.id)).operation.changedPaths).toEqual([]);
-        await expect(readFile(vault.path('Never.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+        const neverPath = vault.path('Never.md');
+        const neverRead = readFile(neverPath);
+
+        await expect(neverRead).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
     it('returns a handle after observation, rejects bad cancel inputs and releases running work', async () => {
@@ -400,8 +414,13 @@ describe('managed file lifecycle', () => {
                 hash: first.hash,
             });
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(await readFile(vault.path(args.path))).toEqual(bytes);
-            expect(await completed('read', { paths: [args.path] })).toMatchObject({
+            const filePath = vault.path(args.path);
+            const fileContents = await readFile(filePath);
+
+            expect(fileContents).toEqual(bytes);
+            const completedResult2 = await completed('read', { paths: [args.path] });
+
+            expect(completedResult2).toMatchObject({
                 notes: [
                     {
                         path: args.path,
@@ -410,10 +429,12 @@ describe('managed file lifecycle', () => {
                     },
                 ],
             });
-            expect(await completed('move', {
+            const completedResult = await completed('move', {
                 path: args.path,
                 newPath: 'files/moved.pdf',
-            })).toMatchObject({
+            });
+
+            expect(completedResult).toMatchObject({
                 status: 'ok',
                 newPath: 'files/moved.pdf',
             });
@@ -426,7 +447,10 @@ describe('managed file lifecycle', () => {
                 status: 'ok',
                 path: 'files/moved.pdf',
             });
-            expect(await readFile(vault.path(deleted.trashPath as string))).toEqual(bytes);
+            const filePath2 = vault.path(deleted.trashPath as string);
+            const fileContents2 = await readFile(filePath2);
+
+            expect(fileContents2).toEqual(bytes);
         } finally {
             vi.unstubAllGlobals();
         }

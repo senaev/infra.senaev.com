@@ -51,16 +51,20 @@ describe('code operation proxy', () => {
                 };
             }
 
-            expect(await callCodeTool(name, args)).toEqual({
+            const callCodeToolResult = await callCodeTool(name, args);
+
+            expect(callCodeToolResult).toEqual({
                 isError: false,
                 body,
             });
             expect(timeout).toHaveBeenLastCalledWith(15000);
-            expect(fetchMock).toHaveBeenLastCalledWith(`https://senaev-code-tools.senaev-com.svc.cluster.local:8443/code/${name}`, expect.objectContaining({
+            const expectedObject = expect.objectContaining({
                 method: 'POST',
                 body: JSON.stringify(args),
                 headers: { 'Content-Type': 'application/json' },
-            }));
+            });
+
+            expect(fetchMock).toHaveBeenLastCalledWith(`https://senaev-code-tools.senaev-com.svc.cluster.local:8443/code/${name}`, expectedObject);
         }
     });
 
@@ -73,7 +77,9 @@ describe('code operation proxy', () => {
 
         const { callCodeTool } = createCodeToolsApi({ fetch: () => Promise.resolve(new Response(JSON.stringify(body), { status: 429 })) });
 
-        expect(await callCodeTool('list', { folder: '/' })).toEqual({
+        const callCodeToolResult = await callCodeTool('list', { folder: '/' });
+
+        expect(callCodeToolResult).toEqual({
             isError: true,
             body,
         });

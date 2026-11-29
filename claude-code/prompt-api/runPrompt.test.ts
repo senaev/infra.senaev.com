@@ -8,7 +8,9 @@ import {
 
 describe('parsePromptResult', () => {
     it('reads the answer and the run details', () => {
-        expect(parsePromptResult('{"type":"result","subtype":"success","is_error":false,"duration_ms":5100,"num_turns":3,"result":"☀️ Sunny","total_cost_usd":0.04}')).toEqual({
+        const parsedPromptResult = parsePromptResult('{"type":"result","subtype":"success","is_error":false,"duration_ms":5100,"num_turns":3,"result":"☀️ Sunny","total_cost_usd":0.04}');
+
+        expect(parsedPromptResult).toEqual({
             result: '☀️ Sunny',
             isError: false,
             durationMs: 5100,
@@ -18,7 +20,9 @@ describe('parsePromptResult', () => {
     });
 
     it('accepts a failed run without a result', () => {
-        expect(parsePromptResult('{"subtype":"error_max_turns","is_error":true}')).toEqual({
+        const parsedPromptResult = parsePromptResult('{"subtype":"error_max_turns","is_error":true}');
+
+        expect(parsedPromptResult).toEqual({
             result: '',
             isError: true,
             durationMs: 0,

@@ -40,7 +40,9 @@ describe('invertObject', () => {
         const input = {};
         const expected = {};
 
-        expect(invertObject(input)).toEqual(expected);
+        const invertObjectResult = invertObject(input);
+
+        expect(invertObjectResult).toEqual(expected);
     });
 
     it('should handle objects with duplicate values', () => {
@@ -56,7 +58,9 @@ describe('invertObject', () => {
             2: 'c',
         };
 
-        expect(invertObject(input)).toEqual(expected);
+        const invertObjectResult = invertObject(input);
+
+        expect(invertObjectResult).toEqual(expected);
     });
 
     it('should preserve string types in the inverted object', () => {

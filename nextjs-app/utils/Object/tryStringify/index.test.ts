@@ -29,7 +29,9 @@ describe('tryStringify', () => {
         const attempt = tryStringify(testObj);
 
         delete testObj.foobar; // function is not stringifiable
-        expect(attempt).toEqual(JSON.stringify(testObj));
+        const serialized = JSON.stringify(testObj);
+
+        expect(attempt).toEqual(serialized);
     });
 
     it('should return undefined for object with cyclic references', () => {
@@ -40,10 +42,14 @@ describe('tryStringify', () => {
 
         testObj.baz = testObj;
 
-        expect(tryStringify(testObj)).toEqual(undefined);
+        const tryStringifyResult = tryStringify(testObj);
+
+        expect(tryStringifyResult).toEqual(undefined);
     });
 
     it('should return undefined for `undefined`', () => {
-        expect(tryStringify(undefined)).toEqual(undefined);
+        const tryStringifyResult = tryStringify(undefined);
+
+        expect(tryStringifyResult).toEqual(undefined);
     });
 });

@@ -52,7 +52,9 @@ function collectSoftBreakLines(node: Nodes, lines: Set<number>, inParagraph: boo
 export function preserveParagraphLineBreaks(markdown: string): string {
     const softBreakLines = new Set<number>();
 
-    collectSoftBreakLines(parseMarkdown(markdown), softBreakLines, false);
+    const tokens = parseMarkdown(markdown);
+
+    collectSoftBreakLines(tokens, softBreakLines, false);
 
     if (softBreakLines.size === 0) {
         return markdown;

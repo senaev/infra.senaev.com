@@ -71,7 +71,9 @@ async function readReminderSource(config: VaultToolsConfig, execution: CommandEx
 
         await execution.checkpoint();
         try {
-            const content = await readTextFile(join(config.root, path), execution);
+            const absolutePath = join(config.root, path);
+
+            const content = await readTextFile(absolutePath, execution);
             const frontmatter = parseNoteFrontmatter(content);
 
             if (frontmatter && hasReminder(frontmatter)) {
@@ -112,7 +114,13 @@ async function planNote(
     const before = existing === undefined ? '' : await readTextFile(existing, execution);
 
     const scaffold = initializeDailyNote(path, before);
-    const initialized = scaffold === before ? before : initializeDailyNote(path, before, await loadReminders());
+    let initialized = before;
+
+    if (scaffold !== before) {
+        const reminders = await loadReminders();
+
+        initialized = initializeDailyNote(path, before, reminders);
+    }
 
     return {
         path,
@@ -197,13 +205,17 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
         const path = dailyNotePath(date);
         const records = recordsByPath.get(path) ?? [];
 
-        records.push(formatDiaryRecord(date, text, now));
+        const formattedRecord = formatDiaryRecord(date, text, now);
+
+        records.push(formattedRecord);
         recordsByPath.set(path, records);
     }
 
     const paths = [...recordsByPath.keys()];
 
-    return await withFileMutations(paths.map((path) => join(config.root, path)), async () => {
+    const absolutePaths = paths.map((path) => join(config.root, path));
+
+    return await withFileMutations(absolutePaths, async () => {
         const notes: PlannedNote[] = [];
         let reminderSource: Promise<ReminderSource> | undefined;
         const loadReminders = () => {
@@ -214,10 +226,12 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
 
         for (const path of paths) {
             await execution.checkpoint();
-            notes.push(await planNote(config, [
+            const plannedNote = await planNote(config, [
                 path,
                 recordsByPath.get(path) ?? [],
-            ], execution, loadReminders));
+            ], execution, loadReminders);
+
+            notes.push(plannedNote);
         }
 
         await execution.checkpoint();
@@ -225,7 +239,9 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
         const results = [];
 
         for (const note of notes) {
-            results.push(await writeNote(config, note, execution));
+            const writtenNote = await writeNote(config, note, execution);
+
+            results.push(writtenNote);
         }
 
         return { notes: results };

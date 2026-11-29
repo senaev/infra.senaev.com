@@ -28,11 +28,16 @@ it.each([
     65536 + 71,
 ])('reconstructs all %i bytes and advertises metadata without file contents', async (size) => {
     vault = await createTestVault({ 'files/a.PDF': '' });
-    const original = Buffer.from(Array.from({ length: size }, (_, i) => (i + Math.floor(i / 65536)) % 256));
+    const items = Array.from({ length: size }, (_, i) => (i + Math.floor(i / 65536)) % 256);
+    const original = Buffer.from(items);
 
-    await writeFile(vault.path('files/a.PDF'), original);
+    const aPath = vault.path('files/a.PDF');
+
+    await writeFile(aPath, original);
     const metadata = await downloadTool(vault.config, { path: 'files/a.PDF' });
     const hash = createHash('sha256').update(original).digest('hex');
+
+    const ceilResult = Math.ceil(size / DOWNLOAD_CHUNK_BYTES);
 
     expect(metadata).toMatchObject({
         path: 'files/a.PDF',
@@ -41,7 +46,7 @@ it.each([
         size,
         hash,
         chunkSize: DOWNLOAD_CHUNK_BYTES,
-        chunkCount: Math.max(1, Math.ceil(size / DOWNLOAD_CHUNK_BYTES)),
+        chunkCount: Math.max(1, ceilResult),
     });
     expect(metadata).not.toHaveProperty('data');
     expect(metadata).not.toHaveProperty('bytes');
@@ -70,29 +75,40 @@ it.each([
         parts.push(decoded);
     }
 
-    expect(Buffer.concat(parts)).toEqual(original);
-    expect(createHash('sha256').update(Buffer.concat(parts)).digest('hex')).toBe(hash);
-    await expect(downloadChunkTool(vault.config, {
+    const concatResult = Buffer.concat(parts);
+
+    expect(concatResult).toEqual(original);
+    const digestResult = createHash('sha256').update(concatResult).digest('hex');
+
+    expect(digestResult).toBe(hash);
+    const downloadChunkResult = downloadChunkTool(vault.config, {
         path: metadata.path,
         expectedHash: hash,
         chunkIndex: metadata.chunkCount,
-    })).rejects.toMatchObject({ code: 'invalid_arguments' });
+    });
+
+    await expect(downloadChunkResult).rejects.toMatchObject({ code: 'invalid_arguments' });
 });
 
 it('rejects changed bytes even when size and the requested chunk are unchanged', async () => {
     vault = await createTestVault({ 'a.bin': '' });
     const bytes = Buffer.alloc(DOWNLOAD_CHUNK_BYTES + 1, 65);
 
-    await writeFile(vault.path('a.bin'), bytes);
+    const aPath = vault.path('a.bin');
+
+    await writeFile(aPath, bytes);
     const metadata = await downloadTool(vault.config, { path: 'a.bin' });
 
     bytes[bytes.length - 1] = 66;
-    await writeFile(vault.path('a.bin'), bytes);
-    await expect(downloadChunkTool(vault.config, {
+
+    await writeFile(aPath, bytes);
+    const downloadChunkResult = downloadChunkTool(vault.config, {
         path: 'a.bin',
         expectedHash: metadata.hash,
         chunkIndex: 0,
-    })).rejects.toMatchObject({
+    });
+
+    await expect(downloadChunkResult).rejects.toMatchObject({
         code: 'conflict',
         details: {
             reason: 'version_changed',
@@ -111,11 +127,13 @@ it.each([
     Number.MAX_SAFE_INTEGER,
 ])('rejects invalid chunk index %s', async (chunkIndex) => {
     vault = await createTestVault({});
-    await expect(downloadChunkTool(vault.config, {
+    const downloadChunkResult = downloadChunkTool(vault.config, {
         path: 'a.bin',
         expectedHash: 'a'.repeat(64),
         chunkIndex,
-    })).rejects.toMatchObject({ code: 'invalid_arguments' });
+    });
+
+    await expect(downloadChunkResult).rejects.toMatchObject({ code: 'invalid_arguments' });
 });
 
 it.each([
@@ -125,11 +143,13 @@ it.each([
     'z'.repeat(64),
 ])('rejects invalid hashes', async (expectedHash) => {
     vault = await createTestVault({});
-    await expect(downloadChunkTool(vault.config, {
+    const downloadChunkResult = downloadChunkTool(vault.config, {
         path: 'a.bin',
         expectedHash,
         chunkIndex: 0,
-    })).rejects.toMatchObject({ code: 'invalid_arguments' });
+    });
+
+    await expect(downloadChunkResult).rejects.toMatchObject({ code: 'invalid_arguments' });
 });
 
 it('rejects excluded, traversing, symbolic, missing and oversized files', async () => {
@@ -144,31 +164,46 @@ it('rejects excluded, traversing, symbolic, missing and oversized files', async 
         '.obsidian/a.bin',
         'plugins/a.bin',
     ]) {
-        await expect(downloadChunkTool(vault.config, {
+        const downloadChunkResult3 = downloadChunkTool(vault.config, {
             ...args,
             path,
-        })).rejects.toMatchObject({ code: 'forbidden_path' });
+        });
+
+        await expect(downloadChunkResult3).rejects.toMatchObject({ code: 'forbidden_path' });
     }
 
-    await symlink(vault.path('a.bin'), vault.path('alias.bin'));
-    await expect(downloadChunkTool(vault.config, {
+    const aPath2 = vault.path('a.bin');
+    const aliasPath = vault.path('alias.bin');
+
+    await symlink(aPath2, aliasPath);
+    const downloadChunkResult4 = downloadChunkTool(vault.config, {
         ...args,
         path: 'alias.bin',
-    })).rejects.toMatchObject({ code: 'forbidden_path' });
-    await expect(downloadChunkTool(vault.config, {
+    });
+
+    await expect(downloadChunkResult4).rejects.toMatchObject({ code: 'forbidden_path' });
+    const downloadChunkResult2 = downloadChunkTool(vault.config, {
         ...args,
         path: 'missing.bin',
-    })).rejects.toMatchObject({ code: 'not_found' });
-    await truncate(vault.path('a.bin'), MAX_FILE_BYTES + 1);
-    await expect(downloadChunkTool(vault.config, {
+    });
+
+    await expect(downloadChunkResult2).rejects.toMatchObject({ code: 'not_found' });
+
+    await truncate(aPath2, MAX_FILE_BYTES + 1);
+    const downloadChunkResult = downloadChunkTool(vault.config, {
         ...args,
         path: 'a.bin',
-    })).rejects.toMatchObject({ code: 'file_too_large' });
+    });
+
+    await expect(downloadChunkResult).rejects.toMatchObject({ code: 'file_too_large' });
 });
 
 it('honours cancellation while hashing before returning bytes', async () => {
     vault = await createTestVault({ 'a.bin': '' });
-    await writeFile(vault.path('a.bin'), Buffer.alloc(128000));
+    const aPath = vault.path('a.bin');
+    const buffer = Buffer.alloc(128000);
+
+    await writeFile(aPath, buffer);
     const metadata = await downloadTool(vault.config, { path: 'a.bin' });
     const abort = new AbortController();
     const execution = createCommandExecution({ signal: abort.signal });
@@ -183,17 +218,21 @@ it('honours cancellation while hashing before returning bytes', async () => {
         await checkpoint();
     };
 
-    await expect(downloadChunkTool(vault.config, {
+    const downloadChunkResult = downloadChunkTool(vault.config, {
         path: 'a.bin',
         expectedHash: metadata.hash,
         chunkIndex: 0,
-    }, execution)).rejects.toThrow();
+    }, execution);
+
+    await expect(downloadChunkResult).rejects.toThrow();
     expect((await downloadTool(vault.config, { path: 'a.bin' })).hash).toBe(metadata.hash);
 });
 
 it('accepts the final partial chunk at the maximum file size', async () => {
     vault = await createTestVault({ 'max.bin': '' });
-    await truncate(vault.path('max.bin'), MAX_FILE_BYTES);
+    const maxPath = vault.path('max.bin');
+
+    await truncate(maxPath, MAX_FILE_BYTES);
     const metadata = await downloadTool(vault.config, { path: 'max.bin' });
     const last = await downloadChunkTool(vault.config, {
         path: 'max.bin',
@@ -202,7 +241,10 @@ it('accepts the final partial chunk at the maximum file size', async () => {
     });
 
     expect(last.byteCount).toBe(MAX_FILE_BYTES - last.offset);
-    expect(Buffer.from(last.data, 'base64')).toEqual(Buffer.alloc(last.byteCount));
+    const buffer = Buffer.from(last.data, 'base64');
+    const buffer2 = Buffer.alloc(last.byteCount);
+
+    expect(buffer).toEqual(buffer2);
     expect(last.isLast).toBe(true);
 });
 
@@ -237,14 +279,20 @@ it('bounds parallel hashing and releases admission after completion', async () =
 
         return execution;
     };
+    const firstExecution = paused();
+    const firstRequest = downloadTool(vault.config, { path: 'a.bin' }, firstExecution);
+    const secondExecution = paused();
+    const secondRequest = downloadTool(vault.config, { path: 'a.bin' }, secondExecution);
     const requests = [
-        downloadTool(vault.config, { path: 'a.bin' }, paused()),
-        downloadTool(vault.config, { path: 'a.bin' }, paused()),
+        firstRequest,
+        secondRequest,
     ];
 
     try {
         await started;
-        await expect(downloadTool(vault.config, { path: 'a.bin' })).rejects.toMatchObject({
+        const downloadResult = downloadTool(vault.config, { path: 'a.bin' });
+
+        await expect(downloadResult).rejects.toMatchObject({
             code: 'conflict',
             details: {
                 reason: 'download_capacity',

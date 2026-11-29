@@ -69,7 +69,11 @@ describe('handleAlisaRequest', () => {
             session: { user: { user_id: 'secret-user-id' } },
         }, obsidianSyncApi);
 
-        expect(vi.mocked(logger.info)).toHaveBeenCalledWith({ command: 'купи хлеб' }, '🆕 Received Alisa command');
-        expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toMatch(/secret-user-id|original_utterance/);
+        const mockedResult = vi.mocked(logger.info);
+
+        expect(mockedResult).toHaveBeenCalledWith({ command: 'купи хлеб' }, '🆕 Received Alisa command');
+        const serialized = JSON.stringify(vi.mocked(logger.info).mock.calls);
+
+        expect(serialized).not.toMatch(/secret-user-id|original_utterance/);
     });
 });

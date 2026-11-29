@@ -20,7 +20,9 @@ describe('isEmptyObject', () => {
 
     testCases.forEach(({ input, output }) => {
         it(`isEmptyObject [${JSON.stringify(input)}] -> [${String(output)}]`, () => {
-            expect(isEmptyObject(input)).toEqual(output);
+            const isEmptyObjectResult = isEmptyObject(input);
+
+            expect(isEmptyObjectResult).toEqual(output);
         });
     });
 });

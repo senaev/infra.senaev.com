@@ -33,10 +33,11 @@ afterEach(async () => {
 
 describe('searchTool', () => {
     it('scans the whole scope even when the response limit is reached', async () => {
-        const files = Object.fromEntries(Array.from({ length: 30 }, (_, index) => [
+        const items = Array.from({ length: 30 }, (_, index) => [
             `notes/note-${String(index).padStart(2, '0')}.md`,
             'climbing gym',
-        ]));
+        ]);
+        const files = Object.fromEntries(items);
         const { config } = await vaultWith(files);
 
         const result = await searchTool(config, {
@@ -87,10 +88,12 @@ describe('searchTool', () => {
             match: 'all',
         });
 
-        expect(any.files.map((file) => [
+        const filesItems2 = any.files.map((file) => [
             file.path,
             file.matchedQueries,
-        ])).toEqual([
+        ]);
+
+        expect(filesItems2).toEqual([
             [
                 'a.md',
                 [
@@ -103,11 +106,15 @@ describe('searchTool', () => {
                 ['KÖFTE'],
             ],
         ]);
-        expect(all.files.map((file) => file.path)).toEqual(['a.md']);
-        expect(all.files[0]?.matches.map((match) => [
+        const filesItems = all.files.map((file) => file.path);
+
+        expect(filesItems).toEqual(['a.md']);
+        const matchesItems = all.files[0]?.matches.map((match) => [
             match.line,
             match.queries,
-        ])).toEqual([
+        ]);
+
+        expect(matchesItems).toEqual([
             [
                 1,
                 ['climbing'],
@@ -132,7 +139,9 @@ describe('searchTool', () => {
             ],
         });
 
-        expect(result.files.map((file) => file.path)).toEqual(['a.md']);
+        const filesItems = result.files.map((file) => file.path);
+
+        expect(filesItems).toEqual(['a.md']);
     });
 
     it('matches whole words only when asked, also in Cyrillic', async () => {
@@ -148,7 +157,9 @@ describe('searchTool', () => {
         });
 
         expect(substring.matchedFiles).toBe(2);
-        expect(wholeWord.files.map((file) => file.path)).toEqual(['b.md']);
+        const filesItems = wholeWord.files.map((file) => file.path);
+
+        expect(filesItems).toEqual(['b.md']);
     });
 
     it('matches note titles, and ranks them above body-only matches', async () => {
@@ -159,10 +170,12 @@ describe('searchTool', () => {
 
         const result = await searchTool(config, { queries: ['beckham'] });
 
-        expect(result.files.map((file) => [
+        const filesItems = result.files.map((file) => [
             file.path,
             file.titleMatched,
-        ])).toEqual([
+        ]);
+
+        expect(filesItems).toEqual([
             [
                 'Beckham Law.md',
                 true,
@@ -219,10 +232,12 @@ describe('searchTool', () => {
         });
 
         expect(result.sort).toBe('path');
-        expect(result.files.map((file) => [
+        const filesItems = result.files.map((file) => [
             file.path,
             file.diaryDate,
-        ])).toEqual([
+        ]);
+
+        expect(filesItems).toEqual([
             [
                 'periodic/day/2025-01-01.md',
                 '2025-01-01',
@@ -266,10 +281,11 @@ describe('searchTool', () => {
     });
 
     it('reduces a too-large limit to the maximum and reports the limit it used', async () => {
-        const files = Object.fromEntries(Array.from({ length: 60 }, (_, index) => [
+        const items = Array.from({ length: 60 }, (_, index) => [
             `n${String(index).padStart(2, '0')}.md`,
             'gym',
-        ]));
+        ]);
+        const files = Object.fromEntries(items);
         const { config } = await vaultWith(files);
 
         const result = await searchTool(config, {
@@ -283,23 +299,31 @@ describe('searchTool', () => {
             nextOffset: 50,
         });
         expect(result.files).toHaveLength(50);
-        await expect(searchTool(config, {
+        const searchResult = searchTool(config, {
             queries: ['gym'],
             limit: 0,
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(searchTool(config, {
+        });
+
+        await expect(searchResult).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const searchResult2 = searchTool(config, {
             queries: ['gym'],
             limit: '100',
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(searchResult2).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 
     it('rejects missing queries and unknown arguments', async () => {
         const { config } = await vaultWith({});
 
-        await expect(searchTool(config, {})).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(searchTool(config, {
+        const searchResult = searchTool(config, {});
+
+        await expect(searchResult).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const searchResult2 = searchTool(config, {
             queries: ['x'],
             regex: true,
-        })).rejects.toThrow('Unknown argument(s): regex');
+        });
+
+        await expect(searchResult2).rejects.toThrow('Unknown argument(s): regex');
     });
 });

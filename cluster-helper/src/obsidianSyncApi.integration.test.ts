@@ -36,12 +36,17 @@ beforeAll(async () => {
         usage: 'server',
     });
 
-    clientCredentials = new Signal(parseTlsCredentials(await issueTestCertificate({
+    const issueTestCertificateResult = await issueTestCertificate({
         ca,
         dnsName: CALLER_NAME,
         usage: 'client',
-    })));
-    server = createServer(createMtlsServerOptions(parseTlsCredentials(serverFiles)), (request, response) => {
+    });
+
+    clientCredentials = new Signal(parseTlsCredentials(issueTestCertificateResult));
+    const parsedTlsCredentials = parseTlsCredentials(serverFiles);
+    const mtlsServerOptions = createMtlsServerOptions(parsedTlsCredentials);
+
+    server = createServer(mtlsServerOptions, (request, response) => {
         requests.push({
             url: request.url,
             authorization: request.headers.authorization,
@@ -87,11 +92,15 @@ describe('the obsidian-sync API over real mTLS', () => {
         const chunks: Buffer[] = [];
 
         for await (const chunk of result.body as AsyncIterable<Buffer>) {
-            chunks.push(Buffer.from(chunk));
+            const fromResult = Buffer.from(chunk);
+
+            chunks.push(fromResult);
         }
 
         expect(result.status).toBe(200);
-        expect(Buffer.concat(chunks).toString()).toBe('first chunk, second chunk');
+        const text = Buffer.concat(chunks).toString();
+
+        expect(text).toBe('first chunk, second chunk');
         expect(requests).toEqual([
             {
                 url: '/public-static/folder/file.txt',

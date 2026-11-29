@@ -8,22 +8,28 @@ import { invertObject } from '.';
 
 describe('invertObject', () => {
     it('simple case', () => {
-        expect(invertObject({
+        const invertObjectResult2 = invertObject({
             abc: 'def',
             ghi: 'jkl',
-        })).toEqual({
+        });
+
+        expect(invertObjectResult2).toEqual({
             def: 'abc',
             jkl: 'ghi',
         });
-        expect(invertObject({})).toEqual({});
+        const invertObjectResult = invertObject({});
+
+        expect(invertObjectResult).toEqual({});
     });
 
     it('duplicate keys', () => {
-        expect(invertObject({
+        const invertObjectResult = invertObject({
             abc: 'def',
             ghi: 'jkl',
             qwe: 'jkl',
-        })).toEqual({
+        });
+
+        expect(invertObjectResult).toEqual({
             def: 'abc',
             jkl: 'qwe',
         });

@@ -69,7 +69,9 @@ export function createClaudeLogin(dependencies: ClaudeLoginDependencies, slot: P
     let lastExpiryNoticeAt: number | null = null;
 
     function sendText(text: string): Promise<void> {
-        return dependencies.sendMarkdown(escapeTelegramMarkdown(text));
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown(text);
+
+        return dependencies.sendMarkdown(escapeTelegramMarkdownResult);
     }
 
     async function reportLoginResult(result: LoginResult): Promise<void> {
@@ -132,7 +134,10 @@ export function createClaudeLogin(dependencies: ClaudeLoginDependencies, slot: P
             }
 
             if (status?.loggedIn === true) {
-                await dependencies.sendMarkdown(escapeTelegramMarkdown(describeStatus(status)), LOGGED_IN_KEYBOARD);
+                const describeStatusResult = describeStatus(status);
+                const escapeTelegramMarkdownResult = escapeTelegramMarkdown(describeStatusResult);
+
+                await dependencies.sendMarkdown(escapeTelegramMarkdownResult, LOGGED_IN_KEYBOARD);
 
                 return;
             }
@@ -205,7 +210,8 @@ export function createClaudeLogin(dependencies: ClaudeLoginDependencies, slot: P
             }
 
             if (lastExpiryNoticeAt === null || now - lastExpiryNoticeAt >= EXPIRY_NOTICE_REPEAT_MS) {
-                const daysLeft = Math.max(0, Math.ceil(msLeft / DAY_MS));
+                const roundedValue = Math.ceil(msLeft / DAY_MS);
+                const daysLeft = Math.max(0, roundedValue);
 
                 await sendText(`The Claude login expires on ${formatDate(status.loginExpiresAt)} (in ${daysLeft} days). Send /claude_auth to renew it.`);
                 lastExpiryNoticeAt = now;

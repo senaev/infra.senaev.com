@@ -22,11 +22,15 @@ afterEach(async () => {
 });
 
 function exists(testVault: TestVault, path: string): Promise<boolean> {
-    return access(testVault.path(path)).then(() => true, () => false);
+    const filePath = testVault.path(path);
+
+    return access(filePath).then(() => true, () => false);
 }
 
 function read(testVault: TestVault, path: string): Promise<string> {
-    return readFile(testVault.path(path), 'utf8');
+    const filePath = testVault.path(path);
+
+    return readFile(filePath, 'utf8');
 }
 
 describe('moveTool', { timeout: 30000 }, () => {
@@ -55,15 +59,24 @@ describe('moveTool', { timeout: 30000 }, () => {
             skippedLinkCount: 0,
             complete: true,
         });
-        expect(await exists(testVault, 'Ideas.md')).toBe(false);
-        expect(await read(testVault, 'Old ideas.md')).toBe('# Ideas\n\nSee [[#Ideas]] and [[Old ideas#Ideas]].\n');
-        expect(await read(testVault, 'diary/2026-10-10.md')).toBe([
+        const existsResult = await exists(testVault, 'Ideas.md');
+
+        expect(existsResult).toBe(false);
+        const readResult = await read(testVault, 'Old ideas.md');
+
+        expect(readResult).toBe('# Ideas\n\nSee [[#Ideas]] and [[Old ideas#Ideas]].\n');
+        const readResult2 = await read(testVault, 'diary/2026-10-10.md');
+        const joinResult = [
             'Read [[Old ideas]], [[Old ideas#Week 3|this week]], ![[Old ideas#^abc]].',
             '| a | [[Old ideas\\|table]] |',
             'Not [[Other]].',
             '',
-        ].join('\n'));
-        expect(result.diffs.map((diff) => diff.path)).toEqual([
+        ].join('\n');
+
+        expect(readResult2).toBe(joinResult);
+        const diffsItems = result.diffs.map((diff) => diff.path);
+
+        expect(diffsItems).toEqual([
             'diary/2026-10-10.md',
             'Old ideas.md',
         ]);
@@ -83,9 +96,13 @@ describe('moveTool', { timeout: 30000 }, () => {
             newPath: 'archive/2026/Trip (old).md',
         });
 
-        expect(await read(testVault, 'archive/2026/Trip (old).md'))
+        const readResult2 = await read(testVault, 'archive/2026/Trip (old).md');
+
+        expect(readResult2)
             .toBe('Photo: ![p](../../_Resources/a%20b.png), see [[Lisbon]] and [b](../../notes/Plan.md#Day%201).\n');
-        expect(await read(testVault, 'notes/Plan.md'))
+        const readResult = await read(testVault, 'notes/Plan.md');
+
+        expect(readResult)
             .toBe('Back to [trip](../archive/2026/Trip%20%28old%29.md) and [[Trip (old)]].\n');
         expect(result.rewrittenLinks).toBe(4);
     });
@@ -102,7 +119,9 @@ describe('moveTool', { timeout: 30000 }, () => {
             newPath: 'ideas/Flex.md',
         });
 
-        expect(await read(testVault, 'Note.md')).toBe('See [[ideas/Flex]] and [[work/Flex]].\n');
+        const readResult = await read(testVault, 'Note.md');
+
+        expect(readResult).toBe('See [[ideas/Flex]] and [[work/Flex]].\n');
     });
 
     it('reports links that were ambiguous or alias-only, and leaves them as they are', async () => {
@@ -117,7 +136,9 @@ describe('moveTool', { timeout: 30000 }, () => {
             newPath: 'a/Flex 2.md',
         });
 
-        expect(await read(testVault, 'Note.md')).toBe('See [[Flex]] and [[Flexi]].\n');
+        const readResult = await read(testVault, 'Note.md');
+
+        expect(readResult).toBe('See [[Flex]] and [[Flexi]].\n');
         expect(result.skippedLinks).toEqual([
             {
                 source: 'Note.md',
@@ -141,12 +162,18 @@ describe('moveTool', { timeout: 30000 }, () => {
             'Note.md': '[[A]]',
         });
 
-        await expect(moveTool(testVault.config, {
+        const moveResult = moveTool(testVault.config, {
             path: 'A.md',
             newPath: 'B.md',
-        })).rejects.toMatchObject({ code: 'already_exists' });
-        expect(await read(testVault, 'A.md')).toBe('a');
-        expect(await read(testVault, 'Note.md')).toBe('[[A]]');
+        });
+
+        await expect(moveResult).rejects.toMatchObject({ code: 'already_exists' });
+        const readResult = await read(testVault, 'A.md');
+
+        expect(readResult).toBe('a');
+        const readResult2 = await read(testVault, 'Note.md');
+
+        expect(readResult2).toBe('[[A]]');
     });
 
     it('moves attachments while retaining note path restrictions', async () => {
@@ -155,18 +182,26 @@ describe('moveTool', { timeout: 30000 }, () => {
             'image.png': 'png',
         });
 
-        expect(await moveTool(testVault.config, {
+        const moveResult = await moveTool(testVault.config, {
             path: 'image.png',
             newPath: 'img.png',
-        })).toMatchObject({ newPath: 'img.png' });
-        expect(await read(testVault, 'img.png')).toBe('png');
-        await expect(moveTool(testVault.config, {
+        });
+
+        expect(moveResult).toMatchObject({ newPath: 'img.png' });
+        const readResult = await read(testVault, 'img.png');
+
+        expect(readResult).toBe('png');
+        const moveResult3 = moveTool(testVault.config, {
             path: 'A.md',
             newPath: 'plugins/A.md',
-        })).rejects.toMatchObject({ code: 'forbidden_path' });
-        await expect(moveTool(testVault.config, {
+        });
+
+        await expect(moveResult3).rejects.toMatchObject({ code: 'forbidden_path' });
+        const moveResult2 = moveTool(testVault.config, {
             path: 'A.md',
             newPath: 'A',
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(moveResult2).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 });

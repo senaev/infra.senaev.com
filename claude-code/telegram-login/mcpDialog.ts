@@ -45,7 +45,9 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
     let notices: Set<string> | null = null;
 
     function editLinkMessage(message: EditableMessage, text: string): Promise<void> {
-        return message.edit(escapeTelegramMarkdown(text)).catch((error: unknown) => {
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown(text);
+
+        return message.edit(escapeTelegramMarkdownResult).catch((error: unknown) => {
             logger.warn({ err: error }, '⚠️ Could not edit the message with the MCP login link');
         });
     }
@@ -76,7 +78,9 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
     // says so, without buttons.
     async function buildPanel(intro?: string): Promise<McpPanel> {
         try {
-            return renderMcpPanel(await dependencies.listMcpServers(), intro);
+            const listMcpServersResult = await dependencies.listMcpServers();
+
+            return renderMcpPanel(listMcpServersResult, intro);
         } catch (error) {
             const failure = `Could not list the MCP servers: ${stringifyUnknownError(error)}. Send /claude_mcp to try again.`;
 
@@ -134,7 +138,8 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
         // The previous login stops before the next command starts.
         slot.cancel();
         const session = dependencies.startMcpLogin(serverName);
-        const linkMessage = dependencies.sendEditableMarkdown(escapeTelegramMarkdown(`⏳ Starting the login to ${serverName}…`), panelMessageId);
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown(`⏳ Starting the login to ${serverName}…`);
+        const linkMessage = dependencies.sendEditableMarkdown(escapeTelegramMarkdownResult, panelMessageId);
 
         slot.begin({
             session,
@@ -192,7 +197,8 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
     return {
         async handleMcpCommand() {
             // The servers take a few seconds to check, so the message is there at once.
-            const message = dependencies.sendEditableMarkdown(escapeTelegramMarkdown('⏳ Checking the MCP servers…'));
+            const escapeTelegramMarkdownResult = escapeTelegramMarkdown('⏳ Checking the MCP servers…');
+            const message = dependencies.sendEditableMarkdown(escapeTelegramMarkdownResult);
             const { markdown, replyMarkup } = await buildPanel();
 
             await message.edit(markdown, replyMarkup);

@@ -37,7 +37,9 @@ function withTrailingNewline(text: string): string {
 function append({ text, section }: Extract<PatchOperation, { type: 'append' }>): Operation {
     return (content) => {
         if (section === undefined) {
-            return withTrailingNewline(joinOnNewLine(content, text));
+            const joinedContent = joinOnNewLine(content, text);
+
+            return withTrailingNewline(joinedContent);
         }
 
         const { bodyStart, end } = findSection(content, section);
@@ -63,7 +65,9 @@ function replaceSection({ section, content: sectionContent }: Extract<PatchOpera
         const body = sectionContent.replace(/^\n+|\n+$/g, '');
         // The heading line stays as it is, and so does a blank line under it if the note
         // had one. One blank line separates the body from the next heading.
-        const blankLineUnderHeading = /^\n[ \t]*\n/.test(content.slice(bodyStart, end)) ? '\n' : '';
+        const remainingContent = content.slice(bodyStart, end);
+
+        const blankLineUnderHeading = /^\n[ \t]*\n/.test(remainingContent) ? '\n' : '';
         const newBody = `\n${blankLineUnderHeading}${body === '' ? '' : `${body}\n`}${isLast ? '' : '\n'}`;
 
         return `${content.slice(0, bodyStart)}${newBody}${content.slice(end)}`;
@@ -96,9 +100,13 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
     const path = normalizeVaultPath(input.path, 'path');
     const { expectedHash, operations } = input;
 
-    return await withFileMutation(join(config.root, path), async () => {
+    const lockPath = join(config.root, path);
+
+    return await withFileMutation(lockPath, async () => {
         const absolutePath = await resolveExistingFile(config, path, execution);
-        const original = decodeText(path, await readFileBytes(absolutePath, execution, MAX_TEXT_BYTES));
+        const originalBytes = await readFileBytes(absolutePath, execution, MAX_TEXT_BYTES);
+
+        const original = decodeText(path, originalBytes);
         const isNote = isNotePath(config, path);
 
         assertExpectedHash(original, expectedHash, 'note');
@@ -121,12 +129,16 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
             }
         }
 
-        decodeText(path, Buffer.from(updated));
+        const updatedBytes = Buffer.from(updated);
+
+        decodeText(path, updatedBytes);
 
         const diff = await createFileDiffAsync(path, original, updated, execution);
 
         if (updated !== original) {
-            assertExpectedHash(await readTextFile(absolutePath, execution), expectedHash, 'note');
+            const currentContent = await readTextFile(absolutePath, execution);
+
+            assertExpectedHash(currentContent, expectedHash, 'note');
             await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
         }
 

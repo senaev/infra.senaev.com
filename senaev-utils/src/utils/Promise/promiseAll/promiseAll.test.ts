@@ -51,7 +51,9 @@ describe('promiseAll', () => {
         const result = await promiseAll([]);
 
         expect(result).toEqual([]);
-        expect(Array.isArray(result)).toBe(true);
+        const isArrayResult = Array.isArray(result);
+
+        expect(isArrayResult).toBe(true);
     });
 
     it('should work with single promise', async () => {
@@ -71,10 +73,12 @@ describe('promiseAll', () => {
         const successPromise = Promise.resolve('success');
         const errorPromise = Promise.reject(new Error('test error'));
 
-        await expect(promiseAll([
+        const promiseAllResult = promiseAll([
             successPromise,
             errorPromise,
-        ])).rejects.toThrow('test error');
+        ]);
+
+        await expect(promiseAllResult).rejects.toThrow('test error');
     });
 
     it('should work with mixed resolved and rejected promises', async () => {
@@ -82,10 +86,12 @@ describe('promiseAll', () => {
         const successPromise2 = Promise.resolve(123);
         const errorPromise = Promise.reject(new Error('mixed error'));
 
-        await expect(promiseAll([
+        const promiseAllResult = promiseAll([
             successPromise1,
             errorPromise,
             successPromise2,
-        ])).rejects.toThrow('mixed error');
+        ]);
+
+        await expect(promiseAllResult).rejects.toThrow('mixed error');
     });
 });

@@ -61,12 +61,18 @@ describe('managed command boundary', () => {
                 },
             });
             expect(repeat).toEqual(first);
-            expect(run).toHaveBeenCalledExactlyOnceWith({}, { value: 42 }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
-            await expect(service.call('echo', {
+            const expectedObject = expect.objectContaining({ signal: expect.any(AbortSignal) });
+
+            expect(run).toHaveBeenCalledExactlyOnceWith({}, { value: 42 }, expectedObject);
+            const result = service.call('echo', {
                 ...args,
                 executionPolicy: executionPolicy === 'queued' ? 'parallel' : 'queued',
-            })).rejects.toThrow(/different arguments/);
-            expect(await service.call('operation_result', { id: first.operation.id })).toMatchObject({
+            });
+
+            await expect(result).rejects.toThrow(/different arguments/);
+            const result2 = await service.call('operation_result', { id: first.operation.id });
+
+            expect(result2).toMatchObject({
                 result: { value: 42 },
                 operation: { changedPaths: ['published.txt'] },
                 logs: [
@@ -86,8 +92,12 @@ describe('managed command boundary', () => {
 
         try {
             expect(() => service.call('echo', { typo: 1 })).toThrow(/Unknown argument/);
-            await expect(service.call('echo', { timeoutSeconds: 0 })).rejects.toThrow(/positive integer/);
-            await expect(service.call('echo', { executionPolicy: 'other' })).rejects.toThrow(/queued or parallel/);
+            const result = service.call('echo', { timeoutSeconds: 0 });
+
+            await expect(result).rejects.toThrow(/positive integer/);
+            const result2 = service.call('echo', { executionPolicy: 'other' });
+
+            await expect(result2).rejects.toThrow(/queued or parallel/);
             expect(run).not.toHaveBeenCalled();
         } finally {
             await service.close();

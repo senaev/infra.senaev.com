@@ -120,12 +120,16 @@ export function buildReminderCalendar(
     note: CalendarNote,
     resolveLink: ResolveLink
 ) {
-    return buildCalendarModel(REMINDER_CALENDAR_KINDS, reminderCalendarEntries(reminders, note, resolveLink));
+    const reminderCalendarEntriesResult = reminderCalendarEntries(reminders, note, resolveLink);
+
+    return buildCalendarModel(REMINDER_CALENDAR_KINDS, reminderCalendarEntriesResult);
 }
 
 export function buildMentionCalendar(
     resolvedLinks: Readonly<Record<string, Readonly<Record<string, number>>>>,
     notePath: string
 ) {
-    return buildCalendarModel(MENTION_CALENDAR_KINDS, mentionCalendarEntries(resolvedLinks, notePath));
+    const mentionCalendarEntriesResult = mentionCalendarEntries(resolvedLinks, notePath);
+
+    return buildCalendarModel(MENTION_CALENDAR_KINDS, mentionCalendarEntriesResult);
 }
