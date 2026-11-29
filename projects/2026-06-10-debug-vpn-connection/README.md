@@ -9,7 +9,7 @@
 Use `🇫🇮 1. firstvds Hysteria2 Salamander → hetzner` from home, with
 `🇫🇮 2. firstvds TCP Reality → hetzner` as the fallback. The round results below use their
 original numbers (10 for FirstVDS Hysteria2, 1 for FirstVDS TCP Reality). See the current indexes
-in [`AGENTS.VPN.md`](../../AGENTS.VPN.md).
+in [the VPN chart guidance](../../provisioning/helm/vpn/AGENTS.md).
 
 **Round 10 — 2026-11-27, PR "Recommend VPN profile 10 and turn off profile 9".**
 
@@ -141,7 +141,7 @@ See [VPN-REPAIR-PLAYBOOK.md](VPN-REPAIR-PLAYBOOK.md). Status lives in this secti
 
 ## Context (architecture refresher)
 
-From `AGENTS.VPN.md` + `provisioning/helm/senaev-com/`: each VPS pod runs Xray with a Reality inbound on :443 and a socks inbound on :1080. The :443 socket is shared with Traefik via SNI — if the connection is Reality (correct uTLS + UUID), Xray handles it; otherwise it's forwarded raw to Traefik. That's exactly why `senaev.ru` still works while VPN doesn't.
+From [VPN architecture](../../provisioning/helm/vpn/AGENTS.md#network-flow) + `provisioning/helm/senaev-com/`: each VPS pod runs Xray with a Reality inbound on :443 and a socks inbound on :1080. The :443 socket is shared with Traefik via SNI — if the connection is Reality (correct uTLS + UUID), Xray handles it; otherwise it's forwarded raw to Traefik. That's exactly why `senaev.ru` still works while VPN doesn't.
 
 firstvds (`values.yaml:26–38`) exposes **3 client profiles** to end users:
 
@@ -951,7 +951,7 @@ healthy selected exit -> exit stopped, origin untouched -> exit recovered.
 A second exit remains available during failure. This isolates routing with fake
 credentials and loopback plain VLESS, not production Reality/WAN transport.
 No routing change or extra blackhole is justified by this result; Hetzner and home
-remain intentional exits. See the manual command in `AGENTS.VPN.md`.
+remain intentional exits. See the [manual routing safety check](../../provisioning/helm/vpn/AGENTS.md#manual-routing-safety-check).
 
 Add only Happ's documented `socks-auth-mode: auto` and `http-auth-mode: auto`
 subscription headers. Official semantics: credentials generated and injected into

@@ -48,7 +48,8 @@ wait for a new "OK".
 ## Scope of changes
 
 A round's pull request changes only the VPN: the `vpn` namespace and VPN services (Xray servers,
-the subscription service, the VPN probes), the VPN documents (`AGENTS.VPN.md`, this project) and
+the subscription service, the VPN probes), the VPN documents
+([VPN chart guidance](../../provisioning/helm/vpn/AGENTS.md), this project) and
 the telemetry needed for this problem (VPN and iperf3 dashboards, iperf3 pairs, probe metrics). It
 must not affect any other service in the cluster.
 

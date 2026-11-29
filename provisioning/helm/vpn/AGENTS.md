@@ -2,7 +2,7 @@
 
 Xray VPN with VLESS+Reality protocol, deployed across 3 nodes. Clients receive connection configs via the `vpn-subscription` web service.
 
-Key generation: see `XRAY_VPN.md`.
+For key generation, see [XRAY_VPN.md](../../../XRAY_VPN.md).
 
 ## Components
 
@@ -72,7 +72,7 @@ is a diagnostic (added 2026-11-25): Happ cannot import WireGuard, so the entry h
 
 ### VPN alerts
 
-Group `vpn` in `provisioning/helm/senaev-com/templates/alerts.yaml`, to the cluster Telegram chat:
+Group `vpn` sends alerts to the cluster Telegram chat. [Alert rules](../senaev-com/templates/alerts.yaml)
 
 - `vpn-profile-failing` (per `profile_index`, profiles 1 and 2; was `vpn-profile-1-failing`
   until round 10): more than half of a profile's parity checks fail through the VPN in 30
@@ -156,7 +156,7 @@ certificate `vpn-subscription-tls` of the `vpn` release. The ExternalName Servic
 this namespace had after the move is gone, and so is the old plain-HTTP rule for it. Website fallback
 ingresses remain in `senaev-com`; Xray already uses fully qualified Traefik service names.
 
-See [cutover and rollback](projects/2026-06-10-debug-vpn-connection/NAMESPACE-MIGRATION.md).
+See [cutover and rollback](../../../projects/2026-06-10-debug-vpn-connection/NAMESPACE-MIGRATION.md).
 
 Secrets:
 
