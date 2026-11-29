@@ -186,9 +186,7 @@ export function renderVaultMetrics(inventory: VaultInventory): string {
     for (const [
         type,
         group,
-    ] of Object.entries(inventory.byType).sort(([a], [b]) => {
-            return a.localeCompare(b);
-        })) {
+    ] of Object.entries(inventory.byType).sort(([a], [b]) => a.localeCompare(b))) {
         lines.push(`obsidian_vault_files_by_type{type="${type}"} ${group.files}`);
         lines.push(`obsidian_vault_bytes_by_type{type="${type}"} ${group.bytes}`);
     }

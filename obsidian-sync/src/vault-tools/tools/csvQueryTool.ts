@@ -103,9 +103,7 @@ export function parseCsvQuery(input: unknown) {
         };
     });
 
-    const allPaths = tables.flatMap((table) => {
-        return table.paths;
-    });
+    const allPaths = tables.flatMap((table) => table.paths);
 
     if (new Set(allPaths).size !== allPaths.length) {
         throw invalidArguments('Map each CSV path once; use SQL aliases for self joins');
@@ -118,9 +116,7 @@ export function parseCsvQuery(input: unknown) {
     const params = args.params === undefined ? [] : args.params;
     const maxRows = args.maxRows === undefined ? 200 : args.maxRows;
 
-    if (!Array.isArray(params) || params.length > 100 || params.some((value) => {
-        return value !== null && (!isString(value) || value.length > 65536);
-    })) {
+    if (!Array.isArray(params) || params.length > 100 || params.some((value) => value !== null && (!isString(value) || value.length > 65536))) {
         throw invalidArguments('params must contain at most 100 strings (up to 65536 characters) or null values');
     }
 
@@ -173,9 +169,7 @@ const executeCsvQuery = createCommandAdapter(parseCsvQuery, async (config: Vault
                 const absolute = await resolveExistingFolder(config, table.folder, execution);
                 const names = await readdir(absolute);
 
-                paths = names.filter((name) => {
-                    return name.toLowerCase().endsWith('.csv');
-                })
+                paths = names.filter((name) => name.toLowerCase().endsWith('.csv'))
                     .map((name) => {
                         const csvPath = join(table.folder!, name);
 
@@ -195,9 +189,7 @@ const executeCsvQuery = createCommandAdapter(parseCsvQuery, async (config: Vault
             });
         }
 
-        const allPaths = expandedTables.flatMap(({ paths }) => {
-            return paths;
-        });
+        const allPaths = expandedTables.flatMap(({ paths }) => paths);
 
         if (allPaths.length > 16 || new Set(allPaths).size !== allPaths.length) {
             throw invalidArguments('At most 16 distinct CSV files may be mapped across all tables');
@@ -285,9 +277,7 @@ const executeCsvQuery = createCommandAdapter(parseCsvQuery, async (config: Vault
         let publication;
 
         if (mutation) {
-            const table = expandedTables.find((candidate) => {
-                return candidate.name === mutation.table;
-            });
+            const table = expandedTables.find((candidate) => candidate.name === mutation.table);
             const expectedHash = table?.expectedHash;
             const original = originals.get(mutation.path);
             const hasMutationInputs = table !== undefined && expectedHash !== undefined && original !== undefined;

@@ -43,9 +43,7 @@ export function toVaultReminder(path: string, hash: string, reminderLine: Remind
 /** Every reminder of the notes in scope. A reminder line that cannot be read is reported, not listed. */
 export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteScope, execution: CommandExecution) {
     const walk = await walkVault(config, scope.folder, execution);
-    const paths = walk.files.filter((path) => {
-        return isNotePath(config, path) && !isReminderPathExcluded(path) && matchesNoteScope(config, scope, path);
-    });
+    const paths = walk.files.filter((path) => isNotePath(config, path) && !isReminderPathExcluded(path) && matchesNoteScope(config, scope, path));
     const reminders: VaultReminder[] = [];
     const parseErrors: ReminderParseError[] = [];
     const readErrors: PathError[] = [];

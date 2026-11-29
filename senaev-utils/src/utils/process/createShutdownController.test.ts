@@ -7,17 +7,13 @@ import {
 import { createShutdownController } from './createShutdownController';
 
 function createFakeProcess() {
-    let exited: (code: number) => void = () => {
-        return undefined;
-    };
+    let exited: (code: number) => void = () => undefined;
     const exitCode = new Promise<number>((resolve) => {
         exited = resolve;
     });
 
     return Object.assign(new EventEmitter(), {
-        exit: vi.fn((code: number) => {
-            return exited(code);
-        }),
+        exit: vi.fn((code: number) => exited(code)),
         exitCode,
     });
 }
@@ -28,12 +24,8 @@ describe('createShutdownController', () => {
         const mock = vi.fn();
         const subscribeShutdown = createShutdownController(process, mock);
         const events: string[] = [];
-        let finishSecond: () => void = () => {
-            return undefined;
-        };
-        let secondStarted: () => void = () => {
-            return undefined;
-        };
+        let finishSecond: () => void = () => undefined;
+        let secondStarted: () => void = () => undefined;
         const secondHasStarted = new Promise<void>((resolve) => {
             secondStarted = resolve;
         });
@@ -41,15 +33,13 @@ describe('createShutdownController', () => {
         subscribeShutdown(() => {
             events.push('first');
         });
-        subscribeShutdown(() => {
-            return new Promise<void>((resolve) => {
-                secondStarted();
-                finishSecond = () => {
-                    events.push('second');
-                    resolve();
-                };
-            });
-        });
+        subscribeShutdown(() => new Promise<void>((resolve) => {
+            secondStarted();
+            finishSecond = () => {
+                events.push('second');
+                resolve();
+            };
+        }));
         subscribeShutdown(() => {
             events.push('third');
         });

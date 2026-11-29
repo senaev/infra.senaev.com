@@ -23,9 +23,7 @@ describe('mapMapValues', () => {
             ],
         ]);
 
-        const result = mapMapValues(originalMap, (value) => {
-            return value * 2;
-        });
+        const result = mapMapValues(originalMap, (value) => value * 2);
 
         expect(result.size).toBe(3);
         const item = result.get('a');
@@ -51,9 +49,7 @@ describe('mapMapValues', () => {
             ],
         ]);
 
-        const result = mapMapValues(originalMap, (value, key) => {
-            return `${key}:${value}`;
-        });
+        const result = mapMapValues(originalMap, (value, key) => `${key}:${value}`);
 
         const item2 = result.get('x');
 
@@ -78,9 +74,7 @@ describe('mapMapValues', () => {
         const entriesResult = originalMap.entries();
         const originalEntries = Array.from(entriesResult);
 
-        mapMapValues(originalMap, (value) => {
-            return value * 10;
-        });
+        mapMapValues(originalMap, (value) => value * 10);
 
         const entriesResult2 = originalMap.entries();
         const items = Array.from(entriesResult2);
@@ -90,9 +84,7 @@ describe('mapMapValues', () => {
 
     it('should return an empty map when given an empty map', () => {
         const originalMap = new Map<string, number>();
-        const result = mapMapValues(originalMap, (value) => {
-            return value * 2;
-        });
+        const result = mapMapValues(originalMap, (value) => value * 2);
 
         expect(result.size).toBe(0);
         const entriesResult = result.entries();
@@ -113,9 +105,7 @@ describe('mapMapValues', () => {
             ],
         ]);
 
-        const result = mapMapValues(originalMap, (value) => {
-            return value.toUpperCase();
-        });
+        const result = mapMapValues(originalMap, (value) => value.toUpperCase());
 
         const item2 = result.get('a');
 
@@ -137,9 +127,7 @@ describe('mapMapValues', () => {
             ],
         ]);
 
-        const result = mapMapValues(originalMap, (value, key) => {
-            return `${key}-${value}`;
-        });
+        const result = mapMapValues(originalMap, (value, key) => `${key}-${value}`);
 
         const item2 = result.get(1);
 
@@ -163,9 +151,7 @@ describe('mapMapValues', () => {
             ],
         ]);
 
-        const result = mapMapValues(originalMap, (value) => {
-            return value / 10;
-        });
+        const result = mapMapValues(originalMap, (value) => value / 10);
 
         const item2 = result.get(key1);
 
@@ -226,9 +212,7 @@ describe('mapMapValues', () => {
             ],
         ]);
 
-        const result = mapMapValues(originalMap, (value) => {
-            return value > 1;
-        });
+        const result = mapMapValues(originalMap, (value) => value > 1);
 
         const item2 = result.get('a');
 
@@ -254,9 +238,7 @@ describe('mapMapValues', () => {
             ],
         ]);
 
-        const result = mapMapValues(originalMap, (value) => {
-            return value * 2;
-        });
+        const result = mapMapValues(originalMap, (value) => value * 2);
 
         const keysResult = result.keys();
         const resultKeys = Array.from(keysResult);

@@ -131,12 +131,10 @@ describe('readTool', () => {
             ],
         });
 
-        const notesItems = result.notes.map((note) => {
-            return [
-                note.path,
-                note.truncated,
-            ];
-        });
+        const notesItems = result.notes.map((note) => [
+            note.path,
+            note.truncated,
+        ]);
 
         expect(notesItems).toEqual([
             [
@@ -171,18 +169,14 @@ describe('readTool', () => {
             diaryTo: '2026-01-31',
         });
 
-        const notesItems2 = first.notes.map((note) => {
-            return note.diaryDate;
-        });
+        const notesItems2 = first.notes.map((note) => note.diaryDate);
 
         expect(notesItems2).toEqual([
             '2026-01-01',
             '2026-01-02',
         ]);
         expect(first.nextDiaryFrom).toBe('2026-01-03');
-        const notesItems = second.notes.map((note) => {
-            return note.diaryDate;
-        });
+        const notesItems = second.notes.map((note) => note.diaryDate);
 
         expect(notesItems).toEqual(['2026-01-03']);
         expect(second).toMatchObject({
@@ -201,9 +195,7 @@ describe('readTool', () => {
             ],
         });
 
-        const notesItems = result.notes.map((note) => {
-            return note.path;
-        });
+        const notesItems = result.notes.map((note) => note.path);
 
         expect(notesItems).toEqual(['a.md']);
         expect(result.errors).toEqual([

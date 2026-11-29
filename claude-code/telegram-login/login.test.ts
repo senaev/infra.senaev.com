@@ -11,12 +11,8 @@ const TIMEOUTS = {
 };
 
 function createFakeProcess() {
-    let outputListener: (text: string) => void = () => {
-        return undefined;
-    };
-    let exitListener: (exitCode: number | null) => void = () => {
-        return undefined;
-    };
+    let outputListener: (text: string) => void = () => undefined;
+    let exitListener: (exitCode: number | null) => void = () => undefined;
     const written: string[] = [];
     let killed = false;
     const loginProcess: LoginProcess = {
@@ -37,15 +33,9 @@ function createFakeProcess() {
     return {
         loginProcess,
         written,
-        output: (text: string) => {
-            return outputListener(text);
-        },
-        exit: (exitCode: number | null) => {
-            return exitListener(exitCode);
-        },
-        wasKilled: () => {
-            return killed;
-        },
+        output: (text: string) => outputListener(text),
+        exit: (exitCode: number | null) => exitListener(exitCode),
+        wasKilled: () => killed,
     };
 }
 
@@ -60,9 +50,7 @@ describe('startLogin', () => {
 
     it('gives the link from the output, also when it comes in two chunks', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output('Opening browser to sign in…\nIf the browser did not open, visit: https://claude.com/cai/oauth/auth');
         fake.output('orize?code=true&state=abc\nPaste code here if prompted > ');
@@ -72,9 +60,7 @@ describe('startLogin', () => {
 
     it('fails when the command stops before it prints a link', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.exit(1);
 
@@ -83,9 +69,7 @@ describe('startLogin', () => {
 
     it('fails when no link comes in time', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS);
         const rejection = expect(session.authorizationUrl).rejects.toThrow('in time');
 
         await vi.advanceTimersByTimeAsync(TIMEOUTS.urlMs);
@@ -95,9 +79,7 @@ describe('startLogin', () => {
 
     it('writes the code to the command and succeeds when it exits with 0', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output(`${LINK}\n`);
         const result = session.submitCode('the-code#state');
@@ -111,9 +93,7 @@ describe('startLogin', () => {
 
     it('reports the last output line without the code when the command fails', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output(`${LINK}\n`);
         const result = session.submitCode('the-code#state');
@@ -129,9 +109,7 @@ describe('startLogin', () => {
 
     it('stops the command when it gives no answer after the code', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output(`${LINK}\n`);
         const result = session.submitCode('code');
@@ -146,9 +124,7 @@ describe('startLogin', () => {
 
     it('does not take a code after the command stopped', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output(`${LINK}\n`);
         fake.exit(0);
@@ -161,9 +137,7 @@ describe('startLogin', () => {
 
     it('gives the link from a terminal hyperlink of claude mcp login', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS);
         const url = 'https://app.datadoghq.eu/oauth2/v1/authorize?client_id=abc&state=xyz';
 
         fake.output(`Visit this URL to authorize:\n  \u001b]8;;${url}\u001b\\${url}\u001b]8;;\u001b\\\nWaiting for authorization…`);
@@ -173,9 +147,7 @@ describe('startLogin', () => {
 
     it('stops the command and reports the line when it refuses the code and asks again', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS, /^.*doesn't look like.*$/m);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS, /^.*doesn't look like.*$/m);
 
         fake.output(`${LINK}\nOr paste the redirect URL here: `);
         const result = session.submitCode('http://localhost:1/callback?code=secret');
@@ -193,9 +165,7 @@ describe('startLogin', () => {
 
     it('does not take output from before the code as a refusal', async () => {
         const fake = createFakeProcess();
-        const session = startLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS, /^.*doesn't look like.*$/m);
+        const session = startLogin(() => fake.loginProcess, TIMEOUTS, /^.*doesn't look like.*$/m);
 
         fake.output(`${LINK}\nThat doesn't look like a redirect URL\n`);
         const result = session.submitCode('code');
@@ -208,14 +178,10 @@ describe('startLogin', () => {
     it('stops a running command when it is cancelled, and no other one', () => {
         const running = createFakeProcess();
 
-        startLogin(() => {
-            return running.loginProcess;
-        }, TIMEOUTS).cancel();
+        startLogin(() => running.loginProcess, TIMEOUTS).cancel();
 
         const stopped = createFakeProcess();
-        const stoppedSession = startLogin(() => {
-            return stopped.loginProcess;
-        }, TIMEOUTS);
+        const stoppedSession = startLogin(() => stopped.loginProcess, TIMEOUTS);
 
         stopped.output(`${LINK}\n`);
         stopped.exit(0);

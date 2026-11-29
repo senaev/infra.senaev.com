@@ -159,9 +159,7 @@ describe('extractLinks', () => {
     });
 
     it('reads reference-style link definitions', () => {
-        const mappedItems = extractLinks('[text][ref]\n\n[ref]: other.md').map((link) => {
-            return link.target;
-        });
+        const mappedItems = extractLinks('[text][ref]\n\n[ref]: other.md').map((link) => link.target);
 
         expect(mappedItems).toEqual(['other.md']);
     });
@@ -178,9 +176,7 @@ describe('extractLinks', () => {
             '[[Real]]',
         ].join('\n');
 
-        const mappedItems = extractLinks(content).map((link) => {
-            return link.target;
-        });
+        const mappedItems = extractLinks(content).map((link) => link.target);
 
         expect(mappedItems).toEqual(['Real']);
     });
@@ -199,12 +195,10 @@ describe('extractLinks', () => {
     it('reports line numbers and keeps the order of the note', () => {
         const content = '# A\n\n[b](b.md) and [[c]]\n\n[[d]]\n';
 
-        const mappedItems = extractLinks(content).map((link) => {
-            return [
-                link.target,
-                link.line,
-            ];
-        });
+        const mappedItems = extractLinks(content).map((link) => [
+            link.target,
+            link.line,
+        ]);
 
         expect(mappedItems).toEqual([
             [

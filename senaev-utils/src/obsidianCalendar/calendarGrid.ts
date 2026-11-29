@@ -38,9 +38,7 @@ export function buildYearGrid(year: number, weekStart: WeekStart = 1): CalendarM
 
         const slots: (IsoDay | null)[] = Array.from(
             { length: (first.getUTCDay() - weekStart + 7) % 7 },
-            () => {
-                return null;
-            }
+            () => null
         );
 
         for (let dayOfMonth = 1; dayOfMonth <= last.getUTCDate(); dayOfMonth++) {
@@ -79,12 +77,8 @@ export function buildYearGrid(year: number, weekStart: WeekStart = 1): CalendarM
  */
 export function countGridColumns(months: readonly CalendarMonthGrid[]): { weekColumns: number; separators: number } {
     return {
-        weekColumns: months.reduce((sum, month) => {
-            return sum + month.weeks.length;
-        }, 0),
-        separators: months.filter((month) => {
-            return month.separated;
-        }).length,
+        weekColumns: months.reduce((sum, month) => sum + month.weeks.length, 0),
+        separators: months.filter((month) => month.separated).length,
     };
 }
 

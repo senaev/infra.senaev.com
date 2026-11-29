@@ -91,8 +91,6 @@ describe('parseAlisaAllowedUserIds', () => {
         '',
         ' , ',
     ])('throws on an empty list [%s]', (value) => {
-        expect(() => {
-            return parseAlisaAllowedUserIds(value);
-        }).toThrow(/ALISA_ALLOWED_USER_IDS/);
+        expect(() => parseAlisaAllowedUserIds(value)).toThrow(/ALISA_ALLOWED_USER_IDS/);
     });
 });

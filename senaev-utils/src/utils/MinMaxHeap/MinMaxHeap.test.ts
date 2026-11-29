@@ -6,9 +6,7 @@ import { MinMaxHeap } from './MinMaxHeap';
 
 describe('MinMaxHeap', () => {
     it('add correctly', () => {
-        const heap = new MinMaxHeap((a: number, b: number) => {
-            return a - b;
-        });
+        const heap = new MinMaxHeap((a: number, b: number) => a - b);
 
         const first3 = heap.getFirst();
 
@@ -166,9 +164,7 @@ describe('MinMaxHeap', () => {
     });
 
     it('add correctly', () => {
-        const heap = new MinMaxHeap((a: number, b: number) => {
-            return b - a;
-        });
+        const heap = new MinMaxHeap((a: number, b: number) => b - a);
 
         heap.push([
             1,

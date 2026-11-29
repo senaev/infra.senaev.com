@@ -50,8 +50,6 @@ export function createPendingLoginSlot(): PendingLoginSlot {
 
             return taken;
         },
-        current: () => {
-            return pending;
-        },
+        current: () => pending,
     };
 }

@@ -191,9 +191,7 @@ export async function handleMcpMessage(
             protocolVersion,
             capabilities: {
                 tools: {},
-                ...families.some((family) => {
-                    return family.readResource !== undefined;
-                }) && { resources: {} },
+                ...families.some((family) => family.readResource !== undefined) && { resources: {} },
             },
             serverInfo: {
                 name: serverName,
@@ -209,9 +207,7 @@ export async function handleMcpMessage(
     case 'resources/templates/list':
         return success(id, { resourceTemplates: [] });
     case 'resources/read': {
-        const reader = families.find((family) => {
-            return family.prefix === 'obsidian-' && family.readResource !== undefined;
-        })?.readResource;
+        const reader = families.find((family) => family.prefix === 'obsidian-' && family.readResource !== undefined)?.readResource;
 
         if (reader === undefined || !isObjectOrArray(params) || !isString(params.uri)) {
             return failure(id, JSON_RPC_INVALID_PARAMS, 'Expected a vault resource URI');
@@ -245,9 +241,7 @@ export async function handleMcpMessage(
         const result = await callTool(params, families);
 
         return result === null
-            ? failure(id, JSON_RPC_INVALID_PARAMS, `Unknown tool, the tools are: ${listMcpTools(families).map((tool) => {
-                return tool.name;
-            }).join(', ')}`)
+            ? failure(id, JSON_RPC_INVALID_PARAMS, `Unknown tool, the tools are: ${listMcpTools(families).map((tool) => tool.name).join(', ')}`)
             : success(id, result);
     }
 

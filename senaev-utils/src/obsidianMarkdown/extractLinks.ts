@@ -43,9 +43,7 @@ function parseSubpath(value: string): LinkSubpath | null {
     return {
         type: 'heading',
         // `[[Note#A#B]]` points at heading B nested under A.
-        value: value.split('#').map((part) => {
-            return part.trim();
-        }).filter(Boolean).join(' > '),
+        value: value.split('#').map((part) => part.trim()).filter(Boolean).join(' > '),
     };
 }
 
@@ -193,9 +191,5 @@ export function extractLinks(content: string): ExtractedLink[] {
 
     visit(root);
 
-    return links.sort((a, b) => {
-        return a.offset - b.offset;
-    }).map(({ link }) => {
-        return link;
-    });
+    return links.sort((a, b) => a.offset - b.offset).map(({ link }) => link);
 }

@@ -80,15 +80,11 @@ function canonical(value: unknown): string {
     }
 
     if (value !== null && typeof value === 'object') {
-        return `{${Object.entries(value).sort(([a], [b]) => {
-            return a.localeCompare(b);
-        })
+        return `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b))
             .map(([
                 key,
                 item,
-            ]) => {
-                return `${JSON.stringify(key)}:${canonical(item)}`;
-            }).join(',')}}`;
+            ]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
     }
 
     return JSON.stringify(value) ?? 'null';
@@ -207,9 +203,7 @@ export class OperationManager {
 
             this.prune();
             if (requestId !== undefined) {
-                const duplicate = [...this.entries.values()].find((entry) => {
-                    return entry.data.requestId === requestId;
-                });
+                const duplicate = [...this.entries.values()].find((entry) => entry.data.requestId === requestId);
 
                 if (duplicate !== undefined) {
                     if (duplicate.data.fingerprint !== fingerprint) {
@@ -244,9 +238,7 @@ export class OperationManager {
                 truncated: false,
                 ...isString(requestId) && { requestId },
             };
-            let finish: () => void = () => {
-                return undefined;
-            };
+            let finish: () => void = () => undefined;
             const done = new Promise<void>((resolve) => {
                 finish = resolve;
             });
@@ -308,11 +300,7 @@ export class OperationManager {
         this.prune();
         if (name === 'operations') {
             // Retention bounds terminal history; active work must always be discoverable.
-            return {
-                operations: [...this.entries.values()].reverse().map((entry) => {
-                    return this.view(entry.data);
-                }),
-            };
+            return { operations: [...this.entries.values()].reverse().map((entry) => this.view(entry.data)) };
         }
 
         const stringValue = String(args.id);
@@ -343,10 +331,7 @@ export class OperationManager {
                         code: 'cancelled',
                         message: 'Cancelled before execution',
                     });
-                    entry.run = () => {
-                        return Promise.resolve({});
-                    };
-
+                    entry.run = () => Promise.resolve({});
                     entry.finish();
                 } else if (entry.data.state === 'running') {
                     entry.controller.abort(new Error('cancelled'));
@@ -444,10 +429,7 @@ export class OperationManager {
         this.closing = true;
         for (const entry of this.queue.splice(0)) {
             entry.data.state = 'cancelled';
-            entry.run = () => {
-                return Promise.resolve({});
-            };
-
+            entry.run = () => Promise.resolve({});
             entry.finish();
         }
 
@@ -460,9 +442,7 @@ export class OperationManager {
             entry.controller.abort(new Error('interrupted'));
         }
 
-        const mappedItems = running.map((entry) => {
-            return entry.done;
-        });
+        const mappedItems = running.map((entry) => entry.done);
 
         await Promise.all(mappedItems);
         await this.lock;
@@ -472,22 +452,14 @@ export class OperationManager {
     private exclusive<T>(run: () => T | Promise<T>): Promise<T> {
         const next = this.lock.then(run);
 
-        this.lock = next.then(() => {
-            return undefined;
-        }, () => {
-            return undefined;
-        });
+        this.lock = next.then(() => undefined, () => undefined);
 
         return next;
     }
 
     private prune(): void {
-        const finished = [...this.entries.values()].filter((entry) => {
-            return terminal(entry.data.state);
-        }).reverse()
-            .sort((a, b) => {
-                return b.data.updatedAt - a.data.updatedAt;
-            });
+        const finished = [...this.entries.values()].filter((entry) => terminal(entry.data.state)).reverse()
+            .sort((a, b) => b.data.updatedAt - a.data.updatedAt);
 
         for (const [
             index,
@@ -531,23 +503,17 @@ export class OperationManager {
 
     private async execute(entry: Entry): Promise<void> {
         const { data, controller } = entry;
-        let stopDeadline: () => void = () => {
-            return undefined;
-        };
+        let stopDeadline: () => void = () => undefined;
         const changedPaths = new Set<string>();
 
         try {
             data.state = 'running';
             data.startedAt = Date.now();
             data.updatedAt = data.startedAt;
-            stopDeadline = scheduleDeadline(data.timeoutSeconds, () => {
-                return controller.abort(new Error('timed_out'));
-            });
+            stopDeadline = scheduleDeadline(data.timeoutSeconds, () => controller.abort(new Error('timed_out')));
             const execution = createCommandExecution({
                 signal: controller.signal,
-                changedPath: (path) => {
-                    return changedPaths.add(path);
-                },
+                changedPath: (path) => changedPaths.add(path),
                 log: (stream, text) => {
                     OperationManager.appendLog(data, stream, text);
                 },
@@ -555,9 +521,7 @@ export class OperationManager {
             const result = await entry.run(execution);
 
             controller.signal.throwIfAborted();
-            data.resultJson = serializeResult(result, (error) => {
-                return this.reportFailure(error, data);
-            });
+            data.resultJson = serializeResult(result, (error) => this.reportFailure(error, data));
             const retained = JSON.parse(data.resultJson) as Record<string, unknown>;
 
             data.state = retained.status === 'error' || Object.hasOwn(retained, 'exitCode') && retained.exitCode !== 0 ? 'failed' : 'completed';
@@ -582,9 +546,7 @@ export class OperationManager {
                     code: error.code,
                     message: error.message,
                     ...error.details !== undefined && { details: error.details },
-                }, (serializationError) => {
-                    return this.reportFailure(serializationError, data);
-                });
+                }, (serializationError) => this.reportFailure(serializationError, data));
             } else {
                 this.reportFailure(error, data);
 
@@ -599,10 +561,7 @@ export class OperationManager {
             stopDeadline();
             data.changedPaths = [...changedPaths];
             data.updatedAt = Date.now();
-            entry.run = () => {
-                return Promise.resolve({});
-            };
-
+            entry.run = () => Promise.resolve({});
             entry.finish();
             await this.exclusive(() => {
                 if (data.executionPolicy === 'parallel') {

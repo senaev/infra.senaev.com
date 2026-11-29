@@ -15,11 +15,7 @@ export const REMINDER_EXCLUDED_ROOT_FOLDERS = [
 
 /** Reminders in dot-folders (`.obsidian`, `.trash`, …) and the excluded root folders are ignored. */
 export function isReminderPathExcluded(path: string): boolean {
-    return path.split('/').some((part) => {
-        return part.startsWith('.');
-    }) || REMINDER_EXCLUDED_ROOT_FOLDERS.some((folder) => {
-        return path === folder || path.startsWith(`${folder}/`);
-    });
+    return path.split('/').some((part) => part.startsWith('.')) || REMINDER_EXCLUDED_ROOT_FOLDERS.some((folder) => path === folder || path.startsWith(`${folder}/`));
 }
 
 const DAILY_NOTE_DATE = /^\d{4}-\d{2}-\d{2}$/;

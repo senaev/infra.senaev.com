@@ -20,15 +20,9 @@ describe('parseAuthStatus', () => {
     });
 
     it('rejects output that is not a status', () => {
-        expect(() => {
-            return parseAuthStatus('Not logged in');
-        }).toThrow();
-        expect(() => {
-            return parseAuthStatus('[]');
-        }).toThrow('loggedIn');
-        expect(() => {
-            return parseAuthStatus('{"loggedIn": "yes"}');
-        }).toThrow('loggedIn');
+        expect(() => parseAuthStatus('Not logged in')).toThrow();
+        expect(() => parseAuthStatus('[]')).toThrow('loggedIn');
+        expect(() => parseAuthStatus('{"loggedIn": "yes"}')).toThrow('loggedIn');
     });
 });
 

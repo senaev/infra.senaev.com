@@ -46,9 +46,7 @@ describe('code tools in a git worktree', () => {
             recursive: true,
         });
 
-        const mappedItems = listed.entries.map((entry) => {
-            return entry.path;
-        });
+        const mappedItems = listed.entries.map((entry) => entry.path);
 
         expect(mappedItems).toEqual([
             repos.path('demo-feature', 'AGENTS.md'),

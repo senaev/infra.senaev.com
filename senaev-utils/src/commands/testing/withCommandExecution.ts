@@ -9,9 +9,7 @@ export function withCommandExecution<T>(options: {
     const commandExecution = createCommandExecution({
         signal: options.signal,
         log: options.log,
-        changedPath: (path) => {
-            return options.changedPaths.add(path);
-        },
+        changedPath: (path) => options.changedPaths.add(path),
     });
 
     return run(commandExecution);

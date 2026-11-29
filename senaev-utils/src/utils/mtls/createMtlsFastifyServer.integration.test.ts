@@ -21,14 +21,10 @@ const clients: MtlsClient[] = [];
 
 afterEach(async () => {
     vi.useRealTimers();
-    const mappedItems = clients.splice(0).map((client) => {
-        return client.close();
-    });
+    const mappedItems = clients.splice(0).map((client) => client.close());
 
     await Promise.all(mappedItems);
-    const mappedItems2 = servers.splice(0).map((server) => {
-        return server.close();
-    });
+    const mappedItems2 = servers.splice(0).map((server) => server.close());
 
     await Promise.all(mappedItems2);
 });
@@ -113,9 +109,7 @@ describe('createMtlsFastifyServer', () => {
         });
 
         servers.push(server);
-        server.get('/', () => {
-            return 'ok';
-        });
+        server.get('/', () => 'ok');
         await server.listen({
             port: 0,
             host: '127.0.0.1',

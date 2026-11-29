@@ -21,9 +21,7 @@ export function renderInstructionsPage({
     const template = readFileSync(INSTRUCTIONS_TEMPLATE_PATH, 'utf8');
     const happLink = `happ://add/${subscriptionUrl}`;
     const renderedAnnouncements = announcements
-        .map((announcement) => {
-            return `<li>${escapeHtml(announcement)}</li>`;
-        })
+        .map((announcement) => `<li>${escapeHtml(announcement)}</li>`)
         .join('');
 
     const escapeHtmlResult = escapeHtml(title);

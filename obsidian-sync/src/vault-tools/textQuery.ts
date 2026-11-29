@@ -49,17 +49,9 @@ export function readTextQuery(args: ToolArguments): TextQuery | undefined {
 export function createTextMatcher({
     queries, requireAll, wholeWord,
 }: TextQuery): (text: string) => boolean {
-    const patterns = queries.map((query) => {
-        return compileTextQuery(query, wholeWord);
-    });
+    const patterns = queries.map((query) => compileTextQuery(query, wholeWord));
 
     return (text) => {
-        return (requireAll
-            ? patterns.every((pattern) => {
-                return pattern.test(text);
-            })
-            : patterns.some((pattern) => {
-                return pattern.test(text);
-            }));
+        return (requireAll ? patterns.every((pattern) => pattern.test(text)) : patterns.some((pattern) => pattern.test(text)));
     };
 }

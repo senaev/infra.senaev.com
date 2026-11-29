@@ -40,12 +40,10 @@ async function processMediaServerChatMessageInternal({ message, progress }: {
         const progressMessage = startTelegramMarkdownProgressMessage({
             chatId: TG_MEDIA_SERVER_CHAT_ID,
             replyToMessageId: message.message_id,
-            buildText: (elapsedSeconds) => {
-                return buildTorrentSearchProgressText({
-                    elapsedSeconds,
-                    query,
-                });
-            },
+            buildText: (elapsedSeconds) => buildTorrentSearchProgressText({
+                elapsedSeconds,
+                query,
+            }),
         });
 
         // Hand the whole handle to the caller, not just the id, so a failed search reports

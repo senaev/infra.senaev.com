@@ -30,9 +30,7 @@ describe('throttleWithPromiseFunction', () => {
             resolvers.push({
                 promise,
                 resolve: resolve!,
-                isResolved: () => {
-                    return isResolved;
-                },
+                isResolved: () => isResolved,
             });
 
             return promise;

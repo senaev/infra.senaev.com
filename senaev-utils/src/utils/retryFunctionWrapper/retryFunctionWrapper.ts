@@ -12,31 +12,29 @@ export function retryFunctionWrapper<T extends (...args: any[]) => Promise<any>>
     delay: number;
     onFailAttempt?: (error: unknown, attemptIndex: number) => void;
 }): T {
-    return ((...args: Parameters<T>): Promise<ReturnType<T>> => {
-        return new Promise<ReturnType<T>>((resolve, reject) => {
-            let attemptIndex = 0;
+    return ((...args: Parameters<T>): Promise<ReturnType<T>> => new Promise<ReturnType<T>>((resolve, reject) => {
+        let attemptIndex = 0;
 
-            const makeAttempt = async () => {
-                try {
-                    const fnReturnValue = fn(...args);
+        const makeAttempt = async () => {
+            try {
+                const fnReturnValue = fn(...args);
 
-                    const result = await fnReturnValue as ReturnType<T>;
+                const result = await fnReturnValue as ReturnType<T>;
 
-                    resolve(result);
-                } catch (error) {
-                    onFailAttempt?.(error, attemptIndex);
-                    attemptIndex++;
+                resolve(result);
+            } catch (error) {
+                onFailAttempt?.(error, attemptIndex);
+                attemptIndex++;
 
-                    if (attemptIndex < attempts) {
-                        promiseTimeout(delay).then(makeAttempt);
-                    } else {
+                if (attemptIndex < attempts) {
+                    promiseTimeout(delay).then(makeAttempt);
+                } else {
                     // eslint-disable-next-line prefer-promise-reject-errors
-                        reject(error as Error);
-                    }
+                    reject(error as Error);
                 }
-            };
+            }
+        };
 
-            makeAttempt();
-        });
-    }) as T;
+        makeAttempt();
+    })) as T;
 }

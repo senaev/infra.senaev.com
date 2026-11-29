@@ -8,9 +8,7 @@ import { separateArray } from './separateArray';
 
 describe('separateArray', () => {
     it('empty', () => {
-        const separateArrayResult = separateArray([], () => {
-            return true;
-        });
+        const separateArrayResult = separateArray([], () => true);
 
         expect(separateArrayResult).to.eql([
             [],
@@ -33,9 +31,7 @@ describe('separateArray', () => {
             '7',
             8,
             '9',
-        ], (val) => {
-            return isNumber(val);
-        });
+        ], (val) => isNumber(val));
 
         expect(numbers).to.eql([
             0,
@@ -63,9 +59,7 @@ describe('separateArray', () => {
             3,
             4,
             5,
-        ]), (val) => {
-            return val % 2 === 0;
-        });
+        ]), (val) => val % 2 === 0);
 
         expect(even).to.eql([
             2,
@@ -97,9 +91,7 @@ describe('separateArray', () => {
         const [
             evenValues,
             oddValues,
-        ] = separateArray(valuesResult, (val) => {
-            return val % 2 === 0;
-        });
+        ] = separateArray(valuesResult, (val) => val % 2 === 0);
 
         expect(evenValues).to.eql([2]);
         expect(oddValues).to.eql([
@@ -112,9 +104,7 @@ describe('separateArray', () => {
         const [
             vowels,
             consonants,
-        ] = separateArray('hello', (char) => {
-            return 'aeiou'.includes(char);
-        });
+        ] = separateArray('hello', (char) => 'aeiou'.includes(char));
 
         expect(vowels).to.eql([
             'e',

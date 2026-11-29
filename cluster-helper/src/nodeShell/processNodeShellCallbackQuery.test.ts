@@ -12,11 +12,7 @@ vi.mock('../logger', () => {
     return { logger: { warn: vi.fn() } };
 });
 vi.mock('senaev-utils/src/utils/TelegramApi/answerTelegramCallbackQuery', () => {
-    return {
-        answerTelegramCallbackQuery: vi.fn(() => {
-            return Promise.resolve();
-        }),
-    };
+    return { answerTelegramCallbackQuery: vi.fn(() => Promise.resolve()) };
 });
 
 const answer = vi.mocked(answerTelegramCallbackQuery);

@@ -46,7 +46,5 @@ export function findRawBlocks(content: string): RawBlock[] {
 }
 
 export function isLineInRawBlock(blocks: readonly RawBlock[], line: number): boolean {
-    return blocks.some((block) => {
-        return block.startLine <= line && line <= block.endLine;
-    });
+    return blocks.some((block) => block.startLine <= line && line <= block.endLine);
 }

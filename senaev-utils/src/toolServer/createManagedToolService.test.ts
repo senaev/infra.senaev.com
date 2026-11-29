@@ -25,9 +25,7 @@ function fixture() {
         logger: { error: vi.fn() },
         config: {},
         tools: { echo: run },
-        argumentKeys: () => {
-            return ['value'];
-        },
+        argumentKeys: () => ['value'],
     });
 
     return {
@@ -93,9 +91,7 @@ describe('managed command boundary', () => {
         const { run, service } = fixture();
 
         try {
-            expect(() => {
-                return service.call('echo', { typo: 1 });
-            }).toThrow(/Unknown argument/);
+            expect(() => service.call('echo', { typo: 1 })).toThrow(/Unknown argument/);
             const result = service.call('echo', { timeoutSeconds: 0 });
 
             await expect(result).rejects.toThrow(/positive integer/);

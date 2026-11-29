@@ -86,46 +86,20 @@ describe('a login code', () => {
 
     it('still counts as a code when the status cannot be read or the answer cannot be sent', async () => {
         const failingStatus = createLoginAssistant({
-            getAuthStatus: () => {
-                return Promise.reject(new Error('status failed'));
-            },
-            startLogin: () => {
-                return createSession();
-            },
-            logout: () => {
-                return Promise.resolve();
-            },
-            listMcpServers: () => {
-                return Promise.resolve([]);
-            },
-            startMcpLogin: () => {
-                return createSession();
-            },
-            logoutMcpServer: () => {
-                return Promise.resolve();
-            },
-            readMcpNotices: () => {
-                return Promise.resolve([]);
-            },
-            writeMcpNotices: () => {
-                return Promise.resolve();
-            },
+            getAuthStatus: () => Promise.reject(new Error('status failed')),
+            startLogin: () => createSession(),
+            logout: () => Promise.resolve(),
+            listMcpServers: () => Promise.resolve([]),
+            startMcpLogin: () => createSession(),
+            logoutMcpServer: () => Promise.resolve(),
+            readMcpNotices: () => Promise.resolve([]),
+            writeMcpNotices: () => Promise.resolve(),
             sendEditableMarkdown: () => {
-                return {
-                    edit: () => {
-                        return Promise.resolve();
-                    },
-                };
+                return { edit: () => Promise.resolve() };
             },
-            editMarkdown: () => {
-                return Promise.resolve();
-            },
-            sendMarkdown: () => {
-                return Promise.resolve();
-            },
-            now: () => {
-                return NOW;
-            },
+            editMarkdown: () => Promise.resolve(),
+            sendMarkdown: () => Promise.resolve(),
+            now: () => NOW,
         });
         const failingSend = createLoginAssistant({
             getAuthStatus: () => {
@@ -133,43 +107,21 @@ describe('a login code', () => {
 
                 return Promise.resolve(loggedInUntilResult);
             },
-            startLogin: () => {
-                return createSession();
-            },
-            logout: () => {
-                return Promise.resolve();
-            },
-            listMcpServers: () => {
-                return Promise.resolve([]);
-            },
-            startMcpLogin: () => {
-                return createSession();
-            },
-            logoutMcpServer: () => {
-                return Promise.resolve();
-            },
-            readMcpNotices: () => {
-                return Promise.resolve([]);
-            },
-            writeMcpNotices: () => {
-                return Promise.resolve();
-            },
+            startLogin: () => createSession(),
+            logout: () => Promise.resolve(),
+            listMcpServers: () => Promise.resolve([]),
+            startMcpLogin: () => createSession(),
+            logoutMcpServer: () => Promise.resolve(),
+            readMcpNotices: () => Promise.resolve([]),
+            writeMcpNotices: () => Promise.resolve(),
             sendEditableMarkdown: () => {
-                return {
-                    edit: () => {
-                        return Promise.resolve();
-                    },
-                };
+                return { edit: () => Promise.resolve() };
             },
-            editMarkdown: () => {
-                return Promise.resolve();
-            },
+            editMarkdown: () => Promise.resolve(),
             sendMarkdown: vi.fn()
                 .mockResolvedValueOnce(undefined)
                 .mockRejectedValue(new Error('Telegram is down')),
-            now: () => {
-                return NOW;
-            },
+            now: () => NOW,
         });
 
         await failingStatus.handleClaudeButton('login', undefined);
@@ -185,12 +137,10 @@ describe('a login code', () => {
 
     it('is reported when the login fails, and the next text starts nothing', async () => {
         const session = createSession({
-            submitCode: () => {
-                return Promise.resolve({
-                    ok: false,
-                    reason: 'exit code 1: invalid code',
-                });
-            },
+            submitCode: () => Promise.resolve({
+                ok: false,
+                reason: 'exit code 1: invalid code',
+            }),
         });
         const { assistant, sent } = setup(LOGGED_OUT, [session]);
 
@@ -305,44 +255,20 @@ describe('the login check', () => {
             .mockRejectedValueOnce(new Error('Telegram is down'))
             .mockResolvedValue(undefined);
         const assistant = createLoginAssistant({
-            getAuthStatus: () => {
-                return Promise.resolve(LOGGED_OUT);
-            },
-            startLogin: () => {
-                return createSession();
-            },
-            logout: () => {
-                return Promise.resolve();
-            },
-            listMcpServers: () => {
-                return Promise.resolve([]);
-            },
-            startMcpLogin: () => {
-                return createSession();
-            },
-            logoutMcpServer: () => {
-                return Promise.resolve();
-            },
-            readMcpNotices: () => {
-                return Promise.resolve([]);
-            },
-            writeMcpNotices: () => {
-                return Promise.resolve();
-            },
+            getAuthStatus: () => Promise.resolve(LOGGED_OUT),
+            startLogin: () => createSession(),
+            logout: () => Promise.resolve(),
+            listMcpServers: () => Promise.resolve([]),
+            startMcpLogin: () => createSession(),
+            logoutMcpServer: () => Promise.resolve(),
+            readMcpNotices: () => Promise.resolve([]),
+            writeMcpNotices: () => Promise.resolve(),
             sendEditableMarkdown: () => {
-                return {
-                    edit: () => {
-                        return Promise.resolve();
-                    },
-                };
+                return { edit: () => Promise.resolve() };
             },
-            editMarkdown: () => {
-                return Promise.resolve();
-            },
+            editMarkdown: () => Promise.resolve(),
             sendMarkdown: send,
-            now: () => {
-                return NOW;
-            },
+            now: () => NOW,
         });
 
         const checkLoginResult = assistant.checkLogin();
@@ -363,41 +289,19 @@ describe('the login check', () => {
 
                 return Promise.resolve(loggedInUntilResult);
             },
-            startLogin: () => {
-                return createSession();
-            },
-            logout: () => {
-                return Promise.resolve();
-            },
-            listMcpServers: () => {
-                return Promise.resolve([]);
-            },
-            startMcpLogin: () => {
-                return createSession();
-            },
-            logoutMcpServer: () => {
-                return Promise.resolve();
-            },
-            readMcpNotices: () => {
-                return Promise.resolve([]);
-            },
-            writeMcpNotices: () => {
-                return Promise.resolve();
-            },
+            startLogin: () => createSession(),
+            logout: () => Promise.resolve(),
+            listMcpServers: () => Promise.resolve([]),
+            startMcpLogin: () => createSession(),
+            logoutMcpServer: () => Promise.resolve(),
+            readMcpNotices: () => Promise.resolve([]),
+            writeMcpNotices: () => Promise.resolve(),
             sendEditableMarkdown: () => {
-                return {
-                    edit: () => {
-                        return Promise.resolve();
-                    },
-                };
+                return { edit: () => Promise.resolve() };
             },
-            editMarkdown: () => {
-                return Promise.resolve();
-            },
+            editMarkdown: () => Promise.resolve(),
             sendMarkdown: send,
-            now: () => {
-                return NOW;
-            },
+            now: () => NOW,
         });
 
         const checkLoginResult = assistant.checkLogin();
@@ -471,9 +375,7 @@ describe('the /claude_auth command', () => {
     it('sends the login link when the status cannot be read', async () => {
         const sent: string[] = [];
         const dependenciesWithResult = dependenciesWith({
-            getAuthStatus: () => {
-                return Promise.reject(new Error('status failed'));
-            },
+            getAuthStatus: () => Promise.reject(new Error('status failed')),
             sendMarkdown: (markdown) => {
                 sent.push(markdown);
 

@@ -108,17 +108,13 @@ describe('searchTool', () => {
             glob: '*.yml',
         });
 
-        const mappedItems2 = all.files.map((file) => {
-            return file.path;
-        });
+        const mappedItems2 = all.files.map((file) => file.path);
 
         expect(mappedItems2).toEqual([
             repos.path('demo', '.github/ci.yml'),
             repos.path('demo', 'src/api.ts'),
         ]);
-        const mappedItems = yamlOnly.files.map((file) => {
-            return file.path;
-        });
+        const mappedItems = yamlOnly.files.map((file) => file.path);
 
         expect(mappedItems).toEqual([repos.path('demo', '.github/ci.yml')]);
     });
@@ -137,9 +133,7 @@ describe('searchTool', () => {
             contextLines: 0,
         });
 
-        const mappedItems = literal.files.map((file) => {
-            return file.path;
-        });
+        const mappedItems = literal.files.map((file) => file.path);
 
         expect(mappedItems).toEqual([repos.path('demo', 'src/util.ts')]);
         expect(regex.files).toEqual([
@@ -168,9 +162,7 @@ describe('searchTool', () => {
         const pathResult = repos.path('plain');
 
         expect(result.folder).toBe(pathResult);
-        const mappedItems = result.files.map((file) => {
-            return file.path;
-        });
+        const mappedItems = result.files.map((file) => file.path);
 
         expect(mappedItems).toEqual([repos.path('plain', 'sub/notes.txt')]);
     });

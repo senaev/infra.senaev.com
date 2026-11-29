@@ -16,18 +16,10 @@ import { writeTool } from './writeTool';
 
 const hooks = vi.hoisted(() => {
     return {
-        afterWrite: (_path: string) => {
-            return Promise.resolve();
-        },
-        afterRename: () => {
-            return undefined as void;
-        },
-        beforeRead: (_path: string) => {
-            return undefined as void;
-        },
-        afterRead: (_path: string) => {
-            return undefined as void;
-        },
+        afterWrite: (_path: string) => Promise.resolve(),
+        afterRename: () => undefined as void,
+        beforeRead: (_path: string) => undefined as void,
+        afterRead: (_path: string) => undefined as void,
     };
 });
 
@@ -80,31 +72,17 @@ describe('cooperative file cancellation and atomicity', () => {
         });
     });
     afterEach(async () => {
-        hooks.afterWrite = () => {
-            return Promise.resolve();
-        };
-
-        hooks.afterRename = () => {
-            return undefined;
-        };
-
-        hooks.beforeRead = () => {
-            return undefined;
-        };
-
-        hooks.afterRead = () => {
-            return undefined;
-        };
-
+        hooks.afterWrite = () => Promise.resolve();
+        hooks.afterRename = () => undefined;
+        hooks.beforeRead = () => undefined;
+        hooks.afterRead = () => undefined;
         await repos.remove();
     });
     function context(controller = new AbortController()) {
         return {
             signal: controller.signal,
             changedPaths: new Set<string>(),
-            log: () => {
-                return undefined;
-            },
+            log: () => undefined,
         };
     }
 
@@ -114,29 +92,23 @@ describe('cooperative file cancellation and atomicity', () => {
 
         controller.abort(reason);
         const calls = [
-            (execution: CommandExecution) => {
-                return readTool(repos.config, {
-                    paths: [repos.path('demo', 'README.md')],
-                }, execution);
-            },
-            (execution: CommandExecution) => {
-                return writeTool(repos.config, {
-                    path: repos.path('demo', 'README.md'),
-                    content: 'new',
-                }, execution);
-            },
-            (execution: CommandExecution) => {
-                return patchTool(repos.config, {
-                    path: repos.path('demo', 'README.md'),
-                    expectedHash: hashContent('old\n'),
-                    operations: [
-                        {
-                            find: 'old',
-                            replace: 'new',
-                        },
-                    ],
-                }, execution);
-            },
+            (execution: CommandExecution) => readTool(repos.config, {
+                paths: [repos.path('demo', 'README.md')],
+            }, execution),
+            (execution: CommandExecution) => writeTool(repos.config, {
+                path: repos.path('demo', 'README.md'),
+                content: 'new',
+            }, execution),
+            (execution: CommandExecution) => patchTool(repos.config, {
+                path: repos.path('demo', 'README.md'),
+                expectedHash: hashContent('old\n'),
+                operations: [
+                    {
+                        find: 'old',
+                        replace: 'new',
+                    },
+                ],
+            }, execution),
         ];
 
         for (const run of calls) {
@@ -165,14 +137,12 @@ describe('cooperative file cancellation and atomicity', () => {
         };
 
         const contextResult = context(controller);
-        const withCommandExecutionResult = withCommandExecution(contextResult, (execution: CommandExecution) => {
-            return readTool(repos.config, {
-                paths: [
-                    repos.path('demo', 'README.md'),
-                    repos.path('demo', 'second.md'),
-                ],
-            }, execution);
-        });
+        const withCommandExecutionResult = withCommandExecution(contextResult, (execution: CommandExecution) => readTool(repos.config, {
+            paths: [
+                repos.path('demo', 'README.md'),
+                repos.path('demo', 'second.md'),
+            ],
+        }, execution));
 
         await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(reads).toEqual([repos.path('demo', 'README.md')]);
@@ -194,25 +164,21 @@ describe('cooperative file cancellation and atomicity', () => {
 
         const ctx = context(controller);
         const run = tool === 'patch'
-            ? (execution: CommandExecution) => {
-                return patchTool(repos.config, {
-                    path: repos.path('demo', 'README.md'),
-                    expectedHash: hashContent('old\n'),
-                    operations: [
-                        {
-                            find: 'old',
-                            replace: 'new',
-                        },
-                    ],
-                }, execution);
-            }
-            : (execution: CommandExecution) => {
-                return writeTool(repos.config, {
-                    path: repos.path('demo', tool === 'create' ? 'new.md' : 'README.md'),
-                    content: 'new',
-                    ...tool === 'create' ? {} : { expectedHash: hashContent('old\n') },
-                }, execution);
-            };
+            ? (execution: CommandExecution) => patchTool(repos.config, {
+                path: repos.path('demo', 'README.md'),
+                expectedHash: hashContent('old\n'),
+                operations: [
+                    {
+                        find: 'old',
+                        replace: 'new',
+                    },
+                ],
+            }, execution)
+            : (execution: CommandExecution) => writeTool(repos.config, {
+                path: repos.path('demo', tool === 'create' ? 'new.md' : 'README.md'),
+                content: 'new',
+                ...tool === 'create' ? {} : { expectedHash: hashContent('old\n') },
+            }, execution);
 
         const withCommandExecutionResult = withCommandExecution(ctx, run);
 
@@ -223,9 +189,7 @@ describe('cooperative file cancellation and atomicity', () => {
 
         expect(contents).toBe('old\n');
         const pathResult2 = repos.path('demo');
-        const filteredItems = (await readdir(pathResult2)).filter((path) => {
-            return path.endsWith('.tmp') || path === 'new.md';
-        });
+        const filteredItems = (await readdir(pathResult2)).filter((path) => path.endsWith('.tmp') || path === 'new.md');
 
         expect(filteredItems).toEqual([]);
     });
@@ -234,19 +198,14 @@ describe('cooperative file cancellation and atomicity', () => {
         const controller = new AbortController();
         const reason = new Error('cancel after publication');
 
-        hooks.afterRename = () => {
-            return controller.abort(reason);
-        };
-
+        hooks.afterRename = () => controller.abort(reason);
         const ctx = context(controller);
 
-        const withCommandExecutionResult = withCommandExecution(ctx, (execution: CommandExecution) => {
-            return writeTool(repos.config, {
-                path: repos.path('demo', 'README.md'),
-                content: 'new\n',
-                expectedHash: hashContent('old\n'),
-            }, execution);
-        });
+        const withCommandExecutionResult = withCommandExecution(ctx, (execution: CommandExecution) => writeTool(repos.config, {
+            path: repos.path('demo', 'README.md'),
+            content: 'new\n',
+            expectedHash: hashContent('old\n'),
+        }, execution));
 
         await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(ctx.changedPaths).toEqual(new Set([repos.path('demo', 'README.md')]));
@@ -255,21 +214,15 @@ describe('cooperative file cancellation and atomicity', () => {
 
         expect(contents).toBe('new\n');
         const pathResult2 = repos.path('demo');
-        const filteredItems = (await readdir(pathResult2)).filter((path) => {
-            return path.endsWith('.tmp');
-        });
+        const filteredItems = (await readdir(pathResult2)).filter((path) => path.endsWith('.tmp'));
 
         expect(filteredItems).toEqual([]);
     });
 
     it('rejects competing parallel hash mutations while releasing the reservation after abort', async () => {
         const controller = new AbortController();
-        let release: () => void = () => {
-            return undefined;
-        };
-        let entered: () => void = () => {
-            return undefined;
-        };
+        let release: () => void = () => undefined;
+        let entered: () => void = () => undefined;
         const gate = new Promise<void>((resolve) => {
             release = resolve;
         });
@@ -283,39 +236,30 @@ describe('cooperative file cancellation and atomicity', () => {
         };
 
         const contextResult = context(controller);
-        const first = withCommandExecution(contextResult, (execution: CommandExecution) => {
-            return writeTool(repos.config, {
-                path: repos.path('demo', 'README.md'),
-                expectedHash: hashContent('old\n'),
-                content: 'first',
-            }, execution);
-        }).catch((error: unknown) => {
-            return error;
-        });
+        const first = withCommandExecution(contextResult, (execution: CommandExecution) => writeTool(repos.config, {
+            path: repos.path('demo', 'README.md'),
+            expectedHash: hashContent('old\n'),
+            content: 'first',
+        }, execution)).catch((error: unknown) => error);
 
         await started;
         const contextResult2 = context();
-        const withCommandExecutionResult = withCommandExecution(contextResult2, (execution: CommandExecution) => {
-            return patchTool(repos.config, {
-                path: repos.path('demo', 'README.md'),
-                expectedHash: hashContent('old\n'),
-                operations: [
-                    {
-                        find: 'old',
-                        replace: 'second',
-                    },
-                ],
-            }, execution);
-        });
+        const withCommandExecutionResult = withCommandExecution(contextResult2, (execution: CommandExecution) => patchTool(repos.config, {
+            path: repos.path('demo', 'README.md'),
+            expectedHash: hashContent('old\n'),
+            operations: [
+                {
+                    find: 'old',
+                    replace: 'second',
+                },
+            ],
+        }, execution));
 
         await expect(withCommandExecutionResult).rejects.toMatchObject({ code: 'conflict' });
         controller.abort(new Error('stop'));
         release();
         await first;
-        hooks.afterWrite = () => {
-            return Promise.resolve();
-        };
-
+        hooks.afterWrite = () => Promise.resolve();
         const writeToolResult = await writeTool(repos.config, {
             path: repos.path('demo', 'README.md'),
             expectedHash: hashContent('old\n'),
@@ -342,21 +286,17 @@ describe('cooperative file cancellation and atomicity', () => {
         hooks.afterRead = (path) => {
             if (path.endsWith('/README.md')) {
                 // Abort at the first cooperative traversal checkpoint after native I/O.
-                setImmediate(() => {
-                    return controller.abort(reason);
-                });
+                setImmediate(() => controller.abort(reason));
             }
         };
 
         const contextResult = context(controller);
-        const withCommandExecutionResult = withCommandExecution(contextResult, (execution: CommandExecution) => {
-            return readTool(repos.config, {
-                paths: [
-                    repos.path('demo', 'README.md'),
-                    repos.path('demo', 'second.md'),
-                ],
-            }, execution);
-        });
+        const withCommandExecutionResult = withCommandExecution(contextResult, (execution: CommandExecution) => readTool(repos.config, {
+            paths: [
+                repos.path('demo', 'README.md'),
+                repos.path('demo', 'second.md'),
+            ],
+        }, execution));
 
         await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(reads).toEqual([repos.path('demo', 'README.md')]);

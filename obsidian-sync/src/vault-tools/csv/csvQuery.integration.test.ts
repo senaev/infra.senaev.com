@@ -340,16 +340,12 @@ it('bounds decoded record bytes across multiple Unicode fields', async () => {
 });
 
 it('imports the full 10 MiB limit with many short fields without retaining all parsed rows', async () => {
-    const header = `${Array.from({ length: 100 }, (_, index) => {
-        return `c${index}`;
-    }).join(',')}\n`;
+    const header = `${Array.from({ length: 100 }, (_, index) => `c${index}`).join(',')}\n`;
     const row = `${','.repeat(99)}\n`;
     const count = 40000;
     const padding = 10 * 1024 * 1024 - Buffer.byteLength(header) - count * Buffer.byteLength(row);
     const block = Math.floor(padding / 128);
-    const text = header + Array.from({ length: 128 }, (_, index) => {
-        return 'x'.repeat(index === 127 ? padding - 127 * block : block) + row;
-    }).join('') + row.repeat(count - 128);
+    const text = header + Array.from({ length: 128 }, (_, index) => 'x'.repeat(index === 127 ? padding - 127 * block : block) + row).join('') + row.repeat(count - 128);
 
     const byteLength2 = Buffer.byteLength(text);
 
@@ -410,17 +406,15 @@ it('rejects folder queries that are empty, too large, duplicated, or try to writ
     }
 
     vault = await createTestVault(contents);
-    const query = (folder: string, sql = 'SELECT count(*) FROM t') => {
-        return csvQueryTool(vault!.config, {
-            tables: [
-                {
-                    name: 't',
-                    folder,
-                },
-            ],
-            sql,
-        });
-    };
+    const query = (folder: string, sql = 'SELECT count(*) FROM t') => csvQueryTool(vault!.config, {
+        tables: [
+            {
+                name: 't',
+                folder,
+            },
+        ],
+        sql,
+    });
 
     const queryResult2 = query('empty');
 

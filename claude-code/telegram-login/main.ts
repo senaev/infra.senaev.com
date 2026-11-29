@@ -41,11 +41,7 @@ async function readMcpNotices(): Promise<string[]> {
         const fileContents = await readFile(MCP_NOTICES_PATH, 'utf8');
         const parsed: unknown = JSON.parse(fileContents);
 
-        return Array.isArray(parsed)
-            ? parsed.filter((name) => {
-                return isString(name);
-            })
-            : [];
+        return Array.isArray(parsed) ? parsed.filter((name) => isString(name)) : [];
     } catch (error) {
         // No file yet, or a broken one: at worst the notice comes once more.
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -74,30 +70,16 @@ if (!Number.isSafeInteger(allowedUserId)) {
 }
 
 const assistant = createLoginAssistant({
-    getAuthStatus: () => {
-        return getAuthStatus(runCommand);
-    },
-    startLogin: () => {
-        return startLogin(spawnClaudeLogin);
-    },
-    logout: () => {
-        return logoutClaude(runCommand);
-    },
-    listMcpServers: () => {
-        return listMcpServers(runCommand);
-    },
+    getAuthStatus: () => getAuthStatus(runCommand),
+    startLogin: () => startLogin(spawnClaudeLogin),
+    logout: () => logoutClaude(runCommand),
+    listMcpServers: () => listMcpServers(runCommand),
     // The CLI discovers the authorization server and may register a client before it prints the link.
-    startMcpLogin: (serverName) => {
-        return startLogin(() => {
-            return spawnMcpLogin(serverName);
-        }, {
-            urlMs: 30_000,
-            codeMs: 60_000,
-        }, MCP_LOGIN_REJECTION_PATTERN);
-    },
-    logoutMcpServer: (serverName) => {
-        return logoutMcpServer(runCommand, serverName);
-    },
+    startMcpLogin: (serverName) => startLogin(() => spawnMcpLogin(serverName), {
+        urlMs: 30_000,
+        codeMs: 60_000,
+    }, MCP_LOGIN_REJECTION_PATTERN),
+    logoutMcpServer: (serverName) => logoutMcpServer(runCommand, serverName),
     readMcpNotices,
     writeMcpNotices,
     sendMarkdown: async (markdown, replyMarkup) => {
@@ -139,40 +121,26 @@ const assistant = createLoginAssistant({
             },
         };
     },
-    editMarkdown: (messageId, markdown, replyMarkup) => {
-        return editTelegramMessage({
-            chatId: String(allowedUserId),
-            messageId,
-            text: markdown,
-            token,
-            disableLinkPreview: true,
-            replyMarkup,
-        });
-    },
-    now: () => {
-        return new Date();
-    },
+    editMarkdown: (messageId, markdown, replyMarkup) => editTelegramMessage({
+        chatId: String(allowedUserId),
+        messageId,
+        text: markdown,
+        token,
+        disableLinkPreview: true,
+        replyMarkup,
+    }),
+    now: () => new Date(),
 });
 // The Codex login folder is mounted, and CODEX_HOME set, only when the workspace enables Codex.
 const codexHome = process.env.CODEX_HOME;
 const codexLogin: CodexLogin | undefined = codexHome === undefined
     ? undefined
     : createCodexLogin({
-        isLoggedIn: () => {
-            return isCodexLoggedIn(runCommand);
-        },
-        startLogin: () => {
-            return startCodexDeviceLogin(spawnCodexDeviceLogin);
-        },
-        logout: () => {
-            return logoutCodex(runCommand);
-        },
-        startPairing: () => {
-            return startCodexPairing(runCommand);
-        },
-        readLastConnectionError: () => {
-            return readLastConnectionError(codexHome);
-        },
+        isLoggedIn: () => isCodexLoggedIn(runCommand),
+        startLogin: () => startCodexDeviceLogin(spawnCodexDeviceLogin),
+        logout: () => logoutCodex(runCommand),
+        startPairing: () => startCodexPairing(runCommand),
+        readLastConnectionError: () => readLastConnectionError(codexHome),
         sendMarkdown: async (markdown, replyMarkup) => {
             await sendTelegramMessage({
                 text: markdown,
@@ -197,29 +165,23 @@ const routerDependencies = {
     allowedUserId,
     assistant,
     ...(codexLogin !== undefined && { codexLogin }),
-    deleteMessage: (chatId: number, messageId: number) => {
-        return deleteTelegramMessage({
-            token,
-            chatId: String(chatId),
-            messageId,
-        });
-    },
-    answerCallbackQuery: (callbackQueryId: string, text: string) => {
-        return answerTelegramCallbackQuery({
-            token,
-            callbackQueryId,
-            text,
-        });
-    },
+    deleteMessage: (chatId: number, messageId: number) => deleteTelegramMessage({
+        token,
+        chatId: String(chatId),
+        messageId,
+    }),
+    answerCallbackQuery: (callbackQueryId: string, text: string) => answerTelegramCallbackQuery({
+        token,
+        callbackQueryId,
+        text,
+    }),
 };
 const routeMessage = createMessageRouter(routerDependencies);
 const routeCallbackQuery = createCallbackQueryRouter(routerDependencies);
 
 const subscribeShutdown = createShutdownController(
     process,
-    (error) => {
-        return logger.error(error, '❌ Telegram login helper shutdown failed');
-    }
+    (error) => logger.error(error, '❌ Telegram login helper shutdown failed')
 );
 
 subscribeShutdown(() => {
@@ -241,17 +203,11 @@ function enqueue(description: string, step: () => Promise<void>): Promise<void> 
 function main(): Promise<void> {
     logger.info({ codex: codexLogin !== undefined }, '🚀 Telegram login helper started');
     const checkAll = () => {
-        void enqueue('Checking the login', () => {
-            return assistant.checkLogin();
-        });
-        void enqueue('Checking the MCP servers', () => {
-            return assistant.checkMcpServers();
-        });
+        void enqueue('Checking the login', () => assistant.checkLogin());
+        void enqueue('Checking the MCP servers', () => assistant.checkMcpServers());
 
         if (codexLogin !== undefined) {
-            void enqueue('Checking the Codex login', () => {
-                return codexLogin.checkLogin();
-            });
+            void enqueue('Checking the Codex login', () => codexLogin.checkLogin());
         }
     };
 
@@ -260,27 +216,15 @@ function main(): Promise<void> {
 
     const polling = new AbortController();
 
-    subscribeShutdown(() => {
-        return polling.abort(new Error('Service stopping'));
-    });
+    subscribeShutdown(() => polling.abort(new Error('Service stopping')));
 
     return pollTelegramMessages({
         token,
         signal: polling.signal,
         skipMessagesSentBeforeStart: true,
-        onMessage: (message) => {
-            return enqueue('Handling a message', () => {
-                return routeMessage(message);
-            });
-        },
-        onCallbackQuery: (callbackQuery) => {
-            return enqueue('Handling a button press', () => {
-                return routeCallbackQuery(callbackQuery);
-            });
-        },
-        onError: (error) => {
-            return logger.error(error, '❌ Polling Telegram failed');
-        },
+        onMessage: (message) => enqueue('Handling a message', () => routeMessage(message)),
+        onCallbackQuery: (callbackQuery) => enqueue('Handling a button press', () => routeCallbackQuery(callbackQuery)),
+        onError: (error) => logger.error(error, '❌ Polling Telegram failed'),
     });
 }
 

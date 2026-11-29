@@ -86,16 +86,12 @@ export function createInternalServer({
 
     // Called by the n8n `job-search-round` workflow once a round has ended.
     registerJobSearchRoundReportRoute(server, {
-        sendTelegramMessage: (text) => {
-            return sendTelegramMessage({
-                text,
-                chatId: JOB_SEARCH_FRAMEWORK_CHAT_ID,
-                token: TG_TOKEN_SENAEV_COM_BOT,
-            });
-        },
-        addToRecommendationsLog: (report) => {
-            return obsidianSyncApi.addJobSearchRecommendations(report);
-        },
+        sendTelegramMessage: (text) => sendTelegramMessage({
+            text,
+            chatId: JOB_SEARCH_FRAMEWORK_CHAT_ID,
+            token: TG_TOKEN_SENAEV_COM_BOT,
+        }),
+        addToRecommendationsLog: (report) => obsidianSyncApi.addJobSearchRecommendations(report),
     });
 
     server.post<{ Body: unknown }>('/qbittorrent/torrent-event', async (request, reply) => {

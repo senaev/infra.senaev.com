@@ -63,19 +63,12 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
         });
         const controller = new AbortController();
 
-        hooks.afterRead = () => {
-            return setImmediate(() => {
-                return controller.abort(new Error('cancelled'));
-            });
-        };
-
+        hooks.afterRead = () => setImmediate(() => controller.abort(new Error('cancelled')));
         const withCommandExecutionResult = withCommandExecution({
             signal: controller.signal,
             changedPaths: new Set(),
             log: () => {},
-        }, (execution) => {
-            return readVaultNotes(vault.config, execution);
-        });
+        }, (execution) => readVaultNotes(vault.config, execution));
 
         await expect(withCommandExecutionResult).rejects.toThrow('cancelled');
         expect(readFile).toHaveBeenCalledTimes(1);
@@ -122,12 +115,10 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
             signal: new AbortController().signal,
             changedPaths,
             log: () => {},
-        }, (execution: CommandExecution) => {
-            return moveTool(vault.config, {
-                path: 'Source.md',
-                newPath: 'Target.md',
-            }, execution);
-        });
+        }, (execution: CommandExecution) => moveTool(vault.config, {
+            path: 'Source.md',
+            newPath: 'Target.md',
+        }, execution));
 
         await expect(withCommandExecutionResult).rejects.toMatchObject({ code: 'conflict' });
         const backlinkPath = vault.path('Backlink.md');
@@ -153,20 +144,15 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
         const controller = new AbortController();
         const changedPaths = new Set<string>();
 
-        hooks.afterPublish = () => {
-            return controller.abort(new Error('cancelled after publication'));
-        };
-
+        hooks.afterPublish = () => controller.abort(new Error('cancelled after publication'));
         const withCommandExecutionResult = withCommandExecution({
             signal: controller.signal,
             changedPaths,
             log: () => {},
-        }, (execution: CommandExecution) => {
-            return moveTool(vault.config, {
-                path: 'Source.md',
-                newPath: 'Target.md',
-            }, execution);
-        });
+        }, (execution: CommandExecution) => moveTool(vault.config, {
+            path: 'Source.md',
+            newPath: 'Target.md',
+        }, execution));
 
         await expect(withCommandExecutionResult).rejects.toThrow('cancelled after publication');
         expect([...changedPaths]).toEqual(['Target.md']);
@@ -189,12 +175,10 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
             const result = await manager.launch({
                 tool: 'move',
                 args: {},
-                run: (execution: CommandExecution) => {
-                    return moveTool(vault.config, {
-                        path: 'Source.md',
-                        newPath: 'Other.md',
-                    }, execution);
-                },
+                run: (execution: CommandExecution) => moveTool(vault.config, {
+                    path: 'Source.md',
+                    newPath: 'Other.md',
+                }, execution),
             });
 
             expect(result.operation).toMatchObject({ state: 'completed' });

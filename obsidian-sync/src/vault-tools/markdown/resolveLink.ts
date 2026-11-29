@@ -136,14 +136,10 @@ function resolveLinkPath(index: LinkIndex, target: string): LinkResolution | nul
 
     for (const form of forms) {
         const suffixMatches = [...index.byLowerPath.entries()]
-            .filter(([lowerPath]) => {
-                return lowerPath.endsWith(`/${form}`);
-            })
+            .filter(([lowerPath]) => lowerPath.endsWith(`/${form}`))
             .map(([
                 , path,
-            ]) => {
-                return path;
-            });
+            ]) => path);
         const resolution = fromCandidates(suffixMatches);
 
         if (resolution !== null) {

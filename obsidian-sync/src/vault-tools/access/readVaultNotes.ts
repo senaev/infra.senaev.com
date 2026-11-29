@@ -29,9 +29,7 @@ export type VaultNotes = {
 /** Reads every note of the vault. A note that cannot be read is reported, not thrown. */
 export async function readVaultNotes(config: VaultToolsConfig, execution: CommandExecution): Promise<VaultNotes> {
     const walk = await walkVault(config, '', execution);
-    const notePaths = walk.files.filter((file) => {
-        return isNotePath(config, file);
-    });
+    const notePaths = walk.files.filter((file) => isNotePath(config, file));
     const contents = new Map<string, string>();
     const aliasesByNote = new Map<string, string[]>();
     const readErrors: PathError[] = [];

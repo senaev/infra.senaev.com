@@ -212,12 +212,10 @@ async function processMediaServerCallbackQueryInternal({
         const progressMessage = startTelegramMarkdownProgressMessage({
             chatId: String(message.chat.id),
             replyToMessageId: message.message_id,
-            buildText: (elapsedSeconds) => {
-                return createDownloadProgressText({
-                    elapsedSeconds,
-                    release,
-                });
-            },
+            buildText: (elapsedSeconds) => createDownloadProgressText({
+                elapsedSeconds,
+                release,
+            }),
         });
 
         // The handle rather than the id, so the failure path below reports into this message

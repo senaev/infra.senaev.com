@@ -128,18 +128,12 @@ export async function formatSnippet(lines: readonly FoundLine[], maxMatches: num
         }
     }
 
-    const isShown = (line: number) => {
-        return shownMatches.some((match) => {
-            return Math.abs(match - line) <= contextLines;
-        });
-    };
+    const isShown = (line: number) => shownMatches.some((match) => Math.abs(match - line) <= contextLines);
     const parts: string[] = [];
     let previousLine: number | null = null;
 
     await execution.checkpoint();
-    for (const found of [...lines].sort((a, b) => {
-        return a.line - b.line;
-    })) {
+    for (const found of [...lines].sort((a, b) => a.line - b.line)) {
         if (index++ % 128 === 0) {
             await execution.checkpoint();
         }
@@ -184,12 +178,10 @@ function buildRipgrepArgs(options: {
                 '--glob',
                 options.glob,
             ],
-        ...options.queries.flatMap((query) => {
-            return [
-                '-e',
-                query,
-            ];
-        }),
+        ...options.queries.flatMap((query) => [
+            '-e',
+            query,
+        ]),
         '--',
         '.',
     ];
@@ -219,9 +211,7 @@ export async function searchCommand(config: CodeToolsConfig, input: SearchComman
     });
 
     execution.throwIfAborted();
-    const files = (await parseRipgrepJson(result.stdout, execution)).sort((a, b) => {
-        return a.path.localeCompare(b.path);
-    });
+    const files = (await parseRipgrepJson(result.stdout, execution)).sort((a, b) => a.path.localeCompare(b.path));
 
     // Exit code 2 is an error, such as a bad regular expression or an unreadable file.
     if (result.exitCode === 2 && files.length === 0) {

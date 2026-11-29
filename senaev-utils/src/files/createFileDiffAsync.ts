@@ -42,12 +42,8 @@ export async function createFileDiffAsync(path: string, before: string, after: s
 
     try {
         return await new Promise<FileDiff>((resolve, reject) => {
-            const abort = () => {
-                return reject(signal.reason);
-            };
-            const cleanup = () => {
-                return signal.removeEventListener('abort', abort);
-            };
+            const abort = () => reject(signal.reason);
+            const cleanup = () => signal.removeEventListener('abort', abort);
 
             worker.once('message', (result: FileDiff) => {
                 cleanup();

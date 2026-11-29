@@ -139,9 +139,7 @@ it('refuses concurrent resource transfers and admits the next one after completi
         url: '/vault-file-resource',
         payload: { uri: download.resource.uri },
     };
-    const first = server.inject(options).then((response) => {
-        return response;
-    });
+    const first = server.inject(options).then((response) => response);
 
     try {
         await started;

@@ -139,9 +139,7 @@ describe('parseReminderLine', () => {
             '🔼',
             '🔽',
             '⏬',
-        ].map((emoji) => {
-            return parse(`- [ ] Reminder ${emoji}`).reminder.priority;
-        });
+        ].map((emoji) => parse(`- [ ] Reminder ${emoji}`).reminder.priority);
 
         expect(mappedItems).toEqual([
             'highest',

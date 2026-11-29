@@ -47,12 +47,8 @@ describe('the /claude_mcp command', () => {
         const claudeLogin = createSession();
         const texts: string[] = [];
         const dependenciesWithResult = dependenciesWith({
-            startLogin: () => {
-                return claudeLogin;
-            },
-            listMcpServers: () => {
-                return Promise.reject(new Error('claude mcp list failed with exit code 1'));
-            },
+            startLogin: () => claudeLogin,
+            listMcpServers: () => Promise.reject(new Error('claude mcp list failed with exit code 1')),
             sendEditableMarkdown: (markdown) => {
                 texts.push(markdown);
 
@@ -193,12 +189,10 @@ describe('a redirect URL for an MCP login', () => {
 
     it('is reported when the login fails, and the next text starts nothing', async () => {
         const session = createSession({
-            submitCode: () => {
-                return Promise.resolve({
-                    ok: false,
-                    reason: 'That doesn\'t look like a redirect URL for this sign-in',
-                });
-            },
+            submitCode: () => Promise.resolve({
+                ok: false,
+                reason: 'That doesn\'t look like a redirect URL for this sign-in',
+            }),
         });
         const loggedInUntilResult = loggedInUntil(30);
         const {
@@ -240,9 +234,7 @@ describe('the saved notices', () => {
     it('are written again at the next check when a write failed', async () => {
         const writes: string[][] = [];
         const dependenciesWithResult = dependenciesWith({
-            listMcpServers: () => {
-                return Promise.resolve([DATADOG_NEEDS_LOGIN]);
-            },
+            listMcpServers: () => Promise.resolve([DATADOG_NEEDS_LOGIN]),
             writeMcpNotices: (serverNames) => {
                 writes.push(serverNames);
 
@@ -302,9 +294,7 @@ describe('the logout button', () => {
     it('shows a failure in the panel', async () => {
         const panelEdits: string[] = [];
         const dependenciesWithResult = dependenciesWith({
-            logoutMcpServer: () => {
-                return Promise.reject(new Error('claude mcp logout failed with exit code 1'));
-            },
+            logoutMcpServer: () => Promise.reject(new Error('claude mcp logout failed with exit code 1')),
             editMarkdown: (_, markdown) => {
                 panelEdits.push(markdown);
 

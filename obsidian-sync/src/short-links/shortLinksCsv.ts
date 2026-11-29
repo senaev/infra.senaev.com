@@ -44,9 +44,7 @@ export function parseShortLinksCsv(content: string): ShortLinksTable {
         };
     }
 
-    const columns = headers.map((header) => {
-        return header.trim().toLowerCase();
-    });
+    const columns = headers.map((header) => header.trim().toLowerCase());
     const idIndex = columns.indexOf(ID_COLUMN);
     const urlIndex = columns.indexOf(URL_COLUMN);
 

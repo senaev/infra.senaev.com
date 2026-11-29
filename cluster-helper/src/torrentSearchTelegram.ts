@@ -75,9 +75,7 @@ function buildTorrentSearchMessage({
 
     return [
         `🔎 ${telegramCode(query)}`,
-        ...pageReleases.map((release, index) => {
-            return formatReleaseLine(release, startIndex + index + 1);
-        }),
+        ...pageReleases.map((release, index) => formatReleaseLine(release, startIndex + index + 1)),
         `🗒️ ${page + 1} из ${pageCount}`,
     ].join('\n\n');
 }

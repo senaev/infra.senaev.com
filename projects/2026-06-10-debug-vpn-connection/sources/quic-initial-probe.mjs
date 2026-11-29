@@ -18,18 +18,12 @@ const MIN_DATAGRAM = 1200;
 const REPLY_LIMIT = 6;
 const TIMEOUT_MS = 4000;
 
-const print = (line) => {
-    return process.stdout.write(`${line}\n`);
-};
-const hmac = (key, data) => {
-    return crypto.createHmac('sha256', key).update(data).digest();
-};
-const u16 = (n) => {
-    return Buffer.from([
-        n >> 8,
-        n & 255,
-    ]);
-};
+const print = (line) => process.stdout.write(`${line}\n`);
+const hmac = (key, data) => crypto.createHmac('sha256', key).update(data).digest();
+const u16 = (n) => Buffer.from([
+    n >> 8,
+    n & 255,
+]);
 
 function expandLabel(secret, label, length) {
     const fullLabel = Buffer.from(`tls13 ${label}`);
@@ -120,13 +114,11 @@ function nonce(iv, packetNumber) {
     return result;
 }
 
-const extension = (type, data) => {
-    return Buffer.concat([
-        u16(type),
-        u16(data.length),
-        data,
-    ]);
-};
+const extension = (type, data) => Buffer.concat([
+    u16(type),
+    u16(data.length),
+    data,
+]);
 
 function transportParameter(id, value) {
     const encoded = varint(value);

@@ -14,12 +14,8 @@ describe('approval message', () => {
         const data = (buttons ?? []).map((button) => {
             return ('callback_data' in button ? button.callback_data : '');
         });
-        const parsedCallbacks = data.map((value) => {
-            return parseApprovalCallback(value);
-        });
-        const callbackByteLengths = data.map((value) => {
-            return Buffer.byteLength(value);
-        });
+        const parsedCallbacks = data.map((value) => parseApprovalCallback(value));
+        const callbackByteLengths = data.map((value) => Buffer.byteLength(value));
         const longestCallbackLength = Math.max(...callbackByteLengths);
 
         expect(parsedCallbacks).toEqual([

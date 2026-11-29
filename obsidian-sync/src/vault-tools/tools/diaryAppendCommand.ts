@@ -57,9 +57,7 @@ async function findExistingNote(config: VaultToolsConfig, path: string, executio
 
 async function readReminderSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
     const { files, errors } = await walkVault(config, '', execution);
-    const notePaths = files.filter((path) => {
-        return isNotePath(config, path);
-    });
+    const notePaths = files.filter((path) => isNotePath(config, path));
     const notes: ReminderNote[] = [];
 
     for (const { path } of errors) {
@@ -141,9 +139,7 @@ async function planNote(
  * stays unprotected against another process, as for every other vault write.
  */
 async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution: CommandExecution) {
-    const published = () => {
-        return execution.changedPath(note.path);
-    };
+    const published = () => execution.changedPath(note.path);
     const result = async () => {
         return {
             path: note.path,
@@ -217,9 +213,7 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
 
     const paths = [...recordsByPath.keys()];
 
-    const absolutePaths = paths.map((path) => {
-        return join(config.root, path);
-    });
+    const absolutePaths = paths.map((path) => join(config.root, path));
 
     return await withFileMutations(absolutePaths, async () => {
         const notes: PlannedNote[] = [];

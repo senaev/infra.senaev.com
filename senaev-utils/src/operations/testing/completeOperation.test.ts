@@ -72,22 +72,20 @@ describe('test operation client', () => {
             status: 'ok',
             operation,
         };
-        const reply = await completeOperation(first, () => {
-            return Promise.resolve({
-                operation: {
-                    ...operation,
-                    state: 'failed',
-                },
-                logs: [],
-                nextCursor: 0,
-                firstAvailableCursor: 0,
-                logsTruncated: false,
-                result: {
-                    status: 'error',
-                    code: 'conflict',
-                },
-            });
-        });
+        const reply = await completeOperation(first, () => Promise.resolve({
+            operation: {
+                ...operation,
+                state: 'failed',
+            },
+            logs: [],
+            nextCursor: 0,
+            firstAvailableCursor: 0,
+            logsTruncated: false,
+            result: {
+                status: 'error',
+                code: 'conflict',
+            },
+        }));
 
         expect(reply).toMatchObject({
             status: 'error',

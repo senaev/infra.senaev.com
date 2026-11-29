@@ -78,17 +78,9 @@ export const spawnClaude: ClaudeSpawner = (args) => {
     child.stdin.on('error', () => {});
 
     return {
-        writeStdin: (text) => {
-            return child.stdin.end(text);
-        },
-        onClose: (listener) => {
-            return child.on('close', () => {
-                return listener(stdout, stderr);
-            });
-        },
-        onError: (listener) => {
-            return child.on('error', listener);
-        },
+        writeStdin: (text) => child.stdin.end(text),
+        onClose: (listener) => child.on('close', () => listener(stdout, stderr)),
+        onError: (listener) => child.on('error', listener),
         kill: () => {
             child.kill('SIGTERM');
             setTimeout(() => {
@@ -114,51 +106,41 @@ export function createPromptRunner({
     model: string;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt) => {
-        return new Promise((resolve, reject) => {
-            const child = spawnProcess([
-                '--print',
-                '--output-format',
-                'json',
-                '--permission-mode',
-                'bypassPermissions',
-                '--model',
-                model,
-            ]);
-            let settled = false;
-            // Settles the request once: the timeout does not wait for the process to close.
-            const settle = (finish: () => void) => {
-                if (!settled) {
-                    settled = true;
-                    clearTimeout(timer);
-                    finish();
-                }
-            };
-            const timer = setTimeout(() => {
-                settle(() => {
-                    return reject(new Error(`claude -p did not finish in ${timeoutMs} ms`));
-                });
-                child.kill();
-            }, timeoutMs);
+    return (prompt) => new Promise((resolve, reject) => {
+        const child = spawnProcess([
+            '--print',
+            '--output-format',
+            'json',
+            '--permission-mode',
+            'bypassPermissions',
+            '--model',
+            model,
+        ]);
+        let settled = false;
+        // Settles the request once: the timeout does not wait for the process to close.
+        const settle = (finish: () => void) => {
+            if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                finish();
+            }
+        };
+        const timer = setTimeout(() => {
+            settle(() => reject(new Error(`claude -p did not finish in ${timeoutMs} ms`)));
+            child.kill();
+        }, timeoutMs);
 
-            child.onError((error) => {
-                return settle(() => {
-                    return reject(error);
-                });
-            });
-            child.onClose((stdout, stderr) => {
-                return settle(() => {
-                    try {
-                        const promptResult = parsePromptResult(stdout);
+        child.onError((error) => settle(() => reject(error)));
+        child.onClose((stdout, stderr) => settle(() => {
+            try {
+                const promptResult = parsePromptResult(stdout);
 
-                        resolve(promptResult);
-                    } catch {
-                        // Only the end of stderr: it says why the CLI stopped, and it holds no prompt text.
-                        reject(new Error(`claude -p printed no result: ${stderr.trim().slice(-500)}`));
-                    }
-                });
-            });
-            child.writeStdin(prompt);
-        });
-    };
+                resolve(promptResult);
+            } catch {
+                // Only the end of stderr: it says why the CLI stopped, and it holds no prompt text.
+                reject(new Error(`claude -p printed no result: ${stderr.trim().slice(-500)}`));
+            }
+        }));
+        child.writeStdin(prompt);
+    });
 }

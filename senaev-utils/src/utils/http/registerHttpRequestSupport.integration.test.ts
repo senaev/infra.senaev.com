@@ -21,14 +21,12 @@ describe('HTTP request support', () => {
             await registerHttpRequestSupport(scope);
             const httpRateLimitResult2 = httpRateLimit('login', { max: 2 });
 
-            scope.post('/login', httpRateLimitResult2, (request, reply) => {
-                return reply
-                    .setCookie('session', 'test', { httpOnly: true })
-                    .send({
-                        body: request.body,
-                        cookie: request.cookies.input,
-                    });
-            });
+            scope.post('/login', httpRateLimitResult2, (request, reply) => reply
+                .setCookie('session', 'test', { httpOnly: true })
+                .send({
+                    body: request.body,
+                    cookie: request.cookies.input,
+                }));
             scope.get('/unlimited-inside', () => {
                 return { ok: true };
             });
@@ -41,17 +39,15 @@ describe('HTTP request support', () => {
         server.get('/unlimited', () => {
             return { ok: true };
         });
-        const login = () => {
-            return server.inject({
-                method: 'POST',
-                url: '/login',
-                payload: 'name=hello%20world',
-                headers: {
-                    'content-type': 'application/x-www-form-urlencoded',
-                    cookie: 'input=sample',
-                },
-            });
-        };
+        const login = () => server.inject({
+            method: 'POST',
+            url: '/login',
+            payload: 'name=hello%20world',
+            headers: {
+                'content-type': 'application/x-www-form-urlencoded',
+                cookie: 'input=sample',
+            },
+        });
         const first = await login();
 
         const body2 = first.json();

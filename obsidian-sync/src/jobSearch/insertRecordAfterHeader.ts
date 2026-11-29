@@ -6,9 +6,7 @@
  */
 export function insertRecordAfterHeader(content: string, heading: string, text: string): string {
     const lines = content.split('\n');
-    const separatorIndex = lines.findIndex((line) => {
-        return line.trim() === '---';
-    });
+    const separatorIndex = lines.findIndex((line) => line.trim() === '---');
 
     if (separatorIndex === -1) {
         throw new Error('The log note has no `---` line after its header');
@@ -41,7 +39,5 @@ export function insertRecordAfterHeader(content: string, heading: string, text: 
 
 /** A retried request must not add the same round twice: its heading is unique. */
 export function hasRecord(content: string, heading: string): boolean {
-    return content.split('\n').some((line) => {
-        return line === heading;
-    });
+    return content.split('\n').some((line) => line === heading);
 }

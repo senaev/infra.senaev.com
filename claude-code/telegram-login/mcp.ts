@@ -26,9 +26,7 @@ export function parseMcpList(stdout: string): McpServer[] {
 
             return SERVER_LINE.exec(trimmedText);
         })
-        .filter((match) => {
-            return match !== null;
-        })
+        .filter((match) => match !== null)
         .map(([
             , name = '',
             status = '',

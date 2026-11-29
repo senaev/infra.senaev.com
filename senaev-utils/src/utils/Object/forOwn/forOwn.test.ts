@@ -49,11 +49,9 @@ describe('forOwn', () => {
             c,
         });
 
-        expect(() => {
-            return forOwn(testObj, () => {
+        expect(() => forOwn(testObj, () => {
             // not empty
-            });
-        }).not.to.throw(Error);
+        })).not.to.throw(Error);
     });
 
     it('should iterate via all props on Object with null as __proto__', () => {
@@ -99,9 +97,7 @@ describe('forOwn', () => {
             a,
             b,
             c,
-            hasOwnProperty: () => {
-                return false;
-            },
+            hasOwnProperty: () => false,
         };
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

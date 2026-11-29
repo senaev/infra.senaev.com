@@ -10,9 +10,7 @@ import { restrictParallelCalls } from './restrictParallelCalls';
 describe('restrictParallelCalls', () => {
     test('should execute function normally when not called in parallel', async () => {
         const mockAsyncFunction = vi.fn().mockImplementation(async (value: string) => {
-            await new Promise((resolve) => {
-                return setTimeout(resolve, 10);
-            });
+            await new Promise((resolve) => setTimeout(resolve, 10));
 
             return `processed: ${value}`;
         });
@@ -27,9 +25,7 @@ describe('restrictParallelCalls', () => {
 
     test('should throw error when called in parallel', async () => {
         const mockAsyncFunction = vi.fn().mockImplementation(async (value: string) => {
-            await new Promise((resolve) => {
-                return setTimeout(resolve, 10);
-            });
+            await new Promise((resolve) => setTimeout(resolve, 10));
 
             return `processed: ${value}`;
         });
@@ -54,9 +50,7 @@ describe('restrictParallelCalls', () => {
 
     test('should allow subsequent calls after previous call completes', async () => {
         const mockAsyncFunction = vi.fn().mockImplementation(async (value: string) => {
-            await new Promise((resolve) => {
-                return setTimeout(resolve, 10);
-            });
+            await new Promise((resolve) => setTimeout(resolve, 10));
 
             return `processed: ${value}`;
         });
@@ -92,9 +86,7 @@ describe('restrictParallelCalls', () => {
     });
 
     test('should handle function with multiple parameters', async () => {
-        const multiParamFunction = vi.fn().mockImplementation((a: number, b: string, c: boolean) => {
-            return Promise.resolve(`${a}-${b}-${c}`);
-        });
+        const multiParamFunction = vi.fn().mockImplementation((a: number, b: string, c: boolean) => Promise.resolve(`${a}-${b}-${c}`));
         const restrictedFunction = restrictParallelCalls(multiParamFunction);
 
         const result = await restrictedFunction(1, 'test', true);
@@ -104,9 +96,7 @@ describe('restrictParallelCalls', () => {
     });
 
     test('should handle function that returns void promise', async () => {
-        const voidFunction = vi.fn().mockImplementation(() => {
-            return Promise.resolve();
-        });
+        const voidFunction = vi.fn().mockImplementation(() => Promise.resolve());
         const restrictedFunction = restrictParallelCalls(voidFunction);
 
         const result = await restrictedFunction();
@@ -135,9 +125,7 @@ describe('restrictParallelCalls', () => {
 
     test('should handle rapid sequential calls', async () => {
         const mockAsyncFunction = vi.fn().mockImplementation(async (value: string) => {
-            await new Promise((resolve) => {
-                return setTimeout(resolve, 10);
-            });
+            await new Promise((resolve) => setTimeout(resolve, 10));
 
             return `processed: ${value}`;
         });
@@ -160,12 +148,10 @@ describe('restrictParallelCalls', () => {
             name: string;
         }
 
-        const genericFunction = vi.fn().mockImplementation((input: TestInterface): Promise<TestInterface> => {
-            return Promise.resolve({
-                ...input,
-                name: input.name.toUpperCase(),
-            });
-        });
+        const genericFunction = vi.fn().mockImplementation((input: TestInterface): Promise<TestInterface> => Promise.resolve({
+            ...input,
+            name: input.name.toUpperCase(),
+        }));
 
         const restrictedFunction = restrictParallelCalls(genericFunction);
 
@@ -192,9 +178,7 @@ describe('restrictParallelCalls', () => {
 
     test('should handle function that rejects after being called in parallel', async () => {
         const mockAsyncFunction = vi.fn().mockImplementation(async (value: string) => {
-            await new Promise((resolve) => {
-                return setTimeout(resolve, 10);
-            });
+            await new Promise((resolve) => setTimeout(resolve, 10));
 
             if (value === 'error') {
                 throw new Error('Test error');
@@ -230,18 +214,16 @@ describe('restrictParallelCalls', () => {
             };
         }
 
-        const complexFunction = vi.fn().mockImplementation((input: string): Promise<ComplexResult> => {
-            return Promise.resolve({
-                data: [
-                    input,
-                    input.toUpperCase(),
-                ],
-                metadata: {
-                    count: 2,
-                    timestamp: Date.now(),
-                },
-            });
-        });
+        const complexFunction = vi.fn().mockImplementation((input: string): Promise<ComplexResult> => Promise.resolve({
+            data: [
+                input,
+                input.toUpperCase(),
+            ],
+            metadata: {
+                count: 2,
+                timestamp: Date.now(),
+            },
+        }));
 
         const restrictedFunction = restrictParallelCalls(complexFunction);
 

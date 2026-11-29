@@ -37,9 +37,7 @@ export function appendAliasesToTitle(body: string, aliases: string[]): string {
         const parts = [
             title,
             ...aliases,
-        ].filter((part) => {
-            return part !== undefined && part !== '';
-        });
+        ].filter((part) => part !== undefined && part !== '');
 
         lines[index] = `${hashes} ${parts.join(ALIAS_SEPARATOR)}`;
 

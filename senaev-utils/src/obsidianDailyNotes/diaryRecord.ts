@@ -18,11 +18,7 @@ export function formatRecordTimestamp(now: Date, timeZone: string = RECORD_TIME_
         hourCycle: 'h23',
     }).formatToParts(now);
 
-    const read = (type: Intl.DateTimeFormatPartTypes): string => {
-        return parts.find((part) => {
-            return part.type === type;
-        })?.value ?? '';
-    };
+    const read = (type: Intl.DateTimeFormatPartTypes): string => parts.find((part) => part.type === type)?.value ?? '';
 
     return `${read('year')}-${read('month')}-${read('day')} ${read('hour')}:${read('minute')}`;
 }
@@ -96,9 +92,7 @@ export function findDiaryRecordAnchor(content: string): number | undefined {
  * would be inserted in the middle of it.
  */
 export function containsAnchorLine(text: string): boolean {
-    return text.split('\n').some((line) => {
-        return normalizeLine(line) === normalizeLine(DIARY_RECORD_MARKER);
-    });
+    return text.split('\n').some((line) => normalizeLine(line) === normalizeLine(DIARY_RECORD_MARKER));
 }
 
 /**
@@ -132,9 +126,7 @@ export function insertDiaryRecords(content: string, records: readonly string[], 
         separator = '\n';
     }
 
-    const separatedRecords = records.map((record) => {
-        return `${record.replace(/^\n+|\n+$/g, '')}\n\n`;
-    }).join('');
+    const separatedRecords = records.map((record) => `${record.replace(/^\n+|\n+$/g, '')}\n\n`).join('');
 
     return `${before}${separator}${separatedRecords}${content.slice(anchor)}`;
 }

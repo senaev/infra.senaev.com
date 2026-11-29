@@ -107,12 +107,10 @@ it.each([
     { maxRows: 1.5 },
     { unknown: true },
 ])('rejects invalid request %#', (changes) => {
-    expect(() => {
-        return parseCsvQuery({
-            ...valid,
-            ...changes,
-        });
-    }).toThrow();
+    expect(() => parseCsvQuery({
+        ...valid,
+        ...changes,
+    })).toThrow();
 });
 
 it('accepts version preconditions without adding an operation flag', () => {
@@ -178,18 +176,14 @@ it.each([
     { editing: true },
     { columns: ['id'] },
 ])('rejects invalid edit metadata or a separate mode/schema argument %#', (changes) => {
-    expect(() => {
-        return parseCsvQuery({
-            ...valid,
-            ...changes,
-        });
-    }).toThrow();
+    expect(() => parseCsvQuery({
+        ...valid,
+        ...changes,
+    })).toThrow();
 });
 
 it('accepts yearly datasets containing 12 files, but rejects more than 16', () => {
-    const paths = Array.from({ length: 12 }, (_, index) => {
-        return `${2015 + index}.csv`;
-    });
+    const paths = Array.from({ length: 12 }, (_, index) => `${2015 + index}.csv`);
 
     expect(parseCsvQuery({
         ...valid,
@@ -200,19 +194,15 @@ it('accepts yearly datasets containing 12 files, but rejects more than 16', () =
             },
         ],
     }).tables[0]?.paths).toEqual(paths);
-    expect(() => {
-        return parseCsvQuery({
-            ...valid,
-            tables: [
-                {
-                    name: 'transactions',
-                    paths: Array.from({ length: 17 }, (_, index) => {
-                        return `${index}.csv`;
-                    }),
-                },
-            ],
-        });
-    }).toThrow();
+    expect(() => parseCsvQuery({
+        ...valid,
+        tables: [
+            {
+                name: 'transactions',
+                paths: Array.from({ length: 17 }, (_, index) => `${index}.csv`),
+            },
+        ],
+    })).toThrow();
 });
 
 it('accepts read-only folder tables without paths', () => {
@@ -263,10 +253,8 @@ it.each([
     },
     { name: 't' },
 ])('rejects ambiguous or writable folder mapping %#', (table) => {
-    expect(() => {
-        return parseCsvQuery({
-            ...valid,
-            tables: [table],
-        });
-    }).toThrow();
+    expect(() => parseCsvQuery({
+        ...valid,
+        tables: [table],
+    })).toThrow();
 });

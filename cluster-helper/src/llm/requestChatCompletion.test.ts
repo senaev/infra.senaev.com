@@ -38,9 +38,7 @@ afterEach(() => {
 
 describe('requestChatCompletion', () => {
     it('sends a JSON schema request and returns the message content', async () => {
-        const fetchMock = vi.fn((_url: string, _init: RequestInit) => {
-            return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: '{"a":1}' } }] })));
-        });
+        const fetchMock = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: '{"a":1}' } }] }))));
 
         vi.stubGlobal('fetch', fetchMock);
 
@@ -83,9 +81,7 @@ describe('requestChatCompletion', () => {
     });
 
     it('omits max_tokens when the provider has no limit', async () => {
-        const fetchMock = vi.fn((_url: string, _init: RequestInit) => {
-            return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: '{}' } }] })));
-        });
+        const fetchMock = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: '{}' } }] }))));
 
         vi.stubGlobal('fetch', fetchMock);
 
@@ -101,9 +97,7 @@ describe('requestChatCompletion', () => {
     });
 
     it('throws on an HTTP error', async () => {
-        const mock = vi.fn(() => {
-            return Promise.resolve(new Response('loading model', { status: 503 }));
-        });
+        const mock = vi.fn(() => Promise.resolve(new Response('loading model', { status: 503 })));
 
         vi.stubGlobal('fetch', mock);
 
@@ -113,9 +107,7 @@ describe('requestChatCompletion', () => {
     });
 
     it('throws when the response has no message content', async () => {
-        const mock = vi.fn(() => {
-            return Promise.resolve(new Response(JSON.stringify({ choices: [] })));
-        });
+        const mock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ choices: [] }))));
 
         vi.stubGlobal('fetch', mock);
 
@@ -141,13 +133,9 @@ describe('requestChatCompletion', () => {
 
         const mock = vi.fn((_url: string, init: RequestInit) => {
             signal = init.signal as AbortSignal;
-            const readBody = () => {
-                return new Promise<never>((_resolve, reject) => {
-                    signal?.addEventListener('abort', () => {
-                        return reject(signal?.reason);
-                    }, { once: true });
-                });
-            };
+            const readBody = () => new Promise<never>((_resolve, reject) => {
+                signal?.addEventListener('abort', () => reject(signal?.reason), { once: true });
+            });
 
             return Promise.resolve({
                 ok: status === 200,
@@ -172,13 +160,9 @@ describe('requestChatCompletion', () => {
 
     it('aborts the request after the provider timeout', async () => {
         vi.useFakeTimers();
-        const mock = vi.fn((_url: string, init: RequestInit) => {
-            return new Promise((_resolve, reject) => {
-                init.signal?.addEventListener('abort', () => {
-                    return reject(new Error('aborted'));
-                });
-            });
-        });
+        const mock = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }));
 
         vi.stubGlobal('fetch', mock);
 

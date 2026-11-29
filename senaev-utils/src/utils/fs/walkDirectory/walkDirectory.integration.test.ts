@@ -72,12 +72,8 @@ describe('walkDirectory', () => {
     test('applies the folder and file filters, and can start below the root', async () => {
         const commandExecution2 = createCommandExecution();
         const filtered = await walkDirectory(root, '', {
-            includeFolder: (path) => {
-                return path !== 'skip';
-            },
-            includeFile: (path) => {
-                return path.endsWith('.md');
-            },
+            includeFolder: (path) => path !== 'skip',
+            includeFile: (path) => path.endsWith('.md'),
         }, commandExecution2);
         const commandExecution = createCommandExecution();
         const below = await walkDirectory(root, 'a', {}, commandExecution);
@@ -101,9 +97,7 @@ describe('walkDirectory', () => {
         const { files, errors } = await walkDirectory(root, 'missing', {}, commandExecution);
 
         expect(files).toEqual([]);
-        const mappedItems = errors.map((error) => {
-            return error.path;
-        });
+        const mappedItems = errors.map((error) => error.path);
 
         expect(mappedItems).toEqual(['missing']);
     });

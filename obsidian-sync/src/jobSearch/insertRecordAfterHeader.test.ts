@@ -41,9 +41,7 @@ describe('insertRecordAfterHeader', () => {
     });
 
     it('rejects a note without the header separator', () => {
-        expect(() => {
-            return insertRecordAfterHeader('# Log\n', '## x', 'y');
-        }).toThrow('---');
+        expect(() => insertRecordAfterHeader('# Log\n', '## x', 'y')).toThrow('---');
     });
 });
 

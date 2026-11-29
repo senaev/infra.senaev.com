@@ -14,9 +14,7 @@ describe('mapRange', () => {
             1,
             5,
         ];
-        const result = mapRange(input, (n) => {
-            return n * 2;
-        });
+        const result = mapRange(input, (n) => n * 2);
 
         expect(result).toEqual([
             2,
@@ -29,9 +27,7 @@ describe('mapRange', () => {
             1,
             5,
         ];
-        const result = mapRange(input, (n) => {
-            return n.toString();
-        });
+        const result = mapRange(input, (n) => n.toString());
 
         expect(result).toEqual([
             '1',
@@ -62,9 +58,7 @@ describe('mapRange', () => {
             'a',
             'z',
         ];
-        const result = mapRange(input, (str) => {
-            return str.toUpperCase();
-        });
+        const result = mapRange(input, (str) => str.toUpperCase());
 
         expect(result).toEqual([
             'A',
@@ -101,9 +95,7 @@ describe('mapRange', () => {
             1,
             5,
         ];
-        const result = mapRange(input, (n) => {
-            return n * 2;
-        });
+        const result = mapRange(input, (n) => n * 2);
 
         expect(result.length).toBe(2);
     });

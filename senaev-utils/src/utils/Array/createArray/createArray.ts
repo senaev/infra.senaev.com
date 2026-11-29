@@ -5,8 +5,4 @@ interface CreateArray {
     <T>(length: UnsignedInteger, value: T): T[];
 }
 
-export const createArray: CreateArray = <T>(length: UnsignedInteger, value?: T) => {
-    return Array.from({ length }, () => {
-        return value;
-    });
-};
+export const createArray: CreateArray = <T>(length: UnsignedInteger, value?: T) => Array.from({ length }, () => value);

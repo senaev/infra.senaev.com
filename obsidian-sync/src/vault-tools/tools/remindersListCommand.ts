@@ -52,12 +52,10 @@ function createDailyNoteFilter(dailyNote: string) {
     return {
         noteDate,
         isActiveNote,
-        matches: (reminder: VaultReminder) => {
-            return isReminderInDailyNote(reminder, {
-                noteDate,
-                isActiveNote,
-            });
-        },
+        matches: (reminder: VaultReminder) => isReminderInDailyNote(reminder, {
+            noteDate,
+            isActiveNote,
+        }),
     };
 }
 

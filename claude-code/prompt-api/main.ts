@@ -26,14 +26,10 @@ const server = createPromptApiServer(promptRunner);
 
 const subscribeShutdown = createShutdownController(
     process,
-    (error) => {
-        return logger.error(error, '❌ Prompt API shutdown failed');
-    }
+    (error) => logger.error(error, '❌ Prompt API shutdown failed')
 );
 
-subscribeShutdown(() => {
-    return server.close();
-});
+subscribeShutdown(() => server.close());
 
 async function main(): Promise<void> {
     await mkdir(RUN_DIRECTORY, { recursive: true });

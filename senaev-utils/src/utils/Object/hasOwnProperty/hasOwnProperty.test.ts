@@ -30,9 +30,7 @@ describe('hasOwnProperty', () => {
     it('should return true if checks own property in object with redeclared hasOwnProperty method', () => {
         const obj = {
             a: 1,
-            hasOwnProperty: () => {
-                return false;
-            },
+            hasOwnProperty: () => false,
         };
 
         const hasOwnPropertyResult = hasOwnProperty(obj, 'a');

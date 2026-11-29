@@ -31,9 +31,7 @@ it('handles a real child-process SIGTERM only after its cleanup completes', asyn
     });
     let stdout = '';
     let stderr = '';
-    let ready: () => void = () => {
-        return undefined;
-    };
+    let ready: () => void = () => undefined;
     const started = new Promise<void>((resolve) => {
         ready = resolve;
     });

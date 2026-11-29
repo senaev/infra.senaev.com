@@ -10,9 +10,7 @@ export function createVaultSync() {
     const controller = new AbortController();
 
     return {
-        setUp: () => {
-            return setUpVaultSync(controller.signal);
-        },
+        setUp: () => setUpVaultSync(controller.signal),
         /** Settles only when sync stops: with a rejection if it dies, and normally after `close()`. */
         runContinuous: () => {
             if (controller.signal.aborted) {

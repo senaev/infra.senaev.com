@@ -91,9 +91,7 @@ function buildRemovedFilesTree(removedFiles: FileToRemove[]): {
     rootPath: string;
     tree: RemovedFilesTreeNode;
 } {
-    const mappedItems = removedFiles.map((file) => {
-        return dirname(file.path);
-    });
+    const mappedItems = removedFiles.map((file) => dirname(file.path));
     const rootPath = getCommonPathPrefix(mappedItems);
     const tree = createTreeNode();
 
@@ -123,12 +121,9 @@ function buildRemovedFilesTree(removedFiles: FileToRemove[]): {
 }
 
 function renderRemovedFilesTree(node: RemovedFilesTreeNode, prefix = ''): string[] {
-    const directoryEntries = [...node.directories.entries()].sort(([left], [right]) => {
-        return left.localeCompare(right);
-    });
-    const fileEntries = [...node.files].sort((left, right) => {
-        return left.path.localeCompare(right.path);
-    });
+    const directoryEntries = [...node.directories.entries()].sort(([left], [right]) =>
+        left.localeCompare(right));
+    const fileEntries = [...node.files].sort((left, right) => left.path.localeCompare(right.path));
     const entriesCount = directoryEntries.length + fileEntries.length;
     const lines: string[] = [];
     let entryIndex = 0;

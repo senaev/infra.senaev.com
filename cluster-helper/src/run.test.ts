@@ -16,9 +16,7 @@ const mocks = vi.hoisted(() => {
         loggerError: vi.fn(),
         createServer: (name: string) => {
             return {
-                listen: () => {
-                    return Promise.resolve();
-                },
+                listen: () => Promise.resolve(),
                 close: () => {
                     closed.push(`${name} server`);
 
@@ -71,11 +69,7 @@ vi.mock('./alerts/alertingHeartbeatMonitor', () => {
     };
 });
 vi.mock('./createInternalServer', () => {
-    return {
-        createInternalServer: () => {
-            return mocks.createServer('internal');
-        },
-    };
+    return { createInternalServer: () => mocks.createServer('internal') };
 });
 vi.mock('./createPublicServer', () => {
     return {
@@ -102,14 +96,12 @@ vi.mock('./torrentOutbox', () => {
 });
 vi.mock('senaev-utils/src/utils/mtls/watchTlsCredentials', () => {
     return {
-        watchTlsCredentials: () => {
-            return Promise.resolve({
-                credentials: {},
-                stop: () => {
-                    mocks.closed.push('certificate watcher');
-                },
-            });
-        },
+        watchTlsCredentials: () => Promise.resolve({
+            credentials: {},
+            stop: () => {
+                mocks.closed.push('certificate watcher');
+            },
+        }),
     };
 });
 vi.mock('senaev-utils/src/utils/mtls/mtlsClient', () => {
@@ -126,11 +118,7 @@ vi.mock('senaev-utils/src/utils/mtls/mtlsClient', () => {
     };
 });
 vi.mock('./createMtlsServer', () => {
-    return {
-        createMtlsServer: () => {
-            return mocks.createServer('mtls');
-        },
-    };
+    return { createMtlsServer: () => mocks.createServer('mtls') };
 });
 vi.mock('senaev-utils/src/utils/TelegramApi/getCurrentTelegramBotInfo', () => {
     return { getCurrentTelegramBotInfo: mocks.getCurrentTelegramBotInfo };

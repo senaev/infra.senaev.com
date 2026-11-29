@@ -40,9 +40,7 @@ function buildAction(type: string, emoji: string, reportChatId: string, entries:
         emoji,
         reportChatId,
         entries,
-        run: () => {
-            return Promise.resolve([]);
-        },
+        run: () => Promise.resolve([]),
     };
 }
 
@@ -261,18 +259,14 @@ describe('sendTrickyDadReport', () => {
     };
 
     it('tries every destination even when one Telegram chat fails', async () => {
-        vi.mocked(createTelegramRichMessage).mockImplementation(({ chatId }) => {
-            return chatId === 'tasks-chat'
-                ? Promise.reject(new Error('chat blocked'))
-                : Promise.resolve(1);
-        });
+        vi.mocked(createTelegramRichMessage).mockImplementation(({ chatId }) => chatId === 'tasks-chat'
+            ? Promise.reject(new Error('chat blocked'))
+            : Promise.resolve(1));
 
         const sendTrickyDadReportResult = sendTrickyDadReport(params);
 
         await expect(sendTrickyDadReportResult).rejects.toThrow('one or more chats');
-        const mappedItems = vi.mocked(createTelegramRichMessage).mock.calls.map(([{ chatId }]) => {
-            return chatId;
-        });
+        const mappedItems = vi.mocked(createTelegramRichMessage).mock.calls.map(([{ chatId }]) => chatId);
 
         expect(mappedItems).toEqual([
             'tasks-chat',

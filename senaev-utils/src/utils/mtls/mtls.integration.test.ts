@@ -24,24 +24,18 @@ const servers: Server[] = [];
 const clients: MtlsClient[] = [];
 
 afterEach(async () => {
-    const mappedItems = clients.splice(0).map((client) => {
-        return client.close();
-    });
+    const mappedItems = clients.splice(0).map((client) => client.close());
 
     await Promise.all(mappedItems);
-    const mappedItems2 = servers.splice(0).map((server) => {
-        return new Promise((resolve) => {
-            server.close(resolve);
-            server.closeAllConnections();
-        });
-    });
+    const mappedItems2 = servers.splice(0).map((server) => new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections();
+    }));
 
     await Promise.all(mappedItems2);
 });
 
-async function startServer(files: TlsFiles, now: () => Date = () => {
-    return new Date();
-}): Promise<{ server: Server; origin: string }> {
+async function startServer(files: TlsFiles, now: () => Date = () => new Date()): Promise<{ server: Server; origin: string }> {
     const parsedTlsCredentials = parseTlsCredentials(files);
     const mtlsServerOptions = createMtlsServerOptions(parsedTlsCredentials);
     const server = createServer(mtlsServerOptions, (request, response) => {
@@ -217,9 +211,7 @@ describe('mTLS between a client and a server', () => {
     it('denies a client whose certificate expired on a connection that is still open', async () => {
         const pki = await createPki();
         let now = new Date();
-        const { origin } = await startServer(pki.server, () => {
-            return now;
-        });
+        const { origin } = await startServer(pki.server, () => now);
         const client = startClient(origin, pki.client);
 
         expect((await client.fetch('/')).status).toBe(200);

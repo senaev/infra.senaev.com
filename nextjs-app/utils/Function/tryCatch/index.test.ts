@@ -8,9 +8,7 @@ describe('tryCatch', () => {
     it('should execute valid function', () => {
         let x = 1;
 
-        tryCatch(() => {
-            return x++;
-        });
+        tryCatch(() => x++);
         expect(x).toEqual(2);
     });
 
@@ -32,9 +30,7 @@ describe('tryCatch', () => {
     });
 
     it('should infer valid return type', () => {
-        const fn = (): number => {
-            return 10;
-        };
+        const fn = (): number => 10;
 
         expect(tryCatch(fn)! > 0).toEqual(true);
     });

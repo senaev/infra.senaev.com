@@ -39,9 +39,7 @@ function startReconcileLoop(signal: AbortSignal, track: (work: Promise<void>) =>
 
         running = true;
         const reconcileTask = reconcileTrackedNotes(signal)
-            .catch((error) => {
-                return reportSyncError('Reconcile pass failed', error);
-            })
+            .catch((error) => reportSyncError('Reconcile pass failed', error))
             .finally(() => {
                 running = false;
             });
@@ -49,9 +47,7 @@ function startReconcileLoop(signal: AbortSignal, track: (work: Promise<void>) =>
         track(reconcileTask);
     }, RECONCILE_INTERVAL_MS);
 
-    return () => {
-        return clearInterval(timer);
-    };
+    return () => clearInterval(timer);
 }
 
 /**
@@ -138,11 +134,7 @@ export function startTelegramPostSyncInBackground(): { close: () => Promise<void
     };
     const track = (work: Promise<void>) => {
         pending.add(work);
-        void work.then(() => {
-            return pending.delete(work);
-        }, () => {
-            return pending.delete(work);
-        });
+        void work.then(() => pending.delete(work), () => pending.delete(work));
     };
     const own = (stop: () => void) => {
         if (signal.aborted) {

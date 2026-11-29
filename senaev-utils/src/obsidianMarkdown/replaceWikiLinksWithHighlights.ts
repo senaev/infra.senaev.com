@@ -33,9 +33,7 @@ function isInsideHighlight(masked: string, offset: number): boolean {
     const lineStart = masked.lastIndexOf('\n', offset - 1) + 1;
     const lineEnd = masked.indexOf('\n', offset);
     const line = masked.slice(lineStart, lineEnd === -1 ? masked.length : lineEnd);
-    const markers = [...line.matchAll(HIGHLIGHT_MARKER)].map((match) => {
-        return lineStart + match.index;
-    });
+    const markers = [...line.matchAll(HIGHLIGHT_MARKER)].map((match) => lineStart + match.index);
 
     for (let index = 0; index + 1 < markers.length; index += 2) {
         const open = markers[index] ?? 0;

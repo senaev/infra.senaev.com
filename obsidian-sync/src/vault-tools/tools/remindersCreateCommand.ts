@@ -57,9 +57,7 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
         const currentContent = await readTextFile(absolutePath, execution);
 
         assertExpectedHash(currentContent, expectedHash, 'note');
-        await replaceFileAtomically(absolutePath, updated, execution.signal, () => {
-            return execution.changedPath(path);
-        });
+        await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
 
         const hash = hashContent(updated);
 

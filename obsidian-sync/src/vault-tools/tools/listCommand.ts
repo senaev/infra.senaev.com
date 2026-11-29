@@ -73,9 +73,7 @@ export async function listCommand(config: VaultToolsConfig, input: ListCommandIn
         const walk = await walkVault(config, scope.folder, execution);
 
         entries = walk.files
-            .filter((path) => {
-                return (input.includeAttachments === true || isNotePath(config, path)) && matchesNoteScope(config, scope, path);
-            })
+            .filter((path) => (input.includeAttachments === true || isNotePath(config, path)) && matchesNoteScope(config, scope, path))
             .map((path) => {
                 return {
                     path,
@@ -85,9 +83,7 @@ export async function listCommand(config: VaultToolsConfig, input: ListCommandIn
         walkErrors = walk.errors;
     } else {
         entries = (await listFolder(config, scope.folder, execution))
-            .filter((entry) => {
-                return entry.type === 'folder' || input.includeAttachments === true || isNotePath(config, entry.path);
-            });
+            .filter((entry) => entry.type === 'folder' || input.includeAttachments === true || isNotePath(config, entry.path));
     }
 
     const page = entries.slice(offset, offset + limit);

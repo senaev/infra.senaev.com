@@ -66,14 +66,10 @@ export function collectSections(content: string): Section[] {
             ancestors.pop();
         }
 
-        const next = headings.slice(index + 1).find((candidate) => {
-            return candidate.depth <= heading.depth;
-        });
+        const next = headings.slice(index + 1).find((candidate) => candidate.depth <= heading.depth);
         const end = next?.start ?? content.length;
         const headingPath = [
-            ...ancestors.map((ancestor) => {
-                return ancestor.text;
-            }),
+            ...ancestors.map((ancestor) => ancestor.text),
             heading.text,
         ];
 
@@ -129,24 +125,18 @@ export function formatHeadingPath(path: string[]): string {
  * heading alone is not unique. Several matches are an error, never a guess.
  */
 export function findSection(content: string, heading: string): Section {
-    const wanted = heading.split('>').map(normalizeSegment).filter((segment) => {
-        return segment !== '';
-    });
+    const wanted = heading.split('>').map(normalizeSegment).filter((segment) => segment !== '');
 
     if (wanted.length === 0) {
         throw new CommandError('invalid_arguments', 'The section heading must not be empty');
     }
 
     const sections = collectSections(content);
-    const matches = sections.filter((section) => {
-        return matchesHeadingPath(section.headingPath, wanted);
-    });
+    const matches = sections.filter((section) => matchesHeadingPath(section.headingPath, wanted));
 
     if (matches.length === 0) {
         throw new CommandError('not_found', `No section with heading "${heading}"`, {
-            availableHeadings: sections.map((section) => {
-                return formatHeadingPath(section.headingPath);
-            }),
+            availableHeadings: sections.map((section) => formatHeadingPath(section.headingPath)),
         });
     }
 

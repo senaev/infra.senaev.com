@@ -33,13 +33,9 @@ function milestonesOn(notes: VaultNote[], isoDay: string, invalidRules: string[]
 function summaryOn(notes: VaultNote[], isoDay: string): { today: string[]; tomorrow: string[] } {
     const { today, tomorrow } = milestonesOn(notes, isoDay);
 
-    const summarize = (day: typeof today) => {
-        return day.milestones.map(({
-            fileName, type, age,
-        }) => {
-            return `${fileName} ${type} ${String(age)}`;
-        });
-    };
+    const summarize = (day: typeof today) => day.milestones.map(({
+        fileName, type, age,
+    }) => `${fileName} ${type} ${String(age)}`);
 
     return {
         today: summarize(today),
@@ -95,14 +91,12 @@ describe('collectMilestones', () => {
 });
 
 describe('calculated milestones (`holiday-rule`)', () => {
-    const mothersDay = (extra: Record<string, unknown> = {}) => {
-        return [
-            note('_wiki/milestones/Mother\'s Day.md', {
-                'holiday-rule': 'FREQ=YEARLY;BYMONTH=11;BYDAY=-1SU',
-                ...extra,
-            }),
-        ];
-    };
+    const mothersDay = (extra: Record<string, unknown> = {}) => [
+        note('_wiki/milestones/Mother\'s Day.md', {
+            'holiday-rule': 'FREQ=YEARLY;BYMONTH=11;BYDAY=-1SU',
+            ...extra,
+        }),
+    ];
 
     it('is listed today on the calculated date, without an age', () => {
         const mothersDayResult = mothersDay();
@@ -273,22 +267,18 @@ describe('frontmatter milestones', () => {
 
 describe('parseMilestonesConfig', () => {
     it('rejects an unsupported version', () => {
-        expect(() => {
-            return parseMilestonesConfig({
-                ...CONFIG,
-                version: 2,
-            });
-        }).toThrow(/version/);
+        expect(() => parseMilestonesConfig({
+            ...CONFIG,
+            version: 2,
+        })).toThrow(/version/);
     });
 
     it('rejects a type without an emoji', () => {
-        expect(() => {
-            return parseMilestonesConfig({
-                version: 1,
-                hiddenProperty: 'h',
-                minKnownYear: 1901,
-                types: [{ property: 'birthday' }],
-            });
-        }).toThrow(/emoji/);
+        expect(() => parseMilestonesConfig({
+            version: 1,
+            hiddenProperty: 'h',
+            minKnownYear: 1901,
+            types: [{ property: 'birthday' }],
+        })).toThrow(/emoji/);
     });
 });

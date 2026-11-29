@@ -39,9 +39,7 @@ export type ResolveLink = (linkpath: string, sourcePath: string) => string | nul
 
 /** The part of every `[[…]]` before a `#heading` or `|alias`: `[[Gym#Plan|Training]]` gives `Gym`. */
 export function wikiLinkPaths(text: string): string[] {
-    return [...text.matchAll(/\[\[([^\]|#]+)/gu)].map((match) => {
-        return (match[1] ?? '').trim();
-    });
+    return [...text.matchAll(/\[\[([^\]|#]+)/gu)].map((match) => (match[1] ?? '').trim());
 }
 
 /**
@@ -55,9 +53,7 @@ export function linksToNote(
     note: CalendarNote,
     resolveLink: ResolveLink
 ): boolean {
-    return description.includes(note.name) && wikiLinkPaths(description).some((linkpath) => {
-        return resolveLink(linkpath, sourcePath) === note.path;
-    });
+    return description.includes(note.name) && wikiLinkPaths(description).some((linkpath) => resolveLink(linkpath, sourcePath) === note.path);
 }
 
 /**

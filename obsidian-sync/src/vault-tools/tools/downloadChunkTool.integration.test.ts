@@ -17,9 +17,7 @@ import {
 
 let vault: TestVault;
 
-afterEach(() => {
-    return vault?.remove();
-});
+afterEach(() => vault?.remove());
 
 it.each([
     0,
@@ -30,9 +28,7 @@ it.each([
     65536 + 71,
 ])('reconstructs all %i bytes and advertises metadata without file contents', async (size) => {
     vault = await createTestVault({ 'files/a.PDF': '' });
-    const items = Array.from({ length: size }, (_, i) => {
-        return (i + Math.floor(i / 65536)) % 256;
-    });
+    const items = Array.from({ length: size }, (_, i) => (i + Math.floor(i / 65536)) % 256);
     const original = Buffer.from(items);
 
     const aPath = vault.path('files/a.PDF');

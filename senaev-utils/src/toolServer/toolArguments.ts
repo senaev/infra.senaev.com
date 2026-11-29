@@ -17,9 +17,7 @@ export function readToolArguments(value: unknown, allowedKeys: readonly string[]
         throw invalidArguments('Arguments must be a JSON object');
     }
 
-    const unknownKeys = Object.keys(args).filter((key) => {
-        return !allowedKeys.includes(key);
-    });
+    const unknownKeys = Object.keys(args).filter((key) => !allowedKeys.includes(key));
 
     if (unknownKeys.length > 0) {
         throw invalidArguments(`Unknown argument(s): ${unknownKeys.join(', ')}. Allowed: ${allowedKeys.join(', ')}`);

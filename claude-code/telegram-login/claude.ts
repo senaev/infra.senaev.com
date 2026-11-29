@@ -20,24 +20,22 @@ export type CommandRunner = (file: string, args: string[]) => Promise<CommandRes
 
 const COMMAND_TIMEOUT_MS = 30_000;
 
-export const runCommand: CommandRunner = (file, args) => {
-    return new Promise((resolve, reject) => {
-        execFile(file, args, { timeout: COMMAND_TIMEOUT_MS }, (error, stdout, stderr) => {
+export const runCommand: CommandRunner = (file, args) => new Promise((resolve, reject) => {
+    execFile(file, args, { timeout: COMMAND_TIMEOUT_MS }, (error, stdout, stderr) => {
         // A number is the exit code of a command that ran. Anything else, such as ENOENT or a timeout, is a failure to run it.
-            if (error !== null && !isNumber(error.code)) {
-                reject(error);
+        if (error !== null && !isNumber(error.code)) {
+            reject(error);
 
-                return;
-            }
+            return;
+        }
 
-            resolve({
-                stdout,
-                stderr,
-                exitCode: error === null ? 0 : Number(error.code),
-            });
+        resolve({
+            stdout,
+            stderr,
+            exitCode: error === null ? 0 : Number(error.code),
         });
     });
-};
+});
 
 export function parseAuthStatus(stdout: string): AuthStatus {
     const parsed: unknown = JSON.parse(stdout);

@@ -38,9 +38,7 @@ vi.mock('./runCsvQuery', async () => {
 });
 
 let vault: TestVault | undefined;
-const hash = (text: string) => {
-    return createHash('sha256').update(text).digest('hex');
-};
+const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const request = (sql: string, expectedHash?: string | null) => {
     return {
         tables: [
@@ -710,9 +708,7 @@ it('requires the latest hash and a single-file target for column changes', async
 });
 
 it('rejects dropping the last column and adding a 101st column', async () => {
-    const wide = `${Array.from({ length: 100 }, (_, index) => {
-        return `c${index}`;
-    }).join(',')}\n`;
+    const wide = `${Array.from({ length: 100 }, (_, index) => `c${index}`).join(',')}\n`;
 
     vault = await createTestVault({
         'data.csv': 'id\n00123\n',
@@ -803,14 +799,10 @@ it('runs ADD and DROP through the restricted subprocess and atomic publisher', a
 // Full header-size parsing is the behavior under test: retain real CSV/SQLite
 // execution as a large-input integration check, separate from the 100 ms unit budget.
 it('rejects header growth beyond import limits without rewriting the CSV', async () => {
-    const headers = Array.from({ length: 99 }, (_, index) => {
-        return `c${index}_${'a'.repeat(600)}`;
-    });
+    const headers = Array.from({ length: 99 }, (_, index) => `c${index}_${'a'.repeat(600)}`);
     const text = `${headers.join(',')}\n`;
 
-    expect(headers.reduce((bytes, header) => {
-        return bytes + Buffer.byteLength(header);
-    }, 0) + 6500).toBeGreaterThan(65536);
+    expect(headers.reduce((bytes, header) => bytes + Buffer.byteLength(header), 0) + 6500).toBeGreaterThan(65536);
 
     vault = await createTestVault({ 'data.csv': text });
     const statement = `ALTER TABLE t ADD COLUMN "${'b'.repeat(6500)}" TEXT`;
@@ -987,18 +979,16 @@ it('applies one folder sorting policy to all sibling CSV files, with no per-file
             ],
         }),
     });
-    const edit = (path: string, text: string) => {
-        return csvQueryTool(vault!.config, {
-            tables: [
-                {
-                    name: 't',
-                    paths: [path],
-                    expectedHash: hash(text),
-                },
-            ],
-            sql: 'INSERT INTO t VALUES (\'z\', \'1\')',
-        });
-    };
+    const edit = (path: string, text: string) => csvQueryTool(vault!.config, {
+        tables: [
+            {
+                name: 't',
+                paths: [path],
+                expectedHash: hash(text),
+            },
+        ],
+        sql: 'INSERT INTO t VALUES (\'z\', \'1\')',
+    });
 
     await edit('finances/2025.csv', 'id,value\na,2\nb,10\n');
     await edit('finances/2026.csv', 'id,value\nc,3\nd,20\n');

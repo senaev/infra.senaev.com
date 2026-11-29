@@ -21,13 +21,7 @@ vi.mock(import('senaev-utils/src/utils/http/httpRateLimit.js'), async (importOri
     const original = await importOriginal();
 
     return {
-        httpRateLimit: vi.fn((key: string) => {
-            return original.httpRateLimit(key, {
-                max: () => {
-                    return requestPolicy.max;
-                },
-            });
-        }),
+        httpRateLimit: vi.fn((key: string) => original.httpRateLimit(key, { max: () => requestPolicy.max })),
     };
 });
 
@@ -63,9 +57,7 @@ beforeEach(async () => {
     vi.mocked(httpRateLimit).mockClear();
     server = Fastify();
     // Same catch-all as the public server: routes bound to another host must fall through to it.
-    server.get('/*', (_request, reply) => {
-        return reply.code(401).send('Unauthorized');
-    });
+    server.get('/*', (_request, reply) => reply.code(401).send('Unauthorized'));
     loginAttempts = [];
     authorizationServer = createAuthorizationServer({
         issuer: `https://${AUTH_DOMAIN}`,
@@ -87,9 +79,7 @@ beforeEach(async () => {
             transactionSecret: 'signing-secret',
             fetch: fakeGoogle.fetch,
         }),
-        onLoginAttempt: (attempt) => {
-            return loginAttempts.push(attempt);
-        },
+        onLoginAttempt: (attempt) => loginAttempts.push(attempt),
         authDomain: AUTH_DOMAIN,
         mcpDomain: MCP_DOMAIN,
         mcpPaths: [

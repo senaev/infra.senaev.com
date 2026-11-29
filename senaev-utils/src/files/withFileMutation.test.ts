@@ -32,15 +32,11 @@ describe('mutation write sets', () => {
         const withFileMutationsResult2 = withFileMutations([
             'c',
             'b',
-        ], () => {
-            return Promise.resolve('overlap');
-        }, commandExecution3);
+        ], () => Promise.resolve('overlap'), commandExecution3);
 
         await expect(withFileMutationsResult2).rejects.toMatchObject({ code: 'conflict' });
         const commandExecution = createCommandExecution();
-        const withFileMutationResult = await withFileMutation('c', () => {
-            return Promise.resolve('independent');
-        }, commandExecution);
+        const withFileMutationResult = await withFileMutation('c', () => Promise.resolve('independent'), commandExecution);
 
         expect(withFileMutationResult).toBe('independent');
         const failure = expect(running).rejects.toThrow('write failed');
@@ -51,9 +47,7 @@ describe('mutation write sets', () => {
         const withFileMutationsResult = await withFileMutations([
             'a',
             'b',
-        ], () => {
-            return Promise.resolve('released');
-        }, commandExecution2);
+        ], () => Promise.resolve('released'), commandExecution2);
 
         expect(withFileMutationsResult).toBe('released');
     });

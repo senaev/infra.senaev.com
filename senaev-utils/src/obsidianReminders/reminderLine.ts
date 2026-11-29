@@ -262,14 +262,10 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
     const joinedPath = [
         rest,
         ...tags,
-    ].filter((part) => {
-        return part !== '';
-    }).join(' ');
+    ].filter((part) => part !== '').join(' ');
     const { description, source } = splitSource(joinedPath);
     const priorityEmoji = fields.priority;
-    const priority = REMINDER_PRIORITIES.find((name) => {
-        return priorityEmoji !== undefined && PRIORITY_EMOJI[name] === priorityEmoji.replace('\uFE0F', '');
-    }) ?? 'normal';
+    const priority = REMINDER_PRIORITIES.find((name) => priorityEmoji !== undefined && PRIORITY_EMOJI[name] === priorityEmoji.replace('\uFE0F', '')) ?? 'normal';
 
     return {
         ok: true,
@@ -345,9 +341,7 @@ const REMINDER_FIELD_KEYS: ReadonlyArray<keyof ReminderFields> = [
 ];
 
 function isSameReminder(a: ReminderFields, b: ReminderFields): boolean {
-    return REMINDER_FIELD_KEYS.every((key) => {
-        return a[key] === b[key];
-    });
+    return REMINDER_FIELD_KEYS.every((key) => a[key] === b[key]);
 }
 
 /**

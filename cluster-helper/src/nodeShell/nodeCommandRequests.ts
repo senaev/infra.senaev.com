@@ -126,9 +126,7 @@ export class NodeCommandRequests {
         const message = this.postApprovalMessage({
             text,
             replyMarkup: approvalButtons(requestId),
-            onSendError: () => {
-                return this.failApprovalDelivery(requestId);
-            },
+            onSendError: () => this.failApprovalDelivery(requestId),
         });
         const entry: Entry = {
             request,
@@ -140,9 +138,7 @@ export class NodeCommandRequests {
                 expiresAt: expiresAt.toISOString(),
             },
             message,
-            expiryTimer: setTimeout(() => {
-                return this.expire(requestId);
-            }, APPROVAL_TTL_MS).unref(),
+            expiryTimer: setTimeout(() => this.expire(requestId), APPROVAL_TTL_MS).unref(),
             starting: undefined,
             statusWaiters: new Set(),
         };
@@ -193,9 +189,7 @@ export class NodeCommandRequests {
         const starting = this.entries.get(requestId)?.starting;
 
         // Let the executor register an in-flight start. A failed response can still mean it started.
-        await starting?.catch(() => {
-            return undefined;
-        });
+        await starting?.catch(() => undefined);
 
         return this.nodeShell.stopExecution(requestId);
     }
@@ -371,9 +365,7 @@ export class NodeCommandRequests {
         }, '🏁 Node command request finished');
 
         // Kept for an hour so that the agent can read the result, then forgotten.
-        setTimeout(() => {
-            return this.entries.delete(requestId);
-        }, RESULT_RETENTION_MS).unref();
+        setTimeout(() => this.entries.delete(requestId), RESULT_RETENTION_MS).unref();
     }
 
     private update(entry: Entry, status: NodeCommandStatus, outcome: string, stdout: string | undefined): void {

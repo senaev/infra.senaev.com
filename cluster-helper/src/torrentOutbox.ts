@@ -72,12 +72,8 @@ async function runTorrentOutboxProcessor(client: MediaServerHelperClient, signal
 async function processTorrentOutbox(client: MediaServerHelperClient): Promise<void> {
     const entries = await readdir(TORRENT_OUTBOX_DIR, { withFileTypes: true });
     const itemNames = entries
-        .filter((entry) => {
-            return entry.isDirectory() && !entry.name.startsWith('.');
-        })
-        .map((entry) => {
-            return entry.name;
-        })
+        .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+        .map((entry) => entry.name)
         .sort();
 
     for (const itemName of itemNames) {

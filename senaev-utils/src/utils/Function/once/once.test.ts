@@ -14,9 +14,7 @@ describe('function', () => {
         let fn: Mock;
 
         beforeEach(() => {
-            fn = vi.fn((x, y) => {
-                return x + y;
-            });
+            fn = vi.fn((x, y) => x + y);
         });
 
         test('should be called once', () => {
@@ -71,9 +69,7 @@ describe('function', () => {
                     a: boolean;
                     b: null;
                 };
-            }> = (obj) => {
-                return obj;
-            };
+            }> = (obj) => obj;
 
             const result = once(func)({
                 x: 1,

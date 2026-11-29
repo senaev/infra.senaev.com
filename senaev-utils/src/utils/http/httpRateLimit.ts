@@ -10,9 +10,7 @@ export function httpRateLimit(
             rateLimit: {
                 max,
                 timeWindow,
-                keyGenerator: () => {
-                    return key;
-                },
+                keyGenerator: () => key,
             },
         },
     };

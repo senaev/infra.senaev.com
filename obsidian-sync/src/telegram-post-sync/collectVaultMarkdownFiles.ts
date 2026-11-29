@@ -18,9 +18,7 @@ export async function collectVaultMarkdownFiles(): Promise<string[]> {
 
             return !IGNORED_DIRECTORIES.has(folderName);
         },
-        includeFile: (path) => {
-            return path.endsWith('.md');
-        },
+        includeFile: (path) => path.endsWith('.md'),
     }, execution);
 
     // A directory that vanished mid-walk is normal while sync is running, and one we cannot

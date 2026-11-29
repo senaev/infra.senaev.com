@@ -23,9 +23,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value) => {
-            return value * 2;
-        });
+        const result = mapMapToArray(map, (value) => value * 2);
 
         expect(result).toEqual([
             2,
@@ -46,9 +44,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value, key) => {
-            return `${key}:${value}`;
-        });
+        const result = mapMapToArray(map, (value, key) => `${key}:${value}`);
 
         expect(result).toEqual([
             'x:10',
@@ -71,9 +67,7 @@ describe('mapMapToArray', () => {
         const entriesResult = map.entries();
         const originalEntries = Array.from(entriesResult);
 
-        mapMapToArray(map, (value) => {
-            return value * 10;
-        });
+        mapMapToArray(map, (value) => value * 10);
 
         const entriesResult2 = map.entries();
         const items = Array.from(entriesResult2);
@@ -83,9 +77,7 @@ describe('mapMapToArray', () => {
 
     it('should return an empty array when given an empty map', () => {
         const map = new Map<string, number>();
-        const result = mapMapToArray(map, (value) => {
-            return value * 2;
-        });
+        const result = mapMapToArray(map, (value) => value * 2);
 
         expect(result).toEqual([]);
     });
@@ -102,9 +94,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value) => {
-            return value.toUpperCase();
-        });
+        const result = mapMapToArray(map, (value) => value.toUpperCase());
 
         expect(result).toEqual([
             'HELLO',
@@ -124,9 +114,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value, key) => {
-            return `${key}-${value}`;
-        });
+        const result = mapMapToArray(map, (value, key) => `${key}-${value}`);
 
         expect(result).toEqual([
             '1-one',
@@ -148,9 +136,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value) => {
-            return value / 10;
-        });
+        const result = mapMapToArray(map, (value) => value / 10);
 
         expect(result).toEqual([
             10,
@@ -207,9 +193,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value) => {
-            return value > 1;
-        });
+        const result = mapMapToArray(map, (value) => value > 1);
 
         expect(result).toEqual([
             false,
@@ -233,9 +217,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value) => {
-            return value * 2;
-        });
+        const result = mapMapToArray(map, (value) => value * 2);
 
         expect(result).toEqual([
             2,
@@ -260,9 +242,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value, key) => {
-            return `${key}=${value}`;
-        });
+        const result = mapMapToArray(map, (value, key) => `${key}=${value}`);
 
         expect(result).toEqual([
             '1=true',
@@ -283,9 +263,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value) => {
-            return value * 3;
-        });
+        const result = mapMapToArray(map, (value) => value * 3);
 
         expect(result).toEqual([
             15,
@@ -305,9 +283,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (_, key) => {
-            return key.length;
-        });
+        const result = mapMapToArray(map, (_, key) => key.length);
 
         expect(result).toEqual([
             5,
@@ -331,9 +307,7 @@ describe('mapMapToArray', () => {
             ],
         ]);
 
-        const result = mapMapToArray(map, (value, key) => {
-            return `${key}:${value}`;
-        });
+        const result = mapMapToArray(map, (value, key) => `${key}:${value}`);
 
         expect(result).toEqual([
             'a:hello',

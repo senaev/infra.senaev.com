@@ -56,9 +56,7 @@ describe('renderInstructionsPage', () => {
     // The template carries static list items of its own, so the assertion has to be about
     // what this function adds rather than about the page as a whole.
     it('adds no list items when there are no announcements', () => {
-        const countListItems = (html: string): number => {
-            return html.split('<li>').length - 1;
-        };
+        const countListItems = (html: string): number => html.split('<li>').length - 1;
 
         const renderResult = render({ announcements: [] });
         const countListItemsResult = countListItems(renderResult);

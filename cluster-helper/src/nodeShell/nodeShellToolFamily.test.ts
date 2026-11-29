@@ -23,12 +23,8 @@ const args = {
 
 function createFamily() {
     const requests = {
-        submit: vi.fn<NodeCommandRequests['submit']>(() => {
-            return state;
-        }),
-        status: vi.fn<NodeCommandRequests['status']>(() => {
-            return Promise.resolve(state);
-        }),
+        submit: vi.fn<NodeCommandRequests['submit']>(() => state),
+        status: vi.fn<NodeCommandRequests['status']>(() => Promise.resolve(state)),
         stop: vi.fn<NodeCommandRequests['stop']>().mockResolvedValue('stopped'),
     };
 

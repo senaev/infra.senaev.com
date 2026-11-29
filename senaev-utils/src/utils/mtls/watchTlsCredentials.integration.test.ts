@@ -30,9 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    watchers.splice(0).forEach((watcher) => {
-        return watcher.stop();
-    });
+    watchers.splice(0).forEach((watcher) => watcher.stop());
     vi.useRealTimers();
 });
 
@@ -69,35 +67,29 @@ describe('parseTlsCredentials', () => {
         const files = await issueFiles();
         const other = await issueFiles();
 
-        expect(() => {
-            return parseTlsCredentials({
-                ...files,
-                key: other.key,
-            });
-        }).toThrow('does not belong');
+        expect(() => parseTlsCredentials({
+            ...files,
+            key: other.key,
+        })).toThrow('does not belong');
     });
 
     it('refuses a certificate that another CA signed', async () => {
         const files = await issueFiles();
         const otherCa = await createTestCa('other-ca');
 
-        expect(() => {
-            return parseTlsCredentials({
-                ...files,
-                ca: otherCa.certificatePem,
-            });
-        }).toThrow('not signed by the CA');
+        expect(() => parseTlsCredentials({
+            ...files,
+            ca: otherCa.certificatePem,
+        })).toThrow('not signed by the CA');
     });
 
     it('refuses a half-written file', async () => {
         const files = await issueFiles();
 
-        expect(() => {
-            return parseTlsCredentials({
-                ...files,
-                cert: files.cert.slice(0, 80),
-            });
-        }).toThrow();
+        expect(() => parseTlsCredentials({
+            ...files,
+            cert: files.cert.slice(0, 80),
+        })).toThrow();
     });
 
     it('is valid from the start of the certificate until, but not including, its end', async () => {
@@ -315,9 +307,7 @@ describe('watchTlsCredentials', () => {
     it('does not apply a renewal that was read while stop() was called', async () => {
         const initial = await issueFiles();
         const renewed = await issueFiles();
-        let finishRead: (files: TlsFiles) => void = () => {
-            return undefined;
-        };
+        let finishRead: (files: TlsFiles) => void = () => undefined;
         const { watcher, onChange } = await watch(initial);
 
         mocks.readTlsFiles.mockReturnValueOnce(new Promise<TlsFiles>((resolve) => {

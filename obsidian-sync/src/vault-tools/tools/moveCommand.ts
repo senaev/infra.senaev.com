@@ -68,12 +68,10 @@ async function planLinkUpdates(notes: VaultNotes, path: string, newPath: string,
         new Map([...notes.aliasesByNote].map(([
             note,
             aliases,
-        ]) => {
-            return [
-                rename(note),
-                aliases,
-            ];
-        }))
+        ]) => [
+            rename(note),
+            aliases,
+        ]))
     );
     const mayLinkToOldName = createBacklinkPrefilter(path, notes.aliasesByNote.get(path) ?? []);
     const mayLinkToNewName = createBacklinkPrefilter(newPath, []);
@@ -235,9 +233,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
 
     const notes = await readVaultNotes(config, execution);
     const { updates, skippedLinks } = await planLinkUpdates(notes, path, newPath, execution);
-    const movedNote = updates.find((update) => {
-        return update.source === path;
-    });
+    const movedNote = updates.find((update) => update.source === path);
 
     if (isNote && movedNote === undefined) {
         throw new Error(`Could not read "${path}"`);
@@ -246,12 +242,10 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
     return withFileMutations([
         oldAbsolutePath,
         join(config.root, newPath),
-        ...updates.flatMap((update) => {
-            return [
-                join(config.root, update.source),
-                join(config.root, update.target),
-            ];
-        }),
+        ...updates.flatMap((update) => [
+            join(config.root, update.source),
+            join(config.root, update.target),
+        ]),
     ], async () => {
         if (attachment !== null) {
             const existingBytes = await readFileBytes(oldAbsolutePath, execution);
@@ -279,9 +273,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
             throw new Error('Missing move source');
         }
 
-        await createFileExclusively(newAbsolutePath, movedContent, execution.signal, () => {
-            return execution.changedPath(newPath);
-        }).catch((error: unknown) => {
+        await createFileExclusively(newAbsolutePath, movedContent, execution.signal, () => execution.changedPath(newPath)).catch((error: unknown) => {
             execution.throwIfAborted();
             if (isAlreadyExistsError(error)) {
                 throw new CommandError('already_exists', `"${newPath}" already exists; choose another "newPath"`);
@@ -299,9 +291,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
                 const updateHash = hashContent(update.before);
 
                 assertExpectedHash(currentText, updateHash, 'note');
-                await replaceFileAtomically(absolutePath, update.after, execution.signal, () => {
-                    return execution.changedPath(update.source);
-                });
+                await replaceFileAtomically(absolutePath, update.after, execution.signal, () => execution.changedPath(update.source));
             }
         }
 
@@ -324,12 +314,8 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
         return {
             path,
             newPath,
-            changedNotes: updates.filter((update) => {
-                return update.before !== update.after;
-            }).length,
-            rewrittenLinks: updates.reduce((sum, update) => {
-                return sum + update.rewrittenLinks;
-            }, 0),
+            changedNotes: updates.filter((update) => update.before !== update.after).length,
+            rewrittenLinks: updates.reduce((sum, update) => sum + update.rewrittenLinks, 0),
             ...diffResult,
             skippedLinkCount: skippedLinks.length,
             skippedLinks: skippedLinks.slice(0, MAX_REPORTED_SKIPPED_LINKS),

@@ -157,9 +157,7 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
             formatField('Time', alertTimeRange),
             formatField('Job', stringField4, { code: true }),
             formatField('Pod', stringField5, { code: true }),
-        ].filter((line) => {
-            return line !== null;
-        });
+        ].filter((line) => line !== null);
         const lines = [
             `${statusEmoji}${severityEmoji} ${telegramBold(alertname)} ${telegramLink({
                 text: '🔗',

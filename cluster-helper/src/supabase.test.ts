@@ -41,13 +41,9 @@ describe('insertSupabaseRows', () => {
             return Promise.resolve({
                 ok: false,
                 status: 503,
-                text: () => {
-                    return new Promise((_resolve, reject) => {
-                        signal.addEventListener('abort', () => {
-                            return reject(signal.reason);
-                        }, { once: true });
-                    });
-                },
+                text: () => new Promise((_resolve, reject) => {
+                    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+                }),
             });
         });
 
@@ -56,9 +52,7 @@ describe('insertSupabaseRows', () => {
         const write = insertSupabaseRows('items', [{ title: 'Bread' }]);
         const assertion = expect(write).rejects.toThrow('Supabase write timed out');
 
-        await vi.waitFor(() => {
-            return expect(fetchMock).toHaveBeenCalledTimes(1);
-        });
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
         controller.abort(new Error('Supabase write timed out'));
         await assertion;
         expect(timeout).toHaveBeenCalledWith(30_000);

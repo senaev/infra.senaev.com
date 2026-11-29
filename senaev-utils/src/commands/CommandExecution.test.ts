@@ -36,9 +36,7 @@ describe('neutral command execution', () => {
         first.changedPath('first.md');
         second.changedPath('second.md');
         controller.abort(new Error('first only'));
-        expect(() => {
-            return first.throwIfAborted();
-        }).toThrow('first only');
+        expect(() => first.throwIfAborted()).toThrow('first only');
         await second.checkpoint();
         expect(firstLog.mock.calls).toEqual([
             [

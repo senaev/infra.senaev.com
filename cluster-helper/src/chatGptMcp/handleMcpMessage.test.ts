@@ -25,12 +25,8 @@ function handlers(overrides: { callVaultTool?: CallTool; callCodeTool?: CallTool
 
 const defaultToolHandlers = handlers();
 const ALL_TOOLS = listMcpTools(defaultToolHandlers);
-const OBSIDIAN_TOOLS = ALL_TOOLS.filter((tool) => {
-    return tool.name.startsWith('obsidian-');
-});
-const CODE_TOOLS = ALL_TOOLS.filter((tool) => {
-    return tool.name.startsWith('code-');
-});
+const OBSIDIAN_TOOLS = ALL_TOOLS.filter((tool) => tool.name.startsWith('obsidian-'));
+const CODE_TOOLS = ALL_TOOLS.filter((tool) => tool.name.startsWith('code-'));
 
 describe('handleMcpMessage', () => {
     it('negotiates the requested protocol version on initialize', async () => {
@@ -84,9 +80,7 @@ describe('handleMcpMessage', () => {
             result: { tools: { name: string; description: string; securitySchemes: unknown }[] };
         }).result;
 
-        const mappedItems = tools.map((tool) => {
-            return tool.name;
-        });
+        const mappedItems = tools.map((tool) => tool.name);
 
         expect(mappedItems).toEqual([
             'obsidian-csv_query',
@@ -120,19 +114,13 @@ describe('handleMcpMessage', () => {
             'code-operation_result',
             'code-operation_cancel',
         ]);
-        const allMatch = tools.every((tool) => {
-            return tool.securitySchemes === securitySchemes;
-        });
+        const allMatch = tools.every((tool) => tool.securitySchemes === securitySchemes);
 
         expect(allMatch).toBe(true);
     });
 
     it('points every Obsidian tool to the vault AGENTS.md', () => {
-        const allMatch = OBSIDIAN_TOOLS.filter((tool) => {
-            return !tool.name.startsWith('obsidian-operation');
-        }).every((tool) => {
-            return tool.description.includes('read AGENTS.md with obsidian-read');
-        });
+        const allMatch = OBSIDIAN_TOOLS.filter((tool) => !tool.name.startsWith('obsidian-operation')).every((tool) => tool.description.includes('read AGENTS.md with obsidian-read'));
 
         expect(allMatch).toBe(true);
     });
@@ -342,9 +330,7 @@ describe('code tool proxy', () => {
 describe('describeMcpExchange', () => {
     it('logs the tool name and never its arguments, for every tool', () => {
         for (const name of [
-            ...ALL_TOOLS.map((tool) => {
-                return tool.name;
-            }),
+            ...ALL_TOOLS.map((tool) => tool.name),
             'unknown-tool',
         ]) {
             const requestResult = request('tools/call', {

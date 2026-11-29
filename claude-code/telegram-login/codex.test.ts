@@ -31,12 +31,8 @@ const PROMPT_OUTPUT = [
 ].join('\n');
 
 function createFakeProcess() {
-    let outputListener: (text: string) => void = () => {
-        return undefined;
-    };
-    let exitListener: (exitCode: number | null) => void = () => {
-        return undefined;
-    };
+    let outputListener: (text: string) => void = () => undefined;
+    let exitListener: (exitCode: number | null) => void = () => undefined;
     let killed = false;
     const loginProcess: LoginProcess = {
         onOutput: (listener) => {
@@ -45,9 +41,7 @@ function createFakeProcess() {
         onExit: (listener) => {
             exitListener = listener;
         },
-        writeLine: () => {
-            return undefined;
-        },
+        writeLine: () => undefined,
         kill: () => {
             killed = true;
         },
@@ -55,15 +49,9 @@ function createFakeProcess() {
 
     return {
         loginProcess,
-        output: (text: string) => {
-            return outputListener(text);
-        },
-        exit: (exitCode: number | null) => {
-            return exitListener(exitCode);
-        },
-        wasKilled: () => {
-            return killed;
-        },
+        output: (text: string) => outputListener(text),
+        exit: (exitCode: number | null) => exitListener(exitCode),
+        wasKilled: () => killed,
     };
 }
 
@@ -78,9 +66,7 @@ describe('startCodexDeviceLogin', () => {
 
     it('gives the link and the code without colors, also when the output comes in pieces', async () => {
         const fake = createFakeProcess();
-        const login = startCodexDeviceLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
         const middle = PROMPT_OUTPUT.indexOf('SXSO-F4') + 'SXSO-F4'.length;
 
         const slice2 = PROMPT_OUTPUT.slice(0, middle);
@@ -98,9 +84,7 @@ describe('startCodexDeviceLogin', () => {
 
     it('succeeds when the command prints the success text and exits with 0', async () => {
         const fake = createFakeProcess();
-        const login = startCodexDeviceLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output(PROMPT_OUTPUT);
         fake.output('Successfully logged in\n');
@@ -111,9 +95,7 @@ describe('startCodexDeviceLogin', () => {
 
     it('fails when the command exits with 0 but without the success text', async () => {
         const fake = createFakeProcess();
-        const login = startCodexDeviceLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output(PROMPT_OUTPUT);
         fake.exit(0);
@@ -123,9 +105,7 @@ describe('startCodexDeviceLogin', () => {
 
     it('fails with the last line of the output when the code expires, without the code', async () => {
         const fake = createFakeProcess();
-        const login = startCodexDeviceLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output(PROMPT_OUTPUT);
         fake.output('Error logging in with device code SXSO-F4TZE: device auth timed out after 15 minutes\n');
@@ -139,9 +119,7 @@ describe('startCodexDeviceLogin', () => {
 
     it('fails the prompt when the command stops before it prints the code', async () => {
         const fake = createFakeProcess();
-        const login = startCodexDeviceLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output('Error: failed to request a device code\n');
         fake.exit(1);
@@ -152,9 +130,7 @@ describe('startCodexDeviceLogin', () => {
 
     it('fails the prompt when no code comes in time', async () => {
         const fake = createFakeProcess();
-        const login = startCodexDeviceLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
         const rejection = expect(login.prompt).rejects.toThrow('in time');
 
         await vi.advanceTimersByTimeAsync(TIMEOUTS.promptMs);
@@ -164,9 +140,7 @@ describe('startCodexDeviceLogin', () => {
 
     it('stops a command that hangs after the code expired', async () => {
         const fake = createFakeProcess();
-        const login = startCodexDeviceLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
 
         fake.output(PROMPT_OUTPUT);
         await vi.advanceTimersByTimeAsync(TIMEOUTS.resultMs);
@@ -182,9 +156,7 @@ describe('startCodexDeviceLogin', () => {
 
     it('stops the command on cancel', () => {
         const fake = createFakeProcess();
-        const login = startCodexDeviceLogin(() => {
-            return fake.loginProcess;
-        }, TIMEOUTS);
+        const login = startCodexDeviceLogin(() => fake.loginProcess, TIMEOUTS);
 
         login.cancel();
 
@@ -277,9 +249,7 @@ describe('startCodexPairing', () => {
 
 describe('findLastConnectionError', () => {
     // Lines of daemon.stderr.log with RUST_LOG at info for the remote control module.
-    const failed = (error: string) => {
-        return `2026-11-20T13:17:31.061051Z \u001b[33m WARN\u001b[0m codex_app_server_transport::transport::remote_control::websocket: failed to connect to app-server remote control websocket websocket_url=wss://chatgpt.com/backend-api/wham/remote/control/server server_name=senaev-codex error=${error} error_kind=Other reconnect_attempt=1`;
-    };
+    const failed = (error: string) => `2026-11-20T13:17:31.061051Z \u001b[33m WARN\u001b[0m codex_app_server_transport::transport::remote_control::websocket: failed to connect to app-server remote control websocket websocket_url=wss://chatgpt.com/backend-api/wham/remote/control/server server_name=senaev-codex error=${error} error_kind=Other reconnect_attempt=1`;
 
     it('gives the error of the last failed connection, without colors', () => {
         const log = [

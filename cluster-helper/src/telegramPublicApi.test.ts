@@ -68,17 +68,11 @@ beforeEach(async () => {
     server = Fastify({
         logger: {
             level: 'info',
-            stream: {
-                write: (line: string) => {
-                    return logLines.push(line);
-                },
-            },
+            stream: { write: (line: string) => logLines.push(line) },
         },
     });
     // Same catch-all as the public server.
-    server.get('/*', (_request, reply) => {
-        return reply.code(401).send('Unauthorized');
-    });
+    server.get('/*', (_request, reply) => reply.code(401).send('Unauthorized'));
     await server.register(telegramPublicApi, {
         prefix: TELEGRAM_PUBLIC_API_PATH,
         secret: SECRET,

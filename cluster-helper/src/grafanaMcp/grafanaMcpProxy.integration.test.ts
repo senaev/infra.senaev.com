@@ -41,9 +41,7 @@ function checkAccessToken(authorizationHeader: string | undefined): Promise<Acce
 async function startProxy() {
     server = Fastify();
     // Same catch-all as the public server: routes bound to another host must fall through to it.
-    server.get('/*', (_request, reply) => {
-        return reply.code(401).send('Unauthorized');
-    });
+    server.get('/*', (_request, reply) => reply.code(401).send('Unauthorized'));
     await server.register(grafanaMcpProxy, {
         path: '/grafana',
         mcpDomain: MCP_DOMAIN,
@@ -80,9 +78,7 @@ beforeEach(async () => {
     upstreamStatus = 200;
     upstream = Fastify();
     upstream.removeAllContentTypeParsers();
-    upstream.addContentTypeParser('*', { parseAs: 'string' }, (_request, body, done) => {
-        return done(null, body);
-    });
+    upstream.addContentTypeParser('*', { parseAs: 'string' }, (_request, body, done) => done(null, body));
 
     upstream.route({
         method: [

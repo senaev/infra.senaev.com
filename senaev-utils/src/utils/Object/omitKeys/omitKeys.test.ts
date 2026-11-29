@@ -52,9 +52,7 @@ describe('omitKeys', () => {
             age: 30,
         };
 
-        const expectUserWithoutId = (_value: UserWithoutId) => {
-            return undefined;
-        };
+        const expectUserWithoutId = (_value: UserWithoutId) => undefined;
 
         const maybeUserWithoutId: UserWithoutId = omitKeys(user, ['id']);
 

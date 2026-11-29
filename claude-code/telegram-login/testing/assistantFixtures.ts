@@ -34,9 +34,7 @@ export function loggedInUntil(daysFromNow: number): AuthStatus {
 export function createSession(overrides: Partial<LoginSession> = {}): LoginSession {
     return {
         authorizationUrl: Promise.resolve(LINK),
-        submitCode: vi.fn((): Promise<LoginResult> => {
-            return Promise.resolve({ ok: true });
-        }),
+        submitCode: vi.fn((): Promise<LoginResult> => Promise.resolve({ ok: true })),
         cancel: vi.fn(),
         ...overrides,
     };
@@ -58,21 +56,15 @@ export function setup(initialStatus: AuthStatus, sessions: LoginSession[] = [], 
     const sent: string[] = [];
     let logouts = 0;
     const assistant = createLoginAssistant({
-        getAuthStatus: () => {
-            return Promise.resolve(status);
-        },
-        startLogin: () => {
-            return sessions.shift() ?? createSession();
-        },
+        getAuthStatus: () => Promise.resolve(status),
+        startLogin: () => sessions.shift() ?? createSession(),
         logout: () => {
             logouts++;
             status = LOGGED_OUT;
 
             return Promise.resolve();
         },
-        listMcpServers: () => {
-            return Promise.resolve(mcpServers);
-        },
+        listMcpServers: () => Promise.resolve(mcpServers),
         startMcpLogin: (serverName) => {
             mcpLogins.push(serverName);
 
@@ -83,9 +75,7 @@ export function setup(initialStatus: AuthStatus, sessions: LoginSession[] = [], 
 
             return Promise.resolve();
         },
-        readMcpNotices: () => {
-            return Promise.resolve(storedNotices);
-        },
+        readMcpNotices: () => Promise.resolve(storedNotices),
         writeMcpNotices: (serverNames) => {
             storedNotices = serverNames;
 
@@ -123,25 +113,19 @@ export function setup(initialStatus: AuthStatus, sessions: LoginSession[] = [], 
 
             return Promise.resolve();
         },
-        now: () => {
-            return new Date(now);
-        },
+        now: () => new Date(now),
     });
 
     return {
         assistant,
         sent,
-        logouts: () => {
-            return logouts;
-        },
+        logouts: () => logouts,
         mcpLogins,
         mcpLogouts,
         keyboards,
         editable,
         panelEdits,
-        storedNotices: () => {
-            return storedNotices;
-        },
+        storedNotices: () => storedNotices,
         setStoredNotices: (value: string[]) => {
             storedNotices = value;
         },
@@ -191,43 +175,19 @@ export function dependenciesWith(overrides: Partial<AssistantDependencies>): Ass
 
             return Promise.resolve(loggedInUntilResult);
         },
-        startLogin: () => {
-            return createSession();
-        },
-        logout: () => {
-            return Promise.resolve();
-        },
-        listMcpServers: () => {
-            return Promise.resolve([DATADOG_CONNECTED]);
-        },
-        startMcpLogin: () => {
-            return createSession();
-        },
-        logoutMcpServer: () => {
-            return Promise.resolve();
-        },
-        readMcpNotices: () => {
-            return Promise.resolve([]);
-        },
-        writeMcpNotices: () => {
-            return Promise.resolve();
-        },
-        sendMarkdown: () => {
-            return Promise.resolve();
-        },
+        startLogin: () => createSession(),
+        logout: () => Promise.resolve(),
+        listMcpServers: () => Promise.resolve([DATADOG_CONNECTED]),
+        startMcpLogin: () => createSession(),
+        logoutMcpServer: () => Promise.resolve(),
+        readMcpNotices: () => Promise.resolve([]),
+        writeMcpNotices: () => Promise.resolve(),
+        sendMarkdown: () => Promise.resolve(),
         sendEditableMarkdown: () => {
-            return {
-                edit: () => {
-                    return Promise.resolve();
-                },
-            };
+            return { edit: () => Promise.resolve() };
         },
-        editMarkdown: () => {
-            return Promise.resolve();
-        },
-        now: () => {
-            return NOW;
-        },
+        editMarkdown: () => Promise.resolve(),
+        now: () => NOW,
         ...overrides,
     };
 }

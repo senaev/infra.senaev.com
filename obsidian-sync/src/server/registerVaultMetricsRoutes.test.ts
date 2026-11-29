@@ -17,17 +17,13 @@ const servers: FastifyInstance[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-    const serversItems = servers.map((server) => {
-        return server.close();
-    });
+    const serversItems = servers.map((server) => server.close());
 
     await Promise.all(serversItems);
-    const rootsItems = roots.map((root) => {
-        return rm(root, {
-            recursive: true,
-            force: true,
-        });
-    });
+    const rootsItems = roots.map((root) => rm(root, {
+        recursive: true,
+        force: true,
+    }));
 
     await Promise.all(rootsItems);
     servers.length = 0;

@@ -166,6 +166,50 @@ export default [
             '@stylistic': stylistic,
             'import-x': pluginImportX,
             'no-only-tests': pluginNoOnlyTests,
+            local: {
+                rules: {
+                    'no-parenthesized-arrow-body': {
+                        meta: {
+                            type: 'layout',
+                            fixable: 'code',
+                            schema: [],
+                            messages: {
+                                useBlock: 'Use braces and an explicit return for a parenthesized arrow function body.',
+                            },
+                        },
+                        create (context) {
+                            const { sourceCode } = context;
+
+                            return {
+                                ArrowFunctionExpression (node) {
+                                    if (node.body.type === 'BlockStatement') {
+                                        return;
+                                    }
+
+                                    const opening = sourceCode.getTokenBefore(node.body);
+
+                                    if (opening?.value !== '(') {
+                                        return;
+                                    }
+
+                                    const range = [
+                                        opening.range[0],
+                                        node.range[1],
+                                    ];
+
+                                    context.report({
+                                        node,
+                                        messageId: 'useBlock',
+                                        fix (fixer) {
+                                            return fixer.replaceTextRange(range, `{ return ${sourceCode.text.slice(...range)}; }`);
+                                        },
+                                    });
+                                },
+                            };
+                        },
+                    },
+                },
+            },
         },
         rules: {
             'one-var': [
@@ -448,10 +492,7 @@ export default [
                 'error',
                 'always',
             ],
-            'arrow-body-style': [
-                'error',
-                'always',
-            ],
+            'local/no-parenthesized-arrow-body': 'error',
             'brace-style': [
                 'error',
                 '1tbs',

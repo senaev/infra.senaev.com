@@ -30,9 +30,7 @@ category — одно из:
 ${Object.entries(CATEGORIES).map(([
     id,
     description,
-]) => {
-    return `- ${id}: ${description}`;
-}).join('\n')}
+]) => `- ${id}: ${description}`).join('\n')}
 
 sentiment — тон автора сообщения: ${SENTIMENTS.join(', ')}.
 urgent — true, только если получателю нужно что-то сделать в ближайшие 24 часа: срок сегодня или завтра, прямая просьба сделать что-то сейчас, авария или угроза здоровью.
@@ -373,9 +371,7 @@ async function runMode(mode) {
 
         score.valid++;
 
-        const wrongFields = FIELDS.filter((field) => {
-            return !isCorrect(testCase[field], answer[field]);
-        });
+        const wrongFields = FIELDS.filter((field) => !isCorrect(testCase[field], answer[field]));
 
         for (const field of FIELDS) {
             if (!wrongFields.includes(field)) {
@@ -388,9 +384,7 @@ async function runMode(mode) {
             continue;
         }
 
-        const details = wrongFields.map((field) => {
-            return `${field}=${answer[field]} (expected ${[testCase[field]].flat().join('|')})`;
-        });
+        const details = wrongFields.map((field) => `${field}=${answer[field]} (expected ${[testCase[field]].flat().join('|')})`);
 
         mistakes.push(`#${index + 1} ${details.join(', ')} — ${testCase.text.slice(0, 60)}`);
     }

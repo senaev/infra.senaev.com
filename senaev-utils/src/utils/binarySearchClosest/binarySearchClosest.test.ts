@@ -15,9 +15,7 @@ describe('binarySearchClosest', () => {
             4,
             5,
         ];
-        const compareFunction = (a: number) => {
-            return a - 3;
-        };
+        const compareFunction = (a: number) => a - 3;
         const result = binarySearchClosest(arr, compareFunction);
 
         expect(result).toBe(2);
@@ -30,26 +28,18 @@ describe('binarySearchClosest', () => {
             4,
             5,
             6,
-        ], (a: number) => {
-            return a - 3;
-        });
+        ], (a: number) => a - 3);
 
         expect(result).toBe(1);
     });
 
     it('should throw error for an empty array', () => {
-        expect(() => {
-            return binarySearchClosest([], (a: number) => {
-                return a - 3;
-            });
-        }).toThrowError();
+        expect(() => binarySearchClosest([], (a: number) => a - 3)).toThrowError();
     });
 
     it('should handle arrays with one element', () => {
         const arr = [3];
-        const compareFunction = (a: number) => {
-            return a - 3;
-        };
+        const compareFunction = (a: number) => a - 3;
         const result = binarySearchClosest(arr, compareFunction);
 
         expect(result).toBe(0);
@@ -60,9 +50,7 @@ describe('binarySearchClosest', () => {
             1,
             3,
         ];
-        const compareFunction = (a: number) => {
-            return a - 2;
-        };
+        const compareFunction = (a: number) => a - 2;
         const result = binarySearchClosest(arr, compareFunction);
 
         expect(result).toBe(0);
@@ -74,14 +62,10 @@ describe('binarySearchClosest', () => {
             3,
         ];
 
-        const binarySearchClosestResult = binarySearchClosest(arr, (a: number) => {
-            return a - 2.0001;
-        });
+        const binarySearchClosestResult = binarySearchClosest(arr, (a: number) => a - 2.0001);
 
         expect(binarySearchClosestResult).toBe(1);
-        const binarySearchClosestResult2 = binarySearchClosest(arr, (a: number) => {
-            return a - 1.99999;
-        });
+        const binarySearchClosestResult2 = binarySearchClosest(arr, (a: number) => a - 1.99999);
 
         expect(binarySearchClosestResult2).toBe(0);
     });
@@ -93,14 +77,10 @@ describe('binarySearchClosest', () => {
             3,
         ];
 
-        const binarySearchClosestResult = binarySearchClosest(arr, (a: number) => {
-            return a - 2.0001;
-        });
+        const binarySearchClosestResult = binarySearchClosest(arr, (a: number) => a - 2.0001);
 
         expect(binarySearchClosestResult).toBe(2);
-        const binarySearchClosestResult2 = binarySearchClosest(arr, (a: number) => {
-            return a - 1.99999;
-        });
+        const binarySearchClosestResult2 = binarySearchClosest(arr, (a: number) => a - 1.99999);
 
         expect(binarySearchClosestResult2).toBe(1);
     });
@@ -120,14 +100,10 @@ describe('binarySearchClosest', () => {
             10,
         ];
 
-        const binarySearchClosestResult2 = binarySearchClosest(arr, (a) => {
-            return a / 3.001 - 3;
-        });
+        const binarySearchClosestResult2 = binarySearchClosest(arr, (a) => a / 3.001 - 3);
 
         expect(binarySearchClosestResult2).toBe(9);
-        const binarySearchClosestResult = binarySearchClosest(arr, (a) => {
-            return a / 2.5 - 2;
-        });
+        const binarySearchClosestResult = binarySearchClosest(arr, (a) => a / 2.5 - 2);
 
         expect(binarySearchClosestResult).toBe(5);
     });

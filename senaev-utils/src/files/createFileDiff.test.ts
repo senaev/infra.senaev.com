@@ -15,9 +15,7 @@ describe('createFileDiff', () => {
     });
 
     it('keeps only 3 lines of context around a change', () => {
-        const before = `${Array.from({ length: 20 }, (_, index) => {
-            return `line ${index}`;
-        }).join('\n')}\n`;
+        const before = `${Array.from({ length: 20 }, (_, index) => `line ${index}`).join('\n')}\n`;
         const updatedText = before.replace('line 10\n', 'changed\n');
         const { diff } = createFileDiff('Note.md', before, updatedText);
 

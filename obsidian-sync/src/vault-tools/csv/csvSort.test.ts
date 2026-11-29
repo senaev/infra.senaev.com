@@ -89,11 +89,7 @@ it.each([
     '{}',
     '{"sort":null}',
     '{"sort":[],"typo":true}',
-    JSON.stringify({
-        sort: Array.from({ length: 17 }, () => {
-            return sort('id');
-        }),
-    }),
+    JSON.stringify({ sort: Array.from({ length: 17 }, () => sort('id')) }),
     ...[
         null,
         {},
@@ -106,9 +102,7 @@ it.each([
             type: 'text',
         },
     ]
-        .map((entry) => {
-            return JSON.stringify({ sort: [entry] });
-        }),
+        .map((entry) => JSON.stringify({ sort: [entry] })),
 ])('rejects malformed settings: %s', (params) => {
     const runResult = run(params);
 

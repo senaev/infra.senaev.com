@@ -11,9 +11,7 @@ const RECORD_RETENTION_MS = 24 * 60 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const subscribeShutdown = createShutdownController(
     process,
-    (error) => {
-        return logger.error(error, '❌ node-shell shutdown failed');
-    }
+    (error) => logger.error(error, '❌ node-shell shutdown failed')
 );
 
 async function main(): Promise<void> {
@@ -31,9 +29,7 @@ async function main(): Promise<void> {
         clearInterval(cleanupTimer);
         certificates.stop();
     });
-    subscribeShutdown(() => {
-        return server.close();
-    });
+    subscribeShutdown(() => server.close());
 
     await server.listen({
         port: PORT,

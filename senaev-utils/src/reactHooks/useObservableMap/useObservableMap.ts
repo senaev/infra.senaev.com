@@ -12,10 +12,8 @@ export function useObservableMap<K, V>(initialValue?: Iterable<readonly [K, V]> 
 
     const mapRef = useRef<ObservableMap<K, V>>(new ObservableMap(initialValue));
 
-    useEffect(() => {
-        return mapRef.current.subscribe(reload);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(() => mapRef.current.subscribe(reload), []);
 
     return [
         // eslint-disable-next-line react-hooks/refs

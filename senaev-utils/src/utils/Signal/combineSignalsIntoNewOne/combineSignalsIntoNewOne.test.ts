@@ -34,9 +34,7 @@ describe('combineSignalsIntoNewOne', () => {
                 secondSignal,
                 thirdSignal,
             ],
-            (a, b, c) => {
-                return a + b + c;
-            },
+            (a, b, c) => a + b + c,
             equalityChecker
         );
 
@@ -132,9 +130,7 @@ describe('combineSignalsIntoNewOne', () => {
         ], deepEqual);
 
         function isArraySumEven(arr: number[]) {
-            return arr.reduce((prev, curr) => {
-                return prev + curr;
-            }, 0) % 2 === 0;
+            return arr.reduce((prev, curr) => prev + curr, 0) % 2 === 0;
         }
 
         const { signal, teardown } = combineSignalsIntoNewOne([originalSignal], isArraySumEven);
@@ -249,9 +245,7 @@ describe('combineSignalsIntoNewOne', () => {
 
         latch.dispatch(41);
 
-        const { signal } = combineSignalsIntoNewOne([latch], (a) => {
-            return (a ?? 0) + 1;
-        });
+        const { signal } = combineSignalsIntoNewOne([latch], (a) => (a ?? 0) + 1);
 
         signal.subscribe(spy);
 

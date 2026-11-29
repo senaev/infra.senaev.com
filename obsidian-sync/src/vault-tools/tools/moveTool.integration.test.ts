@@ -24,11 +24,7 @@ afterEach(async () => {
 function exists(testVault: TestVault, path: string): Promise<boolean> {
     const filePath = testVault.path(path);
 
-    return access(filePath).then(() => {
-        return true;
-    }, () => {
-        return false;
-    });
+    return access(filePath).then(() => true, () => false);
 }
 
 function read(testVault: TestVault, path: string): Promise<string> {
@@ -78,9 +74,7 @@ describe('moveTool', { timeout: 30000 }, () => {
         ].join('\n');
 
         expect(readResult2).toBe(joinResult);
-        const diffsItems = result.diffs.map((diff) => {
-            return diff.path;
-        });
+        const diffsItems = result.diffs.map((diff) => diff.path);
 
         expect(diffsItems).toEqual([
             'diary/2026-10-10.md',

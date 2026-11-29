@@ -69,11 +69,7 @@ export function todayInTimeZone(timeZone: string, now: Date = new Date()): Calen
         day: 'numeric',
     }).formatToParts(now);
 
-    const read = (type: Intl.DateTimeFormatPartTypes): number => {
-        return Number(parts.find((part) => {
-            return part.type === type;
-        })?.value);
-    };
+    const read = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((part) => part.type === type)?.value);
 
     return {
         year: read('year'),

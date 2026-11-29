@@ -48,9 +48,7 @@ it('retains other entries and advances pagination when a file disappears after s
             },
         ],
     });
-    const entriesItems = result.entries.map((entry) => {
-        return entry.path;
-    });
+    const entriesItems = result.entries.map((entry) => entry.path);
 
     expect(entriesItems).toEqual(['b.csv']);
 });
@@ -73,9 +71,7 @@ it('reports a hashing read failure without losing other entries', async () => {
             message: 'Permission denied',
         },
     ]);
-    const entriesItems = result.entries.map((entry) => {
-        return entry.path;
-    });
+    const entriesItems = result.entries.map((entry) => entry.path);
 
     expect(entriesItems).toEqual(['b.csv']);
 });

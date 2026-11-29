@@ -93,9 +93,7 @@ describe('standalone typed run command', () => {
         });
 
         try {
-            await vi.waitFor(() => {
-                return expect(log).toHaveBeenCalledWith('stdout', 'ready');
-            }, { timeout: 10000 });
+            await vi.waitFor(() => expect(log).toHaveBeenCalledWith('stdout', 'ready'), { timeout: 10000 });
             const joined = join(root, 'demo/shell.pid');
             const trimmed = (await readFile(joined, 'utf8')).trim();
             const pid = Number(trimmed);
@@ -105,9 +103,7 @@ describe('standalone typed run command', () => {
             expect(await observed).toEqual({ error: reason });
             const expectedObject = expect.objectContaining({ code: 'ESRCH' });
 
-            expect(() => {
-                return process.kill(-pid, 0);
-            }).toThrow(expectedObject);
+            expect(() => process.kill(-pid, 0)).toThrow(expectedObject);
         } finally {
             controller.abort(reason);
             await observed;

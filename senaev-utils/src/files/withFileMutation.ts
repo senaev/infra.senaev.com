@@ -13,20 +13,14 @@ export async function withFileMutation<T>(path: string, run: () => Promise<T>, e
 /** Reserve overlapping write sets without waiting or deadlocking parallel mutations. */
 export async function withFileMutations<T>(paths: readonly string[], run: () => Promise<T>, execution: CommandExecution): Promise<T> {
     await execution.checkpoint();
-    if (paths.some((path) => {
-        return reserved.has(path);
-    })) {
+    if (paths.some((path) => reserved.has(path))) {
         throw new CommandError('conflict', 'Another mutation of this file is in progress');
     }
 
-    paths.forEach((path) => {
-        return reserved.add(path);
-    });
+    paths.forEach((path) => reserved.add(path));
     try {
         return await run();
     } finally {
-        paths.forEach((path) => {
-            return reserved.delete(path);
-        });
+        paths.forEach((path) => reserved.delete(path));
     }
 }

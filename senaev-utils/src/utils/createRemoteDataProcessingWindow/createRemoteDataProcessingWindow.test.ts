@@ -308,18 +308,16 @@ describe('createRemoteDataProcessingWindow', () => {
     });
 
     it('should handle slow remote data loading', async () => {
-        const loadNextItems = vi.fn().mockImplementation(({ count }) => {
-            return new Promise((resolve) => {
-                setTimeout(() => {
-                    const randomResult = Math.random();
+        const loadNextItems = vi.fn().mockImplementation(({ count }) => new Promise((resolve) => {
+            setTimeout(() => {
+                const randomResult = Math.random();
 
-                    resolve({
-                        items: createArray(count, randomResult),
-                        isLast: false,
-                    });
-                }, 10);
-            });
-        });
+                resolve({
+                    items: createArray(count, randomResult),
+                    isLast: false,
+                });
+            }, 10);
+        }));
 
         const extractItems = createRemoteDataProcessingWindow({
             bufferSize: 10,
@@ -356,9 +354,7 @@ describe('createRemoteDataProcessingWindow', () => {
             loadNextItems,
         });
 
-        await expect(() => {
-            return extractItems(10);
-        }).rejects.toThrow('createRemoteDataProcessingWindow: requestedItemsCount=[10] must be less than bufferSize=[5]');
+        await expect(() => extractItems(10)).rejects.toThrow('createRemoteDataProcessingWindow: requestedItemsCount=[10] must be less than bufferSize=[5]');
     });
 
     it('should handle invalid requestedItemsCount (non-positive integer)', async () => {
@@ -509,12 +505,10 @@ describe('createRemoteDataProcessingWindow', () => {
     });
 
     it('should handle buffer size of 1', async () => {
-        const loadNextItems = vi.fn().mockImplementation(({ count }) => {
-            return Promise.resolve({
-                items: createArray(count, 'item'),
-                isLast: false,
-            });
-        });
+        const loadNextItems = vi.fn().mockImplementation(({ count }) => Promise.resolve({
+            items: createArray(count, 'item'),
+            isLast: false,
+        }));
 
         const extractItems = createRemoteDataProcessingWindow({
             bufferSize: 1,
@@ -541,12 +535,10 @@ describe('createRemoteDataProcessingWindow', () => {
     });
 
     it('should reject next call if previous one is not finished', async () => {
-        const loadNextItems = vi.fn().mockImplementation(({ count }) => {
-            return Promise.resolve({
-                items: createArray(count, 'item'),
-                isLast: false,
-            });
-        });
+        const loadNextItems = vi.fn().mockImplementation(({ count }) => Promise.resolve({
+            items: createArray(count, 'item'),
+            isLast: false,
+        }));
 
         const extractItems = createRemoteDataProcessingWindow({
             bufferSize: 1,
@@ -555,9 +547,7 @@ describe('createRemoteDataProcessingWindow', () => {
 
         const promise1 = extractItems(1);
 
-        expect(() => {
-            return extractItems(1);
-        }).toThrow('restrictParallelCalls errorMessage=[createRemoteDataProcessingWindow] previous call is not finished, do not call function in paralle');
+        expect(() => extractItems(1)).toThrow('restrictParallelCalls errorMessage=[createRemoteDataProcessingWindow] previous call is not finished, do not call function in paralle');
 
         const result1 = await promise1;
 
@@ -769,12 +759,10 @@ describe('createRemoteDataProcessingWindow', () => {
 
     it('should return successfully loaded items before error', async () => {
         const loadNextItems = callFirstThenOther(
-            () => {
-                return Promise.resolve({
-                    items: createArray(5, 0),
-                    isLast: false,
-                });
-            },
+            () => Promise.resolve({
+                items: createArray(5, 0),
+                isLast: false,
+            }),
             () => {
                 throw new Error('Network error');
             }

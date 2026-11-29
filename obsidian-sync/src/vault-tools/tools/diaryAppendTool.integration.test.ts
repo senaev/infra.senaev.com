@@ -15,9 +15,7 @@ import { diaryAppendTool } from './diaryAppendTool';
 const DAY = 'periodic/day/2026-11-18.md';
 const OTHER_DAY = 'periodic/day/2026-11-17.md';
 const MARKER = '⬆️ Daily Note ⬆️';
-const record = (day: string, text: string) => {
-    return new RegExp(`\\[\\[${day}\\|🎙️ \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\]\\]: ${text} ✍️`);
-};
+const record = (day: string, text: string) => new RegExp(`\\[\\[${day}\\|🎙️ \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\]\\]: ${text} ✍️`);
 
 let vault: TestVault | undefined;
 
@@ -281,11 +279,7 @@ describe('diaryAppendTool', () => {
                         text: 'Record.',
                     },
                 ],
-            }, execution).then(() => {
-                return undefined;
-            }, (reason: unknown) => {
-                return reason;
-            });
+            }, execution).then(() => undefined, (reason: unknown) => reason);
             const filePath = path(DAY);
             const content = await readFile(filePath, 'utf8');
             const edited = calls >= k;

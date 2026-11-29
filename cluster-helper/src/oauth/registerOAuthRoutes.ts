@@ -267,9 +267,7 @@ export const oauthRoutes: FastifyPluginAsync<OAuthRoutesOptions> = async (instan
     const serveProtectedResourceMetadata = (metadataPath: string, mcpPath: string) => {
         const metadata = authorizationServer.protectedResourceMetadata(`https://${mcpDomain}${mcpPath}`);
 
-        instance.get(metadataPath, onMcpDomain, (_request, reply) => {
-            return reply.send(metadata);
-        });
+        instance.get(metadataPath, onMcpDomain, (_request, reply) => reply.send(metadata));
     };
 
     serveProtectedResourceMetadata('/.well-known/oauth-protected-resource', mcpPaths[0]);

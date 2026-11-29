@@ -99,9 +99,7 @@ export async function readNoteTracking(relativePath: string): Promise<NoteTracki
 function warnAboutRepeatedKey(relativePath: string, frontmatter: string): void {
     const occurrences = frontmatter
         .split('\n')
-        .filter((line) => {
-            return line.trim().startsWith(`${TRACKING_KEY}:`);
-        }).length;
+        .filter((line) => line.trim().startsWith(`${TRACKING_KEY}:`)).length;
 
     if (occurrences > 1) {
         logger.warn(

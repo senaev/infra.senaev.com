@@ -112,16 +112,12 @@ export function processMarkdownImage(input: Tokens.Image): string {
         })
         .filter(([
             , value,
-        ]) => {
-            return Boolean(value);
-        });
+        ]) => Boolean(value));
 
     const attributesString = attributes.map(([
         key,
         value,
-    ]) => {
-        return `${key}="${value}"`;
-    }).join(' ');
+    ]) => `${key}="${value}"`).join(' ');
 
     return `<img ${attributesString}>`;
 }

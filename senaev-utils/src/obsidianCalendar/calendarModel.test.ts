@@ -24,9 +24,7 @@ const VAULT_LINKS: Record<string, string> = {
     '../../Journal': 'Journal.md',
 };
 
-const resolveLink: ResolveLink = (linkpath) => {
-    return VAULT_LINKS[linkpath] ?? null;
-};
+const resolveLink: ResolveLink = (linkpath) => VAULT_LINKS[linkpath] ?? null;
 
 const GYM = {
     name: 'Gym',
@@ -174,9 +172,7 @@ describe('buildCalendarModel', () => {
                 name: 'A',
                 path: 'A.md',
             },
-            () => {
-                return 'A.md';
-            }
+            () => 'A.md'
         );
 
         expect(model.counts).toEqual({
@@ -184,9 +180,7 @@ describe('buildCalendarModel', () => {
             cancelled: 1,
             done: 2,
         });
-        const mappedItems = model.years.map((year) => {
-            return year.year;
-        });
+        const mappedItems = model.years.map((year) => year.year);
 
         expect(mappedItems).toEqual([
             '2024',
@@ -268,14 +262,10 @@ describe('buildYearGrid', () => {
             null,
             '2026-11-01',
         ]);
-        const allMatch = november?.weeks.every((week) => {
-            return week.length === 7;
-        });
+        const allMatch = november?.weeks.every((week) => week.length === 7);
 
         expect(allMatch).toBe(true);
-        const filteredItems = november?.weeks.flat().filter((day) => {
-            return day !== null;
-        });
+        const filteredItems = november?.weeks.flat().filter((day) => day !== null);
 
         expect(filteredItems).toHaveLength(30);
     });
@@ -284,21 +274,13 @@ describe('buildYearGrid', () => {
         const months = buildYearGrid(2026);
 
         // 2026-05-31 is a Sunday, so June would touch May. No other month of 2026 ends on a Sunday.
-        const mappedItems = months.filter((month) => {
-            return month.separated;
-        }).map((month) => {
-            return month.month;
-        });
+        const mappedItems = months.filter((month) => month.separated).map((month) => month.month);
 
         expect(mappedItems).toEqual([6]);
         expect(months[0]?.separated).toBe(false);
 
         // With Sunday-first weeks the last row is Saturday: 2026-01-31, 2026-02-28 and 2026-10-31 are Saturdays.
-        const mappedItems2 = buildYearGrid(2026, 0).filter((month) => {
-            return month.separated;
-        }).map((month) => {
-            return month.month;
-        });
+        const mappedItems2 = buildYearGrid(2026, 0).filter((month) => month.separated).map((month) => month.month);
 
         expect(mappedItems2).toEqual([
             2,
@@ -313,9 +295,7 @@ describe('buildYearGrid', () => {
 
         // Every month has its own columns: a month of 28 to 31 days spans 5 or 6 week columns, and 4 when it
         // is a February that starts on the first day of the week.
-        const reducedValue = months.reduce((sum, month) => {
-            return sum + month.weeks.length;
-        }, 0);
+        const reducedValue = months.reduce((sum, month) => sum + month.weeks.length, 0);
 
         expect(weekColumns).toBe(reducedValue);
         expect(weekColumns).toBeGreaterThanOrEqual(12 * 4);
@@ -340,9 +320,7 @@ describe('buildYearGrid', () => {
             2024,
             2025,
             2026,
-        ].map((year) => {
-            return buildYearGrid(year);
-        });
+        ].map((year) => buildYearGrid(year));
         const widthOf = (months: ReturnType<typeof buildYearGrid>) => {
             const size = widestGrid([months]);
 
@@ -351,9 +329,7 @@ describe('buildYearGrid', () => {
         const widest = widestGrid(years);
 
         // Several of these years have the same number of columns, so only the gaps tell them apart.
-        expect(new Set(years.map((months) => {
-            return widestGrid([months])?.columns;
-        })).size).toBeLessThan(years.length);
+        expect(new Set(years.map((months) => widestGrid([months])?.columns)).size).toBeLessThan(years.length);
         expect(widest).not.toBeNull();
         const mappedItems = years.map(widthOf);
         const maxResult = Math.max(...mappedItems);
@@ -372,9 +348,7 @@ describe('buildYearGrid', () => {
         const indexOfResult = february?.weeks[0]?.indexOf('2024-02-01');
 
         expect(indexOfResult).toBe(4);
-        const filteredItems = february?.weeks.flat().filter((day) => {
-            return day !== null;
-        });
+        const filteredItems = february?.weeks.flat().filter((day) => day !== null);
 
         expect(filteredItems).toHaveLength(29);
     });

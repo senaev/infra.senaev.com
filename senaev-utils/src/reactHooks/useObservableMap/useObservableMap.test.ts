@@ -23,9 +23,7 @@ describe('useObservableMap', () => {
             ],
         ]);
 
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         const item2 = result.current[0].get('key1');
 
@@ -38,9 +36,7 @@ describe('useObservableMap', () => {
 
     it('should set new values and trigger reload', () => {
         const initialMap = new Map();
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         expect(result.current[1]).toBe(0);
 
@@ -61,9 +57,7 @@ describe('useObservableMap', () => {
                 'value1',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         expect(result.current[1]).toBe(0);
 
@@ -84,9 +78,7 @@ describe('useObservableMap', () => {
                 'value1',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         expect(result.current[1]).toBe(0);
 
@@ -111,9 +103,7 @@ describe('useObservableMap', () => {
                 'value2',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         expect(result.current[1]).toBe(0);
 
@@ -139,9 +129,7 @@ describe('useObservableMap', () => {
                 'value1',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         expect(result.current[1]).toBe(0);
 
@@ -165,9 +153,7 @@ describe('useObservableMap', () => {
                 'value2',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         const keysResult = result.current[0].keys();
         const keys = Array.from(keysResult);
@@ -189,9 +175,7 @@ describe('useObservableMap', () => {
                 'value2',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         const entriesResult = result.current[0].entries();
         const entries = Array.from(entriesResult);
@@ -219,9 +203,7 @@ describe('useObservableMap', () => {
                 'value2',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         const valuesResult = result.current[0].values();
         const values = Array.from(valuesResult);
@@ -243,9 +225,7 @@ describe('useObservableMap', () => {
                 'value2',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         const forEachResults: Array<[string, string]> = [];
 
@@ -279,9 +259,7 @@ describe('useObservableMap', () => {
                 'value2',
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         const hasItem2 = result.current[0].has('key1');
 
@@ -309,9 +287,7 @@ describe('useObservableMap', () => {
                 { complex: 'object' },
             ],
         ]);
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         const item2 = result.current[0].get(1);
 
@@ -326,9 +302,7 @@ describe('useObservableMap', () => {
 
     it('should handle multiple operations and increment reload index', () => {
         const initialMap = new Map();
-        const { result } = renderHook(() => {
-            return useObservableMap(initialMap);
-        });
+        const { result } = renderHook(() => useObservableMap(initialMap));
 
         expect(result.current[1]).toBe(0);
 

@@ -148,9 +148,7 @@ export class AbortableProcess {
             startTimestamp: this.startTimestamp,
             children: Array.from(
                 values2,
-                (process) => {
-                    return process.toJSON();
-                }
+                (process) => process.toJSON()
             ),
         };
 

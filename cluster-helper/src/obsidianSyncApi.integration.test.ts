@@ -67,9 +67,7 @@ beforeAll(async () => {
 afterAll(async () => {
     await client?.close();
     server.closeAllConnections();
-    await new Promise((resolve) => {
-        return server.close(resolve);
-    });
+    await new Promise((resolve) => server.close(resolve));
 });
 
 describe('the obsidian-sync API over real mTLS', () => {

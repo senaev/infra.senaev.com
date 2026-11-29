@@ -77,28 +77,26 @@ export default function Page(): JSX.Element {
                 {
                     HEADER_LINKS.map(({
                         label, text, link,
-                    }) => {
-                        return <span
-                            key={link}
-                            className={styles.MainPage__tag}
-                        >
-                            {`${label}:`}
-                            {NON_BREAKING_SPACE}
-                            {
-                                link.startsWith('/')
-                                    ? <Link href={link}>
-                                        {text}
-                                    </Link>
-                                    : <a
-                                        href={link}
-                                        target={'_blank'}
-                                        rel={'noreferrer'}
-                                    >
-                                        {text}
-                                    </a>
-                            }
-                        </span>;
-                    })
+                    }) => <span
+                        key={link}
+                        className={styles.MainPage__tag}
+                    >
+                        {`${label}:`}
+                        {NON_BREAKING_SPACE}
+                        {
+                            link.startsWith('/')
+                                ? <Link href={link}>
+                                    {text}
+                                </Link>
+                                : <a
+                                    href={link}
+                                    target={'_blank'}
+                                    rel={'noreferrer'}
+                                >
+                                    {text}
+                                </a>
+                        }
+                    </span>)
                 }
             </nav>
 
@@ -107,11 +105,9 @@ export default function Page(): JSX.Element {
                     {'About Me'}
                 </h2>
                 {
-                    SENAEV_ELEVATOR_PITCH.map((info, i) => {
-                        return <p key={i}>
-                            {info}
-                        </p>;
-                    })
+                    SENAEV_ELEVATOR_PITCH.map((info, i) => <p key={i}>
+                        {info}
+                    </p>)
                 }
             </section>
 

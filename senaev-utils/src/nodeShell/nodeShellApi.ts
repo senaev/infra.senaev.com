@@ -56,9 +56,7 @@ function readExecution(body: Record<string, unknown>): NodeShellExecutionResult 
 
 /** Every call goes through the client, because node-shell rejects a caller without its certificate. */
 export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShellApi {
-    const executionPath = (executionId: string) => {
-        return `${NODE_SHELL_EXECUTIONS_PATH}/${encodeURIComponent(executionId)}`;
-    };
+    const executionPath = (executionId: string) => `${NODE_SHELL_EXECUTIONS_PATH}/${encodeURIComponent(executionId)}`;
 
     return {
         async startExecution(executionId, command) {
@@ -76,9 +74,7 @@ export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShell
                 return { kind: 'started' };
             }
 
-            const body = await readBody(response).catch(() => {
-                return undefined;
-            });
+            const body = await readBody(response).catch(() => undefined);
 
             return {
                 kind: 'refused',

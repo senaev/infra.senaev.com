@@ -66,9 +66,7 @@ async function searchNote(path: string, content: string, options: SearchOptions,
         return (pattern.test(title) ? [index] : []);
     });
 
-    titleMatches.forEach((index) => {
-        return matchedQueryIndexes.add(index);
-    });
+    titleMatches.forEach((index) => matchedQueryIndexes.add(index));
 
     const lines = content.split('\n');
     const matches: LineMatch[] = [];
@@ -91,9 +89,7 @@ async function searchNote(path: string, content: string, options: SearchOptions,
         }
 
         hitCount += 1;
-        lineQueries.forEach((index) => {
-            return matchedQueryIndexes.add(index);
-        });
+        lineQueries.forEach((index) => matchedQueryIndexes.add(index));
 
         if (matches.length >= options.maxMatchesPerFile) {
             continue;
@@ -107,15 +103,9 @@ async function searchNote(path: string, content: string, options: SearchOptions,
         matches.push({
             line: lineIndex + 1,
             text: shorten(line, matchIndex),
-            queries: lineQueries.map((index) => {
-                return options.queries[index] ?? '';
-            }),
-            before: lines.slice(startLine, lineIndex).map((context) => {
-                return shorten(context);
-            }),
-            after: lines.slice(lineIndex + 1, lineIndex + 1 + options.contextLines).map((context) => {
-                return shorten(context);
-            }),
+            queries: lineQueries.map((index) => options.queries[index] ?? ''),
+            before: lines.slice(startLine, lineIndex).map((context) => shorten(context)),
+            after: lines.slice(lineIndex + 1, lineIndex + 1 + options.contextLines).map((context) => shorten(context)),
         });
     }
 
@@ -129,9 +119,7 @@ async function searchNote(path: string, content: string, options: SearchOptions,
 
     return {
         path,
-        matchedQueries: options.queries.filter((_query, index) => {
-            return matchedQueryIndexes.has(index);
-        }),
+        matchedQueries: options.queries.filter((_query, index) => matchedQueryIndexes.has(index)),
         titleMatched: titleMatches.length > 0,
         hitCount,
         matches,
@@ -168,14 +156,10 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
     } = input;
     const options: SearchOptions = {
         ...input,
-        patterns: queries.map((query) => {
-            return compileTextQuery(query, input.wholeWord);
-        }),
+        patterns: queries.map((query) => compileTextQuery(query, input.wholeWord)),
     };
     const walk = await walkVault(config, scope.folder, execution);
-    const paths = walk.files.filter((path) => {
-        return isNotePath(config, path) && matchesNoteScope(config, scope, path);
-    });
+    const paths = walk.files.filter((path) => isNotePath(config, path) && matchesNoteScope(config, scope, path));
     const fileMatches: FileMatch[] = [];
     const readErrors: PathError[] = [];
 
@@ -222,15 +206,11 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
         sort,
         scannedFiles: paths.length,
         matchedFiles: fileMatches.length,
-        totalHits: fileMatches.reduce((sum, file) => {
-            return sum + file.hitCount;
-        }, 0),
+        totalHits: fileMatches.reduce((sum, file) => sum + file.hitCount, 0),
         offset,
         limit,
         nextOffset,
-        truncated: nextOffset !== null || page.some((file) => {
-            return file.omittedMatches > 0;
-        }),
+        truncated: nextOffset !== null || page.some((file) => file.omittedMatches > 0),
         complete: walk.errors.length === 0 && readErrors.length === 0,
         readErrorCount: readErrors.length,
         readErrors: readErrors.slice(0, MAX_REPORTED_ERRORS),

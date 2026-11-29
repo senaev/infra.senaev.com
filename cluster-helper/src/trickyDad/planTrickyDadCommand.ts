@@ -81,9 +81,7 @@ export async function planTrickyDadCommand(
     const request = buildActionRequest(action);
 
     const result = await callLlmJson({
-        providers: getLlmProviderFallbackOrder().filter(({ enabled }) => {
-            return enabled;
-        }),
+        providers: getLlmProviderFallbackOrder().filter(({ enabled }) => enabled),
         messages: [
             ...request.messages,
             {

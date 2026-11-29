@@ -17,11 +17,9 @@ vi.mock('./nodeHosts', () => {
 });
 
 // The command answers at once: one macrotask lets every started command end.
-const settle = () => {
-    return new Promise<void>((resolve) => {
-        setImmediate(resolve);
-    });
-};
+const settle = () => new Promise<void>((resolve) => {
+    setImmediate(resolve);
+});
 
 const NOW = new Date('2026-11-22T10:00:00.000Z');
 
@@ -172,9 +170,7 @@ describe('ExecutionManager', () => {
             manager.start(request),
         ]);
 
-        const sortedItems = results.map(({ kind }) => {
-            return kind;
-        }).sort();
+        const sortedItems = results.map(({ kind }) => kind).sort();
 
         expect(sortedItems).toEqual([
             'existing',
@@ -230,22 +226,16 @@ describe('ExecutionManager', () => {
 
         run.mockReturnValue(pending.promise);
 
-        const starts = Array.from({ length: MAX_CONCURRENT_EXECUTIONS * 2 }, (_, index) => {
-            return manager.start({
-                ...request,
-                executionId: `e${index}`,
-            });
-        });
+        const starts = Array.from({ length: MAX_CONCURRENT_EXECUTIONS * 2 }, (_, index) => manager.start({
+            ...request,
+            executionId: `e${index}`,
+        }));
         const results = await Promise.all(starts);
 
-        const filteredItems2 = results.filter(({ kind }) => {
-            return kind === 'started';
-        });
+        const filteredItems2 = results.filter(({ kind }) => kind === 'started');
 
         expect(filteredItems2).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
-        const filteredItems = results.filter(({ kind }) => {
-            return kind === 'busy';
-        });
+        const filteredItems = results.filter(({ kind }) => kind === 'busy');
 
         expect(filteredItems).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
         expect(run).toHaveBeenCalledTimes(MAX_CONCURRENT_EXECUTIONS);
@@ -409,11 +399,7 @@ describe('ExecutionManager', () => {
 });
 
 describe('stop', () => {
-    const isStop = (argv: readonly string[]) => {
-        return argv.some((arg) => {
-            return arg.includes('systemctl');
-        });
-    };
+    const isStop = (argv: readonly string[]) => argv.some((arg) => arg.includes('systemctl'));
 
     it('stops a running command, then records it as stopped', async () => {
         const pending = deferred<CommandResult>();
@@ -503,12 +489,10 @@ describe('stop', () => {
         const stopResult2 = manager.stop('e1');
 
         await expect(stopResult2).resolves.toMatchObject({ kind: 'stopped' });
-        run.mockImplementation(() => {
-            return Promise.resolve({
-                ...result,
-                exitCode: 255,
-            });
-        });
+        run.mockImplementation(() => Promise.resolve({
+            ...result,
+            exitCode: 255,
+        }));
         const stopResult = manager.stop('e1');
 
         await expect(stopResult).resolves.toMatchObject({ kind: 'stopped' });
@@ -553,9 +537,7 @@ describe('stop', () => {
         const stopResult2 = manager.stop('e1');
 
         await expect(stopResult2).resolves.toMatchObject({ kind: 'stopped' });
-        const filteredItems = run.mock.calls.filter(([{ argv }]) => {
-            return isStop(argv);
-        });
+        const filteredItems = run.mock.calls.filter(([{ argv }]) => isStop(argv));
 
         expect(filteredItems).toHaveLength(2);
 

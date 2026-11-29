@@ -39,20 +39,14 @@ beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     nodeShell = {
-        startExecution: vi.fn<NodeShellApi['startExecution']>(() => {
-            return Promise.resolve({ kind: 'started' });
-        }),
-        getExecution: vi.fn<NodeShellApi['getExecution']>(() => {
-            return Promise.resolve(completed);
-        }),
+        startExecution: vi.fn<NodeShellApi['startExecution']>(() => Promise.resolve({ kind: 'started' })),
+        getExecution: vi.fn<NodeShellApi['getExecution']>(() => Promise.resolve(completed)),
         stopExecution: vi.fn<NodeShellApi['stopExecution']>().mockResolvedValue('stopped'),
     };
     approvalMessage = {
         edit: vi.fn<ReturnType<PostApprovalMessage>['edit']>().mockResolvedValue(undefined),
     };
-    postApprovalMessage = vi.fn<PostApprovalMessage>(() => {
-        return approvalMessage;
-    });
+    postApprovalMessage = vi.fn<PostApprovalMessage>(() => approvalMessage);
     requests = new NodeCommandRequests({
         nodeShell,
         postApprovalMessage,

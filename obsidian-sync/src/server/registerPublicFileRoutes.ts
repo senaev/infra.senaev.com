@@ -108,9 +108,7 @@ export function registerPublicFileRoutes(server: Pick<FastifyInstance, 'get'>): 
     const handler = (
         request: { query: PublicFileQuery },
         reply: FastifyReply
-    ): Promise<FastifyReply> => {
-        return servePublicFile(request.query, reply);
-    };
+    ): Promise<FastifyReply> => servePublicFile(request.query, reply);
 
     server.get<{ Querystring: PublicFileQuery }>('/', handler);
     server.get<{ Querystring: PublicFileQuery }>('/*', handler);

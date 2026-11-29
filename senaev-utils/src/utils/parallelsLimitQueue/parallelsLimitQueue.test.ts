@@ -56,9 +56,7 @@ describe('parallelsLimitQueue', () => {
             }),
         ]);
 
-        await waitForFunction(() => {
-            return callback.mock.calls.length === 4;
-        });
+        await waitForFunction(() => callback.mock.calls.length === 4);
 
         // Check results are correct
         expect(results).toEqual([
@@ -139,9 +137,7 @@ describe('parallelsLimitQueue', () => {
             resolvers[i]!();
         }
 
-        await waitForFunction(() => {
-            return resolvers.length === 50;
-        });
+        await waitForFunction(() => resolvers.length === 50);
 
         const result = await Promise.all([
             Promise.race([

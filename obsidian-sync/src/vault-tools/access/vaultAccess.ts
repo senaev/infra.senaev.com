@@ -21,21 +21,15 @@ function segmentsOf(relativePath: string): string[] {
 /** True when the folder, or one of its parents, is hidden from the tools. */
 export function isExcludedFolder(config: VaultToolsConfig, relativePath: string): boolean {
     const isInsideExcludedFolder = config.excludedFolders
-        .some((folder) => {
-            return relativePath === folder || relativePath.startsWith(`${folder}/`);
-        });
+        .some((folder) => relativePath === folder || relativePath.startsWith(`${folder}/`));
 
     return isInsideExcludedFolder || segmentsOf(relativePath)
-        .some((segment) => {
-            return segment.startsWith('.') || config.excludedFolderNames.includes(segment);
-        });
+        .some((segment) => segment.startsWith('.') || config.excludedFolderNames.includes(segment));
 }
 
 /** True for any file the tools may see, notes and attachments alike. */
 export function isVisibleFile(config: VaultToolsConfig, relativePath: string): boolean {
-    return relativePath !== '' && !isExcludedFolder(config, relativePath) && !config.excludedFileSuffixes.some((suffix) => {
-        return relativePath.endsWith(suffix);
-    });
+    return relativePath !== '' && !isExcludedFolder(config, relativePath) && !config.excludedFileSuffixes.some((suffix) => relativePath.endsWith(suffix));
 }
 
 export function isNotePath(config: VaultToolsConfig, relativePath: string): boolean {

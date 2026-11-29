@@ -5,8 +5,6 @@
 export function describeTelegramUpdate(update: Record<string, unknown>): { updateId: unknown; types: string[] } {
     return {
         updateId: update.update_id,
-        types: Object.keys(update).filter((key) => {
-            return key !== 'update_id';
-        }),
+        types: Object.keys(update).filter((key) => key !== 'update_id'),
     };
 }

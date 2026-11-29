@@ -8,9 +8,7 @@ import { registerMtlsCallerAllowlist } from './registerMtlsCallerAllowlist';
 const servers: FastifyInstance[] = [];
 
 afterEach(async () => {
-    const mappedItems = servers.splice(0).map((server) => {
-        return server.close();
-    });
+    const mappedItems = servers.splice(0).map((server) => server.close());
 
     await Promise.all(mappedItems);
 });
@@ -21,9 +19,7 @@ describe('registerMtlsCallerAllowlist', () => {
 
         servers.push(server);
         registerMtlsCallerAllowlist(server, ['service-a.test.svc.cluster.local']);
-        server.get('/route', () => {
-            return 'ok';
-        });
+        server.get('/route', () => 'ok');
 
         const response = await server.inject({
             method: 'GET',

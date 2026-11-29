@@ -117,9 +117,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
         await dependencies.sendMarkdown(joinedPath);
 
         void login.result
-            .then((result) => {
-                return reportResult(login, result);
-            })
+            .then((result) => reportResult(login, result))
             .catch((error: unknown) => {
                 logger.error(error, '❌ Could not report the result of the Codex login');
             });
@@ -184,9 +182,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
                     lines.push('The helper cannot reach the Codex daemon: remote control does not run in the codex container (codex.remoteControl), it is still starting, or the shared socket folder is missing.');
                 }
 
-                const connectionError = await dependencies.readLastConnectionError().catch(() => {
-                    return undefined;
-                });
+                const connectionError = await dependencies.readLastConnectionError().catch(() => undefined);
 
                 if (connectionError !== undefined) {
                     lines.push(`The last error of the remote control connection: ${connectionError}`);

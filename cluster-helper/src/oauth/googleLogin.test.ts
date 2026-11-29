@@ -38,9 +38,7 @@ beforeEach(async () => {
         adminEmails: new Set([ADMIN_EMAIL]),
         transactionSecret: 'transaction-secret',
         fetch: fakeGoogle.fetch,
-        now: () => {
-            return currentTime;
-        },
+        now: () => currentTime,
     });
 });
 
@@ -95,9 +93,7 @@ describe('parseGoogleAdminEmails', () => {
             'admin@gmail.com.evil.com',
             'not-an-email',
         ]) {
-            expect(() => {
-                return parseGoogleAdminEmails(value);
-            }).toThrow(/GOOGLE_OAUTH_ADMIN_EMAILS/);
+            expect(() => parseGoogleAdminEmails(value)).toThrow(/GOOGLE_OAUTH_ADMIN_EMAILS/);
         }
     });
 });

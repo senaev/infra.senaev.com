@@ -25,9 +25,7 @@ type Reply = {
 };
 
 function deferred() {
-    let resolve: () => void = () => {
-        return undefined;
-    };
+    let resolve: () => void = () => undefined;
     const promise = new Promise<void>((done) => {
         resolve = done;
     });
@@ -67,9 +65,7 @@ describe('managed execution HTTP contract', () => {
 
         return await completeOperation(
             body,
-            async (args) => {
-                return (await call('operation_result', args)).json<OperationObservation>();
-            }
+            async (args) => (await call('operation_result', args)).json<OperationObservation>()
         ) as unknown as Reply;
     }
 
@@ -82,18 +78,14 @@ describe('managed execution HTTP contract', () => {
 
     function holdList() {
         const started = deferred();
-        const run = vi.spyOn(CODE_TOOLS, 'list').mockImplementation((_config, _input, execution) => {
-            return new Promise((resolve) => {
-                const context = execution;
+        const run = vi.spyOn(CODE_TOOLS, 'list').mockImplementation((_config, _input, execution) => new Promise((resolve) => {
+            const context = execution;
 
-                context?.log('stdout', 'started\n');
-                context?.log('stderr', 'diagnostic\n');
-                context?.signal.addEventListener('abort', () => {
-                    return resolve({ entries: [] });
-                }, { once: true });
-                started.resolve();
-            });
-        });
+            context?.log('stdout', 'started\n');
+            context?.log('stderr', 'diagnostic\n');
+            context?.signal.addEventListener('abort', () => resolve({ entries: [] }), { once: true });
+            started.resolve();
+        }));
 
         return {
             started: started.promise,
@@ -158,9 +150,7 @@ describe('managed execution HTTP contract', () => {
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ folder: repos.root }),
             signal: client.signal,
-        }).catch((error: unknown) => {
-            return error;
-        });
+        }).catch((error: unknown) => error);
 
         await started.promise;
         client.abort();
@@ -287,9 +277,7 @@ describe('managed execution HTTP contract', () => {
             expect((await call('operation_cancel', { id })).json<Reply>().operation.state).toBe('cancelled');
         }
 
-        const id = (await call('operations')).json<Reply>().operations?.find((entry) => {
-            return entry.state === 'running';
-        })?.id;
+        const id = (await call('operations')).json<Reply>().operations?.find((entry) => entry.state === 'running')?.id;
 
         await call('operation_cancel', { id });
         await active;

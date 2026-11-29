@@ -19,9 +19,7 @@ export function createCommandExecution(options: {
 
     return {
         signal,
-        throwIfAborted: () => {
-            return signal.throwIfAborted();
-        },
+        throwIfAborted: () => signal.throwIfAborted(),
         checkpoint: async () => {
             signal.throwIfAborted();
             await yieldImmediate();

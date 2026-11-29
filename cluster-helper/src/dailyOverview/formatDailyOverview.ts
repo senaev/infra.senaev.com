@@ -40,9 +40,7 @@ function formatMilestone({
         label === '' ? null : label,
         age === null ? null : `(${age})`,
         emoji,
-    ].filter((part) => {
-        return part !== null;
-    }).join(' ');
+    ].filter((part) => part !== null).join(' ');
 }
 
 /** Replaces the type emoji of tomorrow's milestones, like `tomorrowEmoji` in the plugin. */
@@ -55,12 +53,10 @@ function formatSection(title: string, milestones: Milestone[], emoji?: string): 
 
     return [
         `### ${title}`,
-        ...milestones.map((milestone) => {
-            return `- ${formatMilestone({
-                ...milestone,
-                emoji: emoji ?? milestone.emoji,
-            })}`;
-        }),
+        ...milestones.map((milestone) => `- ${formatMilestone({
+            ...milestone,
+            emoji: emoji ?? milestone.emoji,
+        })}`),
     ].join('\n');
 }
 
@@ -106,9 +102,7 @@ export function formatDailyOverview({ today, tomorrow }: MilestonesOverview): st
     const sections = [
         formatSection('Сегодня', today.milestones),
         formatSection('Завтра', tomorrow.milestones, TOMORROW_EMOJI),
-    ].filter((section) => {
-        return section !== null;
-    });
+    ].filter((section) => section !== null);
 
     return [
         formatHeader(today.date),

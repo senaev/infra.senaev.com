@@ -44,18 +44,14 @@ async function call(tool: string, body: Record<string, unknown> = {}) {
 }
 
 function terminal(id: string) {
-    return awaitOperation(id, (args) => {
-        return call('operation_result', args);
-    });
+    return awaitOperation(id, (args) => call('operation_result', args));
 }
 
 /** Even small worker-backed calls may outlive observation on a busy runner. */
 async function completed(tool: string, args: Record<string, unknown> = {}) {
     const callResult = await call(tool, args);
 
-    return completeOperation(callResult, (input) => {
-        return call('operation_result', input);
-    });
+    return completeOperation(callResult, (input) => call('operation_result', input));
 }
 
 function blockSearch() {
@@ -72,9 +68,7 @@ function blockSearch() {
 
         await new Promise<void>((resolve) => {
             release = resolve;
-            signal?.addEventListener('abort', () => {
-                return resolve();
-            }, { once: true });
+            signal?.addEventListener('abort', () => resolve(), { once: true });
             started();
         });
         execution?.throwIfAborted();
@@ -85,12 +79,8 @@ function blockSearch() {
     return {
         ready,
         spy,
-        release: () => {
-            return release();
-        },
-        signal: () => {
-            return activeSignal;
-        },
+        release: () => release(),
+        signal: () => activeSignal,
     };
 }
 
@@ -380,9 +370,7 @@ describe('managed vault routes', { timeout: 60000 }, () => {
             executionPolicy: 'parallel',
         });
 
-        await vi.waitFor(() => {
-            return expect(blocked.spy).toHaveBeenCalledTimes(2);
-        });
+        await vi.waitFor(() => expect(blocked.spy).toHaveBeenCalledTimes(2));
         await vi.advanceTimersByTimeAsync(5000);
         const running = await pending;
 
@@ -400,9 +388,7 @@ describe('managed file lifecycle', () => {
             1,
             255,
         ]);
-        const fetchMock = vi.fn().mockImplementation(() => {
-            return Promise.resolve(new Response(bytes));
-        });
+        const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(bytes)));
 
         vi.stubGlobal('fetch', fetchMock);
         try {

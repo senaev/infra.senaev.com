@@ -38,9 +38,7 @@ function numberLines(text: string, firstLine: number): string {
 
     const lines = text.split('\n');
     const hasFinalNewline = text.endsWith('\n');
-    const numbered = (hasFinalNewline ? lines.slice(0, -1) : lines).map((line, index) => {
-        return `${firstLine + index}: ${line}`;
-    });
+    const numbered = (hasFinalNewline ? lines.slice(0, -1) : lines).map((line, index) => `${firstLine + index}: ${line}`);
 
     return `${numbered.join('\n')}${hasFinalNewline ? '\n' : ''}`;
 }
@@ -135,9 +133,7 @@ async function resolveRequestedPaths(config: VaultToolsConfig, input: ReadComman
     if (input.paths !== undefined) {
         return {
             isDiaryRange: false,
-            paths: input.paths.map((path) => {
-                return normalizeVaultPath(path, 'paths');
-            }),
+            paths: input.paths.map((path) => normalizeVaultPath(path, 'paths')),
         };
     }
 
@@ -145,9 +141,7 @@ async function resolveRequestedPaths(config: VaultToolsConfig, input: ReadComman
 
     return {
         isDiaryRange: true,
-        paths: walk.files.filter((path) => {
-            return isInDiaryRange(config, input, path);
-        }),
+        paths: walk.files.filter((path) => isInDiaryRange(config, input, path)),
     };
 }
 

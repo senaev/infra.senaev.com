@@ -24,9 +24,7 @@ export function createManagedToolService<Name extends string, Config>(options: {
     });
 
     return {
-        close: () => {
-            return manager.close();
-        },
+        close: () => manager.close(),
         call: (name: string, input: unknown) => {
             if (isOperationToolName(name)) {
                 const operationArguments = readOperationArguments(name, input);
@@ -48,9 +46,7 @@ export function createManagedToolService<Name extends string, Config>(options: {
             return manager.launch({
                 tool,
                 args,
-                run: (execution) => {
-                    return options.tools[tool](options.config, inputArgs, execution);
-                },
+                run: (execution) => options.tools[tool](options.config, inputArgs, execution),
             });
         },
     };

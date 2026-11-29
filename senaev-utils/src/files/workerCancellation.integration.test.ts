@@ -24,9 +24,7 @@ it('yields during patch scanning and terminates CPU diff workers on cancellation
         const execution = createCommandExecution({ signal: controller.signal });
         const promise = run(execution);
 
-        setImmediate(() => {
-            return controller.abort(reason);
-        });
+        setImmediate(() => controller.abort(reason));
         await expect(promise).rejects.toBe(reason);
     }
 });

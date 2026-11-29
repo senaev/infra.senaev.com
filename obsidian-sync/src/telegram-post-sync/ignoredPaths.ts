@@ -8,7 +8,5 @@ export const IGNORED_DIRECTORIES = new Set([
 
 /** True when any path segment is an ignored directory. */
 export function isIgnoredPath(relativePath: string): boolean {
-    return relativePath.split('/').some((segment) => {
-        return IGNORED_DIRECTORIES.has(segment);
-    });
+    return relativePath.split('/').some((segment) => IGNORED_DIRECTORIES.has(segment));
 }

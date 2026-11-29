@@ -35,19 +35,17 @@ vi.mock('./actions/addItemsToSupabaseGroceryList', () => {
 });
 
 function answerWith(answer: unknown): void {
-    vi.mocked(callLlmJson).mockImplementation(({ parse }) => {
-        return Promise.resolve({
-            value: parse(answer),
-            provider: 'openrouter',
-            attempts: [
-                {
-                    provider: 'openrouter',
-                    durationMs: 5,
-                    error: null,
-                },
-            ],
-        }) as ReturnType<typeof callLlmJson>;
-    });
+    vi.mocked(callLlmJson).mockImplementation(({ parse }) => Promise.resolve({
+        value: parse(answer),
+        provider: 'openrouter',
+        attempts: [
+            {
+                provider: 'openrouter',
+                durationMs: 5,
+                error: null,
+            },
+        ],
+    }) as ReturnType<typeof callLlmJson>);
 }
 
 const obsidianSyncApi = { addObsidianReminders: vi.fn() };
@@ -65,9 +63,7 @@ describe('runTrickyDadCommand', () => {
         expect(addItemsToSupabaseGroceryList).toHaveBeenCalledWith(['Арбуз']);
         expect(obsidianSyncApi.addObsidianReminders).not.toHaveBeenCalled();
         expect(result.llmProvider).toBe('openrouter');
-        const mappedItems = result.actionResults.map(({ error }) => {
-            return error;
-        });
+        const mappedItems = result.actionResults.map(({ error }) => error);
 
         expect(mappedItems).toEqual([null]);
     });

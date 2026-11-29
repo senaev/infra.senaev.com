@@ -34,9 +34,7 @@ describe('mapObjectValues', () => {
         ret,
     ]) => {
         test(`${JSON.stringify(obj)} -> ${ret}`, () => {
-            const mapObjectValuesResult = mapObjectValues(obj, (value, key) => {
-                return `${key}-${value}`;
-            });
+            const mapObjectValuesResult = mapObjectValues(obj, (value, key) => `${key}-${value}`);
 
             expect(mapObjectValuesResult).to.eql(ret);
         });
@@ -51,14 +49,10 @@ describe('mapObjectValues', () => {
             foo: 'baz';
         };
 
-        const expectB = (_b: B) => {
-            return undefined;
-        };
+        const expectB = (_b: B) => undefined;
 
         const a: A = { foo: 'bar' };
-        const maybeB: B = mapObjectValues(a, () => {
-            return 'baz' as const;
-        });
+        const maybeB: B = mapObjectValues(a, () => 'baz' as const);
 
         expectB(maybeB);
 
@@ -82,29 +76,19 @@ describe('mapObjectValues', () => {
         };
 
         const a: A = {
-            foo: () => {
-                return 123;
-            },
-            bar: () => {
-                return 'yeeet';
-            },
+            foo: () => 123,
+            bar: () => 'yeeet',
         };
 
         const b: B = {
-            foo: (_foo) => {
-                return 999;
-            },
+            foo: (_foo) => 999,
             bar: 'bar',
             baz: undefined,
         };
 
-        const expectB = (_b: B) => {
-            return undefined;
-        };
+        const expectB = (_b: B) => undefined;
 
-        const maybeB: B = mapObjectValues(a, (_value, prop) => {
-            return b[prop];
-        });
+        const maybeB: B = mapObjectValues(a, (_value, prop) => b[prop]);
 
         expectB(maybeB);
     });

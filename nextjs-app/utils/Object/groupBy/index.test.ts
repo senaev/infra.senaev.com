@@ -30,9 +30,7 @@ describe('groupBy', () => {
             return 'A';
         };
 
-        const byGrade = (student: Student) => {
-            return grade(student.score || 0);
-        };
+        const byGrade = (student: Student) => grade(student.score || 0);
         const students: Student[] = [
             {
                 name: 'Abby',

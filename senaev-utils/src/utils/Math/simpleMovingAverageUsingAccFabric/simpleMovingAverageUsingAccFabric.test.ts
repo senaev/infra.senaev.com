@@ -16,13 +16,9 @@ describe('simpleMovingAverageFabric', () => {
         const fabricResult = fabric(2);
 
         expect(fabricResult).toBe(undefined);
-        const actual = Array.from({ length: 9997 }, (_, index) => {
-            return fabric(index + 3);
-        });
+        const actual = Array.from({ length: 9997 }, (_, index) => fabric(index + 3));
 
-        const items = Array.from({ length: 9997 }, (_, index) => {
-            return index + 2;
-        });
+        const items = Array.from({ length: 9997 }, (_, index) => index + 2);
 
         expect(actual).toEqual(items);
     });
@@ -69,18 +65,13 @@ describe('simpleMovingAverageFabric', () => {
     it('can calculate big windows', () => {
         const fabric = simpleMovingAverageUsingAccFabric(10_001);
 
-        const results = Array.from({ length: 20_000 }, (_, index) => {
-            return fabric(index);
-        });
+        const results = Array.from({ length: 20_000 }, (_, index) => fabric(index));
 
-        const allMatch = results.slice(0, 10_000).every((value) => {
-            return value === undefined;
-        });
+        const allMatch = results.slice(0, 10_000).every((value) => value === undefined);
 
         expect(allMatch).toBe(true);
-        const allMatch2 = results.slice(10_000).every((value, index) => {
-            return isNumber(value) && Math.abs(value - (index + 5000)) <= 1e-10;
-        });
+        const allMatch2 = results.slice(10_000).every((value, index) =>
+            isNumber(value) && Math.abs(value - (index + 5000)) <= 1e-10);
 
         expect(allMatch2).toBe(true);
     });

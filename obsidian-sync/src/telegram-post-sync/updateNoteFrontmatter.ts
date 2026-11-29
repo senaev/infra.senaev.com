@@ -41,9 +41,7 @@ export async function updateNoteFrontmatter(
         throw new Error(`Note "${relativePath}" has no frontmatter to update`);
     }
 
-    const closingIndex = lines.findIndex((line, index) => {
-        return index > 0 && line.trim() === '---';
-    });
+    const closingIndex = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
 
     if (closingIndex === -1) {
         throw new Error(`Note "${relativePath}" has an unterminated frontmatter block`);

@@ -9,9 +9,7 @@ const exampleHeadersString = Object.entries(EXAMPLE_HEADERS)
     .map(([
         key,
         value,
-    ]) => {
-        return `header=${encodeURIComponent(key)}:${encodeURIComponent(value)}`;
-    })
+    ]) => `header=${encodeURIComponent(key)}:${encodeURIComponent(value)}`)
     .join('&');
 
 const EXAMPLE_SEARCH_PARAMS = `?html=${encodeURIComponent(EXAMPLE_PLACEHOLDER)}&${exampleHeadersString}`;

@@ -24,9 +24,7 @@ const CHANNELS: readonly TelegramMcpChannel[] = [
     },
 ];
 
-function setup(sendMarkdown: SendTelegramMarkdown = vi.fn<SendTelegramMarkdown>(() => {
-    return Promise.resolve({ message_id: 42 });
-})) {
+function setup(sendMarkdown: SendTelegramMarkdown = vi.fn<SendTelegramMarkdown>(() => Promise.resolve({ message_id: 42 }))) {
     const families = [
         createTelegramToolFamily({
             channels: CHANNELS,
@@ -36,25 +34,21 @@ function setup(sendMarkdown: SendTelegramMarkdown = vi.fn<SendTelegramMarkdown>(
 
     return {
         sendMarkdown,
-        request: (method: string, params?: unknown) => {
-            return handleMcpMessage({
-                jsonrpc: '2.0',
-                id: 1,
-                method,
-                params,
-            }, families);
-        },
-        callSendMessage: (args: unknown) => {
-            return handleMcpMessage({
-                jsonrpc: '2.0',
-                id: 1,
-                method: 'tools/call',
-                params: {
-                    name: 'telegram-send_message',
-                    arguments: args,
-                },
-            }, families);
-        },
+        request: (method: string, params?: unknown) => handleMcpMessage({
+            jsonrpc: '2.0',
+            id: 1,
+            method,
+            params,
+        }, families),
+        callSendMessage: (args: unknown) => handleMcpMessage({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: {
+                name: 'telegram-send_message',
+                arguments: args,
+            },
+        }, families),
     };
 }
 
@@ -181,9 +175,7 @@ describe('telegram MCP tools', () => {
     });
 
     it('reports a Telegram error with the channel name instead of the chat id', async () => {
-        const { callSendMessage } = setup(() => {
-            return Promise.reject(new Error('sendRichMessage failed for {"chat_id":"-100111"}: Bad Request: chat not found'));
-        });
+        const { callSendMessage } = setup(() => Promise.reject(new Error('sendRichMessage failed for {"chat_id":"-100111"}: Bad Request: chat not found')));
 
         const response = await callSendMessage({
             channel: 'cluster',

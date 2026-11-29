@@ -12,27 +12,23 @@ export default function Page (): JSX.Element {
             Object.entries(SUBPAGES).map(([
                 chapter,
                 pages,
-            ], chapterIndex) => {
-                return <li key={chapterIndex}>
-                    {chapter}
-                    <ul>
-                        {Object.entries(pages).map(([
-                            page,
-                            address,
-                        ], pageIndex) => {
-                            return <li key={pageIndex}>
-                                <a
-                                    target={'_blank'}
-                                    rel={'noreferrer'}
-                                    href={address}
-                                >
-                                    {page}
-                                </a>
-                            </li>;
-                        })}
-                    </ul>
-                </li>;
-            })
+            ], chapterIndex) => <li key={chapterIndex}>
+                {chapter}
+                <ul>
+                    {Object.entries(pages).map(([
+                        page,
+                        address,
+                    ], pageIndex) => <li key={pageIndex}>
+                        <a
+                            target={'_blank'}
+                            rel={'noreferrer'}
+                            href={address}
+                        >
+                            {page}
+                        </a>
+                    </li>)}
+                </ul>
+            </li>)
         }
     </ul>;
 }

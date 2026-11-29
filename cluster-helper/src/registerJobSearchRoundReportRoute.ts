@@ -73,9 +73,7 @@ export function registerJobSearchRoundReportRoute<RawServer extends RawServerBas
                 },
             },
         ];
-        const mappedItems = deliveries.map(({ deliver }) => {
-            return deliver();
-        });
+        const mappedItems = deliveries.map(({ deliver }) => deliver());
         const results = await Promise.allSettled(mappedItems);
         const failures: string[] = [];
 

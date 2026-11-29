@@ -71,11 +71,7 @@ export async function logoutCodex(run: CommandRunner): Promise<void> {
 }
 
 function describeFailure(output: string, code: string | undefined, exitCode: number | null): string {
-    const lastLine = output.split('\n').map((line) => {
-        return line.trim();
-    }).filter((line) => {
-        return line.length > 0;
-    }).at(-1) ?? '';
+    const lastLine = output.split('\n').map((line) => line.trim()).filter((line) => line.length > 0).at(-1) ?? '';
     const masked = (code === undefined ? lastLine : lastLine.replaceAll(code, '***')).slice(0, MAX_REASON_LENGTH);
 
     return `exit code ${exitCode ?? 'none'}${masked.length > 0 ? `: ${masked}` : ''}`;
@@ -90,25 +86,17 @@ export function startCodexDeviceLogin(
     let running = true;
     let prompt: CodexDevicePrompt | undefined;
 
-    let resolvePrompt: (value: CodexDevicePrompt) => void = () => {
-        return undefined;
-    };
-    let rejectPrompt: (error: Error) => void = () => {
-        return undefined;
-    };
+    let resolvePrompt: (value: CodexDevicePrompt) => void = () => undefined;
+    let rejectPrompt: (error: Error) => void = () => undefined;
     const promptPromise = new Promise<CodexDevicePrompt>((resolve, reject) => {
         resolvePrompt = resolve;
         rejectPrompt = reject;
     });
 
     // The caller awaits it. This only stops a prompt that nobody waits for from crashing the process.
-    promptPromise.catch(() => {
-        return undefined;
-    });
+    promptPromise.catch(() => undefined);
 
-    let resolveResult: (result: LoginResult) => void = () => {
-        return undefined;
-    };
+    let resolveResult: (result: LoginResult) => void = () => undefined;
     const result = new Promise<LoginResult>((resolve) => {
         resolveResult = resolve;
     });
@@ -217,12 +205,8 @@ export function parseCodexPairing(stdout: string): CodexPairing {
 export function describeCliError(stderr: string, exitCode: number): string {
     const parts = stderr.replace(ANSI_PATTERN, '')
         .split('\n')
-        .map((line) => {
-            return line.trim().replace(/^Error: /, '').replace(/^\d+: /, '');
-        })
-        .filter((line) => {
-            return line !== '' && line !== 'Caused by:';
-        });
+        .map((line) => line.trim().replace(/^Error: /, '').replace(/^\d+: /, ''))
+        .filter((line) => line !== '' && line !== 'Caused by:');
 
     return parts.length === 0 ? `exit code ${exitCode}` : parts.join(': ').slice(0, 2 * MAX_REASON_LENGTH);
 }
