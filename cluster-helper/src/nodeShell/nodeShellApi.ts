@@ -1,3 +1,6 @@
+import {
+    NODE_SHELL_EXECUTIONS_PATH, type NodeShellCommand, type NodeShellExecution, type NodeShellExecutionOutput,
+} from 'senaev-utils/src/nodeShell/nodeShellContract';
 import { TRANSPORT_TIMEOUT_MS } from 'senaev-utils/src/operations/operationLimits';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
@@ -5,22 +8,7 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { NODE_SHELL_URL } from '../mtlsServiceUrls';
 
-/** An execution as node-shell returns it (`node-shell/src/executionRecord.ts`). */
-export type NodeShellExecution = {
-    status: 'running' | 'completed' | 'failed' | 'stopped';
-    exitCode?: number | null;
-    signal?: string | null;
-    stdout?: string;
-    stderr?: string;
-    outputTruncated?: boolean;
-    error?: string;
-};
-
-export type NodeShellCommand = {
-    host: string;
-    command: string;
-    timeoutSeconds: number;
-};
+export type NodeShellExecutionResult = Pick<NodeShellExecution, 'status' | 'error' | keyof NodeShellExecutionOutput>;
 
 export type StartExecutionResult =
     | { kind: 'started' }
@@ -30,7 +18,7 @@ export type NodeShellApi = {
     /** Throws when node-shell cannot be reached: then it is unknown whether the command started. */
     startExecution: (executionId: string, command: NodeShellCommand) => Promise<StartExecutionResult>;
     /** `undefined` when node-shell does not know the execution. */
-    getExecution: (executionId: string) => Promise<NodeShellExecution | undefined>;
+    getExecution: (executionId: string) => Promise<NodeShellExecutionResult | undefined>;
 };
 
 async function readBody(response: Response): Promise<Record<string, unknown>> {
@@ -43,19 +31,19 @@ async function readBody(response: Response): Promise<Record<string, unknown>> {
     return body;
 }
 
-function readExecution(body: Record<string, unknown>): NodeShellExecution {
+function readExecution(body: Record<string, unknown>): NodeShellExecutionResult {
     const { execution } = body;
 
     if (!isObject(execution) || !isString(execution.status)) {
         throw new Error('node-shell answered without an execution');
     }
 
-    return execution as NodeShellExecution;
+    return execution as NodeShellExecutionResult;
 }
 
 /** Every call goes through the client, because node-shell rejects a caller without its certificate. */
 export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShellApi {
-    const executionUrl = (executionId: string) => `${NODE_SHELL_URL}/executions/${encodeURIComponent(executionId)}`;
+    const executionUrl = (executionId: string) => `${NODE_SHELL_URL}${NODE_SHELL_EXECUTIONS_PATH}/${encodeURIComponent(executionId)}`;
 
     return {
         async startExecution(executionId, command) {

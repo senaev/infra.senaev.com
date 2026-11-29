@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { NodeShellCommand, NodeShellExecutionOutput } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 
 import { type ApprovalDecision, formatApprovalMessage } from './approvalMessage';
-import type { NodeShellApi, NodeShellExecution } from './nodeShellApi';
+import type { NodeShellApi, NodeShellExecutionResult } from './nodeShellApi';
 
 export const MAX_APPROVAL_TTL_SECONDS = 10 * 60;
 export const MAX_STATUS_WAIT_SECONDS = 25;
@@ -15,17 +16,14 @@ const POLL_INTERVAL_MS = 2000;
 const RESULT_GRACE_MS = 2 * 60 * 1000;
 
 /** What the agent asks for; the user approves exactly this. */
-export type NodeCommandRequest = {
-    host: string;
-    command: string;
-    timeoutSeconds: number;
+export type NodeCommandRequest = NodeShellCommand & {
     approvalTtlSeconds: number;
     context: string;
     actionDescription: string;
     expectedOutcome: string;
 };
 
-type CommandOutput = Pick<NodeShellExecution, 'exitCode' | 'signal' | 'stdout' | 'stderr' | 'outputTruncated'>;
+type CommandOutput = Partial<NodeShellExecutionOutput>;
 
 type CommandCompletion = CommandOutput & {
     completionReason: 'succeeded' | 'failed' | 'user_rejected' | 'approval_expired';
@@ -87,7 +85,7 @@ function delay(ms: number): Promise<void> {
 
 function outputOf({
     exitCode, signal, stdout, stderr, outputTruncated,
-}: NodeShellExecution): CommandOutput {
+}: NodeShellExecutionResult): CommandOutput {
     return {
         ...exitCode !== undefined && { exitCode },
         ...signal !== undefined && { signal },
@@ -266,7 +264,7 @@ export class NodeCommandRequests {
         while (Date.now() < deadline) {
             await delay(POLL_INTERVAL_MS);
 
-            let execution: NodeShellExecution | undefined;
+            let execution: NodeShellExecutionResult | undefined;
 
             try {
                 execution = await this.nodeShell.getExecution(requestId);
@@ -295,7 +293,7 @@ export class NodeCommandRequests {
         this.fail(entry, 'node-shell did not report the end of the command in time; it may still run on the host');
     }
 
-    private finishExecution(entry: Entry, execution: NodeShellExecution): void {
+    private finishExecution(entry: Entry, execution: NodeShellExecutionResult): void {
         const output = outputOf(execution);
 
         if (execution.status === 'completed') {

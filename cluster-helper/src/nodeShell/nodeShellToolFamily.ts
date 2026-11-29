@@ -1,3 +1,6 @@
+import {
+    isNodeShellCommandText, isNodeShellTimeoutSeconds, NODE_SHELL_MAX_COMMAND_BYTES, NODE_SHELL_MAX_TIMEOUT_SECONDS,
+} from 'senaev-utils/src/nodeShell/nodeShellContract';
 import type { ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -13,10 +16,6 @@ import {
 } from './nodeCommandRequests';
 
 export const NODE_SHELL_TOOL_PREFIX = 'node-shell-';
-
-// The limits of node-shell (`node-shell/src/executionManager.ts`, `registerExecutionRoutes.ts`).
-const MAX_TIMEOUT_SECONDS = 3600;
-const MAX_COMMAND_BYTES = 16 * 1024;
 
 const SUBMIT_KEYS = new Set([
     'host',
@@ -50,12 +49,12 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
                 },
                 command: {
                     type: 'string',
-                    description: `The shell command, at most ${MAX_COMMAND_BYTES} bytes.`,
+                    description: `The shell command, at most ${NODE_SHELL_MAX_COMMAND_BYTES} bytes.`,
                 },
                 timeoutSeconds: {
                     type: 'integer',
                     minimum: 1,
-                    maximum: MAX_TIMEOUT_SECONDS,
+                    maximum: NODE_SHELL_MAX_TIMEOUT_SECONDS,
                     description: 'How long the command may run after the approval.',
                 },
                 approvalTtlSeconds: {
@@ -166,12 +165,12 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
         return '"host" must be a non-empty string';
     }
 
-    if (!isNonEmptyString(command) || Buffer.byteLength(command) > MAX_COMMAND_BYTES) {
-        return `"command" must be a string of 1-${MAX_COMMAND_BYTES} bytes`;
+    if (!isNodeShellCommandText(command)) {
+        return `"command" must be a string of 1-${NODE_SHELL_MAX_COMMAND_BYTES} bytes`;
     }
 
-    if (!isIntegerInRange(timeoutSeconds, 1, MAX_TIMEOUT_SECONDS)) {
-        return `"timeoutSeconds" must be an integer from 1 to ${MAX_TIMEOUT_SECONDS}`;
+    if (!isNodeShellTimeoutSeconds(timeoutSeconds)) {
+        return `"timeoutSeconds" must be an integer from 1 to ${NODE_SHELL_MAX_TIMEOUT_SECONDS}`;
     }
 
     if (!isIntegerInRange(approvalTtlSeconds, 1, MAX_APPROVAL_TTL_SECONDS)) {

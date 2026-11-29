@@ -5,7 +5,7 @@ import {
 import {
     type ApprovalMessages, type NodeCommandRequest, NodeCommandRequests,
 } from './nodeCommandRequests';
-import type { NodeShellApi, NodeShellExecution } from './nodeShellApi';
+import type { NodeShellApi, NodeShellExecutionResult } from './nodeShellApi';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
 
@@ -19,7 +19,7 @@ const request: NodeCommandRequest = {
     expectedOutcome: 'hetzner',
 };
 
-const completed: NodeShellExecution = {
+const completed: NodeShellExecutionResult = {
     status: 'completed',
     exitCode: 0,
     signal: null,

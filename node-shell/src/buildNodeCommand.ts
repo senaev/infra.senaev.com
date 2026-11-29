@@ -1,3 +1,5 @@
+import type { NodeShellCommand } from 'senaev-utils/src/nodeShell/nodeShellContract';
+
 import type { HostTarget } from './nodeHosts';
 import { shellQuote } from './shellQuote';
 
@@ -29,11 +31,8 @@ const SSH_OPTIONS = [
     'ServerAliveCountMax=2',
 ];
 
-export type NodeCommand = {
+export type NodeCommand = NodeShellCommand & {
     executionId: string;
-    host: string;
-    command: string;
-    timeoutSeconds: number;
 };
 
 export function systemdUnitName(executionId: string): string {

@@ -1,3 +1,4 @@
+import { isNodeShellExecutionId } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import {
     escapeTelegramMarkdown, telegramBold, telegramCode, telegramCodeBlock,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
@@ -42,7 +43,7 @@ export function parseApprovalCallback(data: string | undefined): { decision: App
         return undefined;
     }
 
-    if (requestId === undefined || !/^[A-Za-z0-9-]+$/u.test(requestId)) {
+    if (requestId === undefined || !isNodeShellExecutionId(requestId)) {
         return undefined;
     }
 
