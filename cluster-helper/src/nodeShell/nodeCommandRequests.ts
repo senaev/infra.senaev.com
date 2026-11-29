@@ -18,8 +18,6 @@ export const MAX_STATUS_WAIT_SECONDS = 25;
 const APPROVAL_TTL_MS = 10 * 60 * 1000;
 const RESULT_RETENTION_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 2000;
-// Leave room under Telegram's rich message limit for the outcome line.
-const MAX_APPROVAL_MESSAGE_LENGTH = 32_000;
 // node-shell's local wait process gets 70 extra seconds for shutdown and SSH overhead.
 // Allow more time to receive the final result. A polling timeout leaves the command's outcome unknown.
 const RESULT_GRACE_MS = 2 * 60 * 1000;
@@ -61,8 +59,6 @@ export type PostApprovalMessage = (parameters: {
     replyMarkup: InlineKeyboardMarkup;
     onSendError: () => void;
 }) => TelegramEditableMessage;
-
-export class ApprovalMessageTooLongError extends Error {}
 
 type Entry = {
     request: NodeCommandRequest;
@@ -124,10 +120,6 @@ export class NodeCommandRequests {
             expiresAt,
             outcome: undefined,
         });
-
-        if (text.length > MAX_APPROVAL_MESSAGE_LENGTH) {
-            throw new ApprovalMessageTooLongError('The approval message is too long for Telegram. Shorten the command or explanations and try again.');
-        }
 
         const message = this.postApprovalMessage({
             text,

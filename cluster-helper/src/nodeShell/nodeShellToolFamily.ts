@@ -9,7 +9,6 @@ import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/N
 import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 
 import {
-    ApprovalMessageTooLongError,
     MAX_STATUS_WAIT_SECONDS,
     type NodeCommandRequest,
     type NodeCommandRequests,
@@ -36,7 +35,6 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
         title: 'Ask to run a command on a cluster node',
         description: [
             'Asks the owner in Telegram to approve one shell command on the specified cluster node. The request expires after ten minutes if it is still awaiting approval.',
-            'The complete approval message must fit in one Telegram message.',
             'Returns a requestId. Call status with the requestId and waitSeconds until request.status.type is completed.',
             'Submit each command only once, even if the request is rejected or expires.',
         ].join(' '),
@@ -223,21 +221,13 @@ export function createNodeShellToolFamily({
                     return error(parsed);
                 }
 
-                try {
-                    return {
-                        isError: false,
-                        body: {
-                            status: 'ok',
-                            request: requests.submit(parsed),
-                        },
-                    };
-                } catch (cause) {
-                    if (cause instanceof ApprovalMessageTooLongError) {
-                        return error(cause.message);
-                    }
-
-                    throw cause;
-                }
+                return {
+                    isError: false,
+                    body: {
+                        status: 'ok',
+                        request: requests.submit(parsed),
+                    },
+                };
             }
 
             if (toolName !== 'status' && toolName !== 'stop') {

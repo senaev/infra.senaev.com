@@ -2,9 +2,7 @@ import {
     describe, expect, it, vi,
 } from 'vitest';
 
-import {
-    ApprovalMessageTooLongError, type NodeCommandRequests, type NodeCommandState,
-} from './nodeCommandRequests';
+import type { NodeCommandRequests, NodeCommandState } from './nodeCommandRequests';
 import { createNodeShellToolFamily } from './nodeShellToolFamily';
 
 const state: NodeCommandState = {
@@ -117,22 +115,6 @@ describe('node-shell tools', () => {
         });
 
         expect(requests.submit).toHaveBeenCalledWith(expect.objectContaining({ context: 'x'.repeat(1000) }));
-    });
-
-    it('returns an input error if the complete approval message does not fit in Telegram', async () => {
-        const { requests, family } = createFamily();
-
-        requests.submit.mockImplementationOnce(() => {
-            throw new ApprovalMessageTooLongError('The approval message is too long for Telegram.');
-        });
-
-        await expect(family.call('submit', args)).resolves.toMatchObject({
-            isError: true,
-            body: {
-                status: 'error',
-                message: 'The approval message is too long for Telegram.',
-            },
-        });
     });
 
     it('looks up status by request ID and returns not_found for an unknown request', async () => {

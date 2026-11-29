@@ -7,7 +7,7 @@ import {
 
 import { approvalButtons } from './approvalMessage';
 import {
-    ApprovalMessageTooLongError, type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
+    type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
 } from './nodeCommandRequests';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
@@ -86,14 +86,20 @@ describe('NodeCommandRequests', () => {
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
     });
 
-    it('rejects an oversized approval message before posting or starting a timer', () => {
-        expect(() => requests.submit({
+    it('passes the full approval text to Telegram for a long explanation', () => {
+        const actionDescription = 'x'.repeat(33_000);
+        const state = requests.submit({
             ...request,
-            actionDescription: 'x'.repeat(33_000),
-        })).toThrow(ApprovalMessageTooLongError);
+            actionDescription,
+        });
 
-        expect(postApprovalMessage).not.toHaveBeenCalled();
-        expect(vi.getTimerCount()).toBe(0);
+        expect(state.status).toEqual({ type: 'pending_approval' });
+        expect(postApprovalMessage).toHaveBeenCalledWith({
+            text: expect.stringContaining(actionDescription),
+            replyMarkup: approvalButtons(state.requestId),
+            onSendError: expect.any(Function),
+        });
+        expect(nodeShell.startExecution).not.toHaveBeenCalled();
     });
 
     it('completes a pending request when Telegram cannot deliver it', async () => {
