@@ -172,7 +172,7 @@ For the Telegram MCP connector, ask Claude Code to send a short Markdown message
 
 ## MCP endpoints
 
-cluster-helper serves five OAuth-protected MCP endpoints on `mcp.senaev.com`, with one
+cluster-helper serves OAuth-protected MCP endpoints on `mcp.senaev.com` and uses the
 authorization server on `auth.senaev.com` (`cluster-helper/src/oauth/`). The list of endpoints
 and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndpoints.test.ts`:
 
