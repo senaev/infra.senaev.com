@@ -170,10 +170,6 @@ for the last hour, then check the `📈 Grafana MCP message` logs of cluster-hel
 For the Telegram MCP connector, ask Claude Code to send a short Markdown message to the
 `owner` channel, then check that it arrived and the `✉️ Telegram MCP message` logs of cluster-helper.
 
-For the node shell MCP connector, submit `hostname` on `hetzner`, approve it in Telegram, then
-check that `node-shell-status` returns `completed` with `hetzner`, and the `🖥️ Node shell MCP
-message` logs of cluster-helper.
-
 ## MCP endpoints
 
 cluster-helper serves five OAuth-protected MCP endpoints on `mcp.senaev.com`, with one
@@ -186,7 +182,7 @@ and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndp
 | `/code-tools` | cluster-helper itself: the code-* tools, forwarded to code-tools |
 | `/grafana` | proxied to `mcp-grafana` (`provisioning/helm/telemetry/vm-stack/templates/mcp-grafana.yaml`) |
 | `/telegram` | cluster-helper itself: `telegram-send_message`, posted by the senaev.com bot |
-| `/node-shell` | cluster-helper itself: `node-shell-submit` and `node-shell-status`, Telegram-approved commands run by node-shell |
+| `/node-shell` | Request commands on cluster nodes with Telegram approval |
 
 The Telegram MCP has one tool, `telegram-send_message(channel, text)`: `text` is Telegram Rich
 Markdown (`sendRichMessage`, up to 32000 characters), sent unchanged. `channel` is a name from
@@ -262,18 +258,11 @@ fall back to plain HTTP or a token.
 workload of the cluster. Only cluster-helper may call it, and only after the user's approval. Never log
 a command or its output.
 
-Agents ask for a command through the `/node-shell` MCP endpoint (`cluster-helper/src/nodeShell/`).
-`node-shell-submit` takes `host`, `command`, `timeoutSeconds`, `approvalTtlSeconds` (at most and by
-default 600) and three explanations, `context`, `actionDescription` and `expectedOutcome`; it posts
-one message to the private chat of the senaev.com bot with the owner, with the explanations, the
-command and two buttons, `✅ Approve` and `❌ Reject` (callback data `node-shell:approve:<id>`), and
-returns a `requestId` at once. The button press is the only input from Telegram, and only the owner
-can press it. After the approval, cluster-helper sends one `PUT` to node-shell with the `requestId`
-as the execution ID, reads the result every 2 seconds, and rewrites the message with the outcome.
-`node-shell-status(requestId, waitSeconds ≤ 25)` returns `pending_approval`, `running`, `completed`,
-`failed`, `USER_REJECTED`, `APPROVAL_EXPIRED` or `not_found`, only to the OAuth client that
-submitted the request. Requests are kept in memory: a final one for 1 hour, and a restart of
-cluster-helper forgets them all. Nothing resends a command: the user approves it once.
+Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`
+once per request with the target node, the exact command, an execution timeout, and a brief
+explanation of its purpose, action, and expected outcome. The owner approves or rejects the
+request in Telegram. Use the returned `requestId` with `node-shell-status` from the same OAuth
+client to follow the request and read the exit code and output.
 
 ## Shared Toolchain
 
