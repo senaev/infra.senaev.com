@@ -262,6 +262,8 @@ llmWorkspaces:
           url: https://mcp.datadoghq.eu/v1/mcp?toolsets=core,software-delivery
         grafana:
           url: https://mcp.senaev.com/grafana
+        node-shell:
+          url: https://mcp.senaev.com/node-shell
         obsidian:
           url: https://mcp.senaev.com/obsidian
         telegram:
