@@ -4,7 +4,9 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
     NodeShellApi, NodeShellExecutionResult, StartExecutionResult, StopExecutionResult,
 } from 'senaev-utils/src/nodeShell/nodeShellApi';
-import type { NodeShellCommand, NodeShellExecutionOutput } from 'senaev-utils/src/nodeShell/nodeShellContract';
+import {
+    NODE_SHELL_MAX_TIMEOUT_SECONDS, type NodeShellCommand, type NodeShellExecutionOutput,
+} from 'senaev-utils/src/nodeShell/nodeShellContract';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import type { TelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
@@ -23,7 +25,7 @@ const POLL_INTERVAL_MS = 2000;
 const RESULT_GRACE_MS = 2 * 60 * 1000;
 
 /** What the agent asks for; the user approves exactly this. */
-export type NodeCommandRequest = NodeShellCommand & {
+export type NodeCommandRequest = Pick<NodeShellCommand, 'host' | 'command'> & {
     context: string;
     actionDescription: string;
     expectedOutcome: string;
@@ -115,10 +117,10 @@ export class NodeCommandRequests {
         const createdAt = new Date();
         const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
         const text = formatApprovalMessage({
-            requestId,
             request,
             expiresAt,
             outcome: undefined,
+            stdout: undefined,
         });
 
         const message = this.postApprovalMessage({
@@ -146,7 +148,6 @@ export class NodeCommandRequests {
         this.logger.info({
             requestId,
             host: request.host,
-            timeoutSeconds: request.timeoutSeconds,
         }, '🙋 Node command waits for approval');
 
         return entry.state;
@@ -215,27 +216,25 @@ export class NodeCommandRequests {
         }, '🧑‍⚖️ Node command decided');
 
         if (decision === 'reject') {
-            this.finish(entry, { completionReason: 'user_rejected' }, '❌ Rejected.');
+            this.finish(entry, { completionReason: 'user_rejected' }, '❌ Rejected.', undefined);
 
             return;
         }
 
-        this.update(entry, { type: 'execution' }, '✅ Approved, running…');
+        this.update(entry, { type: 'execution' }, '✅ Approved, running…', undefined);
         void this.run(entry);
     }
 
     private async run(entry: Entry): Promise<void> {
         const { requestId } = entry.state;
-        const {
-            host, command, timeoutSeconds,
-        } = entry.request;
+        const { host, command } = entry.request;
         let started;
 
         try {
             entry.starting = this.nodeShell.startExecution(requestId, {
                 host,
                 command,
-                timeoutSeconds,
+                timeoutSeconds: NODE_SHELL_MAX_TIMEOUT_SECONDS,
             });
             started = await entry.starting;
         } catch (error) {
@@ -256,7 +255,7 @@ export class NodeCommandRequests {
             return;
         }
 
-        const deadline = Date.now() + timeoutSeconds * 1000 + RESULT_GRACE_MS;
+        const deadline = Date.now() + NODE_SHELL_MAX_TIMEOUT_SECONDS * 1000 + RESULT_GRACE_MS;
 
         while (Date.now() < deadline) {
             await delay(POLL_INTERVAL_MS);
@@ -292,12 +291,13 @@ export class NodeCommandRequests {
 
     private finishExecution(entry: Entry, execution: NodeShellExecutionResult): void {
         const output = outputOf(execution);
+        const stdout = execution.stdoutTail ?? output.stdout;
 
         if (execution.status === 'stopped') {
             this.finish(entry, {
                 ...output,
                 completionReason: 'stopped',
-            }, '⏹️ Stopped.');
+            }, '⏹️ Stopped.', stdout);
 
             return;
         }
@@ -306,7 +306,7 @@ export class NodeCommandRequests {
             this.finish(entry, {
                 completionReason: execution.exitCode === 0 ? 'succeeded' : 'failed',
                 ...output,
-            }, `🏁 Completed, exit code ${String(execution.exitCode)}.`);
+            }, `🏁 Completed, exit code ${String(execution.exitCode)}.`, stdout);
 
             return;
         }
@@ -315,14 +315,14 @@ export class NodeCommandRequests {
             completionReason: 'failed',
             ...output,
             error: execution.error ?? `node-shell reported the command as ${execution.status}`,
-        }, '💥 Failed.');
+        }, '💥 Failed.', stdout);
     }
 
     private fail(entry: Entry, error: string): void {
         this.finish(entry, {
             completionReason: 'failed',
             error,
-        }, '💥 Failed.');
+        }, '💥 Failed.', undefined);
     }
 
     private failApprovalDelivery(requestId: string): void {
@@ -344,10 +344,10 @@ export class NodeCommandRequests {
         }
 
         clearTimeout(entry.expiryTimer);
-        this.finish(entry, { completionReason: 'approval_expired' }, '⌛ The approval expired.');
+        this.finish(entry, { completionReason: 'approval_expired' }, '⌛ The approval expired.', undefined);
     }
 
-    private finish(entry: Entry, completion: CommandCompletion, outcome: string): void {
+    private finish(entry: Entry, completion: CommandCompletion, outcome: string, stdout: string | undefined): void {
         const { requestId } = entry.state;
         const status: NodeCommandStatus = {
             type: 'completed',
@@ -355,7 +355,7 @@ export class NodeCommandRequests {
             finishedAt: new Date().toISOString(),
         };
 
-        this.update(entry, status, outcome);
+        this.update(entry, status, outcome, stdout);
         this.logger.info({
             requestId,
             host: entry.request.host,
@@ -368,7 +368,7 @@ export class NodeCommandRequests {
         setTimeout(() => this.entries.delete(requestId), RESULT_RETENTION_MS).unref();
     }
 
-    private update(entry: Entry, status: NodeCommandStatus, outcome: string): void {
+    private update(entry: Entry, status: NodeCommandStatus, outcome: string, stdout: string | undefined): void {
         entry.state = {
             ...entry.state,
             status,
@@ -378,19 +378,19 @@ export class NodeCommandRequests {
             finishWaiting();
         }
 
-        this.rewriteMessage(entry, outcome);
+        this.rewriteMessage(entry, outcome, stdout);
     }
 
-    private rewriteMessage(entry: Entry, outcome: string): void {
+    private rewriteMessage(entry: Entry, outcome: string, stdout: string | undefined): void {
         const { message, request } = entry;
         const { requestId, expiresAt } = entry.state;
 
         message.edit({
             text: formatApprovalMessage({
-                requestId,
                 request,
                 expiresAt: new Date(expiresAt),
                 outcome,
+                stdout,
             }),
             replyMarkup: { inline_keyboard: [] },
         }).catch((error: unknown) => {

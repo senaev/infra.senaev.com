@@ -10,7 +10,7 @@ import {
 // Allow time for node-shell's 40-second stop deadline and the response to reach us.
 const STOP_TRANSPORT_TIMEOUT_MS = 50_000;
 
-export type NodeShellExecutionResult = Pick<NodeShellExecution, 'status' | 'error' | keyof NodeShellExecutionOutput>;
+export type NodeShellExecutionResult = Pick<NodeShellExecution, 'status' | 'error' | 'stdoutTail' | keyof NodeShellExecutionOutput>;
 
 export type StartExecutionResult =
     | { kind: 'started' }

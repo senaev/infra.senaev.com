@@ -40,6 +40,43 @@ describe('runCommand', () => {
         expect(result.stdout).toBe('0123');
         expect(result.stderr).toBe('abcd');
         expect(result.outputTruncated).toBe(true);
+        expect(result.stdoutTail).toBe('0123456789');
+    });
+
+    it('keeps the last 256 stdout code points after reaching the output limit', async () => {
+        const maxOutputBytes = 1024 * 1024;
+        const tail = '🙂'.repeat(256);
+        const result = await runCommand({
+            argv: [
+                process.execPath,
+                '-e',
+                'process.stdout.write("x".repeat(Number(process.argv[1])) + "🙂" + process.argv[2]);',
+                String(maxOutputBytes),
+                tail,
+            ],
+            deadlineMs: 5000,
+            maxOutputBytes,
+        });
+
+        expect(result.stdout).toHaveLength(maxOutputBytes);
+        expect(result.outputTruncated).toBe(true);
+        expect(result.stdoutTail).toBe(tail);
+    });
+
+    it('omits a stdout tail when only stderr was truncated', async () => {
+        const result = await runCommand({
+            argv: [
+                '/bin/sh',
+                '-c',
+                'printf out; printf abcdefghij >&2',
+            ],
+            deadlineMs: 5000,
+            maxOutputBytes: 4,
+        });
+
+        expect(result.stdout).toBe('out');
+        expect(result.outputTruncated).toBe(true);
+        expect(result).not.toHaveProperty('stdoutTail');
     });
 
     it('kills the process at the deadline', async () => {
@@ -86,10 +123,12 @@ describe('runCommand', () => {
         });
 
         const byteLengthResult = Buffer.byteLength(result.stdout);
+        const decodedOutput = '\uFFFD'.repeat(6);
 
         expect(byteLengthResult).toBeLessThanOrEqual(6);
         expect(result.stdout).toBe('\uFFFD\uFFFD');
         expect(result.outputTruncated).toBe(true);
+        expect(result.stdoutTail).toBe(decodedOutput);
     });
 
     it('rejects when the program does not exist', async () => {

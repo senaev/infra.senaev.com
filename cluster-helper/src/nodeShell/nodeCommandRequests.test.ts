@@ -1,6 +1,7 @@
 import type {
     NodeShellApi, NodeShellExecutionResult, StartExecutionResult,
 } from 'senaev-utils/src/nodeShell/nodeShellApi';
+import { NODE_SHELL_MAX_TIMEOUT_SECONDS } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import {
     afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi,
 } from 'vitest';
@@ -15,7 +16,6 @@ const NOW = new Date('2026-11-28T12:00:00.000Z');
 const request: NodeCommandRequest = {
     host: 'hetzner',
     command: 'hostname',
-    timeoutSeconds: 30,
     context: 'Check the node.',
     actionDescription: 'Prints the host name.',
     expectedOutcome: 'hetzner',
@@ -132,7 +132,7 @@ describe('NodeCommandRequests', () => {
         expect(nodeShell.startExecution).toHaveBeenCalledWith(requestId, {
             host: 'hetzner',
             command: 'hostname',
-            timeoutSeconds: 30,
+            timeoutSeconds: NODE_SHELL_MAX_TIMEOUT_SECONDS,
         });
         const state = await requests.status(requestId, 25);
 
@@ -155,7 +155,42 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         expect(nodeShell.startExecution).toHaveBeenCalledOnce();
         expect(approvalMessage.edit).toHaveBeenLastCalledWith({
-            text: expect.stringContaining('Completed, exit code 0'),
+            text: expect.stringContaining('Completed, exit code 0\\.\n\n```\nhetzner\n\n```'),
+            replyMarkup: { inline_keyboard: [] },
+        });
+    });
+
+    it('previews the stdout tail in Telegram when the captured output was truncated', async () => {
+        const preview = '```🚀'.repeat(64);
+
+        nodeShell.getExecution.mockResolvedValueOnce({
+            ...completed,
+            stdout: 'captured prefix',
+            stdoutTail: `earlier ${preview}`,
+            outputTruncated: true,
+        });
+
+        const requestId = submit();
+
+        requests.decide(requestId, 'approve');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        const state = await requests.status(requestId, 0);
+        const completionText = [
+            'Completed, exit code 0\\.',
+            '',
+            '````',
+            preview,
+            '````',
+        ].join('\n');
+
+        expect(state.status).toMatchObject({
+            stdout: 'captured prefix',
+            outputTruncated: true,
+        });
+        expect(state.status).not.toHaveProperty('stdoutTail');
+        expect(approvalMessage.edit).toHaveBeenLastCalledWith({
+            text: expect.stringContaining(completionText),
             replyMarkup: { inline_keyboard: [] },
         });
     });

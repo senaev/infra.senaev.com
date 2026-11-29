@@ -1,5 +1,5 @@
 import {
-    isNodeShellCommandText, isNodeShellExecutionId, isNodeShellTimeoutSeconds, NODE_SHELL_MAX_COMMAND_BYTES, NODE_SHELL_MAX_TIMEOUT_SECONDS,
+    isNodeShellCommandText, isNodeShellExecutionId, NODE_SHELL_MAX_COMMAND_BYTES,
 } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import type { ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
@@ -19,7 +19,6 @@ export const NODE_SHELL_TOOL_PREFIX = 'node-shell-';
 const SUBMIT_KEYS = new Set([
     'host',
     'command',
-    'timeoutSeconds',
     'context',
     'actionDescription',
     'expectedOutcome',
@@ -49,12 +48,6 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
                     type: 'string',
                     description: `The shell command, at most ${NODE_SHELL_MAX_COMMAND_BYTES} bytes and without NUL bytes.`,
                 },
-                timeoutSeconds: {
-                    type: 'integer',
-                    minimum: 1,
-                    maximum: NODE_SHELL_MAX_TIMEOUT_SECONDS,
-                    description: 'How long the command may run after the approval.',
-                },
                 context: {
                     type: 'string',
                     description: 'The purpose of the overall work. One short sentence, at most 128 characters. Example: Diagnose intermittent VPN transfer stalls.',
@@ -71,7 +64,6 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
             required: [
                 'host',
                 'command',
-                'timeoutSeconds',
                 'context',
                 'actionDescription',
                 'expectedOutcome',
@@ -177,7 +169,7 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
     }
 
     const {
-        host, command, timeoutSeconds, context, actionDescription, expectedOutcome,
+        host, command, context, actionDescription, expectedOutcome,
     } = args;
 
     if (!isNonEmptyString(host)) {
@@ -188,10 +180,6 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
         return `"command" must be a string of 1-${NODE_SHELL_MAX_COMMAND_BYTES} bytes without NUL bytes`;
     }
 
-    if (!isNodeShellTimeoutSeconds(timeoutSeconds)) {
-        return `"timeoutSeconds" must be an integer from 1 to ${NODE_SHELL_MAX_TIMEOUT_SECONDS}`;
-    }
-
     if (!isNonEmptyString(context) || !isNonEmptyString(actionDescription) || !isNonEmptyString(expectedOutcome)) {
         return '"context", "actionDescription" and "expectedOutcome" must be non-empty strings';
     }
@@ -199,7 +187,6 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
     return {
         host,
         command,
-        timeoutSeconds,
         context,
         actionDescription,
         expectedOutcome,

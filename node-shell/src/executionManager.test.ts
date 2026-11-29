@@ -120,7 +120,11 @@ describe('ExecutionManager', () => {
             'systemd-run',
         ]);
 
-        pending.resolve(result);
+        pending.resolve({
+            ...result,
+            outputTruncated: true,
+            stdoutTail: 'final output\n',
+        });
         await settle();
 
         const item = manager.get('e1');
@@ -129,6 +133,8 @@ describe('ExecutionManager', () => {
             status: 'completed',
             exitCode: 0,
             stdout: 'hetzner\n',
+            outputTruncated: true,
+            stdoutTail: 'final output\n',
             finishedAt: NOW.toISOString(),
         });
     });

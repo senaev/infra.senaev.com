@@ -1,9 +1,14 @@
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 
-import type { NodeShellExecutionOutput } from 'senaev-utils/src/nodeShell/nodeShellContract';
+import {
+    NODE_SHELL_STDOUT_PREVIEW_CHARACTERS, type NodeShellExecution, type NodeShellExecutionOutput,
+} from 'senaev-utils/src/nodeShell/nodeShellContract';
 
-export type CommandResult = NodeShellExecutionOutput & {
+// Save four bytes per character, plus up to three bytes from a character split at the start.
+const STDOUT_TAIL_BYTES = 4 * NODE_SHELL_STDOUT_PREVIEW_CHARACTERS + 3;
+
+export type CommandResult = NodeShellExecutionOutput & Pick<NodeShellExecution, 'stdoutTail'> & {
     /** node-shell killed the local process at `deadlineMs`. */
     deadlineExceeded: boolean;
 };
@@ -11,6 +16,7 @@ export type CommandResult = NodeShellExecutionOutput & {
 type OutputBuffer = {
     chunks: Buffer[];
     size: number;
+    truncated: boolean;
 };
 
 // Invalid bytes decode to the longer U+FFFD, so the limit is applied again after decoding.
@@ -64,19 +70,22 @@ export function runCommand({
         const stdout: OutputBuffer = {
             chunks: [],
             size: 0,
+            truncated: false,
         };
         const stderr: OutputBuffer = {
             chunks: [],
             size: 0,
+            truncated: false,
         };
-        let outputTruncated = false;
+        const stdoutTail = Buffer.alloc(STDOUT_TAIL_BYTES);
+        let stdoutTailSize = 0;
         let deadlineExceeded = false;
 
         const collect = (buffer: OutputBuffer) => (chunk: Buffer) => {
             const room = maxOutputBytes - buffer.size;
 
             if (chunk.length > room) {
-                outputTruncated = true;
+                buffer.truncated = true;
             }
 
             if (room > 0) {
@@ -89,7 +98,16 @@ export function runCommand({
 
         const collectStdout = collect(stdout);
 
-        child.stdout.on('data', collectStdout);
+        child.stdout.on('data', (chunk: Buffer) => {
+            collectStdout(chunk);
+
+            const chunkTail = chunk.subarray(-STDOUT_TAIL_BYTES);
+            const previousBytes = Math.min(stdoutTailSize, STDOUT_TAIL_BYTES - chunkTail.length);
+
+            stdoutTail.copyWithin(0, stdoutTailSize - previousBytes, stdoutTailSize);
+            chunkTail.copy(stdoutTail, previousBytes);
+            stdoutTailSize = previousBytes + chunkTail.length;
+        });
         const collectStderr = collect(stderr);
 
         child.stderr.on('data', collectStderr);
@@ -121,13 +139,18 @@ export function runCommand({
 
             const stdoutText = decodeWithin(stdout, maxOutputBytes);
             const stderrText = decodeWithin(stderr, maxOutputBytes);
+            const stdoutTruncated = stdout.truncated || stdoutText.truncated;
 
             resolve({
                 exitCode,
                 signal,
                 stdout: stdoutText.text,
                 stderr: stderrText.text,
-                outputTruncated: outputTruncated || stdoutText.truncated || stderrText.truncated,
+                outputTruncated: stdoutTruncated || stderr.truncated || stderrText.truncated,
+                ...(stdoutTruncated && {
+                    stdoutTail: [...stdoutTail.toString('utf8', 0, stdoutTailSize)]
+                        .slice(-NODE_SHELL_STDOUT_PREVIEW_CHARACTERS).join(''),
+                }),
                 deadlineExceeded,
             });
         });

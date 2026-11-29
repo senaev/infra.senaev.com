@@ -16,7 +16,6 @@ const state: NodeCommandState = {
 const args = {
     host: 'hetzner',
     command: 'hostname\nuname',
-    timeoutSeconds: 30,
     context: 'Check the node.',
     actionDescription: 'Prints the host name.',
     expectedOutcome: 'hetzner',
@@ -49,6 +48,7 @@ describe('node-shell tools', () => {
         });
         expect(requests.submit).toHaveBeenCalledWith(args);
         expect(family.definitions.submit?.inputSchema.properties).not.toHaveProperty('approvalTtlSeconds');
+        expect(family.definitions.submit?.inputSchema.properties).not.toHaveProperty('timeoutSeconds');
     });
 
     it.each([
@@ -76,9 +76,9 @@ describe('node-shell tools', () => {
         [
             {
                 ...args,
-                timeoutSeconds: 3601,
+                timeoutSeconds: 30,
             },
-            '"timeoutSeconds" must be an integer from 1 to 3600',
+            'Unknown argument "timeoutSeconds"',
         ],
         [
             {
