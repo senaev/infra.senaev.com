@@ -7,7 +7,6 @@ import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 import { ALLOWED_CALLERS, METRICS_ALLOWED_CALLERS } from './callers';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
-import { registerPublicFileRoutes } from './registerPublicFileRoutes';
 import { registerPublicStaticRoutes } from './registerPublicStaticRoutes';
 import { registerShortLinkRoutes } from './registerShortLinkRoutes';
 import { registerReminderRoutes } from './registerReminderRoutes';
