@@ -2,6 +2,21 @@
 
 - [ ] All traffic to obsidian-sync is mutual TLS, so plain HTTP `:8080` of obsidian-sync can be closed, and no pod can read published notes or the vault metrics without a certificate of the private CA.
 
+## Current status
+
+The vmagent migration is prepared for deployment. Obsidian Sync serves metrics on a
+dedicated mTLS listener on `8445` with the vmagent client identity. vmagent uses
+`v1.136.1`, which includes the client certificate rotation fix, and mounts the
+`vmagent-tls` Secret in the `telemetry` namespace.
+
+The owner reports that Next.js has moved to mTLS. The Next.js Helm template on
+`main` still points to `http://obsidian-sync:8080`, so this change keeps that
+listener for published files. Align the checked-in deployment with the live
+configuration before removing the listener and its Service and NetworkPolicy entries.
+
+After deployment, confirm the HTTPS target is healthy, the vault inventory metrics
+still arrive, and vmagent continues scraping after renewal of `vmagent-tls`.
+
 ## Goal
 
 The two earlier projects moved every edge between our Node.js services to mTLS
@@ -36,7 +51,7 @@ before changing the transport.
    - delete the plain instance and `PUBLIC_PORT`, the `http` port of the Deployment and the Service, and the `TODO`.
 2. **NetworkPolicy of obsidian-sync.** `8443` cluster-helper (as now), `8444` nextjs-app, `8445` vmagent (namespace `telemetry`). No plain port rule is left.
 3. **Certificates** (client only, the same settings): `nextjs-app-tls` in `senaev-com` (`internal-mtls.yaml`) and `vmagent-tls` in `telemetry` (the vm-stack chart, because a Secret is namespaced and vmagent mounts it from its own namespace).
-4. **vmagent.** Mount the Secret through `vmagent.spec.secrets` (appears at `/etc/vm/secrets/vmagent-tls/`). The scrape becomes `scheme: https`, port `metrics-https`, `tlsConfig` with `caFile`, `certFile`, `keyFile` and `serverName: obsidian-sync.senaev-com.svc.cluster.local`. Set `vm_scrape_params.disable_keep_alive: true` on this endpoint, so every scrape (30 s) is a new handshake with the current certificate: it works around #10393 on `v1.136.0` without a version bump, and costs one handshake per 30 s.
+4. **vmagent.** Mount the Secret through `vmagent.spec.secrets` (appears at `/etc/vm/secrets/vmagent-tls/`). The scrape becomes `scheme: https`, port `metrics-https`, `tlsConfig` with `caFile`, `certFile`, `keyFile` and `serverName: obsidian-sync.senaev-com.svc.cluster.local`. Use vmagent `v1.136.1`, which includes the fix for #10393.
 5. **nextjs-app.** The way is open question 2 below. In both ways `NOTES_REMOTE_URL` ends up pointing at the mTLS port, and the plain `http://obsidian-sync:8080` is gone from the chart.
 6. **Tests.** For each new instance (integration, as in `registerProtectedVaultRoutes`): the allowed caller reads its route; another service with a valid certificate gets 403, also on an unknown path; a caller without a certificate fails at the handshake (`fetchWithoutClientCertificate`); the other instance's route does not exist on this port.
 7. **Docs and cleanup.** Update `AGENTS.md` (the mTLS table and the plain-port sentence), the comment in `obsidian-sync.yaml`, and the phase 1 follow-up in `projects/2026-11-15-11-00-inter-service-certificate-authentication/README.md` (📌 to ✅). Delete nothing in Vault: there is no token.
@@ -64,5 +79,5 @@ before changing the transport.
 
 - vmagent restarts when the new Secret is mounted (the operator rolls it): a few minutes without scraping on senaev-madrid. No node network setting changes.
 - A merge deploys obsidian-sync, nextjs-app and vmagent together: for a short time notes and metrics can fail. They heal. Keep the plain-port removal in the same pull request, so there is no state with two ways in.
-- Rotation of `vmagent-tls` on `v1.136.0` without keep-alive is untested: the rotation check above is the proof. If vmagent does not pick up the new certificate, bump vmagent to `v1.137.0` or later (`vmagent.spec.image.tag`).
+- Verify rotation of `vmagent-tls` after deployment. The patched vmagent should use the renewed client certificate without a restart.
 - Rollback is `git revert`: the old chart and the plain port come back together. Nothing is deleted in Vault, so nothing needs restoring.

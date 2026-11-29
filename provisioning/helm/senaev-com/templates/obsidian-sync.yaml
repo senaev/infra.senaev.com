@@ -52,6 +52,9 @@ spec:
             - name: https
               containerPort: 8443
               protocol: TCP
+            - name: metrics-https
+              containerPort: 8445
+              protocol: TCP
           env:
             - name: OBSIDIAN_AUTH_TOKEN
               valueFrom:
@@ -112,6 +115,10 @@ spec:
       port: 8443
       targetPort: 8443
       protocol: TCP
+    - name: metrics-https
+      port: 8445
+      targetPort: 8445
+      protocol: TCP
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
@@ -123,14 +130,21 @@ spec:
     matchLabels:
       app: obsidian-sync
   endpoints:
-    - port: http
+    - port: metrics-https
+      scheme: https
       path: /metrics
+      tlsConfig:
+        caFile: /etc/vm/secrets/vmagent-tls/ca.crt
+        certFile: /etc/vm/secrets/vmagent-tls/tls.crt
+        keyFile: /etc/vm/secrets/vmagent-tls/tls.key
+        serverName: obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local
 ---
 # Only its two application callers and vmagent can reach obsidian-sync, each on its own port.
 # 8443 (mTLS, every route that reads or edits the vault): cluster-helper only. The server also
 # checks the client certificate of every request. NetworkPolicy limits ports and sources, not URL
 # paths, so the protected routes exist only on 8443.
-# 8080 (plain HTTP, only the published-file routes and /metrics): nextjs-app and vmagent.
+# 8445 (mTLS, only /metrics): vmagent.
+# 8080 (plain HTTP, only published files): nextjs-app.
 # Egress is not limited, because `ob sync` needs the internet. k3s enforces this with its
 # built-in kube-router policy controller.
 apiVersion: networking.k8s.io/v1
@@ -156,6 +170,10 @@ spec:
         - podSelector:
             matchLabels:
               app: nextjs-app
+      ports:
+        - protocol: TCP
+          port: 8080
+    - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: telemetry
@@ -164,5 +182,5 @@ spec:
               app.kubernetes.io/name: vmagent
       ports:
         - protocol: TCP
-          port: 8080
+          port: 8445
 {{- end }}

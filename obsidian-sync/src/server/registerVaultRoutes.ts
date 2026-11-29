@@ -4,7 +4,7 @@ import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registe
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import { ALLOWED_CALLERS } from './callers';
+import { ALLOWED_CALLERS, METRICS_ALLOWED_CALLERS } from './callers';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
 import { registerPublicFileRoutes } from './registerPublicFileRoutes';
@@ -32,12 +32,8 @@ export function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addH
     registerPublicStaticRoutes(server);
 }
 
-/**
- * The published `?note=`/`?file=` files for nextjs-app, and the metrics for vmagent. Only for the
- * plain HTTP instance, so it must never get a route that reads or edits anything else.
- */
-export function registerPublicVaultRoutes(server: Pick<FastifyInstance, 'get'>): void {
+/** The mTLS metrics listener serves only the vault inventory to vmagent. */
+export function registerMetricsVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 'get'>): void {
+    registerMtlsCallerAllowlist(server, METRICS_ALLOWED_CALLERS);
     registerVaultMetricsRoutes(server, OBSIDIAN_VAULT_PATH);
-    // Registered last because it installs a catch-all GET route.
-    registerPublicFileRoutes(server);
 }

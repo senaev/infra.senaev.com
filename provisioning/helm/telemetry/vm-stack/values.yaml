@@ -132,6 +132,11 @@ victoria-metrics-k8s-stack:
     enabled: true
     spec:
       scrapeInterval: 30s
+      secrets:
+        - vmagent-tls
+      image:
+        # Picks up the rotated scrape client certificate (VictoriaMetrics#10393).
+        tag: v1.136.1
       nodeSelector:
         vps: senaev-madrid
 

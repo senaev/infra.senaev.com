@@ -1,3 +1,10 @@
+## 2026-11-29 18:52 UTC — Prepared vmagent mTLS cutover
+
+Added a metrics-only listener on `8445`, a client certificate in `telemetry`,
+and HTTPS scrape configuration. The rendered stack was on vmagent `v1.136.0`;
+the PR pins `v1.136.1` for the client certificate rotation fix. The Next.js chart
+still uses `8080` on main, so the listener remains available for published files.
+
 ## 2026-11-22 21:55 UTC — Migrate the app before the mTLS change
 
 The user chose to move `senaev.com` into infra and use the standard service deployment

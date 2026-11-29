@@ -4,7 +4,9 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import { createTestCa, issueTestCertificate } from 'senaev-utils/src/utils/mtls/testPki';
+import {
+    createTestCa, fetchWithoutClientCertificate, issueTestCertificate,
+} from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
     afterAll, beforeAll, describe, expect, it,
@@ -13,7 +15,8 @@ import {
 import { logger } from '../logger';
 
 import { CLUSTER_HELPER } from './callers';
-import { registerProtectedVaultRoutes, registerPublicVaultRoutes } from './registerVaultRoutes';
+import { registerPublicFileRoutes } from './registerPublicFileRoutes';
+import { registerMetricsVaultRoutes, registerProtectedVaultRoutes } from './registerVaultRoutes';
 
 const PROTECTED_REQUESTS = [
     {
@@ -56,6 +59,11 @@ const PROTECTED_REQUESTS = [
 let protectedServer: FastifyInstance;
 let publicServer: FastifyInstance;
 let publicOrigin: string;
+let metricsServer: FastifyInstance;
+let metricsOrigin: string;
+let ca: Awaited<ReturnType<typeof createTestCa>>;
+let metricsClient: MtlsClient;
+let protectedCallerOnMetrics: MtlsClient;
 let allowedClient: MtlsClient;
 let otherServiceClient: MtlsClient;
 
@@ -71,7 +79,7 @@ function createClient(origin: string, files: TlsFiles): MtlsClient {
 }
 
 beforeAll(async () => {
-    const ca = await createTestCa();
+    ca = await createTestCa();
     const serverFiles = await issueTestCertificate({
         ca,
         dnsName: 'localhost',
@@ -88,9 +96,19 @@ beforeAll(async () => {
     publicServer = Fastify({
         loggerInstance: logger,
     });
-    registerPublicVaultRoutes(publicServer);
+    registerPublicFileRoutes(publicServer);
+    metricsServer = createMtlsFastifyServer({
+        Fastify,
+        logger,
+        credentials: new Signal(parseTlsCredentials(serverFiles)),
+    }) as unknown as FastifyInstance;
+    registerMetricsVaultRoutes(metricsServer);
     await Promise.all([
         protectedServer.listen({
+            port: 0,
+            host: '127.0.0.1',
+        }),
+        metricsServer.listen({
             port: 0,
             host: '127.0.0.1',
         }),
@@ -109,6 +127,15 @@ beforeAll(async () => {
     });
 
     allowedClient = createClient(protectedOrigin, issueTestCertificateResult);
+    metricsOrigin = originOf(metricsServer, 'https');
+    protectedCallerOnMetrics = createClient(metricsOrigin, issueTestCertificateResult);
+    const metricsClientFiles = await issueTestCertificate({
+        ca,
+        dnsName: 'vmagent.telemetry.svc.cluster.local',
+        usage: 'client',
+    });
+
+    metricsClient = createClient(metricsOrigin, metricsClientFiles);
     const issueTestCertificateResult2 = await issueTestCertificate({
         ca,
         dnsName: 'nextjs-app.test.svc.cluster.local',
@@ -124,6 +151,9 @@ afterAll(async () => {
         otherServiceClient.close(),
         protectedServer.close(),
         publicServer.close(),
+        metricsClient.close(),
+        protectedCallerOnMetrics.close(),
+        metricsServer.close(),
     ]);
 });
 
@@ -151,8 +181,8 @@ describe('protected vault routes', () => {
 });
 
 describe('public vault routes', () => {
-    it('serve the metrics and the published-file query without a certificate', async () => {
-        expect((await fetch(`${publicOrigin}/metrics`)).status).toBe(200);
+    it('serve only published-file queries without a certificate', async () => {
+        expect((await fetch(`${publicOrigin}/metrics`)).status).toBe(400);
 
         const response = await fetch(`${publicOrigin}/`);
 
@@ -170,5 +200,28 @@ describe('public vault routes', () => {
         const textResult = await response.text();
 
         expect(textResult).not.toContain('"status":"ok"');
+    });
+});
+
+describe('vault metrics listener', () => {
+    it('serves metrics to vmagent and keeps published files and protected routes off this listener', async () => {
+        const response = await metricsClient.fetch('/metrics');
+
+        expect(response.status).toBe(200);
+        const body = await response.text();
+
+        expect(body).toContain('obsidian_vault_scan_success');
+        expect((await metricsClient.fetch('/?note=example')).status).toBe(404);
+        expect((await metricsClient.fetch('/vault/list', { method: 'POST' })).status).toBe(404);
+    });
+
+    it('rejects another service with a certificate from the same CA', async () => {
+        expect((await protectedCallerOnMetrics.fetch('/metrics')).status).toBe(403);
+    });
+
+    it('requires a client certificate', async () => {
+        const request = fetchWithoutClientCertificate(`${metricsOrigin}/metrics`, ca);
+
+        await expect(request).rejects.toThrow();
     });
 });
