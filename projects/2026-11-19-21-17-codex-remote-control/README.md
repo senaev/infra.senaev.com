@@ -53,7 +53,7 @@
    - `/codex_auth` runs `codex login --device-auth` and sends the link and the one-time code. The CLI needs no answer: it waits until the code is entered on the page, then exits. The bot checks exit code 0, the text `Successfully logged in` and `codex login status`, then sends `✅ Codex is logged in.`; otherwise the reason (the code expires after 15 minutes).
    - Every 10 minutes: when `codex login status` says logged out, the bot starts a login by itself, once for each time the login is lost.
    - The Codex container runs again with `codex.remoteControl: false`: it waits for the login, then only sleeps.
-5. ✅ MCP servers: none to configure. With the ChatGPT login, Codex gets the apps of the ChatGPT account through the host-owned `codex_apps` server (feature `apps`, on by default): Obsidian, Code Tools and Grafana on senaev.com, Datadog EU, Gmail. A real call works (`obsidian-read` from `codex exec`, logged by cluster-helper). Telegram is missing: it is not a connector in the ChatGPT account; add it there to get it in Codex.
+5. ✅ With the ChatGPT login, Codex gets the account's MCP apps through the host-owned `codex_apps` server (feature `apps`, on by default). Cluster-helper logged `obsidian-read` from `codex exec`. Node Shell was added to the account and verified from Codex with live Telegram-approved commands on 2026-11-29. Telegram is missing: it is not a connector in the ChatGPT account; add it there to get it in Codex. [Node Shell verification](../2026-11-15-10-44-approved-node-commands/README.md#verification)
 6. `AGENTS.md`: keep the Codex section current with each step (added in step 1).
 
 ## Open points
@@ -78,7 +78,7 @@ Done on 2026-11-20. The ChatGPT app on Android drives Codex on the server throug
 
 - The `codex` component of the `senaev` workspace runs the Codex app-server daemon with remote control (`codex.remoteControl: true`), with the ChatGPT login of the user in `/k3s-cluster/volumes/codex`.
 - The Telegram helper of claude-code (same bot and chat) logs Codex in with `/codex_auth` (status, logout and renewal) and pairs devices with `/codex_pair`. Its commands for Claude Code became `/claude_auth` (status, renew, logout) and `/claude_mcp`.
-- Codex gets the MCP connectors of the ChatGPT account (Obsidian, Code Tools, Grafana, Datadog, Gmail) through OpenAI's host-owned apps server; nothing to configure in the container.
+- Codex gets the MCP connectors of the ChatGPT account (Obsidian, Code Tools, Grafana, Datadog, Gmail, Node Shell) through OpenAI's host-owned apps server; nothing to configure in the container.
 - PRs: #239, #244, #246, #248, #250, #251, #252, #253, #256, #257 and this one.
 
 Causes found on the way:
