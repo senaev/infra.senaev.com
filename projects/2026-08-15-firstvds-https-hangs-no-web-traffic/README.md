@@ -72,7 +72,8 @@ http=200 tls=0.335067s
 
 ## Context (architecture refresher)
 
-See `AGENTS.md`, `AGENTS.VPN.md`, and `provisioning/helm/senaev-com/values.yaml`.
+See [repository guidance](../../AGENTS.md), [VPN chart guidance](../../provisioning/helm/vpn/AGENTS.md),
+and [senaev-com values](../../provisioning/helm/senaev-com/values.yaml).
 
 - `firstvds` is a **k3s worker (agent)**, public IP `157.22.197.112`. The only control
   plane is `hetzner` (`77.42.120.71`). Not Terraform-managed.

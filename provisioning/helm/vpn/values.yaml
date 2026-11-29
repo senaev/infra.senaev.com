@@ -51,7 +51,7 @@ xrayHysteria:
           profiles:
             - user: user-hysteria-443
               authMacro: "{XRAY_USER_UUID:7}"
-    # Profile 10: profile 1's chain with a UDP first leg. Home -> FirstVDS (inside Russia) over
+    # Profile 1 uses profile 2's chain with a UDP first leg. Home -> FirstVDS (inside Russia) over
     # Hysteria2 with salamander on UDP 47443 (senaev.ru certificate), then the SOCKS inbound of
     # xray-vpn-hetzner over Tailscale, exit at Hetzner.
     # hostNetwork (round 8): in the pod network (MTU ~1280) the server's QUIC handshake packets
@@ -97,26 +97,25 @@ xrayWireguard:
 vpnSubscription:
   enabled: true
   vps: hetzner
-  # Stable checker IDs keep deployment selectors and experiments unchanged on removal.
+  # The displayed number matches probeIndex. Link macros use the UUID seeds assigned to each route.
   entries:
-    # First: the recommended profile from home since round 10 (2026-11-27). Fastest at home and
-    # never failed in its first 3 hours; profile 1 is the TCP fallback.
-    - probeIndex: 10
-      name: "🇫🇮⚡ 10. firstvds UDP obfs → hetzner"
-      link: "hysteria2://{XRAY_USER_UUID:10}@senaev.ru:47443?sni=senaev.ru&obfs=salamander&obfs-password={XRAY_USER_UUID:10-obfs}"
+    # Recommended from home since round 10 (2026-11-27). Profile 2 is the TCP fallback.
     - probeIndex: 1
-      name: "🇫🇮 1. firstvds → hetzner"
+      name: "🇫🇮 1. firstvds Hysteria2 Salamander → hetzner"
+      link: "hysteria2://{XRAY_USER_UUID:10}@senaev.ru:47443?sni=senaev.ru&obfs=salamander&obfs-password={XRAY_USER_UUID:10-obfs}"
+    - probeIndex: 2
+      name: "🇫🇮 2. firstvds TCP Reality → hetzner"
       link: "vless://{XRAY_USER_UUID:1}@senaev.ru:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.ru&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     - probeIndex: 3
-      name: "🇷🇺 3. hetzner → senaev-media"
+      name: "🇷🇺 3. hetzner TCP Reality → senaev-media"
       link: "vless://{XRAY_USER_UUID:3}@senaev.com:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     - probeIndex: 4
-      name: "💄 4. hetzner → freedom"
+      name: "🇫🇮 4. hetzner TCP Reality → freedom"
       link: "vless://{XRAY_USER_UUID:5}@senaev.com:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     # IPv6 literal of hetzner (there are no AAAA records). It changes only if the server is
     # recreated. See projects/2026-10-04-k3s-dual-stack-ipv6/README.md
     - probeIndex: 5
-      name: "🌐 5. hetzner IPv6 → freedom"
+      name: "🇫🇮 5. hetzner IPv6 TCP Reality → freedom"
       link: "vless://{XRAY_USER_UUID:5}@[2a01:4f9:c013:5425::1]:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
 
 # Disable only while preparing the namespace before the cutover; see the project runbook.
@@ -125,16 +124,16 @@ ingress:
 
 vpnProbe:
   enabled: true
-  # Temporary controlled experiment (profiles 1, 3, 4, 10) with production parity checks;
-  # false restores the routine profiles.
+  # Profiles 1–4 run production parity checks in the controlled experiment. Set false
+  # to run routine checks for all profiles.
   controlledExperiment: true
   vps: senaev-media
   # The same profile probed from another node, outside the home ISP: tells an ISP block from a
   # server-side problem. Logs from firstvds are not in Datadog (no agent there); metrics are.
-  # Remote probes run on another node (vps) besides home, e.g. {probeIndex: 6, vps: firstvds};
+  # Remote probes run on another node (vps) besides home, e.g. {probeIndex: 2, vps: firstvds};
   # none now: firstvds has no memory to spare (2026-11-25).
   remoteSources: []
-  # UUID seeds identify subscription routes, including the IPv6 entry using seed 5.
+  # Expected exits are keyed by the credential seed in each link. Profiles 4 and 5 share seed 5.
   # "direct" compares the home exit to the probe's own public home IP.
   expectedExits:
     "1": senaev.com
