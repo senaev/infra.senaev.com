@@ -1,6 +1,6 @@
 # 2026-11-13 — Remove secrets from URL paths
 
-- [ ] Stop using secrets in URL paths, so that logs and traces cannot leak them.
+- [x] Stop using secrets in URL paths, so that logs and traces cannot leak them.
 
 ## Goal
 
@@ -42,3 +42,13 @@ A secret must go in a header (`Authorization: Bearer …`) or in the body, as th
 1. Datadog Logs and Loki: search for each new secret value after the deploy — no results.
 2. Datadog APM: the resource names and `http.url` of these routes have no secret.
 3. Each client still works: a work-log notification arrives, Alisa answers, Happ updates the subscription.
+
+## Result
+
+Closed as done on 2026-11-29 at the owner's direction. The plan was deployed, including
+removal of the old Alisa route and suppression of request URL logging for VPN subscriptions,
+which still use a secret in the path.
+
+The post-deployment Datadog check found zero `req.url` fields across 216 indexed
+`vpn-subscription` logs. Exact-value searches for the rotated VPN secret in Datadog and Loki
+remain unverified.
