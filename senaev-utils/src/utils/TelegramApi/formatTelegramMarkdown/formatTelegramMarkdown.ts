@@ -26,7 +26,9 @@ export function telegramCode(text: string): string {
     }
 
     const matchAllResult = text.matchAll(/`+/gu);
-    const sourceBuffer = Array.from(matchAllResult, ([run]) => run.length);
+    const sourceBuffer = Array.from(matchAllResult, ([run]) => {
+        return run.length;
+    });
     const longest = Math.max(0, ...sourceBuffer);
     const fence = '`'.repeat(longest + 1);
     const padding = text.includes('`') || text.startsWith(' ') || text.endsWith(' ') ? ' ' : '';
@@ -36,7 +38,9 @@ export function telegramCode(text: string): string {
 
 export function telegramCodeBlock(text: string): string {
     const matchAllResult = text.matchAll(/`+/gu);
-    const sourceBuffer = Array.from(matchAllResult, ([run]) => run.length);
+    const sourceBuffer = Array.from(matchAllResult, ([run]) => {
+        return run.length;
+    });
     const longest = Math.max(2, ...sourceBuffer);
     const fence = '`'.repeat(longest + 1);
 

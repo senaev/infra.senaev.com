@@ -72,7 +72,9 @@ describe('listTool', () => {
         const demoResult = demo();
 
         expect(result.folder).toBe(demoResult);
-        const mappedItems = result.entries.map((entry) => entry.path);
+        const mappedItems = result.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(mappedItems).toEqual([
             demo('.github'),
@@ -155,7 +157,9 @@ describe('listTool', () => {
             recursive: true,
         });
 
-        const mappedItems = result.entries.map((entry) => entry.path);
+        const mappedItems = result.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(mappedItems).toEqual([
             demo('src/a.ts'),
@@ -194,7 +198,9 @@ describe('listTool', () => {
                 size: 0,
             },
         ]);
-        const mappedItems = globbed.entries.map((entry) => entry.path);
+        const mappedItems = globbed.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(mappedItems).toEqual([demo('src/lib/c.ts')]);
     });
@@ -211,7 +217,9 @@ describe('listTool', () => {
             total: 5,
             nextOffset: 3,
         });
-        const mappedItems = result.entries.map((entry) => entry.path);
+        const mappedItems = result.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(mappedItems).toEqual([
             demo('.gitignore'),
@@ -226,7 +234,9 @@ describe('listTool', () => {
             recursive: true,
         });
 
-        const mappedItems = result.entries.map((entry) => entry.path);
+        const mappedItems = result.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(mappedItems).toEqual([
             repos.path('plain', '.hidden'),
@@ -241,7 +251,9 @@ describe('listTool', () => {
         const demoResult = demo();
 
         expect(result.folder).toBe(demoResult);
-        const mappedItems = result.entries.map((entry) => entry.path);
+        const mappedItems = result.entries.map((entry) => {
+            return entry.path;
+        });
         const demoResult2 = demo('README.md');
 
         expect(mappedItems).toContain(demoResult2);
@@ -302,10 +314,12 @@ describe('sliceLines', () => {
             endLine: 2,
             nextStartLine: 3,
         });
-        expect(() => sliceLines(content, {
-            startLine: 3,
-            lineCount: 10,
-        }, 2)).toThrow('use head, tail or sed');
+        expect(() => {
+            return sliceLines(content, {
+                startLine: 3,
+                lineCount: 10,
+            }, 2);
+        }).toThrow('use head, tail or sed');
     });
 
     it('reads an empty file and a file without a final newline', () => {
@@ -367,7 +381,9 @@ describe('readTool', () => {
             ],
         });
 
-        const mappedItems = page.files.map((file) => file.content);
+        const mappedItems = page.files.map((file) => {
+            return file.content;
+        });
 
         expect(mappedItems).toEqual([first]);
         expect(page.remainingPaths).toEqual([demo('second.txt')]);
@@ -389,10 +405,12 @@ describe('readTool', () => {
             ],
         });
 
-        const mappedItems = result.files.map((file) => [
-            file.path,
-            file.content,
-        ]);
+        const mappedItems = result.files.map((file) => {
+            return [
+                file.path,
+                file.content,
+            ];
+        });
 
         expect(mappedItems).toEqual([
             [
@@ -426,10 +444,12 @@ describe('readTool', () => {
 
         const result = await readTool(repos.config, { paths: [repos.path('plain', 'sub/../note.txt')] });
 
-        const mappedItems = result.files.map((file) => [
-            file.path,
-            file.content,
-        ]);
+        const mappedItems = result.files.map((file) => {
+            return [
+                file.path,
+                file.content,
+            ];
+        });
 
         expect(mappedItems).toEqual([
             [
@@ -548,7 +568,11 @@ describe('writeTool', () => {
             content: 'new rules\n',
             expectedHash: hashContent('rules\n'),
         };
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({
+            changedPath: (path) => {
+                return changedPaths.push(path);
+            },
+        });
         const written = await writeTool(repos.config, writeArgs, execution);
 
         expect(written).toMatchObject({
@@ -598,7 +622,11 @@ describe('writeTool', () => {
             path: demo('README.md/x.txt'),
             content: 'x',
         };
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({
+            changedPath: (path) => {
+                return changedPaths.push(path);
+            },
+        });
         const write = writeTool(repos.config, writeArgs, execution);
 
         await expect(write).rejects.toMatchObject({ code: 'command_failed' });
@@ -616,7 +644,11 @@ describe('writeTool', () => {
             path: repos.path('plain', 'deep/new.txt'),
             content: 'x',
         };
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({
+            changedPath: (path) => {
+                return changedPaths.push(path);
+            },
+        });
 
         await writeTool(repos.config, writeArgs, execution);
 
@@ -681,7 +713,11 @@ describe('patchTool', () => {
                 },
             ],
         };
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({
+            changedPath: (path) => {
+                return changedPaths.push(path);
+            },
+        });
         const patched = await patchTool(repos.config, patchArgs, execution);
 
         expect(patched).toMatchObject({

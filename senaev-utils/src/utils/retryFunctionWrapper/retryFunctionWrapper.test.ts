@@ -15,9 +15,15 @@ afterEach(() => {
 
 async function completeRetry<T>(promise: Promise<T>): Promise<T> {
     const outcome = promise.then(
-        (value) => () => value,
-        (error: unknown) => () => {
-            throw error;
+        (value) => {
+            return () => {
+                return value;
+            };
+        },
+        (error: unknown) => {
+            return () => {
+                throw error;
+            };
         }
     );
 
@@ -165,11 +171,15 @@ describe('retryFunctionWrapper', () => {
         const error2 = new Error('fail 2');
         const error3 = new Error('fail 3');
         const fn = vi.fn()
-            .mockImplementationOnce(() => Promise.reject(error1))
+            .mockImplementationOnce(() => {
+                return Promise.reject(error1);
+            })
             .mockImplementationOnce(() => {
                 throw error2;
             })
-            .mockImplementationOnce(() => Promise.reject(error3));
+            .mockImplementationOnce(() => {
+                return Promise.reject(error3);
+            });
         const onFailAttempt = vi.fn();
 
         const wrapped = retryFunctionWrapper({
@@ -191,7 +201,9 @@ describe('retryFunctionWrapper', () => {
 
     it('should handle function types', async () => {
         const wrapped = retryFunctionWrapper({
-            fn: (a: number, b: string) => `${a} ${b}` as unknown as Promise<string>,
+            fn: (a: number, b: string) => {
+                return `${a} ${b}` as unknown as Promise<string>;
+            },
             attempts: 3,
             delay: 10,
         });

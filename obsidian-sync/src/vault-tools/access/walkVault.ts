@@ -96,8 +96,12 @@ export async function walkVault(config: VaultToolsConfig, folder: string, execut
 
     // A folder that vanishes mid-walk is normal while sync runs; it is reported, not thrown.
     const { files, errors } = await walkDirectory(config.root, folder, {
-        includeFolder: (path) => !isExcludedFolder(config, path),
-        includeFile: (path) => isVisibleFile(config, path),
+        includeFolder: (path) => {
+            return !isExcludedFolder(config, path);
+        },
+        includeFile: (path) => {
+            return isVisibleFile(config, path);
+        },
     }, execution);
 
     return {

@@ -26,7 +26,9 @@ const MESSAGE_ID = 555;
 
 /** Text of every rich-message edit the handle issued, in the order the writes completed. */
 function editedTexts(): string[] {
-    return editTelegramRichMessageMock.mock.calls.map(([parameters]) => parameters.markdown ?? '');
+    return editTelegramRichMessageMock.mock.calls.map(([parameters]) => {
+        return parameters.markdown ?? '';
+    });
 }
 
 /**
@@ -73,7 +75,9 @@ describe('sendTelegramEditableMessage', () => {
     });
 
     it('should return the handle without waiting for the message to be posted', () => {
-        createTelegramRichMessageMock.mockImplementation(() => new Promise(() => {}));
+        createTelegramRichMessageMock.mockImplementation(() => {
+            return new Promise(() => {});
+        });
 
         expect(send().edit).toBeInstanceOf(Function);
     });
@@ -122,9 +126,11 @@ describe('sendTelegramEditableMessage', () => {
     it('should wait for the message to be posted before editing it', async () => {
         let releaseSend = (_: number): void => {};
 
-        createTelegramRichMessageMock.mockImplementationOnce(() => new Promise((resolve) => {
-            releaseSend = resolve;
-        }));
+        createTelegramRichMessageMock.mockImplementationOnce(() => {
+            return new Promise((resolve) => {
+                releaseSend = resolve;
+            });
+        });
 
         const editing = send().edit({ text: 'second' });
 
@@ -159,9 +165,13 @@ describe('sendTelegramEditableMessage', () => {
     it('should not start a write while an earlier one is still open', async () => {
         let releaseFirstEdit = (): void => {};
 
-        editTelegramRichMessageMock.mockImplementationOnce(() => new Promise<'updated'>((resolve) => {
-            releaseFirstEdit = () => resolve('updated');
-        }));
+        editTelegramRichMessageMock.mockImplementationOnce(() => {
+            return new Promise<'updated'>((resolve) => {
+                releaseFirstEdit = () => {
+                    return resolve('updated');
+                };
+            });
+        });
 
         const message = send();
         const firstEdit = message.edit({ text: 'second' });
@@ -190,9 +200,13 @@ describe('sendTelegramEditableMessage', () => {
     it('should drop a waiting write that a newer one supersedes', async () => {
         let releaseFirstEdit = (): void => {};
 
-        editTelegramRichMessageMock.mockImplementationOnce(() => new Promise<'updated'>((resolve) => {
-            releaseFirstEdit = () => resolve('updated');
-        }));
+        editTelegramRichMessageMock.mockImplementationOnce(() => {
+            return new Promise<'updated'>((resolve) => {
+                releaseFirstEdit = () => {
+                    return resolve('updated');
+                };
+            });
+        });
 
         const message = send();
         const firstEdit = message.edit({ text: 'second' });

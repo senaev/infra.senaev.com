@@ -31,8 +31,9 @@ export async function replaceTrackingLinkInFrontmatter(
     await updateNoteFrontmatter(relativePath, ({ lines, closingIndex }) => {
         // Matching includes the colon, so this cannot latch onto a longer key the tracking key
         // happens to be a prefix of.
-        const keyIndex = lines.findIndex((line, index) =>
-            index > 0 && index < closingIndex && line.trim().startsWith(`${TRACKING_KEY}:`));
+        const keyIndex = lines.findIndex((line, index) => {
+            return index > 0 && index < closingIndex && line.trim().startsWith(`${TRACKING_KEY}:`);
+        });
         const keyLine = keyIndex === -1 ? undefined : lines[keyIndex];
 
         if (keyLine === undefined) {
@@ -93,14 +94,18 @@ function replaceItem({
     // telegram-post-clone: [link, link]
     if (inlineValue.startsWith('[')) {
         const items = inlineValue.replace(/^\[|\]$/g, '').split(',');
-        const itemIndex = items.findIndex((item) => unquoteFrontmatterItem(item) === originalLink);
+        const itemIndex = items.findIndex((item) => {
+            return unquoteFrontmatterItem(item) === originalLink;
+        });
 
         if (itemIndex === -1) {
             return null;
         }
 
         items[itemIndex] = postLink;
-        updated[keyIndex] = `${indent}${TRACKING_KEY}: [${items.map((item) => item.trim()).join(', ')}]`;
+        updated[keyIndex] = `${indent}${TRACKING_KEY}: [${items.map((item) => {
+            return item.trim();
+        }).join(', ')}]`;
 
         return updated;
     }

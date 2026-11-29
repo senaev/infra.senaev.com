@@ -25,7 +25,9 @@ export async function scanVaultForTrackedNotes(): Promise<TrackedNote[]> {
         logger.info(
             {
                 relativePath,
-                targets: result.tracked.targets.map((entry) => entry.link),
+                targets: result.tracked.targets.map((entry) => {
+                    return entry.link;
+                }),
             },
             '📌 Tracking note'
         );

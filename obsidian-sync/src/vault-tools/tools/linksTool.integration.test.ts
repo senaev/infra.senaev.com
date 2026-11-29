@@ -34,10 +34,12 @@ describe('linksTool', () => {
             direction: 'outgoing',
         });
 
-        const itemsItems = result.outgoing?.items.map((link) => [
-            link.raw,
-            link.resolution,
-        ]);
+        const itemsItems = result.outgoing?.items.map((link) => {
+            return [
+                link.raw,
+                link.resolution,
+            ];
+        });
 
         expect(itemsItems).toEqual([
             [
@@ -138,7 +140,9 @@ describe('linksTool', () => {
     it('returns both directions by default', async () => {
         const result = await linksTool(vault.config, { path: '_people/@luli.md' });
 
-        const itemsItems = result.outgoing?.items.map((link) => link.resolution);
+        const itemsItems = result.outgoing?.items.map((link) => {
+            return link.resolution;
+        });
 
         expect(itemsItems).toEqual([
             {
@@ -162,7 +166,9 @@ describe('linksTool', () => {
             offset: first.backlinks?.nextOffset,
         });
 
-        const sourcesItems = first.backlinks?.sources.map((source) => source.source);
+        const sourcesItems = first.backlinks?.sources.map((source) => {
+            return source.source;
+        });
 
         expect(sourcesItems).toEqual(['periodic/day/2026-10-07.md']);
         expect(second.backlinks).toMatchObject({

@@ -8,7 +8,9 @@ import { registerMtlsAuthentication } from './registerMtlsAuthentication';
 const servers: ReturnType<typeof Fastify>[] = [];
 
 afterEach(async () => {
-    const mappedItems = servers.splice(0).map((server) => server.close());
+    const mappedItems = servers.splice(0).map((server) => {
+        return server.close();
+    });
 
     await Promise.all(mappedItems);
 });
@@ -19,7 +21,9 @@ describe('registerMtlsAuthentication', () => {
 
         servers.push(server);
         registerMtlsAuthentication(server);
-        server.get('/route', () => 'ok');
+        server.get('/route', () => {
+            return 'ok';
+        });
 
         const response = await server.inject({
             method: 'GET',

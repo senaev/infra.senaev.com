@@ -4,5 +4,7 @@ import { UnixTimeMs } from '../../../types/Time/UnixTimeMs';
 import { mapRange } from '../mapRange/mapRange';
 
 export function mapUnixTimeMsRangeToISODateStringRange(range: RangeTuple<UnixTimeMs>): RangeTuple<ISODateString> {
-    return mapRange(range, (timestamp) => new Date(timestamp).toISOString());
+    return mapRange(range, (timestamp) => {
+        return new Date(timestamp).toISOString();
+    });
 }

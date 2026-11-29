@@ -189,7 +189,9 @@ describe('binarySearch', () => {
     });
 
     it('should handle large array', () => {
-        const arr = Array.from({ length: 1000 }, (_, i) => i + 1);
+        const arr = Array.from({ length: 1000 }, (_, i) => {
+            return i + 1;
+        });
         const result = binarySearch(arr, 500);
 
         expect(result).toBe(499);

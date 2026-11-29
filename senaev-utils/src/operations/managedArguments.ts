@@ -6,7 +6,9 @@ export const MANAGED_ARGUMENT_KEYS = [
 ] as const;
 
 export function domainArguments(args: Record<string, unknown>): Record<string, unknown> {
-    const filteredItems = Object.entries(args).filter(([key]) => !(MANAGED_ARGUMENT_KEYS as readonly string[]).includes(key));
+    const filteredItems = Object.entries(args).filter(([key]) => {
+        return !(MANAGED_ARGUMENT_KEYS as readonly string[]).includes(key);
+    });
 
     return Object.fromEntries(filteredItems);
 }

@@ -37,11 +37,13 @@ export async function createTestRepositories(repos: Record<string, Record<string
         ...process.env,
         ...TEST_GIT_ENV,
     });
-    const git = (repository: string, args: readonly string[]) => execFileSync('git', args, {
-        cwd: join(root, repository),
-        env: config.commandEnv,
-        encoding: 'utf8',
-    });
+    const git = (repository: string, args: readonly string[]) => {
+        return execFileSync('git', args, {
+            cwd: join(root, repository),
+            env: config.commandEnv,
+            encoding: 'utf8',
+        });
+    };
 
     for (const [
         repository,
@@ -82,11 +84,15 @@ export async function createTestRepositories(repos: Record<string, Record<string
     return {
         config,
         root,
-        path: (repository, relativePath = '') => join(root, repository, relativePath),
+        path: (repository, relativePath = '') => {
+            return join(root, repository, relativePath);
+        },
         git,
-        remove: () => rm(root, {
-            recursive: true,
-            force: true,
-        }),
+        remove: () => {
+            return rm(root, {
+                recursive: true,
+                force: true,
+            });
+        },
     };
 }

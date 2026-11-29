@@ -154,7 +154,9 @@ function isIntegerInRange(value: unknown, min: number, max: number): value is nu
 }
 
 function findUnknownKey(args: Record<string, unknown>, keys: ReadonlySet<string>): string | undefined {
-    return Object.keys(args).find((key) => !keys.has(key));
+    return Object.keys(args).find((key) => {
+        return !keys.has(key);
+    });
 }
 
 function parseSubmitArguments(args: unknown): NodeCommandRequest | string {

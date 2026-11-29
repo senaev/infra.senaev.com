@@ -10,7 +10,9 @@ export function useReload(): [VoidFunction, UnsignedInteger] {
 
     return [
         () => {
-            setReloadIndex((prevIndex) => prevIndex + 1);
+            setReloadIndex((prevIndex) => {
+                return prevIndex + 1;
+            });
         },
         reloadIndex,
     ];

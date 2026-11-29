@@ -78,7 +78,9 @@ describe('renderDailyNote', () => {
             },
         ];
         const notePaths = [
-            ...notes.map(({ path }) => path),
+            ...notes.map(({ path }) => {
+                return path;
+            }),
             'archive/calendar.md',
             'archive/Journal.md',
         ];
@@ -112,7 +114,9 @@ describe('renderDailyNote', () => {
         const daily = renderDailyNote('2026-11-25', {
             notes,
             notePaths: [
-                ...notes.map(({ path }) => path),
+                ...notes.map(({ path }) => {
+                    return path;
+                }),
                 'archive/Calendar.md',
             ],
         });
@@ -140,17 +144,21 @@ describe('renderDailyNote', () => {
         });
         const daily = renderDailyNote('2026-11-25', {
             notes,
-            onInvalidReminder: (path, property) => invalid.push([
-                path,
-                property,
-            ]),
+            onInvalidReminder: (path, property) => {
+                return invalid.push([
+                    path,
+                    property,
+                ]);
+            },
         });
 
         expect(daily).not.toContain('- [ ]');
-        const mappedItems = notes.map(({ path }) => [
-            path,
-            'day-reminder-heading',
-        ]);
+        const mappedItems = notes.map(({ path }) => {
+            return [
+                path,
+                'day-reminder-heading',
+            ];
+        });
 
         expect(invalid).toEqual(mappedItems);
     });
@@ -179,8 +187,12 @@ describe('renderDailyNote', () => {
             const isDailyNoteDateResult = isDailyNoteDate(value);
 
             expect(isDailyNoteDateResult, value).toBe(false);
-            expect(() => renderDailyNote(value)).toThrow('Invalid daily note date');
-            expect(() => dailyNotePath(value)).toThrow('Invalid daily note date');
+            expect(() => {
+                return renderDailyNote(value);
+            }).toThrow('Invalid daily note date');
+            expect(() => {
+                return dailyNotePath(value);
+            }).toThrow('Invalid daily note date');
         }
     });
 });

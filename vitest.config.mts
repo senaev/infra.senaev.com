@@ -52,7 +52,9 @@ const REUSABLE_UTIL_TESTS = [
         'binarySearchClosest',
         'getPrimeNumbersWithEratosthenesSieve',
         'random',
-    ].map((folder) => `src/utils/${folder}/**/*.test.ts`),
+    ].map((folder) => {
+        return `src/utils/${folder}/**/*.test.ts`;
+    }),
 ];
 
 export default defineConfig({

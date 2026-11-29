@@ -37,7 +37,9 @@ export function createMtlsClient({ origin, credentials }: { origin: string; cred
         const previous = agent;
 
         agent = createAgent(renewed);
-        void previous.close().catch(() => undefined);
+        void previous.close().catch(() => {
+            return undefined;
+        });
     });
 
     return {

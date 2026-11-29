@@ -6,7 +6,11 @@ export const ALISA_SKILL_ID = 'e456585c-55dc-435e-9294-5312dc94b497';
 
 /** Parses a comma-separated list of Yandex user IDs; throws when the list is empty. */
 export function parseAlisaAllowedUserIds(value: string): ReadonlySet<string> {
-    const userIds = value.split(',').map((entry) => entry.trim()).filter((entry) => entry !== '');
+    const userIds = value.split(',').map((entry) => {
+        return entry.trim();
+    }).filter((entry) => {
+        return entry !== '';
+    });
 
     if (userIds.length === 0) {
         throw new Error('ALISA_ALLOWED_USER_IDS: no user IDs');

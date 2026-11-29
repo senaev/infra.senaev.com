@@ -228,7 +228,9 @@ async function pushOnce(relativePath: string): Promise<void> {
     const storedHash = getPushedNoteHash(relativePath);
 
     const { markdown, media } = renderNoteForTelegram(content);
-    const currentLinks = tracked.targets.map((entry) => entry.link);
+    const currentLinks = tracked.targets.map((entry) => {
+        return entry.link;
+    });
     const currentHash = hashRenderedNote({
         markdown,
         media,

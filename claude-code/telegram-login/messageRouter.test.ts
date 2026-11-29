@@ -25,29 +25,57 @@ function loggedMessages(): string[] {
         ...vi.mocked(logger.warn).mock.calls,
     ].map(([
         , text,
-    ]) => String(text));
+    ]) => {
+        return String(text);
+    });
 }
 
 const ALLOWED_USER_ID = 42;
 
 function setup(handleTextResult = true, withCodex = false) {
     const assistant: LoginAssistant = {
-        handleAuthCommand: vi.fn(() => Promise.resolve()),
-        handleMcpCommand: vi.fn(() => Promise.resolve()),
-        handleMcpButton: vi.fn(() => Promise.resolve('🚪 Logged out')),
-        handleClaudeButton: vi.fn(() => Promise.resolve('🚪 Logged out')),
-        handleText: vi.fn(() => Promise.resolve(handleTextResult)),
-        checkLogin: vi.fn(() => Promise.resolve()),
-        checkMcpServers: vi.fn(() => Promise.resolve()),
+        handleAuthCommand: vi.fn(() => {
+            return Promise.resolve();
+        }),
+        handleMcpCommand: vi.fn(() => {
+            return Promise.resolve();
+        }),
+        handleMcpButton: vi.fn(() => {
+            return Promise.resolve('🚪 Logged out');
+        }),
+        handleClaudeButton: vi.fn(() => {
+            return Promise.resolve('🚪 Logged out');
+        }),
+        handleText: vi.fn(() => {
+            return Promise.resolve(handleTextResult);
+        }),
+        checkLogin: vi.fn(() => {
+            return Promise.resolve();
+        }),
+        checkMcpServers: vi.fn(() => {
+            return Promise.resolve();
+        }),
         stop: vi.fn(),
     };
-    const deleteMessage = vi.fn((): Promise<void> => Promise.resolve());
-    const answerCallbackQuery = vi.fn((): Promise<void> => Promise.resolve());
+    const deleteMessage = vi.fn((): Promise<void> => {
+        return Promise.resolve();
+    });
+    const answerCallbackQuery = vi.fn((): Promise<void> => {
+        return Promise.resolve();
+    });
     const codexLogin: CodexLogin = {
-        handleAuthCommand: vi.fn(() => Promise.resolve()),
-        handleLogoutButton: vi.fn(() => Promise.resolve('🚪 Logged out')),
-        handlePairCommand: vi.fn(() => Promise.resolve()),
-        checkLogin: vi.fn(() => Promise.resolve()),
+        handleAuthCommand: vi.fn(() => {
+            return Promise.resolve();
+        }),
+        handleLogoutButton: vi.fn(() => {
+            return Promise.resolve('🚪 Logged out');
+        }),
+        handlePairCommand: vi.fn(() => {
+            return Promise.resolve();
+        }),
+        checkLogin: vi.fn(() => {
+            return Promise.resolve();
+        }),
         stop: vi.fn(),
     };
     const dependencies = {

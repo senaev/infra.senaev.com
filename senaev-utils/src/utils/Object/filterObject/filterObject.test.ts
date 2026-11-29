@@ -19,7 +19,9 @@ describe('filterObject', () => {
         {
             name: 'should remain numbers',
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            filter: (value: any) => isNumber(value),
+            filter: (value: any) => {
+                return isNumber(value);
+            },
             result: {
                 first: 1,
                 second: 2,
@@ -29,7 +31,9 @@ describe('filterObject', () => {
         {
             name: 'should remain first and second',
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            filter: (_value: any, key: string) => key === 'first' || key === 'second',
+            filter: (_value: any, key: string) => {
+                return key === 'first' || key === 'second';
+            },
             result: {
                 first: 1,
                 second: 2,
@@ -37,12 +41,16 @@ describe('filterObject', () => {
         },
         {
             name: 'should remove all props',
-            filter: () => false,
+            filter: () => {
+                return false;
+            },
             result: {},
         },
         {
             name: 'should remain all props',
-            filter: () => true,
+            filter: () => {
+                return true;
+            },
             result: object,
         },
     ];

@@ -9,21 +9,23 @@ export default function Page(): JSX.Element {
             SENAEV_SOCIALS.map(({
                 name,
                 link,
-            }, i) => <div
-                key={i}
-                style={{
-                    margin: '0.5em',
-                }}
-            >
-                {'• '}
-                <a
-                    href={link}
-                    target={'_blank'}
-                    rel={'noreferrer'}
+            }, i) => {
+                return <div
+                    key={i}
+                    style={{
+                        margin: '0.5em',
+                    }}
                 >
-                    {name}
-                </a>
-            </div>)
+                    {'• '}
+                    <a
+                        href={link}
+                        target={'_blank'}
+                        rel={'noreferrer'}
+                    >
+                        {name}
+                    </a>
+                </div>;
+            })
         }
     </div>;
 }

@@ -33,7 +33,9 @@ function daysOfYear(year: number): CalendarDay[] {
 
 function datesOfRuleIn(rule: string, year: number): string[] {
     return daysOfYear(year)
-        .filter((day) => ruleOccursOn(rule, day))
+        .filter((day) => {
+            return ruleOccursOn(rule, day);
+        })
         .map(formatIsoCalendarDay);
 }
 
@@ -54,7 +56,9 @@ describe('rule-test-vectors.json', () => {
 describe('last Sunday of November', () => {
     it('matches exactly one November Sunday in the last week, 1990-2060', () => {
         for (let year = 1990; year <= 2060; year += 1) {
-            const matches = daysOfYear(year).filter((day) => ruleOccursOn('FREQ=YEARLY;BYMONTH=11;BYDAY=-1SU', day));
+            const matches = daysOfYear(year).filter((day) => {
+                return ruleOccursOn('FREQ=YEARLY;BYMONTH=11;BYDAY=-1SU', day);
+            });
 
             expect(matches).toHaveLength(1);
 

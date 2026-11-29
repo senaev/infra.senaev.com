@@ -141,16 +141,18 @@ describe('formatDailyOverview', () => {
             '2026-01-08',
             '2026-01-09',
             '2026-01-10',
-        ].map((date) => formatDailyOverview({
-            today: {
-                date,
-                milestones: [],
-            },
-            tomorrow: {
-                date,
-                milestones: [],
-            },
-        }).split('\n')[0]);
+        ].map((date) => {
+            return formatDailyOverview({
+                today: {
+                    date,
+                    milestones: [],
+                },
+                tomorrow: {
+                    date,
+                    milestones: [],
+                },
+            }).split('\n')[0];
+        });
 
         expect(headers).toEqual([
             '## 🔔 Доброе утро воскресенья, 4 января',

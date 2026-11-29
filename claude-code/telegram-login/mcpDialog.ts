@@ -116,7 +116,9 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
         let server: McpServer | undefined;
 
         try {
-            server = (await dependencies.listMcpServers()).find(({ name }) => name === serverName);
+            server = (await dependencies.listMcpServers()).find(({ name }) => {
+                return name === serverName;
+            });
         } catch (error) {
             await editLinkMessage(linkMessage, `The login command for ${serverName} finished, but the MCP servers could not be listed: ${stringifyUnknownError(error)}. Send /claude_mcp to see them.`);
 
@@ -126,7 +128,9 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
         if (server === undefined || server.needsLogin) {
             await editLinkMessage(linkMessage, `❌ The login command finished, but ${serverName} still needs a login.`);
         } else {
-            await updateNotices((current) => current.delete(serverName));
+            await updateNotices((current) => {
+                return current.delete(serverName);
+            });
             await editLinkMessage(linkMessage, `✅ Logged in to ${serverName}. New Claude Code sessions can use it.`);
         }
 
@@ -144,7 +148,9 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
         slot.begin({
             session,
             mcpServerName: serverName,
-            report: (result) => reportLoginResult(serverName, linkMessage, panelMessageId, result),
+            report: (result) => {
+                return reportLoginResult(serverName, linkMessage, panelMessageId, result);
+            },
             // The link of a stopped login does not work any more, so it does not stay in the chat.
             onCancel: () => {
                 void editLinkMessage(linkMessage, `⏹ The login to ${serverName} was stopped.`);
@@ -188,7 +194,9 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
         }
 
         // The user logged out on purpose: no notice that it needs a login.
-        await updateNotices((current) => current.add(serverName));
+        await updateNotices((current) => {
+            return current.add(serverName);
+        });
         await refreshPanel(panelMessageId, `🚪 Logged out of ${serverName}.`);
 
         return '🚪 Logged out';
@@ -211,7 +219,11 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
         async checkMcpServers() {
             const servers = await dependencies.listMcpServers();
             const current = await getNotices();
-            const newlyNeedLogin = servers.filter(({ name, needsLogin }) => needsLogin && !current.has(name)).map(({ name }) => name);
+            const newlyNeedLogin = servers.filter(({ name, needsLogin }) => {
+                return needsLogin && !current.has(name);
+            }).map(({ name }) => {
+                return name;
+            });
 
             if (newlyNeedLogin.length > 0) {
                 const { markdown, replyMarkup } = renderMcpPanel(servers, `⚠️ Some MCP servers of Claude Code need a login: ${newlyNeedLogin.join(', ')}.`);

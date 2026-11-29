@@ -88,7 +88,9 @@ async function waitForGrafana() {
 async function findOrCreateServiceAccount() {
     const { serviceAccounts } = await callGrafana('GET', `/api/serviceaccounts/search?query=${encodeURIComponent(SERVICE_ACCOUNT_NAME)}`);
     // The search is a substring match.
-    const existing = serviceAccounts.find(({ name }) => name === SERVICE_ACCOUNT_NAME);
+    const existing = serviceAccounts.find(({ name }) => {
+        return name === SERVICE_ACCOUNT_NAME;
+    });
 
     if (existing === undefined) {
         const created = await callGrafana('POST', '/api/serviceaccounts', {

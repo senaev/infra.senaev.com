@@ -62,10 +62,12 @@ describe('runTool', () => {
             const result = await manager.launch({
                 tool: 'run',
                 args,
-                run: (execution) => runCommand(repos.config, {
-                    cwd: args.cwd,
-                    command: args.command,
-                }, execution),
+                run: (execution) => {
+                    return runCommand(repos.config, {
+                        cwd: args.cwd,
+                        command: args.command,
+                    }, execution);
+                },
             });
 
             expect(result).toMatchObject({

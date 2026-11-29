@@ -41,7 +41,9 @@ function linkMessage(intro: string): string {
 
 // A device login whose result the test ends by hand.
 function createDeviceLogin(prompt: Promise<CodexDevicePrompt> = Promise.resolve(PROMPT)) {
-    let finish: (result: LoginResult) => void = () => undefined;
+    let finish: (result: LoginResult) => void = () => {
+        return undefined;
+    };
     const result = new Promise<LoginResult>((resolve) => {
         finish = resolve;
     });
@@ -76,7 +78,9 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
         return Promise.resolve();
     });
     const codexLogin = createCodexLogin({
-        isLoggedIn: () => Promise.resolve(loggedIn),
+        isLoggedIn: () => {
+            return Promise.resolve(loggedIn);
+        },
         startLogin: () => {
             const deviceLogin = createDeviceLogin();
 
@@ -92,7 +96,9 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
                 ? Promise.reject(pairing ?? new Error('no pairing in this test'))
                 : Promise.resolve(pairing);
         },
-        readLastConnectionError: () => Promise.resolve(pairingSetup.connectionError),
+        readLastConnectionError: () => {
+            return Promise.resolve(pairingSetup.connectionError);
+        },
         sendMarkdown: (markdown, replyMarkup) => {
             sent.push(markdown);
             keyboards.push(replyMarkup);
@@ -209,21 +215,31 @@ describe('createCodexLogin', () => {
     it('says when the login cannot start', async () => {
         const sent: string[] = [];
         const codexLogin = createCodexLogin({
-            isLoggedIn: () => Promise.resolve(false),
+            isLoggedIn: () => {
+                return Promise.resolve(false);
+            },
             startLogin: () => {
                 const rejected = Promise.reject(new Error('the login command did not print a link and a code in time'));
 
                 return createDeviceLogin(rejected).login;
             },
-            logout: () => Promise.resolve(),
-            startPairing: () => Promise.reject(new Error('not used')),
-            readLastConnectionError: () => Promise.resolve(undefined),
+            logout: () => {
+                return Promise.resolve();
+            },
+            startPairing: () => {
+                return Promise.reject(new Error('not used'));
+            },
+            readLastConnectionError: () => {
+                return Promise.resolve(undefined);
+            },
             sendMarkdown: (markdown) => {
                 sent.push(markdown);
 
                 return Promise.resolve();
             },
-            editMarkdown: () => Promise.resolve(),
+            editMarkdown: () => {
+                return Promise.resolve();
+            },
         });
 
         await codexLogin.handleAuthCommand();

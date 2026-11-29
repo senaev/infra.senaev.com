@@ -18,7 +18,9 @@ function createManager(backend = 'code') {
 }
 
 function deferred<T>() {
-    let resolve: (value: T) => void = () => undefined;
+    let resolve: (value: T) => void = () => {
+        return undefined;
+    };
     const promise = new Promise<T>((done) => {
         resolve = done;
     });
@@ -52,7 +54,9 @@ describe('OperationManager', () => {
         const launch = manager.launch({
             tool: 'read',
             args: {},
-            run: () => gate.promise,
+            run: () => {
+                return gate.promise;
+            },
         });
 
         void launch.then(() => {
@@ -62,7 +66,9 @@ describe('OperationManager', () => {
         const queued = await manager.launch({
             tool: 'list',
             args: {},
-            run: () => Promise.resolve({}),
+            run: () => {
+                return Promise.resolve({});
+            },
         });
 
         expect(queued.operation).toMatchObject({
@@ -83,7 +89,9 @@ describe('OperationManager', () => {
 
     it('expires retries and control reads without unrelated admissions', async () => {
         const manager = new OperationManager('code');
-        const run = vi.fn(() => Promise.resolve({ value: 42 }));
+        const run = vi.fn(() => {
+            return Promise.resolve({ value: 42 });
+        });
         const options = {
             tool: 'read',
             args: { requestId: 'expired' },
@@ -116,17 +124,23 @@ describe('OperationManager', () => {
         const launch = manager.launch({
             tool: 'run',
             args: {},
-            run: () => gate.promise,
+            run: () => {
+                return gate.promise;
+            },
         });
 
-        await waitFor(async () => ((await manager.control('operations', {})).operations as unknown[]).length === 1);
+        await waitFor(async () => {
+            return ((await manager.control('operations', {})).operations as unknown[]).length === 1;
+        });
         const first = ((await manager.control('operations', {})).operations as { id: string }[])[0];
 
         for (let index = 0; index < 101; index++) {
             await manager.launch({
                 tool: 'read',
                 args: { executionPolicy: 'parallel' },
-                run: () => Promise.resolve({}),
+                run: () => {
+                    return Promise.resolve({});
+                },
             });
         }
 
@@ -158,7 +172,9 @@ describe('OperationManager', () => {
             },
         });
 
-        await waitFor(() => Promise.resolve(signal !== undefined));
+        await waitFor(() => {
+            return Promise.resolve(signal !== undefined);
+        });
         const first = ((await manager.control('operations', {})).operations as { id: string }[])[0];
 
         const controlResult = manager.control('operation_cancel', {
@@ -183,7 +199,9 @@ describe('OperationManager', () => {
         const reply = await manager.launch({
             tool: 'read',
             args: { privateText: 'secret' },
-            run: () => Promise.reject(error),
+            run: () => {
+                return Promise.reject(error);
+            },
         });
 
         expect(reply).toMatchObject({
@@ -198,7 +216,9 @@ describe('OperationManager', () => {
         const launchResult = await manager.launch({
             tool: 'read',
             args: {},
-            run: () => Promise.resolve({ value: 1 }),
+            run: () => {
+                return Promise.resolve({ value: 1 });
+            },
         });
 
         expect(launchResult)
@@ -220,17 +240,23 @@ describe('OperationManager', () => {
             return manager.launch({
                 tool: 'run',
                 args,
-                run: () => gate.promise,
+                run: () => {
+                    return gate.promise;
+                },
             });
         };
         const fifo = start({ requestId: 'fifo' });
 
-        await waitFor(async () => ((await manager.control('operations', {})).operations as unknown[]).length === 1);
+        await waitFor(async () => {
+            return ((await manager.control('operations', {})).operations as unknown[]).length === 1;
+        });
         for (let index = 0; index < 5; index++) {
             await manager.launch({
                 tool: 'list',
                 args: {},
-                run: () => Promise.resolve({}),
+                run: () => {
+                    return Promise.resolve({});
+                },
             });
         }
 
@@ -240,7 +266,9 @@ describe('OperationManager', () => {
                 executionPolicy: 'parallel',
                 requestId: 'fast',
             },
-            run: () => Promise.resolve({ value: 42 }),
+            run: () => {
+                return Promise.resolve({ value: 42 });
+            },
         });
 
         expect(fast).toMatchObject({
@@ -250,17 +278,25 @@ describe('OperationManager', () => {
                 state: 'completed',
             },
         });
-        const launches = Array.from({ length: 4 }, (_, index) => start({
-            executionPolicy: 'parallel',
-            requestId: `parallel-${index}`,
-        }));
+        const launches = Array.from({ length: 4 }, (_, index) => {
+            return start({
+                executionPolicy: 'parallel',
+                requestId: `parallel-${index}`,
+            });
+        });
 
-        await waitFor(async () => ((await manager.control('operations', {})).operations as unknown[]).length === 11);
+        await waitFor(async () => {
+            return ((await manager.control('operations', {})).operations as unknown[]).length === 11;
+        });
         const all = (await manager.control('operations', {})).operations as { id: string; executionPolicy: string; state: string }[];
-        const parallel = all.filter((entry) => entry.executionPolicy === 'parallel' && entry.state === 'running');
+        const parallel = all.filter((entry) => {
+            return entry.executionPolicy === 'parallel' && entry.state === 'running';
+        });
 
         expect(parallel).toHaveLength(4);
-        const run = vi.fn(() => Promise.resolve({}));
+        const run = vi.fn(() => {
+            return Promise.resolve({});
+        });
 
         const launchResult2 = await manager.launch({
             tool: 'run',
@@ -337,7 +373,9 @@ describe('OperationManager', () => {
     it('validates policy, times out parallel work and interrupts every policy on close', async () => {
         vi.useFakeTimers();
         const { manager } = createManager();
-        const run = vi.fn(() => Promise.resolve({}));
+        const run = vi.fn(() => {
+            return Promise.resolve({});
+        });
 
         for (const executionPolicy of [
             'sync',
@@ -355,9 +393,13 @@ describe('OperationManager', () => {
         }
 
         expect(run).not.toHaveBeenCalled();
-        const abortable = (execution: CommandExecution) => new Promise<Record<string, unknown>>((resolve) => {
-            execution?.signal.addEventListener('abort', () => resolve({}), { once: true });
-        });
+        const abortable = (execution: CommandExecution) => {
+            return new Promise<Record<string, unknown>>((resolve) => {
+                execution?.signal.addEventListener('abort', () => {
+                    return resolve({});
+                }, { once: true });
+            });
+        };
         const timingOut = manager.launch({
             tool: 'run',
             args: {
@@ -392,8 +434,12 @@ describe('OperationManager', () => {
             }),
         ];
 
-        await waitFor(async () => ((await manager.control('operations', {})).operations as { state: string }[])
-            .filter((entry) => entry.state === 'running').length === 3);
+        await waitFor(async () => {
+            return ((await manager.control('operations', {})).operations as { state: string }[])
+                .filter((entry) => {
+                    return entry.state === 'running';
+                }).length === 3;
+        });
         await manager.close();
         for (const reply of await Promise.all(launches)) {
             expect(reply.operation).toMatchObject({ state: 'interrupted' });
@@ -404,7 +450,9 @@ describe('OperationManager', () => {
 
     it('returns fast structured results, records failures and deduplicates retries', async () => {
         const { manager } = createManager();
-        const run = vi.fn(() => Promise.resolve({ value: 42 }));
+        const run = vi.fn(() => {
+            return Promise.resolve({ value: 42 });
+        });
         const reply = await manager.launch({
             tool: 'read',
             args: {
@@ -439,10 +487,12 @@ describe('OperationManager', () => {
         const failed = await manager.launch({
             tool: 'run',
             args: {},
-            run: () => Promise.resolve({
-                exitCode: 7,
-                stderr: 'failure',
-            }),
+            run: () => {
+                return Promise.resolve({
+                    exitCode: 7,
+                    stderr: 'failure',
+                });
+            },
         });
 
         expect(failed.operation).toMatchObject({ state: 'failed' });
@@ -459,11 +509,17 @@ describe('OperationManager', () => {
                 requestId: 'active',
                 timeoutSeconds: 10800,
             },
-            run: () => gate.promise,
+            run: () => {
+                return gate.promise;
+            },
         });
 
-        await waitFor(async () => ((await manager.control('operations', {})).operations as unknown[]).length === 1);
-        const queuedRun = vi.fn(() => Promise.resolve({}));
+        await waitFor(async () => {
+            return ((await manager.control('operations', {})).operations as unknown[]).length === 1;
+        });
+        const queuedRun = vi.fn(() => {
+            return Promise.resolve({});
+        });
         const queued = [];
 
         for (let index = 0; index < 5; index++) {
@@ -552,7 +608,9 @@ describe('OperationManager', () => {
         });
         const recent = await manager.control('operations', {});
         const entries = recent.operations as { id: string; tool: string }[];
-        const id = entries.find((entry) => entry.tool === 'run')?.id;
+        const id = entries.find((entry) => {
+            return entry.tool === 'run';
+        })?.id;
 
         await manager.control('operation_cancel', { id });
         expect(order).toEqual(['run']);
@@ -619,7 +677,9 @@ describe('OperationManager', () => {
 
     it('forgets IDs and request deduplication in a new instance and isolates backends', async () => {
         const { manager } = createManager();
-        const run = vi.fn(() => Promise.resolve({}));
+        const run = vi.fn(() => {
+            return Promise.resolve({});
+        });
         const options = {
             tool: 'read',
             args: { requestId: 'retry' },
@@ -655,14 +715,20 @@ describe('OperationManager', () => {
         const active = manager.launch({
             tool: 'run',
             args: {},
-            run: (execution) => new Promise((resolve) => {
-                execution?.signal.addEventListener('abort', () => resolve({}), { once: true });
-                started.resolve();
-            }),
+            run: (execution) => {
+                return new Promise((resolve) => {
+                    execution?.signal.addEventListener('abort', () => {
+                        return resolve({});
+                    }, { once: true });
+                    started.resolve();
+                });
+            },
         });
 
         await started.promise;
-        const queuedRun = vi.fn(() => Promise.resolve({}));
+        const queuedRun = vi.fn(() => {
+            return Promise.resolve({});
+        });
 
         await manager.launch({
             tool: 'read',
@@ -684,7 +750,9 @@ describe('OperationManager', () => {
             args: {},
             run: async () => {
                 started.resolve();
-                await new Promise<void>((resolve) => setTimeout(resolve, 1100));
+                await new Promise<void>((resolve) => {
+                    return setTimeout(resolve, 1100);
+                });
 
                 return {};
             },
@@ -694,7 +762,9 @@ describe('OperationManager', () => {
         const second = await manager.launch({
             tool: 'read',
             args: { timeoutSeconds: 1 },
-            run: () => Promise.resolve({ value: 'not timed out in queue' }),
+            run: () => {
+                return Promise.resolve({ value: 'not timed out in queue' });
+            },
         });
         const { id } = second.operation as { id: string };
 
@@ -713,11 +783,15 @@ describe('OperationManager', () => {
         const pendingDeadline = deadlineManager.launch({
             tool: 'run',
             args: { timeoutSeconds: 1 },
-            run: (execution) => new Promise((resolve) => {
-                const signal = execution?.signal;
+            run: (execution) => {
+                return new Promise((resolve) => {
+                    const signal = execution?.signal;
 
-                signal?.addEventListener('abort', () => resolve({}), { once: true });
-            }),
+                    signal?.addEventListener('abort', () => {
+                        return resolve({});
+                    }, { once: true });
+                });
+            },
         });
 
         await vi.advanceTimersByTimeAsync(1000);
@@ -733,7 +807,9 @@ describe('OperationManager', () => {
         const reply = await manager.launch({
             tool: 'read',
             args: {},
-            run: () => Promise.resolve(result),
+            run: () => {
+                return Promise.resolve(result);
+            },
         });
         const { id } = reply.operation as { id: string };
 
@@ -749,7 +825,9 @@ describe('OperationManager', () => {
         const oversized = await manager.launch({
             tool: 'read',
             args: {},
-            run: () => Promise.resolve({ text: 'b'.repeat(999_990) }),
+            run: () => {
+                return Promise.resolve({ text: 'b'.repeat(999_990) });
+            },
         });
 
         expect(oversized).toMatchObject({
@@ -764,7 +842,9 @@ describe('OperationManager', () => {
         const options = {
             tool: 'read',
             args: {},
-            run: () => Promise.resolve({}),
+            run: () => {
+                return Promise.resolve({});
+            },
         };
         const oldest = await manager.launch(options);
         const { id } = oldest.operation as { id: string };
@@ -795,7 +875,9 @@ describe('OperationManager', () => {
         const reply = await manager.launch({
             tool: 'read',
             args: {},
-            run: () => Promise.resolve(expected),
+            run: () => {
+                return Promise.resolve(expected);
+            },
         });
         const { id } = reply.operation as { id: string };
         let offset = 0;
@@ -841,7 +923,9 @@ describe('deadline and cooperative cancellation', () => {
             Infinity,
             '60',
         ]) {
-            expect(() => executionTimeout(value)).toThrow();
+            expect(() => {
+                return executionTimeout(value);
+            }).toThrow();
         }
     });
 
@@ -924,12 +1008,16 @@ describe('deadline and cooperative cancellation', () => {
             const first = await manager.launch({
                 tool: 'first',
                 args: firstArgs,
-                run: () => Promise.resolve({}),
+                run: () => {
+                    return Promise.resolve({});
+                },
             });
             const second = await manager.launch({
                 tool: 'second',
                 args: secondArgs,
-                run: () => Promise.resolve({}),
+                run: () => {
+                    return Promise.resolve({});
+                },
             });
 
             expect(firstExecution).not.toBe(secondExecution);

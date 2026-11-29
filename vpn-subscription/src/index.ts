@@ -136,8 +136,9 @@ const HAPP_SUBSCRIPTION_HEADERS: Record<string, HeaderValue> = {
     'profile-update-interval': '12',
     'profile-web-page-url': subscriptionUrl,
     'subscription-refill-date': getClosestBirthday,
-    'subscription-userinfo': () =>
-        `upload=${htmlRequestsCount}; download=${configRequestsCount}; total=0; expire=${getClosestBirthday()}`,
+    'subscription-userinfo': () => {
+        return `upload=${htmlRequestsCount}; download=${configRequestsCount}; total=0; expire=${getClosestBirthday()}`;
+    },
     'support-url': VPN_SUBSCRIPTION_CHAT,
     announce: toBase64HeaderValue(announcement),
 };
@@ -276,21 +277,29 @@ server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) =
 async function main(): Promise<void> {
     const subscribeShutdown = createShutdownController(
         process,
-        (error) => logger.error(error, '❌ Failed to close a part of the service')
+        (error) => {
+            return logger.error(error, '❌ Failed to close a part of the service');
+        }
     );
     const certificates = await watchTlsCredentials({ logger });
 
-    subscribeShutdown(() => certificates.stop());
+    subscribeShutdown(() => {
+        return certificates.stop();
+    });
 
     const clusterHelperClient = createMtlsClient({
         origin: CLUSTER_HELPER_ORIGIN,
         credentials: certificates.credentials,
     });
 
-    subscribeShutdown(() => clusterHelperClient.close());
+    subscribeShutdown(() => {
+        return clusterHelperClient.close();
+    });
 
     clusterHelperTelegramApi = createClusterHelperTelegramApi(clusterHelperClient);
-    subscribeShutdown(() => server.close());
+    subscribeShutdown(() => {
+        return server.close();
+    });
 
     await server.listen({
         port: PORT,

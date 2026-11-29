@@ -30,7 +30,9 @@ describe('groupBy', () => {
             return 'A';
         };
 
-        const byGrade = (student: Student) => grade(student.score || 0);
+        const byGrade = (student: Student) => {
+            return grade(student.score || 0);
+        };
         const students: Student[] = [
             {
                 name: 'Abby',
@@ -144,7 +146,9 @@ describe('groupBy', () => {
             5,
             6,
             7,
-        ], (el) => (el % 2 === 0 ? A.even : A.odd));
+        ], (el) => {
+            return (el % 2 === 0 ? A.even : A.odd);
+        });
 
         expect(arr).toEqual({
             odd: [

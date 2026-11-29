@@ -7,7 +7,9 @@ import { startTelegramPostSyncInBackground } from './telegram-post-sync/startTel
 
 const subscribeShutdown = createShutdownController(
     process,
-    (error) => logger.error(error, '❌ Obsidian shutdown failed')
+    (error) => {
+        return logger.error(error, '❌ Obsidian shutdown failed');
+    }
 );
 
 // Each part is subscribed right after it exists, so on a signal they close in the reverse order:
@@ -15,17 +17,23 @@ const subscribeShutdown = createShutdownController(
 async function main(): Promise<void> {
     const sync = createVaultSync();
 
-    subscribeShutdown(() => sync.close());
+    subscribeShutdown(() => {
+        return sync.close();
+    });
 
     await sync.setUp();
 
     const server = await runVaultServer();
 
-    subscribeShutdown(() => server.close());
+    subscribeShutdown(() => {
+        return server.close();
+    });
 
     const background = startTelegramPostSyncInBackground();
 
-    subscribeShutdown(() => background.close());
+    subscribeShutdown(() => {
+        return background.close();
+    });
 
     await sync.runContinuous();
 }

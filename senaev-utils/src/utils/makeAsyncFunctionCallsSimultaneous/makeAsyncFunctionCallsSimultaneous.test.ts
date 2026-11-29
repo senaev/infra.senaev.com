@@ -39,7 +39,9 @@ describe('makeAsyncFunctionCallsSimultaneous', () => {
 
         const wrappedFunction = makeAsyncFunctionCallsSimultaneous(asyncOperation);
 
-        const mappedItems = delays.map((_delay, index) => wrappedFunction(index));
+        const mappedItems = delays.map((_delay, index) => {
+            return wrappedFunction(index);
+        });
 
         await Promise.all(mappedItems);
 
@@ -85,7 +87,9 @@ describe('makeAsyncFunctionCallsSimultaneous', () => {
 
         const result = await Promise.all([
             wrappedFunction(0),
-            wrappedFunction(1).catch((error) => error.message),
+            wrappedFunction(1).catch((error) => {
+                return error.message;
+            }),
             wrappedFunction(2),
         ]);
 
@@ -116,7 +120,9 @@ describe('makeAsyncFunctionCallsSimultaneous', () => {
 
         const result = await Promise.all([
             wrappedFunction(0),
-            wrappedFunction(1).catch((error) => error.message),
+            wrappedFunction(1).catch((error) => {
+                return error.message;
+            }),
             wrappedFunction(2),
         ]);
 

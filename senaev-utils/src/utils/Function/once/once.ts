@@ -16,7 +16,9 @@ export function once<T extends (this: any, ...args: any[]) => any>(this: any, fn
         let result: any;
 
         // Overwrite function in advance to avoid recursive call inside once
-        onceFn = () => result;
+        onceFn = () => {
+            return result;
+        };
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, prefer-rest-params
         result = fn.apply(this, arguments as any);

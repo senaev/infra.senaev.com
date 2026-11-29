@@ -58,7 +58,11 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
         });
         const ownChanges: string[] = [];
 
-        const execution = createCommandExecution({ changedPath: (path) => ownChanges.push(path) });
+        const execution = createCommandExecution({
+            changedPath: (path) => {
+                return ownChanges.push(path);
+            },
+        });
         const run = async () => {
             const listed = await listCommand(vault.config, {
                 scope,
@@ -226,48 +230,64 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
             changedPath,
         });
         const commands = [
-            () => listCommand(vault.config, {
-                scope,
-                recursive: true,
-                offset: 0,
-                limit: 10,
-            }, execution),
-            () => readCommand(vault.config, readInput, execution),
-            () => searchCommand(vault.config, searchInput, execution),
-            () => linksCommand(vault.config, {
-                path: 'Source.md',
-                direction: 'both',
-                offset: 0,
-                limit: 10,
-            }, execution),
-            () => createCommand(vault.config, {
-                path: 'new/note',
-                content: 'bad',
-                frontmatter: undefined,
-            }, execution),
-            () => patchCommand(vault.config, {
-                path: 'Source.md',
-                expectedHash: hashContent('original'),
-                operations: [
-                    {
-                        type: 'replace',
-                        find: 'original',
-                        replace: 'bad',
-                    },
-                ],
-            }, execution),
-            () => moveCommand(vault.config, {
-                path: 'Source.md',
-                newPath: 'new/moved',
-            }, execution),
-            () => diaryAppendCommand(vault.config, {
-                records: [
-                    {
-                        date: '2026-11-18',
-                        text: 'bad',
-                    },
-                ],
-            }, execution),
+            () => {
+                return listCommand(vault.config, {
+                    scope,
+                    recursive: true,
+                    offset: 0,
+                    limit: 10,
+                }, execution);
+            },
+            () => {
+                return readCommand(vault.config, readInput, execution);
+            },
+            () => {
+                return searchCommand(vault.config, searchInput, execution);
+            },
+            () => {
+                return linksCommand(vault.config, {
+                    path: 'Source.md',
+                    direction: 'both',
+                    offset: 0,
+                    limit: 10,
+                }, execution);
+            },
+            () => {
+                return createCommand(vault.config, {
+                    path: 'new/note',
+                    content: 'bad',
+                    frontmatter: undefined,
+                }, execution);
+            },
+            () => {
+                return patchCommand(vault.config, {
+                    path: 'Source.md',
+                    expectedHash: hashContent('original'),
+                    operations: [
+                        {
+                            type: 'replace',
+                            find: 'original',
+                            replace: 'bad',
+                        },
+                    ],
+                }, execution);
+            },
+            () => {
+                return moveCommand(vault.config, {
+                    path: 'Source.md',
+                    newPath: 'new/moved',
+                }, execution);
+            },
+            () => {
+                return diaryAppendCommand(vault.config, {
+                    records: [
+                        {
+                            date: '2026-11-18',
+                            text: 'bad',
+                        },
+                    ],
+                }, execution);
+            },
         ];
 
         for (const run of commands) {

@@ -49,10 +49,12 @@ describe('parseMcpList', () => {
 
 describe('listMcpServers', () => {
     it('fails when the command fails', async () => {
-        const run: CommandRunner = () => Promise.resolve({
-            stdout: '',
-            exitCode: 1,
-        });
+        const run: CommandRunner = () => {
+            return Promise.resolve({
+                stdout: '',
+                exitCode: 1,
+            });
+        };
 
         const listMcpServersResult = listMcpServers(run);
 

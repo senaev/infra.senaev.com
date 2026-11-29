@@ -59,6 +59,10 @@ export function authenticateMtlsCaller(socket: Socket, now: Date): MtlsCallerAut
 
     return {
         ok: true,
-        caller: { hasDnsName: (name) => certificate.checkHost(name, EXACT_NAME_MATCH) !== undefined },
+        caller: {
+            hasDnsName: (name) => {
+                return certificate.checkHost(name, EXACT_NAME_MATCH) !== undefined;
+            },
+        },
     };
 }

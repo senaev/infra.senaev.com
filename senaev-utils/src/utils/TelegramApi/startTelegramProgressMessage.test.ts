@@ -27,14 +27,18 @@ const INTERVAL_MS = 10_000;
 
 /** Text of every editMessageText the util issued, in the order the writes completed. */
 function editedTexts(): string[] {
-    return editTelegramRichMessageMock.mock.calls.map(([parameters]) => parameters.markdown ?? '');
+    return editTelegramRichMessageMock.mock.calls.map(([parameters]) => {
+        return parameters.markdown ?? '';
+    });
 }
 
 function start({ onWriteError }: { onWriteError?: (error: unknown) => void } = {}) {
     return startTelegramProgressMessage({
         chatId: '-100',
         token: 'token',
-        buildText: (elapsedSeconds) => `waiting ${elapsedSeconds}`,
+        buildText: (elapsedSeconds) => {
+            return `waiting ${elapsedSeconds}`;
+        },
         ...(onWriteError && { onWriteError }),
     });
 }
@@ -59,9 +63,13 @@ describe('startTelegramProgressMessage', () => {
     it('should return the handle without waiting for the placeholder to be posted', () => {
         let postPlaceholder = (): void => {};
 
-        createTelegramRichMessageMock.mockImplementationOnce(() => new Promise((resolve) => {
-            postPlaceholder = () => resolve(MESSAGE_ID);
-        }));
+        createTelegramRichMessageMock.mockImplementationOnce(() => {
+            return new Promise((resolve) => {
+                postPlaceholder = () => {
+                    return resolve(MESSAGE_ID);
+                };
+            });
+        });
 
         const progress = start();
 
@@ -159,9 +167,13 @@ describe('startTelegramProgressMessage', () => {
     it('should apply the final text after a refresh that is already in flight', async () => {
         let releaseRefresh = (): void => {};
 
-        editTelegramRichMessageMock.mockImplementationOnce(() => new Promise<'updated'>((resolve) => {
-            releaseRefresh = () => resolve('updated');
-        }));
+        editTelegramRichMessageMock.mockImplementationOnce(() => {
+            return new Promise<'updated'>((resolve) => {
+                releaseRefresh = () => {
+                    return resolve('updated');
+                };
+            });
+        });
 
         const progress = start();
 
@@ -189,9 +201,13 @@ describe('startTelegramProgressMessage', () => {
     it('should drop a refresh that was queued before finishing', async () => {
         let releaseFirstRefresh = (): void => {};
 
-        editTelegramRichMessageMock.mockImplementationOnce(() => new Promise<'updated'>((resolve) => {
-            releaseFirstRefresh = () => resolve('updated');
-        }));
+        editTelegramRichMessageMock.mockImplementationOnce(() => {
+            return new Promise<'updated'>((resolve) => {
+                releaseFirstRefresh = () => {
+                    return resolve('updated');
+                };
+            });
+        });
 
         const progress = start();
 
@@ -217,9 +233,13 @@ describe('startTelegramProgressMessage', () => {
     it('should wait for the placeholder before editing it', async () => {
         let postPlaceholder = (): void => {};
 
-        createTelegramRichMessageMock.mockImplementationOnce(() => new Promise((resolve) => {
-            postPlaceholder = () => resolve(MESSAGE_ID);
-        }));
+        createTelegramRichMessageMock.mockImplementationOnce(() => {
+            return new Promise((resolve) => {
+                postPlaceholder = () => {
+                    return resolve(MESSAGE_ID);
+                };
+            });
+        });
 
         const progress = start();
         const finished = progress.finish({ text: 'done' });

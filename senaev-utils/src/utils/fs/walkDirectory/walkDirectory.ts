@@ -33,7 +33,13 @@ export type WalkDirectoryResult = {
 export async function walkDirectory(
     root: string,
     startFolder = '',
-    { includeFolder = () => true, includeFile = () => true }: WalkDirectoryFilters = {},
+    {
+        includeFolder = () => {
+            return true;
+        }, includeFile = () => {
+            return true;
+        },
+    }: WalkDirectoryFilters = {},
     execution: CommandExecution
 ): Promise<WalkDirectoryResult> {
     const files: string[] = [];

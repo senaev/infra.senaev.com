@@ -396,7 +396,9 @@ describe('ObservableMap', () => {
             map.subscribe(badCallback);
 
             // Should not throw and good callback should still be called
-            expect(() => map.set('key', 42)).toThrow();
+            expect(() => {
+                return map.set('key', 42);
+            }).toThrow();
             expect(goodCallback).toHaveBeenCalledTimes(1);
             expect(badCallback).toHaveBeenCalledTimes(1);
         });

@@ -13,7 +13,9 @@ import type { TrickyDadCommandResult } from './runTrickyDadCommand';
 import { TRICKY_DAD_SOURCES, type TrickyDadSource } from './TrickyDadSource';
 
 export function isTrickyDadCommandFailed(result: TrickyDadCommandResult): boolean {
-    return result.error !== null || result.actionResults.some(({ error }) => error !== null);
+    return result.error !== null || result.actionResults.some(({ error }) => {
+        return error !== null;
+    });
 }
 
 /**
@@ -24,7 +26,9 @@ export function isTrickyDadCommandFailed(result: TrickyDadCommandResult): boolea
 export function getTrickyDadReportChatIds(result: TrickyDadCommandResult, source: TrickyDadSource): string[] {
     const reportChatIds = result.isCommandFallback
         ? [OBSIDIAN_TASKS_CHAT_ID]
-        : result.actionResults.map(({ action }) => action.reportChatId);
+        : result.actionResults.map(({ action }) => {
+            return action.reportChatId;
+        });
     const { chatId: sourceChatId } = TRICKY_DAD_SOURCES[source];
 
     return [
@@ -53,18 +57,26 @@ export function formatTrickyDadReport({
         return [
             // Rich-message Markdown folds soft newlines inside a paragraph. Use list
             // items so every entry remains a separate row in Telegram.
-            action.entries.map((entry) => `- ${entryEmoji} ${telegramBold(entry)}`).join('\n'),
-            output.map((line) => escapeTelegramMarkdown(line)).join('\n\n'),
+            action.entries.map((entry) => {
+                return `- ${entryEmoji} ${telegramBold(entry)}`;
+            }).join('\n'),
+            output.map((line) => {
+                return escapeTelegramMarkdown(line);
+            }).join('\n\n'),
         ].filter(Boolean).join('\n\n');
     });
 
     const destination = result.actionResults
-        .map(({ action }) => `${action.emoji} ${action.type}`)
+        .map(({ action }) => {
+            return `${action.emoji} ${action.type}`;
+        })
         .join(', ');
     const llmAttempts = result.llmAttempts
         .map(({
             provider, durationMs, error,
-        }) => `${provider} ${durationMs}ms ${error ? '❌' : '✅'}`)
+        }) => {
+            return `${provider} ${durationMs}ms ${error ? '❌' : '✅'}`;
+        })
         .join(' → ');
 
     // Raw values: telegramExpandableBlockquote escapes each line it is given, so escaping
@@ -75,10 +87,16 @@ export function formatTrickyDadReport({
         `📍 Куда: ${result.isCommandFallback ? '❌ command fallback → ' : ''}${destination}`,
         `⏱️ Время: ${durationSeconds}s`,
         `🤖 LLM: ${llmAttempts || 'none'}`,
-        ...result.actionResults.map(({ action, durationMs }) => `🗄️ ${action.type}: ${durationMs}ms`),
-        ...result.llmAttempts.flatMap(({ provider, error }) => error ? [`❌ ${provider}: ${error}`] : []),
+        ...result.actionResults.map(({ action, durationMs }) => {
+            return `🗄️ ${action.type}: ${durationMs}ms`;
+        }),
+        ...result.llmAttempts.flatMap(({ provider, error }) => {
+            return error ? [`❌ ${provider}: ${error}`] : [];
+        }),
         ...result.error ? [result.error] : [],
-        ...result.actionResults.flatMap(({ error }) => error ? [error] : []),
+        ...result.actionResults.flatMap(({ error }) => {
+            return error ? [error] : [];
+        }),
     ];
 
     return [

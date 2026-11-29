@@ -33,10 +33,12 @@ afterEach(async () => {
 
 describe('searchTool', () => {
     it('scans the whole scope even when the response limit is reached', async () => {
-        const items = Array.from({ length: 30 }, (_, index) => [
-            `notes/note-${String(index).padStart(2, '0')}.md`,
-            'climbing gym',
-        ]);
+        const items = Array.from({ length: 30 }, (_, index) => {
+            return [
+                `notes/note-${String(index).padStart(2, '0')}.md`,
+                'climbing gym',
+            ];
+        });
         const files = Object.fromEntries(items);
         const { config } = await vaultWith(files);
 
@@ -88,10 +90,12 @@ describe('searchTool', () => {
             match: 'all',
         });
 
-        const filesItems2 = any.files.map((file) => [
-            file.path,
-            file.matchedQueries,
-        ]);
+        const filesItems2 = any.files.map((file) => {
+            return [
+                file.path,
+                file.matchedQueries,
+            ];
+        });
 
         expect(filesItems2).toEqual([
             [
@@ -106,13 +110,17 @@ describe('searchTool', () => {
                 ['KÖFTE'],
             ],
         ]);
-        const filesItems = all.files.map((file) => file.path);
+        const filesItems = all.files.map((file) => {
+            return file.path;
+        });
 
         expect(filesItems).toEqual(['a.md']);
-        const matchesItems = all.files[0]?.matches.map((match) => [
-            match.line,
-            match.queries,
-        ]);
+        const matchesItems = all.files[0]?.matches.map((match) => {
+            return [
+                match.line,
+                match.queries,
+            ];
+        });
 
         expect(matchesItems).toEqual([
             [
@@ -139,7 +147,9 @@ describe('searchTool', () => {
             ],
         });
 
-        const filesItems = result.files.map((file) => file.path);
+        const filesItems = result.files.map((file) => {
+            return file.path;
+        });
 
         expect(filesItems).toEqual(['a.md']);
     });
@@ -157,7 +167,9 @@ describe('searchTool', () => {
         });
 
         expect(substring.matchedFiles).toBe(2);
-        const filesItems = wholeWord.files.map((file) => file.path);
+        const filesItems = wholeWord.files.map((file) => {
+            return file.path;
+        });
 
         expect(filesItems).toEqual(['b.md']);
     });
@@ -170,10 +182,12 @@ describe('searchTool', () => {
 
         const result = await searchTool(config, { queries: ['beckham'] });
 
-        const filesItems = result.files.map((file) => [
-            file.path,
-            file.titleMatched,
-        ]);
+        const filesItems = result.files.map((file) => {
+            return [
+                file.path,
+                file.titleMatched,
+            ];
+        });
 
         expect(filesItems).toEqual([
             [
@@ -232,10 +246,12 @@ describe('searchTool', () => {
         });
 
         expect(result.sort).toBe('path');
-        const filesItems = result.files.map((file) => [
-            file.path,
-            file.diaryDate,
-        ]);
+        const filesItems = result.files.map((file) => {
+            return [
+                file.path,
+                file.diaryDate,
+            ];
+        });
 
         expect(filesItems).toEqual([
             [
@@ -281,10 +297,12 @@ describe('searchTool', () => {
     });
 
     it('reduces a too-large limit to the maximum and reports the limit it used', async () => {
-        const items = Array.from({ length: 60 }, (_, index) => [
-            `n${String(index).padStart(2, '0')}.md`,
-            'gym',
-        ]);
+        const items = Array.from({ length: 60 }, (_, index) => {
+            return [
+                `n${String(index).padStart(2, '0')}.md`,
+                'gym',
+            ];
+        });
         const files = Object.fromEntries(items);
         const { config } = await vaultWith(files);
 

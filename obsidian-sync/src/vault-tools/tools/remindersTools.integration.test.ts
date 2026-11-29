@@ -49,7 +49,9 @@ describe('remindersListTool', () => {
 
         const result = await remindersListTool(testVault.config, {});
 
-        const remindersItems = result.reminders.map((reminder) => `${reminder.path}:${reminder.line} ${reminder.description}`);
+        const remindersItems = result.reminders.map((reminder) => {
+            return `${reminder.path}:${reminder.line} ${reminder.description}`;
+        });
 
         expect(remindersItems).toEqual([
             'b.md:2 B urgent',
@@ -94,7 +96,11 @@ describe('remindersListTool', () => {
             'home.md': '- [ ] Pay electricity\n',
         });
 
-        const listDescriptions = async (args: Record<string, unknown>) => (await remindersListTool(testVault.config, args)).reminders.map((reminder) => reminder.description);
+        const listDescriptions = async (args: Record<string, unknown>) => {
+            return (await remindersListTool(testVault.config, args)).reminders.map((reminder) => {
+                return reminder.description;
+            });
+        };
 
         const listDescriptionsResult7 = await listDescriptions({
             status: [
@@ -167,7 +173,9 @@ describe('remindersListTool', () => {
             date: '2026-10-14',
             isActive: false,
         });
-        const remindersItems2 = past.reminders.map((reminder) => reminder.description);
+        const remindersItems2 = past.reminders.map((reminder) => {
+            return reminder.description;
+        });
 
         expect(remindersItems2).toEqual(['closed another day']);
 
@@ -175,14 +183,18 @@ describe('remindersListTool', () => {
         const latest = await remindersListTool(testVault.config, { dailyNote: '2026-10-15' });
 
         expect(latest.dailyNote?.isActive).toBe(false);
-        const remindersItems = latest.reminders.map((reminder) => reminder.description);
+        const remindersItems = latest.reminders.map((reminder) => {
+            return reminder.description;
+        });
 
         expect(remindersItems).toEqual(['closed that day']);
 
         const today = await remindersListTool(testVault.config, { dailyNote: 'today' });
 
         expect(today.dailyNote?.isActive).toBe(true);
-        const remindersItems3 = today.reminders.map((reminder) => reminder.description);
+        const remindersItems3 = today.reminders.map((reminder) => {
+            return reminder.description;
+        });
 
         expect(remindersItems3).toEqual([
             'overdue',

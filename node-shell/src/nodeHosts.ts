@@ -39,7 +39,11 @@ async function listClusterNodes(): Promise<string[]> {
         throw new Error('kubectl get nodes printed more than the limit');
     }
 
-    const nodes = result.stdout.split('\n').map((line) => line.trim()).filter((name) => HOST_NAME.test(name));
+    const nodes = result.stdout.split('\n').map((line) => {
+        return line.trim();
+    }).filter((name) => {
+        return HOST_NAME.test(name);
+    });
 
     logger.info({ nodes }, '🗂️ Read the cluster nodes');
 

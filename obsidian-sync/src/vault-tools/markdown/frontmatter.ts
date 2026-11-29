@@ -52,7 +52,11 @@ export function readAliases(frontmatter: Record<string, unknown> | null): string
     const value = frontmatter.aliases ?? frontmatter.alias;
     const list = Array.isArray(value) ? value : [value];
 
-    return list.filter((alias): alias is string => isString(alias) && alias.trim() !== '').map((alias) => alias.trim());
+    return list.filter((alias): alias is string => {
+        return isString(alias) && alias.trim() !== '';
+    }).map((alias) => {
+        return alias.trim();
+    });
 }
 
 /**
@@ -69,7 +73,9 @@ function deleteKeepingComments(document: Document, key: string): void {
         return;
     }
 
-    const index = map.items.findIndex((pair) => isScalar(pair.key) && pair.key.value === key);
+    const index = map.items.findIndex((pair) => {
+        return isScalar(pair.key) && pair.key.value === key;
+    });
     const deleted = map.items[index];
 
     if (deleted === undefined) {

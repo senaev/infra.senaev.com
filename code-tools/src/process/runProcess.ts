@@ -129,7 +129,9 @@ export function runProcess(command: string, args: readonly string[], options: Ru
         const abort = () => {
             killGroup('SIGTERM');
             // Grace is additional to the operation deadline; hold the slot until close.
-            escalation ??= setTimeout(() => killGroup(), 1000);
+            escalation ??= setTimeout(() => {
+                return killGroup();
+            }, 1000);
         };
         const stopDeadline = options.timeoutMs === undefined
             ? undefined

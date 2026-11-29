@@ -41,7 +41,9 @@ function createServer(signingSecret = 'signing-secret', googleAdminEmails: strin
         ],
         signingSecret,
         googleAdminEmails: new Set(googleAdminEmails),
-        now: () => currentTime,
+        now: () => {
+            return currentTime;
+        },
     });
 }
 
@@ -177,11 +179,13 @@ describe('authorize', () => {
     });
 
     it('accepts the static OpenCode client only with the public callback of opencode.senaev.com', () => {
-        const authorize = (redirectUri: string) => server.authorize({
-            ...authorizeParams,
-            client_id: 'opencode.senaev.com',
-            redirect_uri: redirectUri,
-        }).kind;
+        const authorize = (redirectUri: string) => {
+            return server.authorize({
+                ...authorizeParams,
+                client_id: 'opencode.senaev.com',
+                redirect_uri: redirectUri,
+            }).kind;
+        };
 
         const authorizeResult = authorize('https://opencode.senaev.com/auth/mcp/callback');
 
@@ -513,7 +517,9 @@ describe('several resources', () => {
             resources: [RESOURCE],
             signingSecret: 'signing-secret',
             googleAdminEmails: new Set([GOOGLE_EMAIL]),
-            now: () => currentTime,
+            now: () => {
+                return currentTime;
+            },
         });
 
         const checkAccessTokenResult = await singleResourceServer.checkAccessToken(`Bearer ${accessToken}`, RESOURCE);
@@ -529,7 +535,9 @@ describe('several resources', () => {
             resources: [RESOURCE],
             signingSecret: 'signing-secret',
             googleAdminEmails: new Set([GOOGLE_EMAIL]),
-            now: () => currentTime,
+            now: () => {
+                return currentTime;
+            },
         });
 
         expect((await refresh(refreshToken, singleResourceServer)).body).toMatchObject({ error: 'invalid_grant' });

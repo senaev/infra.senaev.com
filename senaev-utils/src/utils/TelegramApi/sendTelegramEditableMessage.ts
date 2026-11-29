@@ -81,7 +81,9 @@ export function sendTelegramEditableMessage({
                 });
             });
 
-            writes = result.catch(() => undefined);
+            writes = result.catch(() => {
+                return undefined;
+            });
 
             return result;
         },

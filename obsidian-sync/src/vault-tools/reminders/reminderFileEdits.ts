@@ -63,7 +63,11 @@ export function insertLines(content: string, {
     const head = fileLines.slice(0, afterLine);
     const tail = fileLines.slice(afterLine);
     const isAtEnd = afterLine >= countLines(content);
-    const blanks = (count: number) => Array.from({ length: count }, () => '');
+    const blanks = (count: number) => {
+        return Array.from({ length: count }, () => {
+            return '';
+        });
+    };
     const blanksBefore = blanks(afterLine === 0 ? 0 : blankLinesBefore);
 
     return {

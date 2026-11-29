@@ -46,7 +46,9 @@ describe('all managed file tools', { timeout: 60000 }, () => {
 
         return await completeOperation(
             body,
-            async (input) => (await call('operation_result', input)).json<OperationObservation>()
+            async (input) => {
+                return (await call('operation_result', input)).json<OperationObservation>();
+            }
         ) as unknown as Reply;
     }
 
@@ -134,20 +136,28 @@ describe('all managed file tools', { timeout: 60000 }, () => {
     });
 
     it('queues all three tools, cancels without executing and runs parallel work while FIFO is blocked', async () => {
-        let entered: () => void = () => undefined;
+        let entered: () => void = () => {
+            return undefined;
+        };
         const started = new Promise<void>((resolve) => {
             entered = resolve;
         });
 
-        vi.spyOn(CODE_TOOLS, 'list').mockImplementation((_config, _input, execution) => new Promise((resolve) => {
-            execution?.signal.addEventListener('abort', () => resolve({ entries: [] }), { once: true });
-            entered();
-        }));
+        vi.spyOn(CODE_TOOLS, 'list').mockImplementation((_config, _input, execution) => {
+            return new Promise((resolve) => {
+                execution?.signal.addEventListener('abort', () => {
+                    return resolve({ entries: [] });
+                }, { once: true });
+                entered();
+            });
+        });
         const active = call('list', { folder: repos.root });
 
         await started;
         const discovery = (await call('operations')).json<{ operations: { id: string; state: string }[] }>();
-        const activeId = discovery.operations.find((operation) => operation.state === 'running')?.id;
+        const activeId = discovery.operations.find((operation) => {
+            return operation.state === 'running';
+        })?.id;
 
         expect(activeId).toBeDefined();
         const waiting: string[] = [];
@@ -190,7 +200,9 @@ describe('all managed file tools', { timeout: 60000 }, () => {
         expect((await call('operation_status', { id: activeId })).json<Reply>().operation.state).toBe('running');
         await call('operation_cancel', { id: activeId });
         await active;
-        await vi.waitFor(async () => expect((await call('operation_status', { id: activeId })).json<Reply>().operation.state).toBe('cancelled'));
+        await vi.waitFor(async () => {
+            return expect((await call('operation_status', { id: activeId })).json<Reply>().operation.state).toBe('cancelled');
+        });
     });
 
     it.each([
@@ -207,18 +219,24 @@ describe('all managed file tools', { timeout: 60000 }, () => {
                 'performance',
             ],
         });
-        vi.spyOn(CODE_TOOLS, tool as keyof typeof CODE_TOOLS).mockImplementation((_config, _input, execution) => new Promise<never>((_resolve, reject) => {
-            const context = execution;
+        vi.spyOn(CODE_TOOLS, tool as keyof typeof CODE_TOOLS).mockImplementation((_config, _input, execution) => {
+            return new Promise<never>((_resolve, reject) => {
+                const context = execution;
 
-            context?.signal.addEventListener('abort', () => reject(context.signal.reason), { once: true });
-        }));
+                context?.signal.addEventListener('abort', () => {
+                    return reject(context.signal.reason);
+                }, { once: true });
+            });
+        });
         const pending = call(tool, {
             ...args(tool, 'slow'),
             executionPolicy: 'parallel',
             requestId: tool,
         });
 
-        await vi.waitFor(() => expect(CODE_TOOLS[tool as keyof typeof CODE_TOOLS]).toHaveBeenCalledOnce());
+        await vi.waitFor(() => {
+            return expect(CODE_TOOLS[tool as keyof typeof CODE_TOOLS]).toHaveBeenCalledOnce();
+        });
         await vi.advanceTimersByTimeAsync(5000);
         const body = (await pending).json<Reply>();
 
@@ -254,18 +272,24 @@ describe('all managed file tools', { timeout: 60000 }, () => {
             'write',
             'patch',
         ]) {
-            vi.spyOn(CODE_TOOLS, tool as keyof typeof CODE_TOOLS).mockImplementation((_config, _input, execution) => new Promise<never>((_resolve, reject) => {
-                const context = execution;
+            vi.spyOn(CODE_TOOLS, tool as keyof typeof CODE_TOOLS).mockImplementation((_config, _input, execution) => {
+                return new Promise<never>((_resolve, reject) => {
+                    const context = execution;
 
-                context?.signal.addEventListener('abort', () => reject(context.signal.reason), { once: true });
-            }));
+                    context?.signal.addEventListener('abort', () => {
+                        return reject(context.signal.reason);
+                    }, { once: true });
+                });
+            });
             const pending = call(tool, {
                 ...args(tool, 'deadline'),
                 executionPolicy,
                 timeoutSeconds: 1,
             });
 
-            await vi.waitFor(() => expect(CODE_TOOLS[tool as keyof typeof CODE_TOOLS]).toHaveBeenCalledOnce());
+            await vi.waitFor(() => {
+                return expect(CODE_TOOLS[tool as keyof typeof CODE_TOOLS]).toHaveBeenCalledOnce();
+            });
             await vi.advanceTimersByTimeAsync(1000);
             const body = (await pending).json<Reply>();
 

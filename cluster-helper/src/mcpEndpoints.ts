@@ -41,7 +41,9 @@ export function mcpResources(mcpDomain: string): readonly [string, ...string[]] 
 
     return [
         mcpResource(mcpDomain, first),
-        ...rest.map((path) => mcpResource(mcpDomain, path)),
+        ...rest.map((path) => {
+            return mcpResource(mcpDomain, path);
+        }),
     ];
 }
 
@@ -125,7 +127,9 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
         });
 
         // No server-initiated SSE stream: the transport spec says to answer GET with 405.
-        instance.get(path, onMcpDomain, (_request, reply) => reply.code(405).header('Allow', 'POST').send());
+        instance.get(path, onMcpDomain, (_request, reply) => {
+            return reply.code(405).header('Allow', 'POST').send();
+        });
     }
 
     await instance.register(grafanaMcpProxy, {

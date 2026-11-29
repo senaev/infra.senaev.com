@@ -75,7 +75,9 @@ describe('insertDiaryRecords', () => {
                 message: expect.stringContaining(PATH) as unknown,
             });
 
-            expect(() => insertDiaryRecords(note, ['A ✍️'], PATH)).toThrow(expectedObject);
+            expect(() => {
+                return insertDiaryRecords(note, ['A ✍️'], PATH);
+            }).toThrow(expectedObject);
         }
     });
 
@@ -107,10 +109,12 @@ describe('insertDiaryRecords', () => {
         ]) {
             const expectedObject = expect.objectContaining({ code: 'invalid_arguments' });
 
-            expect(() => insertDiaryRecords(note, [
-                'ok ✍️',
-                record,
-            ], PATH)).toThrow(expectedObject);
+            expect(() => {
+                return insertDiaryRecords(note, [
+                    'ok ✍️',
+                    record,
+                ], PATH);
+            }).toThrow(expectedObject);
         }
 
         const insertDiaryRecordsResult = insertDiaryRecords(note, [`Mention ${DIARY_RECORD_MARKER} inside a line ✍️`], PATH);

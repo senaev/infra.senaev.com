@@ -165,7 +165,9 @@ export const grafanaMcpProxy: FastifyPluginCallback<GrafanaMcpProxyOptions> = (i
             const abortController = new AbortController();
 
             // `close` also comes after a normal end, when aborting changes nothing.
-            reply.raw.on('close', () => abortController.abort());
+            reply.raw.on('close', () => {
+                return abortController.abort();
+            });
 
             let response: Response;
 

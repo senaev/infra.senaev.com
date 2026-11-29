@@ -87,7 +87,11 @@ function findMarkdownDestination(raw: string): { start: number; written: string 
 function encodeLinkPath(path: string): string {
     return path
         .split('/')
-        .map((segment) => encodeURI(segment).replace(/[#?()]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`))
+        .map((segment) => {
+            return encodeURI(segment).replace(/[#?()]/g, (character) => {
+                return `%${character.charCodeAt(0).toString(16).toUpperCase()}`;
+            });
+        })
         .join('/');
 }
 
@@ -138,6 +142,10 @@ export function rewriteLinkTarget(index: LinkIndex, sourcePath: string, link: Ex
 /** Applies edits that do not overlap; they are applied from the end, so the offsets stay valid. */
 export function applyTextEdits(content: string, edits: readonly TextEdit[]): string {
     return [...edits]
-        .sort((a, b) => b.start - a.start)
-        .reduce((result, edit) => `${result.slice(0, edit.start)}${edit.text}${result.slice(edit.end)}`, content);
+        .sort((a, b) => {
+            return b.start - a.start;
+        })
+        .reduce((result, edit) => {
+            return `${result.slice(0, edit.start)}${edit.text}${result.slice(edit.end)}`;
+        }, content);
 }

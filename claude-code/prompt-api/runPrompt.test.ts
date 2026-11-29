@@ -32,8 +32,12 @@ describe('parsePromptResult', () => {
     });
 
     it('rejects output that is not a result', () => {
-        expect(() => parsePromptResult('Error: not logged in')).toThrow();
-        expect(() => parsePromptResult('{"result":"x"}')).toThrow('is_error');
+        expect(() => {
+            return parsePromptResult('Error: not logged in');
+        }).toThrow();
+        expect(() => {
+            return parsePromptResult('{"result":"x"}');
+        }).toThrow('is_error');
     });
 });
 

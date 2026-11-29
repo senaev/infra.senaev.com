@@ -70,8 +70,12 @@ function withWriteLock<T>(task: () => Promise<T>): Promise<T> {
     const run = writeQueue.then(task, task);
 
     writeQueue = run.then(
-        () => undefined,
-        () => undefined
+        () => {
+            return undefined;
+        },
+        () => {
+            return undefined;
+        }
     );
 
     return run;

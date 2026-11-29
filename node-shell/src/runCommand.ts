@@ -81,19 +81,21 @@ export function runCommand({
         let stdoutTailSize = 0;
         let deadlineExceeded = false;
 
-        const collect = (buffer: OutputBuffer) => (chunk: Buffer) => {
-            const room = maxOutputBytes - buffer.size;
+        const collect = (buffer: OutputBuffer) => {
+            return (chunk: Buffer) => {
+                const room = maxOutputBytes - buffer.size;
 
-            if (chunk.length > room) {
-                buffer.truncated = true;
-            }
+                if (chunk.length > room) {
+                    buffer.truncated = true;
+                }
 
-            if (room > 0) {
-                const kept = chunk.subarray(0, room);
+                if (room > 0) {
+                    const kept = chunk.subarray(0, room);
 
-                buffer.chunks.push(kept);
-                buffer.size += kept.length;
-            }
+                    buffer.chunks.push(kept);
+                    buffer.size += kept.length;
+                }
+            };
         };
 
         const collectStdout = collect(stdout);

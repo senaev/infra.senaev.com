@@ -30,7 +30,9 @@ export function registerMtlsCallerAllowlist<RawServer extends RawServerBase>(
             return;
         }
 
-        if (!allowedCallers.some((name) => mtlsCaller.hasDnsName(name))) {
+        if (!allowedCallers.some((name) => {
+            return mtlsCaller.hasDnsName(name);
+        })) {
             request.log.warn({
                 method: request.method,
                 url: request.url,

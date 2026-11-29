@@ -8,13 +8,15 @@ export type ClusterHelperTelegramApi = ReturnType<typeof createClusterHelperTele
  */
 export function createClusterHelperTelegramApi(client: Pick<MtlsClient, 'fetch'>) {
     return {
-        sendMessage: ({ chatId, text }: { chatId: string; text: string }): Promise<Response> => client.fetch('/telegram/send-message', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                chatId,
-                text,
-            }),
-        }),
+        sendMessage: ({ chatId, text }: { chatId: string; text: string }): Promise<Response> => {
+            return client.fetch('/telegram/send-message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chatId,
+                    text,
+                }),
+            });
+        },
     };
 }

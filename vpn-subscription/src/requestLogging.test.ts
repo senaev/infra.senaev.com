@@ -25,14 +25,18 @@ function createServerWithLogLines() {
     });
 
     server.setErrorHandler(logServerError);
-    server.get<{ Params: { secret: string } }>('/:secret', () => 'ok');
+    server.get<{ Params: { secret: string } }>('/:secret', () => {
+        return 'ok';
+    });
     server.post('/:secret', () => {
         throw new Error('Cannot send Telegram message');
     });
 
     return {
         server,
-        getLog: () => lines.join(''),
+        getLog: () => {
+            return lines.join('');
+        },
     };
 }
 

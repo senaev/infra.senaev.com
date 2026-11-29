@@ -76,7 +76,9 @@ describe('MinHeap', () => {
 
         addToHeap(heap, array);
 
-        const expected = array.sort((a, b) => a - b);
+        const expected = array.sort((a, b) => {
+            return a - b;
+        });
 
         for (const value of expected) {
             const popped = heap.pop();

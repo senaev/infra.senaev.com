@@ -10,7 +10,9 @@ import { mapObjectKeys } from './';
 
 describe('mapObjectKeys', () => {
     it('empty object', () => {
-        const mapObjectKeysResult = mapObjectKeys({}, () => generateHexString(64));
+        const mapObjectKeysResult = mapObjectKeys({}, () => {
+            return generateHexString(64);
+        });
 
         expect(mapObjectKeysResult).toEqual({});
     });
@@ -21,7 +23,9 @@ describe('mapObjectKeys', () => {
             3: 6,
         };
 
-        const mapObjectKeysResult = mapObjectKeys(initialObject, (key, value) => `propertyName_${key}_${value}`);
+        const mapObjectKeysResult = mapObjectKeys(initialObject, (key, value) => {
+            return `propertyName_${key}_${value}`;
+        });
 
         expect(mapObjectKeysResult).toEqual({
             propertyName_1_4: 4,
@@ -41,7 +45,9 @@ describe('mapObjectKeys', () => {
 
         const lastIterableValue = entries[entries.length - 1]![1];
 
-        const mapObjectKeysResult = mapObjectKeys(initialObject, () => 'propertyName');
+        const mapObjectKeysResult = mapObjectKeys(initialObject, () => {
+            return 'propertyName';
+        });
 
         expect(mapObjectKeysResult).toEqual({
             propertyName: lastIterableValue,

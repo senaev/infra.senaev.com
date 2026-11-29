@@ -45,9 +45,15 @@ describe('normalizeVaultPath', () => {
     });
 
     it('rejects paths that climb out of the vault, and forbidden characters', () => {
-        expect(() => normalizeVaultPath('../etc/passwd', 'path')).toThrow('outside the vault');
-        expect(() => normalizeVaultPath('notes/../../x.md', 'path')).toThrow('outside the vault');
-        expect(() => normalizeVaultPath('a\0b', 'path')).toThrow('forbidden character');
+        expect(() => {
+            return normalizeVaultPath('../etc/passwd', 'path');
+        }).toThrow('outside the vault');
+        expect(() => {
+            return normalizeVaultPath('notes/../../x.md', 'path');
+        }).toThrow('outside the vault');
+        expect(() => {
+            return normalizeVaultPath('a\0b', 'path');
+        }).toThrow('forbidden character');
     });
 });
 
@@ -56,7 +62,9 @@ describe('vault exclusions', () => {
         const listed = await listTool(vault.config, { recursive: true });
         const searched = await searchTool(vault.config, { queries: ['secret'] });
 
-        const entriesItems = listed.entries.map((entry) => entry.path);
+        const entriesItems = listed.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(entriesItems).toEqual([
             'notes/Deep.md',
@@ -68,7 +76,9 @@ describe('vault exclusions', () => {
     it('does not show excluded folders in a folder listing', async () => {
         const listed = await listTool(vault.config, {});
 
-        const entriesItems = listed.entries.map((entry) => entry.path);
+        const entriesItems = listed.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(entriesItems).toEqual([
             'notes',
@@ -106,7 +116,9 @@ describe('vault exclusions', () => {
 
         const listed = await listTool(vault.config, { recursive: true });
 
-        const entriesItems = listed.entries.map((entry) => entry.path);
+        const entriesItems = listed.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(entriesItems).toEqual([
             'notes/Deep.md',

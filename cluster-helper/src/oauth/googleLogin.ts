@@ -82,7 +82,9 @@ export type GoogleLoginFinish = {
 
 /** Parses a comma-separated list of Gmail addresses; throws on an invalid entry. */
 export function parseGoogleAdminEmails(value: string): ReadonlySet<string> {
-    const emails = value.split(',').map((entry) => entry.trim().toLowerCase());
+    const emails = value.split(',').map((entry) => {
+        return entry.trim().toLowerCase();
+    });
 
     emails.forEach((email, index) => {
         if (!GMAIL_ADDRESS.test(email)) {

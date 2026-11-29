@@ -28,17 +28,19 @@ type CallLlmJsonArgs = Parameters<typeof callLlmJson>[0];
 
 /** Makes the mocked LLM give `answer` to the real `parse` of the request, as a provider would. */
 function answerWith(answer: unknown): void {
-    vi.mocked(callLlmJson).mockImplementation(({ parse }) => Promise.resolve({
-        value: parse(answer),
-        provider: 'openrouter',
-        attempts: [
-            {
-                provider: 'openrouter',
-                durationMs: 5,
-                error: null,
-            },
-        ],
-    }) as ReturnType<typeof callLlmJson>);
+    vi.mocked(callLlmJson).mockImplementation(({ parse }) => {
+        return Promise.resolve({
+            value: parse(answer),
+            provider: 'openrouter',
+            attempts: [
+                {
+                    provider: 'openrouter',
+                    durationMs: 5,
+                    error: null,
+                },
+            ],
+        }) as ReturnType<typeof callLlmJson>;
+    });
 }
 
 function answerWithNothing(): void {
@@ -75,7 +77,9 @@ describe('planTrickyDadCommand', () => {
 
         await planTrickyDadCommand('купи хлеб', 'Tricky Dad Telegram chat');
 
-        const mappedItems = getRequest().providers.map(({ name }) => name);
+        const mappedItems = getRequest().providers.map(({ name }) => {
+            return name;
+        });
 
         expect(mappedItems).toEqual(['openrouter']);
     });
@@ -94,11 +98,13 @@ describe('planTrickyDadCommand', () => {
         expect(plan.llmProvider).toBe('openrouter');
         const mappedItems = plan.actions.map(({
             type, entries, reportChatId,
-        }) => [
-            type,
-            entries,
-            reportChatId,
-        ]);
+        }) => {
+            return [
+                type,
+                entries,
+                reportChatId,
+            ];
+        });
 
         expect(mappedItems).toEqual([
             [
@@ -121,7 +127,9 @@ describe('planTrickyDadCommand', () => {
 
         const plan = await planTrickyDadCommand('купить хлеб', 'Tasks Telegram chat');
 
-        const mappedItems = plan.actions.map(({ type }) => type);
+        const mappedItems = plan.actions.map(({ type }) => {
+            return type;
+        });
 
         expect(mappedItems).toEqual(['add_reminders']);
         expect(getRequest().jsonSchema.name).toBe('add_reminders');
@@ -219,10 +227,12 @@ describe('planTrickyDadCommand', () => {
         expect(plan.isCommandFallback).toBe(true);
         expect(plan.error).toBe('❌ No LLM provider gave a usable answer');
         expect(plan.llmAttempts[0]?.error).toBe('invalid response');
-        const mappedItems = plan.actions.map(({ type, entries }) => [
-            type,
-            entries,
-        ]);
+        const mappedItems = plan.actions.map(({ type, entries }) => {
+            return [
+                type,
+                entries,
+            ];
+        });
 
         expect(mappedItems).toEqual([
             [
@@ -238,10 +248,12 @@ describe('planTrickyDadCommand', () => {
         const plan = await planTrickyDadCommand('позвонить маме', 'Tasks Telegram chat');
 
         expect(plan.isCommandFallback).toBe(true);
-        const mappedItems = plan.actions.map(({ type, entries }) => [
-            type,
-            entries,
-        ]);
+        const mappedItems = plan.actions.map(({ type, entries }) => {
+            return [
+                type,
+                entries,
+            ];
+        });
 
         expect(mappedItems).toEqual([
             [

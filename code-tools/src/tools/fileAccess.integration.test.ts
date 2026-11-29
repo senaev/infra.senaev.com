@@ -32,7 +32,9 @@ function abortDuringPathCheck(controller: AbortController, reason: unknown): Com
         ...base,
         checkpoint: async () => {
             await base.checkpoint();
-            queueMicrotask(() => controller.abort(reason));
+            queueMicrotask(() => {
+                return controller.abort(reason);
+            });
         },
     };
 }

@@ -56,13 +56,14 @@ export function handleAlisaRequest(body: unknown, obsidianSyncApi: TrickyDadObsi
         }
 
         runTrickyDadCommand(command, 'Alisa', obsidianSyncApi)
-            .then((result) =>
-                sendTrickyDadReport({
+            .then((result) => {
+                return sendTrickyDadReport({
                     command,
                     source: 'Alisa',
                     durationSeconds: ((Date.now() - startTime) / 1000).toFixed(2),
                     result,
-                }))
+                });
+            })
             .catch((err) => {
                 logger.error(err, '❌ Failed to process Alisa command');
                 sendTrickyDadErrorReport({

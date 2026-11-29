@@ -46,8 +46,12 @@ describe('callFirstThenOther', () => {
     });
 
     it('should pass arguments correctly to functions', () => {
-        const firstFn = vi.fn().mockImplementation((a, b) => `first: ${a}, ${b}`);
-        const otherFn = vi.fn().mockImplementation((a, b) => `other: ${a}, ${b}`);
+        const firstFn = vi.fn().mockImplementation((a, b) => {
+            return `first: ${a}, ${b}`;
+        });
+        const otherFn = vi.fn().mockImplementation((a, b) => {
+            return `other: ${a}, ${b}`;
+        });
 
         const wrappedFn = callFirstThenOther(firstFn, otherFn);
 
@@ -108,12 +112,16 @@ describe('callFirstThenOther', () => {
         const wrappedFn = callFirstThenOther(firstFn, otherFn);
 
         // First call should throw from first function
-        expect(() => wrappedFn()).toThrow('First function error');
+        expect(() => {
+            return wrappedFn();
+        }).toThrow('First function error');
         expect(firstFn).toHaveBeenCalledTimes(1);
         expect(otherFn).not.toHaveBeenCalled();
 
         // Second call should throw from other function
-        expect(() => wrappedFn()).toThrow('Other function error');
+        expect(() => {
+            return wrappedFn();
+        }).toThrow('Other function error');
         expect(firstFn).toHaveBeenCalledTimes(1);
         expect(otherFn).toHaveBeenCalledTimes(1);
     });

@@ -21,7 +21,9 @@ function optionalEnumArray<T extends string>(args: ToolArguments, key: string, v
         return undefined;
     }
 
-    if (!Array.isArray(value) || value.length === 0 || value.some((item) => !(values as readonly unknown[]).includes(item))) {
+    if (!Array.isArray(value) || value.length === 0 || value.some((item) => {
+        return !(values as readonly unknown[]).includes(item);
+    })) {
         throw invalidArguments(`"${key}" must be a non-empty array of: ${values.join(', ')}`);
     }
 

@@ -112,7 +112,9 @@ describe('buildNodeCommand', () => {
             command: 'curl -H "Authorization: secret-token" https://example.com',
         });
 
-        const filteredItems = argv.filter((argument) => argument.startsWith('--description='));
+        const filteredItems = argv.filter((argument) => {
+            return argument.startsWith('--description=');
+        });
 
         expect(filteredItems).toEqual(['--description=node-shell abc-123']);
     });

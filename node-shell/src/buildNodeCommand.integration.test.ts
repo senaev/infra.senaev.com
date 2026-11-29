@@ -62,11 +62,13 @@ describe('guardCommand in a real shell', () => {
         const joined = join(tmpdirResult, 'node-shell guard-');
         const directory = mkdtempSync(joined);
         const marker = join(directory, 'e1.stop');
-        const run = () => spawnSync('/bin/sh', [
-            '-c',
-            guardCommand(marker),
-            'printf ran; exit 7',
-        ], { encoding: 'utf8' });
+        const run = () => {
+            return spawnSync('/bin/sh', [
+                '-c',
+                guardCommand(marker),
+                'printf ran; exit 7',
+            ], { encoding: 'utf8' });
+        };
 
         try {
             const result = run();

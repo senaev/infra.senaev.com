@@ -47,7 +47,9 @@ export const telegramPublicApi: FastifyPluginCallback<TelegramPublicApiOptions> 
         const abortController = new AbortController();
 
         // `close` also comes after a normal end, when aborting changes nothing.
-        reply.raw.on('close', () => abortController.abort());
+        reply.raw.on('close', () => {
+            return abortController.abort();
+        });
 
         try {
             const response = await fetch(`${telegramApiBaseUrl}/${method}`, {

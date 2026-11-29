@@ -29,12 +29,14 @@ export function Navigation (): JSX.Element {
                 {
                     href,
                 },
-            ], key) => <Link
-                key={key}
-                href={href}
-            >
-                {text}
-            </Link>)
+            ], key) => {
+                return <Link
+                    key={key}
+                    href={href}
+                >
+                    {text}
+                </Link>;
+            })
         }
     </nav>;
 }

@@ -17,7 +17,9 @@ function planAddReminders(reminders: ReminderWithDate[]): PlannedTrickyDadAction
         type: TYPE,
         emoji: '👉',
         reportChatId: OBSIDIAN_TASKS_CHAT_ID,
-        entries: reminders.map(({ title }) => title),
+        entries: reminders.map(({ title }) => {
+            return title;
+        }),
         run: async ({ source, obsidianSyncApi }) => {
             const mappedItems = reminders.map(({ title, date }): ObsidianReminderInput => {
                 return {
@@ -97,10 +99,12 @@ export const ADD_REMINDERS_ACTION: TrickyDadAction = {
 
         return planAddReminders(mappedItems);
     },
-    fromRawCommand: (command) => planAddReminders([
-        {
-            title: command,
-            date: null,
-        },
-    ]),
+    fromRawCommand: (command) => {
+        return planAddReminders([
+            {
+                title: command,
+                date: null,
+            },
+        ]);
+    },
 };

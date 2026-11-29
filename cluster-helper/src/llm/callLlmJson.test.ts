@@ -106,10 +106,12 @@ describe('callLlmJson', () => {
 
         expect(result.value).toBe('from remote');
         expect(result.provider).toBe('remote');
-        const mappedItems = result.attempts.map(({ provider, error }) => [
-            provider,
-            error,
-        ]);
+        const mappedItems = result.attempts.map(({ provider, error }) => {
+            return [
+                provider,
+                error,
+            ];
+        });
 
         expect(mappedItems).toEqual([
             [
@@ -151,7 +153,9 @@ describe('callLlmJson', () => {
 
         expect(result.value).toBeNull();
         expect(result.provider).toBeNull();
-        const mappedItems = result.attempts.map(({ provider }) => provider);
+        const mappedItems = result.attempts.map(({ provider }) => {
+            return provider;
+        });
 
         expect(mappedItems).toEqual([
             'local',

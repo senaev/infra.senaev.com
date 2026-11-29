@@ -68,14 +68,18 @@ export function createBacklinkPrefilter(targetPath: string, aliases: readonly st
         encodeURIComponent(name),
         encodeURI(name),
         ...aliases,
-    ].map((needle) => needle.toLowerCase());
+    ].map((needle) => {
+        return needle.toLowerCase();
+    });
 
     return (content) => {
         const lower = content.toLowerCase();
 
         // Any percent encoding or Markdown escape may spell the same target differently.
         // False positives cost a parse; false negatives lose backlinks during a move.
-        return /%[0-9a-f]{2}|\\/.test(lower) || needles.some((needle) => lower.includes(needle));
+        return /%[0-9a-f]{2}|\\/.test(lower) || needles.some((needle) => {
+            return lower.includes(needle);
+        });
     };
 }
 
@@ -166,7 +170,9 @@ function pageBacklinkSources(
         totalSources: all.length,
         totalLinks: all.reduce((sum, [
             , { count },
-        ]) => sum + count, 0),
+        ]) => {
+            return sum + count;
+        }, 0),
         offset,
         limit,
         nextOffset: offset + page.length < all.length ? offset + page.length : null,

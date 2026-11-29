@@ -28,8 +28,12 @@ describe('normalizeRootRelativePath', () => {
     });
 
     it('names the root in the error for a path that climbs out of it', () => {
-        expect(() => normalizeRootRelativePath('src/../../x', 'path', 'project')).toThrow('"path" points outside the project');
-        expect(() => normalizeRootRelativePath('a\\b', 'path', 'project')).toThrow('forbidden character');
+        expect(() => {
+            return normalizeRootRelativePath('src/../../x', 'path', 'project');
+        }).toThrow('"path" points outside the project');
+        expect(() => {
+            return normalizeRootRelativePath('a\\b', 'path', 'project');
+        }).toThrow('forbidden character');
     });
 });
 

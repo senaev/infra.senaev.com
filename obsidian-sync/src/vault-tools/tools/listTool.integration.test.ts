@@ -26,7 +26,9 @@ afterAll(async () => {
 });
 
 function paths(result: Awaited<ReturnType<typeof listTool>>): string[] {
-    return result.entries.map((entry) => entry.path);
+    return result.entries.map((entry) => {
+        return entry.path;
+    });
 }
 
 describe('listTool', () => {

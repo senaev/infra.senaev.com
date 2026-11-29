@@ -65,7 +65,9 @@ describe('parseShortLinksCsv', () => {
     });
 
     it('refuses a table without the id and url columns', () => {
-        expect(() => parseShortLinksCsv('name,link\na,https://example.com\n')).toThrow('"id" and "url" columns');
+        expect(() => {
+            return parseShortLinksCsv('name,link\na,https://example.com\n');
+        }).toThrow('"id" and "url" columns');
     });
 });
 

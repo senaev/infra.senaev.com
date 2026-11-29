@@ -41,7 +41,9 @@ const ARGUMENT_KEYS = new Set([
 ]);
 
 export function createTelegramToolDefinitions(channels: readonly TelegramMcpChannel[]): Record<string, ToolDefinition> {
-    const channelList = channels.map(({ name, description }) => `"${name}": ${description}`).join('; ');
+    const channelList = channels.map(({ name, description }) => {
+        return `"${name}": ${description}`;
+    }).join('; ');
 
     return {
         send_message: {
@@ -56,7 +58,9 @@ export function createTelegramToolDefinitions(channels: readonly TelegramMcpChan
                 properties: {
                     channel: {
                         type: 'string',
-                        enum: channels.map(({ name }) => name),
+                        enum: channels.map(({ name }) => {
+                            return name;
+                        }),
                         description: 'The name of the chat to post to.',
                     },
                     text: {
@@ -97,16 +101,22 @@ function parseSendMessageArguments(args: unknown, channels: readonly TelegramMcp
         return 'The arguments must be an object with "channel" and "text"';
     }
 
-    const unknownKey = Object.keys(args).find((key) => !ARGUMENT_KEYS.has(key));
+    const unknownKey = Object.keys(args).find((key) => {
+        return !ARGUMENT_KEYS.has(key);
+    });
 
     if (unknownKey !== undefined) {
         return `Unknown argument "${unknownKey}"`;
     }
 
-    const channel = channels.find(({ name }) => name === args.channel);
+    const channel = channels.find(({ name }) => {
+        return name === args.channel;
+    });
 
     if (channel === undefined) {
-        return `Unknown channel, the channels are: ${channels.map(({ name }) => name).join(', ')}`;
+        return `Unknown channel, the channels are: ${channels.map(({ name }) => {
+            return name;
+        }).join(', ')}`;
     }
 
     if (!isString(args.text) || args.text.trim() === '') {

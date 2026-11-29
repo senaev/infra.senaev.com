@@ -100,7 +100,9 @@ describe('replaceTrackingLinkInFrontmatter', () => {
 
         const result = await rewrite(lines);
 
-        const filterResult = result.filter((line, index) => line !== lines[index]);
+        const filterResult = result.filter((line, index) => {
+            return line !== lines[index];
+        });
 
         expect(filterResult).toHaveLength(1);
     });

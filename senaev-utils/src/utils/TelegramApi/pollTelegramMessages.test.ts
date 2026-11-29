@@ -27,24 +27,30 @@ function message(messageId: number): TelegramMessage {
 }
 
 function polledOffsets(): unknown[] {
-    return callTelegramApiMock.mock.calls.map(([{ body }]) => body?.['offset']);
+    return callTelegramApiMock.mock.calls.map(([{ body }]) => {
+        return body?.['offset'];
+    });
 }
 
 function setup() {
     const controller = new AbortController();
     const handled: number[] = [];
     const errors: unknown[] = [];
-    const run = (options: { skipMessagesSentBeforeStart?: boolean; onMessage?: (message: TelegramMessage) => Promise<void> } = {}) => pollTelegramMessages({
-        token: TOKEN,
-        signal: controller.signal,
-        onMessage: options.onMessage ?? ((received) => {
-            handled.push(received.message_id);
+    const run = (options: { skipMessagesSentBeforeStart?: boolean; onMessage?: (message: TelegramMessage) => Promise<void> } = {}) => {
+        return pollTelegramMessages({
+            token: TOKEN,
+            signal: controller.signal,
+            onMessage: options.onMessage ?? ((received) => {
+                handled.push(received.message_id);
 
-            return Promise.resolve();
-        }),
-        onError: (error) => errors.push(error),
-        ...options.skipMessagesSentBeforeStart === undefined ? {} : { skipMessagesSentBeforeStart: options.skipMessagesSentBeforeStart },
-    });
+                return Promise.resolve();
+            }),
+            onError: (error) => {
+                return errors.push(error);
+            },
+            ...options.skipMessagesSentBeforeStart === undefined ? {} : { skipMessagesSentBeforeStart: options.skipMessagesSentBeforeStart },
+        });
+    };
 
     return {
         controller,
@@ -152,7 +158,9 @@ describe('pollTelegramMessages', () => {
 
                 return Promise.resolve();
             },
-            onError: () => undefined,
+            onError: () => {
+                return undefined;
+            },
         });
 
         expect(handled).toEqual([
@@ -307,7 +315,9 @@ describe('pollTelegramMessages', () => {
             controller, errors, run,
         } = setup();
         const failure = new Error('handler failed');
-        const onMessage = vi.fn((received: TelegramMessage) => received.message_id === 1 ? Promise.reject(failure) : Promise.resolve());
+        const onMessage = vi.fn((received: TelegramMessage) => {
+            return received.message_id === 1 ? Promise.reject(failure) : Promise.resolve();
+        });
 
         callTelegramApiMock
             .mockResolvedValueOnce([

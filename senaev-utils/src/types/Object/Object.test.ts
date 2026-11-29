@@ -9,7 +9,9 @@ describe('isObject', () => {
         const isObjectResult = isObject({ foo: 'bar' });
 
         expect(isObjectResult).toBe(true);
-        const isObjectResult2 = isObject(() => undefined);
+        const isObjectResult2 = isObject(() => {
+            return undefined;
+        });
 
         expect(isObjectResult2).toBe(true);
     });
@@ -74,9 +76,13 @@ describe('assertObject', () => {
     testCases.forEach(({ input, output }) => {
         test(`assertObject(${JSON.stringify(input)}) ${output ? 'passes' : 'throws'}`, () => {
             if (output) {
-                expect(() => assertObject(input)).to.not.throw();
+                expect(() => {
+                    return assertObject(input);
+                }).to.not.throw();
             } else {
-                expect(() => assertObject(input)).to.throw();
+                expect(() => {
+                    return assertObject(input);
+                }).to.throw();
             }
         });
     });

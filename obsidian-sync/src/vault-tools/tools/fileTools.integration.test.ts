@@ -37,7 +37,9 @@ describe('file upload', () => {
             1,
             128,
         ]);
-        const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(bytes)));
+        const fetchMock = vi.fn().mockImplementation(() => {
+            return Promise.resolve(new Response(bytes));
+        });
 
         vi.stubGlobal('fetch', fetchMock);
         const result = await uploadTool(vault.config, {
@@ -78,7 +80,9 @@ describe('file upload', () => {
         'https://files.oaiusercontent.com:444/a',
         'https://user:password@files.oaiusercontent.com/a',
     ])('rejects untrusted URL %s', (url) => {
-        expect(() => validateDownloadUrl(url)).toThrow();
+        expect(() => {
+            return validateDownloadUrl(url);
+        }).toThrow();
     });
 
     it('rejects forbidden paths before fetching', async () => {
@@ -148,15 +152,17 @@ describe('file upload', () => {
         await expect(uploadResult).rejects.toMatchObject({ code: 'file_too_large' });
         const chunk = new Uint8Array(1024 * 1024);
 
-        const mockImplementationResult = vi.fn().mockImplementation(() => Promise.resolve(new Response(new ReadableStream({
-            start(controller) {
-                for (let i = 0; i < 26; i += 1) {
-                    controller.enqueue(chunk);
-                }
+        const mockImplementationResult = vi.fn().mockImplementation(() => {
+            return Promise.resolve(new Response(new ReadableStream({
+                start(controller) {
+                    for (let i = 0; i < 26; i += 1) {
+                        controller.enqueue(chunk);
+                    }
 
-                controller.close();
-            },
-        }))));
+                    controller.close();
+                },
+            })));
+        });
 
         vi.stubGlobal('fetch', mockImplementationResult);
         const uploadResult2 = uploadTool(vault.config, {

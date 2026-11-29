@@ -108,9 +108,11 @@ describe('createAlertingHeartbeatMonitor', () => {
     it('does not send twice when checks come while a report is being sent', async () => {
         let finishSend = () => {};
 
-        notify.mockImplementationOnce(() => new Promise<void>((resolve) => {
-            finishSend = resolve;
-        }));
+        notify.mockImplementationOnce(() => {
+            return new Promise<void>((resolve) => {
+                finishSend = resolve;
+            });
+        });
 
         await advance(ALERTING_HEARTBEAT_TIMEOUT_MS + 3 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
         finishSend();
@@ -122,9 +124,11 @@ describe('createAlertingHeartbeatMonitor', () => {
     it('reports the recovery when a heartbeat arrives while the outage report is being sent', async () => {
         let finishSend = () => {};
 
-        notify.mockImplementationOnce(() => new Promise<void>((resolve) => {
-            finishSend = resolve;
-        }));
+        notify.mockImplementationOnce(() => {
+            return new Promise<void>((resolve) => {
+                finishSend = resolve;
+            });
+        });
 
         await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
         await monitor.recordHeartbeat();

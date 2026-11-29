@@ -56,7 +56,9 @@ describe('listFiles with a failing ripgrep', () => {
 
         const result = await listRecursively();
 
-        const mappedItems = result.entries.map((entry) => entry.path);
+        const mappedItems = result.entries.map((entry) => {
+            return entry.path;
+        });
 
         expect(mappedItems).toEqual([
             repos.path('demo', 'a.txt'),

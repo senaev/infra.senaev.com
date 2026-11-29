@@ -34,7 +34,9 @@ async function startServer(allowedCallers: readonly string[]): Promise<string> {
     }) as unknown as FastifyInstance;
 
     registerMtlsCallerAllowlist(server, allowedCallers);
-    server.get('/route', () => 'ok');
+    server.get('/route', () => {
+        return 'ok';
+    });
     await server.listen({
         port: 0,
         host: '127.0.0.1',
@@ -71,8 +73,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await Promise.all([
-        ...clients.map((client) => client.close()),
-        ...servers.map((server) => server.close()),
+        ...clients.map((client) => {
+            return client.close();
+        }),
+        ...servers.map((server) => {
+            return server.close();
+        }),
     ]);
 });
 

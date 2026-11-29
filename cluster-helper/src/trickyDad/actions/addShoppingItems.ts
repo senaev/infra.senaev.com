@@ -47,5 +47,7 @@ export const ADD_SHOPPING_ITEMS_ACTION: TrickyDadAction = {
             },
         };
     },
-    fromRawCommand: (command) => ADD_SHOPPING_ITEMS_ACTION.parseArgs({ items: [command] }),
+    fromRawCommand: (command) => {
+        return ADD_SHOPPING_ITEMS_ACTION.parseArgs({ items: [command] });
+    },
 };

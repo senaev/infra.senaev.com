@@ -38,22 +38,24 @@ describe('runParallelTimescalesProcessing', () => {
 
         await runParallelTimescalesProcessing<[{ time: number }]>({
             extractItemsFunctions: [
-                () => Promise.resolve({
-                    items: [
-                        {
-                            time: 1,
-                            value: 1,
-                        },
-                        {
-                            time: 2,
-                            abc: 'def',
-                        },
-                        {
-                            time: 3,
-                        },
-                    ],
-                    isLast: true,
-                }),
+                () => {
+                    return Promise.resolve({
+                        items: [
+                            {
+                                time: 1,
+                                value: 1,
+                            },
+                            {
+                                time: 2,
+                                abc: 'def',
+                            },
+                            {
+                                time: 3,
+                            },
+                        ],
+                        isLast: true,
+                    });
+                },
             ],
             callback,
             bufferSize: 1000,
@@ -103,7 +105,9 @@ describe('runParallelTimescalesProcessing', () => {
                     value: String(i),
                 };
             }),
-            createTimescale<{ time: number; value: string }>(() => undefined),
+            createTimescale<{ time: number; value: string }>(() => {
+                return undefined;
+            }),
         ];
 
         await runParallelTimescalesProcessing<{ time: number; value: string }[]>({
@@ -240,7 +244,9 @@ describe('runParallelTimescalesProcessing', () => {
             ],
         ]);
 
-        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length);
+        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => {
+            return extractItemsFunction.mock.calls.length;
+        });
 
         expect(mappedItems).toEqual([
             1,
@@ -273,7 +279,9 @@ describe('runParallelTimescalesProcessing', () => {
                     value: String(i),
                 };
             }),
-            createTimescale<{ time: number; value: string }>(() => undefined),
+            createTimescale<{ time: number; value: string }>(() => {
+                return undefined;
+            }),
         ];
 
         await runParallelTimescalesProcessing<{ time: number; value: string }[]>({
@@ -410,7 +418,9 @@ describe('runParallelTimescalesProcessing', () => {
             ],
         ]);
 
-        const mappedItems2 = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls);
+        const mappedItems2 = extractItemsFunctions.map((extractItemsFunction) => {
+            return extractItemsFunction.mock.calls;
+        });
 
         expect(mappedItems2).toEqual([
             [
@@ -426,8 +436,14 @@ describe('runParallelTimescalesProcessing', () => {
             [[3]],
         ]);
 
-        const resultPromisesArrays = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.results.map((result) => result.value));
-        const mappedItems = resultPromisesArrays.map((resultPromises) => Promise.all(resultPromises));
+        const resultPromisesArrays = extractItemsFunctions.map((extractItemsFunction) => {
+            return extractItemsFunction.mock.results.map((result) => {
+                return result.value;
+            });
+        });
+        const mappedItems = resultPromisesArrays.map((resultPromises) => {
+            return Promise.all(resultPromises);
+        });
         const results = await Promise.all(mappedItems);
 
         expect(results).toEqual([
@@ -627,7 +643,9 @@ describe('runParallelTimescalesProcessing', () => {
             ],
         ]);
 
-        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length);
+        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => {
+            return extractItemsFunction.mock.calls.length;
+        });
 
         expect(mappedItems).toEqual([
             3,
@@ -636,25 +654,37 @@ describe('runParallelTimescalesProcessing', () => {
     });
 
     it('should throw error if bufferSize is not a positive integer', async () => {
-        await expect(() => runParallelTimescalesProcessing<{ time: number }[]>({
-            extractItemsFunctions: [createTimescale(() => undefined)],
-            callback: vi.fn(),
-            bufferSize: 0,
-        })).rejects.toThrow('value=[0] is not a positive integer errorMessage=[runParallelTimescalesProcessing bufferSize should be a positive integer]');
+        await expect(() => {
+            return runParallelTimescalesProcessing<{ time: number }[]>({
+                extractItemsFunctions: [
+                    createTimescale(() => {
+                        return undefined;
+                    }),
+                ],
+                callback: vi.fn(),
+                bufferSize: 0,
+            });
+        }).rejects.toThrow('value=[0] is not a positive integer errorMessage=[runParallelTimescalesProcessing bufferSize should be a positive integer]');
     });
 
     it('should throw error if there is no extract functions', async () => {
-        await expect(() => runParallelTimescalesProcessing<{ time: number }[]>({
-            extractItemsFunctions: [],
-            callback: vi.fn(),
-            bufferSize: 10,
-        })).rejects.toThrow('value=[0] is not a positive integer errorMessage=[runParallelTimescalesProcessing extractItemsFunctions should array should NOT be empty]');
+        await expect(() => {
+            return runParallelTimescalesProcessing<{ time: number }[]>({
+                extractItemsFunctions: [],
+                callback: vi.fn(),
+                bufferSize: 10,
+            });
+        }).rejects.toThrow('value=[0] is not a positive integer errorMessage=[runParallelTimescalesProcessing extractItemsFunctions should array should NOT be empty]');
     });
 
     it('should handle empty remote data', async () => {
         const callback = vi.fn();
 
-        const extractItemsFunctions = Array.from({ length: 5 }, () => createTimescale(() => undefined));
+        const extractItemsFunctions = Array.from({ length: 5 }, () => {
+            return createTimescale(() => {
+                return undefined;
+            });
+        });
 
         await runParallelTimescalesProcessing<{ time: number }[]>({
             extractItemsFunctions,
@@ -664,7 +694,9 @@ describe('runParallelTimescalesProcessing', () => {
 
         expect(callback).toHaveBeenCalledTimes(0);
 
-        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length);
+        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => {
+            return extractItemsFunction.mock.calls.length;
+        });
 
         expect(mappedItems).toEqual([
             1,
@@ -853,7 +885,9 @@ describe('runParallelTimescalesProcessing', () => {
             ],
         ]);
 
-        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => extractItemsFunction.mock.calls.length);
+        const mappedItems = extractItemsFunctions.map((extractItemsFunction) => {
+            return extractItemsFunction.mock.calls.length;
+        });
 
         expect(mappedItems).toEqual([
             4,
@@ -884,11 +918,13 @@ describe('runParallelTimescalesProcessing', () => {
             }),
         ];
 
-        await expect(() => runParallelTimescalesProcessing<{ time: number }[]>({
-            extractItemsFunctions,
-            callback,
-            bufferSize: 2,
-        })).rejects.toThrow('Extract function failed');
+        await expect(() => {
+            return runParallelTimescalesProcessing<{ time: number }[]>({
+                extractItemsFunctions,
+                callback,
+                bufferSize: 2,
+            });
+        }).rejects.toThrow('Extract function failed');
 
         // Should not call callback if extract function fails
         expect(callback).not.toHaveBeenCalled();
@@ -910,11 +946,13 @@ describe('runParallelTimescalesProcessing', () => {
             }),
         ];
 
-        await expect(() => runParallelTimescalesProcessing<{ time: number }[]>({
-            extractItemsFunctions,
-            callback,
-            bufferSize: 2,
-        })).rejects.toThrow('Callback failed');
+        await expect(() => {
+            return runParallelTimescalesProcessing<{ time: number }[]>({
+                extractItemsFunctions,
+                callback,
+                bufferSize: 2,
+            });
+        }).rejects.toThrow('Callback failed');
 
         // Should have called callback once before failing
         expect(callback).toHaveBeenCalledTimes(1);
@@ -1291,8 +1329,8 @@ describe('runParallelTimescalesProcessing', () => {
         const callback = vi.fn();
         const timescalesCount = 50;
 
-        const extractItemsFunctions = Array.from({ length: timescalesCount }, (_, timescaleIndex) =>
-            createTimescale((i) => {
+        const extractItemsFunctions = Array.from({ length: timescalesCount }, (_, timescaleIndex) => {
+            return createTimescale((i) => {
                 if (i > 2) {
                     return undefined;
                 }
@@ -1301,7 +1339,8 @@ describe('runParallelTimescalesProcessing', () => {
                     time: i + timescaleIndex * 0.01,
                     value: `ts${timescaleIndex}_${i}`,
                 };
-            }));
+            });
+        });
 
         await runParallelTimescalesProcessing<{ time: number; value: string }[]>({
             extractItemsFunctions,
@@ -1501,7 +1540,9 @@ describe('runParallelTimescalesProcessing', () => {
                 };
             }),
             vi.fn().mockImplementation(async () => {
-                await new Promise((resolve) => setTimeout(resolve, 50));
+                await new Promise((resolve) => {
+                    return setTimeout(resolve, 50);
+                });
 
                 return {
                     items: [

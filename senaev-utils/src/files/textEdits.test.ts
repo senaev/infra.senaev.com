@@ -15,7 +15,9 @@ describe('shared text operations', () => {
         '\none\nlast',
         'a\n\n',
     ])('keeps synchronous and cooperative line boundaries equal for %j', async (content) => {
-        const lineOffsetsAsync = await createLineOffsetsAsync(content, () => Promise.resolve());
+        const lineOffsetsAsync = await createLineOffsetsAsync(content, () => {
+            return Promise.resolve();
+        });
         const lineOffsets = createLineOffsets(content);
 
         expect(lineOffsetsAsync).toEqual(lineOffsets);

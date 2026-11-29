@@ -4,14 +4,16 @@ import { PositiveInteger } from '../../types/Number/PositiveInteger';
 
 export function parallelsLimitPromise<T>(functions: (() => Promise<T>)[], limit: PositiveInteger): Promise<T[]> {
     return new Promise<T[]>((resolve, reject) => {
-        const tasks = functions.map<AsyncFunction<T>>((asyncFunction) => (callback) => {
-            asyncFunction()
-                .then((result) => {
-                    callback(null, result);
-                })
-                .catch((error) => {
-                    callback(error);
-                });
+        const tasks = functions.map<AsyncFunction<T>>((asyncFunction) => {
+            return (callback) => {
+                asyncFunction()
+                    .then((result) => {
+                        callback(null, result);
+                    })
+                    .catch((error) => {
+                        callback(error);
+                    });
+            };
         });
 
         parallelLimit<T>(

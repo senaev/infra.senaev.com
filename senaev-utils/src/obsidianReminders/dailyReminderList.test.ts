@@ -156,7 +156,9 @@ describe('compareReminders', () => {
             },
         ];
 
-        const mappedItems = reminders.sort(compareReminders).map(({ path, line }) => `${path}:${line}`);
+        const mappedItems = reminders.sort(compareReminders).map(({ path, line }) => {
+            return `${path}:${line}`;
+        });
 
         expect(mappedItems).toEqual([
             'z.md:1',

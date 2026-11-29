@@ -53,13 +53,17 @@ export async function run(): Promise<void> {
 
     const subscribeShutdown = createShutdownController(
         process,
-        (error) => logger.error(error, '❌ Failed to close a part of the service')
+        (error) => {
+            return logger.error(error, '❌ Failed to close a part of the service');
+        }
     );
     let isReady = false;
 
     const certificates = await watchTlsCredentials({ logger });
 
-    subscribeShutdown(() => certificates.stop());
+    subscribeShutdown(() => {
+        return certificates.stop();
+    });
 
     // One client for each service, because a client sends its certificate to one origin only.
     const createServiceClient = (origin: string) => {
@@ -68,7 +72,9 @@ export async function run(): Promise<void> {
             credentials: certificates.credentials,
         });
 
-        subscribeShutdown(() => client.close());
+        subscribeShutdown(() => {
+            return client.close();
+        });
 
         return client;
     };
@@ -82,13 +88,15 @@ export async function run(): Promise<void> {
         nodeShell: createNodeShellApi(nodeShellClient),
         postApprovalMessage: ({
             text, replyMarkup, onSendError,
-        }) => sendTelegramEditableMessage({
-            chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
-            text,
-            token: TG_TOKEN_SENAEV_COM_BOT,
-            replyMarkup,
-            onSendError,
-        }),
+        }) => {
+            return sendTelegramEditableMessage({
+                chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
+                text,
+                token: TG_TOKEN_SENAEV_COM_BOT,
+                replyMarkup,
+                onSendError,
+            });
+        },
         logger,
     });
 
@@ -120,12 +128,16 @@ export async function run(): Promise<void> {
         },
     });
 
-    subscribeShutdown(() => alertingHeartbeatMonitor.stop());
+    subscribeShutdown(() => {
+        return alertingHeartbeatMonitor.stop();
+    });
 
     const internalServer = createInternalServer({
         obsidianSyncApi,
         alertingHeartbeatMonitor,
-        isReady: () => isReady,
+        isReady: () => {
+            return isReady;
+        },
     });
     const mtlsServer = createMtlsServer(certificates.credentials);
 
@@ -136,7 +148,9 @@ export async function run(): Promise<void> {
             publicServer.close(),
             mtlsServer.close(),
         ]);
-        const errors = results.flatMap((result) => result.status === 'rejected' ? [result.reason] : []);
+        const errors = results.flatMap((result) => {
+            return result.status === 'rejected' ? [result.reason] : [];
+        });
 
         if (errors.length) {
             throw new AggregateError(errors, 'Failed to close a server');

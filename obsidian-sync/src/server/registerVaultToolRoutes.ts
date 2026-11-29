@@ -20,10 +20,14 @@ export function registerVaultToolRoutes(
         logger,
         config,
         tools: VAULT_TOOLS,
-        argumentKeys: (name) => VAULT_COMMAND_ARGUMENTS[name],
+        argumentKeys: (name) => {
+            return VAULT_COMMAND_ARGUMENTS[name];
+        },
     });
 
-    server.addHook('onClose', () => service.close());
+    server.addHook('onClose', () => {
+        return service.close();
+    });
 
     const resourceReads = new ResourceReadGate();
 
@@ -61,7 +65,9 @@ export function registerVaultToolRoutes(
         const { statusCode, body } = await runToolCall({
             name,
             logger,
-            run: () => service.call(name, request.body),
+            run: () => {
+                return service.call(name, request.body);
+            },
         });
 
         return reply.code(statusCode).send(body);

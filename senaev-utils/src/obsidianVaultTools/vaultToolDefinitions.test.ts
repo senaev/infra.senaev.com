@@ -129,7 +129,9 @@ test('announces one SQL command as potentially mutating with nested version prec
     const serialized = JSON.stringify(VAULT_TOOL_DEFINITIONS.csv_query.inputSchema);
 
     expect(serialized).toContain('expectedHash');
-    const filteredItems = VAULT_TOOL_NAMES.filter((name) => name.startsWith('csv_'));
+    const filteredItems = VAULT_TOOL_NAMES.filter((name) => {
+        return name.startsWith('csv_');
+    });
 
     expect(filteredItems).toEqual(['csv_query']);
 });

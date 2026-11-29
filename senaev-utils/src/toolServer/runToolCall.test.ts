@@ -15,7 +15,9 @@ describe('runToolCall', () => {
         const reply = await runToolCall({
             name: 'read',
             logger,
-            run: () => Promise.resolve({ content: 'x' }),
+            run: () => {
+                return Promise.resolve({ content: 'x' });
+            },
         });
 
         expect(reply).toEqual({
@@ -131,7 +133,9 @@ describe('runToolCall', () => {
         const reply = await runToolCall({
             name: 'read',
             logger,
-            run: () => Promise.reject(new Error('/secret/path is broken')),
+            run: () => {
+                return Promise.reject(new Error('/secret/path is broken'));
+            },
         });
 
         expect(reply).toEqual({

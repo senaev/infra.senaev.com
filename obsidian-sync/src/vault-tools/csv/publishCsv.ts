@@ -47,7 +47,9 @@ export function publishCsv(config: VaultToolsConfig, input: CsvPublication, exec
 
         execution.throwIfAborted();
         if (changed) {
-            const published = () => execution.changedPath(input.path);
+            const published = () => {
+                return execution.changedPath(input.path);
+            };
 
             try {
                 if (input.expectedHash === null) {

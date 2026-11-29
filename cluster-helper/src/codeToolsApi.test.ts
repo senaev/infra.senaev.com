@@ -18,7 +18,9 @@ describe('code operation proxy', () => {
                 state: 'queued',
             },
         };
-        const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body))));
+        const fetchMock = vi.fn(() => {
+            return Promise.resolve(new Response(JSON.stringify(body)));
+        });
         const { callCodeTool } = createCodeToolsApi({ fetch: fetchMock });
 
         for (const name of [
@@ -75,7 +77,11 @@ describe('code operation proxy', () => {
             message: 'Queue full',
         };
 
-        const { callCodeTool } = createCodeToolsApi({ fetch: () => Promise.resolve(new Response(JSON.stringify(body), { status: 429 })) });
+        const { callCodeTool } = createCodeToolsApi({
+            fetch: () => {
+                return Promise.resolve(new Response(JSON.stringify(body), { status: 429 }));
+            },
+        });
 
         const callCodeToolResult = await callCodeTool('list', { folder: '/' });
 

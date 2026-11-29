@@ -6,7 +6,9 @@ const { parse } = require('csv-parse/sync');
 const { stringify } = require('csv-stringify/sync');
 
 const allowedFunctions = new Set('group_concat row_number rank dense_rank percent_rank cume_dist ntile lag lead first_value last_value nth_value abs avg coalesce concat concat_ws count date datetime format glob hex if ifnull iif instr julianday length like likelihood likely lower ltrim max min nullif printf quote replace round rtrim sign strftime string_agg substr substring sum time timediff total trim typeof unicode unixepoch unlikely upper'.split(' '));
-const quote = (value) => `"${value.replaceAll('"', '""')}"`;
+const quote = (value) => {
+    return `"${value.replaceAll('"', '""')}"`;
+};
 let stage = 'initialization';
 
 class PublicQueryError extends Error {}
@@ -71,7 +73,9 @@ function query(input) {
                     max_record_size: 65536,
                     // Returning null prevents csv-parse/sync from retaining records.
                     on_record(record) {
-                        const decodedBytes = record.reduce((bytes, cell) => bytes + (cell.length ? Buffer.byteLength(cell) : 0), 0);
+                        const decodedBytes = record.reduce((bytes, cell) => {
+                            return bytes + (cell.length ? Buffer.byteLength(cell) : 0);
+                        }, 0);
 
                         if (decodedBytes > 65536) {
                             fail('CSV decoded record contents exceed 64 KiB');
@@ -83,21 +87,29 @@ function query(input) {
                                 fail('CSV requires 1..100 header columns');
                             }
 
-                            const names = record.map((name) => name.toLowerCase());
+                            const names = record.map((name) => {
+                                return name.toLowerCase();
+                            });
 
-                            if (record.some((name) => !name.trim() || name.includes('\0')) || new Set(names).size !== names.length || names.some((name) => [
-                                '_source_path',
-                                '_source_record',
-                                'rowid',
-                                '_rowid_',
-                                'oid',
-                            ].includes(name))) {
+                            if (record.some((name) => {
+                                return !name.trim() || name.includes('\0');
+                            }) || new Set(names).size !== names.length || names.some((name) => {
+                                return [
+                                    '_source_path',
+                                    '_source_record',
+                                    'rowid',
+                                    '_rowid_',
+                                    'oid',
+                                ].includes(name);
+                            })) {
                                 fail('CSV has empty, duplicate or reserved headers');
                             }
 
                             if (!headers) {
                                 headers = record;
-                                db.exec(`CREATE TABLE ${quote(table.name)} (${[...headers].map((name) => `${quote(name)} TEXT NOT NULL DEFAULT ''`).join(',')}) STRICT`);
+                                db.exec(`CREATE TABLE ${quote(table.name)} (${[...headers].map((name) => {
+                                    return `${quote(name)} TEXT NOT NULL DEFAULT ''`;
+                                }).join(',')}) STRICT`);
                                 insert = db.prepare(`INSERT INTO ${quote(table.name)} VALUES (${Array(headers.length).fill('?').join(',')})`);
                                 insertEmpty = db.prepare(`INSERT INTO ${quote(table.name)} DEFAULT VALUES`);
                             } else if (JSON.stringify(headers) !== JSON.stringify(record)) {
@@ -188,20 +200,28 @@ function query(input) {
                     fail('CREATE TABLE supports plain column names with optional TEXT only');
                 }
 
-                mutation.headers = info.map((column) => column.name);
+                mutation.headers = info.map((column) => {
+                    return column.name;
+                });
                 if (!mutation.headers.length || mutation.headers.length > 100) {
                     fail('CSV requires 1..100 columns');
                 }
 
-                const names = mutation.headers.map((name) => name.toLowerCase());
+                const names = mutation.headers.map((name) => {
+                    return name.toLowerCase();
+                });
 
-                if (new Set(names).size !== names.length || names.some((name) => [
-                    'rowid',
-                    '_rowid_',
-                    'oid',
-                    '_source_path',
-                    '_source_record',
-                ].includes(name)) || mutation.headers.some((name) => !name.trim() || name.includes('\0'))) {
+                if (new Set(names).size !== names.length || names.some((name) => {
+                    return [
+                        'rowid',
+                        '_rowid_',
+                        'oid',
+                        '_source_path',
+                        '_source_record',
+                    ].includes(name);
+                }) || mutation.headers.some((name) => {
+                    return !name.trim() || name.includes('\0');
+                })) {
                     fail('Invalid or reserved CSV column names');
                 }
 
@@ -349,10 +369,12 @@ if (require.main === module) {
 
 /** SQLite compilation classifies writes even when the statement starts with WITH. */
 function classifyAndPrepare(db, input, sources) {
-    const tables = new Map(input.tables.map((table) => [
-        table.name.toLowerCase(),
-        table,
-    ]));
+    const tables = new Map(input.tables.map((table) => {
+        return [
+            table.name.toLowerCase(),
+            table,
+        ];
+    }));
     const reserved = new Set([
         '_source_path',
         '_source_record',
@@ -360,7 +382,9 @@ function classifyAndPrepare(db, input, sources) {
         '_rowid_',
         'oid',
     ]);
-    const canCreate = input.tables.some((table) => !table.headers && Object.hasOwn(table, 'expectedHash'));
+    const canCreate = input.tables.some((table) => {
+        return !table.headers && Object.hasOwn(table, 'expectedHash');
+    });
     const alter = parseColumnAlter(input.sql);
     let mutation;
     let creating = false;
@@ -477,7 +501,9 @@ function classifyAndPrepare(db, input, sources) {
         db.exec(`ALTER TABLE ${quote(table.name)} ADD COLUMN _source_path TEXT NOT NULL DEFAULT ''; ALTER TABLE ${quote(table.name)} ADD COLUMN _source_record TEXT NOT NULL DEFAULT ''`);
         let offset = 0;
 
-        for (const source of sources.filter((candidate) => candidate.table === table.name)) {
+        for (const source of sources.filter((candidate) => {
+            return candidate.table === table.name;
+        })) {
             const statement = db.prepare(`UPDATE ${quote(table.name)} SET _source_path=?, _source_record=CAST(rowid-? AS TEXT) WHERE rowid>? AND rowid<=?`);
             const startRowId = BigInt(offset);
             const endRowId = BigInt(offset + source.records);
@@ -519,7 +545,9 @@ function exportMutation(db, table, sources, {
     let bytes = Buffer.byteLength(chunks[0]);
     let records = 0;
     const sort = parseSort(table.paramsText);
-    const order = sort.map(({ expression, direction }) => `(\n${expression}\n) ${direction}`).concat('rowid ASC').join(',');
+    const order = sort.map(({ expression, direction }) => {
+        return `(\n${expression}\n) ${direction}`;
+    }).concat('rowid ASC').join(',');
 
     // Settings are untrusted SQL expressions: never prepare them with authorization off.
     db.setAuthorizer((action, first, second, database) => {
@@ -559,16 +587,22 @@ function exportMutation(db, table, sources, {
             fail('Edited CSV exceeds 50000 records');
         }
 
-        // eslint-disable-next-line no-restricted-syntax -- This standalone CommonJS worker runs without application modules.
-        if (row.some((cell) => typeof cell !== 'string')) {
+        if (row.some((cell) => {
+            // eslint-disable-next-line no-restricted-syntax -- This standalone CommonJS worker runs without application modules.
+            return typeof cell !== 'string';
+        })) {
             fail('Edited CSV cells must be text; NULL and BLOB values are unsupported');
         }
 
-        if (row.reduce((n, cell) => n + Buffer.byteLength(cell), 0) > 65536) {
+        if (row.reduce((n, cell) => {
+            return n + Buffer.byteLength(cell);
+        }, 0) > 65536) {
             fail('Edited CSV record exceeds 64 KiB');
         }
 
-        if (row.some((cell) => cell.includes('\0'))) {
+        if (row.some((cell) => {
+            return cell.includes('\0');
+        })) {
             fail('NUL characters cannot be persisted in CSV');
         }
 
@@ -623,8 +657,12 @@ function recordDelimiter(text) {
 /** Recognize only complete ADD/DROP column syntax; identifiers are always re-quoted. */
 function parseColumnAlter(sql) {
     const tokens = (sql.match(/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:""|[^"])*"|'(?:''|[^'])*'|`(?:``|[^`])*`|\[[^\]]*\]|[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_$\u0080-\uFFFF]*|[^\s]/g) ?? [])
-        .filter((token) => !token.startsWith('--') && !token.startsWith('/*'));
-    const keyword = (index, word) => tokens[index]?.toUpperCase() === word;
+        .filter((token) => {
+            return !token.startsWith('--') && !token.startsWith('/*');
+        });
+    const keyword = (index, word) => {
+        return tokens[index]?.toUpperCase() === word;
+    };
     const identifier = (token) => {
         if (!token) {
             return undefined;
@@ -721,16 +759,24 @@ function applyColumnAlter(db, table, alter) {
     const definition = alter.operation === 'ADD' ? ' TEXT NOT NULL DEFAULT \'\'' : '';
 
     db.exec(`ALTER TABLE ${quote(table.name)} ${alter.operation} COLUMN ${quote(alter.column)}${definition}`);
-    const headers = db.prepare(`PRAGMA table_xinfo(${quote(table.name)})`).all().map((column) => column.name);
-    const names = headers.map((name) => name.toLowerCase());
+    const headers = db.prepare(`PRAGMA table_xinfo(${quote(table.name)})`).all().map((column) => {
+        return column.name;
+    });
+    const names = headers.map((name) => {
+        return name.toLowerCase();
+    });
 
     const invalidHeaders = !headers.length || headers.length > 100 || new Set(names).size !== names.length;
 
-    if (invalidHeaders || names.some((name) => reserved.has(name))) {
+    if (invalidHeaders || names.some((name) => {
+        return reserved.has(name);
+    })) {
         fail('CSV requires 1..100 unique, nonreserved columns');
     }
 
-    if (headers.reduce((bytes, name) => bytes + Buffer.byteLength(name), 0) > 65536) {
+    if (headers.reduce((bytes, name) => {
+        return bytes + Buffer.byteLength(name);
+    }, 0) > 65536) {
         fail('CSV header contents exceed 64 KiB');
     }
 
@@ -752,7 +798,9 @@ function parseSort(text) {
     }
 
     const invalidParams = !params || typeof params !== 'object' || Array.isArray(params);
-    const invalidSortParams = invalidParams || Object.keys(params).some((key) => key !== 'sort');
+    const invalidSortParams = invalidParams || Object.keys(params).some((key) => {
+        return key !== 'sort';
+    });
 
     if (invalidSortParams || !Array.isArray(params.sort) || params.sort.length > 16) {
         fail('CSV params require a sort array with at most 16 entries');
@@ -760,7 +808,9 @@ function parseSort(text) {
 
     return params.sort.map((item) => {
         const invalidItem = !item || typeof item !== 'object' || Array.isArray(item);
-        const invalidFields = invalidItem || Object.keys(item).some((key) => key !== 'expression' && key !== 'direction');
+        const invalidFields = invalidItem || Object.keys(item).some((key) => {
+            return key !== 'expression' && key !== 'direction';
+        });
         // eslint-disable-next-line no-restricted-syntax -- This standalone CommonJS worker runs without application modules.
         const invalidExpression = invalidFields || typeof item.expression !== 'string' || !item.expression.trim();
         const unsupportedExpression = invalidExpression || item.expression.length > 1000 || item.expression.includes('\0');

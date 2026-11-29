@@ -18,7 +18,11 @@ import { parseRipgrepJson } from '../tools/searchCommand';
 import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
 
 const metadata = vi.hoisted(() => {
-    return { beforeStat: (_path: unknown) => undefined as void };
+    return {
+        beforeStat: (_path: unknown) => {
+            return undefined as void;
+        },
+    };
 });
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -59,7 +63,9 @@ describe('managed search and list', () => {
         await repos.remove();
         vi.restoreAllMocks();
         vi.useRealTimers();
-        metadata.beforeStat = () => undefined;
+        metadata.beforeStat = () => {
+            return undefined;
+        };
     });
     function call(tool: string, payload: Record<string, unknown> = {}) {
         return server.inject({
@@ -157,8 +163,12 @@ describe('managed search and list', () => {
                 'performance',
             ],
         });
-        let release: () => void = () => undefined;
-        let started: () => void = () => undefined;
+        let release: () => void = () => {
+            return undefined;
+        };
+        let started: () => void = () => {
+            return undefined;
+        };
         const entered = new Promise<void>((resolve) => {
             started = resolve;
         });
@@ -268,12 +278,16 @@ describe('managed search and list', () => {
 
         const withCommandExecutionResult = withCommandExecution({
             signal: controller.signal,
-            log: () => undefined,
+            log: () => {
+                return undefined;
+            },
             changedPaths: new Set<string>(),
-        }, (execution: CommandExecution) => listTool(repos.config, {
-            folder: repos.path('demo'),
-            recursive: true,
-        }, execution));
+        }, (execution: CommandExecution) => {
+            return listTool(repos.config, {
+                folder: repos.path('demo'),
+                recursive: true,
+            }, execution);
+        });
 
         await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(readPaths).toEqual([repos.path('demo', 'README.md')]);
@@ -286,7 +300,9 @@ describe('managed search and list', () => {
         aborted.abort(reason);
         const context = {
             signal: aborted.signal,
-            log: () => undefined,
+            log: () => {
+                return undefined;
+            },
             changedPaths: new Set<string>(),
         };
 
@@ -294,10 +310,12 @@ describe('managed search and list', () => {
             listTool,
             searchTool,
         ]) {
-            const withCommandExecutionResult = withCommandExecution<unknown>(context, (execution: CommandExecution) => tool(repos.config, {
-                folder: repos.path('demo'),
-                queries: ['needle'],
-            }, execution));
+            const withCommandExecutionResult = withCommandExecution<unknown>(context, (execution: CommandExecution) => {
+                return tool(repos.config, {
+                    folder: repos.path('demo'),
+                    queries: ['needle'],
+                }, execution);
+            });
 
             await expect(withCommandExecutionResult).rejects.toBe(reason);
         }
@@ -313,14 +331,20 @@ describe('managed search and list', () => {
             },
         });
 
-        setImmediate(() => setImmediate(() => controller.abort(reason)));
+        setImmediate(() => {
+            return setImmediate(() => {
+                return controller.abort(reason);
+            });
+        });
         const withCommandExecutionResult = withCommandExecution(
             {
                 ...context,
                 signal: controller.signal,
             },
             () => {
-                const joined = Array.from({ length: 2000 }, () => line).join('\n');
+                const joined = Array.from({ length: 2000 }, () => {
+                    return line;
+                }).join('\n');
                 const commandExecution = createCommandExecution({ signal: controller.signal });
 
                 return parseRipgrepJson(joined, commandExecution);

@@ -87,7 +87,9 @@ export async function runTrickyDadCommand(
         }, '❌ Cannot plan tricky dad command, using command fallback');
     }
 
-    const mappedItems = actions.map((action) => runAction(action, command, source, obsidianSyncApi));
+    const mappedItems = actions.map((action) => {
+        return runAction(action, command, source, obsidianSyncApi);
+    });
     const actionResults = await Promise.all(mappedItems);
 
     return {

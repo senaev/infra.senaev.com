@@ -35,7 +35,9 @@ async function createFile(path: string, content: string, execution: CommandExecu
 
     try {
         await createParentFolders(path, execution);
-        await createFileExclusively(path, content, execution.signal, () => execution.changedPath(path));
+        await createFileExclusively(path, content, execution.signal, () => {
+            return execution.changedPath(path);
+        });
     } catch (error) {
         execution.throwIfAborted();
         if (isAlreadyExistsError(error)) {
@@ -70,7 +72,9 @@ async function replaceFile(input: { path: string; target: string; content: strin
         const textFile = await readTextFile(target, execution);
 
         assertExpectedHash(textFile, expectedHash, 'file');
-        await replaceFileAtomically(target, content, execution.signal, () => execution.changedPath(target));
+        await replaceFileAtomically(target, content, execution.signal, () => {
+            return execution.changedPath(target);
+        });
     }
 
     return {

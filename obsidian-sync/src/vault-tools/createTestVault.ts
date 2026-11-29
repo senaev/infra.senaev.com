@@ -33,10 +33,14 @@ export async function createTestVault(files: Record<string, string>): Promise<Te
 
     return {
         config: createVaultToolsConfig(root),
-        path: (relativePath) => join(root, relativePath),
-        remove: () => rm(root, {
-            recursive: true,
-            force: true,
-        }),
+        path: (relativePath) => {
+            return join(root, relativePath);
+        },
+        remove: () => {
+            return rm(root, {
+                recursive: true,
+                force: true,
+            });
+        },
     };
 }

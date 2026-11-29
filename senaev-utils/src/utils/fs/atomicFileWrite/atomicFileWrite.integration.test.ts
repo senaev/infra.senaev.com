@@ -77,7 +77,9 @@ describe('createFileExclusively', () => {
 
         await writeFile(path, 'existing');
 
-        const error: unknown = await createFileExclusively(path, 'new').catch((caught: unknown) => caught);
+        const error: unknown = await createFileExclusively(path, 'new').catch((caught: unknown) => {
+            return caught;
+        });
 
         const isAlreadyExistsErrorResult = isAlreadyExistsError(error);
 

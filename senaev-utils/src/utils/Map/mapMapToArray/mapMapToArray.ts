@@ -4,5 +4,7 @@ export function mapMapToArray<K, V, R>(map: Map<K, V>, callback: (value: V, key:
     return Array.from(entries2, ([
         key,
         value,
-    ]) => callback(value, key));
+    ]) => {
+        return callback(value, key);
+    });
 }

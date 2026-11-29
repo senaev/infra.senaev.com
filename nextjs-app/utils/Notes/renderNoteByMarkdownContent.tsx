@@ -19,7 +19,11 @@ const RELATIVE_NOTE_LINK_REGEX = /(?<!!)\[[^\]]*\]\(\.\/([^/)]+)\)/g;
 function extractRelativeNoteNames(markdown: string): string[] {
     const matches = markdown.matchAll(RELATIVE_NOTE_LINK_REGEX);
 
-    return Array.from(matches, (m) => m[1]).filter((name): name is string => name !== undefined).map(decodeURIComponent);
+    return Array.from(matches, (m) => {
+        return m[1];
+    }).filter((name): name is string => {
+        return name !== undefined;
+    }).map(decodeURIComponent);
 }
 
 async function buildPublicNotesSet(noteNames: string[]): Promise<Set<string>> {
@@ -31,7 +35,9 @@ async function buildPublicNotesSet(noteNames: string[]): Promise<Set<string>> {
     });
     const results = await Promise.all(mappedItems);
 
-    return new Set(results.filter((name): name is string => name !== null));
+    return new Set(results.filter((name): name is string => {
+        return name !== null;
+    }));
 }
 
 const highlightExtension = markedHighlight({

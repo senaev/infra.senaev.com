@@ -10,7 +10,9 @@ const logger = pino({ level: 'silent' });
 const servers: ReturnType<typeof createHealthServer>[] = [];
 
 afterEach(async () => {
-    const mappedItems = servers.splice(0).map((server) => server.close());
+    const mappedItems = servers.splice(0).map((server) => {
+        return server.close();
+    });
 
     await Promise.all(mappedItems);
 });

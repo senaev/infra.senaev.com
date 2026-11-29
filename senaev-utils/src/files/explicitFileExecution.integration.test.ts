@@ -37,7 +37,11 @@ describe('explicit file execution capabilities', () => {
     it('reads, edits, computes a worker diff and publishes using only explicit capabilities', async () => {
         const file = join(root, 'sample.md');
         const ownChanges = new Set<string>();
-        const execution = createCommandExecution({ changedPath: (path) => ownChanges.add(path) });
+        const execution = createCommandExecution({
+            changedPath: (path) => {
+                return ownChanges.add(path);
+            },
+        });
 
         await writeFile(file, 'before');
         const result = await withFileMutation(file, async () => {
@@ -45,7 +49,9 @@ describe('explicit file execution capabilities', () => {
             const after = await replaceExactlyOnceAsync(before, 'before', 'after', { execution });
             const diff = await createFileDiffAsync('sample.md', before, after, execution);
 
-            await replaceFileAtomically(file, after, execution.signal, () => execution.changedPath('sample.md'));
+            await replaceFileAtomically(file, after, execution.signal, () => {
+                return execution.changedPath('sample.md');
+            });
 
             return diff;
         }, execution);
@@ -63,7 +69,9 @@ describe('explicit file execution capabilities', () => {
         const hasItem = ownChanges.has('new');
 
         expect(hasItem).toBe(true);
-        await createFileExclusively(newPath, 'created', execution.signal, () => execution.changedPath('new/child.md'));
+        await createFileExclusively(newPath, 'created', execution.signal, () => {
+            return execution.changedPath('new/child.md');
+        });
         const fileExclusively = createFileExclusively(file, 'overwrite', execution.signal);
 
         await expect(fileExclusively).rejects.toMatchObject({ code: 'EEXIST' });
@@ -84,7 +92,9 @@ describe('explicit file execution capabilities', () => {
     it('rejects pre-aborted work without invoking a mutation handler or reserving its path', async () => {
         const controller = new AbortController();
         const reason = Object.assign(new Error('cancelled'), { code: 'ENOENT' });
-        const run = vi.fn(() => Promise.resolve('unexpected'));
+        const run = vi.fn(() => {
+            return Promise.resolve('unexpected');
+        });
 
         controller.abort(reason);
         const execution = createCommandExecution({ signal: controller.signal });
@@ -104,7 +114,9 @@ describe('explicit file execution capabilities', () => {
         await expect(withFileMutationResult).rejects.toBe(reason);
         expect(run).not.toHaveBeenCalled();
         const commandExecution = createCommandExecution();
-        const withFileMutationResult2 = await withFileMutation('reserved', () => Promise.resolve('available'), commandExecution);
+        const withFileMutationResult2 = await withFileMutation('reserved', () => {
+            return Promise.resolve('available');
+        }, commandExecution);
 
         expect(withFileMutationResult2).toBe('available');
     });
@@ -119,17 +131,25 @@ describe('explicit file execution capabilities', () => {
         const execution = createCommandExecution({ signal: controller.signal });
         const running = withFileMutation('active', async () => {
             started();
-            await new Promise<void>((resolve) => execution.signal.addEventListener('abort', () => resolve(), { once: true }));
+            await new Promise<void>((resolve) => {
+                return execution.signal.addEventListener('abort', () => {
+                    return resolve();
+                }, { once: true });
+            });
             execution.throwIfAborted();
         }, execution);
-        const observed = running.catch((error: unknown) => error);
+        const observed = running.catch((error: unknown) => {
+            return error;
+        });
 
         try {
             await ready;
             controller.abort(reason);
             expect(await observed).toBe(reason);
             const commandExecution = createCommandExecution();
-            const withFileMutationResult = await withFileMutation('active', () => Promise.resolve('released'), commandExecution);
+            const withFileMutationResult = await withFileMutation('active', () => {
+                return Promise.resolve('released');
+            }, commandExecution);
 
             expect(withFileMutationResult).toBe('released');
         } finally {

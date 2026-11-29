@@ -272,10 +272,14 @@ const TEST_CASES: {
                 description:
                     'objects with different `toString` functions returning same values are equal',
                 value1: {
-                    toString: () => 'Hello world!',
+                    toString: () => {
+                        return 'Hello world!';
+                    },
                 },
                 value2: {
-                    toString: () => 'Hello world!',
+                    toString: () => {
+                        return 'Hello world!';
+                    },
                 },
                 equal: true,
             },

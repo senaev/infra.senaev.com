@@ -31,7 +31,9 @@ vi.mock('./telegram-post-sync/startTelegramPostSync', () => {
 });
 
 function completion() {
-    let resolve: () => void = () => undefined;
+    let resolve: () => void = () => {
+        return undefined;
+    };
     const promise = new Promise<void>((done) => {
         resolve = done;
     });
@@ -82,10 +84,14 @@ beforeEach(() => {
     });
     mocks.closeBackground.mockResolvedValue(undefined);
     mocks.background.mockReturnValue({ close: mocks.closeBackground });
-    mocks.continuous.mockImplementation((signal: AbortSignal) => new Promise<void>((resolve) => {
-        started.resolve();
-        signal.addEventListener('abort', () => resolve(), { once: true });
-    }));
+    mocks.continuous.mockImplementation((signal: AbortSignal) => {
+        return new Promise<void>((resolve) => {
+            started.resolve();
+            signal.addEventListener('abort', () => {
+                return resolve();
+            }, { once: true });
+        });
+    });
 });
 
 afterEach(() => {
@@ -102,7 +108,9 @@ afterEach(() => {
 });
 
 function stop() {
-    const listener = process.listeners('SIGTERM').find((candidate) => !originalSignals.get('SIGTERM')?.has(candidate));
+    const listener = process.listeners('SIGTERM').find((candidate) => {
+        return !originalSignals.get('SIGTERM')?.has(candidate);
+    });
 
     expect(listener).toBeDefined();
     listener?.('SIGTERM');
@@ -140,7 +148,9 @@ describe('Obsidian process wiring', () => {
     it('aborts the set up and exits with 0 after a startup signal', async () => {
         const { exit, finished } = observeExit();
 
-        mocks.setup.mockReturnValue(new Promise<void>(() => undefined));
+        mocks.setup.mockReturnValue(new Promise<void>(() => {
+            return undefined;
+        }));
         await import('./index.js');
         expect(mocks.setup).toHaveBeenCalledTimes(1);
         stop();

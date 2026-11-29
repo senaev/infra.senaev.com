@@ -47,7 +47,9 @@ describe('operation retention regressions', () => {
             expect((await manager.launch({
                 tool: 'next',
                 args: {},
-                run: () => Promise.resolve({ ok: true }),
+                run: () => {
+                    return Promise.resolve({ ok: true });
+                },
             })).ok).toBe(true);
         } finally {
             await manager.close();
@@ -56,8 +58,12 @@ describe('operation retention regressions', () => {
 
     it('packs tiny chunks and resumes inside a chunk extended after polling', async () => {
         const manager = new OperationManager('test');
-        let release: () => void = () => undefined;
-        let logged: () => void = () => undefined;
+        let release: () => void = () => {
+            return undefined;
+        };
+        let logged: () => void = () => {
+            return undefined;
+        };
         const ready = new Promise<void>((resolve) => {
             logged = resolve;
         });
@@ -84,7 +90,9 @@ describe('operation retention regressions', () => {
         const retry = await manager.launch({
             tool: 'logs',
             args: { requestId: 'packed' },
-            run: () => Promise.resolve({}),
+            run: () => {
+                return Promise.resolve({});
+            },
         });
         const first = await manager.control('operation_status', { id: retry.operation.id }) as OperationObservation;
 
@@ -99,7 +107,9 @@ describe('operation retention regressions', () => {
             cursor: first.nextCursor,
         }) as OperationObservation;
 
-        const joined = second.logs.map((log) => log.text).join('');
+        const joined = second.logs.map((log) => {
+            return log.text;
+        }).join('');
 
         expect(joined).toBe('tail');
         expect((await manager.control('operation_result', { id: retry.operation.id }) as OperationObservation).logs[0]?.text).toBe(`${'x'.repeat(20000)}tail`);
@@ -129,7 +139,9 @@ describe('operation retention regressions', () => {
             }) as OperationObservation;
 
             expect(JSON.stringify(page.logs).length).toBeLessThanOrEqual(30000);
-            text += page.logs.map((log) => log.text).join('');
+            text += page.logs.map((log) => {
+                return log.text;
+            }).join('');
             if (page.nextCursor === cursor) {
                 break;
             }

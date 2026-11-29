@@ -13,8 +13,12 @@ describe('callFirstThenOther', () => {
     let other: Mock;
 
     beforeEach(() => {
-        first = vi.fn(() => 1);
-        other = vi.fn(() => 2);
+        first = vi.fn(() => {
+            return 1;
+        });
+        other = vi.fn(() => {
+            return 2;
+        });
     });
 
     it('should call first once and other for all other calls', () => {

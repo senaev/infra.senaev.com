@@ -18,7 +18,9 @@ function respond(request: Request, head: boolean) {
     const value = params.get('bytes') ?? '16384';
     const bytes = Number(value);
 
-    const invalidQuery = [...params.keys()].some((key) => key !== 'bytes') || params.getAll('bytes').length > 1;
+    const invalidQuery = [...params.keys()].some((key) => {
+        return key !== 'bytes';
+    }) || params.getAll('bytes').length > 1;
     const invalidSize = invalidQuery || !/^[1-9]\d{0,5}$/.test(value) || bytes > MAX_BYTES;
 
     if (invalidSize || request.headers.has('range')) {

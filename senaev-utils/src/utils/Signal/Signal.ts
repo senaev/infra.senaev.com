@@ -15,8 +15,9 @@ export class Signal<T> implements SubscribableValue<T> {
 
     public constructor(
         private _value: T,
-        private readonly checkToEqualFunction: (currentValue: T, nextValue: T) => boolean = (currentValue, nextValue) =>
-            currentValue === nextValue
+        private readonly checkToEqualFunction: (currentValue: T, nextValue: T) => boolean = (currentValue, nextValue) => {
+            return currentValue === nextValue;
+        }
     ) { }
 
     public getValue(): T {

@@ -14,7 +14,9 @@ function login() {
 
     return {
         session,
-        report: vi.fn(() => Promise.resolve()),
+        report: vi.fn(() => {
+            return Promise.resolve();
+        }),
         onCancel: vi.fn(),
     };
 }

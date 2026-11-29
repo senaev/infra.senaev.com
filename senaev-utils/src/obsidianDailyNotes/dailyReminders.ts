@@ -24,7 +24,9 @@ export function hasReminder(frontmatter: ReminderNote['frontmatter']): boolean {
         'morning',
         'day',
         'evening',
-    ] as const).some((section) => isString(frontmatter[`${section}-reminder`]));
+    ] as const).some((section) => {
+        return isString(frontmatter[`${section}-reminder`]);
+    });
 }
 
 const MACRO = /\{\{([^{}]*)\}\}/gu;
@@ -71,7 +73,9 @@ function ambiguousNoteNames(paths: ReadonlySet<string>): ReadonlySet<string> {
 }
 
 export function renderReminders(day: string, section: Section, source: ReminderSource, dailyPath?: string): string {
-    const paths = new Set(source.notePaths ?? source.notes.map(({ path }) => path));
+    const paths = new Set(source.notePaths ?? source.notes.map(({ path }) => {
+        return path;
+    }));
 
     if (dailyPath !== undefined) {
         paths.add(dailyPath);
@@ -138,7 +142,9 @@ export function renderReminders(day: string, section: Section, source: ReminderS
     }
 
     return reminders
-        .sort((left, right) => left.order - right.order || (left.target < right.target ? -1 : Number(left.target > right.target)))
+        .sort((left, right) => {
+            return left.order - right.order || (left.target < right.target ? -1 : Number(left.target > right.target));
+        })
         .map(({
             target, heading, label,
         }) => {

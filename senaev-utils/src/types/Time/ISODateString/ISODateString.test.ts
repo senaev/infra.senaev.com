@@ -52,7 +52,9 @@ describe('ISODateString', () => {
             ];
 
             validDates.forEach((date) => {
-                expect(() => assertISODateString(date)).not.toThrow();
+                expect(() => {
+                    return assertISODateString(date);
+                }).not.toThrow();
             });
         });
 
@@ -67,7 +69,9 @@ describe('ISODateString', () => {
             ];
 
             invalidDates.forEach((date) => {
-                expect(() => assertISODateString(date, 'errorMessage')).toThrow(`date=[${date}] is not a valid ISO date string errorMessage=[errorMessage]`);
+                expect(() => {
+                    return assertISODateString(date, 'errorMessage');
+                }).toThrow(`date=[${date}] is not a valid ISO date string errorMessage=[errorMessage]`);
             });
         });
     });

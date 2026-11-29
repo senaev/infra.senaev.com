@@ -52,10 +52,12 @@ function append({ text, section }: Extract<PatchOperation, { type: 'append' }>):
 }
 
 function replace({ find, replace: replacement }: Extract<PatchOperation, { type: 'replace' }>, execution: CommandExecution): Operation {
-    return (content) => replaceExactlyOnceAsync(content, find, replacement, {
-        documentName: 'note',
-        execution,
-    });
+    return (content) => {
+        return replaceExactlyOnceAsync(content, find, replacement, {
+            documentName: 'note',
+            execution,
+        });
+    };
 }
 
 function replaceSection({ section, content: sectionContent }: Extract<PatchOperation, { type: 'replaceSection' }>): Operation {
@@ -79,7 +81,10 @@ function buildOperation(operation: PatchOperation, execution: CommandExecution):
     case 'append': return append(operation);
     case 'replace': return replace(operation, execution);
     case 'replaceSection': return replaceSection(operation);
-    case 'setFrontmatter': return (content) => setFrontmatterProperties(content, operation.properties);
+    case 'setFrontmatter': return (content) => {
+        return setFrontmatterProperties(content, operation.properties);
+    };
+
     default: throw invalidArguments('Unsupported patch operation');
     }
 }
@@ -139,7 +144,9 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
             const currentContent = await readTextFile(absolutePath, execution);
 
             assertExpectedHash(currentContent, expectedHash, 'note');
-            await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
+            await replaceFileAtomically(absolutePath, updated, execution.signal, () => {
+                return execution.changedPath(path);
+            });
         }
 
         // No new hash on purpose: the next edit must start from a fresh read.

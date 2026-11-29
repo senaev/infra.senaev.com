@@ -13,7 +13,9 @@ import {
 import { VPN_SUBSCRIPTION } from './callers';
 import { createMtlsServer } from './createMtlsServer';
 
-const sendTelegramMessage = vi.hoisted(() => vi.fn());
+const sendTelegramMessage = vi.hoisted(() => {
+    return vi.fn();
+});
 
 vi.mock('senaev-utils/src/utils/TelegramApi/sendTelegramMessage', () => {
     return { sendTelegramMessage };

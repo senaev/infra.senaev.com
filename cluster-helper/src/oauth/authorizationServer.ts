@@ -214,11 +214,13 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
         }
 
         const state = readString(params, 'state');
-        const fail = (error: string, description: string) => redirectTo(redirectUri, {
-            error,
-            error_description: description,
-            state,
-        });
+        const fail = (error: string, description: string) => {
+            return redirectTo(redirectUri, {
+                error,
+                error_description: description,
+                state,
+            });
+        };
 
         if (readString(params, 'response_type') !== 'code') {
             return fail('unsupported_response_type', 'Only response_type=code is supported');

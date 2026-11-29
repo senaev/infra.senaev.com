@@ -17,9 +17,11 @@ vi.mock('./nodeHosts', () => {
 });
 
 // The command answers at once: one macrotask lets every started command end.
-const settle = () => new Promise<void>((resolve) => {
-    setImmediate(resolve);
-});
+const settle = () => {
+    return new Promise<void>((resolve) => {
+        setImmediate(resolve);
+    });
+};
 
 const NOW = new Date('2026-11-22T10:00:00.000Z');
 
@@ -170,7 +172,9 @@ describe('ExecutionManager', () => {
             manager.start(request),
         ]);
 
-        const sortedItems = results.map(({ kind }) => kind).sort();
+        const sortedItems = results.map(({ kind }) => {
+            return kind;
+        }).sort();
 
         expect(sortedItems).toEqual([
             'existing',
@@ -226,16 +230,22 @@ describe('ExecutionManager', () => {
 
         run.mockReturnValue(pending.promise);
 
-        const starts = Array.from({ length: MAX_CONCURRENT_EXECUTIONS * 2 }, (_, index) => manager.start({
-            ...request,
-            executionId: `e${index}`,
-        }));
+        const starts = Array.from({ length: MAX_CONCURRENT_EXECUTIONS * 2 }, (_, index) => {
+            return manager.start({
+                ...request,
+                executionId: `e${index}`,
+            });
+        });
         const results = await Promise.all(starts);
 
-        const filteredItems2 = results.filter(({ kind }) => kind === 'started');
+        const filteredItems2 = results.filter(({ kind }) => {
+            return kind === 'started';
+        });
 
         expect(filteredItems2).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
-        const filteredItems = results.filter(({ kind }) => kind === 'busy');
+        const filteredItems = results.filter(({ kind }) => {
+            return kind === 'busy';
+        });
 
         expect(filteredItems).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
         expect(run).toHaveBeenCalledTimes(MAX_CONCURRENT_EXECUTIONS);
@@ -399,17 +409,23 @@ describe('ExecutionManager', () => {
 });
 
 describe('stop', () => {
-    const isStop = (argv: readonly string[]) => argv.some((arg) => arg.includes('systemctl'));
+    const isStop = (argv: readonly string[]) => {
+        return argv.some((arg) => {
+            return arg.includes('systemctl');
+        });
+    };
 
     it('stops a running command, then records it as stopped', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => (isStop(argv)
-            ? Promise.resolve({
-                ...result,
-                stdout: '',
-            })
-            : pending.promise));
+        run.mockImplementation(({ argv }) => {
+            return (isStop(argv)
+                ? Promise.resolve({
+                    ...result,
+                    stdout: '',
+                })
+                : pending.promise);
+        });
         await manager.start(request);
 
         const stopResult = manager.stop('e1');
@@ -444,9 +460,11 @@ describe('stop', () => {
     it('records a confirmed stop as stopped, also when ssh then ends with 255', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => (isStop(argv)
-            ? Promise.resolve(result)
-            : pending.promise));
+        run.mockImplementation(({ argv }) => {
+            return (isStop(argv)
+                ? Promise.resolve(result)
+                : pending.promise);
+        });
         await manager.start({
             ...request,
             host: 'senaev-madrid',
@@ -472,9 +490,11 @@ describe('stop', () => {
     it('keeps a confirmed stop when the same stop is asked for again', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => (isStop(argv)
-            ? Promise.resolve(result)
-            : pending.promise));
+        run.mockImplementation(({ argv }) => {
+            return (isStop(argv)
+                ? Promise.resolve(result)
+                : pending.promise);
+        });
         await manager.start({
             ...request,
             host: 'senaev-madrid',
@@ -483,10 +503,12 @@ describe('stop', () => {
         const stopResult2 = manager.stop('e1');
 
         await expect(stopResult2).resolves.toMatchObject({ kind: 'stopped' });
-        run.mockImplementation(() => Promise.resolve({
-            ...result,
-            exitCode: 255,
-        }));
+        run.mockImplementation(() => {
+            return Promise.resolve({
+                ...result,
+                exitCode: 255,
+            });
+        });
         const stopResult = manager.stop('e1');
 
         await expect(stopResult).resolves.toMatchObject({ kind: 'stopped' });
@@ -509,12 +531,14 @@ describe('stop', () => {
     it('tries a stop again when the last one failed', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => (isStop(argv)
-            ? Promise.resolve({
-                ...result,
-                exitCode: 255,
-            })
-            : pending.promise));
+        run.mockImplementation(({ argv }) => {
+            return (isStop(argv)
+                ? Promise.resolve({
+                    ...result,
+                    exitCode: 255,
+                })
+                : pending.promise);
+        });
         await manager.start({
             ...request,
             host: 'senaev-madrid',
@@ -523,11 +547,15 @@ describe('stop', () => {
         const stopResult = manager.stop('e1');
 
         await expect(stopResult).resolves.toEqual({ kind: 'stop-failed' });
-        run.mockImplementation(({ argv }) => (isStop(argv) ? Promise.resolve(result) : pending.promise));
+        run.mockImplementation(({ argv }) => {
+            return (isStop(argv) ? Promise.resolve(result) : pending.promise);
+        });
         const stopResult2 = manager.stop('e1');
 
         await expect(stopResult2).resolves.toMatchObject({ kind: 'stopped' });
-        const filteredItems = run.mock.calls.filter(([{ argv }]) => isStop(argv));
+        const filteredItems = run.mock.calls.filter(([{ argv }]) => {
+            return isStop(argv);
+        });
 
         expect(filteredItems).toHaveLength(2);
 
@@ -545,12 +573,14 @@ describe('stop', () => {
     it('treats a unit that is already gone as stopped', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => (isStop(argv)
-            ? Promise.resolve({
-                ...result,
-                exitCode: 5,
-            })
-            : pending.promise));
+        run.mockImplementation(({ argv }) => {
+            return (isStop(argv)
+                ? Promise.resolve({
+                    ...result,
+                    exitCode: 5,
+                })
+                : pending.promise);
+        });
         await manager.start(request);
 
         const stopResult = manager.stop('e1');
@@ -563,12 +593,14 @@ describe('stop', () => {
     it('answers stop-failed when systemctl fails, and keeps the command running', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => (isStop(argv)
-            ? Promise.resolve({
-                ...result,
-                exitCode: 255,
-            })
-            : pending.promise));
+        run.mockImplementation(({ argv }) => {
+            return (isStop(argv)
+                ? Promise.resolve({
+                    ...result,
+                    exitCode: 255,
+                })
+                : pending.promise);
+        });
         await manager.start({
             ...request,
             host: 'senaev-madrid',

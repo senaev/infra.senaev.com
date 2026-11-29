@@ -70,7 +70,9 @@ describe('getFilesToRemove', () => {
 
         // 'middle' is included because the total is still short of 150 after 'oldest';
         // 'newest' is not, because the target is met before it is reached.
-        const mappedItems = filesToRemove.map((file) => file.name);
+        const mappedItems = filesToRemove.map((file) => {
+            return file.name;
+        });
 
         expect(mappedItems).toEqual([
             'oldest.mkv',

@@ -106,13 +106,19 @@ describe('operation tool contracts', () => {
                 cursor: -1,
             },
         ]) {
-            expect(() => readOperationArguments('operation_status', input)).toThrow();
+            expect(() => {
+                return readOperationArguments('operation_status', input);
+            }).toThrow();
         }
 
-        expect(() => readOperationArguments('operation_cancel', {
-            id: 'x',
-            offset: 0,
-        })).toThrow();
-        expect(() => readOperationArguments('operations', { id: 'x' })).toThrow();
+        expect(() => {
+            return readOperationArguments('operation_cancel', {
+                id: 'x',
+                offset: 0,
+            });
+        }).toThrow();
+        expect(() => {
+            return readOperationArguments('operations', { id: 'x' });
+        }).toThrow();
     });
 });

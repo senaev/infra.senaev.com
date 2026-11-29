@@ -5,7 +5,9 @@ import {
 import { createNodeShellApi } from './nodeShellApi';
 
 function respond(status: number, body: unknown) {
-    const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
+    const fetch = vi.fn(() => {
+        return Promise.resolve(new Response(JSON.stringify(body), { status }));
+    });
 
     return {
         fetch,
@@ -50,7 +52,9 @@ describe('node-shell client', () => {
 
     it('returns the HTTP status of a refused command when the body is not JSON', async () => {
         const api = createNodeShellApi({
-            fetch: () => Promise.resolve(new Response('Service unavailable', { status: 503 })),
+            fetch: () => {
+                return Promise.resolve(new Response('Service unavailable', { status: 503 }));
+            },
         });
 
         const start = api.startExecution('r1', {

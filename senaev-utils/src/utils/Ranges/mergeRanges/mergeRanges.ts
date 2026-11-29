@@ -7,7 +7,9 @@ export function mergeRanges(ranges: Range[]): Range[] {
 
     const stack: Range[] = [];
 
-    const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+    const sorted = [...ranges].sort((a, b) => {
+        return a[0] - b[0];
+    });
 
     // `ranges` is non-empty (checked above), so `sorted` has a first element and
     // every `sorted[i]` below `sorted.length` is present.

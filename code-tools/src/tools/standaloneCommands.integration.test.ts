@@ -37,7 +37,9 @@ describe('standalone typed code commands', () => {
         const ownLog = vi.fn();
         const execution = createCommandExecution({
             log: ownLog,
-            changedPath: (path) => ownChanges.push(path),
+            changedPath: (path) => {
+                return ownChanges.push(path);
+            },
         });
         const listed = await listCommand(repos.config, {
             folder: repos.path('demo'),
@@ -47,7 +49,9 @@ describe('standalone typed code commands', () => {
             limit: 10,
         }, execution);
 
-        const mappedItems = listed.entries.map((entry) => entry.path);
+        const mappedItems = listed.entries.map((entry) => {
+            return entry.path;
+        });
         const pathResult = repos.path('demo', 'sample.md');
 
         expect(mappedItems).toContain(pathResult);
@@ -164,53 +168,69 @@ describe('standalone typed code commands', () => {
             log,
         });
         const commands = [
-            () => listCommand(repos.config, {
-                folder: repos.path('demo'),
-                glob: undefined,
-                recursive: false,
-                offset: 0,
-                limit: 10,
-            }, execution),
-            () => readCommand(repos.config, {
-                paths: [repos.path('demo', 'sample.md')],
-                startLine: 1,
-                lineCount: 1,
-            }, execution),
-            () => searchCommand(repos.config, {
-                folder: repos.path('demo'),
-                queries: ['alpha'],
-                regex: false,
-                caseSensitive: false,
-                contextLines: 0,
-                glob: undefined,
-                maxMatchesPerFile: 1,
-                offset: 0,
-                limit: 1,
-            }, execution),
-            () => writeCommand(repos.config, {
-                path: repos.path('demo', 'never.md'),
-                content: 'never',
-                expectedHash: undefined,
-            }, execution),
-            () => patchCommand(repos.config, {
-                path: repos.path('demo', 'sample.md'),
-                expectedHash: hashContent('alpha\nbeta\n'),
-                operations: [
-                    {
-                        find: 'alpha',
-                        replace: 'never',
-                    },
-                ],
-            }, execution),
-            () => runCommand(repos.config, {
-                cwd: repos.path('demo'),
-                command: 'touch never-run',
-            }, execution),
+            () => {
+                return listCommand(repos.config, {
+                    folder: repos.path('demo'),
+                    glob: undefined,
+                    recursive: false,
+                    offset: 0,
+                    limit: 10,
+                }, execution);
+            },
+            () => {
+                return readCommand(repos.config, {
+                    paths: [repos.path('demo', 'sample.md')],
+                    startLine: 1,
+                    lineCount: 1,
+                }, execution);
+            },
+            () => {
+                return searchCommand(repos.config, {
+                    folder: repos.path('demo'),
+                    queries: ['alpha'],
+                    regex: false,
+                    caseSensitive: false,
+                    contextLines: 0,
+                    glob: undefined,
+                    maxMatchesPerFile: 1,
+                    offset: 0,
+                    limit: 1,
+                }, execution);
+            },
+            () => {
+                return writeCommand(repos.config, {
+                    path: repos.path('demo', 'never.md'),
+                    content: 'never',
+                    expectedHash: undefined,
+                }, execution);
+            },
+            () => {
+                return patchCommand(repos.config, {
+                    path: repos.path('demo', 'sample.md'),
+                    expectedHash: hashContent('alpha\nbeta\n'),
+                    operations: [
+                        {
+                            find: 'alpha',
+                            replace: 'never',
+                        },
+                    ],
+                }, execution);
+            },
+            () => {
+                return runCommand(repos.config, {
+                    cwd: repos.path('demo'),
+                    command: 'touch never-run',
+                }, execution);
+            },
         ];
-        const mappedItems = commands.map((run) => run());
+        const mappedItems = commands.map((run) => {
+            return run();
+        });
         const results = await Promise.allSettled(mappedItems);
 
-        const allMatch = results.every((result) => result.status === 'rejected' && result.reason === reason);
+        const allMatch = results.every((result) => {
+            return result.status === 'rejected' && result.reason === reason;
+        });
 
         expect(allMatch).toBe(true);
         expect(changedPath).not.toHaveBeenCalled();

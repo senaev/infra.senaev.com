@@ -48,7 +48,9 @@ describe('Signal', () => {
     it('should use custom checkToEqualFunction (odd/even numbers)', () => {
         const spy = vi.fn();
 
-        const signal = new Signal(0, (a, b) => a % 2 === b % 2);
+        const signal = new Signal(0, (a, b) => {
+            return a % 2 === b % 2;
+        });
 
         const value4 = signal.getValue();
 

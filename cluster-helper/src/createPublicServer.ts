@@ -110,7 +110,9 @@ export async function createPublicServer({
 }) {
     const server = Fastify({ loggerInstance: logger });
 
-    server.get('/healthz', (_request, reply) => reply.send('OK'));
+    server.get('/healthz', (_request, reply) => {
+        return reply.send('OK');
+    });
 
     // Backs the public short link redirector at https://s.senaev.com/<shortId>.
     // The ingress for s.senaev.com rewrites "/<shortId>" to "/short_links/<shortId>"
@@ -158,7 +160,9 @@ export async function createPublicServer({
         }
     });
 
-    server.get('/*', (_request, reply) => reply.code(401).send('Unauthorized'));
+    server.get('/*', (_request, reply) => {
+        return reply.code(401).send('Unauthorized');
+    });
 
     const alisaAllowedUserIds = parseAlisaAllowedUserIds(ALISA_ALLOWED_USER_IDS);
 
@@ -262,11 +266,13 @@ export async function createPublicServer({
         families: [
             createTelegramToolFamily({
                 channels: TELEGRAM_MCP_CHANNELS,
-                sendMarkdown: ({ chatId, text }) => sendTelegramMessage({
-                    chatId,
-                    text,
-                    token: TG_TOKEN_SENAEV_COM_BOT,
-                }),
+                sendMarkdown: ({ chatId, text }) => {
+                    return sendTelegramMessage({
+                        chatId,
+                        text,
+                        token: TG_TOKEN_SENAEV_COM_BOT,
+                    });
+                },
             }),
         ],
         options: {
@@ -357,10 +363,18 @@ export async function createPublicServer({
         onLoginAttempt: notifyLoginAttempt,
         authDomain: AUTH_DOMAIN,
         mcpDomain: MCP_DOMAIN,
-        replyToObsidianMessage: (message, reply) => replyToMcpMessage(message, reply, obsidianMcpServer),
-        replyToCodeMessage: (message, reply) => replyToMcpMessage(message, reply, codeMcpServer),
-        replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
-        replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
+        replyToObsidianMessage: (message, reply) => {
+            return replyToMcpMessage(message, reply, obsidianMcpServer);
+        },
+        replyToCodeMessage: (message, reply) => {
+            return replyToMcpMessage(message, reply, codeMcpServer);
+        },
+        replyToTelegramMessage: (message, reply) => {
+            return replyToMcpMessage(message, reply, telegramMcpServer);
+        },
+        replyToNodeShellMessage: (message, reply) => {
+            return replyToMcpMessage(message, reply, nodeShellMcpServer);
+        },
         grafanaUpstreamUrl: MCP_GRAFANA_URL,
     });
 

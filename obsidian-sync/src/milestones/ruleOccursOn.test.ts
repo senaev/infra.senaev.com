@@ -20,7 +20,9 @@ describe('invalid rules', () => {
         'DTSTART:20200101T000000Z\nRRULE:FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=1',
     ]) {
         it(`throws: ${JSON.stringify(rule)}`, () => {
-            expect(() => ruleOccursOn(rule, ANY_DAY)).toThrow();
+            expect(() => {
+                return ruleOccursOn(rule, ANY_DAY);
+            }).toThrow();
         });
     }
 });

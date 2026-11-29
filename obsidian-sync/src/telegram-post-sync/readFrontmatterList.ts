@@ -16,7 +16,9 @@ import { unquoteFrontmatterItem } from './unquoteFrontmatterItem';
  */
 export function readFrontmatterList(frontmatter: string, key: string): string[] {
     const lines = frontmatter.split('\n');
-    const keyIndex = lines.findIndex((line) => line.trim().startsWith(`${key}:`));
+    const keyIndex = lines.findIndex((line) => {
+        return line.trim().startsWith(`${key}:`);
+    });
 
     if (keyIndex === -1) {
         return [];
@@ -35,7 +37,9 @@ export function readFrontmatterList(frontmatter: string, key: string): string[] 
             .replace(/^\[|\]$/g, '')
             .split(',')
             .map(unquoteFrontmatterItem)
-            .filter((item) => item !== '');
+            .filter((item) => {
+                return item !== '';
+            });
     }
 
     // A non-empty scalar on the key line means it isn't a list at all.

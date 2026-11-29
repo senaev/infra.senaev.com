@@ -52,7 +52,9 @@ afterEach(() => {
 
 describe('background sync cleanup', () => {
     it('stops the watcher and timer immediately and waits for in-flight work', async () => {
-        let release: () => void = () => undefined;
+        let release: () => void = () => {
+            return undefined;
+        };
         const gate = new Promise<void>((resolve) => {
             release = resolve;
         });
@@ -84,7 +86,9 @@ describe('background sync cleanup', () => {
     });
 
     it('closing during initial scanning prevents later pushes and scheduling', async () => {
-        let release: (notes: { relativePath: string }[]) => void = () => undefined;
+        let release: (notes: { relativePath: string }[]) => void = () => {
+            return undefined;
+        };
 
         mocks.scan.mockReturnValue(new Promise((resolve) => {
             release = resolve;

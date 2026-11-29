@@ -11,7 +11,11 @@ import { createSimultaneousOperationsHandler, SimultaneousOperationsHandlerParam
 
 describe('createSimultaneousOperationsHandler', () => {
     it('should handle single operation', async () => {
-        const callback = vi.fn((callsArguments) => callsArguments.map((arg: SimultaneousOperationsHandlerParams<string>) => JSON.stringify(arg)).join(','));
+        const callback = vi.fn((callsArguments) => {
+            return callsArguments.map((arg: SimultaneousOperationsHandlerParams<string>) => {
+                return JSON.stringify(arg);
+            }).join(',');
+        });
         const handler = createSimultaneousOperationsHandler<string, string>(callback);
 
         const promise = handler('test', 0);
@@ -115,7 +119,9 @@ describe('createSimultaneousOperationsHandler', () => {
                 promise3.then(() => {
                     throw new Error('This promise should not be resolved');
                 }),
-                promiseTimeout(10).then(() => 'success timeout'),
+                promiseTimeout(10).then(() => {
+                    return 'success timeout';
+                }),
             ]),
         ]);
 
@@ -157,7 +163,9 @@ describe('createSimultaneousOperationsHandler', () => {
         const promise1 = handler(1, 1);
 
         // Small delay to ensure operations are queued in the right order
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        await new Promise((resolve) => {
+            return setTimeout(resolve, 10);
+        });
 
         // Then add index 0 (should trigger both)
         const promise0 = handler(0, 0);
@@ -261,7 +269,11 @@ describe('createSimultaneousOperationsHandler', () => {
     });
 
     it('handle operations result', async () => {
-        const callback = vi.fn((argsList) => argsList.map((arg: SimultaneousOperationsHandlerParams<number>) => `string-${arg.index}-${arg.param}`).join(','));
+        const callback = vi.fn((argsList) => {
+            return argsList.map((arg: SimultaneousOperationsHandlerParams<number>) => {
+                return `string-${arg.index}-${arg.param}`;
+            }).join(',');
+        });
         const handler = createSimultaneousOperationsHandler<number, string>(callback);
 
         const promise3 = handler(1, 3);
@@ -292,7 +304,9 @@ describe('createSimultaneousOperationsHandler', () => {
                     throw new Error('This promise should not be resolved');
                 }
             }),
-            promiseTimeout(10).then(() => 'timeout'),
+            promiseTimeout(10).then(() => {
+                return 'timeout';
+            }),
         ]);
 
         throwErrorIfResolved = false;

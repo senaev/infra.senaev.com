@@ -85,14 +85,18 @@ describe('mcpEndpoints HTTP wiring', () => {
 
             return Promise.resolve(sendResult);
         });
-        fetchGrafana = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{"from":"grafana"}', {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-        })));
+        fetchGrafana = vi.fn<typeof fetch>(() => {
+            return Promise.resolve(new Response('{"from":"grafana"}', {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+            }));
+        });
 
         server = Fastify();
         // Same catch-all as the public server: routes bound to another host must fall through to it.
-        server.get('/*', (_request, reply) => reply.code(401).send('Unauthorized'));
+        server.get('/*', (_request, reply) => {
+            return reply.code(401).send('Unauthorized');
+        });
         await server.register(mcpEndpoints, {
             authorizationServer,
             googleLogin: createGoogleLogin({
@@ -196,7 +200,9 @@ describe('mcpEndpoints HTTP wiring', () => {
             });
 
             it('accepts a token for its resource and rejects a token for another one', async () => {
-                const otherPath = MCP_PATHS.find((candidate) => candidate !== path) ?? '';
+                const otherPath = MCP_PATHS.find((candidate) => {
+                    return candidate !== path;
+                }) ?? '';
 
                 const accessToken2 = await getAccessToken(path);
 

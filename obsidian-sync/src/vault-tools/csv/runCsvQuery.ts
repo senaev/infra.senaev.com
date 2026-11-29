@@ -35,7 +35,9 @@ export async function runCsvQuery(input: CsvQueryInput, execution: CommandExecut
     const csvStringifyDistPath = dirname(csvStringifyCjsPath);
 
     const stringifier = dirname(csvStringifyDistPath);
-    const writable = input.tables.some((table) => Object.hasOwn(table, 'expectedHash'));
+    const writable = input.tables.some((table) => {
+        return Object.hasOwn(table, 'expectedHash');
+    });
     const child = spawn(process.execPath, [
         '--permission',
         `--allow-fs-read=${worker}`,
@@ -64,8 +66,12 @@ export async function runCsvQuery(input: CsvQueryInput, execution: CommandExecut
             failure ??= error;
             child.kill('SIGKILL');
         };
-        const abort = () => stop(execution.signal.reason);
-        const timer = setTimeout(() => stop(new CommandError('command_failed', 'CSV query exceeded its 5 second deadline')), 5000);
+        const abort = () => {
+            return stop(execution.signal.reason);
+        };
+        const timer = setTimeout(() => {
+            return stop(new CommandError('command_failed', 'CSV query exceeded its 5 second deadline'));
+        }, 5000);
 
         execution.signal.addEventListener('abort', abort, { once: true });
         child.stdout.setEncoding('utf8');
@@ -76,7 +82,9 @@ export async function runCsvQuery(input: CsvQueryInput, execution: CommandExecut
                 stop(new CommandError('command_failed', 'CSV query exceeded its output limit'));
             }
         });
-        child.stdin.on('error', () => stop(new CommandError('command_failed', 'CSV query subprocess closed its input')));
+        child.stdin.on('error', () => {
+            return stop(new CommandError('command_failed', 'CSV query subprocess closed its input'));
+        });
         child.on('error', (error) => {
             failure ??= error;
         });

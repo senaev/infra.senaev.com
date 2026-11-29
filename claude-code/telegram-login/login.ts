@@ -47,8 +47,12 @@ export function wrapChildProcess(file: string, args: string[]): LoginProcess {
     });
 
     // Without a listener, a failed spawn would crash the process.
-    child.on('error', () => undefined);
-    child.stdin.on('error', () => undefined);
+    child.on('error', () => {
+        return undefined;
+    });
+    child.stdin.on('error', () => {
+        return undefined;
+    });
 
     return {
         onOutput: (listener) => {
@@ -64,8 +68,12 @@ export function wrapChildProcess(file: string, args: string[]): LoginProcess {
             });
         },
         onExit: (listener) => {
-            child.on('close', (exitCode) => listener(exitCode));
-            child.on('error', () => listener(null));
+            child.on('close', (exitCode) => {
+                return listener(exitCode);
+            });
+            child.on('error', () => {
+                return listener(null);
+            });
         },
         writeLine: (text) => {
             child.stdin.write(`${text}\n`);
@@ -77,10 +85,12 @@ export function wrapChildProcess(file: string, args: string[]): LoginProcess {
 }
 
 // The CLI needs no terminal: it prints the link, then reads the code from stdin.
-export const spawnClaudeLogin: SpawnLoginProcess = () => wrapChildProcess('claude', [
-    'auth',
-    'login',
-]);
+export const spawnClaudeLogin: SpawnLoginProcess = () => {
+    return wrapChildProcess('claude', [
+        'auth',
+        'login',
+    ]);
+};
 
 // Only names of this form are passed to the shell of `script`.
 export const MCP_SERVER_NAME_PATTERN = /^[\w-]+$/;
@@ -103,7 +113,11 @@ export function spawnMcpLogin(serverName: string): LoginProcess {
 }
 
 function describeFailure(output: string, code: string, exitCode: number | null): string {
-    const lastLine = output.split('\n').map((line) => line.trim()).filter((line) => line.length > 0).at(-1) ?? '';
+    const lastLine = output.split('\n').map((line) => {
+        return line.trim();
+    }).filter((line) => {
+        return line.length > 0;
+    }).at(-1) ?? '';
     const withoutCode = lastLine.replaceAll(code, '***').slice(0, MAX_REASON_LENGTH);
 
     return `exit code ${exitCode ?? 'none'}${withoutCode.length > 0 ? `: ${withoutCode}` : ''}`;
@@ -121,17 +135,25 @@ export function startLogin(
     let running = true;
     let urlFound = false;
     let outputAfterCode: string | null = null;
-    let resolveRejected: (line: string) => void = () => undefined;
+    let resolveRejected: (line: string) => void = () => {
+        return undefined;
+    };
 
-    let resolveUrl: (url: string) => void = () => undefined;
-    let rejectUrl: (error: Error) => void = () => undefined;
+    let resolveUrl: (url: string) => void = () => {
+        return undefined;
+    };
+    let rejectUrl: (error: Error) => void = () => {
+        return undefined;
+    };
     const authorizationUrl = new Promise<string>((resolve, reject) => {
         resolveUrl = resolve;
         rejectUrl = reject;
     });
 
     // The caller awaits it. This only stops a link that nobody waits for from crashing the process.
-    authorizationUrl.catch(() => undefined);
+    authorizationUrl.catch(() => {
+        return undefined;
+    });
 
     const urlTimer = setTimeout(() => {
         rejectUrl(new Error('the login command did not print a link in time'));
@@ -183,7 +205,9 @@ export function startLogin(
             }
 
             const rejected = new Promise<{ rejectedWith: string }>((resolve) => {
-                resolveRejected = (line) => resolve({ rejectedWith: line });
+                resolveRejected = (line) => {
+                    return resolve({ rejectedWith: line });
+                };
             });
 
             outputAfterCode = '';
@@ -191,7 +215,9 @@ export function startLogin(
 
             let codeTimer: NodeJS.Timeout | undefined;
             const timedOut = new Promise<'timeout'>((resolve) => {
-                codeTimer = setTimeout(() => resolve('timeout'), timeouts.codeMs);
+                codeTimer = setTimeout(() => {
+                    return resolve('timeout');
+                }, timeouts.codeMs);
             });
             const result = await Promise.race([
                 exited,

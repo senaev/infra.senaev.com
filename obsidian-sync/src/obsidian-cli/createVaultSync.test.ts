@@ -20,7 +20,9 @@ import { createVaultSync } from './createVaultSync';
 
 function stopOnAbort(signal: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
-        signal.addEventListener('abort', () => resolve(), { once: true });
+        signal.addEventListener('abort', () => {
+            return resolve();
+        }, { once: true });
     });
 }
 

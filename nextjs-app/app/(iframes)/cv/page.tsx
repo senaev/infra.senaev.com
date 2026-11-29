@@ -77,27 +77,31 @@ export default async function Page (): Promise<JSX.Element> {
                             header,
                             title,
                             link,
-                        }, i) => <li key={i}>
-                            {`${header}:`}
-                            {NON_BREAKING_SPACE}
-                            {
-                                link
-                                    ? <a
-                                        href={link}
-                                        target={'_blank'}
-                                        rel={'noreferrer'}
-                                    >
-                                        {title}
-                                    </a>
-                                    : title
-                            }
-                        </li>)
+                        }, i) => {
+                            return <li key={i}>
+                                {`${header}:`}
+                                {NON_BREAKING_SPACE}
+                                {
+                                    link
+                                        ? <a
+                                            href={link}
+                                            target={'_blank'}
+                                            rel={'noreferrer'}
+                                        >
+                                            {title}
+                                        </a>
+                                        : title
+                                }
+                            </li>;
+                        })
                     }
                     <li>
                         {`Location: ${SENAEV_LOCATION}`}
                     </li>
                     <li>
-                        {`Languages: ${SENAEV_LANGUAGE_LEVELS.map(({ language, level }) => `${language} (${level})`).join(', ')}`}
+                        {`Languages: ${SENAEV_LANGUAGE_LEVELS.map(({ language, level }) => {
+                            return `${language} (${level})`;
+                        }).join(', ')}`}
                     </li>
                 </ul>
             </div>
@@ -110,9 +114,11 @@ export default async function Page (): Promise<JSX.Element> {
                 text={'About Me'}
             />
             {
-                SENAEV_ELEVATOR_PITCH.map((info, i) => <p key={i}>
-                    {info}
-                </p>)
+                SENAEV_ELEVATOR_PITCH.map((info, i) => {
+                    return <p key={i}>
+                        {info}
+                    </p>;
+                })
             }
             {markdownComponent}
             <MarkdownHeader
@@ -128,36 +134,38 @@ export default async function Page (): Promise<JSX.Element> {
                     schoolLink,
                     degree,
                     level,
-                }, i) => <div
-                    className={styles.CV__educationItem}
-                    key={i}
-                >
-                    <p className={styles.CV__educationItemDegree}>
-                        <strong>
-                            {degree}
-                        </strong>
-                        <time>
-                            {`${since} – ${until}`}
-                        </time>
-                    </p>
-                    <p>
-                        <i>
-                            <a
-                                href={schoolLink}
-                                target={'_blank'}
-                                rel={'noreferrer'}
-                            >
-                                {school}
-                            </a>
+                }, i) => {
+                    return <div
+                        className={styles.CV__educationItem}
+                        key={i}
+                    >
+                        <p className={styles.CV__educationItemDegree}>
+                            <strong>
+                                {degree}
+                            </strong>
+                            <time>
+                                {`${since} – ${until}`}
+                            </time>
+                        </p>
+                        <p>
+                            <i>
+                                <a
+                                    href={schoolLink}
+                                    target={'_blank'}
+                                    rel={'noreferrer'}
+                                >
+                                    {school}
+                                </a>
 
-                            {NON_BREAKING_SPACE}
-                            {'–'}
-                            {NON_BREAKING_SPACE}
+                                {NON_BREAKING_SPACE}
+                                {'–'}
+                                {NON_BREAKING_SPACE}
 
-                            {level}
-                        </i>
-                    </p>
-                </div>)
+                                {level}
+                            </i>
+                        </p>
+                    </div>;
+                })
             }
             <MarkdownHeader
                 depth={2}
@@ -168,18 +176,22 @@ export default async function Page (): Promise<JSX.Element> {
                 getObjectEntries(SENAEV_SKILLS).map(([
                     skillCategory,
                     skillsArray,
-                ], i) => <div key={i}>
-                    <MarkdownHeader
-                        depth={3}
-                        id={`skill-category-${skillCategory}`}
-                        text={skillCategory}
-                    />
-                    <ul className={styles.CV__skills}>
-                        {skillsArray.map((skill, skillIndex) => <li key={skillIndex}>
-                            {skill}
-                        </li>)}
-                    </ul>
-                </div>)
+                ], i) => {
+                    return <div key={i}>
+                        <MarkdownHeader
+                            depth={3}
+                            id={`skill-category-${skillCategory}`}
+                            text={skillCategory}
+                        />
+                        <ul className={styles.CV__skills}>
+                            {skillsArray.map((skill, skillIndex) => {
+                                return <li key={skillIndex}>
+                                    {skill}
+                                </li>;
+                            })}
+                        </ul>
+                    </div>;
+                })
             }
         </main>
     </div>;

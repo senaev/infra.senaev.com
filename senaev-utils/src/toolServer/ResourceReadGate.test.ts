@@ -17,7 +17,9 @@ function response() {
     return result as unknown as ServerResponse;
 }
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+    return vi.useRealTimers();
+});
 
 it('holds admission until both work and response finish, then admits another transfer', () => {
     const gate = new ResourceReadGate();

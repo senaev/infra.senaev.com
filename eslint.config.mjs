@@ -450,8 +450,7 @@ export default [
             ],
             'arrow-body-style': [
                 'error',
-                'as-needed',
-                { requireReturnForObjectLiteral: true },
+                'always',
             ],
             'brace-style': [
                 'error',

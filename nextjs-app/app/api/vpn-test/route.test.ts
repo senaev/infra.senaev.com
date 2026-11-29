@@ -4,7 +4,9 @@ import {
 
 import { GET, HEAD } from './route';
 
-const request = (query = '', headers = {}) => new Request(`https://senaev.com/api/vpn-test${query}`, { headers });
+const request = (query = '', headers = {}) => {
+    return new Request(`https://senaev.com/api/vpn-test${query}`, { headers });
+};
 
 describe('bounded VPN test response', () => {
     it.each([

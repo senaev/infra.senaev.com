@@ -49,15 +49,17 @@ export function createCodeToolFamily({ callCodeTool }: { callCodeTool: CallTool 
 }
 
 export function listMcpTools(families: readonly ToolFamily[]): McpTool[] {
-    return families.flatMap((family) => Object.entries(family.definitions).map(([
-        name,
-        definition,
-    ]) => {
-        return {
-            name: `${family.prefix}${name}`,
-            ...definition,
-        };
-    }));
+    return families.flatMap((family) => {
+        return Object.entries(family.definitions).map(([
+            name,
+            definition,
+        ]) => {
+            return {
+                name: `${family.prefix}${name}`,
+                ...definition,
+            };
+        });
+    });
 }
 
 /** The family and backend tool behind an MCP tool name, or `null` for a name that is not ours. */

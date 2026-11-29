@@ -47,7 +47,9 @@ it('retains a real CSV query result through managed HTTP operations', async () =
         return response.json();
     };
     const callResult = await call('csv_query', payload);
-    const result = await completeOperation(callResult, (args) => call('operation_result', args));
+    const result = await completeOperation(callResult, (args) => {
+        return call('operation_result', args);
+    });
 
     expect(result).toMatchObject({
         status: 'ok',
@@ -89,7 +91,9 @@ it('returns saved and unchanged hashes through the same HTTP command, including 
     const complete = async (payload: Record<string, unknown>) => {
         const callResult = await call('csv_query', payload);
 
-        return completeOperation(callResult, (args) => call('operation_result', args));
+        return completeOperation(callResult, (args) => {
+            return call('operation_result', args);
+        });
     };
     const created = await complete({
         tables: [

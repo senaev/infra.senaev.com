@@ -31,7 +31,9 @@ describe('normalizeAbsolutePath', () => {
                 message: expect.stringContaining('"path"'),
             });
 
-            expect(() => normalizeAbsolutePath(input, 'path')).toThrow(expectedObject);
+            expect(() => {
+                return normalizeAbsolutePath(input, 'path');
+            }).toThrow(expectedObject);
         }
     });
 });

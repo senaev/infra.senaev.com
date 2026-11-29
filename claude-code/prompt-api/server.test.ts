@@ -15,7 +15,9 @@ const RESULT: PromptResult = {
 
 describe('createPromptApiServer', () => {
     it('answers the health check', async () => {
-        const server = createPromptApiServer(() => Promise.resolve(RESULT));
+        const server = createPromptApiServer(() => {
+            return Promise.resolve(RESULT);
+        });
         const response = await server.inject({ url: '/health' });
 
         expect(response.statusCode).toBe(200);
@@ -45,7 +47,9 @@ describe('createPromptApiServer', () => {
     });
 
     it('rejects a request without a prompt', async () => {
-        const server = createPromptApiServer(() => Promise.resolve(RESULT));
+        const server = createPromptApiServer(() => {
+            return Promise.resolve(RESULT);
+        });
         const response = await server.inject({
             method: 'POST',
             url: '/run',
@@ -57,9 +61,11 @@ describe('createPromptApiServer', () => {
 
     it('runs one prompt at a time', async () => {
         let finish: (result: PromptResult) => void = () => {};
-        const server = createPromptApiServer(() => new Promise((resolve) => {
-            finish = resolve;
-        }));
+        const server = createPromptApiServer(() => {
+            return new Promise((resolve) => {
+                finish = resolve;
+            });
+        });
         const first = server.inject({
             method: 'POST',
             url: '/run',
@@ -67,7 +73,9 @@ describe('createPromptApiServer', () => {
         });
 
         // Wait until the first request is inside the handler.
-        await new Promise((resolve) => setImmediate(resolve));
+        await new Promise((resolve) => {
+            return setImmediate(resolve);
+        });
         const second = await server.inject({
             method: 'POST',
             url: '/run',
@@ -80,7 +88,9 @@ describe('createPromptApiServer', () => {
     });
 
     it('answers 502 when the run fails or ends with an error', async () => {
-        const failing = createPromptApiServer(() => Promise.reject(new Error('claude -p printed no result: not logged in')));
+        const failing = createPromptApiServer(() => {
+            return Promise.reject(new Error('claude -p printed no result: not logged in'));
+        });
         const failed = await failing.inject({
             method: 'POST',
             url: '/run',
@@ -95,10 +105,12 @@ describe('createPromptApiServer', () => {
             message: 'claude -p printed no result: not logged in',
         });
 
-        const erroring = createPromptApiServer(() => Promise.resolve({
-            ...RESULT,
-            isError: true,
-        }));
+        const erroring = createPromptApiServer(() => {
+            return Promise.resolve({
+                ...RESULT,
+                isError: true,
+            });
+        });
 
         expect((await erroring.inject({
             method: 'POST',
