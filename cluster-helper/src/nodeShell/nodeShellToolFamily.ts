@@ -36,7 +36,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
         title: 'Ask to run a command on a cluster node',
         description: [
             'Asks the owner in Telegram to approve one shell command, run as root on one node of the cluster.',
-            'Returns a requestId once the Telegram message is posted. Call status with the requestId and waitSeconds until it returns completed or not_found.',
+            'Returns a requestId once the Telegram message is posted. Call status with the requestId and waitSeconds until it returns completed.',
             'The owner approves this exact command on this exact host, once: a call that succeeded must not be repeated, and a rejected or expired request is not retried.',
             'The command runs with /bin/sh -c in a systemd unit, which is stopped at timeoutSeconds. There is no terminal and no input.',
         ].join(' '),
