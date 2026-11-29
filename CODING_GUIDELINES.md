@@ -26,6 +26,7 @@
 
 ## Function parameters
 
-- Prefer required parameters.
+- Prefer required parameters. When a value can be absent, include `undefined` in the parameter's
+  type and have callers pass `undefined` explicitly.
 - Keep production function parameters limited to what production callers need. Mock
   dependencies such as timers in tests.

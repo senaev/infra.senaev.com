@@ -62,8 +62,8 @@ export function formatApprovalMessage({
     requestId: string;
     request: NodeCommandRequest;
     expiresAt: Date;
-    /** The line that replaces the buttons once the request is decided. */
-    outcome?: string;
+    /** The outcome line, or `undefined` for the initial approval message. */
+    outcome: string | undefined;
 }): string {
     return [
         `🖥️ ${telegramBold(`Command for ${request.host}`)}`,

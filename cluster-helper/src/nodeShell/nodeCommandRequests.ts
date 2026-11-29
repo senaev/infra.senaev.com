@@ -152,6 +152,7 @@ export class NodeCommandRequests {
                 requestId,
                 request,
                 expiresAt,
+                outcome: undefined,
             }), requestId);
         } catch (error) {
             clearTimeout(entry.expiryTimer);
