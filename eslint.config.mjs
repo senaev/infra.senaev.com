@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { includeIgnoreFile } from '@eslint/compat';
 import pluginJs from '@eslint/js';
 import stylistic from '@stylistic/eslint-plugin';
+import { builtinRules } from 'eslint/use-at-your-own-risk';
 import pluginImportX from 'eslint-plugin-import-x';
 import pluginNoOnlyTests from 'eslint-plugin-no-only-tests';
 import pluginReact from 'eslint-plugin-react';
@@ -10,12 +11,20 @@ import pluginReactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-import { noNestedCallArguments } from './scripts/eslint/no-nested-call-arguments.mjs';
-
 const INDENT = 4;
 
 const reactRecommended = pluginReact.configs.flat.recommended;
 const reactHooksRecommended = pluginReactHooks.configs.flat.recommended;
+const callArgumentWrappers = `:matches(${[
+    'AwaitExpression',
+    'ChainExpression',
+    'SpreadElement',
+    'TSAsExpression',
+    'TSInstantiationExpression',
+    'TSNonNullExpression',
+    'TSSatisfiesExpression',
+    'TSTypeAssertion',
+].join(', ')})`;
 
 /** @type {import('eslint').Linter.Config[]} */
 export default [
@@ -159,12 +168,23 @@ export default [
             'no-only-tests': pluginNoOnlyTests,
             local: {
                 rules: {
-                    'no-nested-call-arguments': noNestedCallArguments,
+                    // ESLint's suppression baseline is keyed by rule ID.
+                    'no-nested-call-arguments': builtinRules.get('no-restricted-syntax'),
                 },
             },
         },
         rules: {
-            'local/no-nested-call-arguments': 'error',
+            'local/no-nested-call-arguments': [
+                'error',
+                {
+                    selector: [
+                        'CallExpression > CallExpression.arguments',
+                        // Inside the argument, every ancestor of the call must be a wrapper.
+                        `CallExpression > ${callArgumentWrappers}.arguments:has(CallExpression:not(:not(${callArgumentWrappers}) CallExpression))`,
+                    ].join(', '),
+                    message: 'Assign the result of this call to a variable and pass the variable as the argument.',
+                },
+            ],
             'one-var': [
                 'error',
                 'never',
