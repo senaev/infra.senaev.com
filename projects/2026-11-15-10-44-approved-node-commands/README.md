@@ -19,8 +19,8 @@ Approve / Reject buttons before running a command on the chosen node.
   - on any other node, it runs `ssh root@<node> -- <command>` from the host, over the
     tailnet by Tailscale hostname, with the SSH key of hetzner's root, which every node
     already accepts (confirmed by the user, 2026-11-20).
-  - The executor discovers eligible hosts from Kubernetes node `vps` labels on each
-    request (2026-11-27).
+  - The configured local host is always eligible. The executor discovers other eligible
+    hosts from Kubernetes node `vps` labels on each request (2026-11-27).
 - No SSH key in Kubernetes: not in Vault, a Secret or an `ssh-agent` sidecar. The key
   stays on hetzner's disk, and no node needs a change. SSH starts in the host network
   namespace, where the tailnet already works, so the pod keeps `hostNetwork: false`
@@ -108,6 +108,8 @@ command can run for up to one hour.
   the executor's mTLS and stop behavior in the
   [integration tests](../../node-shell/src/nodeShellServer.integration.test.ts).
 - [ ] Verify a live stop by request ID and confirm the stdout preview in Telegram.
+- [ ] Check that long approval messages still show the outcome when the edit approaches
+  Telegram's [rich-message limit](https://core.telegram.org/bots/api#rich-message-limits).
 - [ ] Finish live checks for late approval, restart behavior, child process cleanup at
   the execution limit, and status lookup across authenticated clients.
 

@@ -65,6 +65,7 @@
    - In Telegram, `/claude_mcp` posts the panel (a title and one button for each server: `✅ <name>: log out` when connected, `🔑 <name>: log in` or `❌ <name>: log in` otherwise), built like the torrent search dialog with the editable message helpers of `senaev-utils`. A button press is answered with a short notice and rewrites the panel in place; a login reports in its own reply. Every 10 minutes the bot posts the panel once when a server needs a login; the servers it told about are in `~/.claude/telegram-login/mcp-notices.json`.
    - The tokens are in `~/.claude/.credentials.json` in `HOME`, readable by the sessions. Isolating them is a separate project: [`2026-11-16-20-55-isolate-mcp-credentials`](../2026-11-16-20-55-isolate-mcp-credentials/README.md).
    - OpenCode reads `opencode.mcp`. With its configured public `redirect_uri` it does not use its CIMD client id but DCR, which cluster-helper does not offer; so the Grafana entry has the static `oauth.client_id: opencode.senaev.com`, allowed only with `https://opencode.senaev.com/auth/mcp/callback`.
+   - The chart generates an empty MCP server list for OMP.
 
 ## Open points
 
@@ -74,7 +75,6 @@
 - ❓ Does a background refresh move `loginExpiresAt`? Check `claude auth status` after a few days. If not, the login needs a renewal every month. The login of 2026-11-15 was valid until 2026-12-12, which is 27 days, not 30.
 - ❓ Does the running server use a login that the Telegram flow renewed, with no restart? The first real renewal was made while the server ran. Check that the sessions stay connected, and whether the main container restarted.
 - ❓ Yolo mode plus the git credentials in the pod: a prompt injection could push to GitHub. Use a fine-grained token for this pod.
-- ❓ OMP reads the same `agent.mcp` and now gets `oauth.client_id: opencode.senaev.com` for Grafana. Whether OMP can log in to OAuth MCP servers at all is not checked.
 - ❓ A server name of 54 characters or more gets no buttons in the MCP panel (Telegram allows 64 bytes of callback data). The names are short today.
 - ❓ The server logs its status line again on each change, and Datadog keeps every redraw as a log line (360 lines in the busiest minute of the first test). Watch the volume; add an exclusion filter if it stays high.
 
