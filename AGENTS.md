@@ -260,8 +260,7 @@ explanation of its purpose, action, and expected outcome. The owner has ten minu
 or reject the request in Telegram. Use the returned `requestId` with `node-shell-status` and
 check `request.status.type` until it is `completed`. Read the completion reason and any exit
 code or output under `request.status`. Call `node-shell-stop` with the same `requestId` to stop
-a running command without another approval. Any client signed in to `/node-shell` can check or
-stop an execution with that ID.
+a running command without another approval.
 
 ## Shared Toolchain
 
