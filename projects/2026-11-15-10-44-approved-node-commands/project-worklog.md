@@ -1,3 +1,9 @@
+## 2026-11-29 06:52 UTC — Share request IDs across authenticated clients
+
+The user decided that any client authenticated to `/node-shell` can check a request by ID.
+This lets one client submit a command and another follow its status. The owner approves the
+command in Telegram before it can run.
+
 ## 2026-11-29 06:45 UTC — Fix the approval window at ten minutes
 
 The user set the approval deadline to ten minutes after request creation for every

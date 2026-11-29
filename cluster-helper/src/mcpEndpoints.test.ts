@@ -24,8 +24,14 @@ import { createGoogleLogin } from './oauth/googleLogin';
 const AUTH_DOMAIN = 'auth.example.com';
 const MCP_DOMAIN = 'mcp.example.com';
 const GRAFANA_UPSTREAM_URL = 'http://mcp-grafana.telemetry.svc.cluster.local:8000/mcp';
-const CLIENT_ID = 'https://chatgpt.com/oauth/client.json';
-const REDIRECT_URI = 'https://chatgpt.com/connector_platform_oauth_redirect';
+const CHATGPT_CLIENT = {
+    id: 'https://chatgpt.com/oauth/client.json',
+    redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+};
+const CLAUDE_CODE_CLIENT = {
+    id: 'https://claude.ai/oauth/claude-code-client-metadata',
+    redirectUri: 'http://localhost:8080/callback',
+};
 const CODE_VERIFIER = 'v'.repeat(43);
 const CODE_CHALLENGE = createHash('sha256').update(CODE_VERIFIER).digest('base64url');
 
@@ -95,12 +101,12 @@ describe('mcpEndpoints HTTP wiring', () => {
         await server.close();
     });
 
-    async function getAccessToken(path: string): Promise<string> {
+    async function getAccessToken(path: string, client = CHATGPT_CLIENT): Promise<string> {
         const resource = mcpResource(MCP_DOMAIN, path);
         const checked = authorizationServer.authorize({
             response_type: 'code',
-            client_id: CLIENT_ID,
-            redirect_uri: REDIRECT_URI,
+            client_id: client.id,
+            redirect_uri: client.redirectUri,
             state: 'state',
             code_challenge: CODE_CHALLENGE,
             code_challenge_method: 'S256',
@@ -124,8 +130,8 @@ describe('mcpEndpoints HTTP wiring', () => {
         const { status, body } = await authorizationServer.token({
             grant_type: 'authorization_code',
             code: new URL(outcome.location).searchParams.get('code') ?? '',
-            client_id: CLIENT_ID,
-            redirect_uri: REDIRECT_URI,
+            client_id: client.id,
+            redirect_uri: client.redirectUri,
             code_verifier: CODE_VERIFIER,
             resource,
         });
@@ -213,11 +219,14 @@ describe('mcpEndpoints HTTP wiring', () => {
             expect(fetchGrafana).not.toHaveBeenCalled();
         });
 
-        it('sends a valid /node-shell request to the node shell MCP server, with the OAuth client', async () => {
-            const response = await postMcp(NODE_SHELL_MCP_PATH, await getAccessToken(NODE_SHELL_MCP_PATH));
+        it.each([
+            CHATGPT_CLIENT,
+            CLAUDE_CODE_CLIENT,
+        ])('routes a /node-shell request authenticated as $id', async (client) => {
+            const response = await postMcp(NODE_SHELL_MCP_PATH, await getAccessToken(NODE_SHELL_MCP_PATH, client));
 
             expect(response.json()).toEqual({ from: 'node-shell' });
-            expect(replyToNodeShellMessage).toHaveBeenCalledWith(expect.anything(), expect.anything(), { clientId: CLIENT_ID });
+            expect(replyToNodeShellMessage).toHaveBeenCalledWith(expect.anything(), expect.anything());
             expect(replyToTelegramMessage).not.toHaveBeenCalled();
             expect(fetchGrafana).not.toHaveBeenCalled();
         });

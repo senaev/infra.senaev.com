@@ -178,10 +178,9 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
     };
 }
 
-/** The node-shell-* tools for one OAuth client, which reads only the status of its own requests. */
 export function createNodeShellToolFamily({
-    requests, clientId,
-}: { requests: Pick<NodeCommandRequests, 'submit' | 'status'>; clientId: string }): ToolFamily {
+    requests,
+}: { requests: Pick<NodeCommandRequests, 'submit' | 'status'> }): ToolFamily {
     return {
         prefix: NODE_SHELL_TOOL_PREFIX,
         definitions: NODE_SHELL_TOOL_DEFINITIONS,
@@ -198,7 +197,7 @@ export function createNodeShellToolFamily({
                     isError: false,
                     body: {
                         status: 'ok',
-                        request: await requests.submit(clientId, parsed),
+                        request: await requests.submit(parsed),
                     },
                 };
             }
@@ -231,7 +230,7 @@ export function createNodeShellToolFamily({
                 isError: false,
                 body: {
                     status: 'ok',
-                    request: await requests.status(clientId, requestId, waitSeconds),
+                    request: await requests.status(requestId, waitSeconds),
                 },
             };
         },

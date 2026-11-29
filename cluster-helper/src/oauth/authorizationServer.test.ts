@@ -272,7 +272,6 @@ describe('Google login', () => {
         expect(await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toEqual({
             kind: 'valid',
             subject: 'owner',
-            clientId: CLIENT_ID,
         });
 
         for (const token of [
@@ -333,7 +332,6 @@ describe('token', () => {
         expect(await server.checkAccessToken(`Bearer ${accessToken}`, RESOURCE)).toEqual({
             kind: 'valid',
             subject: 'owner',
-            clientId: CLIENT_ID,
         });
     });
 

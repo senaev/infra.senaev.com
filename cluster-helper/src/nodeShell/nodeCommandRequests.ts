@@ -53,8 +53,6 @@ export type ApprovalMessages = {
 };
 
 type Entry = {
-    /** The OAuth client that submitted it: only that client reads its status. */
-    clientId: string;
     request: NodeCommandRequest;
     state: NodeCommandState;
     messageId?: number;
@@ -117,12 +115,11 @@ export class NodeCommandRequests {
     }
 
     /** Asks the owner in Telegram and returns the request state once the message is posted. */
-    public async submit(clientId: string, request: NodeCommandRequest): Promise<NodeCommandState> {
+    public async submit(request: NodeCommandRequest): Promise<NodeCommandState> {
         const requestId = randomUUID();
         const createdAt = new Date();
         const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
         const entry: Entry = {
-            clientId,
             request,
             state: {
                 requestId,
@@ -161,17 +158,17 @@ export class NodeCommandRequests {
     }
 
     /**
-     * The state of a request of this client; with `waitSeconds`, waits that long for a change
-     * of an active state. Returns `not_found` for an unknown request or another client's.
+     * Returns the current state, waiting up to `waitSeconds` for an active request to change.
+     * Returns `not_found` for an unknown request.
      */
-    public async status(clientId: string, requestId: string, waitSeconds: number): Promise<NodeCommandStatusResult> {
+    public async status(requestId: string, waitSeconds: number): Promise<NodeCommandStatusResult> {
         const entry = this.entries.get(requestId);
         const notFound = {
             requestId,
             status: 'not_found',
         } as const;
 
-        if (entry?.clientId !== clientId) {
+        if (entry === undefined) {
             return notFound;
         }
 

@@ -81,8 +81,9 @@ The owner has ten minutes from request creation to approve the command.
   A nonzero exit code or an executor failure gives `failed`. Rejection and expiration give
   `user_rejected` and `approval_expired`, respectively. The result includes `exitCode`,
   `stdout`, and `stderr` when available. Executor failures include a diagnostic `error`.
-- Submit once, then poll `status` with `waitSeconds` from the same OAuth client until
-  `completed`. Completed results are available for up to one hour.
+- Submit once, then poll `status` with `waitSeconds` until `completed`. Any client
+  authenticated to `/node-shell` can check the status with the request ID. Completed results
+  are available for up to one hour.
 
 ## Plan
 
@@ -132,7 +133,8 @@ The owner has ten minutes from request creation to approve the command.
   open longer than the `waitSeconds` limit.
 - After a 5-minute wait for approval, polling `status` returns the result. After a
   cluster-helper restart, `status` returns `not_found` for earlier requests.
-- Another client cannot read a request's status; after 1 hour a final result returns `not_found`.
+- A second client authenticated to `/node-shell` can read the same status with the request ID.
+- After one hour a completed request returns `not_found`.
 
 ## Result
 
@@ -168,8 +170,7 @@ server entries of the workspaces (step 7).
   Reject buttons; the button press is the only input from Telegram (2026-11-28). The message is
   rewritten with the outcome.
 - The MCP tools are on their own endpoint, `/node-shell` on `mcp.senaev.com`, with the same
-  Google login as the others; the OAuth client of the token is the client that may read a
-  request's status (2026-11-28).
+  Google login as the others. The request ID can be shared between authenticated clients.
 - Log structured request IDs, node, approval decision, execution status and exit code
   under existing logging conventions. Do not log full request bodies or indiscriminately
   copy commands/output that may contain secrets into logs.

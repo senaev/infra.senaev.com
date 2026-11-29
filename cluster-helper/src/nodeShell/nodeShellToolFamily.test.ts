@@ -30,15 +30,12 @@ function createFamily() {
 
     return {
         requests,
-        family: createNodeShellToolFamily({
-            requests,
-            clientId: 'client',
-        }),
+        family: createNodeShellToolFamily({ requests }),
     };
 }
 
 describe('node-shell tools', () => {
-    it('submits the request for the calling client', async () => {
+    it('submits the command request', async () => {
         const { requests, family } = createFamily();
 
         await expect(family.call('submit', args)).resolves.toEqual({
@@ -48,7 +45,7 @@ describe('node-shell tools', () => {
                 request: state,
             },
         });
-        expect(requests.submit).toHaveBeenCalledWith('client', args);
+        expect(requests.submit).toHaveBeenCalledWith(args);
         expect(family.definitions.submit?.inputSchema.properties).not.toHaveProperty('approvalTtlSeconds');
     });
 
@@ -109,10 +106,10 @@ describe('node-shell tools', () => {
             context: 'x'.repeat(1000),
         });
 
-        expect(requests.submit).toHaveBeenCalledWith('client', expect.objectContaining({ context: 'x'.repeat(1000) }));
+        expect(requests.submit).toHaveBeenCalledWith(expect.objectContaining({ context: 'x'.repeat(1000) }));
     });
 
-    it('reads the status of the calling client, and answers not_found for an unknown request', async () => {
+    it('looks up status by request ID and returns not_found for an unknown request', async () => {
         const { requests, family } = createFamily();
 
         requests.status.mockResolvedValueOnce({
@@ -133,7 +130,7 @@ describe('node-shell tools', () => {
                 },
             },
         });
-        expect(requests.status).toHaveBeenCalledWith('client', 'r1', 25);
+        expect(requests.status).toHaveBeenCalledWith('r1', 25);
         await expect(family.call('status', {
             requestId: 'r1',
             waitSeconds: 26,

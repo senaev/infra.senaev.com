@@ -58,14 +58,14 @@ afterEach(() => {
 });
 
 async function submit() {
-    const { requestId } = await requests.submit('client', request);
+    const { requestId } = await requests.submit(request);
 
     return requestId;
 }
 
 describe('NodeCommandRequests', () => {
     it('posts the exact command for approval and waits, without contacting node-shell', async () => {
-        const state = await requests.submit('client', request);
+        const state = await requests.submit(request);
 
         expect(state).toMatchObject({
             host: 'hetzner',
@@ -90,7 +90,7 @@ describe('NodeCommandRequests', () => {
             command: 'hostname',
             timeoutSeconds: 30,
         });
-        await expect(requests.status('client', requestId, 25)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 25)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'succeeded',
             exitCode: 0,
@@ -101,14 +101,8 @@ describe('NodeCommandRequests', () => {
         expect(messages.rewrite).toHaveBeenLastCalledWith(42, expect.stringContaining('Completed, exit code 0'));
     });
 
-    it('shows a request only to the client that submitted it', async () => {
-        const requestId = await submit();
-
-        await expect(requests.status('other-client', requestId, 0)).resolves.toEqual({
-            requestId,
-            status: 'not_found',
-        });
-        await expect(requests.status('client', 'unknown', 0)).resolves.toEqual({
+    it('returns not_found for an unknown request ID', async () => {
+        await expect(requests.status('unknown', 0)).resolves.toEqual({
             requestId: 'unknown',
             status: 'not_found',
         });
@@ -121,7 +115,7 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(10_000);
 
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'user_rejected',
         });
@@ -132,12 +126,12 @@ describe('NodeCommandRequests', () => {
         const requestId = await submit();
 
         await vi.advanceTimersByTimeAsync(599_999);
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'pending_approval',
         });
         await vi.advanceTimersByTimeAsync(1);
 
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'approval_expired',
         });
@@ -154,7 +148,7 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(10_000);
 
         expect(nodeShell.startExecution).toHaveBeenCalledOnce();
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'failed',
             error: 'node-shell could not be reached, so the command may or may not have started: connect ECONNREFUSED',
@@ -172,7 +166,7 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(0);
 
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'failed',
             error: 'node-shell refused the command: Another command is running; try again later',
@@ -191,7 +185,7 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(6000);
 
         expect(nodeShell.getExecution).toHaveBeenCalledTimes(3);
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'failed',
             error: 'node-shell does not know the command any more (it restarted); it may still run on the host',
@@ -212,7 +206,7 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(2000);
 
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'failed',
             signal: 'SIGKILL',
@@ -234,7 +228,7 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(2000);
 
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'failed',
             exitCode: 7,
@@ -245,14 +239,14 @@ describe('NodeCommandRequests', () => {
 
     it('wakes waiting status calls when execution begins and when it completes', async () => {
         const requestId = await submit();
-        const waitingForApproval = requests.status('client', requestId, 25);
+        const waitingForApproval = requests.status(requestId, 25);
 
         await vi.advanceTimersByTimeAsync(1000);
         requests.decide(requestId, 'approve');
 
         await expect(waitingForApproval).resolves.toMatchObject({ status: 'execution' });
 
-        const waitingForCompletion = requests.status('client', requestId, 25);
+        const waitingForCompletion = requests.status(requestId, 25);
 
         await vi.advanceTimersByTimeAsync(2000);
 
@@ -264,7 +258,7 @@ describe('NodeCommandRequests', () => {
 
     it('answers a waiting status after the wait when nothing changed', async () => {
         const requestId = await submit();
-        const waiting = requests.status('client', requestId, 5);
+        const waiting = requests.status(requestId, 5);
 
         await vi.advanceTimersByTimeAsync(5000);
 
@@ -276,13 +270,13 @@ describe('NodeCommandRequests', () => {
 
         requests.decide(requestId, 'reject');
         await vi.advanceTimersByTimeAsync(60 * 60 * 1000 - 1);
-        await expect(requests.status('client', requestId, 0)).resolves.toMatchObject({
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
             status: 'completed',
             completionReason: 'user_rejected',
         });
         await vi.advanceTimersByTimeAsync(1);
 
-        await expect(requests.status('client', requestId, 0)).resolves.toEqual({
+        await expect(requests.status(requestId, 0)).resolves.toEqual({
             requestId,
             status: 'not_found',
         });
@@ -292,7 +286,7 @@ describe('NodeCommandRequests', () => {
     it('keeps no request whose message could not be posted', async () => {
         messages.post.mockRejectedValue(new Error('Bad Request'));
 
-        await expect(requests.submit('client', request)).rejects.toThrow('Bad Request');
+        await expect(requests.submit(request)).rejects.toThrow('Bad Request');
         await vi.advanceTimersByTimeAsync(600_000);
 
         expect(messages.rewrite).not.toHaveBeenCalled();

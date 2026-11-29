@@ -30,9 +30,7 @@ import {
     TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
 import { logger } from './logger';
-import {
-    type McpCaller, mcpEndpoints, mcpResources,
-} from './mcpEndpoints';
+import { mcpEndpoints, mcpResources } from './mcpEndpoints';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createNodeShellToolFamily } from './nodeShell/nodeShellToolFamily';
 import {
@@ -274,21 +272,13 @@ export async function createPublicServer({
         },
         logMessage: '✉️ Telegram MCP message',
     };
-    // The node-shell-* tools are made for each message: a client reads only its own requests.
-    const nodeShellMcpServer = ({ clientId }: McpCaller): LocalMcpServer => {
-        return {
-            families: [
-                createNodeShellToolFamily({
-                    requests: nodeCommandRequests,
-                    clientId,
-                }),
-            ],
-            options: {
-                serverName: 'senaev-node-shell',
-                securitySchemes: MCP_SECURITY_SCHEMES,
-            },
-            logMessage: '🖥️ Node shell MCP message',
-        };
+    const nodeShellMcpServer: LocalMcpServer = {
+        families: [createNodeShellToolFamily({ requests: nodeCommandRequests })],
+        options: {
+            serverName: 'senaev-node-shell',
+            securitySchemes: MCP_SECURITY_SCHEMES,
+        },
+        logMessage: '🖥️ Node shell MCP message',
     };
     const resourceReads = new ResourceReadGate();
 
@@ -365,7 +355,7 @@ export async function createPublicServer({
         replyToObsidianMessage: (message, reply) => replyToMcpMessage(message, reply, obsidianMcpServer),
         replyToCodeMessage: (message, reply) => replyToMcpMessage(message, reply, codeMcpServer),
         replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
-        replyToNodeShellMessage: (message, reply, caller) => replyToMcpMessage(message, reply, nodeShellMcpServer(caller)),
+        replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
         grafanaUpstreamUrl: MCP_GRAFANA_URL,
     });
 

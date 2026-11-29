@@ -22,11 +22,8 @@ export const MCP_PATHS = [
     NODE_SHELL_MCP_PATH,
 ] as const;
 
-/** The OAuth client that sent an MCP message, from its access token. */
-export type McpCaller = { clientId: string };
-
 /** Answers one JSON-RPC message of an MCP server that cluster-helper serves itself. */
-export type ReplyToMcpMessage = (message: unknown, reply: FastifyReply, caller: McpCaller) => Promise<unknown>;
+export type ReplyToMcpMessage = (message: unknown, reply: FastifyReply) => Promise<unknown>;
 
 export function mcpResource(mcpDomain: string, path: string): string {
     return `https://${mcpDomain}${path}`;
@@ -123,7 +120,7 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
                 });
             }
 
-            return replyToMessage(request.body, reply, { clientId: check.clientId });
+            return replyToMessage(request.body, reply);
         });
 
         // No server-initiated SSE stream: the transport spec says to answer GET with 405.
