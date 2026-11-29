@@ -1,5 +1,5 @@
 import {
-    isNodeShellCommandText, isNodeShellTimeoutSeconds, NODE_SHELL_MAX_COMMAND_BYTES, NODE_SHELL_MAX_TIMEOUT_SECONDS,
+    isNodeShellCommandText, isNodeShellExecutionId, isNodeShellTimeoutSeconds, NODE_SHELL_MAX_COMMAND_BYTES, NODE_SHELL_MAX_TIMEOUT_SECONDS,
 } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import type { ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
@@ -28,6 +28,7 @@ const STATUS_KEYS = new Set([
     'requestId',
     'waitSeconds',
 ]);
+const STOP_KEYS = new Set(['requestId']);
 
 export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition>> = {
     submit: {
@@ -88,8 +89,8 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
         title: 'Read the status of a node command request',
         description: [
             'The returned request.status.type is not_found, pending_approval, execution, or completed.',
-            'When the type is completed, request.status includes finishedAt and a completionReason of succeeded, failed, user_rejected, or approval_expired.',
-            'An exit code of 0 means the command succeeded. A nonzero exit code or an execution error means it failed.',
+            'When the type is completed, request.status includes finishedAt and a completionReason of succeeded, failed, stopped, user_rejected, or approval_expired.',
+            'A command that exits on its own succeeds with exit code 0 and fails with a nonzero exit code.',
             'Completed status also includes exitCode, signal, stdout, stderr, outputTruncated, and error when available.',
             `Set waitSeconds to wait up to ${MAX_STATUS_WAIT_SECONDS} seconds for a status change.`,
             'Completed results are available for up to one hour.',
@@ -116,6 +117,31 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
             destructiveHint: false,
             idempotentHint: true,
             openWorldHint: false,
+        },
+    },
+    stop: {
+        title: 'Stop a running node command',
+        description: [
+            'Stops a running node command by requestId without another Telegram approval.',
+            'The outcome is stopped when the stop is confirmed, not_running when the execution has already ended, or not_found when there is no execution for the requestId.',
+            'Call status with the requestId for the final result.',
+        ].join(' '),
+        inputSchema: {
+            type: 'object',
+            properties: {
+                requestId: {
+                    type: 'string',
+                    description: 'The requestId that submit returned.',
+                },
+            },
+            required: ['requestId'],
+            additionalProperties: false,
+        },
+        annotations: {
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: true,
         },
     },
 };
@@ -181,7 +207,7 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
 
 export function createNodeShellToolFamily({
     requests,
-}: { requests: Pick<NodeCommandRequests, 'submit' | 'status'> }): ToolFamily {
+}: { requests: Pick<NodeCommandRequests, 'submit' | 'status' | 'stop'> }): ToolFamily {
     return {
         prefix: NODE_SHELL_TOOL_PREFIX,
         definitions: NODE_SHELL_TOOL_DEFINITIONS,
@@ -203,7 +229,7 @@ export function createNodeShellToolFamily({
                 };
             }
 
-            if (toolName !== 'status') {
+            if (toolName !== 'status' && toolName !== 'stop') {
                 return error(`Unknown tool ${toolName}`);
             }
 
@@ -211,7 +237,7 @@ export function createNodeShellToolFamily({
                 return error('The arguments must be an object with "requestId"');
             }
 
-            const unknownKey = findUnknownKey(args, STATUS_KEYS);
+            const unknownKey = findUnknownKey(args, toolName === 'stop' ? STOP_KEYS : STATUS_KEYS);
 
             if (unknownKey !== undefined) {
                 return error(`Unknown argument "${unknownKey}"`);
@@ -221,6 +247,23 @@ export function createNodeShellToolFamily({
 
             if (!isNonEmptyString(requestId)) {
                 return error('"requestId" must be a non-empty string');
+            }
+
+            if (toolName === 'stop') {
+                if (!isNodeShellExecutionId(requestId)) {
+                    return error('"requestId" must be a valid node command request ID');
+                }
+
+                const outcome = await requests.stop(requestId);
+
+                return {
+                    isError: false,
+                    body: {
+                        status: 'ok',
+                        requestId,
+                        outcome,
+                    },
+                };
             }
 
             if (!isIntegerInRange(waitSeconds, 0, MAX_STATUS_WAIT_SECONDS)) {

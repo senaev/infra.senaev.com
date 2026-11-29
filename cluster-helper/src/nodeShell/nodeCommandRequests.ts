@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
 import type { FastifyBaseLogger } from 'fastify';
+import type {
+    NodeShellApi, NodeShellExecutionResult, StartExecutionResult, StopExecutionResult,
+} from 'senaev-utils/src/nodeShell/nodeShellApi';
 import type { NodeShellCommand, NodeShellExecutionOutput } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
@@ -10,7 +13,6 @@ import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/ty
 import {
     approvalButtons, type ApprovalDecision, formatApprovalMessage,
 } from './approvalMessage';
-import type { NodeShellApi, NodeShellExecutionResult } from './nodeShellApi';
 
 export const MAX_STATUS_WAIT_SECONDS = 25;
 const APPROVAL_TTL_MS = 10 * 60 * 1000;
@@ -30,7 +32,7 @@ export type NodeCommandRequest = NodeShellCommand & {
 type CommandOutput = Partial<NodeShellExecutionOutput>;
 
 type CommandCompletion = CommandOutput & {
-    completionReason: 'succeeded' | 'failed' | 'user_rejected' | 'approval_expired';
+    completionReason: 'succeeded' | 'failed' | 'stopped' | 'user_rejected' | 'approval_expired';
     error?: string;
 };
 
@@ -62,6 +64,7 @@ type Entry = {
     state: NodeCommandState;
     message: TelegramEditableMessage;
     expiryTimer: NodeJS.Timeout;
+    starting: Promise<StartExecutionResult> | undefined;
     /** Resolves at the next change of `state`, for the long poll of `status`. */
     changed: Promise<void>;
     notifyChange: () => void;
@@ -144,6 +147,7 @@ export class NodeCommandRequests {
             },
             message,
             expiryTimer: setTimeout(() => this.expire(requestId), APPROVAL_TTL_MS).unref(),
+            starting: undefined,
             ...createChange(),
         };
 
@@ -181,6 +185,16 @@ export class NodeCommandRequests {
         }
 
         return this.entries.get(requestId)?.state ?? notFound;
+    }
+
+    /** Stops the running execution for this request ID. */
+    public async stop(requestId: string): Promise<StopExecutionResult> {
+        const starting = this.entries.get(requestId)?.starting;
+
+        // Let the executor register an in-flight start. A failed response can still mean it started.
+        await starting?.catch(() => undefined);
+
+        return this.nodeShell.stopExecution(requestId);
     }
 
     /** Applies the owner's decision to a pending request. */
@@ -222,11 +236,12 @@ export class NodeCommandRequests {
         let started;
 
         try {
-            started = await this.nodeShell.startExecution(requestId, {
+            entry.starting = this.nodeShell.startExecution(requestId, {
                 host,
                 command,
                 timeoutSeconds,
             });
+            started = await entry.starting;
         } catch (error) {
             this.logger.error({
                 err: wrapError(error),
@@ -235,6 +250,8 @@ export class NodeCommandRequests {
             this.fail(entry, `node-shell could not be reached, so the command may or may not have started: ${stringifyUnknownError(error)}`);
 
             return;
+        } finally {
+            entry.starting = undefined;
         }
 
         if (started.kind === 'refused') {
@@ -279,6 +296,15 @@ export class NodeCommandRequests {
 
     private finishExecution(entry: Entry, execution: NodeShellExecutionResult): void {
         const output = outputOf(execution);
+
+        if (execution.status === 'stopped') {
+            this.finish(entry, {
+                ...output,
+                completionReason: 'stopped',
+            }, '⏹️ Stopped.');
+
+            return;
+        }
 
         if (execution.status === 'completed') {
             this.finish(entry, {

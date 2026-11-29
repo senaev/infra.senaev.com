@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'node:net';
 
+import { createNodeShellApi } from 'senaev-utils/src/nodeShell/nodeShellApi';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
@@ -84,6 +85,7 @@ beforeAll(async () => {
 beforeEach(() => {
     manager.start.mockReset();
     manager.get.mockReset();
+    manager.stop.mockReset();
 });
 
 afterAll(async () => {
@@ -257,6 +259,20 @@ describe('createNodeShellServer', () => {
         const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, { method: 'DELETE' });
 
         expect(response.status).toBe(status);
+    });
+
+    it('stops an execution from the shared client over mTLS', async () => {
+        manager.stop.mockResolvedValue({
+            kind: 'stopped',
+            record,
+        });
+        const api = createNodeShellApi({
+            origin,
+            client: clusterHelperClient,
+        });
+
+        await expect(api.stopExecution('e1')).resolves.toBe('stopped');
+        expect(manager.stop).toHaveBeenCalledExactlyOnceWith('e1');
     });
 
     it('refuses another service with a valid certificate and starts nothing', async () => {

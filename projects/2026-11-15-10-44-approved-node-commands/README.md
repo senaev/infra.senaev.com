@@ -77,14 +77,17 @@ The owner has ten minutes from request creation to approve the command.
 - `status(requestId, waitSeconds?)` returns a request whose `status.type` is `not_found`,
   `pending_approval`, `execution`, or `completed`. Approval moves the request to `execution`.
   With `waitSeconds` (at most 25 seconds), the call waits for a status change or the time limit.
-- A `completed` status includes `completionReason` and `finishedAt`. Exit code zero gives
-  `succeeded`. A nonzero exit code or an executor failure gives `failed`. Rejection and
-  expiration give `user_rejected` and `approval_expired`, respectively. Read `status.exitCode`,
-  `status.stdout`, `status.stderr`, `status.signal`, and `status.outputTruncated` when present.
-  Executor failures include a diagnostic `status.error`.
+- `stop(requestId)` stops a running execution without another approval. The outcome is
+  `stopped`, `not_running`, or `not_found`. Use `status` for the final execution result.
+- A `completed` status includes `completionReason` and `finishedAt`. A command that exits on its
+  own gives `succeeded` with exit code zero and `failed` with a nonzero exit code. An executor failure
+  gives `failed`. An explicit stop gives `stopped`. Rejection and expiration give `user_rejected`
+  and `approval_expired`, respectively.
+  Read `status.exitCode`, `status.stdout`, `status.stderr`, `status.signal`, and `status.outputTruncated`
+  when present. Executor failures include a diagnostic `status.error`.
 - Submit once, then poll `status` with `waitSeconds` until `status.type` is `completed`. Any client
-  authenticated to `/node-shell` can check the status with the request ID. Completed results
-  are available for up to one hour.
+  authenticated to `/node-shell` can check the status or stop an execution with the request ID.
+  Completed results are available for up to one hour.
 
 ## Plan
 
@@ -96,7 +99,7 @@ The owner has ten minutes from request creation to approve the command.
    `nsenter -t 1 -a -- hostname` and `nsenter -t 1 -a -- ssh ... root@<node> hostname` work.
 4. **Done in [`cluster-helper/src/nodeShell/`](../../cluster-helper/src/nodeShell/) (not deployed yet).**
    Implement request/approval state in cluster-helper, in memory (2026-11-28), with the asynchronous
-   `submit` / `status` API (see Asynchronous API). Only the authorized Telegram user can approve.
+   `submit` / `status` / `stop` API (see Asynchronous API). Only the authorized Telegram user can approve.
    The `requestId` is also the execution ID: a request runs at most once, so it needs no other
    ID. It uses the execution ID format of node-shell (`[A-Za-z0-9-]`, at most 64 characters).
    One approval sends one `PUT`. cluster-helper has no logic for repeated requests: a command

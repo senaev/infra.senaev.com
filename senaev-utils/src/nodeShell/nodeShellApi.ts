@@ -1,12 +1,14 @@
+import { TRANSPORT_TIMEOUT_MS } from '../operations/operationLimits';
+import { isObject } from '../types/Object/Object';
+import type { MtlsClient } from '../utils/mtls/mtlsClient';
+import { isString } from '../utils/String/isString';
+
 import {
     NODE_SHELL_EXECUTIONS_PATH, type NodeShellCommand, type NodeShellExecution, type NodeShellExecutionOutput,
-} from 'senaev-utils/src/nodeShell/nodeShellContract';
-import { TRANSPORT_TIMEOUT_MS } from 'senaev-utils/src/operations/operationLimits';
-import { isObject } from 'senaev-utils/src/types/Object/Object';
-import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import { isString } from 'senaev-utils/src/utils/String/isString';
+} from './nodeShellContract';
 
-import { NODE_SHELL_URL } from '../mtlsServiceUrls';
+// Allow time for node-shell's 40-second stop deadline and the response to reach us.
+const STOP_TRANSPORT_TIMEOUT_MS = 50_000;
 
 export type NodeShellExecutionResult = Pick<NodeShellExecution, 'status' | 'error' | keyof NodeShellExecutionOutput>;
 
@@ -14,11 +16,14 @@ export type StartExecutionResult =
     | { kind: 'started' }
     | { kind: 'refused'; message: string };
 
+export type StopExecutionResult = 'stopped' | 'not_running' | 'not_found';
+
 export type NodeShellApi = {
     /** Throws when node-shell cannot be reached: then it is unknown whether the command started. */
     startExecution: (executionId: string, command: NodeShellCommand) => Promise<StartExecutionResult>;
     /** `undefined` when node-shell does not know the execution. */
     getExecution: (executionId: string) => Promise<NodeShellExecutionResult | undefined>;
+    stopExecution: (executionId: string) => Promise<StopExecutionResult>;
 };
 
 async function readBody(response: Response): Promise<Record<string, unknown>> {
@@ -42,8 +47,8 @@ function readExecution(body: Record<string, unknown>): NodeShellExecutionResult 
 }
 
 /** Every call goes through the client, because node-shell rejects a caller without its certificate. */
-export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShellApi {
-    const executionUrl = (executionId: string) => `${NODE_SHELL_URL}${NODE_SHELL_EXECUTIONS_PATH}/${encodeURIComponent(executionId)}`;
+export function createNodeShellApi({ origin, client }: { origin: string; client: Pick<MtlsClient, 'fetch'> }): NodeShellApi {
+    const executionUrl = (executionId: string) => new URL(`${NODE_SHELL_EXECUTIONS_PATH}/${encodeURIComponent(executionId)}`, origin).href;
 
     return {
         async startExecution(executionId, command) {
@@ -78,6 +83,24 @@ export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShell
             }
 
             return readExecution(body);
+        },
+        async stopExecution(executionId) {
+            const response = await client.fetch(executionUrl(executionId), {
+                method: 'DELETE',
+                signal: AbortSignal.timeout(STOP_TRANSPORT_TIMEOUT_MS),
+            });
+            const body = await readBody(response);
+
+            switch (response.status) {
+            case 202:
+                return 'stopped';
+            case 200:
+                return 'not_running';
+            case 404:
+                return 'not_found';
+            default:
+                throw new Error(isString(body.message) ? body.message : `node-shell could not stop the command (HTTP ${response.status})`);
+            }
         },
     };
 }

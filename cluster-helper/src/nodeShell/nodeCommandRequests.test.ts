@@ -1,3 +1,6 @@
+import type {
+    NodeShellApi, NodeShellExecutionResult, StartExecutionResult,
+} from 'senaev-utils/src/nodeShell/nodeShellApi';
 import {
     afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi,
 } from 'vitest';
@@ -6,7 +9,6 @@ import { approvalButtons } from './approvalMessage';
 import {
     type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
 } from './nodeCommandRequests';
-import type { NodeShellApi, NodeShellExecutionResult } from './nodeShellApi';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
 
@@ -28,7 +30,7 @@ const completed: NodeShellExecutionResult = {
     outputTruncated: false,
 };
 
-let nodeShell: { startExecution: ReturnType<typeof vi.fn<NodeShellApi['startExecution']>>; getExecution: ReturnType<typeof vi.fn<NodeShellApi['getExecution']>> };
+let nodeShell: Mocked<NodeShellApi>;
 let postApprovalMessage: Mock<PostApprovalMessage>;
 let approvalMessage: Mocked<ReturnType<PostApprovalMessage>>;
 let requests: NodeCommandRequests;
@@ -39,6 +41,7 @@ beforeEach(() => {
     nodeShell = {
         startExecution: vi.fn<NodeShellApi['startExecution']>(() => Promise.resolve({ kind: 'started' })),
         getExecution: vi.fn<NodeShellApi['getExecution']>(() => Promise.resolve(completed)),
+        stopExecution: vi.fn<NodeShellApi['stopExecution']>().mockResolvedValue('stopped'),
     };
     approvalMessage = {
         edit: vi.fn<ReturnType<PostApprovalMessage>['edit']>().mockResolvedValue(undefined),
@@ -140,6 +143,41 @@ describe('NodeCommandRequests', () => {
         });
         expect(approvalMessage.edit).toHaveBeenCalledWith({
             text: expect.stringContaining('Rejected'),
+            replyMarkup: { inline_keyboard: [] },
+        });
+    });
+
+    it('waits for an in-flight start before stopping and reports the final result', async () => {
+        const start = Promise.withResolvers<StartExecutionResult>();
+
+        nodeShell.startExecution.mockReturnValueOnce(start.promise);
+        nodeShell.getExecution.mockResolvedValueOnce({
+            status: 'stopped',
+            stdout: 'partial output',
+        });
+
+        const requestId = submit();
+
+        requests.decide(requestId, 'approve');
+        const stop = requests.stop(requestId);
+
+        await vi.advanceTimersByTimeAsync(0);
+        expect(nodeShell.stopExecution).not.toHaveBeenCalled();
+
+        start.resolve({ kind: 'started' });
+        await expect(stop).resolves.toBe('stopped');
+        expect(nodeShell.stopExecution).toHaveBeenCalledExactlyOnceWith(requestId);
+
+        await vi.advanceTimersByTimeAsync(2000);
+        await expect(requests.status(requestId, 0)).resolves.toMatchObject({
+            status: {
+                type: 'completed',
+                completionReason: 'stopped',
+                stdout: 'partial output',
+            },
+        });
+        expect(approvalMessage.edit).toHaveBeenLastCalledWith({
+            text: expect.stringContaining('⏹️ Stopped'),
             replyMarkup: { inline_keyboard: [] },
         });
     });

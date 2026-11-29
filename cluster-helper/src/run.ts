@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
+import { createNodeShellApi } from 'senaev-utils/src/nodeShell/nodeShellApi';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
@@ -21,7 +22,6 @@ import {
     CODE_TOOLS_URL, MEDIA_SERVER_HELPER_URL, NODE_SHELL_URL, OBSIDIAN_SYNC_URL,
 } from './mtlsServiceUrls';
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
-import { createNodeShellApi } from './nodeShell/nodeShellApi';
 import { createObsidianSyncApi } from './obsidianSyncApi';
 import { logStartupStep } from './startupTimer';
 import { startTorrentOutboxProcessor } from './torrentOutbox';
@@ -76,7 +76,10 @@ export async function run(): Promise<void> {
     const codeToolsApi = createCodeToolsApi(createServiceClient(CODE_TOOLS_URL));
     const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL);
     const nodeCommandRequests = new NodeCommandRequests({
-        nodeShell: createNodeShellApi(createServiceClient(NODE_SHELL_URL)),
+        nodeShell: createNodeShellApi({
+            origin: NODE_SHELL_URL,
+            client: createServiceClient(NODE_SHELL_URL),
+        }),
         postApprovalMessage: ({ text, replyMarkup }) => sendTelegramEditableMessage({
             chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
             text,

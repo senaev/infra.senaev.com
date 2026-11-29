@@ -26,6 +26,7 @@ function createFamily() {
     const requests = {
         submit: vi.fn<NodeCommandRequests['submit']>(() => state),
         status: vi.fn<NodeCommandRequests['status']>(() => Promise.resolve(state)),
+        stop: vi.fn<NodeCommandRequests['stop']>().mockResolvedValue('stopped'),
     };
 
     return {
@@ -135,5 +136,33 @@ describe('node-shell tools', () => {
             requestId: 'r1',
             waitSeconds: 26,
         })).resolves.toMatchObject({ isError: true });
+    });
+
+    it('stops an execution by request ID and reports the outcome', async () => {
+        const { requests, family } = createFamily();
+
+        await expect(family.call('stop', { requestId: 'r1' })).resolves.toEqual({
+            isError: false,
+            body: {
+                status: 'ok',
+                requestId: 'r1',
+                outcome: 'stopped',
+            },
+        });
+        expect(requests.stop).toHaveBeenCalledWith('r1');
+    });
+
+    it.each([
+        { requestId: 'r/1' },
+        { requestId: 1 },
+        {
+            requestId: 'r1',
+            waitSeconds: 0,
+        },
+    ])('rejects invalid stop arguments: %j', async (invalid) => {
+        const { requests, family } = createFamily();
+
+        await expect(family.call('stop', invalid)).resolves.toMatchObject({ isError: true });
+        expect(requests.stop).not.toHaveBeenCalled();
     });
 });
