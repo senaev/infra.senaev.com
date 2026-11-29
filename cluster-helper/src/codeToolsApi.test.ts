@@ -56,7 +56,7 @@ describe('code operation proxy', () => {
                 body,
             });
             expect(timeout).toHaveBeenLastCalledWith(15000);
-            expect(fetchMock).toHaveBeenLastCalledWith(`https://senaev-code-tools.senaev-com.svc.cluster.local:8443/code/${name}`, expect.objectContaining({
+            expect(fetchMock).toHaveBeenLastCalledWith(`/code/${name}`, expect.objectContaining({
                 method: 'POST',
                 body: JSON.stringify(args),
                 headers: { 'Content-Type': 'application/json' },

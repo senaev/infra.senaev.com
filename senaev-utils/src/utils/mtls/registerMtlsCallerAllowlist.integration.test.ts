@@ -82,8 +82,8 @@ describe('registerMtlsCallerAllowlist', () => {
             SERVICE_B,
         ]);
 
-        expect((await (await startClient(origin, SERVICE_A)).fetch(`${origin}/route`)).status).toBe(200);
-        expect((await (await startClient(origin, SERVICE_B)).fetch(`${origin}/route`)).status).toBe(200);
+        expect((await (await startClient(origin, SERVICE_A)).fetch('/route')).status).toBe(200);
+        expect((await (await startClient(origin, SERVICE_B)).fetch('/route')).status).toBe(200);
     });
 
     it('denies a service with a valid certificate that is not on the list, on every path', async () => {
@@ -92,19 +92,19 @@ describe('registerMtlsCallerAllowlist', () => {
             SERVICE_B,
         ]);
         const client = await startClient(origin, SERVICE_C);
-        const response = await client.fetch(`${origin}/route`);
+        const response = await client.fetch('/route');
 
         expect(response.status).toBe(403);
         expect(await response.json()).toMatchObject({
             code: 'forbidden',
             message: 'This service is not allowed to call this API',
         });
-        expect((await client.fetch(`${origin}/no-such-route`)).status).toBe(403);
+        expect((await client.fetch('/no-such-route')).status).toBe(403);
     });
 
     it('denies every service when the list is empty', async () => {
         const origin = await startServer([]);
 
-        expect((await (await startClient(origin, SERVICE_A)).fetch(`${origin}/route`)).status).toBe(403);
+        expect((await (await startClient(origin, SERVICE_A)).fetch('/route')).status).toBe(403);
     });
 });

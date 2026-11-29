@@ -22,14 +22,14 @@ export async function readToolReply(response: Response, serverName: string): Pro
 }
 
 /**
- * Runs a tool on a tool server (code-tools) with `POST <url>` through its mTLS client. A reply
+ * Runs a tool on a tool server (code-tools) with `POST <path>` through its mTLS client. A reply
  * with `status: "error"` is a normal tool error for ChatGPT; only a transport failure, a
  * timeout or a reply that is not a JSON object throws.
  */
 export async function callToolServer({
-    client, url, args, timeoutMs, serverName, signal,
-}: { client: Pick<MtlsClient, 'fetch'>; url: string; args: unknown; timeoutMs: number; serverName: string; signal?: AbortSignal }): Promise<ToolReply> {
-    const response = await client.fetch(url, {
+    client, path, args, timeoutMs, serverName, signal,
+}: { client: Pick<MtlsClient, 'fetch'>; path: string; args: unknown; timeoutMs: number; serverName: string; signal?: AbortSignal }): Promise<ToolReply> {
+    const response = await client.fetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(args),

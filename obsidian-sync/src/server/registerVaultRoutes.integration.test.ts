@@ -55,7 +55,6 @@ const PROTECTED_REQUESTS = [
 
 let protectedServer: FastifyInstance;
 let publicServer: FastifyInstance;
-let protectedOrigin: string;
 let publicOrigin: string;
 let allowedClient: MtlsClient;
 let otherServiceClient: MtlsClient;
@@ -100,7 +99,8 @@ beforeAll(async () => {
             host: '127.0.0.1',
         }),
     ]);
-    protectedOrigin = originOf(protectedServer, 'https');
+    const protectedOrigin = originOf(protectedServer, 'https');
+
     publicOrigin = originOf(publicServer, 'http');
     allowedClient = createClient(protectedOrigin, await issueTestCertificate({
         ca,
@@ -128,19 +128,19 @@ describe('protected vault routes', () => {
     it.each(PROTECTED_REQUESTS)('let the allowed service through to the route: $method $path', async ({
         method, path, reachedStatus,
     }) => {
-        const response = await allowedClient.fetch(`${protectedOrigin}${path}`, { method });
+        const response = await allowedClient.fetch(path, { method });
 
         expect(response.status).toBe(reachedStatus);
     });
 
     it.each(PROTECTED_REQUESTS)('refuse another service with a valid certificate: $method $path', async ({ method, path }) => {
-        const response = await otherServiceClient.fetch(`${protectedOrigin}${path}`, { method });
+        const response = await otherServiceClient.fetch(path, { method });
 
         expect(response.status).toBe(403);
     });
 
     it('refuse an unknown path with 403, so the 404 handler is covered', async () => {
-        const response = await otherServiceClient.fetch(`${protectedOrigin}/no-such-route`);
+        const response = await otherServiceClient.fetch('/no-such-route');
 
         expect(response.status).toBe(403);
     });

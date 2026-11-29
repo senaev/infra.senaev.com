@@ -55,12 +55,12 @@ function readExecution(body: Record<string, unknown>): NodeShellExecutionResult 
 }
 
 /** Every call goes through the client, because node-shell rejects a caller without its certificate. */
-export function createNodeShellApi({ origin, client }: { origin: string; client: Pick<MtlsClient, 'fetch'> }): NodeShellApi {
-    const executionUrl = (executionId: string) => new URL(`${NODE_SHELL_EXECUTIONS_PATH}/${encodeURIComponent(executionId)}`, origin).href;
+export function createNodeShellApi(client: Pick<MtlsClient, 'fetch'>): NodeShellApi {
+    const executionPath = (executionId: string) => `${NODE_SHELL_EXECUTIONS_PATH}/${encodeURIComponent(executionId)}`;
 
     return {
         async startExecution(executionId, command) {
-            const response = await client.fetch(executionUrl(executionId), {
+            const response = await client.fetch(executionPath(executionId), {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(command),
@@ -81,7 +81,7 @@ export function createNodeShellApi({ origin, client }: { origin: string; client:
             };
         },
         async getExecution(executionId) {
-            const response = await client.fetch(executionUrl(executionId), { signal: AbortSignal.timeout(TRANSPORT_TIMEOUT_MS) });
+            const response = await client.fetch(executionPath(executionId), { signal: AbortSignal.timeout(TRANSPORT_TIMEOUT_MS) });
 
             if (response.status === 404) {
                 return undefined;
@@ -96,7 +96,7 @@ export function createNodeShellApi({ origin, client }: { origin: string; client:
             return readExecution(body);
         },
         async stopExecution(executionId) {
-            const response = await client.fetch(executionUrl(executionId), {
+            const response = await client.fetch(executionPath(executionId), {
                 method: 'DELETE',
                 signal: AbortSignal.timeout(STOP_TRANSPORT_TIMEOUT_MS),
             });

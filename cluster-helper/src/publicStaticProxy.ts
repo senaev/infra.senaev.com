@@ -3,7 +3,6 @@ import { Readable } from 'node:stream';
 
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import { OBSIDIAN_SYNC_URL } from './mtlsServiceUrls';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 
 /** Trailing slash is load-bearing: see the prefix check in buildUpstreamPath. */
@@ -36,7 +35,7 @@ export type PublicStaticResult = {
 };
 
 /**
- * Builds the upstream URL and proves it stayed under the prefix, returning
+ * Builds the upstream path and proves it stayed under the prefix, returning
  * `null` to reject the request.
  *
  * This is a security boundary, not tidying. obsidian-sync serves `POST /reminders`
@@ -59,7 +58,7 @@ export type PublicStaticResult = {
  * The prefix is compared including its trailing slash, or a sibling path like
  * `/public-static-evil` would satisfy it.
  */
-function buildUpstreamUrl(rawPath: string): URL | null {
+function buildUpstreamPath(rawPath: string): string | null {
     let decoded: string;
 
     try {
@@ -78,19 +77,13 @@ function buildUpstreamUrl(rawPath: string): URL | null {
         return null;
     }
 
-    let url: URL;
+    const url = URL.parse(joined, 'https://localhost');
 
-    try {
-        url = new URL(`${OBSIDIAN_SYNC_URL}${joined}`);
-    } catch {
+    if (!url?.pathname.startsWith(UPSTREAM_PREFIX)) {
         return null;
     }
 
-    if (!url.pathname.startsWith(UPSTREAM_PREFIX)) {
-        return null;
-    }
-
-    return url;
+    return `${url.pathname}${url.search}`;
 }
 
 /**
@@ -110,9 +103,9 @@ export async function proxyPublicStaticFile({
     path: string;
     requestHeaders: Record<string, string | string[] | undefined>;
 }): Promise<PublicStaticResult> {
-    const upstreamUrl = buildUpstreamUrl(path);
+    const upstreamPath = buildUpstreamPath(path);
 
-    if (upstreamUrl === null) {
+    if (upstreamPath === null) {
         return {
             status: 400,
             headers: { 'content-type': 'text/plain' },
@@ -130,7 +123,7 @@ export async function proxyPublicStaticFile({
         }
     }
 
-    const response = await obsidianSyncApi.fetchObsidianSync(upstreamUrl, { headers });
+    const response = await obsidianSyncApi.fetchObsidianSync(upstreamPath, { headers });
 
     if (response.status === 404) {
         return {

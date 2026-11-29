@@ -7,23 +7,16 @@ import { authenticateMtlsCaller, createMtlsServerOptions } from 'senaev-utils/sr
 import { createTestCa, issueTestCertificate } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials, type TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
-    afterAll, beforeAll, describe, expect, it, vi,
+    afterAll, beforeAll, describe, expect, it,
 } from 'vitest';
 
 import { createObsidianSyncApi } from './obsidianSyncApi';
 import { proxyPublicStaticFile } from './publicStaticProxy';
 
-const serviceUrls = vi.hoisted(() => {
-    return {
-        OBSIDIAN_SYNC_URL: '',
-    };
-});
-
-vi.mock('./mtlsServiceUrls', () => serviceUrls);
-
 const CALLER_NAME = 'cluster-helper.test.svc.cluster.local';
 
 let server: Server;
+let origin: string;
 let client: MtlsClient | undefined;
 let clientCredentials: Signal<TlsCredentials>;
 const requests: { url: string | undefined; authorization: string | undefined }[] = [];
@@ -63,7 +56,7 @@ beforeAll(async () => {
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
     });
-    serviceUrls.OBSIDIAN_SYNC_URL = `https://localhost:${(server.address() as AddressInfo).port}`;
+    origin = `https://localhost:${(server.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
@@ -75,7 +68,7 @@ afterAll(async () => {
 describe('the obsidian-sync API over real mTLS', () => {
     it('reaches the vault service with the client certificate and no token, and streams a static file', async () => {
         client = createMtlsClient({
-            origin: serviceUrls.OBSIDIAN_SYNC_URL,
+            origin,
             credentials: clientCredentials,
         });
 

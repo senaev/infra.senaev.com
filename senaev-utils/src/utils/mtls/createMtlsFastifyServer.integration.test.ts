@@ -64,7 +64,7 @@ describe('createMtlsFastifyServer', () => {
 
         clients.push(client);
 
-        const valid = await client.fetch(`${origin}/`);
+        const valid = await client.fetch('/');
 
         expect(valid.status).toBe(200);
         expect(await valid.text()).toBe('true');
@@ -72,7 +72,7 @@ describe('createMtlsFastifyServer', () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(pair.client.validTo.getTime() + 1000);
 
-        const expired = await client.fetch(`${origin}/`);
+        const expired = await client.fetch('/');
 
         expect(expired.status).toBe(401);
         expect(await expired.json()).toMatchObject({ message: 'The client certificate is expired' });
@@ -103,11 +103,11 @@ describe('createMtlsFastifyServer', () => {
         });
 
         clients.push(client);
-        expect((await client.fetch(`${origin}/`)).status).toBe(200);
+        expect((await client.fetch('/')).status).toBe(200);
 
         serverCredentials.dispatch(renewed.server);
         clientCredentials.dispatch(renewed.client);
 
-        expect((await client.fetch(`${origin}/`)).status).toBe(200);
+        expect((await client.fetch('/')).status).toBe(200);
     });
 });

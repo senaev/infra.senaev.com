@@ -79,19 +79,19 @@ function listRequest(): RequestInit {
 
 describe('protected code tools routes', () => {
     it('run a tool for cluster-helper', async () => {
-        const response = await allowedClient.fetch(`${origin}/code/list`, listRequest());
+        const response = await allowedClient.fetch('/code/list', listRequest());
 
         expect(response.status).toBe(200);
         expect(await response.json()).toMatchObject({ status: 'ok' });
     });
 
     it('refuse another service with a valid certificate, also on an unknown path', async () => {
-        expect((await otherServiceClient.fetch(`${origin}/code/list`, listRequest())).status).toBe(403);
-        expect((await otherServiceClient.fetch(`${origin}/no-such-route`)).status).toBe(403);
+        expect((await otherServiceClient.fetch('/code/list', listRequest())).status).toBe(403);
+        expect((await otherServiceClient.fetch('/no-such-route')).status).toBe(403);
     });
 
     it('accept a body over the default Fastify limit of 1 MiB', async () => {
-        const response = await allowedClient.fetch(`${origin}/code/list`, {
+        const response = await allowedClient.fetch('/code/list', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

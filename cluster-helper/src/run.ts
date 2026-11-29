@@ -76,10 +76,7 @@ export async function run(): Promise<void> {
     const codeToolsApi = createCodeToolsApi(createServiceClient(CODE_TOOLS_URL));
     const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL);
     const nodeCommandRequests = new NodeCommandRequests({
-        nodeShell: createNodeShellApi({
-            origin: NODE_SHELL_URL,
-            client: createServiceClient(NODE_SHELL_URL),
-        }),
+        nodeShell: createNodeShellApi(createServiceClient(NODE_SHELL_URL)),
         postApprovalMessage: ({
             text, replyMarkup, onSendError,
         }) => sendTelegramEditableMessage({

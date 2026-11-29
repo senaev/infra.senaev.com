@@ -77,7 +77,7 @@ afterAll(async () => {
 
 describe('createTorrentFileReceiver', () => {
     it('writes the file that cluster-helper sends', async () => {
-        const response = await clusterHelperClient.fetch(`${origin}/torrent-files`, postTorrentFile({
+        const response = await clusterHelperClient.fetch('/torrent-files', postTorrentFile({
             fileName: 'a.torrent',
             contentBase64: Buffer.from('data').toString('base64'),
         }));
@@ -88,7 +88,7 @@ describe('createTorrentFileReceiver', () => {
 
     it('accepts an encoded torrent larger than Fastify’s default request limit', async () => {
         const file = Buffer.alloc(800 * 1024, 1);
-        const response = await clusterHelperClient.fetch(`${origin}/torrent-files`, postTorrentFile({
+        const response = await clusterHelperClient.fetch('/torrent-files', postTorrentFile({
             fileName: 'large.torrent',
             contentBase64: file.toString('base64'),
         }));
@@ -100,8 +100,8 @@ describe('createTorrentFileReceiver', () => {
     });
 
     it('answers 400 to an invalid body and to an empty file, and writes nothing', async () => {
-        const invalid = await clusterHelperClient.fetch(`${origin}/torrent-files`, postTorrentFile({ fileName: 'a.torrent' }));
-        const empty = await clusterHelperClient.fetch(`${origin}/torrent-files`, postTorrentFile({
+        const invalid = await clusterHelperClient.fetch('/torrent-files', postTorrentFile({ fileName: 'a.torrent' }));
+        const empty = await clusterHelperClient.fetch('/torrent-files', postTorrentFile({
             fileName: 'a.torrent',
             contentBase64: '',
         }));
@@ -112,7 +112,7 @@ describe('createTorrentFileReceiver', () => {
     });
 
     it('refuses another service with a valid certificate and writes nothing', async () => {
-        const response = await otherServiceClient.fetch(`${origin}/torrent-files`, postTorrentFile({
+        const response = await otherServiceClient.fetch('/torrent-files', postTorrentFile({
             fileName: 'a.torrent',
             contentBase64: Buffer.from('data').toString('base64'),
         }));

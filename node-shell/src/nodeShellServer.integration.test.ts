@@ -103,7 +103,7 @@ describe('createNodeShellServer', () => {
             record,
         });
 
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, put(validBody));
+        const response = await clusterHelperClient.fetch('/executions/e1', put(validBody));
 
         expect(response.status).toBe(202);
         await expect(response.json()).resolves.toEqual({
@@ -150,7 +150,7 @@ describe('createNodeShellServer', () => {
             }
             : { kind });
 
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, put(validBody));
+        const response = await clusterHelperClient.fetch('/executions/e1', put(validBody));
 
         expect(response.status).toBe(status);
     });
@@ -192,14 +192,14 @@ describe('createNodeShellServer', () => {
             },
         ],
     ])('answers 400 to %s and starts nothing', async (_case, body) => {
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, put(body));
+        const response = await clusterHelperClient.fetch('/executions/e1', put(body));
 
         expect(response.status).toBe(400);
         expect(manager.start).not.toHaveBeenCalled();
     });
 
     it('answers 400 to an execution ID that is not safe as a unit name', async () => {
-        const response = await clusterHelperClient.fetch(`${origin}/executions/a.b_c`, put(validBody));
+        const response = await clusterHelperClient.fetch('/executions/a.b_c', put(validBody));
 
         expect(response.status).toBe(400);
         expect(manager.start).not.toHaveBeenCalled();
@@ -215,8 +215,8 @@ describe('createNodeShellServer', () => {
             }
             : undefined));
 
-        const found = await clusterHelperClient.fetch(`${origin}/executions/e1`);
-        const missing = await clusterHelperClient.fetch(`${origin}/executions/e2`);
+        const found = await clusterHelperClient.fetch('/executions/e1');
+        const missing = await clusterHelperClient.fetch('/executions/e2');
 
         expect(found.status).toBe(200);
         await expect(found.json()).resolves.toMatchObject({
@@ -244,7 +244,7 @@ describe('createNodeShellServer', () => {
             record,
         });
 
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, { method: 'DELETE' });
+        const response = await clusterHelperClient.fetch('/executions/e1', { method: 'DELETE' });
 
         expect(response.status).toBe(status);
         await expect(response.json()).resolves.toMatchObject({ execution: { executionId: 'e1' } });
@@ -263,7 +263,7 @@ describe('createNodeShellServer', () => {
     ] as const)('answers a %s DELETE with %i', async (kind, status) => {
         manager.stop.mockResolvedValue({ kind });
 
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, { method: 'DELETE' });
+        const response = await clusterHelperClient.fetch('/executions/e1', { method: 'DELETE' });
 
         expect(response.status).toBe(status);
     });
@@ -273,17 +273,14 @@ describe('createNodeShellServer', () => {
             kind: 'stopped',
             record,
         });
-        const api = createNodeShellApi({
-            origin,
-            client: clusterHelperClient,
-        });
+        const api = createNodeShellApi(clusterHelperClient);
 
         await expect(api.stopExecution('e1')).resolves.toBe('stopped');
         expect(manager.stop).toHaveBeenCalledExactlyOnceWith('e1');
     });
 
     it('refuses another service with a valid certificate and starts nothing', async () => {
-        const response = await otherServiceClient.fetch(`${origin}/executions/e1`, put(validBody));
+        const response = await otherServiceClient.fetch('/executions/e1', put(validBody));
 
         expect(response.status).toBe(403);
         expect(manager.start).not.toHaveBeenCalled();

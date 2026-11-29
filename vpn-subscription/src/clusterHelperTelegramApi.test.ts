@@ -14,7 +14,7 @@ describe('createClusterHelperTelegramApi', () => {
             chatId: '42',
             text: 'hello',
         })).toBe(response);
-        expect(fetch).toHaveBeenCalledExactlyOnceWith('https://cluster-helper.senaev-com.svc.cluster.local:8443/telegram/send-message', {
+        expect(fetch).toHaveBeenCalledExactlyOnceWith('/telegram/send-message', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

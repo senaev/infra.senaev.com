@@ -4,17 +4,12 @@ import {
 
 import { createNodeShellApi } from './nodeShellApi';
 
-const ORIGIN = 'https://node-shell.example.com';
-
 function respond(status: number, body: unknown) {
     const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
 
     return {
         fetch,
-        api: createNodeShellApi({
-            origin: ORIGIN,
-            client: { fetch },
-        }),
+        api: createNodeShellApi({ fetch }),
     };
 }
 
@@ -27,7 +22,7 @@ describe('node-shell client', () => {
             command: 'hostname',
             timeoutSeconds: 30,
         })).resolves.toEqual({ kind: 'started' });
-        expect(fetch).toHaveBeenCalledWith(`${ORIGIN}/executions/r1`, expect.objectContaining({
+        expect(fetch).toHaveBeenCalledWith('/executions/r1', expect.objectContaining({
             method: 'PUT',
             body: '{"host":"hetzner","command":"hostname","timeoutSeconds":30}',
         }));
@@ -51,8 +46,7 @@ describe('node-shell client', () => {
 
     it('returns the HTTP status of a refused command when the body is not JSON', async () => {
         const api = createNodeShellApi({
-            origin: ORIGIN,
-            client: { fetch: () => Promise.resolve(new Response('Service unavailable', { status: 503 })) },
+            fetch: () => Promise.resolve(new Response('Service unavailable', { status: 503 })),
         });
 
         await expect(api.startExecution('r1', {
@@ -66,7 +60,10 @@ describe('node-shell client', () => {
     });
 
     it('reads an execution, and nothing for one that node-shell does not know', async () => {
-        await expect(respond(200, { execution: { status: 'completed' } }).api.getExecution('r1')).resolves.toEqual({ status: 'completed' });
+        const { fetch, api } = respond(200, { execution: { status: 'completed' } });
+
+        await expect(api.getExecution('r1')).resolves.toEqual({ status: 'completed' });
+        expect(fetch).toHaveBeenCalledWith('/executions/r1', expect.objectContaining({ signal: expect.any(AbortSignal) }));
         await expect(respond(404, { status: 'error' }).api.getExecution('r1')).resolves.toBeUndefined();
         await expect(respond(503, { status: 'error' }).api.getExecution('r1')).rejects.toThrow('HTTP 503');
     });
@@ -81,7 +78,7 @@ describe('node-shell client', () => {
         const { fetch, api } = respond(202, { execution: { status: 'running' } });
 
         await expect(api.stopExecution('r1')).resolves.toBe('stopped');
-        expect(fetch).toHaveBeenCalledWith(`${ORIGIN}/executions/r1`, expect.objectContaining({ method: 'DELETE' }));
+        expect(fetch).toHaveBeenCalledWith('/executions/r1', expect.objectContaining({ method: 'DELETE' }));
         await expect(respond(200, { execution: { status: 'completed' } }).api.stopExecution('r1')).resolves.toBe('not_running');
         await expect(respond(404, { status: 'error' }).api.stopExecution('r1')).resolves.toBe('not_found');
         await expect(respond(502, { message: 'The command could not be stopped on its host; try again' }).api.stopExecution('r1'))
