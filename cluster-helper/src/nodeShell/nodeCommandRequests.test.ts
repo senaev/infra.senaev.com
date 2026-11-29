@@ -7,7 +7,7 @@ import {
 
 import { approvalButtons } from './approvalMessage';
 import {
-    type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
+    ApprovalMessageTooLongError, type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
 } from './nodeCommandRequests';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
@@ -81,7 +81,36 @@ describe('NodeCommandRequests', () => {
         expect(postApprovalMessage).toHaveBeenCalledWith({
             text: expect.stringContaining('```\nhostname\n```'),
             replyMarkup: approvalButtons(state.requestId),
+            onSendError: expect.any(Function),
         });
+        expect(nodeShell.startExecution).not.toHaveBeenCalled();
+    });
+
+    it('rejects an oversized approval message before posting or starting a timer', () => {
+        expect(() => requests.submit({
+            ...request,
+            actionDescription: 'x'.repeat(33_000),
+        })).toThrow(ApprovalMessageTooLongError);
+
+        expect(postApprovalMessage).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('completes a pending request when Telegram cannot deliver it', async () => {
+        const requestId = submit();
+        const waiting = requests.status(requestId, 25);
+
+        postApprovalMessage.mock.lastCall?.[0].onSendError();
+
+        await expect(waiting).resolves.toMatchObject({
+            status: {
+                type: 'completed',
+                completionReason: 'failed',
+                error: 'Telegram could not deliver the approval message.',
+            },
+        });
+        expect(vi.getTimerCount()).toBe(1);
+        requests.decide(requestId, 'approve');
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
     });
 
@@ -128,10 +157,11 @@ describe('NodeCommandRequests', () => {
         });
     });
 
-    it('never contacts node-shell for a rejected request', async () => {
+    it('keeps a rejection if a Telegram delivery error comes later', async () => {
         const requestId = submit();
 
         requests.decide(requestId, 'reject');
+        postApprovalMessage.mock.lastCall?.[0].onSendError();
         await vi.advanceTimersByTimeAsync(10_000);
 
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
@@ -312,11 +342,13 @@ describe('NodeCommandRequests', () => {
     it('wakes waiting status calls when execution begins and when it completes', async () => {
         const requestId = submit();
         const waitingForApproval = requests.status(requestId, 25);
+        const alsoWaitingForApproval = requests.status(requestId, 10);
 
         await vi.advanceTimersByTimeAsync(1000);
         requests.decide(requestId, 'approve');
 
         await expect(waitingForApproval).resolves.toMatchObject({ status: { type: 'execution' } });
+        await expect(alsoWaitingForApproval).resolves.toMatchObject({ status: { type: 'execution' } });
 
         const waitingForCompletion = requests.status(requestId, 25);
 
@@ -328,6 +360,7 @@ describe('NodeCommandRequests', () => {
                 completionReason: 'succeeded',
             },
         });
+        expect(vi.getTimerCount()).toBe(1); // Only the result retention timer remains.
     });
 
     it('answers a waiting status after the wait when nothing changed', async () => {
@@ -337,6 +370,7 @@ describe('NodeCommandRequests', () => {
         await vi.advanceTimersByTimeAsync(5000);
 
         await expect(waiting).resolves.toMatchObject({ status: { type: 'pending_approval' } });
+        expect(vi.getTimerCount()).toBe(1); // Only the approval expiry timer remains.
     });
 
     it('forgets a final result after 1 hour', async () => {

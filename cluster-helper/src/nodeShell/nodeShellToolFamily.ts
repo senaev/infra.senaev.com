@@ -9,6 +9,7 @@ import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/N
 import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 
 import {
+    ApprovalMessageTooLongError,
     MAX_STATUS_WAIT_SECONDS,
     type NodeCommandRequest,
     type NodeCommandRequests,
@@ -35,6 +36,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
         title: 'Ask to run a command on a cluster node',
         description: [
             'Asks the owner in Telegram to approve one shell command on the specified cluster node. The request expires after ten minutes if it is still awaiting approval.',
+            'The complete approval message must fit in one Telegram message.',
             'Returns a requestId. Call status with the requestId and waitSeconds until request.status.type is completed.',
             'Submit each command only once, even if the request is rejected or expires.',
         ].join(' '),
@@ -47,7 +49,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
                 },
                 command: {
                     type: 'string',
-                    description: `The shell command, at most ${NODE_SHELL_MAX_COMMAND_BYTES} bytes.`,
+                    description: `The shell command, at most ${NODE_SHELL_MAX_COMMAND_BYTES} bytes and without NUL bytes.`,
                 },
                 timeoutSeconds: {
                     type: 'integer',
@@ -91,6 +93,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
             'The returned request.status.type is not_found, pending_approval, execution, or completed.',
             'When the type is completed, request.status includes finishedAt and a completionReason of succeeded, failed, stopped, user_rejected, or approval_expired.',
             'A command that exits on its own succeeds with exit code 0 and fails with a nonzero exit code.',
+            'An approval message that could not be delivered also completes with failed and a diagnostic error.',
             'Completed status also includes exitCode, signal, stdout, stderr, outputTruncated, and error when available.',
             `Set waitSeconds to wait up to ${MAX_STATUS_WAIT_SECONDS} seconds for a status change.`,
             'Completed results are available for up to one hour.',
@@ -184,7 +187,7 @@ function parseSubmitArguments(args: unknown): NodeCommandRequest | string {
     }
 
     if (!isNodeShellCommandText(command)) {
-        return `"command" must be a string of 1-${NODE_SHELL_MAX_COMMAND_BYTES} bytes`;
+        return `"command" must be a string of 1-${NODE_SHELL_MAX_COMMAND_BYTES} bytes without NUL bytes`;
     }
 
     if (!isNodeShellTimeoutSeconds(timeoutSeconds)) {
@@ -220,13 +223,21 @@ export function createNodeShellToolFamily({
                     return error(parsed);
                 }
 
-                return {
-                    isError: false,
-                    body: {
-                        status: 'ok',
-                        request: requests.submit(parsed),
-                    },
-                };
+                try {
+                    return {
+                        isError: false,
+                        body: {
+                            status: 'ok',
+                            request: requests.submit(parsed),
+                        },
+                    };
+                } catch (cause) {
+                    if (cause instanceof ApprovalMessageTooLongError) {
+                        return error(cause.message);
+                    }
+
+                    throw cause;
+                }
             }
 
             if (toolName !== 'status' && toolName !== 'stop') {

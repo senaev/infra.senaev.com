@@ -50,7 +50,7 @@ export function registerExecutionRoutes(
         if (!isExecutionRequestBody(request.body)) {
             return reply.code(400).send(errorBody(
                 'invalid_request',
-                `Expected { host, command (1-${NODE_SHELL_MAX_COMMAND_BYTES} bytes), timeoutSeconds (1-${NODE_SHELL_MAX_TIMEOUT_SECONDS}) }`
+                `Expected { host, command (1-${NODE_SHELL_MAX_COMMAND_BYTES} bytes without NUL bytes), timeoutSeconds (1-${NODE_SHELL_MAX_TIMEOUT_SECONDS}) }`
             ));
         }
 

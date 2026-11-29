@@ -18,6 +18,8 @@ export const MAX_STATUS_WAIT_SECONDS = 25;
 const APPROVAL_TTL_MS = 10 * 60 * 1000;
 const RESULT_RETENTION_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 2000;
+// Leave room under Telegram's rich message limit for the outcome line.
+const MAX_APPROVAL_MESSAGE_LENGTH = 32_000;
 // node-shell's local wait process gets 70 extra seconds for shutdown and SSH overhead.
 // Allow more time to receive the final result. A polling timeout leaves the command's outcome unknown.
 const RESULT_GRACE_MS = 2 * 60 * 1000;
@@ -57,7 +59,10 @@ type NodeCommandStatusResult = NodeCommandState | {
 export type PostApprovalMessage = (parameters: {
     text: string;
     replyMarkup: InlineKeyboardMarkup;
+    onSendError: () => void;
 }) => TelegramEditableMessage;
+
+export class ApprovalMessageTooLongError extends Error {}
 
 type Entry = {
     request: NodeCommandRequest;
@@ -65,22 +70,8 @@ type Entry = {
     message: TelegramEditableMessage;
     expiryTimer: NodeJS.Timeout;
     starting: Promise<StartExecutionResult> | undefined;
-    /** Resolves at the next change of `state`, for the long poll of `status`. */
-    changed: Promise<void>;
-    notifyChange: () => void;
+    statusWaiters: Set<() => void>;
 };
-
-function createChange(): Pick<Entry, 'changed' | 'notifyChange'> {
-    let notifyChange!: () => void;
-    const changed = new Promise<void>((resolve) => {
-        notifyChange = resolve;
-    });
-
-    return {
-        changed,
-        notifyChange,
-    };
-}
 
 function delay(ms: number): Promise<void> {
     return new Promise((resolve) => {
@@ -127,14 +118,21 @@ export class NodeCommandRequests {
         const requestId = randomUUID();
         const createdAt = new Date();
         const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
+        const text = formatApprovalMessage({
+            requestId,
+            request,
+            expiresAt,
+            outcome: undefined,
+        });
+
+        if (text.length > MAX_APPROVAL_MESSAGE_LENGTH) {
+            throw new ApprovalMessageTooLongError('The approval message is too long for Telegram. Shorten the command or explanations and try again.');
+        }
+
         const message = this.postApprovalMessage({
-            text: formatApprovalMessage({
-                requestId,
-                request,
-                expiresAt,
-                outcome: undefined,
-            }),
+            text,
             replyMarkup: approvalButtons(requestId),
+            onSendError: () => this.failApprovalDelivery(requestId),
         });
         const entry: Entry = {
             request,
@@ -148,7 +146,7 @@ export class NodeCommandRequests {
             message,
             expiryTimer: setTimeout(() => this.expire(requestId), APPROVAL_TTL_MS).unref(),
             starting: undefined,
-            ...createChange(),
+            statusWaiters: new Set(),
         };
 
         this.entries.set(requestId, entry);
@@ -178,10 +176,16 @@ export class NodeCommandRequests {
         }
 
         if (waitSeconds > 0 && entry.state.status.type !== 'completed') {
-            await Promise.race([
-                entry.changed,
-                delay(waitSeconds * 1000),
-            ]);
+            await new Promise<void>((resolve) => {
+                const finishWaiting = () => {
+                    clearTimeout(timer);
+                    entry.statusWaiters.delete(finishWaiting);
+                    resolve();
+                };
+                const timer = setTimeout(finishWaiting, waitSeconds * 1000).unref();
+
+                entry.statusWaiters.add(finishWaiting);
+            });
         }
 
         return this.entries.get(requestId)?.state ?? notFound;
@@ -329,6 +333,17 @@ export class NodeCommandRequests {
         }, '💥 Failed.');
     }
 
+    private failApprovalDelivery(requestId: string): void {
+        const entry = this.entries.get(requestId);
+
+        if (entry?.state.status.type !== 'pending_approval') {
+            return;
+        }
+
+        clearTimeout(entry.expiryTimer);
+        this.fail(entry, 'Telegram could not deliver the approval message.');
+    }
+
     private expire(requestId: string): void {
         const entry = this.entries.get(requestId);
 
@@ -367,10 +382,10 @@ export class NodeCommandRequests {
             status,
         };
 
-        const { notifyChange } = entry;
+        for (const finishWaiting of entry.statusWaiters) {
+            finishWaiting();
+        }
 
-        Object.assign(entry, createChange());
-        notifyChange();
         this.rewriteMessage(entry, outcome);
     }
 

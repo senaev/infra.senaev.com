@@ -164,6 +164,13 @@ describe('createNodeShellServer', () => {
             },
         ],
         [
+            'a command containing a NUL byte',
+            {
+                ...validBody,
+                command: 'hostname\0',
+            },
+        ],
+        [
             'a timeout over an hour',
             {
                 ...validBody,

@@ -49,10 +49,32 @@ describe('node-shell client', () => {
         });
     });
 
+    it('returns the HTTP status of a refused command when the body is not JSON', async () => {
+        const api = createNodeShellApi({
+            origin: ORIGIN,
+            client: { fetch: () => Promise.resolve(new Response('Service unavailable', { status: 503 })) },
+        });
+
+        await expect(api.startExecution('r1', {
+            host: 'hetzner',
+            command: 'hostname',
+            timeoutSeconds: 30,
+        })).resolves.toEqual({
+            kind: 'refused',
+            message: 'node-shell answered HTTP 503',
+        });
+    });
+
     it('reads an execution, and nothing for one that node-shell does not know', async () => {
         await expect(respond(200, { execution: { status: 'completed' } }).api.getExecution('r1')).resolves.toEqual({ status: 'completed' });
         await expect(respond(404, { status: 'error' }).api.getExecution('r1')).resolves.toBeUndefined();
         await expect(respond(503, { status: 'error' }).api.getExecution('r1')).rejects.toThrow('HTTP 503');
+    });
+
+    it('rejects a malformed execution status', async () => {
+        const { api } = respond(200, { execution: { status: 'runnning' } });
+
+        await expect(api.getExecution('r1')).rejects.toThrow('invalid execution status');
     });
 
     it('stops the execution with DELETE and reports the executor outcome', async () => {

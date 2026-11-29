@@ -19,7 +19,7 @@ export type StartExecutionResult =
 export type StopExecutionResult = 'stopped' | 'not_running' | 'not_found';
 
 export type NodeShellApi = {
-    /** Throws when node-shell cannot be reached: then it is unknown whether the command started. */
+    /** Throws when the start response is missing or invalid. The command may have started. */
     startExecution: (executionId: string, command: NodeShellCommand) => Promise<StartExecutionResult>;
     /** `undefined` when node-shell does not know the execution. */
     getExecution: (executionId: string) => Promise<NodeShellExecutionResult | undefined>;
@@ -39,11 +39,19 @@ async function readBody(response: Response): Promise<Record<string, unknown>> {
 function readExecution(body: Record<string, unknown>): NodeShellExecutionResult {
     const { execution } = body;
 
-    if (!isObject(execution) || !isString(execution.status)) {
+    if (!isObject(execution)) {
         throw new Error('node-shell answered without an execution');
     }
 
-    return execution as NodeShellExecutionResult;
+    switch (execution.status) {
+    case 'running':
+    case 'completed':
+    case 'failed':
+    case 'stopped':
+        return execution as NodeShellExecutionResult;
+    default:
+        throw new Error('node-shell answered with an invalid execution status');
+    }
 }
 
 /** Every call goes through the client, because node-shell rejects a caller without its certificate. */
@@ -58,15 +66,18 @@ export function createNodeShellApi({ origin, client }: { origin: string; client:
                 body: JSON.stringify(command),
                 signal: AbortSignal.timeout(TRANSPORT_TIMEOUT_MS),
             });
-            const body = await readBody(response);
 
             if (response.ok) {
+                await readBody(response);
+
                 return { kind: 'started' };
             }
 
+            const body = await readBody(response).catch(() => undefined);
+
             return {
                 kind: 'refused',
-                message: isString(body.message) ? body.message : `node-shell answered HTTP ${response.status}`,
+                message: isString(body?.message) ? body.message : `node-shell answered HTTP ${response.status}`,
             };
         },
         async getExecution(executionId) {

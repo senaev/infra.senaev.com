@@ -64,7 +64,8 @@ three explanatory fields, all shown in Telegram:
 The 128-character and one-sentence guidance belongs in the command/tool description
 and skill instructions only. Do not add runtime length/sentence validation,
 truncation, or schema `maxLength` for these explanatory fields. Keep action description
-and expected outcome concise as description guidance as well.
+and expected outcome concise as description guidance as well. The full formatted approval
+message must fit in one Telegram message.
 
 The explanations assist the user; execution always uses the exact displayed command.
 Bind the approval to an immutable request, including its node and explanatory fields.
@@ -84,7 +85,7 @@ The owner has ten minutes from request creation to approve the command.
   gives `failed`. An explicit stop gives `stopped`. Rejection and expiration give `user_rejected`
   and `approval_expired`, respectively.
   Read `status.exitCode`, `status.stdout`, `status.stderr`, `status.signal`, and `status.outputTruncated`
-  when present. Executor failures include a diagnostic `status.error`.
+  when present. Executor and approval delivery failures include a diagnostic `status.error`.
 - Submit once, then poll `status` with `waitSeconds` until `status.type` is `completed`. Any client
   authenticated to `/node-shell` can check the status or stop an execution with the request ID.
   Completed results are available for up to one hour.

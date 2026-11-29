@@ -2,7 +2,9 @@ import {
     describe, expect, it, vi,
 } from 'vitest';
 
-import type { NodeCommandRequests, NodeCommandState } from './nodeCommandRequests';
+import {
+    ApprovalMessageTooLongError, type NodeCommandRequests, type NodeCommandState,
+} from './nodeCommandRequests';
 import { createNodeShellToolFamily } from './nodeShellToolFamily';
 
 const state: NodeCommandState = {
@@ -15,7 +17,7 @@ const state: NodeCommandState = {
 
 const args = {
     host: 'hetzner',
-    command: 'hostname',
+    command: 'hostname\nuname',
     timeoutSeconds: 30,
     context: 'Check the node.',
     actionDescription: 'Prints the host name.',
@@ -63,7 +65,14 @@ describe('node-shell tools', () => {
                 ...args,
                 command: '',
             },
-            '"command" must be a string of 1-16384 bytes',
+            '"command" must be a string of 1-16384 bytes without NUL bytes',
+        ],
+        [
+            {
+                ...args,
+                command: 'hostname\0',
+            },
+            '"command" must be a string of 1-16384 bytes without NUL bytes',
         ],
         [
             {
@@ -99,7 +108,7 @@ describe('node-shell tools', () => {
         expect(requests.submit).not.toHaveBeenCalled();
     });
 
-    it('does not limit the length of the explanations', async () => {
+    it('accepts an explanation longer than the suggested length', async () => {
         const { requests, family } = createFamily();
 
         await family.call('submit', {
@@ -108,6 +117,22 @@ describe('node-shell tools', () => {
         });
 
         expect(requests.submit).toHaveBeenCalledWith(expect.objectContaining({ context: 'x'.repeat(1000) }));
+    });
+
+    it('returns an input error if the complete approval message does not fit in Telegram', async () => {
+        const { requests, family } = createFamily();
+
+        requests.submit.mockImplementationOnce(() => {
+            throw new ApprovalMessageTooLongError('The approval message is too long for Telegram.');
+        });
+
+        await expect(family.call('submit', args)).resolves.toMatchObject({
+            isError: true,
+            body: {
+                status: 'error',
+                message: 'The approval message is too long for Telegram.',
+            },
+        });
     });
 
     it('looks up status by request ID and returns not_found for an unknown request', async () => {

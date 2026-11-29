@@ -47,7 +47,7 @@ export function isNodeShellExecutionId(value: string): boolean {
 }
 
 export function isNodeShellCommandText(value: unknown): value is string {
-    return isNonEmptyString(value) && Buffer.byteLength(value) <= NODE_SHELL_MAX_COMMAND_BYTES;
+    return isNonEmptyString(value) && !value.includes('\0') && Buffer.byteLength(value) <= NODE_SHELL_MAX_COMMAND_BYTES;
 }
 
 export function isNodeShellTimeoutSeconds(value: unknown): value is number {

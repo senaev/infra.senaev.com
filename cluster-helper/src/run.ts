@@ -80,11 +80,14 @@ export async function run(): Promise<void> {
             origin: NODE_SHELL_URL,
             client: createServiceClient(NODE_SHELL_URL),
         }),
-        postApprovalMessage: ({ text, replyMarkup }) => sendTelegramEditableMessage({
+        postApprovalMessage: ({
+            text, replyMarkup, onSendError,
+        }) => sendTelegramEditableMessage({
             chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
             text,
             token: TG_TOKEN_SENAEV_COM_BOT,
             replyMarkup,
+            onSendError,
         }),
         logger,
     });
