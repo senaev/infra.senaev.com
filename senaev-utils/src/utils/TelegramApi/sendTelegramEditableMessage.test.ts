@@ -117,27 +117,21 @@ describe('sendTelegramEditableMessage', () => {
         });
     });
 
-    it('should wait for the message to be posted before confirming or editing it', async () => {
+    it('should wait for the message to be posted before editing it', async () => {
         let releaseSend = (_: number): void => {};
 
         createTelegramRichMessageMock.mockImplementationOnce(() => new Promise((resolve) => {
             releaseSend = resolve;
         }));
 
-        const message = send();
-        const confirmed = vi.fn();
-        const confirmation = message.waitUntilSent().then(confirmed);
-        const editing = message.edit({ text: 'second' });
+        const editing = send().edit({ text: 'second' });
 
         await flushWrites();
-        expect(confirmed).not.toHaveBeenCalled();
         expect(editTelegramRichMessageMock).not.toHaveBeenCalled();
 
         releaseSend(MESSAGE_ID);
-        await confirmation;
         await editing;
 
-        expect(confirmed).toHaveBeenCalledOnce();
         expect(editTelegramRichMessageMock).toHaveBeenCalledTimes(1);
     });
 
@@ -247,10 +241,11 @@ describe('sendTelegramEditableMessage', () => {
             createTelegramRichMessageMock.mockRejectedValue(failure);
         });
 
-        it('should reject confirmation and report the failure through onSendError', async () => {
+        it('should report the failure through onSendError', async () => {
             const onSendError = vi.fn();
 
-            await expect(send({ onSendError }).waitUntilSent()).rejects.toBe(failure);
+            send({ onSendError });
+            await flushWrites();
 
             expect(onSendError).toHaveBeenCalledWith(failure);
         });

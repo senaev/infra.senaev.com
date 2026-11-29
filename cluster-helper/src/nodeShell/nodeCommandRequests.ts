@@ -119,8 +119,8 @@ export class NodeCommandRequests {
         this.logger = logger;
     }
 
-    /** Asks the owner in Telegram and returns the request state once the message is posted. */
-    public async submit(request: NodeCommandRequest): Promise<NodeCommandState> {
+    /** Starts sending the approval message and returns the request state immediately. */
+    public submit(request: NodeCommandRequest): NodeCommandState {
         const requestId = randomUUID();
         const createdAt = new Date();
         const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
@@ -147,16 +147,7 @@ export class NodeCommandRequests {
             ...createChange(),
         };
 
-        // Register before awaiting the send so an immediate button press finds the request.
         this.entries.set(requestId, entry);
-
-        try {
-            await message.waitUntilSent();
-        } catch (error) {
-            clearTimeout(entry.expiryTimer);
-            this.entries.delete(requestId);
-            throw error;
-        }
 
         this.logger.info({
             requestId,

@@ -24,7 +24,7 @@ const args = {
 
 function createFamily() {
     const requests = {
-        submit: vi.fn<NodeCommandRequests['submit']>(() => Promise.resolve(state)),
+        submit: vi.fn<NodeCommandRequests['submit']>(() => state),
         status: vi.fn<NodeCommandRequests['status']>(() => Promise.resolve(state)),
     };
 

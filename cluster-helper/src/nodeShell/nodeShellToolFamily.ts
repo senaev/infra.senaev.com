@@ -198,7 +198,7 @@ export function createNodeShellToolFamily({
                     isError: false,
                     body: {
                         status: 'ok',
-                        request: await requests.submit(parsed),
+                        request: requests.submit(parsed),
                     },
                 };
             }

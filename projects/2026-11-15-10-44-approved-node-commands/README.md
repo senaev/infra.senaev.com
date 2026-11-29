@@ -73,7 +73,7 @@ Bind the approval to an immutable request, including its node and explanatory fi
 
 The owner has ten minutes from request creation to approve the command.
 
-- `submit` asks the owner for approval in Telegram and returns a `requestId`.
+- `submit` returns a `requestId` while it sends the Telegram approval message.
 - `status(requestId, waitSeconds?)` returns a request whose `status.type` is `not_found`,
   `pending_approval`, `execution`, or `completed`. Approval moves the request to `execution`.
   With `waitSeconds` (at most 25 seconds), the call waits for a status change or the time limit.

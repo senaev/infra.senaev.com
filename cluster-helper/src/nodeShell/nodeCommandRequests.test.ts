@@ -2,7 +2,7 @@ import {
     afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi,
 } from 'vitest';
 
-import { approvalButtons, parseApprovalCallback } from './approvalMessage';
+import { approvalButtons } from './approvalMessage';
 import {
     type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
 } from './nodeCommandRequests';
@@ -41,7 +41,6 @@ beforeEach(() => {
         getExecution: vi.fn<NodeShellApi['getExecution']>(() => Promise.resolve(completed)),
     };
     approvalMessage = {
-        waitUntilSent: vi.fn<ReturnType<PostApprovalMessage>['waitUntilSent']>().mockResolvedValue(undefined),
         edit: vi.fn<ReturnType<PostApprovalMessage>['edit']>().mockResolvedValue(undefined),
     };
     postApprovalMessage = vi.fn<PostApprovalMessage>(() => approvalMessage);
@@ -60,15 +59,15 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-async function submit() {
-    const { requestId } = await requests.submit(request);
+function submit() {
+    const { requestId } = requests.submit(request);
 
     return requestId;
 }
 
 describe('NodeCommandRequests', () => {
-    it('posts the exact command for approval and waits, without contacting node-shell', async () => {
-        const state = await requests.submit(request);
+    it('posts the exact command and immediately returns a pending request', () => {
+        const state = requests.submit(request);
 
         expect(state).toMatchObject({
             host: 'hetzner',
@@ -84,7 +83,7 @@ describe('NodeCommandRequests', () => {
     });
 
     it('runs an approved command once under the request ID, and keeps its result', async () => {
-        const requestId = await submit();
+        const requestId = submit();
 
         expect(requests.decide(requestId, 'approve')).toBe('✅ Approved');
         expect(requests.decide(requestId, 'approve')).toBe('This request is already running');
@@ -127,7 +126,7 @@ describe('NodeCommandRequests', () => {
     });
 
     it('never contacts node-shell for a rejected request', async () => {
-        const requestId = await submit();
+        const requestId = submit();
 
         expect(requests.decide(requestId, 'reject')).toBe('❌ Rejected');
         await vi.advanceTimersByTimeAsync(10_000);
@@ -145,38 +144,8 @@ describe('NodeCommandRequests', () => {
         });
     });
 
-    it('queues an outcome edit when the owner decides before Telegram confirms the post', async () => {
-        const send = Promise.withResolvers<void>();
-
-        approvalMessage.waitUntilSent.mockReturnValueOnce(send.promise);
-        const submission = requests.submit(request);
-        const rejectButton = postApprovalMessage.mock.calls[0]?.[0].replyMarkup.inline_keyboard[0]?.[1];
-        const callback = parseApprovalCallback(rejectButton && 'callback_data' in rejectButton
-            ? rejectButton.callback_data
-            : undefined);
-
-        if (callback === undefined) {
-            throw new Error('Expected the approval message to have a reject button');
-        }
-
-        expect(requests.decide(callback.requestId, callback.decision)).toBe('❌ Rejected');
-        expect(approvalMessage.edit).toHaveBeenCalledWith({
-            text: expect.stringContaining('Rejected'),
-            replyMarkup: { inline_keyboard: [] },
-        });
-
-        send.resolve();
-        await expect(submission).resolves.toMatchObject({
-            requestId: callback.requestId,
-            status: {
-                type: 'completed',
-                completionReason: 'user_rejected',
-            },
-        });
-    });
-
     it('expires an unapproved request after ten minutes and refuses a late approval', async () => {
-        const requestId = await submit();
+        const requestId = submit();
 
         await vi.advanceTimersByTimeAsync(599_999);
         await expect(requests.status(requestId, 0)).resolves.toMatchObject({
@@ -197,7 +166,7 @@ describe('NodeCommandRequests', () => {
     it('does not send a command again when node-shell could not be reached', async () => {
         nodeShell.startExecution.mockRejectedValue(new Error('connect ECONNREFUSED'));
 
-        const requestId = await submit();
+        const requestId = submit();
 
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(10_000);
@@ -218,7 +187,7 @@ describe('NodeCommandRequests', () => {
             message: 'Another command is running; try again later',
         });
 
-        const requestId = await submit();
+        const requestId = submit();
 
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(0);
@@ -238,7 +207,7 @@ describe('NodeCommandRequests', () => {
             .mockResolvedValueOnce({ status: 'running' })
             .mockResolvedValueOnce(undefined);
 
-        const requestId = await submit();
+        const requestId = submit();
 
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(6000);
@@ -262,7 +231,7 @@ describe('NodeCommandRequests', () => {
             error: 'node-shell killed the command at its deadline',
         });
 
-        const requestId = await submit();
+        const requestId = submit();
 
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(2000);
@@ -286,7 +255,7 @@ describe('NodeCommandRequests', () => {
             stderr: 'command failed',
         });
 
-        const requestId = await submit();
+        const requestId = submit();
 
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(2000);
@@ -303,7 +272,7 @@ describe('NodeCommandRequests', () => {
     });
 
     it('wakes waiting status calls when execution begins and when it completes', async () => {
-        const requestId = await submit();
+        const requestId = submit();
         const waitingForApproval = requests.status(requestId, 25);
 
         await vi.advanceTimersByTimeAsync(1000);
@@ -324,7 +293,7 @@ describe('NodeCommandRequests', () => {
     });
 
     it('answers a waiting status after the wait when nothing changed', async () => {
-        const requestId = await submit();
+        const requestId = submit();
         const waiting = requests.status(requestId, 5);
 
         await vi.advanceTimersByTimeAsync(5000);
@@ -333,7 +302,7 @@ describe('NodeCommandRequests', () => {
     });
 
     it('forgets a final result after 1 hour', async () => {
-        const requestId = await submit();
+        const requestId = submit();
 
         requests.decide(requestId, 'reject');
         await vi.advanceTimersByTimeAsync(60 * 60 * 1000 - 1);
@@ -350,14 +319,5 @@ describe('NodeCommandRequests', () => {
             status: { type: 'not_found' },
         });
         expect(requests.decide(requestId, 'approve')).toBe('This request is no longer known');
-    });
-
-    it('keeps no request whose message could not be posted', async () => {
-        approvalMessage.waitUntilSent.mockRejectedValue(new Error('Bad Request'));
-
-        await expect(requests.submit(request)).rejects.toThrow('Bad Request');
-        await vi.advanceTimersByTimeAsync(600_000);
-
-        expect(approvalMessage.edit).not.toHaveBeenCalled();
     });
 });

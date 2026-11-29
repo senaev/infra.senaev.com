@@ -3,8 +3,6 @@ import { editTelegramRichMessage } from './editTelegramRichMessage';
 import { InlineKeyboardMarkup } from './types';
 
 export interface TelegramEditableMessage {
-    /** Waits for the initial post and rejects if it fails. */
-    waitUntilSent: () => Promise<void>;
     edit: (parameters: {
         text: string;
         replyMarkup?: InlineKeyboardMarkup | undefined;
@@ -39,7 +37,7 @@ export function sendTelegramEditableMessage({
     text: string;
     token: string;
 }): TelegramEditableMessage {
-    const sending = createTelegramRichMessage({
+    const sentMessageId = createTelegramRichMessage({
         chatId,
         token,
         markdown: text,
@@ -47,8 +45,7 @@ export function sendTelegramEditableMessage({
         ...(disableLinkPreview !== undefined && { disableLinkPreview }),
         ...(initialReplyMarkup !== undefined && { replyMarkup: initialReplyMarkup }),
         ...(replyToMessageId !== undefined && { replyToMessageId }),
-    });
-    const sentMessageId = sending.catch((error: unknown) => {
+    }).catch((error: unknown) => {
         onSendError?.(error);
 
         return undefined;
@@ -58,9 +55,6 @@ export function sendTelegramEditableMessage({
     let newestQueuedWrite = 0;
 
     return {
-        waitUntilSent: async () => {
-            await sending;
-        },
         edit: ({ text: editedText, replyMarkup }) => {
             const thisWrite = ++newestQueuedWrite;
 
