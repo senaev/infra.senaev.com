@@ -172,7 +172,7 @@ For the Telegram MCP connector, ask Claude Code to send a short Markdown message
 
 ## MCP endpoints
 
-cluster-helper serves four OAuth-protected MCP endpoints on `mcp.senaev.com`, with one
+cluster-helper serves OAuth-protected MCP endpoints on `mcp.senaev.com` and uses the
 authorization server on `auth.senaev.com` (`cluster-helper/src/oauth/`). The list of endpoints
 and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndpoints.test.ts`:
 
@@ -182,6 +182,7 @@ and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndp
 | `/code-tools` | cluster-helper itself: the code-* tools, forwarded to code-tools |
 | `/grafana` | proxied to `mcp-grafana` (`provisioning/helm/telemetry/vm-stack/templates/mcp-grafana.yaml`) |
 | `/telegram` | cluster-helper itself: `telegram-send_message`, posted by the senaev.com bot |
+| `/node-shell` | Request commands on cluster nodes with Telegram approval |
 
 The Telegram MCP has one tool, `telegram-send_message(channel, text)`: `text` is Telegram Rich
 Markdown (`sendRichMessage`, up to 32000 characters), sent unchanged. `channel` is a name from
@@ -253,9 +254,13 @@ fall back to plain HTTP or a token.
 
 ## Node shell
 
-`node-shell` runs Telegram-approved commands as root on the cluster nodes. It is the most privileged
-workload of the cluster. Only cluster-helper may call it, and only after the user's approval. Never log
-a command or its output.
+Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`
+once per request with the target node, the exact command, an execution timeout, and a brief
+explanation of its purpose, action, and expected outcome. The owner has ten minutes to approve
+or reject the request in Telegram. Use the returned `requestId` with `node-shell-status` and
+check `request.status.type` until it is `completed`. Read the completion reason and any exit
+code or output under `request.status`. Call `node-shell-stop` with the same `requestId` to stop
+a running command without another approval.
 
 ## Shared Toolchain
 

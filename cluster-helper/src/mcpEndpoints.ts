@@ -10,6 +10,7 @@ export const OBSIDIAN_MCP_PATH = '/obsidian';
 export const CODE_MCP_PATH = '/code-tools';
 export const GRAFANA_MCP_PATH = '/grafana';
 export const TELEGRAM_MCP_PATH = '/telegram';
+export const NODE_SHELL_MCP_PATH = '/node-shell';
 
 // Each endpoint is its own OAuth resource, and a token is valid only for the one it was issued
 // for. /obsidian is first: it is the default for clients that send no `resource`.
@@ -18,6 +19,7 @@ export const MCP_PATHS = [
     CODE_MCP_PATH,
     GRAFANA_MCP_PATH,
     TELEGRAM_MCP_PATH,
+    NODE_SHELL_MCP_PATH,
 ] as const;
 
 /** Answers one JSON-RPC message of an MCP server that cluster-helper serves itself. */
@@ -53,6 +55,7 @@ export type McpEndpointsOptions = {
     replyToObsidianMessage: ReplyToMcpMessage;
     replyToCodeMessage: ReplyToMcpMessage;
     replyToTelegramMessage: ReplyToMcpMessage;
+    replyToNodeShellMessage: ReplyToMcpMessage;
     grafanaUpstreamUrl: string;
     fetch?: typeof fetch;
 };
@@ -69,6 +72,7 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
     replyToObsidianMessage,
     replyToCodeMessage,
     replyToTelegramMessage,
+    replyToNodeShellMessage,
     grafanaUpstreamUrl,
     fetch,
 }) => {
@@ -95,6 +99,10 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
         [
             TELEGRAM_MCP_PATH,
             replyToTelegramMessage,
+        ],
+        [
+            NODE_SHELL_MCP_PATH,
+            replyToNodeShellMessage,
         ],
     ];
 

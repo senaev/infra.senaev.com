@@ -3,11 +3,9 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
 import { createAbortSignalWithTimeout } from 'senaev-utils/src/utils/Abort/createAbortSignalWithTimeout/createAbortSignalWithTimeout';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { readToolReply } from './chatGptMcp/callToolServer';
 import type { ToolReply } from './chatGptMcp/toolFamilies';
-import { OBSIDIAN_SYNC_URL } from './mtlsServiceUrls';
 
 export type ObsidianReminderInput = {
     title: string;
@@ -43,10 +41,8 @@ export type ObsidianSyncApi = ReturnType<typeof createObsidianSyncApi>;
  * it refuses any other origin.
  */
 export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
-    function fetchObsidianSync(pathOrUrl: string | URL, init: RequestInit = {}): Promise<Response> {
-        const url = isString(pathOrUrl) ? `${OBSIDIAN_SYNC_URL}${pathOrUrl}` : pathOrUrl;
-
-        return client.fetch(url, init);
+    function fetchObsidianSync(path: string, init: RequestInit = {}): Promise<Response> {
+        return client.fetch(path, init);
     }
 
     async function postToObsidianSync({

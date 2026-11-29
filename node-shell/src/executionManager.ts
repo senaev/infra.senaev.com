@@ -11,7 +11,6 @@ import type { ExecutionRecord } from './executionRecord';
 import { type HostTarget, resolveHost } from './nodeHosts';
 import { runCommand } from './runCommand';
 
-export const MAX_TIMEOUT_SECONDS = 3600;
 export const MAX_CONCURRENT_EXECUTIONS = 1;
 export const MAX_OUTPUT_BYTES = 1024 * 1024;
 // Unit stop + margin (also for the ssh connection), so the client outlives the unit.

@@ -3,7 +3,6 @@ import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 
 import { callToolServer } from './chatGptMcp/callToolServer';
 import type { ToolReply } from './chatGptMcp/toolFamilies';
-import { CODE_TOOLS_URL } from './mtlsServiceUrls';
 
 export type CodeToolsApi = ReturnType<typeof createCodeToolsApi>;
 
@@ -16,7 +15,7 @@ export function createCodeToolsApi(client: Pick<MtlsClient, 'fetch'>) {
     function callCodeTool(codeToolName: string, args: unknown): Promise<ToolReply> {
         return callToolServer({
             client,
-            url: `${CODE_TOOLS_URL}/code/${encodeURIComponent(codeToolName)}`,
+            path: `/code/${encodeURIComponent(codeToolName)}`,
             args,
             timeoutMs: TRANSPORT_TIMEOUT_MS,
             serverName: 'code-tools',

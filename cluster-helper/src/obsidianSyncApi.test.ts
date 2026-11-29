@@ -14,14 +14,14 @@ function mockFetch(status: number, body: unknown) {
     return mtlsFetchMock;
 }
 
-function sentRequest(fetchMock: ReturnType<typeof vi.fn>): { url: string; init: RequestInit } {
+function sentRequest(fetchMock: ReturnType<typeof vi.fn>): { path: string; init: RequestInit } {
     const [
-        url,
+        path,
         init,
     ] = fetchMock.mock.calls[0] as [string, RequestInit];
 
     return {
-        url,
+        path,
         init,
     };
 }
@@ -37,9 +37,9 @@ describe('callVaultTool', () => {
 
         await callVaultTool('search', args);
 
-        const { url, init } = sentRequest(fetchMock);
+        const { path, init } = sentRequest(fetchMock);
 
-        expect(url).toBe('https://obsidian-sync.senaev-com.svc.cluster.local:8443/vault/search');
+        expect(path).toBe('/vault/search');
         expect(init.method).toBe('POST');
         const parsed = JSON.parse(init.body as string);
 
@@ -98,9 +98,9 @@ describe('the other obsidian-sync calls', () => {
 
         await getShortLink('abc');
 
-        const { url } = sentRequest(fetchMock);
+        const { path } = sentRequest(fetchMock);
 
-        expect(url).toBe('https://obsidian-sync.senaev-com.svc.cluster.local:8443/short_links/abc');
+        expect(path).toBe('/short_links/abc');
     });
 });
 
@@ -119,9 +119,9 @@ describe('file-reference forwarding', () => {
         };
 
         await callVaultTool('upload', args);
-        const { url, init } = sentRequest(fetchMock);
+        const { path, init } = sentRequest(fetchMock);
 
-        expect(url).toBe('https://obsidian-sync.senaev-com.svc.cluster.local:8443/vault/upload');
+        expect(path).toBe('/vault/upload');
         const parsed = JSON.parse(init.body as string);
 
         expect(parsed).toEqual(args);

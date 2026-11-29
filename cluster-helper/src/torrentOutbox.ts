@@ -9,7 +9,6 @@ import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { sanitizeFileName } from 'senaev-utils/src/utils/String/sanitizeFileName/sanitizeFileName';
 
 import { logger } from './logger';
-import { MEDIA_SERVER_HELPER_URL } from './mtlsServiceUrls';
 
 type MediaServerHelperClient = Pick<MtlsClient, 'fetch'>;
 
@@ -98,7 +97,7 @@ async function processTorrentOutboxItem(client: MediaServerHelperClient, itemNam
         fileName,
     }, '📤 Sending queued torrent file to media-server-helper');
 
-    const response = await client.fetch(`${MEDIA_SERVER_HELPER_URL}/torrent-files`, {
+    const response = await client.fetch('/torrent-files', {
         method: 'POST',
         signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
         headers: {

@@ -16,6 +16,7 @@ import {
     mcpResources,
     OBSIDIAN_MCP_PATH,
     TELEGRAM_MCP_PATH,
+    NODE_SHELL_MCP_PATH,
 } from './mcpEndpoints';
 import { AuthorizationServer, createAuthorizationServer } from './oauth/authorizationServer';
 import { createGoogleLogin } from './oauth/googleLogin';
@@ -23,8 +24,14 @@ import { createGoogleLogin } from './oauth/googleLogin';
 const AUTH_DOMAIN = 'auth.example.com';
 const MCP_DOMAIN = 'mcp.example.com';
 const GRAFANA_UPSTREAM_URL = 'http://mcp-grafana.telemetry.svc.cluster.local:8000/mcp';
-const CLIENT_ID = 'https://chatgpt.com/oauth/client.json';
-const REDIRECT_URI = 'https://chatgpt.com/connector_platform_oauth_redirect';
+const CHATGPT_CLIENT = {
+    id: 'https://chatgpt.com/oauth/client.json',
+    redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+};
+const CLAUDE_CODE_CLIENT = {
+    id: 'https://claude.ai/oauth/claude-code-client-metadata',
+    redirectUri: 'http://localhost:8080/callback',
+};
 const CODE_VERIFIER = 'v'.repeat(43);
 const CODE_CHALLENGE = createHash('sha256').update(CODE_VERIFIER).digest('base64url');
 
@@ -33,17 +40,19 @@ let authorizationServer: AuthorizationServer;
 let replyToObsidianMessage: Mock<McpEndpointsOptions['replyToObsidianMessage']>;
 let replyToCodeMessage: Mock<McpEndpointsOptions['replyToCodeMessage']>;
 let replyToTelegramMessage: Mock<McpEndpointsOptions['replyToTelegramMessage']>;
+let replyToNodeShellMessage: Mock<McpEndpointsOptions['replyToNodeShellMessage']>;
 let fetchGrafana: Mock<typeof fetch>;
 
 const GOOGLE_EMAIL = 'admin@gmail.com';
 
 describe('MCP resources', () => {
-    it('serves the Obsidian, the code, the Grafana and the Telegram endpoints, Obsidian first as the default resource', () => {
+    it('serves the Obsidian, the code, the Grafana, the Telegram and the node shell endpoints, Obsidian first as the default resource', () => {
         expect(MCP_PATHS).toEqual([
             OBSIDIAN_MCP_PATH,
             CODE_MCP_PATH,
             GRAFANA_MCP_PATH,
             TELEGRAM_MCP_PATH,
+            NODE_SHELL_MCP_PATH,
         ]);
     });
 });
@@ -71,6 +80,11 @@ describe('mcpEndpoints HTTP wiring', () => {
 
             return Promise.resolve(sendResult);
         });
+        replyToNodeShellMessage = vi.fn<McpEndpointsOptions['replyToNodeShellMessage']>((_message, reply) => {
+            const sendResult = reply.code(200).send({ from: 'node-shell' });
+
+            return Promise.resolve(sendResult);
+        });
         fetchGrafana = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{"from":"grafana"}', {
             status: 200,
             headers: { 'content-type': 'application/json' },
@@ -93,6 +107,7 @@ describe('mcpEndpoints HTTP wiring', () => {
             replyToObsidianMessage,
             replyToCodeMessage,
             replyToTelegramMessage,
+            replyToNodeShellMessage,
             grafanaUpstreamUrl: GRAFANA_UPSTREAM_URL,
             fetch: fetchGrafana,
         });
@@ -102,12 +117,12 @@ describe('mcpEndpoints HTTP wiring', () => {
         await server.close();
     });
 
-    async function getAccessToken(path: string): Promise<string> {
+    async function getAccessToken(path: string, client = CHATGPT_CLIENT): Promise<string> {
         const resource = mcpResource(MCP_DOMAIN, path);
         const checked = authorizationServer.authorize({
             response_type: 'code',
-            client_id: CLIENT_ID,
-            redirect_uri: REDIRECT_URI,
+            client_id: client.id,
+            redirect_uri: client.redirectUri,
             state: 'state',
             code_challenge: CODE_CHALLENGE,
             code_challenge_method: 'S256',
@@ -131,8 +146,8 @@ describe('mcpEndpoints HTTP wiring', () => {
         const { status, body } = await authorizationServer.token({
             grant_type: 'authorization_code',
             code: new URL(outcome.location).searchParams.get('code') ?? '',
-            client_id: CLIENT_ID,
-            redirect_uri: REDIRECT_URI,
+            client_id: client.id,
+            redirect_uri: client.redirectUri,
             code_verifier: CODE_VERIFIER,
             resource,
         });
@@ -234,6 +249,29 @@ describe('mcpEndpoints HTTP wiring', () => {
             expect(fetchGrafana).not.toHaveBeenCalled();
         });
 
+        it.each([
+            CHATGPT_CLIENT,
+            CLAUDE_CODE_CLIENT,
+        ])('routes a /node-shell request authenticated as $id', async (client) => {
+            const accessToken = await getAccessToken(NODE_SHELL_MCP_PATH, client);
+            const response = await postMcp(NODE_SHELL_MCP_PATH, accessToken);
+            const body = response.json();
+            const argument = expect.anything();
+
+            expect(body).toEqual({ from: 'node-shell' });
+            expect(replyToNodeShellMessage).toHaveBeenCalledWith(argument, argument);
+            expect(replyToTelegramMessage).not.toHaveBeenCalled();
+            expect(fetchGrafana).not.toHaveBeenCalled();
+        });
+
+        it('rejects a /telegram token at /node-shell', async () => {
+            const accessToken = await getAccessToken(TELEGRAM_MCP_PATH);
+            const response = await postMcp(NODE_SHELL_MCP_PATH, accessToken);
+
+            expect(response.statusCode).toBe(401);
+            expect(replyToNodeShellMessage).not.toHaveBeenCalled();
+        });
+
         it('sends a valid /grafana request to mcp-grafana', async () => {
             const accessToken = await getAccessToken(GRAFANA_MCP_PATH);
             const response = await postMcp(GRAFANA_MCP_PATH, accessToken);
@@ -260,6 +298,7 @@ describe('mcpEndpoints HTTP wiring', () => {
             OBSIDIAN_MCP_PATH,
             CODE_MCP_PATH,
             TELEGRAM_MCP_PATH,
+            NODE_SHELL_MCP_PATH,
         ])('answers GET %s with 405, as it has no SSE stream', async (path) => {
             const response = await server.inject({
                 url: path,

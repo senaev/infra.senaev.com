@@ -6,7 +6,7 @@ import type { Signal } from '../Signal/Signal';
 
 import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials';
 
-export type MtlsFetch = (url: string | URL, init?: RequestInit) => Promise<Response>;
+export type MtlsFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
 export type MtlsClient = {
     fetch: MtlsFetch;
@@ -18,12 +18,10 @@ function createAgent(credentials: TlsCredentials): Agent {
 }
 
 /**
- * A fetch that talks to one origin with a client certificate. The server certificate is checked
- * the standard way: against our CA, and against the host name of the URL. The credentials
- * are never sent anywhere else: another origin and every redirect are refused.
- *
- * `origin` must be a normal origin, like `https://host:8443`, with no path and no trailing
- * slash. Any other form matches no URL, so every request is refused.
+ * Sends requests with a client certificate to a single origin, such as `https://host:8443`
+ * without a trailing slash.
+ * Pass a path starting with a single slash, such as `/status?ready=true`.
+ * The client verifies the server certificate against the CA and hostname and refuses redirects.
  *
  * `credentials` comes from `watchTlsCredentials`, which the caller owns and stops. Each renewal
  * is used for new connections; the old connections finish their requests first. `close()`
@@ -43,11 +41,15 @@ export function createMtlsClient({ origin, credentials }: { origin: string; cred
     });
 
     return {
-        fetch: (url, init) => {
-            const target = new URL(url);
+        fetch: (path, init) => {
+            if (!path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) {
+                return Promise.reject(new Error('Pass a path starting with a single slash'));
+            }
 
-            if (target.origin !== origin) {
-                return Promise.reject(new Error(`Refusing to send the client certificate to ${target.origin}`));
+            const target = URL.parse(`${origin}${path}`);
+
+            if (target?.origin !== origin) {
+                return Promise.reject(new Error('Refusing to send the client certificate outside the configured origin'));
             }
 
             // The two Response and RequestInit types describe the same object. Only their declarations differ.

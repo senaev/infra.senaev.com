@@ -98,6 +98,7 @@ const assistant = createLoginAssistant({
             chatId: String(allowedUserId),
             token,
             disableLinkPreview: true,
+            replyMarkup: undefined,
             replyToMessageId,
             onSendError: (error) => {
                 sendFailed = true;

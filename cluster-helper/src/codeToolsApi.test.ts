@@ -64,7 +64,7 @@ describe('code operation proxy', () => {
                 headers: { 'Content-Type': 'application/json' },
             });
 
-            expect(fetchMock).toHaveBeenLastCalledWith(`https://senaev-code-tools.senaev-com.svc.cluster.local:8443/code/${name}`, expectedObject);
+            expect(fetchMock).toHaveBeenLastCalledWith(`/code/${name}`, expectedObject);
         }
     });
 

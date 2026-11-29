@@ -1,0 +1,403 @@
+import { randomUUID } from 'node:crypto';
+
+import type { FastifyBaseLogger } from 'fastify';
+import type {
+    NodeShellApi, NodeShellExecutionResult, StartExecutionResult, StopExecutionResult,
+} from 'senaev-utils/src/nodeShell/nodeShellApi';
+import type { NodeShellCommand, NodeShellExecutionOutput } from 'senaev-utils/src/nodeShell/nodeShellContract';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
+import type { TelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
+import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
+
+import {
+    approvalButtons, type ApprovalDecision, formatApprovalMessage,
+} from './approvalMessage';
+
+export const MAX_STATUS_WAIT_SECONDS = 25;
+const APPROVAL_TTL_MS = 10 * 60 * 1000;
+const RESULT_RETENTION_MS = 60 * 60 * 1000;
+const POLL_INTERVAL_MS = 2000;
+// node-shell's local wait process gets 70 extra seconds for shutdown and SSH overhead.
+// Allow more time to receive the final result. A polling timeout leaves the command's outcome unknown.
+const RESULT_GRACE_MS = 2 * 60 * 1000;
+
+/** What the agent asks for; the user approves exactly this. */
+export type NodeCommandRequest = NodeShellCommand & {
+    context: string;
+    actionDescription: string;
+    expectedOutcome: string;
+};
+
+type CommandOutput = Partial<NodeShellExecutionOutput>;
+
+type CommandCompletion = CommandOutput & {
+    completionReason: 'succeeded' | 'failed' | 'stopped' | 'user_rejected' | 'approval_expired';
+    error?: string;
+};
+
+type NodeCommandStatus =
+    | { type: 'pending_approval' }
+    | { type: 'execution' }
+    | (CommandCompletion & { type: 'completed'; finishedAt: string });
+
+export type NodeCommandState = {
+    requestId: string;
+    host: string;
+    createdAt: string;
+    expiresAt: string;
+    status: NodeCommandStatus;
+};
+
+type NodeCommandStatusResult = NodeCommandState | {
+    requestId: string;
+    status: { type: 'not_found' };
+};
+
+export type PostApprovalMessage = (parameters: {
+    text: string;
+    replyMarkup: InlineKeyboardMarkup;
+    onSendError: () => void;
+}) => TelegramEditableMessage;
+
+type Entry = {
+    request: NodeCommandRequest;
+    state: NodeCommandState;
+    message: TelegramEditableMessage;
+    expiryTimer: NodeJS.Timeout;
+    starting: Promise<StartExecutionResult> | undefined;
+    statusWaiters: Set<() => void>;
+};
+
+function delay(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+        setTimeout(resolve, ms).unref();
+    });
+}
+
+function outputOf({
+    exitCode, signal, stdout, stderr, outputTruncated,
+}: NodeShellExecutionResult): CommandOutput {
+    return {
+        ...exitCode !== undefined && { exitCode },
+        ...signal !== undefined && { signal },
+        ...stdout !== undefined && { stdout },
+        ...stderr !== undefined && { stderr },
+        ...outputTruncated !== undefined && { outputTruncated },
+    };
+}
+
+/**
+ * The node command requests, in memory only: a restart of cluster-helper forgets them all.
+ * A request runs once because the user approves it once; nothing here resends or retries it.
+ */
+export class NodeCommandRequests {
+    private readonly entries = new Map<string, Entry>();
+    private readonly nodeShell: NodeShellApi;
+    private readonly postApprovalMessage: PostApprovalMessage;
+    private readonly logger: Pick<FastifyBaseLogger, 'info' | 'warn' | 'error'>;
+
+    public constructor({
+        nodeShell, postApprovalMessage, logger,
+    }: {
+        nodeShell: NodeShellApi;
+        postApprovalMessage: PostApprovalMessage;
+        logger: Pick<FastifyBaseLogger, 'info' | 'warn' | 'error'>;
+    }) {
+        this.nodeShell = nodeShell;
+        this.postApprovalMessage = postApprovalMessage;
+        this.logger = logger;
+    }
+
+    /** Starts sending the approval message and returns the request state immediately. */
+    public submit(request: NodeCommandRequest): NodeCommandState {
+        const requestId = randomUUID();
+        const createdAt = new Date();
+        const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
+        const text = formatApprovalMessage({
+            requestId,
+            request,
+            expiresAt,
+            outcome: undefined,
+        });
+
+        const message = this.postApprovalMessage({
+            text,
+            replyMarkup: approvalButtons(requestId),
+            onSendError: () => this.failApprovalDelivery(requestId),
+        });
+        const entry: Entry = {
+            request,
+            state: {
+                requestId,
+                host: request.host,
+                status: { type: 'pending_approval' },
+                createdAt: createdAt.toISOString(),
+                expiresAt: expiresAt.toISOString(),
+            },
+            message,
+            expiryTimer: setTimeout(() => this.expire(requestId), APPROVAL_TTL_MS).unref(),
+            starting: undefined,
+            statusWaiters: new Set(),
+        };
+
+        this.entries.set(requestId, entry);
+
+        this.logger.info({
+            requestId,
+            host: request.host,
+            timeoutSeconds: request.timeoutSeconds,
+        }, '🙋 Node command waits for approval');
+
+        return entry.state;
+    }
+
+    /**
+     * Returns the current state, waiting up to `waitSeconds` for an active request to change.
+     * Returns `not_found` for an unknown request.
+     */
+    public async status(requestId: string, waitSeconds: number): Promise<NodeCommandStatusResult> {
+        const entry = this.entries.get(requestId);
+        const notFound = {
+            requestId,
+            status: { type: 'not_found' },
+        } as const;
+
+        if (entry === undefined) {
+            return notFound;
+        }
+
+        if (waitSeconds > 0 && entry.state.status.type !== 'completed') {
+            await new Promise<void>((resolve) => {
+                const finishWaiting = () => {
+                    clearTimeout(timer);
+                    entry.statusWaiters.delete(finishWaiting);
+                    resolve();
+                };
+                const timer = setTimeout(finishWaiting, waitSeconds * 1000).unref();
+
+                entry.statusWaiters.add(finishWaiting);
+            });
+        }
+
+        return this.entries.get(requestId)?.state ?? notFound;
+    }
+
+    /** Stops the running execution for this request ID. */
+    public async stop(requestId: string): Promise<StopExecutionResult> {
+        const starting = this.entries.get(requestId)?.starting;
+
+        // Let the executor register an in-flight start. A failed response can still mean it started.
+        await starting?.catch(() => undefined);
+
+        return this.nodeShell.stopExecution(requestId);
+    }
+
+    /** Applies the owner's decision to a pending request. */
+    public decide(requestId: string, decision: ApprovalDecision): void {
+        const entry = this.entries.get(requestId);
+
+        if (entry?.state.status.type !== 'pending_approval') {
+            return;
+        }
+
+        if (Date.now() >= Date.parse(entry.state.expiresAt)) {
+            this.expire(requestId);
+
+            return;
+        }
+
+        clearTimeout(entry.expiryTimer);
+        this.logger.info({
+            requestId,
+            host: entry.request.host,
+            decision,
+        }, '🧑‍⚖️ Node command decided');
+
+        if (decision === 'reject') {
+            this.finish(entry, { completionReason: 'user_rejected' }, '❌ Rejected.');
+
+            return;
+        }
+
+        this.update(entry, { type: 'execution' }, '✅ Approved, running…');
+        void this.run(entry);
+    }
+
+    private async run(entry: Entry): Promise<void> {
+        const { requestId } = entry.state;
+        const {
+            host, command, timeoutSeconds,
+        } = entry.request;
+        let started;
+
+        try {
+            entry.starting = this.nodeShell.startExecution(requestId, {
+                host,
+                command,
+                timeoutSeconds,
+            });
+            started = await entry.starting;
+        } catch (error) {
+            this.logger.error({
+                err: wrapError(error),
+                requestId,
+            }, '❌ Failed to send a node command to node-shell');
+            this.fail(entry, `node-shell could not be reached, so the command may or may not have started: ${stringifyUnknownError(error)}`);
+
+            return;
+        } finally {
+            entry.starting = undefined;
+        }
+
+        if (started.kind === 'refused') {
+            this.fail(entry, `node-shell refused the command: ${started.message}`);
+
+            return;
+        }
+
+        const deadline = Date.now() + timeoutSeconds * 1000 + RESULT_GRACE_MS;
+
+        while (Date.now() < deadline) {
+            await delay(POLL_INTERVAL_MS);
+
+            let execution: NodeShellExecutionResult | undefined;
+
+            try {
+                execution = await this.nodeShell.getExecution(requestId);
+            } catch (error) {
+                // node-shell is unreachable for a moment: the command goes on, so ask again.
+                this.logger.warn({
+                    err: wrapError(error),
+                    requestId,
+                }, '⚠️ Failed to read a node command from node-shell');
+                continue;
+            }
+
+            if (execution === undefined) {
+                this.fail(entry, 'node-shell does not know the command any more (it restarted); it may still run on the host');
+
+                return;
+            }
+
+            if (execution.status !== 'running') {
+                this.finishExecution(entry, execution);
+
+                return;
+            }
+        }
+
+        this.fail(entry, 'node-shell did not report the end of the command in time; it may still run on the host');
+    }
+
+    private finishExecution(entry: Entry, execution: NodeShellExecutionResult): void {
+        const output = outputOf(execution);
+
+        if (execution.status === 'stopped') {
+            this.finish(entry, {
+                ...output,
+                completionReason: 'stopped',
+            }, '⏹️ Stopped.');
+
+            return;
+        }
+
+        if (execution.status === 'completed') {
+            this.finish(entry, {
+                completionReason: execution.exitCode === 0 ? 'succeeded' : 'failed',
+                ...output,
+            }, `🏁 Completed, exit code ${String(execution.exitCode)}.`);
+
+            return;
+        }
+
+        this.finish(entry, {
+            completionReason: 'failed',
+            ...output,
+            error: execution.error ?? `node-shell reported the command as ${execution.status}`,
+        }, '💥 Failed.');
+    }
+
+    private fail(entry: Entry, error: string): void {
+        this.finish(entry, {
+            completionReason: 'failed',
+            error,
+        }, '💥 Failed.');
+    }
+
+    private failApprovalDelivery(requestId: string): void {
+        const entry = this.entries.get(requestId);
+
+        if (entry?.state.status.type !== 'pending_approval') {
+            return;
+        }
+
+        clearTimeout(entry.expiryTimer);
+        this.fail(entry, 'Telegram could not deliver the approval message.');
+    }
+
+    private expire(requestId: string): void {
+        const entry = this.entries.get(requestId);
+
+        if (entry?.state.status.type !== 'pending_approval') {
+            return;
+        }
+
+        clearTimeout(entry.expiryTimer);
+        this.finish(entry, { completionReason: 'approval_expired' }, '⌛ The approval expired.');
+    }
+
+    private finish(entry: Entry, completion: CommandCompletion, outcome: string): void {
+        const { requestId } = entry.state;
+        const status: NodeCommandStatus = {
+            type: 'completed',
+            ...completion,
+            finishedAt: new Date().toISOString(),
+        };
+
+        this.update(entry, status, outcome);
+        this.logger.info({
+            requestId,
+            host: entry.request.host,
+            status: status.type,
+            completionReason: status.completionReason,
+            exitCode: status.exitCode,
+        }, '🏁 Node command request finished');
+
+        // Kept for an hour so that the agent can read the result, then forgotten.
+        setTimeout(() => this.entries.delete(requestId), RESULT_RETENTION_MS).unref();
+    }
+
+    private update(entry: Entry, status: NodeCommandStatus, outcome: string): void {
+        entry.state = {
+            ...entry.state,
+            status,
+        };
+
+        for (const finishWaiting of entry.statusWaiters) {
+            finishWaiting();
+        }
+
+        this.rewriteMessage(entry, outcome);
+    }
+
+    private rewriteMessage(entry: Entry, outcome: string): void {
+        const { message, request } = entry;
+        const { requestId, expiresAt } = entry.state;
+
+        message.edit({
+            text: formatApprovalMessage({
+                requestId,
+                request,
+                expiresAt: new Date(expiresAt),
+                outcome,
+            }),
+            replyMarkup: { inline_keyboard: [] },
+        }).catch((error: unknown) => {
+            this.logger.error({
+                err: wrapError(error),
+                requestId,
+            }, '❌ Failed to update the Telegram message of a node command');
+        });
+    }
+}

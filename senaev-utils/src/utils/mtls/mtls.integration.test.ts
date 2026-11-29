@@ -103,15 +103,22 @@ async function createPki() {
 }
 
 describe('mTLS between a client and a server', () => {
-    it('serves the allowed caller', async () => {
+    it('sends the path and query to the configured origin', async () => {
         const pki = await createPki();
-        const { origin } = await startServer(pki.server);
-        const response = await startClient(origin, pki.client).fetch(`${origin}/`);
+        const { origin, server } = await startServer(pki.server);
+        const requests: (string | undefined)[] = [];
+
+        server.on('request', (request) => {
+            requests.push(request.url);
+        });
+
+        const response = await startClient(origin, pki.client).fetch('/status?ready=true');
 
         expect(response.status).toBe(200);
         const text = await response.text();
 
         expect(text).toBe('ok');
+        expect(requests).toEqual(['/status?ready=true']);
     });
 
     it('refuses a client without a certificate', async () => {
@@ -138,7 +145,7 @@ describe('mTLS between a client and a server', () => {
         const response = startClient(origin, {
             ...stranger,
             ca: pki.ca.certificatePem,
-        }).fetch(`${origin}/`);
+        }).fetch('/');
 
         await expect(response).rejects.toThrow();
     });
@@ -152,7 +159,7 @@ describe('mTLS between a client and a server', () => {
         });
         const { origin } = await startServer(pki.server);
 
-        const response = startClient(origin, serverOnly).fetch(`${origin}/`);
+        const response = startClient(origin, serverOnly).fetch('/');
 
         await expect(response).rejects.toThrow();
     });
@@ -165,7 +172,7 @@ describe('mTLS between a client and a server', () => {
             usage: 'client',
         });
         const { origin } = await startServer(pki.server);
-        const response = await startClient(origin, other).fetch(`${origin}/`);
+        const response = await startClient(origin, other).fetch('/');
 
         expect(response.status).toBe(403);
         const text = await response.text();
@@ -196,7 +203,7 @@ describe('mTLS between a client and a server', () => {
             ...certificate,
         });
         const { origin } = await startServer(pki.server);
-        const response = await startClient(origin, lookalike).fetch(`${origin}/`);
+        const response = await startClient(origin, lookalike).fetch('/');
 
         expect(response.status).toBe(403);
     });
@@ -207,10 +214,10 @@ describe('mTLS between a client and a server', () => {
         const { origin } = await startServer(pki.server, () => now);
         const client = startClient(origin, pki.client);
 
-        expect((await client.fetch(`${origin}/`)).status).toBe(200);
+        expect((await client.fetch('/')).status).toBe(200);
         now = new Date(Date.now() + 48 * HOUR_MS);
 
-        const response = await client.fetch(`${origin}/`);
+        const response = await client.fetch('/');
 
         expect(response.status).toBe(401);
         const text = await response.text();
@@ -227,7 +234,7 @@ describe('mTLS between a client and a server', () => {
         });
         const { origin } = await startServer(wrongHost);
 
-        const response = startClient(origin, pki.client).fetch(`${origin}/`);
+        const response = startClient(origin, pki.client).fetch('/');
 
         await expect(response).rejects.toThrow();
     });
@@ -254,8 +261,8 @@ describe('mTLS between a client and a server', () => {
         expect((await startClient(oldServerNewClient.origin, {
             ...renewedClient,
             ca: renewedCa.certificatePem,
-        }).fetch(`${oldServerNewClient.origin}/`)).status).toBe(200);
-        expect((await startClient(newServerOldClient.origin, pki.client).fetch(`${newServerOldClient.origin}/`)).status).toBe(200);
+        }).fetch('/')).status).toBe(200);
+        expect((await startClient(newServerOldClient.origin, pki.client).fetch('/')).status).toBe(200);
     });
 
     it('refuses a server certificate of another CA', async () => {
@@ -268,19 +275,26 @@ describe('mTLS between a client and a server', () => {
         });
         const { origin } = await startServer(impostor);
 
-        const response = startClient(origin, pki.client).fetch(`${origin}/`);
+        const response = startClient(origin, pki.client).fetch('/');
 
         await expect(response).rejects.toThrow();
     });
 
-    it('does not send the certificate to another origin', async () => {
+    it('rejects fetch inputs that are not rooted paths', async () => {
         const pki = await createPki();
         const { origin } = await startServer(pki.server);
         const client = startClient(origin, pki.client);
 
-        const response = client.fetch('https://localhost:1/');
+        for (const input of [
+            `${origin}/status`,
+            'status',
+            '//localhost:1/',
+            '/\\localhost:1/',
+        ]) {
+            const response = client.fetch(input);
 
-        await expect(response).rejects.toThrow('Refusing to send the client certificate');
+            await expect(response).rejects.toThrow('Pass a path starting with a single slash');
+        }
     });
 
     it('does not follow a redirect, also to a server that would accept the certificate', async () => {
@@ -299,9 +313,9 @@ describe('mTLS between a client and a server', () => {
             response.end();
         });
 
-        const response2 = startClient(redirecting.origin, pki.client).fetch(`${redirecting.origin}/`);
+        const response = startClient(redirecting.origin, pki.client).fetch('/', { redirect: 'follow' });
 
-        await expect(response2).rejects.toThrow();
+        await expect(response).rejects.toThrow();
         expect(requestsToTarget).toEqual([]);
     });
 
@@ -315,7 +329,7 @@ describe('mTLS between a client and a server', () => {
         });
 
         clients.push(client);
-        expect((await client.fetch(`${origin}/`)).status).toBe(200);
+        expect((await client.fetch('/')).status).toBe(200);
 
         const renewedCa = await createTestCa('renewed-ca');
         const renewedServer = await issueTestCertificate({
@@ -329,7 +343,7 @@ describe('mTLS between a client and a server', () => {
             usage: 'client',
         });
 
-        const response = startClient(origin, renewedClient).fetch(`${origin}/`);
+        const response = startClient(origin, renewedClient).fetch('/');
 
         await expect(response).rejects.toThrow();
 
@@ -340,6 +354,6 @@ describe('mTLS between a client and a server', () => {
 
         clientCredentials.dispatch(toCredentialsResult);
 
-        expect((await client.fetch(`${origin}/`)).status).toBe(200);
+        expect((await client.fetch('/')).status).toBe(200);
     });
 });

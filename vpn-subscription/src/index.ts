@@ -10,9 +10,7 @@ import {
 import { isFunction } from 'senaev-utils/src/utils/Function/isFunction';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import {
-    CLUSTER_HELPER_URL, type ClusterHelperTelegramApi, createClusterHelperTelegramApi,
-} from './clusterHelperTelegramApi';
+import { type ClusterHelperTelegramApi, createClusterHelperTelegramApi } from './clusterHelperTelegramApi';
 import { logger } from './logger';
 import {
     PORT,
@@ -25,6 +23,9 @@ import {
 } from './env';
 import { renderInstructionsPage } from './renderInstructionsPage';
 import { logController, logServerError } from './requestLogging';
+
+// The host must match the DNS name in cluster-helper's certificate.
+const CLUSTER_HELPER_ORIGIN = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';
 
 const TITLE = 'Senaev🔐VPN';
 const ANNOUNCEMENTS = [
@@ -282,7 +283,7 @@ async function main(): Promise<void> {
     subscribeShutdown(() => certificates.stop());
 
     const clusterHelperClient = createMtlsClient({
-        origin: CLUSTER_HELPER_URL,
+        origin: CLUSTER_HELPER_ORIGIN,
         credentials: certificates.credentials,
     });
 

@@ -95,7 +95,7 @@ afterAll(async () => {
 describe('the mTLS server of cluster-helper', () => {
     it('sends a Telegram message for vpn-subscription with the bot token', async () => {
         const sendMessageRequestResult = sendMessageRequest();
-        const response = await vpnSubscriptionClient.fetch(`${origin}/telegram/send-message`, sendMessageRequestResult);
+        const response = await vpnSubscriptionClient.fetch('/telegram/send-message', sendMessageRequestResult);
 
         expect(response.status).toBe(204);
         expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith({
@@ -106,7 +106,7 @@ describe('the mTLS server of cluster-helper', () => {
 
     it('refuses another service with a valid certificate and sends nothing', async () => {
         const sendMessageRequestResult = sendMessageRequest();
-        const response = await otherServiceClient.fetch(`${origin}/telegram/send-message`, sendMessageRequestResult);
+        const response = await otherServiceClient.fetch('/telegram/send-message', sendMessageRequestResult);
 
         expect(response.status).toBe(403);
         expect(sendTelegramMessage).not.toHaveBeenCalled();
@@ -121,6 +121,6 @@ describe('the mTLS server of cluster-helper', () => {
     });
 
     it('has no other route for the allowed service', async () => {
-        expect((await vpnSubscriptionClient.fetch(`${origin}/alertmanager/heartbeat`, { method: 'POST' })).status).toBe(404);
+        expect((await vpnSubscriptionClient.fetch('/alertmanager/heartbeat', { method: 'POST' })).status).toBe(404);
     });
 });

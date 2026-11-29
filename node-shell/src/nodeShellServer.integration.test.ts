@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'node:net';
 
+import { createNodeShellApi } from 'senaev-utils/src/nodeShell/nodeShellApi';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
@@ -14,11 +15,6 @@ import { CLUSTER_HELPER } from './callers';
 import type { ExecutionManager } from './executionManager';
 import type { ExecutionRecord } from './executionRecord';
 import { createNodeShellServer } from './nodeShellServer';
-
-// The routes need only the limits of the manager, not the hosts: no env here.
-vi.mock('./nodeHosts', () => {
-    return { resolveHost: vi.fn() };
-});
 
 const record: ExecutionRecord = {
     executionId: 'e1',
@@ -95,6 +91,7 @@ beforeAll(async () => {
 beforeEach(() => {
     manager.start.mockReset();
     manager.get.mockReset();
+    manager.stop.mockReset();
 });
 
 afterAll(async () => {
@@ -112,8 +109,8 @@ describe('createNodeShellServer', () => {
             record,
         });
 
-        const putResult = put(validBody);
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, putResult);
+        const requestInit = put(validBody);
+        const response = await clusterHelperClient.fetch('/executions/e1', requestInit);
 
         expect(response.status).toBe(202);
         const body = response.json();
@@ -162,8 +159,8 @@ describe('createNodeShellServer', () => {
             }
             : { kind });
 
-        const putResult = put(validBody);
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, putResult);
+        const requestInit = put(validBody);
+        const response = await clusterHelperClient.fetch('/executions/e1', requestInit);
 
         expect(response.status).toBe(status);
     });
@@ -174,6 +171,13 @@ describe('createNodeShellServer', () => {
             {
                 ...validBody,
                 command: '',
+            },
+        ],
+        [
+            'a command containing a NUL byte',
+            {
+                ...validBody,
+                command: 'hostname\0',
             },
         ],
         [
@@ -198,16 +202,16 @@ describe('createNodeShellServer', () => {
             },
         ],
     ])('answers 400 to %s and starts nothing', async (_case, body) => {
-        const putResult = put(body);
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, putResult);
+        const requestInit = put(body);
+        const response = await clusterHelperClient.fetch('/executions/e1', requestInit);
 
         expect(response.status).toBe(400);
         expect(manager.start).not.toHaveBeenCalled();
     });
 
     it('answers 400 to an execution ID that is not safe as a unit name', async () => {
-        const putResult = put(validBody);
-        const response = await clusterHelperClient.fetch(`${origin}/executions/a.b_c`, putResult);
+        const requestInit = put(validBody);
+        const response = await clusterHelperClient.fetch('/executions/a.b_c', requestInit);
 
         expect(response.status).toBe(400);
         expect(manager.start).not.toHaveBeenCalled();
@@ -223,8 +227,8 @@ describe('createNodeShellServer', () => {
             }
             : undefined));
 
-        const found = await clusterHelperClient.fetch(`${origin}/executions/e1`);
-        const missing = await clusterHelperClient.fetch(`${origin}/executions/e2`);
+        const found = await clusterHelperClient.fetch('/executions/e1');
+        const missing = await clusterHelperClient.fetch('/executions/e2');
 
         expect(found.status).toBe(200);
         const body = found.json();
@@ -254,7 +258,7 @@ describe('createNodeShellServer', () => {
             record,
         });
 
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, { method: 'DELETE' });
+        const response = await clusterHelperClient.fetch('/executions/e1', { method: 'DELETE' });
 
         expect(response.status).toBe(status);
         const body = response.json();
@@ -275,14 +279,26 @@ describe('createNodeShellServer', () => {
     ] as const)('answers a %s DELETE with %i', async (kind, status) => {
         manager.stop.mockResolvedValue({ kind });
 
-        const response = await clusterHelperClient.fetch(`${origin}/executions/e1`, { method: 'DELETE' });
+        const response = await clusterHelperClient.fetch('/executions/e1', { method: 'DELETE' });
 
         expect(response.status).toBe(status);
     });
 
+    it('stops an execution from the shared client over mTLS', async () => {
+        manager.stop.mockResolvedValue({
+            kind: 'stopped',
+            record,
+        });
+        const api = createNodeShellApi(clusterHelperClient);
+        const stop = api.stopExecution('e1');
+
+        await expect(stop).resolves.toBe('stopped');
+        expect(manager.stop).toHaveBeenCalledExactlyOnceWith('e1');
+    });
+
     it('refuses another service with a valid certificate and starts nothing', async () => {
-        const putResult = put(validBody);
-        const response = await otherServiceClient.fetch(`${origin}/executions/e1`, putResult);
+        const requestInit = put(validBody);
+        const response = await otherServiceClient.fetch('/executions/e1', requestInit);
 
         expect(response.status).toBe(403);
         expect(manager.start).not.toHaveBeenCalled();

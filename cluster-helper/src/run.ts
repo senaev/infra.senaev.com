@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto';
 
+import { createNodeShellApi } from 'senaev-utils/src/nodeShell/nodeShellApi';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 import { callTelegramApi } from 'senaev-utils/src/utils/TelegramApi/callTelegramApi';
 import { getCurrentTelegramBotInfo } from 'senaev-utils/src/utils/TelegramApi/getCurrentTelegramBotInfo';
+import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
@@ -13,12 +15,13 @@ import { createInternalServer } from './createInternalServer';
 import { createMtlsServer } from './createMtlsServer';
 import { createPublicServer, TELEGRAM_WEBHOOK_PATH } from './createPublicServer';
 import {
-    API_DOMAIN, TG_CLUSTER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
+    API_DOMAIN, TG_CLUSTER_CHAT_ID, TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
 import { logger } from './logger';
 import {
-    CODE_TOOLS_URL, MEDIA_SERVER_HELPER_URL, OBSIDIAN_SYNC_URL,
+    CODE_TOOLS_URL, MEDIA_SERVER_HELPER_URL, NODE_SHELL_URL, OBSIDIAN_SYNC_URL,
 } from './mtlsServiceUrls';
+import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createObsidianSyncApi } from './obsidianSyncApi';
 import { logStartupStep } from './startupTimer';
 import { startTorrentOutboxProcessor } from './torrentOutbox';
@@ -74,6 +77,20 @@ export async function run(): Promise<void> {
     const codeToolsClient = createServiceClient(CODE_TOOLS_URL);
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
     const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL);
+    const nodeShellClient = createServiceClient(NODE_SHELL_URL);
+    const nodeCommandRequests = new NodeCommandRequests({
+        nodeShell: createNodeShellApi(nodeShellClient),
+        postApprovalMessage: ({
+            text, replyMarkup, onSendError,
+        }) => sendTelegramEditableMessage({
+            chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
+            text,
+            token: TG_TOKEN_SENAEV_COM_BOT,
+            replyMarkup,
+            onSendError,
+        }),
+        logger,
+    });
 
     logStartupStep('mTLS clients started');
 
@@ -86,6 +103,7 @@ export async function run(): Promise<void> {
     const publicServer = await createPublicServer({
         obsidianSyncApi,
         codeToolsApi,
+        nodeCommandRequests,
         botUser,
         webhookSecretToken,
     });

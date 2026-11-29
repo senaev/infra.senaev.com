@@ -1,14 +1,9 @@
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 
-export type CommandResult = {
-    /** `null` when a signal ended the process. */
-    exitCode: number | null;
-    signal: string | null;
-    stdout: string;
-    stderr: string;
-    /** Output beyond `maxOutputBytes` of a stream was dropped. */
-    outputTruncated: boolean;
+import type { NodeShellExecutionOutput } from 'senaev-utils/src/nodeShell/nodeShellContract';
+
+export type CommandResult = NodeShellExecutionOutput & {
     /** node-shell killed the local process at `deadlineMs`. */
     deadlineExceeded: boolean;
 };

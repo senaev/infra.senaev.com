@@ -52,8 +52,8 @@ Approve / Reject buttons before running a command on the chosen node.
 
 ## Request fields
 
-In addition to the node, command, request ID, expiry and execution timeout, every
-command request includes these three explanatory fields, all shown in Telegram:
+In addition to the node, command, and execution timeout, every submission includes these
+three explanatory fields, all shown in Telegram:
 
 | Field | Description for the calling agent | Example |
 |---|---|---|
@@ -64,33 +64,31 @@ command request includes these three explanatory fields, all shown in Telegram:
 The 128-character and one-sentence guidance belongs in the command/tool description
 and skill instructions only. Do not add runtime length/sentence validation,
 truncation, or schema `maxLength` for these explanatory fields. Keep action description
-and expected outcome concise as description guidance as well.
+and expected outcome concise as description guidance as well. The full formatted approval
+message must fit in one Telegram message.
 
 The explanations assist the user; execution always uses the exact displayed command.
 Bind the approval to an immutable request, including its node and explanatory fields.
 
 ## Asynchronous API
 
-Approval can take up to 10 minutes plus the command runtime, longer than the timeouts of
-MCP clients (ChatGPT connectors), proxies and some harnesses. So no call waits for the
-approval or the command:
+The owner has ten minutes from request creation to approve the command.
 
-- `submit` saves the request, posts it to Telegram and returns `requestId` at once,
-  with status `pending_approval`.
-- `status(requestId, wait?)` reads the saved state: `pending_approval`, `running`,
-  `completed` (stdout, stderr, exit code), `USER_REJECTED`, `APPROVAL_EXPIRED` or
-  `failed` (for example, node unreachable). With `wait` (at most 25 seconds), it holds
-  the call until the status changes or `wait` ends, so the agent polls rarely.
-- `status` only reads; it never starts, retries or approves anything. Calling it any
-  number of times, from any reconnect, is safe.
-- Only the cluster-helper client that submitted a request can read its status.
-- Keep a final result for 1 hour after it is reached, then delete it; `status` then
-  returns `not_found`. This is result delivery state, not history.
-- The skill tells agents to submit once, then poll `status` with `wait` until a final
-  status. Same pattern as the code tools operations
-  ([`OperationManager.ts`](../../senaev-utils/src/operations/OperationManager.ts),
-  [async code operations](../2026-10-11-09-13-async-code-operations/README.md)), but
-  with persistent state, so a restart of cluster-helper keeps the result.
+- `submit` returns a `requestId` while it sends the Telegram approval message.
+- `status(requestId, waitSeconds?)` returns a request whose `status.type` is `not_found`,
+  `pending_approval`, `execution`, or `completed`. Approval moves the request to `execution`.
+  With `waitSeconds` (at most 25 seconds), the call waits for a status change or the time limit.
+- `stop(requestId)` stops a running execution without another approval. The outcome is
+  `stopped`, `not_running`, or `not_found`. Use `status` for the final execution result.
+- A `completed` status includes `completionReason` and `finishedAt`. A command that exits on its
+  own gives `succeeded` with exit code zero and `failed` with a nonzero exit code. An executor failure
+  gives `failed`. An explicit stop gives `stopped`. Rejection and expiration give `user_rejected`
+  and `approval_expired`, respectively.
+  Read `status.exitCode`, `status.stdout`, `status.stderr`, `status.signal`, and `status.outputTruncated`
+  when present. Executor and approval delivery failures include a diagnostic `status.error`.
+- Submit once, then poll `status` with `waitSeconds` until `status.type` is `completed`. Any client
+  authenticated to `/node-shell` can check the status or stop an execution with the request ID.
+  Completed results are available for up to one hour.
 
 ## Plan
 
@@ -100,26 +98,27 @@ approval or the command:
 2. ~~Decide the cluster-helper → executor authentication~~: mTLS (2026-11-22).
 3. Check from a test pod with `privileged: true` and `hostPID: true` on hetzner that
    `nsenter -t 1 -a -- hostname` and `nsenter -t 1 -a -- ssh ... root@<node> hostname` work.
-4. Implement persistent request/approval state in cluster-helper, with the asynchronous
-   `submit` / `status` API (see Asynchronous API). Only the authorized
-   Telegram user can approve; rejection returns `USER_REJECTED`, expiry `APPROVAL_EXPIRED`.
+4. **Done in [`cluster-helper/src/nodeShell/`](../../cluster-helper/src/nodeShell/) (not deployed yet).**
+   Implement request/approval state in cluster-helper, in memory (2026-11-28), with the asynchronous
+   `submit` / `status` / `stop` API (see Asynchronous API). Only the authorized Telegram user can approve.
    The `requestId` is also the execution ID: a request runs at most once, so it needs no other
    ID. It uses the execution ID format of node-shell (`[A-Za-z0-9-]`, at most 64 characters).
    One approval sends one `PUT`. cluster-helper has no logic for repeated requests: a command
-   runs once because the user approves it once. A `PUT` without an answer is reported as
-   failed, not resent.
+   runs once because the user approves it once. A `PUT` without an answer completes the request
+   with reason `failed`, without a retry.
 5. **Done in [`node-shell/`](../../node-shell/) (not deployed yet).** Implement the executor: authenticated API, `nsenter` into the hetzner host, then SSH; bounded
    output, runtime bounded on the node by the systemd unit (see Context);
    returns stdout, stderr and exit code.
 6. ~~Persist execution IDs in node-shell~~: dropped on 2026-11-28. node-shell keeps them in
    memory; a command runs once because the user approves it once. No automatic retries.
-7. Add the workspace client/skill (submit, then poll `status` with `wait`) and narrowly
+7. Add the workspace client/skill (submit, then poll `status` with `waitSeconds`) and narrowly
    scoped network access to cluster-helper.
 
 ## Verification
 
-- No command starts before approval; rejection, expiry and wrong-user callbacks do not execute.
-- Approval validity never exceeds 10 minutes; shorter TTLs are honored and late approvals fail.
+- No command starts before approval. Rejection and expiry complete the request with the
+  corresponding reason. Only the owner can approve or reject a pending request.
+- Requests awaiting approval expire ten minutes after creation. Late approvals fail.
 - An unreachable node fails without queuing: when the TCP connection gives up (about 2 minutes), or at the command's deadline if that is sooner.
 - Commands execute as root on every cluster node, including hetzner itself.
 - Existing cluster logs expose execution events; no separate history store is introduced.
@@ -127,24 +126,30 @@ approval or the command:
 - Long explanatory text is not rejected or truncated by a new 128-character code limit.
 - A command that outlives its timeout, including a child that detaches
   (`sh -c 'setsid sleep 600 & sleep 600'` with a 5-second timeout), leaves no process on the node.
-- Approved diagnostic commands (`hostname`, `id`) report the intended node and root.
+- Approved diagnostic commands (`hostname`, `id`) complete with `succeeded` and report the
+  intended node and root in their output.
+- A nonzero exit completes with `failed` and returns its exit code and available output. An
+  executor failure also completes with `failed` and returns the diagnostic error.
 - Direct executor requests from a workspace fail; a caller without the right identity fails even if reachable.
 - The SSH key is not in any Kubernetes Secret or container image; a changed host key fails the command.
 - The executor pod runs with `hostNetwork: false`; only cluster-helper reaches its API port.
 - Duplicate requests, service restarts and interrupted connections never cause automatic reexecution.
 - `submit` returns `requestId` in under a second while approval is pending; no call stays
-  open longer than the `wait` limit.
-- After a 5-minute wait for approval, polling `status` returns the result; a cluster-helper
-  restart between approval and the poll does not lose it.
-- Another client cannot read a request's status; after 1 hour a final result returns `not_found`.
+  open longer than the `waitSeconds` limit.
+- After a 5-minute wait for approval, polling `status` returns the result.
+- After a cluster-helper restart, `status.type` is `not_found` for earlier requests. Pressing
+  Approve on an earlier request starts no command.
+- A second client authenticated to `/node-shell` can read the same status with the request ID.
+- After one hour a completed request returns a `status.type` of `not_found`.
 
 ## Result
 
-The executor is implemented as `node-shell` (steps 3 and 5; see
+The executor is implemented as `node-shell` (steps 3 and 5), and the approval in cluster-helper as
+the `/node-shell` MCP endpoint (step 4; see
 "Node shell" in [AGENTS.md](../../AGENTS.md)). Its API, `PUT` / `GET /executions/:executionId`, is
 already asynchronous: `PUT` answers at once. Executions are kept in memory only: a restart
-forgets them, and a command that still runs goes on by itself on its host. Not deployed or verified on the cluster yet. Still to do: the Telegram approval with the
-`submit` / `status` API in cluster-helper (step 4), and the workspace skill (step 7).
+forgets them, and a command that still runs goes on by itself on its host. Not deployed or verified on the cluster yet. Still to do: the workspace skill and the MCP
+server entries of the workspaces (step 7).
 
 ## Confirmed execution decisions
 
@@ -154,9 +159,8 @@ forgets them, and a command that still runs goes on by itself on its host. Not d
   fine that the ID exists before the approval (2026-11-28).
 - One privileged executor on hetzner (`hostPID: true`, `nsenter` into the host) reaches the
   other nodes over SSH with the existing key of hetzner's root; no DaemonSet (2026-11-20).
-- Reuse the request expiry/TTL field; cap approval validity at 10 minutes from request
-  creation, honoring shorter requested TTLs. Check expiry again before execution;
-  approval must not extend validity. Execution timeout remains a separate field.
+- Set the approval deadline to ten minutes after request creation. Check it before
+  execution. The execution timeout remains a separate field.
 - Fail immediately when the selected node is unreachable; no offline queue
   or automatic execution when the node returns. Connection failure detection is bounded by the TCP connect timeout and the command's deadline.
 - Use existing cluster logging and its retention for operational/audit history.
@@ -165,10 +169,14 @@ forgets them, and a command that still runs goes on by itself on its host. Not d
   execution, and a command that still runs goes on by itself on its host. Neither side has
   logic for repeated requests: the user approves a command once, and that approval is what
   keeps it from running twice.
-- Persist only operational state required for pending approvals, execution status,
-  result delivery and duplicate prevention across restarts. This is execution safety
-  state, not a separate historical record. Retain deduplication state through the
-  request's replay-validity window and reject expired requests even after cleanup.
+- cluster-helper keeps its requests in memory too (2026-11-28): a restart forgets the pending
+  approvals and the results. A button pressed after that answers that the request is no longer
+  known, so an expired or forgotten request can never run.
+- Telegram has one message per request, with the explanations, the command and the Approve /
+  Reject buttons; the button press is the only input from Telegram (2026-11-28). The message is
+  rewritten with the outcome.
+- The MCP tools are on their own endpoint, `/node-shell` on `mcp.senaev.com`, with the same
+  Google login as the others. The request ID can be shared between authenticated clients.
 - Log structured request IDs, node, approval decision, execution status and exit code
   under existing logging conventions. Do not log full request bodies or indiscriminately
   copy commands/output that may contain secrets into logs.

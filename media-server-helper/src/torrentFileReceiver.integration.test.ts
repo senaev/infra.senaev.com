@@ -85,7 +85,7 @@ describe('createTorrentFileReceiver', () => {
             fileName: 'a.torrent',
             contentBase64: Buffer.from('data').toString('base64'),
         });
-        const response = await clusterHelperClient.fetch(`${origin}/torrent-files`, postTorrentFileResult);
+        const response = await clusterHelperClient.fetch('/torrent-files', postTorrentFileResult);
 
         expect(response.status).toBe(200);
         const fromResult = Buffer.from('data');
@@ -99,7 +99,7 @@ describe('createTorrentFileReceiver', () => {
             fileName: 'large.torrent',
             contentBase64: file.toString('base64'),
         });
-        const response = await clusterHelperClient.fetch(`${origin}/torrent-files`, postTorrentFileResult);
+        const response = await clusterHelperClient.fetch('/torrent-files', postTorrentFileResult);
 
         expect(server.initialConfig.bodyLimit).toBe(50 * 1024 * 1024);
         expect(response.status).toBe(200);
@@ -113,12 +113,12 @@ describe('createTorrentFileReceiver', () => {
 
     it('answers 400 to an invalid body and to an empty file, and writes nothing', async () => {
         const postTorrentFileResult = postTorrentFile({ fileName: 'a.torrent' });
-        const invalid = await clusterHelperClient.fetch(`${origin}/torrent-files`, postTorrentFileResult);
+        const invalid = await clusterHelperClient.fetch('/torrent-files', postTorrentFileResult);
         const postTorrentFileResult2 = postTorrentFile({
             fileName: 'a.torrent',
             contentBase64: '',
         });
-        const empty = await clusterHelperClient.fetch(`${origin}/torrent-files`, postTorrentFileResult2);
+        const empty = await clusterHelperClient.fetch('/torrent-files', postTorrentFileResult2);
 
         expect(invalid.status).toBe(400);
         expect(empty.status).toBe(400);
@@ -130,7 +130,7 @@ describe('createTorrentFileReceiver', () => {
             fileName: 'a.torrent',
             contentBase64: Buffer.from('data').toString('base64'),
         });
-        const response = await otherServiceClient.fetch(`${origin}/torrent-files`, postTorrentFileResult);
+        const response = await otherServiceClient.fetch('/torrent-files', postTorrentFileResult);
 
         expect(response.status).toBe(403);
         expect(writeFile).not.toHaveBeenCalled();

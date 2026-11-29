@@ -45,6 +45,7 @@ function send({ onSendError }: { onSendError?: (error: unknown) => void } = {}) 
         token: 'token',
         text: 'first',
         disableLinkPreview: true,
+        replyMarkup: undefined,
         ...(onSendError && { onSendError }),
     });
 }
@@ -77,15 +78,28 @@ describe('sendTelegramEditableMessage', () => {
         expect(send().edit).toBeInstanceOf(Function);
     });
 
-    it('should reply to a message when asked to', () => {
+    it('should send the initial keyboard and reply to a message when asked to', () => {
+        const replyMarkup = {
+            inline_keyboard: [
+                [
+                    {
+                        text: 'Approve',
+                        callback_data: 'approve',
+                    },
+                ],
+            ],
+        };
+
         sendTelegramEditableMessage({
             chatId: '-100',
             token: 'token',
             text: 'first',
+            replyMarkup,
             replyToMessageId: 42,
         });
 
         const expectedObject = expect.objectContaining({
+            replyMarkup,
             replyToMessageId: 42,
         });
 
