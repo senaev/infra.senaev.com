@@ -56,6 +56,7 @@ describe('approval message', () => {
             },
             expiresAt: new Date('2026-11-28T12:10:00.000Z'),
             outcome: '✅ Approved, running…',
+            stdout: undefined,
         });
         const endsWithOutcome = text.endsWith('✅ Approved, running…');
 

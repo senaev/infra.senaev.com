@@ -224,6 +224,8 @@ describe('createNodeShellServer', () => {
                 status: 'completed',
                 exitCode: 0,
                 stdout: 'hetzner\n',
+                outputTruncated: true,
+                stdoutTail: 'final output\n',
             }
             : undefined));
 
@@ -238,6 +240,8 @@ describe('createNodeShellServer', () => {
                 status: 'completed',
                 exitCode: 0,
                 stdout: 'hetzner\n',
+                outputTruncated: true,
+                stdoutTail: 'final output\n',
             },
         });
         expect(missing.status).toBe(404);

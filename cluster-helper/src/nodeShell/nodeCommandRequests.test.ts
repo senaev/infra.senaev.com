@@ -155,7 +155,42 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         expect(nodeShell.startExecution).toHaveBeenCalledOnce();
         expect(approvalMessage.edit).toHaveBeenLastCalledWith({
-            text: expect.stringContaining('Completed, exit code 0'),
+            text: expect.stringContaining('Completed, exit code 0\\.\n\n```\nhetzner\n\n```'),
+            replyMarkup: { inline_keyboard: [] },
+        });
+    });
+
+    it('previews the stdout tail in Telegram when the captured output was truncated', async () => {
+        const preview = '```🚀'.repeat(64);
+
+        nodeShell.getExecution.mockResolvedValueOnce({
+            ...completed,
+            stdout: 'captured prefix',
+            stdoutTail: `earlier ${preview}`,
+            outputTruncated: true,
+        });
+
+        const requestId = submit();
+
+        requests.decide(requestId, 'approve');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        const state = await requests.status(requestId, 0);
+        const completionText = [
+            'Completed, exit code 0\\.',
+            '',
+            '````',
+            preview,
+            '````',
+        ].join('\n');
+
+        expect(state.status).toMatchObject({
+            stdout: 'captured prefix',
+            outputTruncated: true,
+        });
+        expect(state.status).not.toHaveProperty('stdoutTail');
+        expect(approvalMessage.edit).toHaveBeenLastCalledWith({
+            text: expect.stringContaining(completionText),
             replyMarkup: { inline_keyboard: [] },
         });
     });
