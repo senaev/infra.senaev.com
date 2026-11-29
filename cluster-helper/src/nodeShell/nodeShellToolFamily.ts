@@ -37,7 +37,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
         title: 'Ask to run a command on a cluster node',
         description: [
             'Asks the owner in Telegram to approve one shell command, run as root on one node of the cluster.',
-            'Returns a requestId at once, with status pending_approval; then call status with the requestId and waitSeconds until the status is final.',
+            'Returns a requestId once the Telegram message is posted. Call status with the requestId and waitSeconds until it returns completed or not_found.',
             'The owner approves this exact command on this exact host, once: a call that succeeded must not be repeated, and a rejected or expired request is not retried.',
             'The command runs with /bin/sh -c in a systemd unit, which is stopped at timeoutSeconds. There is no terminal and no input.',
         ].join(' '),
@@ -97,8 +97,9 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
     status: {
         title: 'Read the status of a node command request',
         description: [
-            'Returns the status of a request from submit: pending_approval, running, completed (exitCode, stdout, stderr),',
-            'failed (error, and the output when there is one), USER_REJECTED, APPROVAL_EXPIRED, or not_found.',
+            'Returns not_found, pending_approval, execution, or completed for a request from submit.',
+            'A completed request has a completionReason of succeeded, failed, user_rejected, or approval_expired.',
+            'An exit code of 0 succeeds. A nonzero exit code or executor error fails. Results include exitCode, stdout, stderr, and error when available.',
             `With waitSeconds (at most ${MAX_STATUS_WAIT_SECONDS}), waits that long for a change. It only reads: calling it again is always safe.`,
             'A final result is kept for 1 hour, and every request is lost when cluster-helper restarts.',
         ].join(' '),
@@ -241,16 +242,11 @@ export function createNodeShellToolFamily({
                 return error(`"waitSeconds" must be an integer from 0 to ${MAX_STATUS_WAIT_SECONDS}`);
             }
 
-            const state = await requests.status(clientId, requestId, waitSeconds);
-
             return {
                 isError: false,
                 body: {
                     status: 'ok',
-                    request: state ?? {
-                        requestId,
-                        status: 'not_found',
-                    },
+                    request: await requests.status(clientId, requestId, waitSeconds),
                 },
             };
         },

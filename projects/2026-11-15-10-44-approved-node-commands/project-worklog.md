@@ -1,3 +1,10 @@
+## 2026-11-29 06:28 UTC — Report the completion reason separately
+
+The MCP status tool reports `not_found`, `pending_approval`, `execution`, or `completed`.
+Every `completed` result has a `completionReason` of `succeeded`, `failed`, `user_rejected`,
+or `approval_expired`. A zero exit code succeeds. A nonzero exit and an executor failure both
+use `failed`, with the exit code and output or the executor's diagnostic error when available.
+
 ## 2026-11-28 13:30 UTC — Approval and the submit / status tools in cluster-helper
 
 Step 4. The user chose a new OAuth MCP endpoint, `/node-shell` on `mcp.senaev.com`, with the tools

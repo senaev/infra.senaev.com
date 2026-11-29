@@ -117,7 +117,10 @@ describe('node-shell tools', () => {
     it('reads the status of the calling client, and answers not_found for an unknown request', async () => {
         const { requests, family } = createFamily();
 
-        requests.status.mockResolvedValueOnce(undefined);
+        requests.status.mockResolvedValueOnce({
+            requestId: 'r1',
+            status: 'not_found',
+        });
 
         await expect(family.call('status', {
             requestId: 'r1',

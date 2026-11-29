@@ -75,19 +75,22 @@ Approval can take up to 10 minutes plus the command runtime, longer than the tim
 MCP clients (ChatGPT connectors), proxies and some harnesses. So no call waits for the
 approval or the command:
 
-- `submit` keeps the request, posts it to Telegram and returns `requestId` at once,
-  with status `pending_approval`.
-- `status(requestId, wait?)` reads the state: `pending_approval`, `running`,
-  `completed` (stdout, stderr, exit code), `USER_REJECTED`, `APPROVAL_EXPIRED` or
-  `failed` (for example, node unreachable). With `wait` (at most 25 seconds), it holds
-  the call until the status changes or `wait` ends, so the agent polls rarely.
+- `submit` stores the request as `pending_approval` and returns its `requestId` once it posts
+  the Telegram message.
+- `status(requestId, waitSeconds?)` returns `not_found`, `pending_approval`, `execution`,
+  or `completed`. Approval moves the request to `execution`. With `waitSeconds` (at most
+  25 seconds), the call waits for a status change or the time limit.
+- A `completed` request includes `completionReason`. Exit code zero gives `succeeded`.
+  A nonzero exit code or an executor failure gives `failed`. Rejection and expiration give
+  `user_rejected` and `approval_expired`, respectively. The result includes `exitCode`,
+  `stdout`, and `stderr` when available. Executor failures include a diagnostic `error`.
 - `status` only reads; it never starts, retries or approves anything. Calling it any
   number of times, from any reconnect, is safe.
 - Only the cluster-helper client that submitted a request can read its status.
 - Keep a final result for 1 hour after it is reached, then delete it; `status` then
   returns `not_found`. This is result delivery state, not history.
-- The skill tells agents to submit once, then poll `status` with `wait` until a final
-  status. Same pattern as the code tools operations
+- The skill tells agents to submit once, then poll `status` with `waitSeconds` until `completed`
+  or `not_found`. Same pattern as the code tools operations
   ([`OperationManager.ts`](../../senaev-utils/src/operations/OperationManager.ts),
   [async code operations](../2026-10-11-09-13-async-code-operations/README.md)), but
   the state is in memory (2026-11-28): a restart of cluster-helper forgets every request, and
@@ -103,24 +106,24 @@ approval or the command:
    `nsenter -t 1 -a -- hostname` and `nsenter -t 1 -a -- ssh ... root@<node> hostname` work.
 4. **Done in [`cluster-helper/src/nodeShell/`](../../cluster-helper/src/nodeShell/) (not deployed yet).**
    Implement request/approval state in cluster-helper, in memory (2026-11-28), with the asynchronous
-   `submit` / `status` API (see Asynchronous API). Only the authorized
-   Telegram user can approve; rejection returns `USER_REJECTED`, expiry `APPROVAL_EXPIRED`.
+   `submit` / `status` API (see Asynchronous API). Only the authorized Telegram user can approve.
    The `requestId` is also the execution ID: a request runs at most once, so it needs no other
    ID. It uses the execution ID format of node-shell (`[A-Za-z0-9-]`, at most 64 characters).
    One approval sends one `PUT`. cluster-helper has no logic for repeated requests: a command
-   runs once because the user approves it once. A `PUT` without an answer is reported as
-   failed, not resent.
+   runs once because the user approves it once. A `PUT` without an answer completes the request
+   with reason `failed`, without a retry.
 5. **Done in [`node-shell/`](../../node-shell/) (not deployed yet).** Implement the executor: authenticated API, `nsenter` into the hetzner host, then SSH; bounded
    output, runtime bounded on the node by the systemd unit (see Context);
    returns stdout, stderr and exit code.
 6. ~~Persist execution IDs in node-shell~~: dropped on 2026-11-28. node-shell keeps them in
    memory; a command runs once because the user approves it once. No automatic retries.
-7. Add the workspace client/skill (submit, then poll `status` with `wait`) and narrowly
+7. Add the workspace client/skill (submit, then poll `status` with `waitSeconds`) and narrowly
    scoped network access to cluster-helper.
 
 ## Verification
 
-- No command starts before approval; rejection, expiry and wrong-user callbacks do not execute.
+- No command starts before approval. Rejection and expiry complete the request with the
+  corresponding reason. Only the owner can approve or reject a pending request.
 - Approval validity never exceeds 10 minutes; shorter TTLs are honored and late approvals fail.
 - An unreachable node fails without queuing: when the TCP connection gives up (about 2 minutes), or at the command's deadline if that is sooner.
 - Commands execute as root on every cluster node, including hetzner itself.
@@ -129,15 +132,18 @@ approval or the command:
 - Long explanatory text is not rejected or truncated by a new 128-character code limit.
 - A command that outlives its timeout, including a child that detaches
   (`sh -c 'setsid sleep 600 & sleep 600'` with a 5-second timeout), leaves no process on the node.
-- Approved diagnostic commands (`hostname`, `id`) report the intended node and root.
+- Approved diagnostic commands (`hostname`, `id`) complete with `succeeded` and report the
+  intended node and root in their output.
+- A nonzero exit completes with `failed` and returns its exit code and available output. An
+  executor failure also completes with `failed` and returns the diagnostic error.
 - Direct executor requests from a workspace fail; a caller without the right identity fails even if reachable.
 - The SSH key is not in any Kubernetes Secret or container image; a changed host key fails the command.
 - The executor pod runs with `hostNetwork: false`; only cluster-helper reaches its API port.
 - Duplicate requests, service restarts and interrupted connections never cause automatic reexecution.
 - `submit` returns `requestId` in under a second while approval is pending; no call stays
-  open longer than the `wait` limit.
-- After a 5-minute wait for approval, polling `status` returns the result; a cluster-helper
-  restart between approval and the poll does not lose it.
+  open longer than the `waitSeconds` limit.
+- After a 5-minute wait for approval, polling `status` returns the result. After a
+  cluster-helper restart, `status` returns `not_found` for earlier requests.
 - Another client cannot read a request's status; after 1 hour a final result returns `not_found`.
 
 ## Result

@@ -25,25 +25,26 @@ export type NodeCommandRequest = {
     expectedOutcome: string;
 };
 
-export type NodeCommandStatus =
-    | 'pending_approval'
-    | 'running'
-    | 'completed'
-    | 'failed'
-    | 'USER_REJECTED'
-    | 'APPROVAL_EXPIRED';
-
 type CommandOutput = Pick<NodeShellExecution, 'exitCode' | 'signal' | 'stdout' | 'stderr' | 'outputTruncated'>;
 
-/** What `status` returns. */
-export type NodeCommandState = CommandOutput & {
+type CommandCompletion = CommandOutput & {
+    completionReason: 'succeeded' | 'failed' | 'user_rejected' | 'approval_expired';
+    error?: string;
+};
+
+export type NodeCommandState = {
     requestId: string;
     host: string;
-    status: NodeCommandStatus;
     createdAt: string;
     expiresAt: string;
-    finishedAt?: string;
-    error?: string;
+} & (
+    | { status: 'pending_approval' | 'execution' }
+    | (CommandCompletion & { status: 'completed'; finishedAt: string })
+);
+
+type NodeCommandStatusResult = NodeCommandState | {
+    requestId: string;
+    status: 'not_found';
 };
 
 /** The Telegram message of a request, in the private chat with the owner. */
@@ -65,13 +66,6 @@ type Entry = {
     changed: Promise<void>;
     notifyChange: () => void;
 };
-
-const FINAL_STATUSES = new Set<NodeCommandStatus>([
-    'completed',
-    'failed',
-    'USER_REJECTED',
-    'APPROVAL_EXPIRED',
-]);
 
 function createChange(): Pick<Entry, 'changed' | 'notifyChange'> {
     let notifyChange!: () => void;
@@ -125,7 +119,7 @@ export class NodeCommandRequests {
         this.logger = logger;
     }
 
-    /** Asks the owner in Telegram and returns at once, while the request waits for approval. */
+    /** Asks the owner in Telegram and returns the request state once the message is posted. */
     public async submit(clientId: string, request: NodeCommandRequest): Promise<NodeCommandState> {
         const requestId = randomUUID();
         const createdAt = new Date();
@@ -171,23 +165,27 @@ export class NodeCommandRequests {
 
     /**
      * The state of a request of this client; with `waitSeconds`, waits that long for a change
-     * of a state that is not final. `undefined` for an unknown request or another client's.
+     * of an active state. Returns `not_found` for an unknown request or another client's.
      */
-    public async status(clientId: string, requestId: string, waitSeconds: number): Promise<NodeCommandState | undefined> {
+    public async status(clientId: string, requestId: string, waitSeconds: number): Promise<NodeCommandStatusResult> {
         const entry = this.entries.get(requestId);
+        const notFound = {
+            requestId,
+            status: 'not_found',
+        } as const;
 
         if (entry?.clientId !== clientId) {
-            return undefined;
+            return notFound;
         }
 
-        if (waitSeconds > 0 && !FINAL_STATUSES.has(entry.state.status)) {
+        if (waitSeconds > 0 && entry.state.status !== 'completed') {
             await Promise.race([
                 entry.changed,
                 delay(waitSeconds * 1000),
             ]);
         }
 
-        return this.entries.get(requestId)?.state;
+        return this.entries.get(requestId)?.state ?? notFound;
     }
 
     /** The owner pressed a button; returns the notice to show in Telegram. */
@@ -198,8 +196,12 @@ export class NodeCommandRequests {
             return 'This request is no longer known';
         }
 
-        if (entry.state.status !== 'pending_approval') {
-            return `This request is already ${entry.state.status}`;
+        if (entry.state.status === 'completed') {
+            return `This request has already finished (${entry.state.completionReason.replaceAll('_', ' ')})`;
+        }
+
+        if (entry.state.status === 'execution') {
+            return 'This request is already running';
         }
 
         if (Date.now() >= Date.parse(entry.state.expiresAt)) {
@@ -216,12 +218,15 @@ export class NodeCommandRequests {
         }, '🧑‍⚖️ Node command decided');
 
         if (decision === 'reject') {
-            this.finish(entry, { status: 'USER_REJECTED' }, '❌ Rejected.');
+            this.finish(entry, { completionReason: 'user_rejected' }, '❌ Rejected.');
 
             return '❌ Rejected';
         }
 
-        this.update(entry, { status: 'running' }, '✅ Approved, running…');
+        this.update(entry, {
+            ...entry.state,
+            status: 'execution',
+        }, '✅ Approved, running…');
         void this.run(entry);
 
         return '✅ Approved';
@@ -295,7 +300,7 @@ export class NodeCommandRequests {
 
         if (execution.status === 'completed') {
             this.finish(entry, {
-                status: 'completed',
+                completionReason: execution.exitCode === 0 ? 'succeeded' : 'failed',
                 ...output,
             }, `🏁 Completed, exit code ${String(execution.exitCode)}.`);
 
@@ -303,7 +308,7 @@ export class NodeCommandRequests {
         }
 
         this.finish(entry, {
-            status: 'failed',
+            completionReason: 'failed',
             ...output,
             error: execution.error ?? `node-shell reported the command as ${execution.status}`,
         }, '💥 Failed.');
@@ -311,7 +316,7 @@ export class NodeCommandRequests {
 
     private fail(entry: Entry, error: string): void {
         this.finish(entry, {
-            status: 'failed',
+            completionReason: 'failed',
             error,
         }, '💥 Failed.');
     }
@@ -324,30 +329,32 @@ export class NodeCommandRequests {
         }
 
         clearTimeout(entry.expiryTimer);
-        this.finish(entry, { status: 'APPROVAL_EXPIRED' }, '⌛ The approval expired.');
+        this.finish(entry, { completionReason: 'approval_expired' }, '⌛ The approval expired.');
     }
 
-    private finish(entry: Entry, change: Partial<NodeCommandState>, outcome: string): void {
-        this.update(entry, {
-            ...change,
+    private finish(entry: Entry, completion: CommandCompletion, outcome: string): void {
+        const state: NodeCommandState = {
+            ...entry.state,
+            ...completion,
+            status: 'completed',
             finishedAt: new Date().toISOString(),
-        }, outcome);
+        };
+
+        this.update(entry, state, outcome);
         this.logger.info({
-            requestId: entry.state.requestId,
+            requestId: state.requestId,
             host: entry.request.host,
-            status: entry.state.status,
-            exitCode: entry.state.exitCode,
+            status: state.status,
+            completionReason: state.completionReason,
+            exitCode: state.exitCode,
         }, '🏁 Node command request finished');
 
         // Kept for an hour so that the agent can read the result, then forgotten.
-        setTimeout(() => this.entries.delete(entry.state.requestId), RESULT_RETENTION_MS).unref();
+        setTimeout(() => this.entries.delete(state.requestId), RESULT_RETENTION_MS).unref();
     }
 
-    private update(entry: Entry, change: Partial<NodeCommandState>, outcome: string): void {
-        entry.state = {
-            ...entry.state,
-            ...change,
-        };
+    private update(entry: Entry, state: NodeCommandState, outcome: string): void {
+        entry.state = state;
 
         const { notifyChange } = entry;
 
