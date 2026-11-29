@@ -1,0 +1,2072 @@
+{
+  "claude-code/prompt-api/main.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "claude-code/prompt-api/runPrompt.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "claude-code/prompt-api/runPrompt.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "claude-code/prompt-api/server.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "claude-code/telegram-login/claude.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "claude-code/telegram-login/claude.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "claude-code/telegram-login/claudeLogin.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 44
+    }
+  },
+  "claude-code/telegram-login/claudeLogin.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "claude-code/telegram-login/codex.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "claude-code/telegram-login/codex.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "claude-code/telegram-login/codexLogin.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "claude-code/telegram-login/codexLogin.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "claude-code/telegram-login/login.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "claude-code/telegram-login/login.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "claude-code/telegram-login/loginAssistant.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "claude-code/telegram-login/main.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "claude-code/telegram-login/mcp.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "claude-code/telegram-login/mcp.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "claude-code/telegram-login/mcpDialog.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 43
+    }
+  },
+  "claude-code/telegram-login/mcpDialog.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "claude-code/telegram-login/mcpPanel.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "claude-code/telegram-login/mcpPanel.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "claude-code/telegram-login/messageRouter.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 38
+    }
+  },
+  "claude-code/telegram-login/pendingLogin.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "claude-code/telegram-login/testing/assistantFixtures.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/alerts/alertingHeartbeatMonitor.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "cluster-helper/src/alerts/alertingHeartbeatMonitor.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "cluster-helper/src/alerts/handleAlertmanagerWebhook.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/alerts/handleAlertmanagerWebhook.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "cluster-helper/src/chatGptMcp/fileResources.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 20
+    }
+  },
+  "cluster-helper/src/chatGptMcp/handleMcpMessage.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 50
+    }
+  },
+  "cluster-helper/src/chatGptMcp/handleMcpMessage.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/codeToolsApi.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "cluster-helper/src/createMtlsServer.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "cluster-helper/src/createPublicServer.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "cluster-helper/src/dailyOverview/formatDailyOverview.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "cluster-helper/src/dailyOverview/formatDailyOverview.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/dailyOverview/sendDailyOverview.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/describeTelegramUpdate.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/grafanaMcp/grafanaMcpProxy.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "cluster-helper/src/grafanaMcp/grafanaMcpProxy.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/llm/callLlmJson.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/llm/callLlmJson.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/llm/requestChatCompletion.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "cluster-helper/src/mcpEndpoints.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 16
+    }
+  },
+  "cluster-helper/src/mcpEndpoints.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/oauth/authorizationServer.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 36
+    }
+  },
+  "cluster-helper/src/oauth/authorizationServer.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/oauth/googleLogin.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 28
+    }
+  },
+  "cluster-helper/src/oauth/registerOAuthRoutes.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/oauth/registerOAuthRoutes.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 14
+    }
+  },
+  "cluster-helper/src/oauth/registerOAuthRoutes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "cluster-helper/src/obsidianSyncApi.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "cluster-helper/src/obsidianSyncApi.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "cluster-helper/src/obsidianSyncApi.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/parseTextOrAudioMessageFromTelegram.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "cluster-helper/src/processMediaServerCallbackQuery.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/processTelegramWebhookData.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/qbittorrent/formatTorrentEvent.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "cluster-helper/src/qbittorrent/formatTorrentEvent.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "cluster-helper/src/registerJobSearchRoundReportRoute.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "cluster-helper/src/registerJobSearchRoundReportRoute.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/run.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "cluster-helper/src/supabase.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/telegramPublicApi.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "cluster-helper/src/telegramPublicApi.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/torrentOutbox.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "cluster-helper/src/torrentSearchTelegram.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/trickyDad/actions/addReminders.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/trickyDad/handleAlisaRequest.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "cluster-helper/src/trickyDad/isAllowedAlisaRequest.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "cluster-helper/src/trickyDad/planTrickyDadCommand.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "cluster-helper/src/trickyDad/planTrickyDadCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/trickyDad/processTrickyDadChatMessage.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/trickyDad/runTrickyDadCommand.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/trickyDad/runTrickyDadCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "cluster-helper/src/trickyDad/sendTrickyDadReport.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 12
+    }
+  },
+  "cluster-helper/src/trickyDad/sendTrickyDadReport.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "code-tools/src/index.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "code-tools/src/process/runProcess.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "code-tools/src/process/runProcess.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "code-tools/src/server/managedFiles.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "code-tools/src/server/managedOperations.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "code-tools/src/server/managedReadOnly.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "code-tools/src/server/managedRun.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "code-tools/src/server/registerCodeToolsRoutes.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "code-tools/src/server/registerProtectedCodeToolsRoutes.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "code-tools/src/tools/createTestRepositories.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "code-tools/src/tools/fileAccess.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "code-tools/src/tools/fileAccess.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "code-tools/src/tools/fileAccess.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "code-tools/src/tools/fileCancellation.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 27
+    }
+  },
+  "code-tools/src/tools/fileTools.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 80
+    }
+  },
+  "code-tools/src/tools/listCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "code-tools/src/tools/listFiles.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "code-tools/src/tools/patchCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "code-tools/src/tools/runCommand.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 12
+    }
+  },
+  "code-tools/src/tools/runTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "code-tools/src/tools/searchCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "code-tools/src/tools/searchTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 20
+    }
+  },
+  "code-tools/src/tools/standaloneCommands.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 21
+    }
+  },
+  "code-tools/src/tools/worktree.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "code-tools/src/tools/writeCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "eslint.config.mjs": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "media-server-helper/src/disk-space-monitor/getFilesToRemove.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "media-server-helper/src/disk-space-monitor/getFilesToRemove.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "media-server-helper/src/disk-space-monitor/removeFilesAndNotify.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "media-server-helper/src/torrentFileReceiver.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 12
+    }
+  },
+  "media-server-helper/src/torrentFileStorage.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/app/(iframes)/cv/page.tsx": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/app/(pages)/ads/prebid/default-example/page.tsx": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "nextjs-app/app/(pages)/ads/yandex/adaptive-size/page.tsx": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "nextjs-app/app/(pages)/fun/what-to-eat-today/page.tsx": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "nextjs-app/app/(pages)/notes_file/[id]/route.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/app/api/vpn-test/route.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 17
+    }
+  },
+  "nextjs-app/utils/Function/callFirstThenOther/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "nextjs-app/utils/Notes/ensureEmptyLineAfterTables/ensureEmptyLineAfterTables.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "nextjs-app/utils/Notes/processMarkdownImage.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Notes/renderNoteByMarkdownContent.tsx": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "nextjs-app/utils/Object/deleteUndefinedProperties/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/entriesToObject/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "nextjs-app/utils/Object/filterObject/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/forOwn/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "nextjs-app/utils/Object/getObjectEntries/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/getObjectKeys/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/groupBy/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/hasOwnProperty/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "nextjs-app/utils/Object/invertObject/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "nextjs-app/utils/Object/isEmptyObject/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/isObjectOrArray/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/mapObjectKeys/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "nextjs-app/utils/Object/mapObjectValues/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/mirrorObject/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "nextjs-app/utils/Object/tryStringify/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "nextjs-app/utils/String/isConvertableToNumber/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "nextjs-app/utils/String/isNonEmptyString/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "node-shell/src/buildNodeCommand.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "node-shell/src/buildNodeCommand.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "node-shell/src/buildNodeCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "node-shell/src/executionManager.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 44
+    }
+  },
+  "node-shell/src/executionManager.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "node-shell/src/nodeHosts.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "node-shell/src/nodeShellServer.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "node-shell/src/registerExecutionRoutes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "node-shell/src/runCommand.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "node-shell/src/runCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "node-shell/src/shellQuote.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "node-shell/src/shellQuote.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/jobSearch/insertRecordAfterHeader.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "obsidian-sync/src/jobSearch/prependRecommendationsRecord.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/markdown/parseNoteFrontmatter.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "obsidian-sync/src/markdown/parseNoteFrontmatter.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/milestones/calendarDay.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "obsidian-sync/src/milestones/calendarDay.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/milestones/collectMilestones.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "obsidian-sync/src/milestones/collectMilestones.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/milestones/fixtures/readFixture.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/milestones/readVaultNotes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/milestones/ruleOccursOn.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/obsidian-cli/runObsidianCommand.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/reminders/prependReminderLine.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/server/csvQueryRoute.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/server/managedVault.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 14
+    }
+  },
+  "obsidian-sync/src/server/registerPublicFileRoutes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/server/registerPublicStaticRoutes.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 17
+    }
+  },
+  "obsidian-sync/src/server/registerPublicStaticRoutes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/server/registerShortLinkRoutes.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "obsidian-sync/src/server/registerVaultMetricsRoutes.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "obsidian-sync/src/server/registerVaultRoutes.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "obsidian-sync/src/server/registerVaultRoutes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/server/registerVaultToolRoutes.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "obsidian-sync/src/server/registerVaultToolRoutes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/short-links/generateUniqueShortLinkId.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/short-links/shortLinksCsv.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "obsidian-sync/src/short-links/shortLinksStore.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/collectVaultMarkdownFiles.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/pushedNoteHashes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/readFrontmatterList.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/render/preserveParagraphLineBreaks.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/render/renderNoteForTelegram.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/render/renderNoteForTelegram.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/render/resolveImageEmbeds.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/replaceTrackingLinkInFrontmatter.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/replaceTrackingLinkInFrontmatter.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/reportSyncError.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/startTelegramPostSync.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/startTelegramPostSync.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/syncNoteToTelegramPost.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/telegram-post-sync/updateNoteFrontmatter.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/telemetry/vaultInventory.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 44
+    }
+  },
+  "obsidian-sync/src/vault-tools/access/readDownloadBytes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "obsidian-sync/src/vault-tools/access/readVaultNotes.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/access/vaultAccess.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 14
+    }
+  },
+  "obsidian-sync/src/vault-tools/access/vaultFiles.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/vault-tools/access/walkVault.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/vault-tools/createTestVault.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/csvEditing.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 211
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/csvQuery.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 46
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/csvSort.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/publishCsv.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 20
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/publishCsv.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/queryWorker.cjs": {
+    "local/no-nested-call-arguments": {
+      "count": 18
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/readCsvParams.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/runCsvQuery.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 12
+    }
+  },
+  "obsidian-sync/src/vault-tools/csv/runCsvQuery.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "obsidian-sync/src/vault-tools/encodedBacklinks.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/managedCancellation.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 22
+    }
+  },
+  "obsidian-sync/src/vault-tools/markdown/rawBlocks.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/vault-tools/markdown/resolveLink.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "obsidian-sync/src/vault-tools/markdown/resolveLink.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "obsidian-sync/src/vault-tools/markdown/rewriteLinkTarget.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/vault-tools/markdown/sections.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/vault-tools/noteScope.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/vault-tools/reminders/scanVaultReminders.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/standaloneCommands.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 32
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/createCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/csvQueryAdmission.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/csvQueryTool.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/csvQueryTool.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/deleteTool.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/diaryAppendCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/diaryAppendTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 26
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/downloadChunkTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 28
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/downloadTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 16
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/downloadTool.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/fileTools.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 74
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/linksCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/linksTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/listCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/listFileErrors.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/listTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/moveCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/moveTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 18
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/patchCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/readCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/readTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/remindersCreateCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/remindersTools.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 35
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/remindersUpdateCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/remindersUpdateTool.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/searchCommand.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/searchTool.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/secureDownload.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/uploadTool.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "obsidian-sync/src/vault-tools/tools/writeTools.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 28
+    }
+  },
+  "projects/2026-06-10-debug-vpn-connection/sources/quic-initial-probe.mjs": {
+    "local/no-nested-call-arguments": {
+      "count": 18
+    }
+  },
+  "scripts/smoke-test-websites.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/codeTools/codeToolDefinitions.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "senaev-utils/src/commands/testing/withCommandExecution.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/files/createFileDiff.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/files/createFileDiffAsync.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "senaev-utils/src/files/explicitFileExecution.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 17
+    }
+  },
+  "senaev-utils/src/files/rootRelativePath.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 22
+    }
+  },
+  "senaev-utils/src/files/rootRelativePath.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/files/textEdits.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "senaev-utils/src/files/textLines.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/files/withFileMutation.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "senaev-utils/src/files/workerCancellation.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/obsidianCalendar/calendarGrid.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/obsidianCalendar/calendarModel.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 22
+    }
+  },
+  "senaev-utils/src/obsidianCalendar/calendarModel.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/obsidianCalendar/noteCalendar.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 16
+    }
+  },
+  "senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/obsidianDailyNotes/dailyReminders.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/obsidianDailyNotes/diaryRecord.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 16
+    }
+  },
+  "senaev-utils/src/obsidianMarkdown/extractLinks.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 17
+    }
+  },
+  "senaev-utils/src/obsidianMarkdown/extractLinks.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "senaev-utils/src/obsidianMarkdown/replaceWikiLinksWithHighlights.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "senaev-utils/src/obsidianMarkdown/replaceWikiLinksWithHighlights.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/obsidianNotes/stripFrontmatter.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/obsidianReminders/dailyReminderList.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 21
+    }
+  },
+  "senaev-utils/src/obsidianReminders/dailyReminderList.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/obsidianReminders/isoDay.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/obsidianReminders/reminderLine.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 19
+    }
+  },
+  "senaev-utils/src/obsidianReminders/reminderLine.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/obsidianReminders/reminderRecurrence.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "senaev-utils/src/obsidianReminders/reminderRecurrence.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/obsidianVaultTools/vaultToolDefinitions.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "senaev-utils/src/operations/OperationManager.regressions.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/operations/OperationManager.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 34
+    }
+  },
+  "senaev-utils/src/operations/OperationManager.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/operations/managedArguments.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/operations/operationToolDefinitions.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/operations/testing/completeOperation.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/reactHooks/useLocationParameter.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/reactHooks/useObservableMap/useObservableMap.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 16
+    }
+  },
+  "senaev-utils/src/toolServer/ResourceReadGate.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "senaev-utils/src/toolServer/createCommandAdapter.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/toolServer/createCommandAdapter.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/toolServer/createManagedToolService.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "senaev-utils/src/toolServer/createManagedToolService.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/types/Bytes/formatBytes/formatBytes.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "senaev-utils/src/types/Object/Object.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "senaev-utils/src/types/Object/isObjectOrArray.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/types/Time/ISODateString/ISODateString.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/types/Time/ISODateString/ISODateString.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/types/assertions/isNever/isNever.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/AbortableProcess.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Array/getUniqueValues/getUniqueValues.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Array/isNonEmptyArray/isNonEmptyArray.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Array/separateArray/separateArray.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/CircularBuffer/CircularBuffer.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 115
+    }
+  },
+  "senaev-utils/src/utils/CircularBuffer/CircularBuffer.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/Date/dateToUnixTimeSec/dateToUnixTimeSec.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/utils/Date/isoDateStringToUnixTimeMs/isoDateStringToUnixTimeMs.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/Date/isoDateStringToUnixTimeSec/isoDateStringToUnixTimeSec.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/Date/unixTimeSecToIsoDateString/unixTimeSecToIsoDateString.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "senaev-utils/src/utils/Deque/Deque.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 149
+    }
+  },
+  "senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/utils/Function/callFirstThenOther/callFirstThenOther.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/utils/Function/throttleFunction/throttleFunction.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Function/throttleWithPromiseFunction/throttleWithPromiseFunction.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/utils/Latch/Latch.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "senaev-utils/src/utils/Latch/promiseToLatch/promiseToLatch.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "senaev-utils/src/utils/Map/ObservableMap/ObservableMap.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 17
+    }
+  },
+  "senaev-utils/src/utils/Map/mapGetOrSet/mapGetOrSet.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "senaev-utils/src/utils/Map/mapMapToArray/mapMapToArray.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/Map/mapMapToArray/mapMapToArray.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Map/mapMapValues/mapMapValues.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 22
+    }
+  },
+  "senaev-utils/src/utils/Map/mapMapValues/mapMapValues.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Math/createSimpleMovingAverageSeries/createSimpleMovingAverageSeries.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/Math/mean/mean.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/Math/simpleMovingAverageUsingAccFabric/simpleMovingAverageUsingAccFabric.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "senaev-utils/src/utils/Math/sum/sum.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "senaev-utils/src/utils/Math/sum/sum.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/MinHeap/MinHeap.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 11
+    }
+  },
+  "senaev-utils/src/utils/MinHeapUniqueNumber/MinHeapUniqueNumber.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 31
+    }
+  },
+  "senaev-utils/src/utils/MinMaxHeap/MinMaxHeap.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 26
+    }
+  },
+  "senaev-utils/src/utils/Number/collectIntegerSequences/collectIntegerSequences.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/utils/Number/numberToFixedPrecision/numberToFixedPrecision.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "senaev-utils/src/utils/Object/deleteUndefinedProperties/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Object/filterObject/filterObject.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Object/forOwn/forOwn.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Object/fromEntries/fromEntries.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/utils/Object/invertObject/invertObject.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/Object/isEmptyObject/index.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Object/mapObjectKeys/mapObjectKeys.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/Object/mapObjectValues/mapObjectValues.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Object/omitKeys/omitKeys.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/Promise/promiseAll/promiseAll.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/Promise/restrictParallelCalls/restrictParallelCalls.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/Ranges/checkRangesAdjacent/checkRangesAdjacent.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "senaev-utils/src/utils/Ranges/checkRangesIntersection/checkRangesIntersection.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  },
+  "senaev-utils/src/utils/Ranges/excludeRanges/excludeRanges.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/Ranges/getDistanceToRange/getDistanceToRange.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 45
+    }
+  },
+  "senaev-utils/src/utils/Ranges/mergeRanges/mergeRanges.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 12
+    }
+  },
+  "senaev-utils/src/utils/Signal/Signal.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/utils/Signal/combineSignalsIntoNewOne/combineSignalsIntoNewOne.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 19
+    }
+  },
+  "senaev-utils/src/utils/Signal/combineSignalsIntoNewOne/combineSignalsIntoNewOne.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/String/HexString/isHexString.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/String/NonEmptyString/NonEmptyString.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/String/escapeHtml/escapeHtml.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "senaev-utils/src/utils/String/sanitizeFileName/sanitizeFileName.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/callTelegramRichMessageMethod.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/createTelegramRichMessage.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 18
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/getTelegramCommandFromMessage/getTelegramCommandFromMessage.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/pollTelegramMessages.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 5
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 7
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/startTelegramProgressMessage.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 14
+    }
+  },
+  "senaev-utils/src/utils/TelegramApi/startTelegramProgressMessage.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/auth/bearerToken/bearerToken.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 15
+    }
+  },
+  "senaev-utils/src/utils/auth/bearerToken/bearerToken.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/binarySearchClosest/binarySearchClosest.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/utils/binarySearchClosest/binarySearchClosest.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/createRemoteDataProcessingWindow/createRemoteDataProcessingWindow.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 17
+    }
+  },
+  "senaev-utils/src/utils/crypto/sha256/sha256.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/encryptDecryptString/encryptDecryptString.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/encryptDecryptString/encryptDecryptString.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/env/requireEnv/requireEnv.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 9
+    }
+  },
+  "senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/fs/walkDirectory/walkDirectory.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 20
+    }
+  },
+  "senaev-utils/src/utils/fs/walkDirectory/walkDirectory.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/getPrimeNumbersWithEratosthenesSieve/getPrimeNumbersWithEratosthenesSieve.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/utils/http/createHealthServer.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/http/httpRateLimit.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/http/readStatusResponse/readStatusResponse.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 14
+    }
+  },
+  "senaev-utils/src/utils/http/registerHttpRequestSupport.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/utils/makeAsyncFunctionCallsSimultaneous/makeAsyncFunctionCallsSimultaneous.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/mtls/createMtlsFastifyServer.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 10
+    }
+  },
+  "senaev-utils/src/utils/mtls/createMtlsFastifyServer.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/mtls/mtls.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 18
+    }
+  },
+  "senaev-utils/src/utils/mtls/mtlsClient.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/mtls/registerMtlsAuthentication.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/mtls/registerMtlsCallerAllowlist.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 2
+    }
+  },
+  "senaev-utils/src/utils/mtls/registerMtlsCallerAllowlist.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/mtls/testPki.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/mtls/tlsCredentials.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/utils/mtls/watchTlsCredentials.integration.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 20
+    }
+  },
+  "senaev-utils/src/utils/mtls/watchTlsCredentials.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "senaev-utils/src/utils/parallelsLimitPromise/index.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/parallelsLimitQueue/parallelsLimitQueue.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "senaev-utils/src/utils/process/createShutdownController.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/utils/process/scheduleDeadline.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "senaev-utils/src/utils/random/fnv1a/fnv1a.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 19
+    }
+  },
+  "senaev-utils/src/utils/random/getSampleIndexByStringHash/getSampleIndexByStringHash.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 12
+    }
+  },
+  "senaev-utils/src/utils/retryFunctionWrapper/retryFunctionWrapper.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 13
+    }
+  },
+  "senaev-utils/src/utils/runParallelTimescalesProcessing/runParallelTimescalesProcessing.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 6
+    }
+  },
+  "senaev-utils/src/utils/runParallelTimescalesProcessing/runParallelTimescalesProcessing.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "vpn-subscription/src/clusterHelperTelegramApi.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "vpn-subscription/src/env.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 1
+    }
+  },
+  "vpn-subscription/src/index.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 4
+    }
+  },
+  "vpn-subscription/src/renderInstructionsPage.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "vpn-subscription/src/renderInstructionsPage.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 3
+    }
+  },
+  "vpn-subscription/src/requestLogging.test.ts": {
+    "local/no-nested-call-arguments": {
+      "count": 8
+    }
+  }
+}

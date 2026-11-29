@@ -10,6 +10,8 @@ import pluginReactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import { noNestedCallArguments } from './scripts/eslint/no-nested-call-arguments.mjs';
+
 const INDENT = 4;
 
 const reactRecommended = pluginReact.configs.flat.recommended;
@@ -155,8 +157,14 @@ export default [
             '@stylistic': stylistic,
             'import-x': pluginImportX,
             'no-only-tests': pluginNoOnlyTests,
+            local: {
+                rules: {
+                    'no-nested-call-arguments': noNestedCallArguments,
+                },
+            },
         },
         rules: {
+            'local/no-nested-call-arguments': 'error',
             'one-var': [
                 'error',
                 'never',
