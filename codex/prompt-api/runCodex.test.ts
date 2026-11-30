@@ -166,14 +166,22 @@ describe('createPromptRunner', () => {
             spawnCodex: spawn,
             timeoutMs: 1000,
         })('x');
-        const assertion = expect(run).rejects.toThrow('codex exec did not finish in 1000 ms');
+        let settled = false;
 
-        // The process does not close after the kill: the request fails anyway.
+        run.then(() => {
+            settled = true;
+        }, () => {
+            settled = true;
+        });
         await vi.advanceTimersByTimeAsync(1000);
 
-        await assertion;
+        // The run is stopped, and the request waits until the process has closed.
         expect(fake.killed).toBe(true);
-        fake.close(SUCCESS, '', 0);
+        expect(settled).toBe(false);
+
+        fake.close(SUCCESS, '', null);
+
+        await expect(run).rejects.toThrow('codex exec did not finish in 1000 ms');
     });
 
     it('fails when the CLI cannot start', async () => {

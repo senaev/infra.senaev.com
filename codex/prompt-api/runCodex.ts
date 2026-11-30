@@ -144,7 +144,7 @@ export function createPromptRunner({
             '-',
         ]);
         let settled = false;
-        // Settles the request once: the timeout does not wait for the process to close.
+        let timedOut = false;
         const settle = (finish: () => void) => {
             if (!settled) {
                 settled = true;
@@ -152,13 +152,21 @@ export function createPromptRunner({
                 finish();
             }
         };
+        // A run that takes too long is stopped, and the request fails only once the process has
+        // closed: until then the server counts the run as going on and starts no other one.
         const timer = setTimeout(() => {
-            settle(() => reject(new Error(`codex exec did not finish in ${timeoutMs} ms`)));
+            timedOut = true;
             child.kill();
         }, timeoutMs);
 
         child.onError((error) => settle(() => reject(error)));
         child.onClose((stdout, stderr, exitCode) => settle(() => {
+            if (timedOut) {
+                reject(new Error(`codex exec did not finish in ${timeoutMs} ms`));
+
+                return;
+            }
+
             const durationMs = Date.now() - startedAt;
             const parsed = parseCodexEvents(stdout, exitCode, durationMs);
 
