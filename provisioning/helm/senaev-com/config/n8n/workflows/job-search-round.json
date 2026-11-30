@@ -24,7 +24,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// One start time for the prompt and for the heading of the LLM Recommendations Log, so that the\n// round's records in both logs get the same date and time.\nconst iso = new Date().toISOString();\n\nreturn [{\n  json: {\n    date: iso.slice(0, 10),\n    time: iso.slice(11, 16),\n  },\n}];"
+        "jsCode": "// One start time for the prompt and for the heading of the LLM Recommendations Log, so that the\n// round's records in both logs get the same date and time.\nconst iso = new Date().toISOString();\nconst date = iso.slice(0, 10);\nconst time = iso.slice(11, 16);\n\nreturn [{\n  json: {\n    date,\n    time,\n    // One prompt for both engines: Claude Code, and Codex when the Claude limit is used up.\n    prompt: `Read the note \"LLM Job Search Playbook\" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now ${date} ${time} UTC.\\n\\nAnswer only with the summary of its step 5.`,\n  },\n}];"
       },
       "id": "start-time",
       "name": "Take the start time",
@@ -41,7 +41,7 @@
         "url": "http://senaev-claude-code:8080/run",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ prompt: \"Read the note \\\"LLM Job Search Playbook\\\" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now \" + $('Take the start time').item.json.date + \" \" + $('Take the start time').item.json.time + \" UTC.\\n\\nAnswer only with the summary of its step 5.\" }) }}",
+        "jsonBody": "={{ JSON.stringify({ prompt: $('Take the start time').item.json.prompt }) }}",
         "options": {
           "timeout": 3660000
         }
@@ -96,7 +96,7 @@
         "url": "http://senaev-codex:8080/run",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ prompt: \"Read the note \\\"LLM Job Search Playbook\\\" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now \" + $('Take the start time').item.json.date + \" \" + $('Take the start time').item.json.time + \" UTC.\\n\\nAnswer only with the summary of its step 5.\" }) }}",
+        "jsonBody": "={{ JSON.stringify({ prompt: $('Take the start time').item.json.prompt }) }}",
         "options": {
           "timeout": 3660000
         }
