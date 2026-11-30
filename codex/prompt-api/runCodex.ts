@@ -159,7 +159,12 @@ export function createPromptRunner({
             child.kill();
         }, timeoutMs);
 
-        child.onError((error) => settle(() => reject(error)));
+        child.onError((error) => {
+            // After the timeout, an error means the kill failed: the close still ends the request.
+            if (!timedOut) {
+                settle(() => reject(error));
+            }
+        });
         child.onClose((stdout, stderr, exitCode) => settle(() => {
             if (timedOut) {
                 reject(new Error(`codex exec did not finish in ${timeoutMs} ms`));

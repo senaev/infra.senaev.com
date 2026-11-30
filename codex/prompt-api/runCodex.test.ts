@@ -175,7 +175,10 @@ describe('createPromptRunner', () => {
         });
         await vi.advanceTimersByTimeAsync(1000);
 
-        // The run is stopped, and the request waits until the process has closed.
+        // The run is stopped, and the request waits until the process has closed, also when the
+        // kill fails.
+        fake.fail(new Error('kill EPERM'));
+        await vi.advanceTimersByTimeAsync(0);
         expect(fake.killed).toBe(true);
         expect(settled).toBe(false);
 
