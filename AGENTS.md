@@ -407,26 +407,6 @@ Coding agents that run in the cluster and work on a shared `/code` folder. Value
 templates: `provisioning/helm/senaev-com/templates/llm-workspace/`. Each workspace is one entry
 there; `values.yaml` lists the current ones.
 
-### Structure
-
-- An entry turns on the components it needs. It sets `enabled` and inherits nothing from other
-  entries. Its name prefixes every resource. OpenCode needs `git` and `telegram`; Code Tools needs
-  OpenCode; Claude Code and Codex need `git`.
-- The pods of a workspace run on its `vps` node and keep their data in node folders under
-  `<clusterRootPath>/volumes/` (`hostPath`; no PVCs). `enabled: false` removes the resources but
-  keeps the folders. To move a workspace to another node, copy the folders; see
-  [`projects/2026-11-14-21-40-llm-workspace-madrid`](projects/2026-11-14-21-40-llm-workspace-madrid/README.md).
-- All components share `/code` (`volumes/<name>-code`). Each one keeps its own login and state
-  in its own folder. Never delete a login folder. The Telegram helper of Claude Code also mounts
-  the Codex login folder, to log Codex in.
-- `/code` holds `projects/<repo>` and `worktrees/<repo>/<branch>`. This layout is described in the
-  workspace instructions, the `<name>-instructions` ConfigMap mounted as `/AGENTS.md`. Agents
-  editing the same tree do not lock each other out.
-- Renaming an entry moves its folders and renames its Services; cluster-helper calls Code Tools
-  by its Service name.
-- No resource limits; memory requests only. CLI versions are pinned in the Dockerfiles; raise
-  them in a pull request.
-
 ### Security
 
 The agents run commands without approval, so the container is the sandbox, and an agent can read
