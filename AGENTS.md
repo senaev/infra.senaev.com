@@ -407,22 +407,6 @@ Coding agents that run in the cluster and work on a shared `/code` folder. Value
 templates: `provisioning/helm/senaev-com/templates/llm-workspace/`. Each workspace is one entry
 there; `values.yaml` lists the current ones.
 
-### Security
-
-The agents run commands without approval, so the container is the sandbox, and an agent can read
-everything in its container.
-
-- Every coding pod and container includes the helpers of `_access.tpl`. `podAccess`: seccomp
-  `RuntimeDefault`, no service-account token. `containerAccess`: no privilege escalation, all
-  capabilities dropped. `egress`: DNS, the workspace Traefik on 443 and the public internet only;
-  no private, tailnet or link-local ranges. Ingress is allowed only from each component's own
-  caller. A new component includes all three helpers.
-- Keep credentials out of the agent container. The SSH key is only in the `ssh-agent` sidecar
-  (`_ssh-agent.tpl`), and the agent gets `SSH_AUTH_SOCK`. Each component reads its own secret,
-  not `senaev-com-kv-secrets`. Open work:
-  [`isolate-secrets-from-llm-workspaces`](projects/2026-11-15-21-54-isolate-secrets-from-llm-workspaces/README.md),
-  [`isolate-mcp-credentials`](projects/2026-11-16-20-55-isolate-mcp-credentials/README.md).
-
 ### Components
 
 - **Code Tools** (`code-tools/`): the MCP server with the code-* tools. Only cluster-helper calls
