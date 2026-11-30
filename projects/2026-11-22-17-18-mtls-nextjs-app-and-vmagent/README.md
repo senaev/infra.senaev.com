@@ -7,7 +7,7 @@
 The vmagent migration is prepared for deployment. Obsidian Sync serves metrics on a
 existing mTLS listener on `8443`. The shared allowlist includes cluster-helper
 and vmagent, and either identity can use the vault API and metrics. vmagent uses
-`v1.136.1`, which includes the client certificate rotation fix, and mounts the
+`v1.137.0`, which includes the client certificate rotation fix, and mounts the
 `vmagent-tls` Secret in the `telemetry` namespace.
 
 The owner reports that Next.js has moved to mTLS. The Next.js Helm template on
@@ -51,7 +51,7 @@ before changing the transport.
 2. **NetworkPolicy.** Permit cluster-helper and vmagent to reach `8443`. Next.js
    keeps access to the published-file listener during this change.
 3. **Certificates** (client only, the same settings): `nextjs-app-tls` in `senaev-com` (`internal-mtls.yaml`) and `vmagent-tls` in `telemetry` (the vm-stack chart, because a Secret is namespaced and vmagent mounts it from its own namespace).
-4. **vmagent.** Mount the Secret through `vmagent.spec.secrets` (appears at `/etc/vm/secrets/vmagent-tls/`). The scrape becomes `scheme: https`, port `https`, `tlsConfig` with `caFile`, `certFile`, `keyFile` and `serverName: obsidian-sync.senaev-com.svc.cluster.local`. Use vmagent `v1.136.1`, which includes the fix for #10393.
+4. **vmagent.** Mount the Secret through `vmagent.spec.secrets` (appears at `/etc/vm/secrets/vmagent-tls/`). The scrape becomes `scheme: https`, port `https`, `tlsConfig` with `caFile`, `certFile`, `keyFile` and `serverName: obsidian-sync.senaev-com.svc.cluster.local`. Use vmagent `v1.137.0`, which includes the fix for #10393.
 5. **nextjs-app.** The way is open question 2 below. In both ways `NOTES_REMOTE_URL` ends up pointing at the mTLS port, and the plain `http://obsidian-sync:8080` is gone from the chart.
 6. **Tests.** Verify vmagent can reach metrics and the vault API over mTLS,
    and an unlisted client certificate cannot reach either. Verify that port 8080
