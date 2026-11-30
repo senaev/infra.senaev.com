@@ -8,6 +8,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 // one with a `@vitest-environment jsdom` docblock at the top of the file.
 const PACKAGES = [
     'claude-code',
+    'codex',
     'cluster-helper',
     'code-tools',
     'media-server-helper',

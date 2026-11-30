@@ -1,0 +1,14 @@
+{
+  "name": "codex",
+  "version": "1.0.0",
+  "description": "Image of the codex pod: Codex remote control, and an HTTP API that runs prompts for n8n",
+  "type": "commonjs",
+  "scripts": {
+    "start:prompt-api": "tsx prompt-api/main.ts"
+  },
+  "dependencies": {
+    "fastify": "5.12.6",
+    "senaev-utils": "file:../senaev-utils",
+    "tsx": "4.23.15"
+  }
+}

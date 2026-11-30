@@ -1,8 +1,11 @@
 #!/bin/bash
+# Two processes: the prompt API for n8n and, with codex.remoteControl, the Codex app-server
+# daemon. When the prompt API exits, the script exits and Kubernetes restarts the container.
 set -euo pipefail
 umask 077
 
 : "${CODEX_AUTO_COMPACT_TOKEN_LIMIT:?CODEX_AUTO_COMPACT_TOKEN_LIMIT is required}"
+: "${CODEX_REASONING_EFFORT:?CODEX_REASONING_EFFORT is required}"
 workdir=/code
 codex_home="${CODEX_HOME:-$HOME/.codex}"
 mkdir -p "$codex_home"
@@ -10,11 +13,13 @@ mkdir -p "$codex_home"
 # Written on each start, so a setting changed by hand is replaced. The container is the sandbox:
 # Codex runs every command without approval and without its own sandbox (bubblewrap does not run
 # in an unprivileged pod). The update check is off because the version is pinned in the image.
+# The reasoning effort is the default of every session: remote control and the prompt API.
 cat > "$codex_home/config.toml" <<TOML
 approval_policy = "never"
 sandbox_mode = "danger-full-access"
 check_for_update_on_startup = false
 model_auto_compact_token_limit = $CODEX_AUTO_COMPACT_TOKEN_LIMIT
+model_reasoning_effort = "$CODEX_REASONING_EFFORT"
 
 [projects."$workdir"]
 trust_level = "trusted"
@@ -24,21 +29,35 @@ TOML
 # repository, so the workspace instructions go in as the global ones.
 ln -sfn /AGENTS.md "$codex_home/AGENTS.md"
 
+# Starts before the login check, so that the readiness probe does not wait for a login: until
+# then a prompt fails with the error of the CLI.
+/app/codex/node_modules/.bin/tsx /app/codex/prompt-api/main.ts &
+prompt_api_pid=$!
+trap 'kill "$prompt_api_pid" 2> /dev/null; wait; exit 143' TERM INT
+
 # The login is a ChatGPT login, so it cannot come from a secret. The Telegram helper of the
 # claude-code pod logs in (/codex_auth), or by hand:
 # kubectl exec -it deploy/<name>-codex -c codex -- codex login --device-auth
 if ! codex login status > /dev/null 2>&1; then
     echo "Codex is not logged in. Waiting for a login: /codex_auth in Telegram, or codex login --device-auth"
     until codex login status > /dev/null 2>&1; do
-        sleep 30
+        if ! kill -0 "$prompt_api_pid" 2> /dev/null; then
+            echo "The prompt API exited."
+            exit 1
+        fi
+        # In the background, so that the trap runs at once on a stop.
+        sleep 30 &
+        wait $! || true
     done
     echo "Codex is logged in."
 fi
 
-# When off, the container only keeps the login. tini stops the sleep on SIGTERM.
+# When off, the container keeps the login and runs the prompt API only.
 if [ "${CODEX_REMOTE_CONTROL:-false}" != "true" ]; then
-    echo "Remote control is off (codex.remoteControl). Nothing else runs."
-    exec sleep infinity
+    echo "Remote control is off (codex.remoteControl). Only the prompt API runs."
+    wait "$prompt_api_pid" || true
+    echo "The prompt API exited."
+    exit 1
 fi
 
 # The managed daemon: `codex remote-control pair` (the /codex_pair command of the Telegram helper,
@@ -70,10 +89,15 @@ fi
 
 cd "$workdir"
 child=
-trap 'codex remote-control stop > /dev/null 2>&1 || true; [ -n "$child" ] && kill "$child" 2> /dev/null; exit 0' TERM INT
+trap 'codex remote-control stop > /dev/null 2>&1 || true; [ -n "$child" ] && kill "$child" 2> /dev/null; kill "$prompt_api_pid" 2> /dev/null; wait "$prompt_api_pid" 2> /dev/null; exit 0' TERM INT
 # The daemon keeps running when its connection fails and retries by itself; `start` then exits
 # with an error, which is fine. This loop only starts it again when it is gone.
 while true; do
+    if ! kill -0 "$prompt_api_pid" 2> /dev/null; then
+        echo "The prompt API exited."
+        codex remote-control stop > /dev/null 2>&1 || true
+        exit 1
+    fi
     if ! codex app-server daemon version > /dev/null 2>&1; then
         echo "Starting the Codex app-server daemon with remote control."
         codex remote-control start < /dev/null 2>&1 || true

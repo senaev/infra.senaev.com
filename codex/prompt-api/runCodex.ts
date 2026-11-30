@@ -1,0 +1,188 @@
+import { spawn } from 'node:child_process';
+
+import { isString } from 'senaev-utils/src/utils/String/isString';
+
+export type PromptResult = {
+    /** The last message of Codex: the answer. */
+    result: string;
+    isError: boolean;
+    durationMs: number;
+    numTurns: number;
+};
+
+export type PromptRunner = (prompt: string) => Promise<PromptResult>;
+
+/**
+ * The JSONL events that `codex exec --json` prints: the answer is the text of the last
+ * `agent_message` item; a `turn.failed` event, a non-zero exit code or a run without an answer
+ * is an error.
+ */
+export function parseCodexEvents(stdout: string, exitCode: number | null, durationMs: number): PromptResult {
+    let answer: string | undefined;
+    let failure: string | undefined;
+    let numTurns = 0;
+
+    for (const line of stdout.split('\n')) {
+        let event: unknown;
+
+        try {
+            event = JSON.parse(line);
+        } catch {
+            continue;
+        }
+
+        if (typeof event !== 'object' || event === null) {
+            continue;
+        }
+
+        const {
+            type, item, error,
+        } = event as Record<string, unknown>;
+
+        if (type === 'turn.completed') {
+            numTurns += 1;
+        }
+
+        if (type === 'turn.failed' && typeof error === 'object' && error !== null) {
+            const { message } = error as Record<string, unknown>;
+
+            failure = isString(message) ? message : 'The turn failed';
+        }
+
+        if (type === 'item.completed' && typeof item === 'object' && item !== null) {
+            const {
+                type: itemType, text,
+            } = item as Record<string, unknown>;
+
+            if (itemType === 'agent_message' && isString(text)) {
+                answer = text;
+            }
+        }
+    }
+
+    return {
+        result: failure ?? answer ?? '',
+        isError: exitCode !== 0 || failure !== undefined || answer === undefined,
+        durationMs,
+        numTurns,
+    };
+}
+
+export type SpawnedCodex = {
+    writeStdin: (text: string) => void;
+    /** Called once the process has exited and its output is read. */
+    onClose: (listener: (stdout: string, stderr: string, exitCode: number | null) => void) => void;
+    /** Called when the process could not start. */
+    onError: (listener: (error: Error) => void) => void;
+    kill: () => void;
+};
+
+export type CodexSpawner = (args: string[]) => SpawnedCodex;
+
+// After SIGTERM, the time the CLI has to stop before SIGKILL.
+const KILL_GRACE_MS = 10_000;
+// The end of stderr that a failed run without events reports.
+const STDERR_TAIL_LENGTH = 500;
+
+export const spawnCodex: CodexSpawner = (args) => {
+    const child = spawn('codex', args, {
+        stdio: [
+            'pipe',
+            'pipe',
+            'pipe',
+        ],
+    });
+    let stdout = '';
+    let stderr = '';
+
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+        stdout += chunk;
+    });
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk;
+    });
+
+    // The CLI may exit before it reads the whole prompt; writing then fails with EPIPE. The close
+    // event reports that run, so this error only must not crash the server.
+    child.stdin.on('error', () => {});
+
+    return {
+        writeStdin: (text) => child.stdin.end(text),
+        onClose: (listener) => child.on('close', (code) => listener(stdout, stderr, code)),
+        onError: (listener) => child.on('error', listener),
+        kill: () => {
+            child.kill('SIGTERM');
+            setTimeout(() => {
+                if (child.exitCode === null && child.signalCode === null) {
+                    child.kill('SIGKILL');
+                }
+            }, KILL_GRACE_MS).unref();
+        },
+    };
+};
+
+/**
+ * Runs one prompt with `codex exec`, without approvals or a sandbox (the container is the
+ * sandbox), and returns the final answer. The prompt goes through stdin (`-`), so its length is
+ * not limited by the command line. The model and the reasoning effort come from config.toml,
+ * which start.sh writes. The run folder is not a git repository, hence --skip-git-repo-check.
+ */
+export function createPromptRunner({
+    spawnCodex: spawnProcess,
+    timeoutMs,
+}: {
+    spawnCodex: CodexSpawner;
+    timeoutMs: number;
+}): PromptRunner {
+    return (prompt) => new Promise((resolve, reject) => {
+        const startedAt = Date.now();
+        const child = spawnProcess([
+            'exec',
+            '--json',
+            '--skip-git-repo-check',
+            '--dangerously-bypass-approvals-and-sandbox',
+            '-',
+        ]);
+        let settled = false;
+        let timedOut = false;
+        const settle = (finish: () => void) => {
+            if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                finish();
+            }
+        };
+        // A run that takes too long is stopped, and the request fails only once the process has
+        // closed: until then the server counts the run as going on and starts no other one.
+        const timer = setTimeout(() => {
+            timedOut = true;
+            child.kill();
+        }, timeoutMs);
+
+        child.onError((error) => {
+            // After the timeout, an error means the kill failed: the close still ends the request.
+            if (!timedOut) {
+                settle(() => reject(error));
+            }
+        });
+        child.onClose((stdout, stderr, exitCode) => settle(() => {
+            if (timedOut) {
+                reject(new Error(`codex exec did not finish in ${timeoutMs} ms`));
+
+                return;
+            }
+
+            const durationMs = Date.now() - startedAt;
+            const parsed = parseCodexEvents(stdout, exitCode, durationMs);
+
+            // A run that fails before any event, for example on a bad config.toml, says why only on
+            // stderr. Only its end: it says why the CLI stopped, and it holds no prompt text.
+            if (parsed.isError && parsed.result === '') {
+                parsed.result = stderr.trim().slice(-STDERR_TAIL_LENGTH);
+            }
+
+            resolve(parsed);
+        }));
+        child.writeStdin(prompt);
+    });
+}
