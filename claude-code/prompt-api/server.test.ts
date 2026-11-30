@@ -6,7 +6,6 @@ import { PromptResult } from './runPrompt';
 import { createPromptApiServer } from './server';
 
 const RESULT: PromptResult = {
-    engine: 'claude',
     result: '☀️ Sunny, 12–21 °C',
     isError: false,
     durationMs: 1000,

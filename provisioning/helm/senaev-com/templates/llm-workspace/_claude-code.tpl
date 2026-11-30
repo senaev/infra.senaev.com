@@ -85,21 +85,10 @@ spec:
                 secretKeyRef:
                   name: {{ printf "%s-claude-code-env" $.Values.name }}
                   key: {{ .Values.git.githubToken }}
-{{- if .Values.codex.enabled }}
-            # The prompt API runs a prompt again with Codex when the Claude limit is used up. It sets
-            # CODEX_HOME to this only for the codex process: the login and config.toml of the codex
-            # container, so the run gets its reasoning effort and no approvals.
-            - name: PROMPT_API_CODEX_HOME
-              value: /home/codex/.codex
-{{- end }}
 {{ include "senaev-com.llmWorkspace.sshAgent.env" . | indent 12 }}
           volumeMounts:
             - name: data
               mountPath: /home/claude
-{{- if .Values.codex.enabled }}
-            - name: codex-data
-              mountPath: /home/codex
-{{- end }}
 {{ include "senaev-com.llmWorkspace.sshAgent.volumeMount" . | indent 12 }}
             - name: code
               mountPath: /code
@@ -159,7 +148,7 @@ spec:
             path: {{ .Values.global.clusterRootPath }}/volumes/claude-code
             type: DirectoryOrCreate
 {{- if .Values.codex.enabled }}
-        # The HOME of the codex container (_codex.tpl): the Codex login, and the Codex fallback of the prompt API.
+        # The HOME of the codex container (_codex.tpl), for the Codex login only.
         - name: codex-data
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/volumes/codex
