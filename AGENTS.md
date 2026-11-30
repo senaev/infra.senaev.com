@@ -404,14 +404,8 @@ Credentials (`SUPABASE_PROJECT_URL`, `SUPABASE_PUBLISHABLE_KEY`) are stored in V
 
 Coding agents that run in the cluster and work on a shared `/code` folder. Values:
 `llmWorkspaces` in `provisioning/helm/senaev-com/values.yaml` (schema in `values.schema.json`);
-templates: `provisioning/helm/senaev-com/templates/llm-workspace/`.
-
-| Workspace | Node | Components |
-|---|---|---|
-| `senaev` | senaev-madrid | OpenCode, OMP (`omp.senaev.com`), Code Tools, Claude Code, Codex |
-| `galkin` | senaev-madrid | OMP (`omp.galkin.senaev.com`) |
-
-Both use the Traefik of hetzner (`traefik-hetzner`).
+templates: `provisioning/helm/senaev-com/templates/llm-workspace/`. Each workspace is one entry
+there; `values.yaml` lists the current ones.
 
 ### Structure
 
@@ -428,7 +422,8 @@ Both use the Traefik of hetzner (`traefik-hetzner`).
 - `/code` holds `projects/<repo>` and `worktrees/<repo>/<branch>`. This layout is described in the
   workspace instructions, the `<name>-instructions` ConfigMap mounted as `/AGENTS.md`. Agents
   editing the same tree do not lock each other out.
-- Do not rename `senaev`: its folders would move, and cluster-helper calls `senaev-code-tools`.
+- Renaming an entry moves its folders and renames its Services; cluster-helper calls Code Tools
+  by its Service name.
 - No resource limits; memory requests only. CLI versions are pinned in the Dockerfiles; raise
   them in a pull request.
 
@@ -452,8 +447,8 @@ everything in its container.
 
 - **Code Tools** (`code-tools/`): the MCP server with the code-* tools. Only cluster-helper calls
   it (mTLS on 8443; `/health` on 8081). One replica, because operation IDs are kept in memory.
-- **OpenCode** (`_opencode.tpl`): a web UI at `https://opencode.senaev.com` (Vault
-  `OPENCODE_PASSWORD`) and a Telegram bot, in one Deployment. MCP servers: `opencode.mcp`.
+- **OpenCode** (`_opencode.tpl`): a web UI with a password from Vault, and a Telegram bot, in one
+  Deployment. MCP servers: `opencode.mcp`.
 - **OMP** (`_omp-web.tpl`): a web UI. Keys come from its own `<name>-omp-web-env` secret. No MCP
   servers.
 - **Claude Code** and **Codex**: below.
@@ -465,14 +460,14 @@ everything in its container.
   `volumes/claude-code`: the login and the sessions.
 - The login is the claude.ai subscription. Remote Control does not accept a token, so the login
   is not in Vault. It expires after about 30 days.
-- The `telegram-login` container (`claude-code/telegram-login/`, bot
-  @senaev_claude_helper_bot, only the owner's chat) handles the logins:
+- The `telegram-login` container (`claude-code/telegram-login/`, a bot from `claudeCode.telegram`
+  that answers only its owner) handles the logins:
   - `/claude_auth` logs Claude Code in, and the bot warns before the login expires;
   - `/claude_mcp` logs in to the MCP servers;
   - `/codex_auth` logs Codex in, and `/codex_pair` pairs it with the ChatGPT app.
 
   This container holds the bot token, so it is separate from the agent container. By hand:
-  `kubectl -n senaev-com exec -it deploy/senaev-claude-code -c claude-code -- claude auth login`.
+  `kubectl -n senaev-com exec -it deploy/<name>-claude-code -c claude-code -- claude auth login`.
 - MCP servers: `claudeCode.mcp`, written into `~/.claude.json` on each start, which removes
   servers added by hand. They use OAuth with a localhost callback: the bot forwards the callback
   address the user sends back.
@@ -483,12 +478,11 @@ everything in its container.
 - Remote control runs in the Codex app-server daemon. `start.sh` restarts the daemon when it is
   gone. The ChatGPT account needs MFA for pairing.
 - The login is the ChatGPT subscription. HOME is `volumes/codex`: the login, the pairing and the
-  sessions. By hand: `kubectl -n senaev-com exec -it deploy/senaev-codex -c codex -- codex login --device-auth`.
+  sessions. By hand: `kubectl -n senaev-com exec -it deploy/<name>-codex -c codex -- codex login --device-auth`.
 - `start.sh` rewrites `~/.codex/config.toml` on each start, which replaces edits made by hand:
   - no approvals and no sandbox;
   - `model_auto_compact_token_limit` and `model_reasoning_effort` from `codex.*`.
-- No MCP servers in `config.toml`. Codex uses the ChatGPT connectors of the account (Obsidian,
-  Code Tools, Grafana, Datadog, Gmail).
+- No MCP servers in `config.toml`. Codex uses the ChatGPT connectors of the account.
 - Details: [`projects/2026-11-19-21-17-codex-remote-control`](projects/2026-11-19-21-17-codex-remote-control/README.md).
 
 ### Prompt API and the job search round
