@@ -81,6 +81,8 @@ export type CodexSpawner = (args: string[]) => SpawnedCodex;
 
 // After SIGTERM, the time the CLI has to stop before SIGKILL.
 const KILL_GRACE_MS = 10_000;
+// The end of stderr that a failed run without events reports.
+const STDERR_TAIL_LENGTH = 500;
 
 export const spawnCodex: CodexSpawner = (args) => {
     const child = spawn('codex', args, {
@@ -156,9 +158,15 @@ export function createPromptRunner({
         }, timeoutMs);
 
         child.onError((error) => settle(() => reject(error)));
-        child.onClose((stdout, _stderr, exitCode) => settle(() => {
+        child.onClose((stdout, stderr, exitCode) => settle(() => {
             const durationMs = Date.now() - startedAt;
             const parsed = parseCodexEvents(stdout, exitCode, durationMs);
+
+            // A run that fails before any event, for example on a bad config.toml, says why only on
+            // stderr. Only its end: it says why the CLI stopped, and it holds no prompt text.
+            if (parsed.isError && parsed.result === '') {
+                parsed.result = stderr.trim().slice(-STDERR_TAIL_LENGTH);
+            }
 
             resolve(parsed);
         }));

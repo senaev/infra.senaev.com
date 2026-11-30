@@ -126,6 +126,40 @@ describe('createPromptRunner', () => {
         expect(fake.stdin).toBe('Weather in Madrid?');
     });
 
+    it('reports the end of stderr when the run fails without events', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const run = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })('x');
+
+        fake.close('', 'Error loading config.toml: unknown variant\n', 1);
+
+        await expect(run).resolves.toMatchObject({
+            result: 'Error loading config.toml: unknown variant',
+            isError: true,
+        });
+    });
+
+    it('keeps the answer and the turn failure instead of stderr', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const answered = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })('x');
+
+        fake.close(SUCCESS, 'warning: something\n', 0);
+        await expect(answered).resolves.toMatchObject({ result: '## Report' });
+
+        const failed = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })('x');
+
+        fake.close(FAILURE, 'warning: something\n', 1);
+        await expect(failed).resolves.toMatchObject({ result: '401 Unauthorized' });
+    });
+
     it('stops a run that takes too long', async () => {
         const { fake, spawn } = createFakeCodex();
         const run = createPromptRunner({
