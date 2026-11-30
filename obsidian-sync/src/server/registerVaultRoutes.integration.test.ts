@@ -12,8 +12,9 @@ import {
 
 import { logger } from '../logger';
 
-import { CLUSTER_HELPER } from './callers';
-import { registerProtectedVaultRoutes, registerPublicVaultRoutes } from './registerVaultRoutes';
+import { CLUSTER_HELPER, VMAGENT } from './callers';
+import { registerPublicFileRoutes } from './registerPublicFileRoutes';
+import { registerProtectedVaultRoutes } from './registerVaultRoutes';
 
 const PROTECTED_REQUESTS = [
     {
@@ -58,6 +59,7 @@ let publicServer: FastifyInstance;
 let publicOrigin: string;
 let allowedClient: MtlsClient;
 let otherServiceClient: MtlsClient;
+let vmagentClient: MtlsClient;
 
 function originOf(server: FastifyInstance, protocol: string): string {
     return `${protocol}://localhost:${(server.server.address() as AddressInfo).port}`;
@@ -88,7 +90,7 @@ beforeAll(async () => {
     publicServer = Fastify({
         loggerInstance: logger,
     });
-    registerPublicVaultRoutes(publicServer);
+    registerPublicFileRoutes(publicServer);
     await Promise.all([
         protectedServer.listen({
             port: 0,
@@ -116,18 +118,42 @@ beforeAll(async () => {
     });
 
     otherServiceClient = createClient(protectedOrigin, issueTestCertificateResult2);
+    const vmagentFiles = await issueTestCertificate({
+        ca,
+        dnsName: VMAGENT,
+        usage: 'client',
+    });
+
+    vmagentClient = createClient(protectedOrigin, vmagentFiles);
 });
 
 afterAll(async () => {
     await Promise.all([
         allowedClient.close(),
         otherServiceClient.close(),
+        vmagentClient.close(),
         protectedServer.close(),
         publicServer.close(),
     ]);
 });
 
 describe('protected vault routes', () => {
+    it('serves metrics and the vault API to vmagent on the same listener', async () => {
+        const metrics = await vmagentClient.fetch('/metrics');
+        const body = await metrics.text();
+        const milestones = await vmagentClient.fetch('/milestones');
+
+        expect(metrics.status).toBe(200);
+        expect(body).toContain('obsidian_vault_scan_success');
+        expect(milestones.status).toBe(200);
+    });
+
+    it('rejects metrics requests from an unlisted service', async () => {
+        const response = await otherServiceClient.fetch('/metrics');
+
+        expect(response.status).toBe(403);
+    });
+
     // The requests carry no valid input, so the status is what the route itself answers to them.
     it.each(PROTECTED_REQUESTS)('let the allowed service through to the route: $method $path', async ({
         method, path, reachedStatus,
@@ -151,8 +177,8 @@ describe('protected vault routes', () => {
 });
 
 describe('public vault routes', () => {
-    it('serve the metrics and the published-file query without a certificate', async () => {
-        expect((await fetch(`${publicOrigin}/metrics`)).status).toBe(200);
+    it('serve published-file queries over HTTP', async () => {
+        expect((await fetch(`${publicOrigin}/metrics`)).status).toBe(400);
 
         const response = await fetch(`${publicOrigin}/`);
 

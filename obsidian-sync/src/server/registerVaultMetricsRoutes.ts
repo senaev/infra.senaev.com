@@ -46,8 +46,6 @@ export function registerVaultMetricsRoutes(server: Pick<FastifyInstance, 'get'>,
         return running;
     };
 
-    // Accessible to vmagent through Kubernetes NetworkPolicy only, on the public HTTP
-    // instance: do not add a public ingress.
     server.get('/metrics', (_request, reply) => {
         reply.type('text/plain; version=0.0.4; charset=utf-8');
 

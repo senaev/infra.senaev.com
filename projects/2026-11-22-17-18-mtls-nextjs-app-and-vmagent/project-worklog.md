@@ -1,3 +1,16 @@
+## 2026-11-29 19:32 UTC — Reuse the vault mTLS listener for vmagent
+
+The owner chose the existing port `8443` and approved adding vmagent to the shared
+caller allowlist. vmagent and cluster-helper can both call the vault API and scrape
+metrics. Port `8445` was removed from the proposed change.
+
+## 2026-11-29 18:52 UTC — Prepared vmagent mTLS cutover
+
+Added a metrics-only listener on `8445`, a client certificate in `telemetry`,
+and HTTPS scrape configuration. The rendered stack was on vmagent `v1.136.0`;
+the PR pins `v1.136.1` for the client certificate rotation fix. The Next.js chart
+still uses `8080` on main, so the listener remains available for published files.
+
 ## 2026-11-22 21:55 UTC — Migrate the app before the mTLS change
 
 The user chose to move `senaev.com` into infra and use the standard service deployment

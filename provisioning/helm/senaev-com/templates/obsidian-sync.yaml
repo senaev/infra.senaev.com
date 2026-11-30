@@ -123,14 +123,18 @@ spec:
     matchLabels:
       app: obsidian-sync
   endpoints:
-    - port: http
+    - port: https
+      scheme: https
       path: /metrics
+      tlsConfig:
+        caFile: /etc/vm/secrets/vmagent-tls/ca.crt
+        certFile: /etc/vm/secrets/vmagent-tls/tls.crt
+        keyFile: /etc/vm/secrets/vmagent-tls/tls.key
+        serverName: obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local
 ---
-# Only its two application callers and vmagent can reach obsidian-sync, each on its own port.
-# 8443 (mTLS, every route that reads or edits the vault): cluster-helper only. The server also
-# checks the client certificate of every request. NetworkPolicy limits ports and sources, not URL
-# paths, so the protected routes exist only on 8443.
-# 8080 (plain HTTP, only the published-file routes and /metrics): nextjs-app and vmagent.
+# 8443 (mTLS, vault API and metrics): cluster-helper and vmagent. The server checks
+# the client certificate on every request.
+# 8080 (plain HTTP, only published files): nextjs-app.
 # Egress is not limited, because `ob sync` needs the internet. k3s enforces this with its
 # built-in kube-router policy controller.
 apiVersion: networking.k8s.io/v1
@@ -149,6 +153,12 @@ spec:
         - podSelector:
             matchLabels:
               app: cluster-helper
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: telemetry
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmagent
       ports:
         - protocol: TCP
           port: 8443
@@ -156,12 +166,6 @@ spec:
         - podSelector:
             matchLabels:
               app: nextjs-app
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: telemetry
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: vmagent
       ports:
         - protocol: TCP
           port: 8080

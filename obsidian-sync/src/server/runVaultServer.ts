@@ -5,20 +5,20 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 import { logger } from '../logger';
 import { PUBLIC_DIR } from '../vaultPaths';
 
-import { registerProtectedVaultRoutes, registerPublicVaultRoutes } from './registerVaultRoutes';
+import { registerPublicFileRoutes } from './registerPublicFileRoutes';
+import { registerProtectedVaultRoutes } from './registerVaultRoutes';
 
 const HOST = '0.0.0.0';
 const PROTECTED_PORT = 8443;
-// TODO: remove this plain HTTP port when nextjs-app and vmagent use mTLS, see
+// TODO: remove this plain HTTP port once the checked-in nextjs-app deployment uses mTLS, see
 // projects/2026-11-15-11-00-inter-service-certificate-authentication/README.md
 const PUBLIC_PORT = 8080;
 
 /**
  * Starts the two vault HTTP servers and resolves once both accept connections.
  *
- * The protected API (everything that reads or edits the vault) is on 8443 behind mTLS. The
- * public instance on 8080 has only the published-file and metrics routes. They are separate
- * Fastify instances, so no protected route can ever be reached over plain HTTP.
+ * The protected API and vault metrics are on 8443 behind mTLS. The public instance
+ * on 8080 serves published files.
  */
 export async function runVaultServer(): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
@@ -33,7 +33,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
     registerProtectedVaultRoutes(protectedServer as unknown as FastifyInstance);
-    registerPublicVaultRoutes(publicServer);
+    registerPublicFileRoutes(publicServer);
 
     await Promise.all([
         protectedServer.listen({
