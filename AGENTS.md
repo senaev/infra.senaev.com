@@ -435,7 +435,6 @@ there; `values.yaml` lists the current ones.
 - MCP servers: `claudeCode.mcp`, written into `~/.claude.json` on each start, which removes
   servers added by hand. They use OAuth with a localhost callback: the bot forwards the callback
   address the user sends back.
-- Details: [`projects/2026-11-15-18-42-claude-code-remote-control`](projects/2026-11-15-18-42-claude-code-remote-control/README.md).
 
 ### Codex
 
@@ -447,7 +446,6 @@ there; `values.yaml` lists the current ones.
   - no approvals and no sandbox;
   - `model_auto_compact_token_limit` and `model_reasoning_effort` from `codex.*`.
 - No MCP servers in `config.toml`. Codex uses the ChatGPT connectors of the account.
-- Details: [`projects/2026-11-19-21-17-codex-remote-control`](projects/2026-11-19-21-17-codex-remote-control/README.md).
 
 ### Prompt API
 
