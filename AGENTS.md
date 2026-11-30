@@ -449,7 +449,7 @@ there; `values.yaml` lists the current ones.
 - No MCP servers in `config.toml`. Codex uses the ChatGPT connectors of the account.
 - Details: [`projects/2026-11-19-21-17-codex-remote-control`](projects/2026-11-19-21-17-codex-remote-control/README.md).
 
-### Prompt API and the job search round
+### Prompt API
 
 - Claude Code and Codex each serve a prompt API, `POST http://<name>-<component>:8080/run` with
   `{ "prompt": "..." }` (`claude-code/prompt-api/`, `codex/prompt-api/`).
@@ -458,14 +458,6 @@ there; `values.yaml` lists the current ones.
   - 502 when the run fails, 409 while another run is going on, 60 minutes at most.
   - Only n8n can reach it. It starts before the login check, so the readiness probe does not wait
     for a login.
-- The n8n `job-search-round` workflow runs Monday to Friday at 04:00 UTC:
-  1. It sends Claude Code a prompt to follow the Obsidian note `LLM Job Search Playbook`.
-  2. If Claude Code fails with the subscription limit, it sends the same prompt to Codex, which
-     gets its own 60 minutes.
-  3. It sends the answer to cluster-helper `/job-search/round-report`, which posts it to the Job
-     Search Framework chat and adds it to the note `LLM Recommendations Log`.
-
-  Errors go to the cluster chat. There is no retry, so the report is never posted twice.
 
 ## Datadog APM whitelist
 
