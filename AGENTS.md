@@ -545,8 +545,15 @@ only in `senaev`.
   http://<name>-claude-code:8080/run` with `{ "prompt": "..." }` runs `claude -p` without approvals
   in `/prompt-api`, a folder in the container, so that its sessions and scratch files stay apart
   from `/code`; it answers when the run ends with `{ status, result, isError, durationMs,
-  numTurns, costUsd }` (`result` is the last message of Claude, in Markdown), 502 when the run
-  fails, 409 while another prompt runs. One run at a time, at most 60 minutes. The runs have
+  numTurns, costUsd, engine }` (`result` is the last message of the agent, in Markdown), 502 when
+  the run fails, 409 while another prompt runs. One run at a time, at most 60 minutes. When the
+  workspace enables Codex and `claude -p` ends with the subscription limit (`You've hit your weekly
+  limit`, `usage limit`), the same prompt runs again with `codex exec --json` in the time left of
+  the 60 minutes, and `engine` is `codex` (otherwise `claude`). The template mounts the codex data
+  folder in the claude-code container and sets `PROMPT_API_CODEX_HOME`; the prompt API sets
+  `CODEX_HOME` only for the codex process, so the run uses the ChatGPT login, the connectors and
+  the `config.toml` of the codex container, with its reasoning effort. The ChatGPT login is then
+  readable in this container too. Codex has no Vas3k MCP server. The runs have
   everything the container has: the login, the MCP logins, the git token, the SSH agent and
   `/code`. There is no token: the NetworkPolicy lets only the n8n pod of the namespace reach
   port 8080, and nothing else reaches the pod. The n8n `job-search-round` workflow uses it Monday
@@ -618,7 +625,9 @@ and the NetworkPolicy has no ingress. Enabled only in `senaev`.
   control enrollment and the sessions. Do not delete it.
 - `start.sh` writes `~/.codex/config.toml` on each start (no approvals, `danger-full-access`, no
   update check, `/code` trusted, `model_auto_compact_token_limit` from `codex.autoCompactTokenLimit`:
-  a token count, not a percent, so it changes with the model), replacing changes made by hand, and links `/AGENTS.md` as
+  a token count, not a percent, so it changes with the model; `model_reasoning_effort` from
+  `codex.reasoningEffort`, the default effort of every session, also of the prompt API fallback of
+  Claude Code; Codex accepts any text there, so the schema checks it), replacing changes made by hand, and links `/AGENTS.md` as
   `~/.codex/AGENTS.md`: Codex does not read the `AGENTS.md` of a parent folder outside a repository.
   The remote control module is logged at info (`RUST_LOG`).
 - MCP servers: none in `config.toml`. With the ChatGPT login, Codex gets the apps (connectors) of

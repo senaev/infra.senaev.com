@@ -329,7 +329,7 @@
           "codex": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["enabled", "remoteControl", "autoCompactTokenLimit"],
+            "required": ["enabled", "remoteControl", "autoCompactTokenLimit", "reasoningEffort"],
             "properties": {
               "enabled": {
                 "type": "boolean"
@@ -342,6 +342,10 @@
                 "description": "Auto-compact starts at this many tokens (model_auto_compact_token_limit in config.toml)",
                 "type": "integer",
                 "minimum": 1
+              },
+              "reasoningEffort": {
+                "description": "The default reasoning effort of every Codex session (model_reasoning_effort in config.toml); Codex does not check the value, so the schema does",
+                "enum": ["minimal", "low", "medium", "high", "xhigh"]
               }
             }
           },

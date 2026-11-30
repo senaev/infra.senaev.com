@@ -50,6 +50,8 @@ spec:
               value: {{ .Values.codex.remoteControl | quote }}
             - name: CODEX_AUTO_COMPACT_TOKEN_LIMIT
               value: {{ .Values.codex.autoCompactTokenLimit | quote }}
+            - name: CODEX_REASONING_EFFORT
+              value: {{ .Values.codex.reasoningEffort | quote }}
             # Without it the server prints only "the connection is errored", not why. The remote
             # control module logs each connection attempt and its error at info.
             - name: RUST_LOG

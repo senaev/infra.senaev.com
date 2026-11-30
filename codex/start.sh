@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 
 : "${CODEX_AUTO_COMPACT_TOKEN_LIMIT:?CODEX_AUTO_COMPACT_TOKEN_LIMIT is required}"
+: "${CODEX_REASONING_EFFORT:?CODEX_REASONING_EFFORT is required}"
 workdir=/code
 codex_home="${CODEX_HOME:-$HOME/.codex}"
 mkdir -p "$codex_home"
@@ -10,11 +11,14 @@ mkdir -p "$codex_home"
 # Written on each start, so a setting changed by hand is replaced. The container is the sandbox:
 # Codex runs every command without approval and without its own sandbox (bubblewrap does not run
 # in an unprivileged pod). The update check is off because the version is pinned in the image.
+# The reasoning effort is the default of every session, the remote control ones and the
+# fallback runs of the prompt API of Claude Code, which read this file too.
 cat > "$codex_home/config.toml" <<TOML
 approval_policy = "never"
 sandbox_mode = "danger-full-access"
 check_for_update_on_startup = false
 model_auto_compact_token_limit = $CODEX_AUTO_COMPACT_TOKEN_LIMIT
+model_reasoning_effort = "$CODEX_REASONING_EFFORT"
 
 [projects."$workdir"]
 trust_level = "trusted"

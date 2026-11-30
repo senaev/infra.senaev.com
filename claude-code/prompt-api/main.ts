@@ -4,7 +4,9 @@ import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
 import { logger } from './logger';
-import { createPromptRunner, spawnClaude } from './runPrompt';
+import {
+    createClaudeRunner, createCodexRunner, createCodexSpawner, createPromptRunner, spawnClaude,
+} from './runPrompt';
 import { createPromptApiServer } from './server';
 
 const HOST = '0.0.0.0';
@@ -17,9 +19,25 @@ const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 // container, so these files are lost on restart. It does not limit access.
 const RUN_DIRECTORY = '/prompt-api';
 
-const promptRunner = createPromptRunner({
+// The CODEX_HOME of the codex pod, with its ChatGPT login and config.toml. Set only when the
+// workspace enables Codex: then a run that hits the Claude limit runs again with Codex.
+const codexHome = process.env.PROMPT_API_CODEX_HOME;
+
+const claude = createClaudeRunner({
     spawnClaude,
     model: requireEnv('CLAUDE_CODE_MODEL'),
+});
+
+function createCodex(home: string) {
+    const spawnCodex = createCodexSpawner(home);
+
+    return createCodexRunner(spawnCodex);
+}
+
+const codex = codexHome ? createCodex(codexHome) : undefined;
+const promptRunner = createPromptRunner({
+    claude,
+    codex,
     timeoutMs: RUN_TIMEOUT_MS,
 });
 const server = createPromptApiServer(promptRunner);

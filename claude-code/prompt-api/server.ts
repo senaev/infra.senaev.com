@@ -44,6 +44,7 @@ export function createPromptApiServer(runPrompt: PromptRunner) {
             const result = await runPrompt(prompt);
 
             logger.info({
+                engine: result.engine,
                 isError: result.isError,
                 durationMs: result.durationMs,
                 numTurns: result.numTurns,
