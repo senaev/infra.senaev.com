@@ -1,3 +1,11 @@
+## 2026-11-30 08:43 UTC — Correct the vmagent image tag
+
+The Helm rollout issued `vmagent-tls`, but kube-state-metrics reported `ErrImagePull`
+for vmagent `v1.136.1`. Docker Hub returned HTTP 404 for that tag and HTTP 200 for
+`v1.137.0`, which includes the same certificate rotation fix. Use the published image.
+The old vmagent kept running, and its Obsidian Sync HTTPS scrape was down because
+it did not have the new certificate mount. All five public smoke tests passed.
+
 ## 2026-11-29 19:32 UTC — Reuse the vault mTLS listener for vmagent
 
 The owner chose the existing port `8443` and approved adding vmagent to the shared
