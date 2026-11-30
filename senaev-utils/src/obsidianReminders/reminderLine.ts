@@ -354,14 +354,14 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
         return '"description" must not be empty or start or end with spaces';
     }
 
-    if (/[\r\n]/.test(reminder.description) || (reminder.source !== null && /[\r\n]/.test(reminder.source))) {
+    if (/[\r\n]/.test(reminder.description) || reminder.source !== null && /[\r\n]/.test(reminder.source)) {
         return '"description" and "source" must be one line';
     }
 
     const { source } = reminder;
     const invalidSpacing = source !== null && (source.trim() !== source || source === '');
 
-    if (invalidSpacing || (source !== null && source.includes(SOURCE_EMOJI))) {
+    if (invalidSpacing || source !== null && source.includes(SOURCE_EMOJI)) {
         return `"source" must not be empty, start or end with spaces, or contain ${SOURCE_EMOJI}`;
     }
 

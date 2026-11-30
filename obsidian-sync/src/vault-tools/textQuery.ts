@@ -51,7 +51,5 @@ export function createTextMatcher({
 }: TextQuery): (text: string) => boolean {
     const patterns = queries.map((query) => compileTextQuery(query, wholeWord));
 
-    return (text) => {
-        return (requireAll ? patterns.every((pattern) => pattern.test(text)) : patterns.some((pattern) => pattern.test(text)));
-    };
+    return (text) => requireAll ? patterns.every((pattern) => pattern.test(text)) : patterns.some((pattern) => pattern.test(text));
 }

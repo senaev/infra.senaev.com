@@ -62,12 +62,12 @@ function callProxy({
     return server.inject({
         method,
         url: '/grafana',
-        ...(body !== undefined && { body }),
+        ...body !== undefined && { body },
         headers: {
             host: MCP_DOMAIN,
             'content-type': 'application/json',
             accept: 'application/json, text/event-stream',
-            ...(token !== undefined && { authorization: `Bearer ${token}` }),
+            ...token !== undefined && { authorization: `Bearer ${token}` },
             ...headers,
         },
     });

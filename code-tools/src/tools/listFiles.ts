@@ -50,7 +50,7 @@ export async function listFiles(config: CodeToolsConfig, folder: string, executi
     const stderr = result.stderr.trim().slice(0, 2000);
 
     // Exit code 1 means that there are no files; 2 means an error, for example an unreadable subfolder.
-    if (result.exitCode === null || (result.exitCode === 2 && result.stdout === '')) {
+    if (result.exitCode === null || result.exitCode === 2 && result.stdout === '') {
         throw new CommandError('command_failed', `ripgrep failed: ${stderr || `stopped by ${result.signal ?? 'a signal'}`}`);
     }
 

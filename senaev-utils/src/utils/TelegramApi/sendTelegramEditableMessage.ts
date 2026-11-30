@@ -42,9 +42,9 @@ export function sendTelegramEditableMessage({
         token,
         markdown: text,
         media: [],
-        ...(disableLinkPreview !== undefined && { disableLinkPreview }),
-        ...(initialReplyMarkup !== undefined && { replyMarkup: initialReplyMarkup }),
-        ...(replyToMessageId !== undefined && { replyToMessageId }),
+        ...disableLinkPreview !== undefined && { disableLinkPreview },
+        ...initialReplyMarkup !== undefined && { replyMarkup: initialReplyMarkup },
+        ...replyToMessageId !== undefined && { replyToMessageId },
     }).catch((error: unknown) => {
         onSendError?.(error);
 
@@ -76,8 +76,8 @@ export function sendTelegramEditableMessage({
                     token,
                     markdown: editedText,
                     media: [],
-                    ...(disableLinkPreview !== undefined && { disableLinkPreview }),
-                    ...(replyMarkup && { replyMarkup }),
+                    ...disableLinkPreview !== undefined && { disableLinkPreview },
+                    ...replyMarkup && { replyMarkup },
                 });
             });
 

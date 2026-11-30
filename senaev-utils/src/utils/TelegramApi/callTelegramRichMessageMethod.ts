@@ -35,8 +35,8 @@ async function buildForm(
     }
 
     const richMessage = {
-        ...(markdown !== undefined && { markdown }),
-        ...(media.length > 0 && {
+        ...markdown !== undefined && { markdown },
+        ...media.length > 0 && {
             media: media.map(({ id }) => {
                 return {
                     id,
@@ -46,7 +46,7 @@ async function buildForm(
                     },
                 };
             }),
-        }),
+        },
     };
 
     const serialized = JSON.stringify(richMessage);

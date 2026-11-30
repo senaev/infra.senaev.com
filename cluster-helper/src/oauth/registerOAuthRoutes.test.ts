@@ -113,7 +113,7 @@ function callGoogleCallback(query: Record<string, string>, cookie: { name: strin
     return server.inject({
         url: `/google/callback?${new URLSearchParams(query).toString()}`,
         headers: { host: AUTH_DOMAIN },
-        ...(cookie !== undefined && { cookies: { [cookie.name]: cookie.value } }),
+        ...cookie !== undefined && { cookies: { [cookie.name]: cookie.value } },
     });
 }
 

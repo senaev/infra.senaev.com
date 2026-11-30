@@ -103,7 +103,7 @@ async function checkDiskSpace(): Promise<void> {
         const usageAfterRemoval = await getDiskUsage(DISK_USAGE_PATH);
         const totalBytesAfterRemoval = usageAfterRemoval.totalBlocks * usageAfterRemoval.blockSize;
         const usedBytesAfterRemoval = (usageAfterRemoval.totalBlocks - usageAfterRemoval.availableBlocks) * usageAfterRemoval.blockSize;
-        const occupiedPercentAfterRemoval = ((usageAfterRemoval.totalBlocks - usageAfterRemoval.availableBlocks) / usageAfterRemoval.totalBlocks) * 100;
+        const occupiedPercentAfterRemoval = (usageAfterRemoval.totalBlocks - usageAfterRemoval.availableBlocks) / usageAfterRemoval.totalBlocks * 100;
 
         await sendRemovalNotification({
             removedFiles: filesToRemove,

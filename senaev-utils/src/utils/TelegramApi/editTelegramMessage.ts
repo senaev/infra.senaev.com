@@ -18,7 +18,7 @@ export async function editTelegramMessage({
         markdown: text,
         token,
         media: [],
-        ...(replyMarkup && { replyMarkup }),
-        ...(disableLinkPreview !== undefined && { disableLinkPreview }),
+        ...replyMarkup && { replyMarkup },
+        ...disableLinkPreview !== undefined && { disableLinkPreview },
     });
 }

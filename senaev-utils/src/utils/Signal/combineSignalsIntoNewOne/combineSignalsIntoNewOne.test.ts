@@ -264,9 +264,7 @@ describe('combineSignalsIntoNewOne', () => {
                 firstLatch,
                 secondLatch,
             ],
-            (a, b) => {
-                return (a === undefined || b === undefined ? undefined : a + b);
-            }
+            (a, b) => a === undefined || b === undefined ? undefined : a + b
         );
 
         const value2 = signal.getValue();

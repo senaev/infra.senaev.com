@@ -106,7 +106,7 @@ export function formatDailyOverview({ today, tomorrow }: MilestonesOverview): st
 
     return [
         formatHeader(today.date),
-        ...(sections.length === 0 ? ['Сегодня и завтра событий нет 🤷‍♂️'] : sections),
+        ...sections.length === 0 ? ['Сегодня и завтра событий нет 🤷‍♂️'] : sections,
         formatCookingSection(),
         'Хорошего дня, ваш Умный Папа ❤️',
     ].join('\n\n');

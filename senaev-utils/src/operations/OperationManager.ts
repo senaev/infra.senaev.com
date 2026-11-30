@@ -186,7 +186,7 @@ export class OperationManager {
 
         const invalidRequestId = requestId !== undefined && (!isString(requestId) || requestId.length === 0);
 
-        if (invalidRequestId || (requestId !== undefined && requestId.length > 200)) {
+        if (invalidRequestId || requestId !== undefined && requestId.length > 200) {
             throw invalidArguments('requestId must be a nonempty string of at most 200 characters');
         }
 

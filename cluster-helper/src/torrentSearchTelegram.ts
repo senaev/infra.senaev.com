@@ -160,7 +160,7 @@ export function createTorrentSearchView({
             query,
             releases,
         }),
-        ...(replyMarkup && { replyMarkup }),
+        ...replyMarkup && { replyMarkup },
     };
 }
 
@@ -232,7 +232,7 @@ export async function editTelegramMessageWithTorrentSearchView({
         chatId,
         messageId,
         text: view.text,
-        ...(view.replyMarkup && { replyMarkup: view.replyMarkup }),
+        ...view.replyMarkup && { replyMarkup: view.replyMarkup },
     });
 }
 

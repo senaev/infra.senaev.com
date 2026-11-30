@@ -69,7 +69,7 @@ export default function Page (): JSX.Element {
         };
 
         function doDrag (event: MouseEvent): void {
-            let width = startWidth + ((event.clientX - coords.x) * 2);
+            let width = startWidth + (event.clientX - coords.x) * 2;
             let height = startHeight + event.clientY - coords.y;
 
             if (width <= MIN_CONTAINER_WIDTH) {

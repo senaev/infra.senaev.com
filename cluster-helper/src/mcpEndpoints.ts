@@ -79,7 +79,7 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
     await instance.register(oauthRoutes, {
         authorizationServer,
         googleLogin,
-        ...(onLoginAttempt !== undefined && { onLoginAttempt }),
+        ...onLoginAttempt !== undefined && { onLoginAttempt },
         authDomain,
         mcpDomain,
         mcpPaths: MCP_PATHS,
@@ -138,6 +138,6 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
             return authorizationServer.checkAccessToken(authorizationHeader, mcpResourceResult);
         },
         upstreamUrl: grafanaUpstreamUrl,
-        ...(fetch !== undefined && { fetch }),
+        ...fetch !== undefined && { fetch },
     });
 };

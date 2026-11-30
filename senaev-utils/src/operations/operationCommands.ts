@@ -38,7 +38,7 @@ export function readOperationArguments(name: OperationToolName, value: unknown):
 
         const invalidInteger = argument !== undefined && (!isNumber(argument) || !Number.isInteger(argument));
 
-        if (invalidInteger || (argument !== undefined && argument < 0)) {
+        if (invalidInteger || argument !== undefined && argument < 0) {
             throw invalidArguments(`${key} must be a nonnegative integer`);
         }
     }

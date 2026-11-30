@@ -39,7 +39,7 @@ export function parseApprovalCallback(data: string | undefined): { decision: App
         extra,
     ] = data.slice(APPROVAL_CALLBACK_PREFIX.length).split(':', 3);
 
-    if ((decision !== 'approve' && decision !== 'reject') || extra !== undefined) {
+    if (decision !== 'approve' && decision !== 'reject' || extra !== undefined) {
         return undefined;
     }
 

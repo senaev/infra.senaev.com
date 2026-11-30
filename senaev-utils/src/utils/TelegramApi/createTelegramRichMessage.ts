@@ -30,15 +30,15 @@ export async function createTelegramRichMessage({
         method: 'sendRichMessage',
         base: {
             chat_id: chatId,
-            ...(disableLinkPreview !== undefined && {
+            ...disableLinkPreview !== undefined && {
                 link_preview_options: JSON.stringify({ is_disabled: disableLinkPreview }),
-            }),
-            ...(replyToMessageId !== undefined && {
+            },
+            ...replyToMessageId !== undefined && {
                 reply_parameters: JSON.stringify({ message_id: replyToMessageId }),
-            }),
-            ...(replyMarkup && {
+            },
+            ...replyMarkup && {
                 reply_markup: JSON.stringify(replyMarkup),
-            }),
+            },
         },
         markdown,
         media,

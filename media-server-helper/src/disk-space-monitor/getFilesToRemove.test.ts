@@ -23,7 +23,7 @@ async function createFile({
     ageDays: number;
 }): Promise<void> {
     const absolutePath = join(directory, relativePath);
-    const modifiedAt = new Date(Date.now() - (ageDays * 24 * 60 * 60 * 1000));
+    const modifiedAt = new Date(Date.now() - ageDays * 24 * 60 * 60 * 1000);
 
     const repeatResult = 'x'.repeat(sizeBytes);
 

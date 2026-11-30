@@ -56,7 +56,7 @@ export function parseCsvQuery(input: unknown) {
 
         const invalidFolder = hasFolder && (!isString(folder) || !folder.trim());
 
-        if (invalidFolder || (hasFolder && table.expectedHash !== undefined)) {
+        if (invalidFolder || hasFolder && table.expectedHash !== undefined) {
             throw invalidArguments('folder must be a nonempty read-only directory without expectedHash');
         }
 
@@ -89,7 +89,7 @@ export function parseCsvQuery(input: unknown) {
         const needsHashValidation = expectedHash !== undefined && paths.length === 1 && expectedHash !== null;
         const invalidHash = needsHashValidation && (!isString(expectedHash) || !/^[a-f0-9]{64}$/.test(expectedHash));
 
-        if ((expectedHash !== undefined && paths.length !== 1) || invalidHash) {
+        if (expectedHash !== undefined && paths.length !== 1 || invalidHash) {
             throw invalidArguments('expectedHash requires one CSV path and a lowercase SHA-256 digest, or null to create a missing file');
         }
 

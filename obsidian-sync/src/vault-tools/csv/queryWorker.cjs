@@ -175,7 +175,7 @@ function query(input) {
                 const info = db.prepare(`PRAGMA table_xinfo(${quote(mutation.name)})`).all();
 
                 const hasUnsupportedColumn = info.some((column) => {
-                    const hasUnsupportedType = column.hidden || (column.type !== '' && column.type.toUpperCase() !== 'TEXT');
+                    const hasUnsupportedType = column.hidden || column.type !== '' && column.type.toUpperCase() !== 'TEXT';
 
                     if (hasUnsupportedType) {
                         return true;
@@ -408,7 +408,7 @@ function classifyAndPrepare(db, input, sources) {
         ].includes(action)) {
             const invalidTarget = !table || table.sources.length !== 1 || !Object.hasOwn(table, 'expectedHash');
 
-            if (invalidTarget || (database !== 'main' && database !== null)) {
+            if (invalidTarget || database !== 'main' && database !== null) {
                 return constants.SQLITE_DENY;
             }
 
@@ -441,7 +441,7 @@ function classifyAndPrepare(db, input, sources) {
         if (action === constants.SQLITE_READ) {
             const readsKnownTable = database === 'main' && table;
 
-            if (readsKnownTable || (database === null && !first.toLowerCase().startsWith('sqlite_'))) {
+            if (readsKnownTable || database === null && !first.toLowerCase().startsWith('sqlite_')) {
                 return constants.SQLITE_OK;
             }
         }
@@ -524,9 +524,9 @@ function exportMutation(db, table, sources, {
     // Settings are untrusted SQL expressions: never prepare them with authorization off.
     db.setAuthorizer((action, first, second, database) => {
         const readsMain = action === constants.SQLITE_READ && database === 'main';
-        const canRead = action === constants.SQLITE_SELECT || (readsMain && first === table.name);
+        const canRead = action === constants.SQLITE_SELECT || readsMain && first === table.name;
 
-        if (canRead || (action === constants.SQLITE_FUNCTION && allowedFunctions.has(second))) {
+        if (canRead || action === constants.SQLITE_FUNCTION && allowedFunctions.has(second)) {
             return constants.SQLITE_OK;
         }
 

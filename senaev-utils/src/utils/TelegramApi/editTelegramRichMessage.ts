@@ -31,10 +31,10 @@ export async function editTelegramRichMessage({
         base: {
             chat_id: chatId,
             message_id: String(messageId),
-            ...(disableLinkPreview !== undefined && {
+            ...disableLinkPreview !== undefined && {
                 link_preview_options: JSON.stringify({ is_disabled: disableLinkPreview }),
-            }),
-            ...(replyMarkup && { reply_markup: JSON.stringify(replyMarkup) }),
+            },
+            ...replyMarkup && { reply_markup: JSON.stringify(replyMarkup) },
         },
         markdown,
         media,

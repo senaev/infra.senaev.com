@@ -62,9 +62,7 @@ type SearchOptions = {
 async function searchNote(path: string, content: string, options: SearchOptions, execution: CommandExecution): Promise<FileMatch | null> {
     const title = posix.basename(path, '.md');
     const matchedQueryIndexes = new Set<number>();
-    const titleMatches = options.patterns.flatMap((pattern, index) => {
-        return (pattern.test(title) ? [index] : []);
-    });
+    const titleMatches = options.patterns.flatMap((pattern, index) => pattern.test(title) ? [index] : []);
 
     titleMatches.forEach((index) => matchedQueryIndexes.add(index));
 
@@ -80,9 +78,7 @@ async function searchNote(path: string, content: string, options: SearchOptions,
             await execution.checkpoint();
         }
 
-        const lineQueries = options.patterns.flatMap((pattern, index) => {
-            return (pattern.test(line) ? [index] : []);
-        });
+        const lineQueries = options.patterns.flatMap((pattern, index) => pattern.test(line) ? [index] : []);
 
         if (lineQueries.length === 0) {
             continue;

@@ -404,14 +404,12 @@ describe('stop', () => {
     it('stops a running command, then records it as stopped', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => {
-            return (isStop(argv)
-                ? Promise.resolve({
-                    ...result,
-                    stdout: '',
-                })
-                : pending.promise);
-        });
+        run.mockImplementation(({ argv }) => isStop(argv)
+            ? Promise.resolve({
+                ...result,
+                stdout: '',
+            })
+            : pending.promise);
         await manager.start(request);
 
         const stopResult = manager.stop('e1');
@@ -446,11 +444,9 @@ describe('stop', () => {
     it('records a confirmed stop as stopped, also when ssh then ends with 255', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => {
-            return (isStop(argv)
-                ? Promise.resolve(result)
-                : pending.promise);
-        });
+        run.mockImplementation(({ argv }) => isStop(argv)
+            ? Promise.resolve(result)
+            : pending.promise);
         await manager.start({
             ...request,
             host: 'senaev-madrid',
@@ -476,11 +472,9 @@ describe('stop', () => {
     it('keeps a confirmed stop when the same stop is asked for again', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => {
-            return (isStop(argv)
-                ? Promise.resolve(result)
-                : pending.promise);
-        });
+        run.mockImplementation(({ argv }) => isStop(argv)
+            ? Promise.resolve(result)
+            : pending.promise);
         await manager.start({
             ...request,
             host: 'senaev-madrid',
@@ -515,14 +509,12 @@ describe('stop', () => {
     it('tries a stop again when the last one failed', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => {
-            return (isStop(argv)
-                ? Promise.resolve({
-                    ...result,
-                    exitCode: 255,
-                })
-                : pending.promise);
-        });
+        run.mockImplementation(({ argv }) => isStop(argv)
+            ? Promise.resolve({
+                ...result,
+                exitCode: 255,
+            })
+            : pending.promise);
         await manager.start({
             ...request,
             host: 'senaev-madrid',
@@ -531,9 +523,7 @@ describe('stop', () => {
         const stopResult = manager.stop('e1');
 
         await expect(stopResult).resolves.toEqual({ kind: 'stop-failed' });
-        run.mockImplementation(({ argv }) => {
-            return (isStop(argv) ? Promise.resolve(result) : pending.promise);
-        });
+        run.mockImplementation(({ argv }) => isStop(argv) ? Promise.resolve(result) : pending.promise);
         const stopResult2 = manager.stop('e1');
 
         await expect(stopResult2).resolves.toMatchObject({ kind: 'stopped' });
@@ -555,14 +545,12 @@ describe('stop', () => {
     it('treats a unit that is already gone as stopped', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => {
-            return (isStop(argv)
-                ? Promise.resolve({
-                    ...result,
-                    exitCode: 5,
-                })
-                : pending.promise);
-        });
+        run.mockImplementation(({ argv }) => isStop(argv)
+            ? Promise.resolve({
+                ...result,
+                exitCode: 5,
+            })
+            : pending.promise);
         await manager.start(request);
 
         const stopResult = manager.stop('e1');
@@ -575,14 +563,12 @@ describe('stop', () => {
     it('answers stop-failed when systemctl fails, and keeps the command running', async () => {
         const pending = deferred<CommandResult>();
 
-        run.mockImplementation(({ argv }) => {
-            return (isStop(argv)
-                ? Promise.resolve({
-                    ...result,
-                    exitCode: 255,
-                })
-                : pending.promise);
-        });
+        run.mockImplementation(({ argv }) => isStop(argv)
+            ? Promise.resolve({
+                ...result,
+                exitCode: 255,
+            })
+            : pending.promise);
         await manager.start({
             ...request,
             host: 'senaev-madrid',

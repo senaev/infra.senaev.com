@@ -53,7 +53,7 @@ function lastDayOfMonth(monthIndexValue: number): Date {
 
     const wholeValue = Math.floor(monthIndexValue / 12);
 
-    date.setUTCFullYear(wholeValue, (monthIndexValue % 12) + 1, 0);
+    date.setUTCFullYear(wholeValue, monthIndexValue % 12 + 1, 0);
 
     return date;
 }
@@ -67,7 +67,7 @@ function clampSkippedPeriod(rule: RRule, base: Date, next: Date): Date {
     const month = /every( \d+)? months?/u.exec(text);
     const year = /every( \d+)? years?/u.exec(text);
 
-    if (text.includes(' on ') || (month === null && year === null)) {
+    if (text.includes(' on ') || month === null && year === null) {
         return next;
     }
 
@@ -97,7 +97,7 @@ export function getNextRecurrenceDueDate({
         ...parsed.options,
         dtstart: base,
     });
-    const endOfBaseDay = new Date(base.getTime() + (24 * 60 * 60 * 1000) - 1);
+    const endOfBaseDay = new Date(base.getTime() + 24 * 60 * 60 * 1000 - 1);
     const next = rule.after(endOfBaseDay);
 
     if (next === null) {

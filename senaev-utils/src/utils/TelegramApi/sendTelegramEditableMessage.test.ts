@@ -46,7 +46,7 @@ function send({ onSendError }: { onSendError?: (error: unknown) => void } = {}) 
         text: 'first',
         disableLinkPreview: true,
         replyMarkup: undefined,
-        ...(onSendError && { onSendError }),
+        ...onSendError && { onSendError },
     });
 }
 

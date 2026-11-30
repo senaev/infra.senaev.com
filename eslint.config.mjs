@@ -166,57 +166,6 @@ export default [
             '@stylistic': stylistic,
             'import-x': pluginImportX,
             'no-only-tests': pluginNoOnlyTests,
-            local: {
-                rules: {
-                    'no-parenthesized-arrow-body': {
-                        meta: {
-                            type: 'layout',
-                            fixable: 'code',
-                            schema: [],
-                            messages: {
-                                useBlock: 'Use braces and an explicit return for a parenthesized arrow function body.',
-                            },
-                        },
-                        create (context) {
-                            const { sourceCode } = context;
-
-                            return {
-                                ArrowFunctionExpression (node) {
-                                    if (node.body.type === 'BlockStatement') {
-                                        return;
-                                    }
-
-                                    let opening = sourceCode.getTokenBefore(node.body);
-
-                                    if (opening?.value !== '(') {
-                                        return;
-                                    }
-
-                                    let previous = sourceCode.getTokenBefore(opening);
-
-                                    while (previous?.value === '(') {
-                                        opening = previous;
-                                        previous = sourceCode.getTokenBefore(opening);
-                                    }
-
-                                    const range = [
-                                        opening.range[0],
-                                        node.range[1],
-                                    ];
-
-                                    context.report({
-                                        node,
-                                        messageId: 'useBlock',
-                                        fix (fixer) {
-                                            return fixer.replaceTextRange(range, `{ return ${sourceCode.text.slice(...range)}; }`);
-                                        },
-                                    });
-                                },
-                            };
-                        },
-                    },
-                },
-            },
         },
         rules: {
             'one-var': [
@@ -499,7 +448,12 @@ export default [
                 'error',
                 'always',
             ],
-            'local/no-parenthesized-arrow-body': 'error',
+            'arrow-body-style': [
+                'error',
+                'as-needed',
+                { requireReturnForObjectLiteral: true },
+            ],
+            '@stylistic/no-extra-parens': 'error',
             'brace-style': [
                 'error',
                 '1tbs',

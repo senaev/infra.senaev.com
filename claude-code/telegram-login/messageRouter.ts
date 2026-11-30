@@ -128,7 +128,7 @@ export function createCallbackQueryRouter(dependencies: MessageRouterDependencie
         const callbackQueryId = callbackQuery.id;
         const chatId = callbackQuery.message?.chat.id;
 
-        if (callbackQuery.from.id !== dependencies.allowedUserId || (chatId !== undefined && chatId !== dependencies.allowedUserId)) {
+        if (callbackQuery.from.id !== dependencies.allowedUserId || chatId !== undefined && chatId !== dependencies.allowedUserId) {
             logger.warn({
                 callbackQueryId,
                 userId: callbackQuery.from.id,

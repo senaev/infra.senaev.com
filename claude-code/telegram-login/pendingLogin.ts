@@ -28,7 +28,7 @@ export function createPendingLoginSlot(): PendingLoginSlot {
     function cancel(session?: LoginSession): void {
         const cancelled = pending;
 
-        if (cancelled === null || (session !== undefined && cancelled.session !== session)) {
+        if (cancelled === null || session !== undefined && cancelled.session !== session) {
             return;
         }
 

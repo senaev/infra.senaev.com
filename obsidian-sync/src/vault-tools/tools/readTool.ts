@@ -16,7 +16,7 @@ function parseReadInput(input: unknown): ReadCommandInput {
     const paths = optionalStringArray(args, 'paths', { maxItems: READ_LIMITS.maxPaths });
     const range = readDiaryRange(args);
 
-    if ((paths === undefined) === !isDiaryRangeRequested(range)) {
+    if (paths === undefined === !isDiaryRangeRequested(range)) {
         throw invalidArguments('Give either "paths" or a diary range ("diaryFrom"/"diaryTo"), not both and not neither');
     }
 

@@ -561,7 +561,7 @@ describe('text size boundaries', () => {
 
         await expect(moveResult)
             .rejects.toMatchObject({ code: 'file_too_large' });
-        const entries = (await readdir(vault.config.root));
+        const entries = await readdir(vault.config.root);
 
         expect(entries).toEqual(['huge.md']);
     });
