@@ -4,19 +4,14 @@
 
 ## Current status
 
-The vmagent migration is prepared for deployment. Obsidian Sync serves metrics on a
-existing mTLS listener on `8443`. The shared allowlist includes cluster-helper
-and vmagent, and either identity can use the vault API and metrics. vmagent uses
-`v1.137.0`, which includes the client certificate rotation fix, and mounts the
-`vmagent-tls` Secret in the `telemetry` namespace.
-
-The owner reports that Next.js has moved to mTLS. The Next.js Helm template on
-`main` still points to `http://obsidian-sync:8080`, so this change keeps that
-listener for published files. Align the checked-in deployment with the live
-configuration before removing the listener and its Service and NetworkPolicy entries.
-
-After deployment, confirm the HTTPS target is healthy, the vault inventory metrics
-still arrive, and vmagent continues scraping after renewal of `vmagent-tls`.
+vmagent scrapes obsidian-sync over mTLS on `8443` (deployed). The Next.js part is in the pull
+request "Serve published notes to nextjs-app over mTLS and close plain 8080": obsidian-sync
+serves the published files on a second mTLS listener, `8444`, allowed only to
+`nextjs-app.senaev-com.svc.cluster.local`; nextjs-app calls it with the client certificate
+`nextjs-app-tls` through `node:https` (`nextjs-app/utils/Notes/notesRemoteFetch.ts`, option B
+without senaev-utils, so the standalone Next.js build gets no new dependency). Plain `8080` is
+removed from the code, the Service and the NetworkPolicy. After its deploy: run the checks in
+Verification, then check the goal box.
 
 ## Goal
 

@@ -12,8 +12,10 @@ import {
 
 import { logger } from '../logger';
 
-import { CLUSTER_HELPER, VMAGENT } from './callers';
-import { registerPublicFileRoutes } from './registerPublicFileRoutes';
+import {
+    CLUSTER_HELPER, NEXTJS_APP, VMAGENT,
+} from './callers';
+import { createPublishedFilesServer } from './createPublishedFilesServer';
 import { registerProtectedVaultRoutes } from './registerVaultRoutes';
 
 const PROTECTED_REQUESTS = [
@@ -55,9 +57,11 @@ const PROTECTED_REQUESTS = [
 ] as const;
 
 let protectedServer: FastifyInstance;
-let publicServer: FastifyInstance;
-let publicOrigin: string;
+let publishedFilesServer: FastifyInstance;
 let allowedClient: MtlsClient;
+let nextjsAppClient: MtlsClient;
+let nextjsAppOnProtectedClient: MtlsClient;
+let clusterHelperOnPublishedClient: MtlsClient;
 let otherServiceClient: MtlsClient;
 let vmagentClient: MtlsClient;
 
@@ -87,23 +91,19 @@ beforeAll(async () => {
         credentials: new Signal(parseTlsCredentials(serverFiles)),
     }) as unknown as FastifyInstance;
     registerProtectedVaultRoutes(protectedServer);
-    publicServer = Fastify({
-        loggerInstance: logger,
-    });
-    registerPublicFileRoutes(publicServer);
+    publishedFilesServer = createPublishedFilesServer(new Signal(parseTlsCredentials(serverFiles)));
     await Promise.all([
         protectedServer.listen({
             port: 0,
             host: '127.0.0.1',
         }),
-        publicServer.listen({
+        publishedFilesServer.listen({
             port: 0,
             host: '127.0.0.1',
         }),
     ]);
     const protectedOrigin = originOf(protectedServer, 'https');
-
-    publicOrigin = originOf(publicServer, 'http');
+    const publishedFilesOrigin = originOf(publishedFilesServer, 'https');
     const issueTestCertificateResult = await issueTestCertificate({
         ca,
         dnsName: CLUSTER_HELPER,
@@ -111,6 +111,15 @@ beforeAll(async () => {
     });
 
     allowedClient = createClient(protectedOrigin, issueTestCertificateResult);
+    clusterHelperOnPublishedClient = createClient(publishedFilesOrigin, issueTestCertificateResult);
+    const nextjsAppFiles = await issueTestCertificate({
+        ca,
+        dnsName: NEXTJS_APP,
+        usage: 'client',
+    });
+
+    nextjsAppClient = createClient(publishedFilesOrigin, nextjsAppFiles);
+    nextjsAppOnProtectedClient = createClient(protectedOrigin, nextjsAppFiles);
     const issueTestCertificateResult2 = await issueTestCertificate({
         ca,
         dnsName: 'nextjs-app.test.svc.cluster.local',
@@ -132,8 +141,11 @@ afterAll(async () => {
         allowedClient.close(),
         otherServiceClient.close(),
         vmagentClient.close(),
+        nextjsAppClient.close(),
+        nextjsAppOnProtectedClient.close(),
+        clusterHelperOnPublishedClient.close(),
         protectedServer.close(),
-        publicServer.close(),
+        publishedFilesServer.close(),
     ]);
 });
 
@@ -176,25 +188,40 @@ describe('protected vault routes', () => {
     });
 });
 
-describe('public vault routes', () => {
-    it('serve published-file queries over HTTP', async () => {
-        expect((await fetch(`${publicOrigin}/metrics`)).status).toBe(400);
-
-        const response = await fetch(`${publicOrigin}/`);
-
-        expect(response.status).toBe(400);
+describe('published-file routes', () => {
+    it('serve published-file queries to nextjs-app over mTLS', async () => {
+        const response = await nextjsAppClient.fetch('/');
         const textResult = await response.text();
 
+        expect(response.status).toBe(400);
         expect(textResult).toContain('Missing required query parameter');
     });
 
+    it('do not serve the metrics to nextjs-app', async () => {
+        const response = await nextjsAppClient.fetch('/metrics');
+
+        // The catch-all of the published-file routes, which needs a ?note= or ?file=.
+        expect(response.status).toBe(400);
+    });
+
     it.each(PROTECTED_REQUESTS)('do not carry the protected route $method $path', async ({ method, path }) => {
-        const response = await fetch(`${publicOrigin}${path}`, { method });
+        const response = await nextjsAppClient.fetch(path, { method });
+        const textResult = await response.text();
 
         // A GET falls into the catch-all of the published-file routes, which needs a ?note= or ?file=.
         expect(response.status).toBe(method === 'GET' ? 400 : 404);
-        const textResult = await response.text();
-
         expect(textResult).not.toContain('"status":"ok"');
+    });
+
+    it('refuse another service of the same CA', async () => {
+        const response = await clusterHelperOnPublishedClient.fetch('/?note=anything');
+
+        expect(response.status).toBe(403);
+    });
+
+    it('do not let nextjs-app into the protected server', async () => {
+        const response = await nextjsAppOnProtectedClient.fetch('/milestones');
+
+        expect(response.status).toBe(403);
     });
 });

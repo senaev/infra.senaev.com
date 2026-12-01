@@ -30,8 +30,10 @@ spec:
           env:
             - name: NODE_ENV
               value: "production"
+            # mTLS with the client certificate nextjs-app-tls (utils/Notes/notesRemoteFetch.ts). The
+            # host is the DNS name in the server certificate of obsidian-sync.
             - name: NOTES_REMOTE_URL
-              value: "http://obsidian-sync:8080"
+              value: "https://obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local:8444"
           ports:
             - containerPort: 3000
           livenessProbe:
@@ -49,6 +51,15 @@ spec:
             periodSeconds: 10
           resources:
 {{ toYaml .Values.nextjs.resources | indent 12 }}
+          volumeMounts:
+            # The whole directory, never subPath: only a directory mount follows renewals.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: nextjs-app-tls
 ---
 apiVersion: v1
 kind: Service

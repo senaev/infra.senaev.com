@@ -16,6 +16,24 @@ spec:
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---
 {{- end }}
+{{- if .Values.nextjs.enabled }}
+# The client certificate of senaev.com for the published notes and files of obsidian-sync
+# (NEXTJS_APP in obsidian-sync/src/server/callers.ts, port 8444 only).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nextjs-app-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: nextjs-app-tls
+  dnsNames:
+    - nextjs-app.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
 {{- if .Values.mediaServerHelper.enabled }}
 apiVersion: cert-manager.io/v1
 kind: Certificate

@@ -1,3 +1,11 @@
+## 2026-12-01 21:10 UTC — Next.js over mTLS, plain 8080 closed (pull request)
+
+The owner asked to move every possible edge to mTLS. Decided: a second mTLS listener `8444` on
+obsidian-sync for the published files (a listener-wide allowlist cannot give nextjs-app the files
+without the vault API), and a `node:https` client in nextjs-app instead of senaev-utils, so the
+standalone build needs no new package. The client re-reads the mounted files on each call and
+replaces its keep-alive agent when they change, which an integration test checks with real TLS.
+
 ## 2026-11-30 08:43 UTC — Correct the vmagent image tag
 
 The Helm rollout issued `vmagent-tls`, but kube-state-metrics reported `ErrImagePull`
