@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { Agent, request } from 'node:https';
+import type { Socket } from 'node:net';
 import { join } from 'node:path';
 
 import { NOTES_REMOTE_URL } from '../../const/NOTES_REMOTE_URL';
@@ -27,6 +28,22 @@ function readTlsFiles(directory: string): TlsFiles {
     };
 }
 
+/**
+ * Closes a replaced agent without cutting the responses it is still receiving: idle keep-alive
+ * sockets are destroyed now, and each socket in use is destroyed once its response has ended.
+ */
+function closeAgentGracefully(agent: Agent): void {
+    agent.on('free', (socket: Socket) => {
+        socket.destroy();
+    });
+
+    for (const sockets of Object.values(agent.freeSockets)) {
+        for (const socket of sockets ?? []) {
+            socket.destroy();
+        }
+    }
+}
+
 function isSameTlsFiles(a: TlsFiles, b: TlsFiles): boolean {
     const isSameCertificate = a.cert === b.cert && a.key === b.key;
 
@@ -37,7 +54,8 @@ function isSameTlsFiles(a: TlsFiles, b: TlsFiles): boolean {
  * Creates a `fetch`-like GET for obsidian-sync with the client certificate of nextjs-app (mTLS).
  * obsidian-sync allows this certificate only on its published-file port, and the client trusts
  * only the private CA. The files are read on every call; the keep-alive agent is replaced when
- * they change, so a renewed certificate (every 4 days) is used at once without a restart.
+ * they change, so a renewed certificate (every 4 days) is used at once without a restart. The old
+ * agent finishes the responses it has started.
  */
 export function createNotesRemoteFetch(directory: string): (path: string) => Promise<Response> {
     let current: { files: TlsFiles; agent: Agent } | undefined;
@@ -49,7 +67,8 @@ export function createNotesRemoteFetch(directory: string): (path: string) => Pro
             return current.agent;
         }
 
-        current?.agent.destroy();
+        const previous = current;
+
         current = {
             files,
             agent: new Agent({
@@ -58,6 +77,10 @@ export function createNotesRemoteFetch(directory: string): (path: string) => Pro
                 minVersion: 'TLSv1.2',
             }),
         };
+
+        if (previous) {
+            closeAgentGracefully(previous.agent);
+        }
 
         return current.agent;
     };

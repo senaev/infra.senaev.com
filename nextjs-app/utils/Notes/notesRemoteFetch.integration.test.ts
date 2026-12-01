@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-    afterAll, beforeAll, describe, expect, it,
+    afterAll, beforeAll, describe, expect, it, vi,
 } from 'vitest';
 
 import {
@@ -20,6 +20,8 @@ import { createNotesRemoteFetch } from './notesRemoteFetch';
 let ca: TestCa;
 let server: Server;
 let directory: string;
+/** Ends the responses to `/slow`, which the server starts but holds open. */
+const slowResponseEnds: Array<() => void> = [];
 
 async function writeClientFiles(dnsName: string): Promise<void> {
     const files = await issueTestCertificate({
@@ -56,7 +58,15 @@ beforeAll(async () => {
         const peer = (request.socket as import('node:tls').TLSSocket).getPeerCertificate();
 
         response.writeHead(200, { 'content-type': 'text/markdown' });
-        response.end(`${peer.subjectaltname ?? ''} ${request.url ?? ''}`);
+        response.write(`${peer.subjectaltname ?? ''} `);
+
+        if (request.url === '/slow') {
+            slowResponseEnds.push(() => response.end(request.url));
+
+            return;
+        }
+
+        response.end(request.url ?? '');
     });
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
@@ -107,6 +117,26 @@ describe('createNotesRemoteFetch', () => {
         const renewedBody = await renewed.text();
 
         expect(firstBody).toContain('DNS:first.test');
+        expect(renewedBody).toContain('DNS:renewed.test');
+    });
+
+    it('finishes a response in progress when the certificate is renewed', async () => {
+        await writeClientFiles('first.test');
+        const fetchNotesRemote = createNotesRemoteFetch(directory);
+        const slow = fetchNotesRemote('/slow');
+
+        await vi.waitFor(() => {
+            expect(slowResponseEnds).toHaveLength(1);
+        });
+        await writeClientFiles('renewed.test');
+        const renewed = await fetchNotesRemote('/');
+
+        slowResponseEnds[0]?.();
+        const slowResponse = await slow;
+        const slowBody = await slowResponse.text();
+        const renewedBody = await renewed.text();
+
+        expect(slowBody).toBe('DNS:first.test /slow');
         expect(renewedBody).toContain('DNS:renewed.test');
     });
 });
