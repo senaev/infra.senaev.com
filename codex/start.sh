@@ -35,8 +35,8 @@ ln -sfn /AGENTS.md "$codex_home/AGENTS.md"
 prompt_api_pid=$!
 trap 'kill "$prompt_api_pid" 2> /dev/null; wait; exit 143' TERM INT
 
-# The login is a ChatGPT login, so it cannot come from a secret. The Telegram helper of the
-# claude-code pod logs in (/codex_auth), or by hand:
+# The login is a ChatGPT login, so it cannot come from a secret. The LLM workspace Telegram login
+# logs in (/codex_auth), or by hand:
 # kubectl exec -it deploy/<name>-codex -c codex -- codex login --device-auth
 if ! codex login status > /dev/null 2>&1; then
     echo "Codex is not logged in. Waiting for a login: /codex_auth in Telegram, or codex login --device-auth"
@@ -60,8 +60,8 @@ if [ "${CODEX_REMOTE_CONTROL:-false}" != "true" ]; then
     exit 1
 fi
 
-# The managed daemon: `codex remote-control pair` (the /codex_pair command of the Telegram helper,
-# in the claude-code pod) talks only to it, through the control socket in CODEX_HOME, which both
+# The managed daemon: `codex remote-control pair` (the /codex_pair command of the LLM workspace
+# Telegram login) talks only to it, through the control socket in CODEX_HOME, which both
 # pods mount. The foreground server (--no-daemon) has no such socket.
 daemon_dir="$codex_home/app-server-daemon"
 mkdir -p "$daemon_dir"
@@ -79,7 +79,7 @@ rm -f "$daemon_dir/daemon.pid" "$daemon_dir/daemon.stderr.log" "$daemon_dir/daem
 tail -n 0 -F "$daemon_dir/daemon.stderr.log" 2> /dev/null &
 
 # The daemon binds its control socket in /tmp/codex-daemon-<uid> and puts only a symlink in
-# CODEX_HOME. That folder is a host folder, shared with the Telegram helper of the claude-code pod
+# CODEX_HOME. That folder is a host folder, shared with the LLM workspace Telegram login pod
 # for /codex_pair. Both the daemon and the client accept it only with mode 0700, and the host folder
 # is created 0755.
 socket_dir="/tmp/codex-daemon-$(id -u)"

@@ -11,6 +11,7 @@ const PACKAGES = [
     'codex',
     'cluster-helper',
     'code-tools',
+    'llm-workspace-telegram-login',
     'media-server-helper',
     'nextjs-app',
     'node-shell',

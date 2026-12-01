@@ -25,14 +25,14 @@ import { logger } from './logger';
 import {
     spawnClaudeLogin, spawnMcpLogin, startLogin,
 } from './login';
-import { createLoginAssistant } from './loginAssistant';
+import { createLoginAssistant, type LoginAssistant } from './loginAssistant';
 import {
     listMcpServers, logoutMcpServer, MCP_LOGIN_REJECTION_PATTERN,
 } from './mcp';
 import { createCallbackQueryRouter, createMessageRouter } from './messageRouter';
 
 const LOGIN_CHECK_INTERVAL_MS = 10 * 60 * 1000;
-// In the HOME that both containers share, next to the Claude Code state.
+// In the HOME of the claude-code container, mounted here, next to the Claude Code state.
 const homedirResult = homedir();
 const MCP_NOTICES_PATH = join(homedirResult, '.claude', 'telegram-login', 'mcp-notices.json');
 
@@ -69,68 +69,72 @@ if (!Number.isSafeInteger(allowedUserId)) {
     throw new Error('TELEGRAM_USER_ID must be a number');
 }
 
-const assistant = createLoginAssistant({
-    getAuthStatus: () => getAuthStatus(runCommand),
-    startLogin: () => startLogin(spawnClaudeLogin),
-    logout: () => logoutClaude(runCommand),
-    listMcpServers: () => listMcpServers(runCommand),
-    // The CLI discovers the authorization server and may register a client before it prints the link.
-    startMcpLogin: (serverName) => startLogin(() => spawnMcpLogin(serverName), {
-        urlMs: 30_000,
-        codeMs: 60_000,
-    }, MCP_LOGIN_REJECTION_PATTERN),
-    logoutMcpServer: (serverName) => logoutMcpServer(runCommand, serverName),
-    readMcpNotices,
-    writeMcpNotices,
-    sendMarkdown: async (markdown, replyMarkup) => {
-        await sendTelegramMessage({
-            text: markdown,
+// The Claude Code login folder is mounted as HOME only when the workspace enables Claude Code.
+const claudeCodeEnabled = requireEnv('CLAUDE_CODE_ENABLED') === 'true';
+const assistant: LoginAssistant | undefined = claudeCodeEnabled
+    ? createLoginAssistant({
+        getAuthStatus: () => getAuthStatus(runCommand),
+        startLogin: () => startLogin(spawnClaudeLogin),
+        logout: () => logoutClaude(runCommand),
+        listMcpServers: () => listMcpServers(runCommand),
+        // The CLI discovers the authorization server and may register a client before it prints the link.
+        startMcpLogin: (serverName) => startLogin(() => spawnMcpLogin(serverName), {
+            urlMs: 30_000,
+            codeMs: 60_000,
+        }, MCP_LOGIN_REJECTION_PATTERN),
+        logoutMcpServer: (serverName) => logoutMcpServer(runCommand, serverName),
+        readMcpNotices,
+        writeMcpNotices,
+        sendMarkdown: async (markdown, replyMarkup) => {
+            await sendTelegramMessage({
+                text: markdown,
+                chatId: String(allowedUserId),
+                token,
+                disableLinkPreview: true,
+                ...(replyMarkup !== undefined && { replyMarkup }),
+            });
+        },
+        sendEditableMarkdown: (markdown, replyToMessageId) => {
+            let sendFailed = false;
+            const message = sendTelegramEditableMessage({
+                text: markdown,
+                chatId: String(allowedUserId),
+                token,
+                disableLinkPreview: true,
+                replyMarkup: undefined,
+                replyToMessageId,
+                onSendError: (error) => {
+                    sendFailed = true;
+                    logger.error(error, '❌ Could not send a Telegram message');
+                },
+            });
+
+            return {
+                // An edit waits for the first send; when that failed, there is nothing to edit, and
+                // the caller must know that the user saw nothing.
+                edit: async (editedMarkdown, replyMarkup) => {
+                    await message.edit({
+                        text: editedMarkdown,
+                        replyMarkup,
+                    });
+
+                    if (sendFailed) {
+                        throw new Error('The Telegram message could not be sent');
+                    }
+                },
+            };
+        },
+        editMarkdown: (messageId, markdown, replyMarkup) => editTelegramMessage({
             chatId: String(allowedUserId),
+            messageId,
+            text: markdown,
             token,
             disableLinkPreview: true,
-            ...(replyMarkup !== undefined && { replyMarkup }),
-        });
-    },
-    sendEditableMarkdown: (markdown, replyToMessageId) => {
-        let sendFailed = false;
-        const message = sendTelegramEditableMessage({
-            text: markdown,
-            chatId: String(allowedUserId),
-            token,
-            disableLinkPreview: true,
-            replyMarkup: undefined,
-            replyToMessageId,
-            onSendError: (error) => {
-                sendFailed = true;
-                logger.error(error, '❌ Could not send a Telegram message');
-            },
-        });
-
-        return {
-            // An edit waits for the first send; when that failed, there is nothing to edit, and
-            // the caller must know that the user saw nothing.
-            edit: async (editedMarkdown, replyMarkup) => {
-                await message.edit({
-                    text: editedMarkdown,
-                    replyMarkup,
-                });
-
-                if (sendFailed) {
-                    throw new Error('The Telegram message could not be sent');
-                }
-            },
-        };
-    },
-    editMarkdown: (messageId, markdown, replyMarkup) => editTelegramMessage({
-        chatId: String(allowedUserId),
-        messageId,
-        text: markdown,
-        token,
-        disableLinkPreview: true,
-        replyMarkup,
-    }),
-    now: () => new Date(),
-});
+            replyMarkup,
+        }),
+        now: () => new Date(),
+    })
+    : undefined;
 // The Codex login folder is mounted, and CODEX_HOME set, only when the workspace enables Codex.
 const codexHome = process.env.CODEX_HOME;
 const codexLogin: CodexLogin | undefined = codexHome === undefined
@@ -163,7 +167,7 @@ const codexLogin: CodexLogin | undefined = codexHome === undefined
     });
 const routerDependencies = {
     allowedUserId,
-    assistant,
+    ...(assistant !== undefined && { assistant }),
     ...(codexLogin !== undefined && { codexLogin }),
     deleteMessage: (chatId: number, messageId: number) => deleteTelegramMessage({
         token,
@@ -181,11 +185,11 @@ const routeCallbackQuery = createCallbackQueryRouter(routerDependencies);
 
 const subscribeShutdown = createShutdownController(
     process,
-    (error) => logger.error(error, '❌ Telegram login helper shutdown failed')
+    (error) => logger.error(error, '❌ LLM workspace Telegram login shutdown failed')
 );
 
 subscribeShutdown(() => {
-    assistant.stop();
+    assistant?.stop();
     codexLogin?.stop();
 });
 
@@ -201,10 +205,15 @@ function enqueue(description: string, step: () => Promise<void>): Promise<void> 
 }
 
 function main(): Promise<void> {
-    logger.info({ codex: codexLogin !== undefined }, '🚀 Telegram login helper started');
+    logger.info({
+        claudeCode: assistant !== undefined,
+        codex: codexLogin !== undefined,
+    }, '🚀 LLM workspace Telegram login started');
     const checkAll = () => {
-        void enqueue('Checking the login', () => assistant.checkLogin());
-        void enqueue('Checking the MCP servers', () => assistant.checkMcpServers());
+        if (assistant !== undefined) {
+            void enqueue('Checking the login', () => assistant.checkLogin());
+            void enqueue('Checking the MCP servers', () => assistant.checkMcpServers());
+        }
 
         if (codexLogin !== undefined) {
             void enqueue('Checking the Codex login', () => codexLogin.checkLogin());

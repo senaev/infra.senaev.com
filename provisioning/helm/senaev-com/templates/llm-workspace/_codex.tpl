@@ -89,7 +89,7 @@ spec:
               mountPath: /code
 {{- if .Values.codex.remoteControl }}
             # The daemon binds its control socket here, and CODEX_HOME has only a symlink to it:
-            # the Telegram helper of the claude-code pod mounts the same folder to reach it.
+            # the LLM workspace Telegram login mounts the same folder to reach it.
             - name: daemon-socket
               mountPath: /tmp/codex-daemon-0
 {{- end }}
