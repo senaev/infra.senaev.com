@@ -10,6 +10,8 @@ import pluginReactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import noParenthesizedArrowBody from './eslint-rules/no-parenthesized-arrow-body.mjs';
+
 const INDENT = 4;
 
 const gitIgnorePath = join(import.meta.dirname, '.gitignore');
@@ -166,6 +168,7 @@ export default [
             '@stylistic': stylistic,
             'import-x': pluginImportX,
             'no-only-tests': pluginNoOnlyTests,
+            local: { rules: { 'no-parenthesized-arrow-body': noParenthesizedArrowBody } },
         },
         rules: {
             'one-var': [
@@ -452,6 +455,11 @@ export default [
                 'error',
                 'as-needed',
                 { requireReturnForObjectLiteral: true },
+            ],
+            'local/no-parenthesized-arrow-body': 'error',
+            '@stylistic/no-extra-parens': [
+                'error',
+                'functions',
             ],
             'brace-style': [
                 'error',

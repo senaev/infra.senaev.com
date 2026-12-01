@@ -41,9 +41,9 @@ function readChanges(args: ToolArguments): Partial<ReminderFields> {
     const changes = readToolArguments(object, REMINDER_CHANGE_FIELDS);
     const values: { [Key in keyof ReminderFields]: ReminderFields[Key] | undefined } = {
         status: required(changes, 'status', () => optionalEnum(changes, 'status', REMINDER_STATUSES)),
-        description: required(changes, 'description', () => (Object.hasOwn(changes, 'description')
+        description: required(changes, 'description', () => Object.hasOwn(changes, 'description')
             ? requiredNonEmptyString(changes, 'description', REMINDER_WRITE_LIMITS.maxDescriptionLength)
-            : undefined)),
+            : undefined),
         source: nullable(changes, 'source', () => optionalString(changes, 'source', REMINDER_WRITE_LIMITS.maxSourceLength)),
         priority: required(changes, 'priority', () => optionalEnum(changes, 'priority', REMINDER_PRIORITIES)),
         date: nullable(changes, 'date', () => optionalIsoDay(changes, 'date')),
