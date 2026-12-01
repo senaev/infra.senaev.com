@@ -28,12 +28,12 @@ export function insertRecordAfterHeader(content: string, heading: string, text: 
         ...lines.slice(0, separatorIndex + 1),
         '',
         ...record,
-        ...rest.length > 0
+        ...(rest.length > 0
             ? [
                 '',
                 ...rest,
             ]
-            : [''],
+            : ['']),
     ].join('\n');
 }
 

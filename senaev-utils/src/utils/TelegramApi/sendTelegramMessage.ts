@@ -20,9 +20,9 @@ export async function sendTelegramMessage({
         chatId,
         token,
         media: [],
-        ...disableLinkPreview !== undefined && { disableLinkPreview },
-        ...replyToMessageId !== undefined && { replyToMessageId },
-        ...replyMarkup && { replyMarkup },
+        ...(disableLinkPreview !== undefined && { disableLinkPreview }),
+        ...(replyToMessageId !== undefined && { replyToMessageId }),
+        ...(replyMarkup && { replyMarkup }),
     });
 
     return { message_id: messageId };

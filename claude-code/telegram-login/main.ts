@@ -88,7 +88,7 @@ const assistant = createLoginAssistant({
             chatId: String(allowedUserId),
             token,
             disableLinkPreview: true,
-            ...replyMarkup !== undefined && { replyMarkup },
+            ...(replyMarkup !== undefined && { replyMarkup }),
         });
     },
     sendEditableMarkdown: (markdown, replyToMessageId) => {
@@ -147,7 +147,7 @@ const codexLogin: CodexLogin | undefined = codexHome === undefined
                 chatId: String(allowedUserId),
                 token,
                 disableLinkPreview: true,
-                ...replyMarkup !== undefined && { replyMarkup },
+                ...(replyMarkup !== undefined && { replyMarkup }),
             });
         },
         editMarkdown: async (messageId, markdown, replyMarkup) => {
@@ -164,7 +164,7 @@ const codexLogin: CodexLogin | undefined = codexHome === undefined
 const routerDependencies = {
     allowedUserId,
     assistant,
-    ...codexLogin !== undefined && { codexLogin },
+    ...(codexLogin !== undefined && { codexLogin }),
     deleteMessage: (chatId: number, messageId: number) => deleteTelegramMessage({
         token,
         chatId: String(chatId),

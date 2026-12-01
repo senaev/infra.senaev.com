@@ -6,7 +6,7 @@ import {
 
 import { generateHexString } from './';
 
-const RANDOM_INT = Math.floor(Math.random() * 2 ** 10);
+const RANDOM_INT = Math.floor(Math.random() * (2 ** 10));
 const ALLOWED_SYMBOLS = '0123456789abcdef';
 
 describe('generateHexString', () => {

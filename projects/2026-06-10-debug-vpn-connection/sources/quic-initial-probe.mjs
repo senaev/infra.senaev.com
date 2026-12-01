@@ -70,7 +70,7 @@ function varint(n) {
 
     if (n < 16384) {
         return Buffer.from([
-            0x40 | n >> 8,
+            0x40 | (n >> 8),
             n & 255,
         ]);
     }
@@ -244,7 +244,7 @@ function initialPacket(clientKeys, destinationConnectionId, sourceConnectionId) 
     ]);
     const headerStart = Buffer.concat([
         Buffer.from([
-            0xc0 | PN_LENGTH - 1,
+            0xc0 | (PN_LENGTH - 1),
             0,
             0,
             0,
@@ -480,7 +480,7 @@ function describeDatagram(serverKeys, datagram) {
             '0-RTT',
             'Handshake',
             'Retry',
-        ][datagram[start] >> 4 & 3];
+        ][(datagram[start] >> 4) & 3];
 
         if (type === 'Retry') {
             lines.push(`Retry packet ${datagram.length - start} B`);

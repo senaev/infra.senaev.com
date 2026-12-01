@@ -130,7 +130,7 @@ export async function sendTrickyDadReport({
             chatId,
             markdown: text,
             media: [],
-            ...chatId === sourceChatId && replyToMessageId !== undefined && { replyToMessageId },
+            ...(chatId === sourceChatId && replyToMessageId !== undefined && { replyToMessageId }),
         });
     });
     const deliveries = await Promise.allSettled(mappedItems);

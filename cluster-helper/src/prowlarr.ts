@@ -62,7 +62,7 @@ async function prowlarrApiCall<T>({
             'Content-Type': 'application/json',
             'X-Api-Key': apiKey,
         },
-        ...body !== undefined && { body: JSON.stringify(body) },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
     });
 
     const rawBody = await response.text();

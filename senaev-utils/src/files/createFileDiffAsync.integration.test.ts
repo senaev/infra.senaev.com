@@ -23,7 +23,7 @@ describe('createFileDiffAsync', { timeout: 15000 }, () => {
         },
         {
             before: '',
-            after: `${'x'.repeat(100)}\n`.repeat(300),
+            after: (`${'x'.repeat(100)}\n`).repeat(300),
         },
         {
             before: 'unchanged',

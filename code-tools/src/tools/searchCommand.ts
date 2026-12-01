@@ -75,7 +75,7 @@ export async function parseRipgrepJson(output: string, execution: CommandExecuti
             continue;
         }
 
-        if (event.type !== 'match' && event.type !== 'context' || !isObjectOrArray(event.data)) {
+        if ((event.type !== 'match' && event.type !== 'context') || !isObjectOrArray(event.data)) {
             continue;
         }
 

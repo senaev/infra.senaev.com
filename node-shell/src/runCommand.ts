@@ -147,10 +147,10 @@ export function runCommand({
                 stdout: stdoutText.text,
                 stderr: stderrText.text,
                 outputTruncated: stdoutTruncated || stderr.truncated || stderrText.truncated,
-                ...stdoutTruncated && {
+                ...(stdoutTruncated && {
                     stdoutTail: [...stdoutTail.toString('utf8', 0, stdoutTailSize)]
                         .slice(-NODE_SHELL_STDOUT_PREVIEW_CHARACTERS).join(''),
-                },
+                }),
                 deadlineExceeded,
             });
         });

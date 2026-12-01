@@ -409,7 +409,7 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
         const verified = refreshToken === undefined ? null : await verifyToken(refreshToken, REFRESH_TOKEN.type);
         const clientId = readString(params, 'client_id');
 
-        if (verified === null || clientId !== undefined && clientId !== verified.clientId) {
+        if (verified === null || (clientId !== undefined && clientId !== verified.clientId)) {
             return tokenError('invalid_grant', 'Invalid or expired refresh token');
         }
 

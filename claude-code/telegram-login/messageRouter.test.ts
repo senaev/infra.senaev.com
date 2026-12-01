@@ -53,7 +53,7 @@ function setup(handleTextResult = true, withCodex = false) {
     const dependencies = {
         allowedUserId: ALLOWED_USER_ID,
         assistant,
-        ...withCodex && { codexLogin },
+        ...(withCodex && { codexLogin }),
         deleteMessage,
         answerCallbackQuery,
     };

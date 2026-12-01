@@ -62,7 +62,7 @@ describe('shared text operations', () => {
 
         expect(synchronous).toMatchObject({
             code,
-            ...details ? { details } : {},
+            ...(details ? { details } : {}),
         });
         const replaceExactlyOnceAsyncResult = replaceExactlyOnceAsync(content, find, 'new', {
             documentName: 'note',

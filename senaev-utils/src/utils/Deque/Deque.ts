@@ -2,7 +2,7 @@ import { IterableWithIndexAccess } from '../../types/IterableWithIndexAccess';
 
 function _nextPowerOf2(num: number): number {
     const log2 = Math.log(num) / Math.log(2);
-    const nextPow2 = 1 << log2 + 1;
+    const nextPow2 = 1 << (log2 + 1);
 
     return Math.max(nextPow2, 4);
 }
@@ -81,7 +81,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
     public at(index: number): T | undefined {
         let i = index;
 
-        if (i !== (i | 0)) {
+        if ((i !== (i | 0))) {
             return undefined;
         }
 
@@ -95,7 +95,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
             i += len;
         }
 
-        i = this._head + i & this._capacityMask;
+        i = (this._head + i) & this._capacityMask;
 
         return this._list[i];
     }
@@ -123,7 +123,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
 
         const len = this._list.length;
 
-        this._head = this._head - 1 + len & this._capacityMask;
+        this._head = (this._head - 1 + len) & this._capacityMask;
         this._list[this._head] = item;
 
         if (this._tail === this._head) {
@@ -150,7 +150,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
 
         const len = this._list.length;
 
-        this._tail = tail - 1 + len & this._capacityMask;
+        this._tail = (tail - 1 + len) & this._capacityMask;
         const item = this._list[this._tail];
 
         this._list[this._tail] = undefined;
@@ -171,7 +171,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
         const item = this._list[head];
 
         this._list[head] = undefined;
-        this._head = head + 1 & this._capacityMask;
+        this._head = (head + 1) & this._capacityMask;
         if (head < 2 && this._tail > 10000 && this._tail <= this._list.length >>> 2) {
             this._shrinkArray();
         }
@@ -191,7 +191,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
         const tail = this._tail;
 
         this._list[tail] = items[0];
-        this._tail = tail + 1 & this._capacityMask;
+        this._tail = (tail + 1) & this._capacityMask;
 
         if (this._tail === this._head) {
             this._growArray();
@@ -212,7 +212,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
         let i = index;
 
         // expect a number or return undefined
-        if (i !== (i | 0)) {
+        if ((i !== (i | 0))) {
             return undefined;
         }
 
@@ -231,24 +231,24 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
             i += length;
         }
 
-        i = this._head + i & this._capacityMask;
+        i = (this._head + i) & this._capacityMask;
         const item = this._list[i];
         let k;
 
         if (index < length / 2) {
             for (k = index; k > 0; k--) {
-                this._list[i] = this._list[i = i - 1 + len & this._capacityMask];
+                this._list[i] = this._list[i = (i - 1 + len) & this._capacityMask];
             }
 
             this._list[i] = undefined;
-            this._head = this._head + 1 + len & this._capacityMask;
+            this._head = (this._head + 1 + len) & this._capacityMask;
         } else {
             for (k = length - 1 - index; k > 0; k--) {
-                this._list[i] = this._list[i = i + 1 + len & this._capacityMask];
+                this._list[i] = this._list[i = (i + 1 + len) & this._capacityMask];
             }
 
             this._list[i] = undefined;
-            this._tail = this._tail - 1 + len & this._capacityMask;
+            this._tail = (this._tail - 1 + len) & this._capacityMask;
         }
 
         return item;
@@ -270,7 +270,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
         let del_count = count;
 
         // expect a number or return undefined
-        if (i !== (i | 0)) {
+        if ((i !== (i | 0))) {
             return undefined;
         }
 
@@ -311,37 +311,37 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
 
         removed = new Array(count);
         for (k = 0; k < count; k++) {
-            removed[k] = this._list[this._head + i + k & this._capacityMask];
+            removed[k] = this._list[(this._head + i + k) & this._capacityMask];
         }
 
-        i = this._head + i & this._capacityMask;
+        i = (this._head + i) & this._capacityMask;
         if (index + count === length) {
-            this._tail = this._tail - count + len & this._capacityMask;
+            this._tail = (this._tail - count + len) & this._capacityMask;
             for (k = count; k > 0; k--) {
-                this._list[i = i + 1 + len & this._capacityMask] = undefined;
+                this._list[i = (i + 1 + len) & this._capacityMask] = undefined;
             }
 
             return removed;
         }
 
         if (index === 0) {
-            this._head = this._head + count + len & this._capacityMask;
+            this._head = (this._head + count + len) & this._capacityMask;
             for (k = count - 1; k > 0; k--) {
-                this._list[i = i + 1 + len & this._capacityMask] = undefined;
+                this._list[i = (i + 1 + len) & this._capacityMask] = undefined;
             }
 
             return removed;
         }
 
         if (i < length / 2) {
-            this._head = this._head + index + count + len & this._capacityMask;
+            this._head = (this._head + index + count + len) & this._capacityMask;
             for (k = index; k > 0; k--) {
-                this.unshift(this._list[i = i - 1 + len & this._capacityMask]!);
+                this.unshift(this._list[i = (i - 1 + len) & this._capacityMask]!);
             }
 
-            i = this._head - 1 + len & this._capacityMask;
+            i = (this._head - 1 + len) & this._capacityMask;
             while (del_count > 0) {
-                this._list[i = i - 1 + len & this._capacityMask] = undefined;
+                this._list[i = (i - 1 + len) & this._capacityMask] = undefined;
                 del_count--;
             }
 
@@ -350,14 +350,14 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
             }
         } else {
             this._tail = i;
-            i = i + count + len & this._capacityMask;
+            i = (i + count + len) & this._capacityMask;
             for (k = length - (count + index); k > 0; k--) {
                 this.push(this._list[i++]!);
             }
 
             i = this._tail;
             while (del_count > 0) {
-                this._list[i = i + 1 + len & this._capacityMask] = undefined;
+                this._list[i = (i + 1 + len) & this._capacityMask] = undefined;
                 del_count--;
             }
         }
@@ -393,7 +393,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
         let i = start;
 
         // expect a number or return undefined
-        if (i !== (i | 0)) {
+        if ((i !== (i | 0))) {
             return undefined;
         }
 
@@ -419,17 +419,17 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
             if (!length || i < length / 2) {
                 temp = new Array(i);
                 for (k = 0; k < i; k++) {
-                    temp[k] = this._list[this._head + k & this._capacityMask];
+                    temp[k] = this._list[(this._head + k) & this._capacityMask];
                 }
 
                 if (deleteCount === 0) {
                     removed = [];
                     if (i > 0) {
-                        this._head = this._head + i + len & this._capacityMask;
+                        this._head = (this._head + i + len) & this._capacityMask;
                     }
                 } else {
                     removed = this.remove(i, deleteCount);
-                    this._head = this._head + i + len & this._capacityMask;
+                    this._head = (this._head + i + len) & this._capacityMask;
                 }
 
                 while (itemsLength > itemIndex) {
@@ -444,17 +444,17 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
                 const leng = temp.length;
 
                 for (k = 0; k < leng; k++) {
-                    temp[k] = this._list[this._head + i + deleteCount + k & this._capacityMask];
+                    temp[k] = this._list[(this._head + i + deleteCount + k) & this._capacityMask];
                 }
 
                 if (deleteCount === 0) {
                     removed = [];
                     if (i !== length) {
-                        this._tail = this._head + i + len & this._capacityMask;
+                        this._tail = (this._head + i + len) & this._capacityMask;
                     }
                 } else {
                     removed = this.remove(i, deleteCount);
-                    this._tail = this._tail - leng + len & this._capacityMask;
+                    this._tail = (this._tail - leng + len) & this._capacityMask;
                 }
 
                 while (itemIndex < itemsLength) {
@@ -487,7 +487,7 @@ export class Deque<T> implements IterableWithIndexAccess<T> {
             this._list.length <<= 1;
         }
 
-        this._capacityMask = this._capacityMask << 1 | 1;
+        this._capacityMask = (this._capacityMask << 1) | 1;
     }
 
     private _copyArray(fullCopy: boolean, sizeToCopy?: number) {

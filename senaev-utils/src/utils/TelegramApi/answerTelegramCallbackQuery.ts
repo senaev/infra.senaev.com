@@ -18,7 +18,7 @@ export async function answerTelegramCallbackQuery({
         token,
         body: {
             callback_query_id: callbackQueryId,
-            ...text !== undefined && { text },
+            ...(text !== undefined && { text }),
         },
     });
 }

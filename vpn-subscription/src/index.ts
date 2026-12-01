@@ -241,7 +241,7 @@ server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) =
     const senderIpAddress = getClientIpAddress(request.headers, request.ip);
     const userAgent = Array.isArray(request.headers['user-agent'])
         ? request.headers['user-agent'].join(', ')
-        : request.headers['user-agent'] ?? 'unknown';
+        : (request.headers['user-agent'] ?? 'unknown');
     const telegramMessage = [
         `⚠️ ${telegramBold('Новое сообщение об ошибке')}`,
         `🛰️ ${telegramBold('IP:')} ${telegramCode(senderIpAddress)}`,

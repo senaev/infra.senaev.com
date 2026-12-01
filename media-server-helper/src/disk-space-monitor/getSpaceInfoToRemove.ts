@@ -21,7 +21,7 @@ export async function getSpaceInfoToRemove({
         totalBlocks, availableBlocks, blockSize,
     } = usage;
     const usedBlocks = totalBlocks - availableBlocks;
-    const occupiedPercent = usedBlocks / totalBlocks * 100;
+    const occupiedPercent = (usedBlocks / totalBlocks) * 100;
 
     if (occupiedPercent < percentTriggerToRemove) {
         return {
@@ -31,7 +31,7 @@ export async function getSpaceInfoToRemove({
     }
 
     const percentToRemove = occupiedPercent - percentRemoveTarget;
-    const bytesToRemove = totalBlocks * percentToRemove / 100 * blockSize;
+    const bytesToRemove = ((totalBlocks * percentToRemove) / 100) * blockSize;
 
     return {
         usage,

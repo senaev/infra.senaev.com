@@ -46,7 +46,7 @@ export const CUBES_DATA = {
                 return 6;
             },
             cubesCount (level: number): number {
-                if (level > 0 && level < 11 || level === 100) {
+                if ((level > 0 && level < 11) || level === 100) {
                     const cubesCount: Record<string, number> = {
                         1: 6,
                         2: 11,
@@ -67,7 +67,7 @@ export const CUBES_DATA = {
                 return level - 11 + 16;
             },
             getPositions (level: number): Array<[number, number]> {
-                if (level > 0 && level < 11 || level === 100) {
+                if ((level > 0 && level < 11) || level === 100) {
                     return CUBES_DATA.numbers[level.toString()]!;
                 }
 

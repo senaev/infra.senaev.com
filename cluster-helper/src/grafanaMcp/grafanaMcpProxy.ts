@@ -173,7 +173,7 @@ export const grafanaMcpProxy: FastifyPluginCallback<GrafanaMcpProxyOptions> = (i
                 response = await fetchUpstream(upstreamUrl, {
                     method: request.method,
                     headers: forwardedRequestHeaders(request),
-                    ...Buffer.isBuffer(request.body) && { body: new Uint8Array(request.body) },
+                    ...(Buffer.isBuffer(request.body) && { body: new Uint8Array(request.body) }),
                     signal: abortController.signal,
                 });
             } catch (error) {

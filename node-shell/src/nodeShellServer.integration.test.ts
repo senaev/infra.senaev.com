@@ -218,7 +218,7 @@ describe('createNodeShellServer', () => {
     });
 
     it('returns a saved execution, and 404 for an unknown one', async () => {
-        manager.get.mockImplementation((executionId) => executionId === 'e1'
+        manager.get.mockImplementation((executionId) => (executionId === 'e1'
             ? {
                 ...record,
                 status: 'completed',
@@ -227,7 +227,7 @@ describe('createNodeShellServer', () => {
                 outputTruncated: true,
                 stdoutTail: 'final output\n',
             }
-            : undefined);
+            : undefined));
 
         const found = await clusterHelperClient.fetch('/executions/e1');
         const missing = await clusterHelperClient.fetch('/executions/e2');

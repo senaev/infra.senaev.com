@@ -14,7 +14,7 @@ export async function processNodeShellCallbackQuery(callbackQuery: Pick<Telegram
     await answerTelegramCallbackQuery({
         token: TG_TOKEN_SENAEV_COM_BOT,
         callbackQueryId: callbackQuery.id,
-        ...parsed === undefined && { text: 'Unknown button' },
+        ...(parsed === undefined && { text: 'Unknown button' }),
     }).catch((error: unknown) => {
         logger.warn({
             err: wrapError(error),

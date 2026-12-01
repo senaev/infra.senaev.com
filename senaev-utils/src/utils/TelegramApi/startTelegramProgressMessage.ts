@@ -31,7 +31,7 @@ export function startTelegramProgressMessage({
         disableLinkPreview: true,
         text: buildText(0),
         replyMarkup: undefined,
-        ...replyToMessageId !== undefined && { replyToMessageId },
+        ...(replyToMessageId !== undefined && { replyToMessageId }),
         // Nothing is left to refresh if the message was never posted. This runs no earlier
         // than the next microtask, by which point the timer below exists.
         onSendError: (error) => {
@@ -60,7 +60,7 @@ export function startTelegramProgressMessage({
 
             await message.edit({
                 text,
-                ...replyMarkup && { replyMarkup },
+                ...(replyMarkup && { replyMarkup }),
             });
         },
     };

@@ -166,7 +166,7 @@ describe('mcpEndpoints HTTP wiring', () => {
                 host: MCP_DOMAIN,
                 'content-type': 'application/json',
                 accept: 'application/json, text/event-stream',
-                ...accessToken !== undefined && { authorization: `Bearer ${accessToken}` },
+                ...(accessToken !== undefined && { authorization: `Bearer ${accessToken}` }),
             },
         });
     }

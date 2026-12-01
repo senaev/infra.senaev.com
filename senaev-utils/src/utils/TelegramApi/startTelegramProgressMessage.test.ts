@@ -35,7 +35,7 @@ function start({ onWriteError }: { onWriteError?: (error: unknown) => void } = {
         chatId: '-100',
         token: 'token',
         buildText: (elapsedSeconds) => `waiting ${elapsedSeconds}`,
-        ...onWriteError && { onWriteError },
+        ...(onWriteError && { onWriteError }),
     });
 }
 

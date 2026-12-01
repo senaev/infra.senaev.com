@@ -48,9 +48,9 @@ async function callGrafana(method, path, body) {
         method,
         headers: {
             authorization: AUTHORIZATION,
-            ...body !== undefined && { 'content-type': 'application/json' },
+            ...(body !== undefined && { 'content-type': 'application/json' }),
         },
-        ...body !== undefined && { body: JSON.stringify(body) },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
     });
 
     if (!response.ok) {

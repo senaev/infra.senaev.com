@@ -57,7 +57,7 @@ type SkippedLink = {
  * inside the moved note, and links that the new name would make ambiguous.
  */
 async function planLinkUpdates(notes: VaultNotes, path: string, newPath: string, execution: CommandExecution) {
-    const rename = (file: string) => file === path ? newPath : file;
+    const rename = (file: string) => (file === path ? newPath : file);
     const indexBefore = createLinkIndex(notes.files, notes.aliasesByNote);
     const renamedFiles = notes.files.map(rename);
 

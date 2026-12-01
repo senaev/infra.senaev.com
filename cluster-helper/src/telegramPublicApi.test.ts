@@ -34,10 +34,10 @@ function call({
         method: 'POST',
         url: `${TELEGRAM_PUBLIC_API_PATH}${path}`,
         headers: {
-            ...secret !== null && { authorization: `Bearer ${secret}` },
-            ...contentType !== null && { 'content-type': contentType },
+            ...(secret !== null && { authorization: `Bearer ${secret}` }),
+            ...(contentType !== null && { 'content-type': contentType }),
         },
-        ...payload !== null && { payload },
+        ...(payload !== null && { payload }),
     });
 }
 

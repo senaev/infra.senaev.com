@@ -243,7 +243,7 @@ describe('buildMentionCalendar', () => {
         );
 
         expect(model.counts).toEqual({ mention: 1 });
-        expect([...model.years[0]?.days.keys() ?? []]).toEqual(['2026-11-24']);
+        expect([...(model.years[0]?.days.keys() ?? [])]).toEqual(['2026-11-24']);
     });
 });
 

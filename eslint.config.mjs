@@ -453,7 +453,10 @@ export default [
                 'as-needed',
                 { requireReturnForObjectLiteral: true },
             ],
-            '@stylistic/no-extra-parens': 'error',
+            '@stylistic/no-extra-parens': [
+                'error',
+                'functions',
+            ],
             'brace-style': [
                 'error',
                 '1tbs',

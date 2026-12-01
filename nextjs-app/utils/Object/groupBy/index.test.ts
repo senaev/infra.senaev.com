@@ -144,7 +144,7 @@ describe('groupBy', () => {
             5,
             6,
             7,
-        ], (el) => el % 2 === 0 ? A.even : A.odd);
+        ], (el) => (el % 2 === 0 ? A.even : A.odd));
 
         expect(arr).toEqual({
             odd: [
