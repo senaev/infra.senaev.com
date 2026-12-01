@@ -11,7 +11,7 @@ const REQUEST_ID = '6f1c2a9e-0d6b-4f4e-9d3a-1b2c3d4e5f60';
 describe('approval message', () => {
     it('reads back the decision of its own buttons, within the 64 bytes of callback data', () => {
         const [buttons] = approvalButtons(REQUEST_ID).inline_keyboard;
-        const data = (buttons ?? []).map((button) => ('callback_data' in button ? button.callback_data : ''));
+        const data = (buttons ?? []).map((button) => 'callback_data' in button ? button.callback_data : '');
         const parsedCallbacks = data.map((value) => parseApprovalCallback(value));
         const callbackByteLengths = data.map((value) => Buffer.byteLength(value));
         const longestCallbackLength = Math.max(...callbackByteLengths);

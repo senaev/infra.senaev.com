@@ -35,7 +35,7 @@ it('enforces the production OAuth threshold and independent windows with the rea
             }),
         });
         // The Google start is a GET, the token request a form POST. Both answer 400 to an empty request.
-        const post = (url: string) => (url === '/token'
+        const post = (url: string) => url === '/token'
             ? server.inject({
                 method: 'POST',
                 url,
@@ -48,7 +48,7 @@ it('enforces the production OAuth threshold and independent windows with the rea
             : server.inject({
                 url,
                 headers: { host: authDomain },
-            }));
+            });
 
         for (const url of [
             '/google/start',
