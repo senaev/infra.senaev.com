@@ -30,7 +30,8 @@ const HOST = '0.0.0.0';
 
 // Three listeners in one process, and they must stay separate.
 //
-// INTERNAL_PORT is reachable only from inside the cluster: no ingress points at it.
+// INTERNAL_PORT is reachable only from inside the cluster: no ingress points at it. Only n8n and
+// the kubelet use it.
 // PUBLIC_PORT is what the five ingresses target.
 // MTLS_PORT accepts only services with a certificate of the internal CA, and only the services
 // in `ALLOWED_CALLERS` (callers.ts) may call its routes.
@@ -124,10 +125,12 @@ export async function run(): Promise<void> {
 
     const internalServer = createInternalServer({
         obsidianSyncApi,
-        alertingHeartbeatMonitor,
         isReady: () => isReady,
     });
-    const mtlsServer = createMtlsServer(certificates.credentials);
+    const mtlsServer = createMtlsServer({
+        credentials: certificates.credentials,
+        alertingHeartbeatMonitor,
+    });
 
     subscribeShutdown(async () => {
         // Wait for every server, also after one fails: the client closes next and the others may still serve requests.
@@ -176,7 +179,7 @@ export async function run(): Promise<void> {
     // Ready as soon as all listeners are up, deliberately before setWebhook below.
     // Gating readiness on a Telegram call would let a Telegram outage drop this pod from
     // the Service endpoints, which would also cut off Alertmanager delivery on the
-    // internal port. A hard setWebhook failure still exits and restarts the pod.
+    // mTLS port. A hard setWebhook failure still exits and restarts the pod.
     isReady = true;
     logger.info('✅ Cluster helper is ready');
     // Subscribed last, so it runs first: the pod leaves the Service endpoints before any part closes.

@@ -261,9 +261,9 @@ spec:
       targetPort: 8443
 ---
 # The "internal" port has no authentication, and /telegram/send-message sends any text
-# from the bot, so only its known callers can reach it. The public "webhook" port is
-# reached through Traefik only. The "mtls" port 8443 is open only to vpn-subscription, which
-# the server also allows by the name in its certificate.
+# from the bot, so only n8n can reach it. The public "webhook" port is reached through Traefik
+# only. The "mtls" port 8443 is open to the services that the server also allows by the name in
+# their certificate (ALLOWED_CALLERS in cluster-helper/src/callers.ts).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -287,32 +287,33 @@ spec:
         - protocol: TCP
           port: 3000
     - from:
-        # Alertmanager: /alertmanager/webhook
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: telemetry
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: vmalertmanager
         # /send-daily-overview, /telegram/send-message, /job-search/round-report
         - podSelector:
             matchLabels:
               app: n8n
-        # /qbittorrent/torrent-event
-        - podSelector:
-            matchLabels:
-              app: qbittorrent
       ports:
         - protocol: TCP
           port: 80
-    # mTLS: vpn-subscription, the only caller allowed by ALLOWED_CALLERS (cluster-helper/src/callers.ts).
+    # mTLS: the callers of ALLOWED_CALLERS (cluster-helper/src/callers.ts).
     - from:
+        # /telegram/send-message
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: vpn
           podSelector:
             matchLabels:
               app: vpn-subscription
+        # /alertmanager/webhook, /alertmanager/heartbeat
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: telemetry
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmalertmanager
+        # /qbittorrent/torrent-event
+        - podSelector:
+            matchLabels:
+              app: qbittorrent
       ports:
         - protocol: TCP
           port: 8443

@@ -48,6 +48,23 @@ spec:
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---
 {{- end }}
+{{- if .Values.qbittorrent.enabled }}
+# The client certificate of tg-notify.sh in qBittorrent: QBITTORRENT in cluster-helper/src/callers.ts.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: qbittorrent-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: qbittorrent-tls
+  dnsNames:
+    - qbittorrent.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
 {{- if .Values.clusterHelper.enabled }}
 apiVersion: cert-manager.io/v1
 kind: Certificate
