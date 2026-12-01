@@ -64,3 +64,11 @@ Run `npm version patch --no-git-tag-version` or choose the appropriate version b
 When the version lands on infra main, GitHub Actions checks the plugin, publishes the
 release assets under the manifest version, and sends a Telegram notification. The
 repository’s release list is also the BRAT feed, so publish unrelated releases elsewhere.
+
+To test a PR before the merge, each push to a PR from a branch of this repository that bumps
+the version publishes a GitHub pre-release, for example `0.0.0-pr123.456.1`, and posts its tag
+to Telegram. In the BRAT settings, edit **Senaev Personal Tools** and select that tag. **Latest
+version** installs the highest semver release, pre-releases included; the `0.0.0` keeps PR builds
+below every stable release, so other devices keep the stable version. Select
+**Latest version** again after the test. A new push replaces the pre-release of the PR. The last
+pre-release stays after the PR closes; delete old ones by hand.
