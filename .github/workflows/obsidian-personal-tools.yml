@@ -2,6 +2,7 @@ name: Obsidian Personal Tools
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - obsidian-personal-tools/**
       - senaev-utils/**
@@ -20,6 +21,7 @@ permissions:
 
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     outputs:
       built: ${{ steps.build.outputs.built }}
@@ -54,7 +56,11 @@ jobs:
           npm run build
           echo 'built=true' >> "$GITHUB_OUTPUT"
       - name: Upload release files
-        if: steps.build.outputs.built == 'true' && github.ref == 'refs/heads/main'
+        if: >-
+          steps.build.outputs.built == 'true' &&
+          (github.ref == 'refs/heads/main' ||
+          (github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository))
         uses: actions/upload-artifact@v4
         with:
           name: obsidian-personal-tools
@@ -111,3 +117,92 @@ jobs:
           bot_token: ${{ secrets.TG_BOT_TOKEN }}
           status: ${{ job.status }}
           title: <b>Obsidian Personal Tools</b> <code>${{ steps.release.outputs.version }}</code>
+
+  # A BRAT install that tracks "Latest version" skips pre-releases, so a PR build reaches
+  # only a device where the PR tag is selected by hand.
+  publish-pr:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.check.outputs.built == 'true'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: obsidian-personal-tools-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/actions/notify-telegram
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: obsidian-personal-tools
+          path: dist
+      - name: Publish GitHub pre-release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base_version=$(jq -er .version dist/manifest.json)
+          [[ "$base_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          for asset in main.js manifest.json styles.css; do
+            test -s "dist/$asset"
+          done
+
+          if gh release view "$base_version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $base_version already exists. Bump the plugin version to get a pre-release."
+            exit 0
+          fi
+
+          version="$base_version-pr$PR_NUMBER.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          jq --arg version "$version" '.version = $version' dist/manifest.json > manifest.json
+          mv manifest.json dist/manifest.json
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          gh release create "$version" dist/main.js dist/manifest.json dist/styles.css \
+            --repo "$GITHUB_REPOSITORY" --target "$HEAD_SHA" --prerelease --latest=false \
+            --title "$version" --notes "Test build of $PR_URL for BRAT. It is deleted when the PR closes."
+
+          older_pr_releases=".[] | select(.isPrerelease and (.tagName | contains(\"-pr$PR_NUMBER.\")) and .tagName != \"$version\") | .tagName"
+          for old_version in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
+            --json tagName,isPrerelease --jq "$older_pr_releases"); do
+            gh release delete "$old_version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done
+
+      - name: Notify Telegram
+        if: always() && steps.release.outputs.version != ''
+        uses: ./.github/actions/notify-telegram
+        with:
+          bot_token: ${{ secrets.TG_BOT_TOKEN }}
+          status: ${{ job.status }}
+          title: <b>Obsidian Personal Tools</b> pre-release <code>${{ steps.release.outputs.version }}</code>
+
+  delete-pr-releases:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: obsidian-personal-tools-release
+      cancel-in-progress: false
+    steps:
+      - name: Delete the pre-releases of the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          pr_releases=".[] | select(.isPrerelease and (.tagName | contains(\"-pr$PR_NUMBER.\"))) | .tagName"
+          for version in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
+            --json tagName,isPrerelease --jq "$pr_releases"); do
+            gh release delete "$version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done

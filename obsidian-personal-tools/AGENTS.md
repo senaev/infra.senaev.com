@@ -292,9 +292,14 @@ npm run build
 
 - **Every change to the plugin must bump the version**, because the release job publishes only a version that has no GitHub release yet; without a bump, BRAT never sees the change. Raise the last number each time (`0.1.4` → `0.1.5`), in the same PR as the change.
 - Bump `version` in `manifest.json` (SemVer), `package.json` and `package-lock.json` (first two entries), and update `versions.json` to map plugin version → minimum app version.
-- Create a GitHub release whose tag exactly matches `manifest.json`'s `version`. Do not use a leading `v`.
-- Attach `manifest.json`, `main.js`, and `styles.css` (if present) to the release as individual assets.
-- Merge the version bump into infra main to trigger the GitHub Actions release for BRAT.
+- Never create a release or a tag by hand. GitHub Actions (`.github/workflows/obsidian-personal-tools.yml`) makes all of them: the tag is the `manifest.json` version, with no leading `v`, and the assets are `main.js`, `manifest.json` and `styles.css`.
+- The user tests every change before the merge, from a pre-release of the PR:
+    1. Open the PR from a branch of this repository (not a fork), with the version bump in it.
+    2. Each push to the PR runs the checks, then publishes the GitHub pre-release `<version>-pr<PR number>.<run number>.<run attempt>` (for example `0.1.14-pr123.456.1`) and posts it to Telegram. The workflow writes this version into the `manifest.json` of the pre-release only; the files in Git keep `<version>`. It deletes the older pre-releases of the same PR, and all of them when the PR closes.
+    3. No pre-release is made when a stable release of `<version>` already exists: the job logs a notice that the version needs a bump.
+    4. When the job is done, give the user the pre-release tag (`gh release list --repo senaev/infra.senaev.com --limit 10`) and these steps: in the BRAT settings, edit **Senaev Personal Tools**, select the tag, and update. A device that tracks **Latest version** skips pre-releases, so it keeps the stable version. After the test, select **Latest version** again.
+    5. After a new push, the old tag is deleted: give the user the new tag.
+- Merge into infra main only with the user's approval, after the test. The merge publishes the stable `<version>` release, which is higher than its pre-releases, so a device on **Latest version** updates.
 
 ## Security, privacy, and compliance
 
