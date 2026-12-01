@@ -17,9 +17,15 @@ victoria-metrics-k8s-stack:
         access: proxy
         editable: false
         jsonData:
+          # mTLS: the user grafana_reader is the DNS name of the client certificate
+          # grafana-clickhouse-tls (templates/grafana-clickhouse-certificate.yaml).
           host: clickhouse-logs.telemetry.svc.cluster.local
-          port: 9000
+          port: 9440
           protocol: native
+          secure: true
+          tlsAuth: true
+          tlsAuthWithCACert: true
+          tlsSkipVerify: false
           username: grafana_reader
           defaultDatabase: otel
           logs:
@@ -28,8 +34,11 @@ victoria-metrics-k8s-stack:
             otelEnabled: true
             otelVersion: "1.30.0"
           queryTimeout: "30"
+        # Grafana expands the variables after it parses the file, so a multi-line PEM is fine.
         secureJsonData:
-          password: $CLICKHOUSE_READER_PASSWORD
+          tlsCACert: $CLICKHOUSE_TLS_CA
+          tlsClientCert: $CLICKHOUSE_TLS_CERT
+          tlsClientKey: $CLICKHOUSE_TLS_KEY
 
   grafana:
     enabled: true
@@ -37,16 +46,26 @@ victoria-metrics-k8s-stack:
     plugins:
       - victoriametrics-metrics-datasource
       - grafana-clickhouse-datasource@4.23.5
+    # The datasource keeps the certificate in the Grafana database from the provisioning at
+    # start, so the reloader restarts Grafana after each renewal (every 4 days).
     envValueFrom:
-      CLICKHOUSE_READER_PASSWORD:
+      CLICKHOUSE_TLS_CA:
         secretKeyRef:
-          name: clickhouse-logs-reader
-          key: CLICKHOUSE_READER_PASSWORD
+          name: grafana-clickhouse-tls
+          key: ca.crt
+      CLICKHOUSE_TLS_CERT:
+        secretKeyRef:
+          name: grafana-clickhouse-tls
+          key: tls.crt
+      CLICKHOUSE_TLS_KEY:
+        secretKeyRef:
+          name: grafana-clickhouse-tls
+          key: tls.key
     replicas: 1
     nodeSelector:
       vps: senaev-madrid
     annotations:
-      secret.reloader.stakater.com/reload: "senaev-com-kv-secrets,clickhouse-logs-reader"
+      secret.reloader.stakater.com/reload: "senaev-com-kv-secrets,grafana-clickhouse-tls"
     # The data directory is a hostPath on the node, not a PVC. It keeps the Grafana database
     # across restarts: the mcp-grafana service account and its token, and the dashboards and
     # alerts made in the UI or over MCP. `type: Directory` makes the pod wait if the directory

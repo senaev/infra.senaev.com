@@ -173,8 +173,6 @@ otel-gateway:
     name: otelcol-contrib
   podLabels:
     app: otel-logs-gateway
-  annotations:
-    secret.reloader.stakater.com/reload: clickhouse-logs-writer
   nodeSelector:
     vps: hetzner
   serviceAccount:
@@ -194,12 +192,6 @@ otel-gateway:
       enabled: false
     metrics:
       enabled: true
-  extraEnvs:
-    - name: CLICKHOUSE_WRITER_PASSWORD
-      valueFrom:
-        secretKeyRef:
-          name: clickhouse-logs-writer
-          key: CLICKHOUSE_WRITER_PASSWORD
   extraVolumes:
     - name: storage
       hostPath:
@@ -279,11 +271,19 @@ otel-gateway:
         spike_limit_mib: 100
     exporters:
       clickhouse:
-        endpoint: tcp://clickhouse-logs.telemetry.svc.cluster.local:9000
+        # mTLS: the user otel_writer is the DNS name of otel-gateway-tls (files/users.xml), and
+        # the gateway checks ClickHouse by the DNS name in its server certificate.
+        endpoint: tcp://clickhouse-logs.telemetry.svc.cluster.local:9440?secure=true
         database: otel
         logs_table_name: otel_logs
         username: otel_writer
-        password: "${env:CLICKHOUSE_WRITER_PASSWORD}"
+        tls:
+          ca_file: /etc/mtls/ca.crt
+          cert_file: /etc/mtls/tls.crt
+          key_file: /etc/mtls/tls.key
+          include_system_ca_certs_pool: false
+          min_version: "1.2"
+          reload_interval: 1h
         # ClickHouse installs the schema. The gateway can accept logs during a ClickHouse outage.
         create_schema: false
         timeout: 10s

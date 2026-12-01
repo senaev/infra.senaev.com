@@ -1,5 +1,7 @@
 # Leaf certificates of the private CA (pki namespace) for the OTLP link between the log agents
 # and the gateway: the agents present a client certificate, the gateway a server certificate.
+# The gateway uses its certificate also as the client certificate of the ClickHouse user
+# otel_writer (files/users.xml).
 # One client certificate for the whole DaemonSet: the Secret is namespaced, and every agent is the
 # same service.
 apiVersion: cert-manager.io/v1
@@ -14,6 +16,7 @@ spec:
   usages:
     - digital signature
     - server auth
+    - client auth
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---
 apiVersion: cert-manager.io/v1
@@ -28,4 +31,19 @@ spec:
   usages:
     - digital signature
     - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+# The server certificate of ClickHouse (native protocol over TLS on 9440).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: clickhouse-logs-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: clickhouse-logs-tls
+  dnsNames:
+    - clickhouse-logs.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - server auth
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}

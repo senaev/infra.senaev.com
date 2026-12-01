@@ -22,15 +22,21 @@
                 <ip>::1</ip>
             </networks>
         </default>
+        <!-- Each user is the DNS name in a client certificate of the private CA, so it can log in
+             only over TLS on 9440. -->
         <otel_writer>
-            <password from_env="CLICKHOUSE_WRITER_PASSWORD" hide_in_preprocessed="true"/>
+            <ssl_certificates>
+                <subject_alt_name>DNS:otel-gateway.telemetry.svc.cluster.local</subject_alt_name>
+            </ssl_certificates>
             <networks><ip>::/0</ip></networks>
             <grants>
                 <query>GRANT INSERT, SHOW COLUMNS ON otel.otel_logs</query>
             </grants>
         </otel_writer>
         <grafana_reader>
-            <password from_env="CLICKHOUSE_READER_PASSWORD" hide_in_preprocessed="true"/>
+            <ssl_certificates>
+                <subject_alt_name>DNS:grafana.telemetry.svc.cluster.local</subject_alt_name>
+            </ssl_certificates>
             <networks><ip>::/0</ip></networks>
             <profile>grafana_reader</profile>
             <grants>
