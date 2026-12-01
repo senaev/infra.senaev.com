@@ -30,7 +30,7 @@ function loggedMessages(): string[] {
 
 const ALLOWED_USER_ID = 42;
 
-function setup(handleTextResult = true, withCodex = false) {
+function setup(handleTextResult = true, withCodex = false, withClaude = true) {
     const assistant: LoginAssistant = {
         handleAuthCommand: vi.fn(() => Promise.resolve()),
         handleMcpCommand: vi.fn(() => Promise.resolve()),
@@ -52,7 +52,7 @@ function setup(handleTextResult = true, withCodex = false) {
     };
     const dependencies = {
         allowedUserId: ALLOWED_USER_ID,
-        assistant,
+        ...(withClaude && { assistant }),
         ...(withCodex && { codexLogin }),
         deleteMessage,
         answerCallbackQuery,
@@ -190,6 +190,41 @@ describe('the message router', () => {
         const loggedMessagesResult = loggedMessages();
 
         expect(loggedMessagesResult).toEqual(['👉 Ignored an unknown command']);
+    });
+
+    it('ignores the Claude commands and text messages when Claude Code is not enabled, and still logs Codex in', async () => {
+        const {
+            assistant, codexLogin, deleteMessage, route,
+        } = setup(true, true, false);
+
+        for (const text of [
+            '/claude_auth',
+            '/claude_mcp',
+            '123456',
+        ]) {
+            const messageResult = message({ text });
+
+            await route(messageResult);
+        }
+
+        const codexMessage = message({ text: '/codex_auth' });
+
+        await route(codexMessage);
+
+        expect(assistant.handleAuthCommand).not.toHaveBeenCalled();
+        expect(assistant.handleMcpCommand).not.toHaveBeenCalled();
+        expect(assistant.handleText).not.toHaveBeenCalled();
+        expect(deleteMessage).not.toHaveBeenCalled();
+        expect(codexLogin.handleAuthCommand).toHaveBeenCalledTimes(1);
+        const loggedMessagesResult = loggedMessages();
+
+        expect(loggedMessagesResult).toEqual([
+            '👉 Ignored an unknown command',
+            '👉 Ignored an unknown command',
+            '👉 Ignored a text message: Claude Code is off',
+            '👉 Handling the /codex_auth command',
+            '✅ Handled the /codex_auth command',
+        ]);
     });
 
     it('posts the MCP panel on /claude_mcp, with or without more words', async () => {
@@ -422,6 +457,39 @@ describe('the button router', () => {
 
         expect(codexLogin.handleLogoutButton).not.toHaveBeenCalled();
         expect(answerCallbackQuery).toHaveBeenCalledWith('query-1', '❓ Unknown button');
+    });
+
+    it('treats the Claude and MCP buttons as unknown when Claude Code is not enabled', async () => {
+        const {
+            assistant, answerCallbackQuery, routeCallbackQuery,
+        } = setup(true, true, false);
+
+        for (const data of [
+            CLAUDE_LOGIN_BUTTON_DATA,
+            CLAUDE_LOGOUT_BUTTON_DATA,
+            'mcp:login:datadog',
+        ]) {
+            const buttonPressResult = buttonPress({ data });
+
+            await routeCallbackQuery(buttonPressResult);
+        }
+
+        expect(assistant.handleClaudeButton).not.toHaveBeenCalled();
+        expect(assistant.handleMcpButton).not.toHaveBeenCalled();
+        expect(answerCallbackQuery.mock.calls).toEqual([
+            [
+                'query-1',
+                '❓ Unknown button',
+            ],
+            [
+                'query-1',
+                '❓ Unknown button',
+            ],
+            [
+                'query-1',
+                '❓ Unknown button',
+            ],
+        ]);
     });
 
     it('ignores presses of other users and chats without an answer', async () => {

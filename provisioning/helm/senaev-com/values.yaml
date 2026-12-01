@@ -270,11 +270,7 @@ llmWorkspaces:
           url: https://mcp.senaev.com/telegram
         vas3k:
           url: https://vas3k-mcp.rmbk.me/mcp
-      # @senaev_claude_helper_bot. The chat is the private chat of the user with the bot: its id is the user id.
-      telegram:
-        token: TG_TOKEN_CLAUDE_HELPER_BOT
-        user: TG_SENAEV_USER_ID
-    # Codex with the ChatGPT login. The Telegram helper of claude-code logs it in (/codex_auth)
+    # Codex with the ChatGPT login. The LLM workspace Telegram login logs it in (/codex_auth)
     # and sends a code for Pair manually in the ChatGPT app (/codex_pair). Remote control runs in
     # the Codex daemon; its enrollment answered 403 "Multi-factor authentication required" on
     # 2026-11-20 (without MFA on the account): /codex_pair shows the current error.
@@ -284,6 +280,11 @@ llmWorkspaces:
       autoCompactTokenLimit: 175000
       # The default of every Codex session, also of the job search round when Claude is out of quota.
       reasoningEffort: high
+    # LLM workspace Telegram login: @senaev_claude_helper_bot logs in Claude Code, its MCP servers
+    # and Codex. The chat is the private chat of the user with the bot: its id is the user id.
+    telegramLogin:
+      token: TG_TOKEN_CLAUDE_HELPER_BOT
+      user: TG_SENAEV_USER_ID
   galkin:
     enabled: true
     vps: senaev-madrid

@@ -19,19 +19,15 @@ RUN apt-get update \
     && rm /tmp/helm.tar.gz \
     && rm -rf /var/lib/apt/lists/*
 
-# Remote Control needs a recent version. Raise the pin in a pull request to update.
+# Remote Control needs a recent version. Raise the pin in a pull request to update, together with
+# the one in llm-workspace-telegram-login/Dockerfile.
 RUN npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.325 \
     && claude --version
-
-# The telegram-login container also logs Codex in (codex login --device-auth) with the login folder
-# of the codex container. Keep the same version as in codex/Dockerfile.
-RUN npm install --global --no-audit --no-fund @openai/codex@0.170.0 \
-    && codex --version
 
 ENV HOME=/home/claude \
     DISABLE_UPDATES=1
 
-# Built from the repository root: the Telegram helper links senaev-utils with a file:
+# Built from the repository root: the prompt API links senaev-utils with a file:
 # dependency, as the other services do. Its own dependencies are installed next to it,
 # because Node resolves a linked module's imports from its real path.
 COPY senaev-utils/package*.json /app/senaev-utils/

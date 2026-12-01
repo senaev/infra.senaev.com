@@ -1,0 +1,13 @@
+{
+  "name": "llm-workspace-telegram-login",
+  "version": "1.0.0",
+  "description": "Image of the LLM workspace Telegram login pod: one bot that logs Claude Code, its MCP servers and Codex in, and warns before a login expires",
+  "type": "commonjs",
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "senaev-utils": "file:../senaev-utils",
+    "tsx": "4.23.15"
+  }
+}

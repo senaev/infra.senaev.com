@@ -10,8 +10,9 @@ import { parseMcpButtonData } from './mcp';
 export type MessageRouterDependencies = {
     // The user id and the chat id are the same in a private chat, so one number is the only allowed chat.
     allowedUserId: number;
-    assistant: LoginAssistant;
-    // Only when the Codex login folder is mounted in this container.
+    // Only when the workspace enables Claude Code: its login folder is mounted in this container.
+    assistant?: LoginAssistant;
+    // Only when the workspace enables Codex: its login folder is mounted in this container.
     codexLogin?: CodexLogin;
     deleteMessage(chatId: number, messageId: number): Promise<void>;
     answerCallbackQuery(callbackQueryId: string, text: string): Promise<void>;
@@ -19,6 +20,8 @@ export type MessageRouterDependencies = {
 
 // The text of a message is never logged: it can be a login code or a redirect URL with a code.
 export function createMessageRouter(dependencies: MessageRouterDependencies): (message: TelegramMessage) => Promise<void> {
+    const { assistant } = dependencies;
+
     return async (message) => {
         const messageId = message.message_id;
 
@@ -43,9 +46,9 @@ export function createMessageRouter(dependencies: MessageRouterDependencies): (m
 
         const command = getTelegramCommandFromMessage(text);
 
-        if (command?.commandName === 'claude_mcp') {
+        if (command?.commandName === 'claude_mcp' && assistant !== undefined) {
             logger.info({ messageId }, '👉 Handling the /claude_mcp command');
-            await dependencies.assistant.handleMcpCommand();
+            await assistant.handleMcpCommand();
             logger.info({ messageId }, '✅ Handled the /claude_mcp command');
 
             return;
@@ -67,25 +70,32 @@ export function createMessageRouter(dependencies: MessageRouterDependencies): (m
             return;
         }
 
-        if (command !== undefined) {
-            if (command.commandName !== 'claude_auth') {
-                logger.info({
-                    messageId,
-                    command: command.commandName,
-                }, '👉 Ignored an unknown command');
-
-                return;
-            }
-
+        if (command?.commandName === 'claude_auth' && assistant !== undefined) {
             logger.info({ messageId }, '👉 Handling the /claude_auth command');
-            await dependencies.assistant.handleAuthCommand();
+            await assistant.handleAuthCommand();
             logger.info({ messageId }, '✅ Handled the /claude_auth command');
 
             return;
         }
 
+        if (command !== undefined) {
+            logger.info({
+                messageId,
+                command: command.commandName,
+            }, '👉 Ignored an unknown command');
+
+            return;
+        }
+
+        // Only a Claude login takes a code or an address from a text message.
+        if (assistant === undefined) {
+            logger.info({ messageId }, '👉 Ignored a text message: Claude Code is off');
+
+            return;
+        }
+
         logger.info({ messageId }, '👉 Handling a text message');
-        const wasCode = await dependencies.assistant.handleText(text);
+        const wasCode = await assistant.handleText(text);
 
         if (!wasCode) {
             logger.info({ messageId }, '✅ Handled a text message that is not a login code');
@@ -124,6 +134,8 @@ export function createCallbackQueryRouter(dependencies: MessageRouterDependencie
         }
     }
 
+    const { assistant } = dependencies;
+
     return async (callbackQuery) => {
         const callbackQueryId = callbackQuery.id;
         const chatId = callbackQuery.message?.chat.id;
@@ -138,9 +150,11 @@ export function createCallbackQueryRouter(dependencies: MessageRouterDependencie
             return;
         }
 
-        const claudeAction = parseClaudeButtonData(callbackQuery.data ?? '');
+        const data = callbackQuery.data ?? '';
+        // The Claude and MCP buttons are unknown when the workspace has no Claude Code.
+        const claudeAction = assistant === undefined ? undefined : parseClaudeButtonData(data);
 
-        if (claudeAction !== undefined) {
+        if (claudeAction !== undefined && assistant !== undefined) {
             const context = {
                 callbackQueryId,
                 action: claudeAction,
@@ -149,7 +163,7 @@ export function createCallbackQueryRouter(dependencies: MessageRouterDependencie
             logger.info(context, '👉 Handling a Claude login button');
 
             try {
-                const notice = await dependencies.assistant.handleClaudeButton(claudeAction, callbackQuery.message?.message_id);
+                const notice = await assistant.handleClaudeButton(claudeAction, callbackQuery.message?.message_id);
 
                 logger.info(context, '✅ Handled a Claude login button');
                 await answer(callbackQueryId, notice);
@@ -164,7 +178,7 @@ export function createCallbackQueryRouter(dependencies: MessageRouterDependencie
             return;
         }
 
-        if (callbackQuery.data === CODEX_LOGOUT_BUTTON_DATA && dependencies.codexLogin !== undefined) {
+        if (data === CODEX_LOGOUT_BUTTON_DATA && dependencies.codexLogin !== undefined) {
             logger.info({ callbackQueryId }, '👉 Handling the Codex logout button');
 
             try {
@@ -183,9 +197,9 @@ export function createCallbackQueryRouter(dependencies: MessageRouterDependencie
             return;
         }
 
-        const button = parseMcpButtonData(callbackQuery.data ?? '');
+        const button = assistant === undefined ? undefined : parseMcpButtonData(data);
 
-        if (button === undefined) {
+        if (button === undefined || assistant === undefined) {
             logger.info({ callbackQueryId }, '👉 Ignored an unknown button');
             await answer(callbackQueryId, '❓ Unknown button');
 
@@ -201,7 +215,7 @@ export function createCallbackQueryRouter(dependencies: MessageRouterDependencie
         logger.info(context, '👉 Handling an MCP button');
 
         try {
-            const notice = await dependencies.assistant.handleMcpButton(button.action, button.serverName, callbackQuery.message?.message_id);
+            const notice = await assistant.handleMcpButton(button.action, button.serverName, callbackQuery.message?.message_id);
 
             logger.info(context, '✅ Handled an MCP button');
             await answer(callbackQueryId, notice);

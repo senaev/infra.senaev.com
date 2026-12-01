@@ -416,6 +416,8 @@ there; `values.yaml` lists the current ones.
 - **OMP** (`_omp-web.tpl`): a web UI. Keys come from its own `<name>-omp-web-env` secret. No MCP
   servers.
 - **Claude Code** and **Codex**: below.
+- **LLM workspace Telegram login** (`llm-workspace-telegram-login/`, `_telegram-login.tpl`): one
+  bot that logs in the agents of the workspace. Below.
 
 ### Claude Code
 
@@ -424,13 +426,7 @@ there; `values.yaml` lists the current ones.
   `volumes/claude-code`: the login and the sessions.
 - The login is the claude.ai subscription. Remote Control does not accept a token, so the login
   is not in Vault. It expires after about 30 days.
-- The `telegram-login` container (`claude-code/telegram-login/`, a bot from `claudeCode.telegram`
-  that answers only its owner) handles the logins:
-  - `/claude_auth` logs Claude Code in, and the bot warns before the login expires;
-  - `/claude_mcp` logs in to the MCP servers;
-  - `/codex_auth` logs Codex in, and `/codex_pair` pairs it with the ChatGPT app.
-
-  This container holds the bot token, so it is separate from the agent container. By hand:
+- The LLM workspace Telegram login logs it in (`/claude_auth`). By hand:
   `kubectl -n senaev-com exec -it deploy/<name>-claude-code -c claude-code -- claude auth login`.
 - MCP servers: `claudeCode.mcp`, written into `~/.claude.json` on each start, which removes
   servers added by hand. They use OAuth with a localhost callback: the bot forwards the callback
@@ -446,6 +442,20 @@ there; `values.yaml` lists the current ones.
   - no approvals and no sandbox;
   - `model_auto_compact_token_limit` and `model_reasoning_effort` from `codex.*`.
 - No MCP servers in `config.toml`. Codex uses the ChatGPT connectors of the account.
+
+### LLM workspace Telegram login
+
+- Its own Deployment, `<name>-llm-workspace-telegram-login`, rendered when Claude Code or Codex is
+  enabled. A bot from `telegramLogin` of the workspace that answers only its owner:
+  - `/claude_auth` logs Claude Code in, and the bot warns before the login expires;
+  - `/claude_mcp` logs in to the MCP servers;
+  - `/codex_auth` logs Codex in, and `/codex_pair` pairs it with the ChatGPT app.
+- It holds the bot token, so it runs apart from the agents, which have no approvals. It mounts the
+  HOME of each enabled agent (and the Codex daemon socket) from the node of the workspace; the
+  commands of a disabled agent are ignored.
+- One process reads the updates of a bot, so there is one replica (`Recreate`). Its image pins the
+  same `claude` and `codex` versions as `claude-code/Dockerfile` and `codex/Dockerfile`: raise them
+  together.
 
 ### Prompt API
 
