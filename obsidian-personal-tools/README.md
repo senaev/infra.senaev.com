@@ -68,5 +68,5 @@ repository’s release list is also the BRAT feed, so publish unrelated releases
 To test a PR before the merge, each push to a PR from a branch of this repository that bumps
 the version publishes a GitHub pre-release, for example `0.1.14-pr123.456.1`, and posts its tag
 to Telegram. In the BRAT settings, edit **Senaev Personal Tools** and select that tag. **Latest version** skips pre-releases, so other devices keep the stable version. Select
-**Latest version** again after the test. A new push replaces the pre-release of the PR, and closing
-the PR deletes it.
+**Latest version** again after the test. A new push replaces the pre-release of the PR. The last
+pre-release stays after the PR closes; delete old ones by hand.

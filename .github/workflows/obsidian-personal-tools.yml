@@ -2,7 +2,6 @@ name: Obsidian Personal Tools
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
     paths:
       - obsidian-personal-tools/**
       - senaev-utils/**
@@ -21,7 +20,6 @@ permissions:
 
 jobs:
   check:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     outputs:
       built: ${{ steps.build.outputs.built }}
@@ -168,7 +166,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           gh release create "$version" dist/main.js dist/manifest.json dist/styles.css \
             --repo "$GITHUB_REPOSITORY" --target "$HEAD_SHA" --prerelease --latest=false \
-            --title "$version" --notes "Test build of $PR_URL for BRAT. It is deleted when the PR closes."
+            --title "$version" --notes "Test build of $PR_URL for BRAT."
 
           older_pr_releases=".[] | select(.isPrerelease and (.tagName | contains(\"-pr$PR_NUMBER.\")) and .tagName != \"$version\") | .tagName"
           for old_version in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
@@ -183,26 +181,3 @@ jobs:
           bot_token: ${{ secrets.TG_BOT_TOKEN }}
           status: ${{ job.status }}
           title: <b>Obsidian Personal Tools</b> pre-release <code>${{ steps.release.outputs.version }}</code>
-
-  delete-pr-releases:
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.action == 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency:
-      group: obsidian-personal-tools-release
-      cancel-in-progress: false
-    steps:
-      - name: Delete the pre-releases of the PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          pr_releases=".[] | select(.isPrerelease and (.tagName | contains(\"-pr$PR_NUMBER.\"))) | .tagName"
-          for version in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
-            --json tagName,isPrerelease --jq "$pr_releases"); do
-            gh release delete "$version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-          done
