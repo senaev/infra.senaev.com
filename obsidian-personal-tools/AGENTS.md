@@ -40,7 +40,7 @@ imports a value from `obsidian` cannot run in tests, so pass stubs of `App` inst
 - Never create a release or a tag by hand. `.github/workflows/obsidian-personal-tools.yml` makes all of them.
 - The user tests every change before the merge, from a pre-release of the PR:
     1. Open the PR from a branch of this repository (not a fork), with the version bump.
-    2. Each push publishes the pre-release `<version>-pr<PR>.<run>.<attempt>` and posts it to Telegram. It deletes the older pre-releases of the PR; the last one stays after the PR closes. No pre-release is made when a stable release of `<version>` exists (bump the version).
-    3. When the job is done, give the user the tag (`gh release list --repo senaev/infra.senaev.com --limit 10`) and these steps: in the BRAT settings, edit **Senaev Personal Tools**, select the tag, and update. After the test, select **Latest version** again (it skips pre-releases).
+    2. Each push publishes the pre-release `0.0.0-pr<PR>.<run>.<attempt>` and posts it to Telegram. BRAT **Latest version** installs the highest semver release, pre-releases included, so the `0.0.0` keeps PR builds below every stable release. It deletes the older pre-releases of the PR; the last one stays after the PR closes. No pre-release is made when a stable release of `<version>` exists (bump the version).
+    3. When the job is done, give the user the tag (`gh release list --repo senaev/infra.senaev.com --limit 10`) and these steps: in the BRAT settings, edit **Senaev Personal Tools**, select the tag, and update. After the test, select **Latest version** again.
     4. After each new push, give the user the new tag.
 - Merge only with the user's approval, after the test. The merge publishes the stable `<version>` release.
