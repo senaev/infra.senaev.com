@@ -1,0 +1,31 @@
+# Leaf certificates of the private CA (pki namespace) for the OTLP link between the log agents
+# and the gateway: the agents present a client certificate, the gateway a server certificate.
+# One client certificate for the whole DaemonSet: the Secret is namespaced, and every agent is the
+# same service.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: otel-gateway-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: otel-gateway-tls
+  dnsNames:
+    - otel-gateway.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: otel-agent-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: otel-agent-tls
+  dnsNames:
+    - otel-agent.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}

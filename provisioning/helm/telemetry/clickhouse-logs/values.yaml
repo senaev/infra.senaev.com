@@ -55,12 +55,20 @@ otel-agent:
       hostPath:
         path: '{{ .Values.global.clusterRootPath }}/volumes/otel-logs-agent'
         type: DirectoryOrCreate
+    # The client certificate for the gateway (templates/otel-certificates.yaml). The whole
+    # directory, never subPath: only a directory mount follows renewals.
+    - name: mtls
+      secret:
+        secretName: otel-agent-tls
   extraVolumeMounts:
     - name: pod-logs
       mountPath: /var/log/pods
       readOnly: true
     - name: storage
       mountPath: /var/lib/otelcol
+    - name: mtls
+      mountPath: /etc/mtls
+      readOnly: true
   securityContext:
     runAsUser: 0
     allowPrivilegeEscalation: false
@@ -122,9 +130,18 @@ otel-agent:
         spike_limit_mib: 24
     exporters:
       otlp_grpc:
+        # The host is the DNS name in the server certificate of the gateway.
         endpoint: otel-gateway.telemetry.svc.cluster.local:4317
+        # mTLS with the private CA: the agent checks the gateway, and the gateway accepts only a
+        # client certificate of the same CA. The files are re-read every hour, and a leaf lives
+        # 7 days and renews 3 days before the end.
         tls:
-          insecure: true
+          ca_file: /etc/mtls/ca.crt
+          cert_file: /etc/mtls/tls.crt
+          key_file: /etc/mtls/tls.key
+          include_system_ca_certs_pool: false
+          min_version: "1.3"
+          reload_interval: 1h
         retry_on_failure:
           max_elapsed_time: 0s
         sending_queue:
@@ -188,9 +205,16 @@ otel-gateway:
       hostPath:
         path: '{{ .Values.global.clusterRootPath }}/volumes/otel-logs-gateway'
         type: DirectoryOrCreate
+    # The server certificate of the OTLP receiver (templates/otel-certificates.yaml).
+    - name: mtls
+      secret:
+        secretName: otel-gateway-tls
   extraVolumeMounts:
     - name: storage
       mountPath: /var/lib/otelcol
+    - name: mtls
+      mountPath: /etc/mtls
+      readOnly: true
   initContainers:
     - name: prepare-storage
       image: busybox:1.37.0-uclibc
@@ -238,6 +262,16 @@ otel-gateway:
         protocols:
           grpc:
             endpoint: "${env:MY_POD_IP}:4317"
+            # mTLS: client_ca_file makes the client certificate required and verified against the
+            # private CA. Any leaf of that CA passes the handshake; the NetworkPolicy
+            # otel-logs-gateway-ingress keeps the other pods away from this port.
+            tls:
+              cert_file: /etc/mtls/tls.crt
+              key_file: /etc/mtls/tls.key
+              client_ca_file: /etc/mtls/ca.crt
+              reload_client_ca_file: true
+              min_version: "1.3"
+              reload_interval: 1h
     processors:
       memory_limiter:
         check_interval: 1s
