@@ -62,6 +62,12 @@ describe('formatTelegramMarkdown', () => {
         expect(wrappingCode).toBe('`echo a; ls`  \n``   cat `x` ``  \n  \n`exit`');
     });
 
+    it('keeps whitespace-only lines as code in wrapping code', () => {
+        const wrappingCode = telegramWrappingCode('cat <<EOF\n   \nEOF');
+
+        expect(wrappingCode).toBe('`cat <<EOF`  \n`   `  \n`EOF`');
+    });
+
     it('escapes link labels and parentheses in URL, and rejects unsafe schemes', () => {
         const telegramLinkResult2 = telegramLink({
             text: '[open]',

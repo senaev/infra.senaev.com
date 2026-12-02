@@ -50,8 +50,21 @@ export function telegramCodeBlock(text: string): string {
 export function telegramWrappingCode(text: string): string {
     return text
         .split('\n')
-        .map((line) => line.trim() === '' ? '' : telegramCode(line))
+        .map(telegramWrappingCodeLine)
         .join('  \n');
+}
+
+function telegramWrappingCodeLine(line: string): string {
+    if (line === '') {
+        return '';
+    }
+
+    // CommonMark keeps a code span of only spaces as is, and telegramCode would drop it.
+    if (line.trim() === '') {
+        return `\`${line}\``;
+    }
+
+    return telegramCode(line);
 }
 
 export function telegramLink({ text, url }: { text: string; url: string }): string {
