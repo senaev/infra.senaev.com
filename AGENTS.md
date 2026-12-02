@@ -133,6 +133,31 @@ deployment readiness, service health, restarts and errors in logs. Combine these
 run alone does not establish service health. Report what was verified, any problems
 found, and any checks that the available tools could not perform.
 
+### External uptime monitor (UptimeRobot status page)
+
+UptimeRobot probes `senaev.com` and `senaev.ru` from outside the cluster (the
+`senaev.ru` incident mail came from an Ohio, USA probe). Use it to answer "is the site up
+for outsiders right now?" and to compare with the in-cluster probes (`vpn_probe_success`
+with `check="website_senaev_ru"`). Public status page, no login:
+<https://stats.uptimerobot.com/mL37XfpFU7>
+
+The HTML page is rendered by JavaScript, so a plain page fetch returns only an empty
+"Loading..." shell. Read its public JSON endpoints with `curl` instead:
+
+- `https://stats.uptimerobot.com/api/getMonitorList/mL37XfpFU7` returns one entry per
+  monitor: `name`, `statusClass` (`success` is up, `danger` is down), `dailyRatios`
+  (per-day uptime %), `30dRatio`, `90dRatio` and `lastDowntime` (`date`, `duration` in
+  seconds). The top-level `statistics.count_result` summarizes how many monitors are down.
+- `https://stats.uptimerobot.com/api/getEventFeed/mL37XfpFU7` is the incident feed. It
+  was empty (`results: []`) while a monitor was down, so do not rely on it for incidents.
+
+Caveats: the response gives only per-day ratios and the last downtime, not a full incident
+list or response times. The timezone of `lastDowntime.date` is not documented, so confirm
+it against the metrics before using it as a timeline. Probes run from one US location, so
+a site can be up there and still fail elsewhere. Treat this as one signal next to the
+Grafana probe metrics, not as the final answer. It is read-only and public; never put its
+API keys or any private monitor data in the repository.
+
 ### Network speed between nodes (iperf3 monitor)
 
 The iperf3 monitor measures throughput between node pairs; use it before adding a new speed
