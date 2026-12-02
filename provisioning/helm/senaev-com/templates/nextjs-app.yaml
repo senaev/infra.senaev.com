@@ -30,8 +30,6 @@ spec:
           env:
             - name: NODE_ENV
               value: "production"
-            - name: NOTES_REMOTE_URL
-              value: "http://obsidian-sync:8080"
           ports:
             - containerPort: 3000
           livenessProbe:
@@ -49,6 +47,15 @@ spec:
             periodSeconds: 10
           resources:
 {{ toYaml .Values.nextjs.resources | indent 12 }}
+          volumeMounts:
+            # The whole directory, never subPath: only a directory mount follows renewals.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: nextjs-app-tls
 ---
 apiVersion: v1
 kind: Service

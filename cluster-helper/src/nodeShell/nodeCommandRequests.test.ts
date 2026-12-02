@@ -1,7 +1,7 @@
 import type {
     NodeShellApi, NodeShellExecutionResult, StartExecutionResult,
 } from 'senaev-utils/src/nodeShell/nodeShellApi';
-import { NODE_SHELL_MAX_TIMEOUT_SECONDS } from 'senaev-utils/src/nodeShell/nodeShellContract';
+import { NODE_SHELL_MAX_TIMEOUT_SECONDS, NODE_SHELL_STDOUT_PREVIEW_CHARACTERS } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import {
     afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi,
 } from 'vitest';
@@ -161,7 +161,8 @@ describe('NodeCommandRequests', () => {
     });
 
     it('previews the stdout tail in Telegram when the captured output was truncated', async () => {
-        const preview = '```🚀'.repeat(64);
+        // Four code points per repeat, so the preview is exactly the limit long.
+        const preview = '```🚀'.repeat(NODE_SHELL_STDOUT_PREVIEW_CHARACTERS / 4);
 
         nodeShell.getExecution.mockResolvedValueOnce({
             ...completed,

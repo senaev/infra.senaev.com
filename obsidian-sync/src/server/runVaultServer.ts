@@ -5,59 +5,40 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 import { logger } from '../logger';
 import { PUBLIC_DIR } from '../vaultPaths';
 
-import { registerPublicFileRoutes } from './registerPublicFileRoutes';
-import { registerProtectedVaultRoutes } from './registerVaultRoutes';
+import { registerVaultServerRoutes } from './registerVaultRoutes';
 
 const HOST = '0.0.0.0';
-const PROTECTED_PORT = 8443;
-// TODO: remove this plain HTTP port once the checked-in nextjs-app deployment uses mTLS, see
-// projects/2026-11-15-11-00-inter-service-certificate-authentication/README.md
-const PUBLIC_PORT = 8080;
+const PORT = 8443;
 
 /**
- * Starts the two vault HTTP servers and resolves once both accept connections.
- *
- * The protected API and vault metrics are on 8443 behind mTLS. The public instance
- * on 8080 serves published files.
+ * Starts the vault HTTPS server (mTLS, no plain HTTP port) and resolves once it accepts
+ * connections. Every caller uses this one port; each route group checks the name in the
+ * caller's certificate: see `registerVaultServerRoutes`.
  */
 export async function runVaultServer(): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
-    const protectedServer = createMtlsFastifyServer({
+    const server = createMtlsFastifyServer({
         Fastify,
         logger,
         credentials: certificates.credentials,
     });
-    const publicServer = Fastify({
-        loggerInstance: logger,
-    });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
-    registerProtectedVaultRoutes(protectedServer as unknown as FastifyInstance);
-    registerPublicFileRoutes(publicServer);
+    registerVaultServerRoutes(server as unknown as FastifyInstance);
 
-    await Promise.all([
-        protectedServer.listen({
-            port: PROTECTED_PORT,
-            host: HOST,
-        }),
-        publicServer.listen({
-            port: PUBLIC_PORT,
-            host: HOST,
-        }),
-    ]);
+    await server.listen({
+        port: PORT,
+        host: HOST,
+    });
     logger.info({
-        protectedPort: PROTECTED_PORT,
-        publicPort: PUBLIC_PORT,
+        port: PORT,
         publicDir: PUBLIC_DIR,
-    }, '✅ Vault servers listening');
+    }, '✅ Vault server listening');
 
     return {
         close: async () => {
             certificates.stop();
-            await Promise.all([
-                protectedServer.close(),
-                publicServer.close(),
-            ]);
+            await server.close();
         },
     };
 }

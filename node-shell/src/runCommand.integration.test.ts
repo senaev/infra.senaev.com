@@ -1,3 +1,4 @@
+import { NODE_SHELL_STDOUT_PREVIEW_CHARACTERS } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import {
     describe, expect, it,
 } from 'vitest';
@@ -43,9 +44,9 @@ describe('runCommand', () => {
         expect(result.stdoutTail).toBe('0123456789');
     });
 
-    it('keeps the last 256 stdout code points after reaching the output limit', async () => {
+    it('keeps the last preview-sized run of stdout code points after reaching the output limit', async () => {
         const maxOutputBytes = 1024 * 1024;
-        const tail = '🙂'.repeat(256);
+        const tail = '🙂'.repeat(NODE_SHELL_STDOUT_PREVIEW_CHARACTERS);
         const result = await runCommand({
             argv: [
                 process.execPath,

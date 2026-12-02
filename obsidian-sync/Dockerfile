@@ -29,5 +29,5 @@ RUN mkdir -p /home/node/.config && chown -R node:node /home/node/.config /app
 
 USER node
 
-EXPOSE 8080
+EXPOSE 8443
 CMD ["npm", "start"]

@@ -1,3 +1,35 @@
+## 2026-12-02 21:40 UTC — nextjs-app uses the mTLS client of senaev-utils
+
+After #379 linked senaev-utils into nextjs-app, `notesRemoteFetch.ts` dropped its own `node:https`
+client (it duplicated `TlsFiles`, `isSameTlsFiles`, the pair check and the agent swap) and uses
+`watchTlsCredentials` and `createMtlsClient`: renewal, the certificate, key and CA check, and
+graceful close of the old agent are tested in senaev-utils. Each request has a 30 s timeout. The
+standalone build bundles undici and ships pino; a local run fails only on the missing
+`/etc/mtls/tls.key`, as expected without the Secret.
+
+## 2026-12-02 19:45 UTC — The obsidian-sync URL is a constant in nextjs-app
+
+The owner asked to drop the `NOTES_REMOTE_URL` environment variable. The URL
+`https://obsidian-sync.senaev-com.svc.cluster.local:8443` is now a TypeScript constant in
+`nextjs-app/const/NOTES_REMOTE_URL.ts`; `createNotesRemoteFetch` takes the origin as an option, so
+the integration test passes its own server instead of setting the variable.
+
+## 2026-12-02 04:30 UTC — One port for every caller of obsidian-sync
+
+The owner asked not to add a port per service but to check the caller's name on the shared port.
+The published files moved from `8444` to `8443`: `registerVaultServerRoutes` puts the vault API and
+the published-file route in two Fastify scopes, each with its own allowlist, and a listener-wide
+allowlist of all callers covers the 404 handler. The `/*` catch-all is gone (it would collide with
+the vault routes); nextjs-app only asks for `/?note=` and `/?file=`.
+
+## 2026-12-01 21:10 UTC — Next.js over mTLS, plain 8080 closed (pull request)
+
+The owner asked to move every possible edge to mTLS. Decided: a second mTLS listener `8444` on
+obsidian-sync for the published files (a listener-wide allowlist cannot give nextjs-app the files
+without the vault API), and a `node:https` client in nextjs-app instead of senaev-utils, so the
+standalone build needs no new package. The client re-reads the mounted files on each call and
+replaces its keep-alive agent when they change, which an integration test checks with real TLS.
+
 ## 2026-11-30 08:43 UTC — Correct the vmagent image tag
 
 The Helm rollout issued `vmagent-tls`, but kube-state-metrics reported `ErrImagePull`

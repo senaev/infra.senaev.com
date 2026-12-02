@@ -22,7 +22,7 @@ import type { JSX } from 'react';
 import { getNextJsRootDirectory } from 'utils/getNextJsRootDirectory';
 import { getNoteByFilePath } from 'utils/Notes/getNoteByFilePath';
 import { renderNoteByMarkdownContent } from 'utils/Notes/renderNoteByMarkdownContent';
-import { getObjectEntries } from 'utils/Object/getObjectEntries';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import './index.css';
 import styles from './index.module.css';

@@ -46,9 +46,6 @@ spec:
           image: ghcr.io/senaev/obsidian-sync:latest
           imagePullPolicy: Always
           ports:
-            - name: http
-              containerPort: 8080
-              protocol: TCP
             - name: https
               containerPort: 8443
               protocol: TCP
@@ -104,10 +101,6 @@ spec:
   selector:
     app: obsidian-sync
   ports:
-    - name: http
-      port: 8080
-      targetPort: 8080
-      protocol: TCP
     - name: https
       port: 8443
       targetPort: 8443
@@ -132,9 +125,6 @@ spec:
         keyFile: /etc/vm/secrets/vmagent-tls/tls.key
         serverName: obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local
 ---
-# 8443 (mTLS, vault API and metrics): cluster-helper and vmagent. The server checks
-# the client certificate on every request.
-# 8080 (plain HTTP, only published files): nextjs-app.
 # Egress is not limited, because `ob sync` needs the internet. k3s enforces this with its
 # built-in kube-router policy controller.
 apiVersion: networking.k8s.io/v1
@@ -159,14 +149,10 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: vmagent
-      ports:
-        - protocol: TCP
-          port: 8443
-    - from:
         - podSelector:
             matchLabels:
               app: nextjs-app
       ports:
         - protocol: TCP
-          port: 8080
+          port: 8443
 {{- end }}
