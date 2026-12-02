@@ -260,8 +260,6 @@ spec:
       port: 8443
       targetPort: 8443
 ---
-# The "internal" port has no authentication, so only n8n can reach it. The public "webhook"
-# port is reached through Traefik only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -285,30 +283,25 @@ spec:
         - protocol: TCP
           port: 3000
     - from:
-        # /send-daily-overview, /telegram/send-message, /job-search/round-report
         - podSelector:
             matchLabels:
               app: n8n
       ports:
         - protocol: TCP
           port: 80
-    # mTLS: ALLOWED_CALLERS in cluster-helper/src/callers.ts.
     - from:
-        # /telegram/send-message
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: vpn
           podSelector:
             matchLabels:
               app: vpn-subscription
-        # /alertmanager/webhook, /alertmanager/heartbeat
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: telemetry
           podSelector:
             matchLabels:
               app.kubernetes.io/name: vmalertmanager
-        # /qbittorrent/torrent-event
         - podSelector:
             matchLabels:
               app: qbittorrent
