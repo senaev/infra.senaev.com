@@ -252,6 +252,10 @@ Our Node.js services call each other with mTLS, not tokens. A service accepts a 
 valid client certificate of our private CA, and only from the services it allows. Fail closed: never
 fall back to plain HTTP or a token.
 
+Each service exposes one mTLS port, shared by all its callers; a new caller gets no port of its
+own. The service checks the name in the caller's client certificate for each group of routes, so
+every caller reaches only the routes allowed to it.
+
 ## Node shell
 
 Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`

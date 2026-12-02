@@ -125,9 +125,6 @@ spec:
         keyFile: /etc/vm/secrets/vmagent-tls/tls.key
         serverName: obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local
 ---
-# 8443 is the only port (mTLS, no plain HTTP): cluster-helper and vmagent for the vault API and
-# metrics, nextjs-app for the published notes and files. The server checks the name in the client
-# certificate on every request and lets each service reach only its own routes.
 # Egress is not limited, because `ob sync` needs the internet. k3s enforces this with its
 # built-in kube-router policy controller.
 apiVersion: networking.k8s.io/v1
