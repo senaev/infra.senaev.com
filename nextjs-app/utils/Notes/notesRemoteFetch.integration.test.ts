@@ -2,7 +2,9 @@ import {
     mkdtemp, readFile, rm, writeFile,
 } from 'node:fs/promises';
 import { createServer, type Server } from 'node:https';
-import { type AddressInfo, createServer as createTcpServer } from 'node:net';
+import {
+    type AddressInfo, createServer as createTcpServer, type Socket,
+} from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -171,7 +173,11 @@ describe('createNotesRemoteFetch', () => {
     it('fails a connection that never completes the handshake', async () => {
         await writeClientFiles('nextjs-app.senaev-com.svc.cluster.local');
         // Accepts TCP and never answers, so the TLS handshake stalls before any response.
-        const silentServer = createTcpServer(() => undefined);
+        // The sockets are kept, so the cleanup can destroy them: `close()` leaves open connections.
+        const acceptedSockets = new Set<Socket>();
+        const silentServer = createTcpServer((socket) => {
+            acceptedSockets.add(socket);
+        });
 
         await new Promise<void>((resolve) => {
             silentServer.listen(0, '127.0.0.1', resolve);
@@ -189,7 +195,13 @@ describe('createNotesRemoteFetch', () => {
             await expect(stalled).rejects.toThrow('No response headers');
         } finally {
             process.env.NOTES_REMOTE_URL = previousUrl;
-            silentServer.close();
+            for (const socket of acceptedSockets) {
+                socket.destroy();
+            }
+
+            await new Promise((resolve) => {
+                silentServer.close(resolve);
+            });
         }
     });
 });
