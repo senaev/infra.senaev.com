@@ -18,7 +18,7 @@ spec:
 {{- end }}
 {{- if .Values.nextjs.enabled }}
 # The client certificate of senaev.com for the published notes and files of obsidian-sync
-# (NEXTJS_APP in obsidian-sync/src/server/callers.ts, port 8444 only).
+# (NEXTJS_APP in obsidian-sync/src/server/callers.ts, the published-file routes only).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

@@ -7,7 +7,7 @@ export const CLUSTER_HELPER = 'cluster-helper.senaev-com.svc.cluster.local';
 export const VMAGENT = 'vmagent.telemetry.svc.cluster.local';
 
 /**
- * senaev.com (nextjs-app in senaev-com), the only caller of the published-file port 8444. It is
+ * senaev.com (nextjs-app in senaev-com), the only caller of the published-file routes. It is
  * public-facing, so it is not in `ALLOWED_CALLERS` and cannot reach the vault API.
  */
 export const NEXTJS_APP = 'nextjs-app.senaev-com.svc.cluster.local';
@@ -18,5 +18,11 @@ export const ALLOWED_CALLERS: readonly string[] = [
     VMAGENT,
 ];
 
-/** The services that may read published notes and files on port 8444. */
+/** The services that may read published notes and files. */
 export const PUBLISHED_FILE_CALLERS: readonly string[] = [NEXTJS_APP];
+
+/** Every service that may connect to the listener; each scope then checks its own list. */
+export const ALL_CALLERS: readonly string[] = [
+    ...ALLOWED_CALLERS,
+    ...PUBLISHED_FILE_CALLERS,
+];

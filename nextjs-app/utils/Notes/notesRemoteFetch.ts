@@ -87,7 +87,7 @@ function isSameTlsFiles(a: TlsFiles, b: TlsFiles): boolean {
 
 /**
  * Creates a `fetch`-like GET for obsidian-sync with the client certificate of nextjs-app (mTLS).
- * obsidian-sync allows this certificate only on its published-file port, and the client trusts
+ * obsidian-sync allows this certificate only on its published-file routes, and the client trusts
  * only the private CA. The files are read on every call; the keep-alive agent is replaced when
  * they change, so a renewed certificate (every 4 days) is used at once without a restart. The old
  * agent finishes the responses it has started.

@@ -33,7 +33,7 @@ spec:
             # mTLS with the client certificate nextjs-app-tls (utils/Notes/notesRemoteFetch.ts). The
             # host is the DNS name in the server certificate of obsidian-sync.
             - name: NOTES_REMOTE_URL
-              value: "https://obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local:8444"
+              value: "https://obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local:8443"
           ports:
             - containerPort: 3000
           livenessProbe:

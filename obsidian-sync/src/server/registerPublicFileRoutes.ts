@@ -101,15 +101,7 @@ async function servePublicFile(
 }
 
 export function registerPublicFileRoutes(server: Pick<FastifyInstance, 'get'>): void {
-    // Registered on both the root and a catch-all so any GET path with a
-    // `note`/`file` query serves the vault file, matching the behaviour clients
-    // (notably the senaev.com Next.js app) already rely on. The more specific
-    // routes registered elsewhere still win over this wildcard.
-    const handler = (
-        request: { query: PublicFileQuery },
-        reply: FastifyReply
-    ): Promise<FastifyReply> => servePublicFile(request.query, reply);
-
-    server.get<{ Querystring: PublicFileQuery }>('/', handler);
-    server.get<{ Querystring: PublicFileQuery }>('/*', handler);
+    // Only the root: the listener is shared with the vault API, so a catch-all would collide with
+    // its routes. nextjs-app asks for `/?note=` and `/?file=`.
+    server.get<{ Querystring: PublicFileQuery }>('/', (request, reply) => servePublicFile(request.query, reply));
 }

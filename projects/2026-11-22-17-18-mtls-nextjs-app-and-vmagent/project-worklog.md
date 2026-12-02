@@ -1,3 +1,11 @@
+## 2026-12-02 04:30 UTC — One port for every caller of obsidian-sync
+
+The owner asked not to add a port per service but to check the caller's name on the shared port.
+The published files moved from `8444` to `8443`: `registerVaultServerRoutes` puts the vault API and
+the published-file route in two Fastify scopes, each with its own allowlist, and a listener-wide
+allowlist of all callers covers the 404 handler. The `/*` catch-all is gone (it would collide with
+the vault routes); nextjs-app only asks for `/?note=` and `/?file=`.
+
 ## 2026-12-01 21:10 UTC — Next.js over mTLS, plain 8080 closed (pull request)
 
 The owner asked to move every possible edge to mTLS. Decided: a second mTLS listener `8444` on
