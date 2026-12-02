@@ -101,6 +101,16 @@ Never merge a pull request without the user's approval of that exact pull reques
 
 Before merging, read all pull request comments and handle any open ones.
 
+## Code Review Rules
+
+Review every change against [`CODING_GUIDELINES.md`](CODING_GUIDELINES.md). Flag these as P1:
+
+### Duplicated utilities
+
+- A new or changed helper function, type or constant that already exists in `senaev-utils/` or in
+  another package of this repository. Ask to import it from `senaev-utils`, or to move it there
+  when it exists only in another package.
+
 ## Service Deployment
 
 Charts live under `provisioning/helm/<chart>/` or grouped as
