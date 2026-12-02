@@ -1,4 +1,4 @@
-import { getObjectEntries } from 'utils/Object/getObjectEntries';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 import { getHashFromString } from 'utils/Script/getHashFromString';
 import type { JSX } from 'react';
 
