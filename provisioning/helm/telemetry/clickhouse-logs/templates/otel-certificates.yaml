@@ -1,0 +1,28 @@
+# One client certificate for all agents of the DaemonSet.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: otel-gateway-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: otel-gateway-tls
+  dnsNames:
+    - otel-gateway.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: otel-agent-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: otel-agent-tls
+  dnsNames:
+    - otel-agent.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
