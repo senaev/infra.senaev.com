@@ -1,6 +1,6 @@
 import { isNodeShellExecutionId, NODE_SHELL_STDOUT_PREVIEW_CHARACTERS } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import {
-    escapeTelegramMarkdown, telegramBold, telegramCodeBlock,
+    escapeTelegramMarkdown, telegramBold, telegramCodeBlock, telegramWrappingCode,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
@@ -55,7 +55,8 @@ export function parseApprovalCallback(data: string | undefined): { decision: App
 
 /**
  * The approval message: what the user approves is exactly this command on this host. The
- * explanations come from the agent and are shown as plain text; the command is a code block.
+ * explanations come from the agent and are shown as plain text. The command is monospace lines
+ * that wrap, so a long line can be read on a phone without scrolling sideways.
  */
 export function formatApprovalMessage({
     request, expiresAt, outcome, stdout,
@@ -79,7 +80,7 @@ export function formatApprovalMessage({
         '',
         `${telegramBold('Expected outcome:')} ${escapeTelegramMarkdown(request.expectedOutcome)}`,
         '',
-        telegramCodeBlock(request.command),
+        telegramWrappingCode(request.command),
         '',
         escapeTelegramMarkdown(`Approve before ${expiresAt.toISOString().slice(11, 19)} UTC.`),
         ...outcome === undefined

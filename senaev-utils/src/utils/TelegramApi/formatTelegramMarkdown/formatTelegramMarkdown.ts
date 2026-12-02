@@ -43,6 +43,17 @@ export function telegramCodeBlock(text: string): string {
     return `${fence}\n${text}\n${fence}`;
 }
 
+/**
+ * Monospace text that wraps on a phone: Telegram scrolls a code block sideways, but wraps
+ * inline code. Each line is its own code span, and hard line breaks keep the line breaks.
+ */
+export function telegramWrappingCode(text: string): string {
+    return text
+        .split('\n')
+        .map((line) => line.trim() === '' ? '' : telegramCode(line))
+        .join('  \n');
+}
+
 export function telegramLink({ text, url }: { text: string; url: string }): string {
     // No executable or untrusted schemes in a clickable Telegram URL.
     if (!/^(?:https?:\/\/|tg:\/\/|mailto:|tel:)/iu.test(url)) {
