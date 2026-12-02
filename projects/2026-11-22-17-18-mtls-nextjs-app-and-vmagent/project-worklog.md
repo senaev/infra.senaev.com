@@ -1,3 +1,10 @@
+## 2026-12-02 19:45 UTC — The obsidian-sync URL is a constant in nextjs-app
+
+The owner asked to drop the `NOTES_REMOTE_URL` environment variable. The URL
+`https://obsidian-sync.senaev-com.svc.cluster.local:8443` is now a TypeScript constant in
+`nextjs-app/const/NOTES_REMOTE_URL.ts`; `createNotesRemoteFetch` takes the origin as an option, so
+the integration test passes its own server instead of setting the variable.
+
 ## 2026-12-02 04:30 UTC — One port for every caller of obsidian-sync
 
 The owner asked not to add a port per service but to check the caller's name on the shared port.

@@ -92,7 +92,15 @@ function isSameTlsFiles(a: TlsFiles, b: TlsFiles): boolean {
  * they change, so a renewed certificate (every 4 days) is used at once without a restart. The old
  * agent finishes the responses it has started.
  */
-export function createNotesRemoteFetch(directory: string, inactivityTimeoutMs: number): (path: string) => Promise<Response> {
+export function createNotesRemoteFetch({
+    origin, directory, inactivityTimeoutMs,
+}: {
+    /** For example `https://host:8443`; the paths are resolved against it. */
+    origin: string;
+    /** The mounted Secret with `ca.crt`, `tls.crt` and `tls.key`. */
+    directory: string;
+    inactivityTimeoutMs: number;
+}): (path: string) => Promise<Response> {
     let current: { files: TlsFiles; agent: Agent } | undefined;
 
     const getAgent = (): Agent => {
@@ -121,8 +129,8 @@ export function createNotesRemoteFetch(directory: string, inactivityTimeoutMs: n
     };
 
     return (path) => new Promise<Response>((resolve, reject) => {
-        // Inside the executor, so a missing URL or unreadable credentials reject instead of throwing.
-        const url = new URL(path, NOTES_REMOTE_URL());
+        // Inside the executor, so a bad path or unreadable credentials reject instead of throwing.
+        const url = new URL(path, origin);
         const agent = getAgent();
         const clientRequest = request(url, {
             method: 'GET',
@@ -179,4 +187,8 @@ export function createNotesRemoteFetch(directory: string, inactivityTimeoutMs: n
 }
 
 /** GET from obsidian-sync, for example `/?note=<name>`. */
-export const fetchNotesRemote = createNotesRemoteFetch(MTLS_DIRECTORY, INACTIVITY_TIMEOUT_MS);
+export const fetchNotesRemote = createNotesRemoteFetch({
+    origin: NOTES_REMOTE_URL,
+    directory: MTLS_DIRECTORY,
+    inactivityTimeoutMs: INACTIVITY_TIMEOUT_MS,
+});

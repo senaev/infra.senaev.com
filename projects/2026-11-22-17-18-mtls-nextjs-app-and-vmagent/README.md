@@ -47,7 +47,7 @@ before changing the transport.
    keeps access to the published files during this change.
 3. **Certificates** (client only, the same settings): `nextjs-app-tls` in `senaev-com` (`internal-mtls.yaml`) and `vmagent-tls` in `telemetry` (the vm-stack chart, because a Secret is namespaced and vmagent mounts it from its own namespace).
 4. **vmagent.** Mount the Secret through `vmagent.spec.secrets` (appears at `/etc/vm/secrets/vmagent-tls/`). The scrape becomes `scheme: https`, port `https`, `tlsConfig` with `caFile`, `certFile`, `keyFile` and `serverName: obsidian-sync.senaev-com.svc.cluster.local`. Use vmagent `v1.137.0`, which includes the fix for #10393.
-5. **nextjs-app.** The way is open question 2 below. In both ways `NOTES_REMOTE_URL` ends up pointing at the mTLS port, and the plain `http://obsidian-sync:8080` is gone from the chart.
+5. **nextjs-app.** The way is open question 2 below. The URL of obsidian-sync's mTLS port is the constant `NOTES_REMOTE_URL` in `nextjs-app/const/NOTES_REMOTE_URL.ts`, not an environment variable, and the plain `http://obsidian-sync:8080` is gone from the chart.
 6. **Tests.** Verify vmagent can reach metrics and the vault API over mTLS,
    and an unlisted client certificate cannot reach either. Verify that nextjs-app
    reaches the published files over mTLS on 8443 and nothing else, and that

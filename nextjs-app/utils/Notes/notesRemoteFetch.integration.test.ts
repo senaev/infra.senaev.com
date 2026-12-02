@@ -22,6 +22,8 @@ import { createNotesRemoteFetch } from './notesRemoteFetch';
 let ca: TestCa;
 let server: Server;
 let directory: string;
+/** The test server, in place of obsidian-sync. */
+let origin: string;
 /** Long enough for a loaded CI runner; the stall test passes its own short timeout. */
 const INACTIVITY_TIMEOUT_MS = 10_000;
 /** Ends the responses to `/slow`, which the server starts but holds open. */
@@ -84,7 +86,7 @@ beforeAll(async () => {
     const temporaryDirectory = tmpdir();
     const directoryPrefix = join(temporaryDirectory, 'notes-remote-mtls-');
 
-    process.env.NOTES_REMOTE_URL = `https://localhost:${port}`;
+    origin = `https://localhost:${port}`;
     directory = await mkdtemp(directoryPrefix);
 });
 
@@ -102,7 +104,11 @@ afterAll(async () => {
 describe('createNotesRemoteFetch', () => {
     it('sends the client certificate and returns the answer as a Response', async () => {
         await writeClientFiles('nextjs-app.senaev-com.svc.cluster.local');
-        const fetchNotesRemote = createNotesRemoteFetch(directory, INACTIVITY_TIMEOUT_MS);
+        const fetchNotesRemote = createNotesRemoteFetch({
+            origin,
+            directory,
+            inactivityTimeoutMs: INACTIVITY_TIMEOUT_MS,
+        });
 
         const response = await fetchNotesRemote('/?note=hello');
 
@@ -116,7 +122,11 @@ describe('createNotesRemoteFetch', () => {
 
     it('uses a renewed certificate on the next call', async () => {
         await writeClientFiles('first.test');
-        const fetchNotesRemote = createNotesRemoteFetch(directory, INACTIVITY_TIMEOUT_MS);
+        const fetchNotesRemote = createNotesRemoteFetch({
+            origin,
+            directory,
+            inactivityTimeoutMs: INACTIVITY_TIMEOUT_MS,
+        });
         const first = await fetchNotesRemote('/');
 
         await writeClientFiles('renewed.test');
@@ -131,7 +141,11 @@ describe('createNotesRemoteFetch', () => {
 
     it('finishes a response in progress when the certificate is renewed', async () => {
         await writeClientFiles('first.test');
-        const fetchNotesRemote = createNotesRemoteFetch(directory, INACTIVITY_TIMEOUT_MS);
+        const fetchNotesRemote = createNotesRemoteFetch({
+            origin,
+            directory,
+            inactivityTimeoutMs: INACTIVITY_TIMEOUT_MS,
+        });
         const slow = fetchNotesRemote('/slow');
 
         await vi.waitFor(() => {
@@ -151,7 +165,11 @@ describe('createNotesRemoteFetch', () => {
 
     it('fails a response that stops sending data', async () => {
         await writeClientFiles('nextjs-app.senaev-com.svc.cluster.local');
-        const fetchNotesRemote = createNotesRemoteFetch(directory, 50);
+        const fetchNotesRemote = createNotesRemoteFetch({
+            origin,
+            directory,
+            inactivityTimeoutMs: 50,
+        });
         const stalled = fetchNotesRemote('/stall');
 
         await expect(stalled).rejects.toThrow();
@@ -164,7 +182,11 @@ describe('createNotesRemoteFetch', () => {
 
         await writeClientFiles('renewed.test');
         await writeFile(keyPath, firstKey);
-        const fetchNotesRemote = createNotesRemoteFetch(directory, INACTIVITY_TIMEOUT_MS);
+        const fetchNotesRemote = createNotesRemoteFetch({
+            origin,
+            directory,
+            inactivityTimeoutMs: INACTIVITY_TIMEOUT_MS,
+        });
         const mismatched = fetchNotesRemote('/');
 
         await expect(mismatched).rejects.toThrow('do not match');
@@ -183,18 +205,18 @@ describe('createNotesRemoteFetch', () => {
             silentServer.listen(0, '127.0.0.1', resolve);
         });
         const { port } = silentServer.address() as AddressInfo;
-        const previousUrl = process.env.NOTES_REMOTE_URL;
-
-        process.env.NOTES_REMOTE_URL = `https://localhost:${port}`;
 
         try {
-            const fetchNotesRemote = createNotesRemoteFetch(directory, 50);
+            const fetchNotesRemote = createNotesRemoteFetch({
+                origin: `https://localhost:${port}`,
+                directory,
+                inactivityTimeoutMs: 50,
+            });
             const stalled = fetchNotesRemote('/');
 
             // The headers deadline starts before the socket connects, so it fires before the inactivity timeout.
             await expect(stalled).rejects.toThrow('No response headers');
         } finally {
-            process.env.NOTES_REMOTE_URL = previousUrl;
             for (const socket of acceptedSockets) {
                 socket.destroy();
             }
