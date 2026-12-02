@@ -128,6 +128,16 @@ function killProcessGroup(child: ChildProcess, signal: NodeJS.Signals): void {
     }
 }
 
+/**
+ * SIGTERM to the process group of the CLI, then SIGKILL after `graceMs`. The SIGKILL goes also
+ * when the CLI has already exited: a command it started may ignore SIGTERM, outlive it, and keep
+ * the output pipes open (the run then never closes) or run on next to the next run.
+ */
+export function stopProcessGroup(child: ChildProcess, graceMs: number): void {
+    killProcessGroup(child, 'SIGTERM');
+    setTimeout(() => killProcessGroup(child, 'SIGKILL'), graceMs).unref();
+}
+
 export const spawnCodex: CodexSpawner = (args) => {
     const child = spawn('codex', args, {
         // Its own process group, so that kill() stops the commands that the CLI started too.
@@ -157,14 +167,7 @@ export const spawnCodex: CodexSpawner = (args) => {
         onClose: (listener) => child.on('close', (code) => listener(stdout, stderr, code)),
         onError: (listener) => child.on('error', listener),
         // The whole process group: the commands that the CLI started stop with it.
-        kill: () => {
-            killProcessGroup(child, 'SIGTERM');
-            setTimeout(() => {
-                if (child.exitCode === null && child.signalCode === null) {
-                    killProcessGroup(child, 'SIGKILL');
-                }
-            }, KILL_GRACE_MS).unref();
-        },
+        kill: () => stopProcessGroup(child, KILL_GRACE_MS),
     };
 };
 
