@@ -79,7 +79,7 @@ describe('NodeCommandRequests', () => {
             expiresAt: '2026-11-28T12:10:00.000Z',
         });
         expect(postApprovalMessage).toHaveBeenCalledWith({
-            text: expect.stringContaining('\n\n`hostname`\n\n'),
+            text: expect.stringContaining('```\nhostname\n```'),
             replyMarkup: approvalButtons(state.requestId),
             onSendError: expect.any(Function),
         });

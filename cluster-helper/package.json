@@ -26,6 +26,7 @@
     "jose": "6.2.12",
     "openid-client": "6.8.8",
     "senaev-utils": "file:../senaev-utils",
+    "sh-syntax": "0.8.7",
     "tsx": "4.23.15"
   }
 }
