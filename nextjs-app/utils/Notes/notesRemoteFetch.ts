@@ -10,8 +10,10 @@ import { NOTES_REMOTE_URL } from '../../const/NOTES_REMOTE_URL';
 const MTLS_DIRECTORY = '/etc/mtls';
 
 /**
- * A request fails when its socket gets no data for this long: while connecting, while waiting for
- * the headers, or between two chunks of the body. A slow download that still progresses is fine.
+ * Two limits of the same length. Until the response headers arrive (DNS lookup, TCP connect, TLS
+ * handshake, the wait for the headers) there is a fixed deadline. After that, the request fails when
+ * its socket gets no data for this long between two chunks of the body, so a slow download that
+ * still progresses is fine.
  */
 const INACTIVITY_TIMEOUT_MS = 30_000;
 
@@ -158,8 +160,16 @@ export function createNotesRemoteFetch(directory: string, inactivityTimeoutMs: n
             });
         });
 
-        // Socket inactivity, not a total deadline. `setTimeout` alone does not end the request,
-        // so it is destroyed; that fails the request, or the response if it has started.
+        // `ClientRequest.setTimeout` starts only once the socket has connected, so DNS lookup and
+        // TCP connect get their own deadline, which ends when the headers arrive.
+        const headersDeadline = setTimeout(() => {
+            clientRequest.destroy(new Error(`No response headers from obsidian-sync in ${inactivityTimeoutMs} ms`));
+        }, inactivityTimeoutMs);
+
+        clientRequest.on('response', () => clearTimeout(headersDeadline));
+        clientRequest.on('close', () => clearTimeout(headersDeadline));
+        // Socket inactivity, for the body. `setTimeout` alone does not end the request, so it is
+        // destroyed; that fails the request, or the response if it has started.
         clientRequest.setTimeout(inactivityTimeoutMs, () => {
             clientRequest.destroy(new Error(`No data from obsidian-sync for ${inactivityTimeoutMs} ms`));
         });
