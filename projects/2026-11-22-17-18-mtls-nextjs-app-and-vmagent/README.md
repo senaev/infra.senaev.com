@@ -8,8 +8,8 @@ vmagent scrapes obsidian-sync over mTLS on `8443` (deployed). The Next.js part i
 request "Serve published notes to nextjs-app over mTLS and close plain 8080": obsidian-sync
 serves the published files on its one mTLS port, `8443`, in a route scope allowed only to
 `nextjs-app.senaev-com.svc.cluster.local` (the vault API scope refuses it); nextjs-app calls it with the client certificate
-`nextjs-app-tls` through `node:https` (`nextjs-app/utils/Notes/notesRemoteFetch.ts`, option B
-without senaev-utils, so the standalone Next.js build gets no new dependency). Plain `8080` is
+`nextjs-app-tls` through `createMtlsClient` and `watchTlsCredentials` of senaev-utils
+(`nextjs-app/utils/Notes/notesRemoteFetch.ts`, option B; #379 linked senaev-utils into nextjs-app). Plain `8080` is
 removed from the code, the Service and the NetworkPolicy. After its deploy: run the checks in
 Verification, then check the goal box.
 

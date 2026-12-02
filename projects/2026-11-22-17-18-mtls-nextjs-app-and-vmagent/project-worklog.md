@@ -1,3 +1,12 @@
+## 2026-12-02 21:40 UTC — nextjs-app uses the mTLS client of senaev-utils
+
+After #379 linked senaev-utils into nextjs-app, `notesRemoteFetch.ts` dropped its own `node:https`
+client (it duplicated `TlsFiles`, `isSameTlsFiles`, the pair check and the agent swap) and uses
+`watchTlsCredentials` and `createMtlsClient`: renewal, the certificate, key and CA check, and
+graceful close of the old agent are tested in senaev-utils. Each request has a 30 s timeout. The
+standalone build bundles undici and ships pino; a local run fails only on the missing
+`/etc/mtls/tls.key`, as expected without the Secret.
+
 ## 2026-12-02 19:45 UTC — The obsidian-sync URL is a constant in nextjs-app
 
 The owner asked to drop the `NOTES_REMOTE_URL` environment variable. The URL
