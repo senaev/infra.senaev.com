@@ -5,10 +5,8 @@
         <log remove="1"/>
         <errorlog remove="1"/>
     </logger>
-    <!-- mTLS for the clients (otel-gateway, Grafana): a client certificate of the private CA is
-         required. The users authenticate by that certificate (users.xml), so they cannot log in
-         on the plain port 9000, which stays only for clickhouse-client of the image's init
-         scripts (the default user, localhost only); the NetworkPolicy opens only 9440. -->
+    <!-- The users log in by client certificate (users.xml). The plain port 9000 stays only for
+         the init scripts of the image, on localhost. -->
     <tcp_port_secure>9440</tcp_port_secure>
     <openSSL>
         <server>
@@ -17,7 +15,7 @@
             <caConfig>/etc/clickhouse-server/tls/ca.crt</caConfig>
             <loadDefaultCAFile>false</loadDefaultCAFile>
             <verificationMode>strict</verificationMode>
-            <disableProtocols>sslv2,sslv3,tlsv1,tlsv1_1</disableProtocols>
+            <disableProtocols>sslv2,sslv3,tlsv1,tlsv1_1,tlsv1_2</disableProtocols>
             <preferServerCiphers>true</preferServerCiphers>
             <cacheSessions>true</cacheSessions>
         </server>

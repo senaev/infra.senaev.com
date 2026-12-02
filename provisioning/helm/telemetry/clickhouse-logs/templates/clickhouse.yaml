@@ -67,8 +67,6 @@ spec:
             - name: CLICKHOUSE_INIT_TIMEOUT
               value: "90"
           ports:
-            - name: native
-              containerPort: 9000
             - name: native-tls
               containerPort: 9440
             - name: http

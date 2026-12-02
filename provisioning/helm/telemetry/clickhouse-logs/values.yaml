@@ -266,8 +266,7 @@ otel-gateway:
         spike_limit_mib: 100
     exporters:
       clickhouse:
-        # mTLS: the user otel_writer is the DNS name of otel-gateway-tls (files/users.xml), and
-        # the gateway checks ClickHouse by the DNS name in its server certificate.
+        # The user otel_writer is the DNS name of otel-gateway-tls (files/users.xml).
         endpoint: tcp://clickhouse-logs.telemetry.svc.cluster.local:9440?secure=true
         database: otel
         logs_table_name: otel_logs
@@ -277,7 +276,7 @@ otel-gateway:
           cert_file: /etc/mtls/tls.crt
           key_file: /etc/mtls/tls.key
           include_system_ca_certs_pool: false
-          min_version: "1.2"
+          min_version: "1.3"
           reload_interval: 1h
         # ClickHouse installs the schema. The gateway can accept logs during a ClickHouse outage.
         create_schema: false
