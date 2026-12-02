@@ -260,10 +260,8 @@ spec:
       port: 8443
       targetPort: 8443
 ---
-# The "internal" port has no authentication, and /telegram/send-message sends any text
-# from the bot, so only n8n can reach it. The public "webhook" port is reached through Traefik
-# only. The "mtls" port 8443 is open to the services that the server also allows by the name in
-# their certificate (ALLOWED_CALLERS in cluster-helper/src/callers.ts).
+# The "internal" port has no authentication, so only n8n can reach it. The public "webhook"
+# port is reached through Traefik only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -294,7 +292,7 @@ spec:
       ports:
         - protocol: TCP
           port: 80
-    # mTLS: the callers of ALLOWED_CALLERS (cluster-helper/src/callers.ts).
+    # mTLS: ALLOWED_CALLERS in cluster-helper/src/callers.ts.
     - from:
         # /telegram/send-message
         - namespaceSelector:

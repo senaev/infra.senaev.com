@@ -230,8 +230,7 @@ vmagent, VMSingle, vmalert and Alertmanager all run on senaev-madrid, so when th
 stack is down no alert can fire. A dead man's switch covers this: the always-firing
 `alerting-heartbeat` rule (`provisioning/helm/senaev-com/templates/alerts.yaml`) is true only
 while node-exporter samples are fresh, and Alertmanager sends it every minute to
-`POST /alertmanager/heartbeat` on the mTLS port of cluster-helper (8443, client certificate
-`alertmanager-tls`), which runs on hetzner.
+`POST /alertmanager/heartbeat` on the mTLS port of cluster-helper, which runs on hetzner.
 When no heartbeat arrives for 5 minutes, cluster-helper posts `🚨 Alerting is down` to the
 cluster Telegram chat once, and `✅ Alerting recovered` when heartbeats return
 (`cluster-helper/src/alerts/alertingHeartbeatMonitor.ts`). After a cluster-helper restart it
@@ -252,11 +251,6 @@ is read. Code: `cluster-helper/src/telegramPublicApi.ts`. See
 Our Node.js services call each other with mTLS, not tokens. A service accepts a request only with a
 valid client certificate of our private CA, and only from the services it allows. Fail closed: never
 fall back to plain HTTP or a token.
-
-cluster-helper's mTLS port 8443 has one allowlist per group of routes (`createMtlsServer.ts`,
-`callers.ts`): vpn-subscription → `/telegram/send-message`, Alertmanager (`alertmanager-tls` in
-`telemetry`) → `/alertmanager/*`, qBittorrent's `tg-notify.sh` (`qbittorrent-tls`, `curl --cert`)
-→ `/qbittorrent/torrent-event`. Only n8n still uses the plain internal port 80.
 
 ## Node shell
 

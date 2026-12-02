@@ -188,9 +188,7 @@ victoria-metrics-k8s-stack:
             - url: https://cluster-helper.senaev-com.svc.cluster.local:8443/alertmanager/heartbeat
               send_resolved: false
               http_config:
-                # mTLS: cluster-helper allows only this certificate on these routes (ALERTMANAGER
-                # in cluster-helper/src/callers.ts). Alertmanager reads the files on each new
-                # connection, so a renewed certificate needs no restart.
+                # Read on each new connection, so a renewal needs no restart.
                 tls_config:
                   caFile: /etc/vm/secrets/alertmanager-tls/ca.crt
                   certFile: /etc/vm/secrets/alertmanager-tls/tls.crt
@@ -200,9 +198,6 @@ victoria-metrics-k8s-stack:
             - url: https://cluster-helper.senaev-com.svc.cluster.local:8443/alertmanager/webhook
               send_resolved: true
               http_config:
-                # mTLS: cluster-helper allows only this certificate on these routes (ALERTMANAGER
-                # in cluster-helper/src/callers.ts). Alertmanager reads the files on each new
-                # connection, so a renewed certificate needs no restart.
                 tls_config:
                   caFile: /etc/vm/secrets/alertmanager-tls/ca.crt
                   certFile: /etc/vm/secrets/alertmanager-tls/tls.crt
