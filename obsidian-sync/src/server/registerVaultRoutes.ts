@@ -4,9 +4,7 @@ import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registe
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import {
-    ALL_CALLERS, ALLOWED_CALLERS, PUBLISHED_FILE_CALLERS,
-} from './callers';
+import { ALL_CALLERS, ALLOWED_CALLERS } from './callers';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
 import { registerPublicFileRoutes } from './registerPublicFileRoutes';
@@ -48,7 +46,6 @@ export function registerVaultServerRoutes(server: FastifyInstance): void {
         done();
     });
     void server.register((scope, _options, done) => {
-        registerMtlsCallerAllowlist(scope, PUBLISHED_FILE_CALLERS);
         registerPublicFileRoutes(scope);
         done();
     });

@@ -3,6 +3,7 @@ import { basename, extname } from 'node:path';
 
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registerMtlsCallerAllowlist';
 
 import { findFileRecursively } from '../public-files/findFileRecursively';
 import {
@@ -11,6 +12,8 @@ import {
 } from '../public-files/getMimeTypeByExtension';
 import { logger } from '../logger';
 import { PUBLIC_DIR } from '../vaultPaths';
+
+import { PUBLISHED_FILE_CALLERS } from './callers';
 
 type PublicFileQuery = {
     note?: unknown;
@@ -100,7 +103,13 @@ async function servePublicFile(
     return badRequest(reply, 'Missing required query parameter: "note" or "file"');
 }
 
-export function registerPublicFileRoutes(server: Pick<FastifyInstance, 'get'>): void {
+/**
+ * The published notes and files, for nextjs-app only. Register it in its own scope: the allowlist
+ * covers every route of the scope.
+ */
+export function registerPublicFileRoutes(server: Pick<FastifyInstance, 'addHook' | 'get'>): void {
+    // First, so the check covers the route below.
+    registerMtlsCallerAllowlist(server, PUBLISHED_FILE_CALLERS);
     // Only the root: the listener is shared with the vault API, so a catch-all would collide with
     // its routes. nextjs-app asks for `/?note=` and `/?file=`.
     server.get<{ Querystring: PublicFileQuery }>('/', (request, reply) => servePublicFile(request.query, reply));
