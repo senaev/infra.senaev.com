@@ -1,7 +1,4 @@
-# Leaf certificates of the private CA (pki namespace) for the OTLP link between the log agents
-# and the gateway: the agents present a client certificate, the gateway a server certificate.
-# One client certificate for the whole DaemonSet: the Secret is namespaced, and every agent is the
-# same service.
+# One client certificate for all agents of the DaemonSet.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

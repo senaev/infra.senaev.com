@@ -55,8 +55,7 @@ otel-agent:
       hostPath:
         path: '{{ .Values.global.clusterRootPath }}/volumes/otel-logs-agent'
         type: DirectoryOrCreate
-    # The client certificate for the gateway (templates/otel-certificates.yaml). The whole
-    # directory, never subPath: only a directory mount follows renewals.
+    # The whole directory, never subPath: only a directory mount follows renewals.
     - name: mtls
       secret:
         secretName: otel-agent-tls
@@ -132,9 +131,7 @@ otel-agent:
       otlp_grpc:
         # The host is the DNS name in the server certificate of the gateway.
         endpoint: otel-gateway.telemetry.svc.cluster.local:4317
-        # mTLS with the private CA: the agent checks the gateway, and the gateway accepts only a
-        # client certificate of the same CA. The files are re-read every hour, and a leaf lives
-        # 7 days and renews 3 days before the end.
+        # Re-read every hour; a certificate renews 3 days before it expires.
         tls:
           ca_file: /etc/mtls/ca.crt
           cert_file: /etc/mtls/tls.crt
@@ -205,7 +202,6 @@ otel-gateway:
       hostPath:
         path: '{{ .Values.global.clusterRootPath }}/volumes/otel-logs-gateway'
         type: DirectoryOrCreate
-    # The server certificate of the OTLP receiver (templates/otel-certificates.yaml).
     - name: mtls
       secret:
         secretName: otel-gateway-tls
@@ -262,9 +258,8 @@ otel-gateway:
         protocols:
           grpc:
             endpoint: "${env:MY_POD_IP}:4317"
-            # mTLS: client_ca_file makes the client certificate required and verified against the
-            # private CA. Any leaf of that CA passes the handshake; the NetworkPolicy
-            # otel-logs-gateway-ingress keeps the other pods away from this port.
+            # The collector cannot check the caller's name: any certificate of the CA passes, so
+            # the NetworkPolicy otel-logs-gateway-ingress admits only the agents.
             tls:
               cert_file: /etc/mtls/tls.crt
               key_file: /etc/mtls/tls.key
