@@ -49,8 +49,9 @@ before changing the transport.
 4. **vmagent.** Mount the Secret through `vmagent.spec.secrets` (appears at `/etc/vm/secrets/vmagent-tls/`). The scrape becomes `scheme: https`, port `https`, `tlsConfig` with `caFile`, `certFile`, `keyFile` and `serverName: obsidian-sync.senaev-com.svc.cluster.local`. Use vmagent `v1.137.0`, which includes the fix for #10393.
 5. **nextjs-app.** The way is open question 2 below. In both ways `NOTES_REMOTE_URL` ends up pointing at the mTLS port, and the plain `http://obsidian-sync:8080` is gone from the chart.
 6. **Tests.** Verify vmagent can reach metrics and the vault API over mTLS,
-   and an unlisted client certificate cannot reach either. Verify that port 8080
-   serves only published files.
+   and an unlisted client certificate cannot reach either. Verify that nextjs-app
+   reaches the published files over mTLS on 8444 and nothing else, and that
+   obsidian-sync has no plain HTTP listener left.
 7. **Docs and cleanup.** Update `AGENTS.md` (the mTLS table and the plain-port sentence), the comment in `obsidian-sync.yaml`, and the phase 1 follow-up in `projects/2026-11-15-11-00-inter-service-certificate-authentication/README.md` (📌 to ✅). Delete nothing in Vault: there is no token.
 
 ## Open questions

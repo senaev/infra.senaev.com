@@ -1,3 +1,4 @@
+import { createPrivateKey, X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Agent, request } from 'node:https';
 import type { Socket } from 'node:net';
@@ -7,6 +8,18 @@ import { NOTES_REMOTE_URL } from '../../const/NOTES_REMOTE_URL';
 
 /** The Secret nextjs-app-tls, mounted as a directory so that kubelet updates it on renewal. */
 const MTLS_DIRECTORY = '/etc/mtls';
+
+/**
+ * A request fails when its socket gets no data for this long: while connecting, while waiting for
+ * the headers, or between two chunks of the body. A slow download that still progresses is fine.
+ */
+const INACTIVITY_TIMEOUT_MS = 30_000;
+
+/**
+ * kubelet swaps the files of a renewed Secret at once, but two reads can still fall on both sides
+ * of the swap. A pair that does not match is read again, a bounded number of times.
+ */
+const MAX_TLS_READ_ATTEMPTS = 3;
 
 type TlsFiles = {
     ca: string;
@@ -20,12 +33,32 @@ function readTlsFile(directory: string, name: string): string {
     return readFileSync(path, 'utf8');
 }
 
+function isMatchingPair({ cert, key }: TlsFiles): boolean {
+    try {
+        const certificate = new X509Certificate(cert);
+        const privateKey = createPrivateKey(key);
+
+        return certificate.checkPrivateKey(privateKey);
+    } catch {
+        return false;
+    }
+}
+
+/** Reads the certificate and the key of one generation of the Secret, or throws. */
 function readTlsFiles(directory: string): TlsFiles {
-    return {
-        ca: readTlsFile(directory, 'ca.crt'),
-        cert: readTlsFile(directory, 'tls.crt'),
-        key: readTlsFile(directory, 'tls.key'),
-    };
+    for (let attempt = 1; attempt <= MAX_TLS_READ_ATTEMPTS; attempt++) {
+        const files = {
+            ca: readTlsFile(directory, 'ca.crt'),
+            cert: readTlsFile(directory, 'tls.crt'),
+            key: readTlsFile(directory, 'tls.key'),
+        };
+
+        if (isMatchingPair(files)) {
+            return files;
+        }
+    }
+
+    throw new Error(`The client certificate and key in ${directory} do not match`);
 }
 
 /**
@@ -57,7 +90,7 @@ function isSameTlsFiles(a: TlsFiles, b: TlsFiles): boolean {
  * they change, so a renewed certificate (every 4 days) is used at once without a restart. The old
  * agent finishes the responses it has started.
  */
-export function createNotesRemoteFetch(directory: string): (path: string) => Promise<Response> {
+export function createNotesRemoteFetch(directory: string, inactivityTimeoutMs: number): (path: string) => Promise<Response> {
     let current: { files: TlsFiles; agent: Agent } | undefined;
 
     const getAgent = (): Agent => {
@@ -85,48 +118,55 @@ export function createNotesRemoteFetch(directory: string): (path: string) => Pro
         return current.agent;
     };
 
-    return (path) => {
+    return (path) => new Promise<Response>((resolve, reject) => {
+        // Inside the executor, so a missing URL or unreadable credentials reject instead of throwing.
         const url = new URL(path, NOTES_REMOTE_URL());
         const agent = getAgent();
+        const clientRequest = request(url, {
+            method: 'GET',
+            agent,
+        }, (incoming) => {
+            const chunks: Buffer[] = [];
 
-        return new Promise<Response>((resolve, reject) => {
-            const clientRequest = request(url, {
-                method: 'GET',
-                agent,
-            }, (incoming) => {
-                const chunks: Buffer[] = [];
-
-                incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
-                incoming.on('error', reject);
-                incoming.on('end', () => {
-                    const headers = new Headers();
-
-                    for (const [
-                        name,
-                        value,
-                    ] of Object.entries(incoming.headers)) {
-                        if (value !== undefined) {
-                            const headerValue = Array.isArray(value) ? value.join(', ') : value;
-
-                            headers.set(name, headerValue);
-                        }
-                    }
-
-                    const status = incoming.statusCode ?? 502;
-                    const body = status === 204 || status === 304 ? null : Buffer.concat(chunks);
-
-                    resolve(new Response(body, {
-                        status,
-                        headers,
-                    }));
-                });
+            incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
+            incoming.on('error', reject);
+            // A response cut by the timeout or by the server: `end` never comes.
+            incoming.on('aborted', () => {
+                reject(new Error('The response from obsidian-sync was aborted'));
             });
+            incoming.on('end', () => {
+                const headers = new Headers();
 
-            clientRequest.on('error', reject);
-            clientRequest.end();
+                for (const [
+                    name,
+                    value,
+                ] of Object.entries(incoming.headers)) {
+                    if (value !== undefined) {
+                        const headerValue = Array.isArray(value) ? value.join(', ') : value;
+
+                        headers.set(name, headerValue);
+                    }
+                }
+
+                const status = incoming.statusCode ?? 502;
+                const body = status === 204 || status === 304 ? null : Buffer.concat(chunks);
+
+                resolve(new Response(body, {
+                    status,
+                    headers,
+                }));
+            });
         });
-    };
+
+        // Socket inactivity, not a total deadline. `setTimeout` alone does not end the request,
+        // so it is destroyed; that fails the request, or the response if it has started.
+        clientRequest.setTimeout(inactivityTimeoutMs, () => {
+            clientRequest.destroy(new Error(`No data from obsidian-sync for ${inactivityTimeoutMs} ms`));
+        });
+        clientRequest.on('error', reject);
+        clientRequest.end();
+    });
 }
 
 /** GET from obsidian-sync, for example `/?note=<name>`. */
-export const fetchNotesRemote = createNotesRemoteFetch(MTLS_DIRECTORY);
+export const fetchNotesRemote = createNotesRemoteFetch(MTLS_DIRECTORY, INACTIVITY_TIMEOUT_MS);

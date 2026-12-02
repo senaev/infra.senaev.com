@@ -1,5 +1,5 @@
 import {
-    mkdtemp, rm, writeFile,
+    mkdtemp, readFile, rm, writeFile,
 } from 'node:fs/promises';
 import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -20,6 +20,8 @@ import { createNotesRemoteFetch } from './notesRemoteFetch';
 let ca: TestCa;
 let server: Server;
 let directory: string;
+/** Long enough for a loaded CI runner; the stall test passes its own short timeout. */
+const INACTIVITY_TIMEOUT_MS = 10_000;
 /** Ends the responses to `/slow`, which the server starts but holds open. */
 const slowResponseEnds: Array<() => void> = [];
 
@@ -60,6 +62,11 @@ beforeAll(async () => {
         response.writeHead(200, { 'content-type': 'text/markdown' });
         response.write(`${peer.subjectaltname ?? ''} `);
 
+        // Starts the body and never sends more: a stalled upstream.
+        if (request.url === '/stall') {
+            return;
+        }
+
         if (request.url === '/slow') {
             slowResponseEnds.push(() => response.end(request.url));
 
@@ -93,7 +100,7 @@ afterAll(async () => {
 describe('createNotesRemoteFetch', () => {
     it('sends the client certificate and returns the answer as a Response', async () => {
         await writeClientFiles('nextjs-app.senaev-com.svc.cluster.local');
-        const fetchNotesRemote = createNotesRemoteFetch(directory);
+        const fetchNotesRemote = createNotesRemoteFetch(directory, INACTIVITY_TIMEOUT_MS);
 
         const response = await fetchNotesRemote('/?note=hello');
 
@@ -107,7 +114,7 @@ describe('createNotesRemoteFetch', () => {
 
     it('uses a renewed certificate on the next call', async () => {
         await writeClientFiles('first.test');
-        const fetchNotesRemote = createNotesRemoteFetch(directory);
+        const fetchNotesRemote = createNotesRemoteFetch(directory, INACTIVITY_TIMEOUT_MS);
         const first = await fetchNotesRemote('/');
 
         await writeClientFiles('renewed.test');
@@ -122,7 +129,7 @@ describe('createNotesRemoteFetch', () => {
 
     it('finishes a response in progress when the certificate is renewed', async () => {
         await writeClientFiles('first.test');
-        const fetchNotesRemote = createNotesRemoteFetch(directory);
+        const fetchNotesRemote = createNotesRemoteFetch(directory, INACTIVITY_TIMEOUT_MS);
         const slow = fetchNotesRemote('/slow');
 
         await vi.waitFor(() => {
@@ -138,5 +145,26 @@ describe('createNotesRemoteFetch', () => {
 
         expect(slowBody).toBe('DNS:first.test /slow');
         expect(renewedBody).toContain('DNS:renewed.test');
+    });
+
+    it('fails a response that stops sending data', async () => {
+        await writeClientFiles('nextjs-app.senaev-com.svc.cluster.local');
+        const fetchNotesRemote = createNotesRemoteFetch(directory, 50);
+        const stalled = fetchNotesRemote('/stall');
+
+        await expect(stalled).rejects.toThrow();
+    });
+
+    it('refuses a certificate and a key of different generations', async () => {
+        await writeClientFiles('first.test');
+        const keyPath = join(directory, 'tls.key');
+        const firstKey = await readFile(keyPath, 'utf8');
+
+        await writeClientFiles('renewed.test');
+        await writeFile(keyPath, firstKey);
+        const fetchNotesRemote = createNotesRemoteFetch(directory, INACTIVITY_TIMEOUT_MS);
+        const mismatched = fetchNotesRemote('/');
+
+        await expect(mismatched).rejects.toThrow('do not match');
     });
 });
