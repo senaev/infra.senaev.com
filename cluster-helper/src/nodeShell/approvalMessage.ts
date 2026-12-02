@@ -1,9 +1,10 @@
 import { isNodeShellExecutionId, NODE_SHELL_STDOUT_PREVIEW_CHARACTERS } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import {
-    escapeTelegramMarkdown, telegramBold, telegramCodeBlock, telegramWrappingCode,
+    escapeTelegramMarkdown, telegramBold, telegramCodeBlock,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
+import { formatCommandForDisplay } from './formatCommandForDisplay';
 import type { NodeCommandRequest } from './nodeCommandRequests';
 
 export const APPROVAL_CALLBACK_PREFIX = 'node-shell:';
@@ -55,8 +56,8 @@ export function parseApprovalCallback(data: string | undefined): { decision: App
 
 /**
  * The approval message: what the user approves is exactly this command on this host. The
- * explanations come from the agent and are shown as plain text. The command is monospace lines
- * that wrap, so a long line can be read on a phone without scrolling sideways.
+ * explanations come from the agent and are shown as plain text. The command is a code block,
+ * formatted with shfmt to read on a phone; the node runs the original command.
  */
 export function formatApprovalMessage({
     request, expiresAt, outcome, stdout,
@@ -71,6 +72,8 @@ export function formatApprovalMessage({
     const suffix = stdout?.slice(-2 * NODE_SHELL_STDOUT_PREVIEW_CHARACTERS) ?? '';
     const preview = Array.from(suffix).slice(-NODE_SHELL_STDOUT_PREVIEW_CHARACTERS).join('');
 
+    const displayedCommand = formatCommandForDisplay(request.command);
+
     return [
         `🖥️ **Command for ==${escapeTelegramMarkdown(request.host)}==**`,
         '',
@@ -80,7 +83,7 @@ export function formatApprovalMessage({
         '',
         `${telegramBold('Expected outcome:')} ${escapeTelegramMarkdown(request.expectedOutcome)}`,
         '',
-        telegramWrappingCode(request.command),
+        telegramCodeBlock(displayedCommand),
         '',
         escapeTelegramMarkdown(`Approve before ${expiresAt.toISOString().slice(11, 19)} UTC.`),
         ...outcome === undefined
