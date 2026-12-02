@@ -170,6 +170,14 @@ for the last hour, then check the `📈 Grafana MCP message` logs of cluster-hel
 For the Telegram MCP connector, ask Claude Code to send a short Markdown message to the
 `owner` channel, then check that it arrived and the `✉️ Telegram MCP message` logs of cluster-helper.
 
+### External uptime monitor (UptimeRobot)
+
+UptimeRobot checks `senaev.com` and `senaev.ru` from outside the cluster, so use it to check
+whether they are up. Read its public API with `curl`:
+`https://stats.uptimerobot.com/api/getMonitorList/mL37XfpFU7`. It lists the monitors with
+`name`, `statusClass` (`success` is up, `danger` is down), `dailyRatios` (uptime % per day),
+`30dRatio`, `90dRatio` and `lastDowntime`.
+
 ## MCP endpoints
 
 cluster-helper serves OAuth-protected MCP endpoints on `mcp.senaev.com` and uses the

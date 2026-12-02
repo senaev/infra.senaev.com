@@ -4,7 +4,7 @@ import {
 
 import {
     escapeTelegramMarkdown, telegramBold, telegramCode, telegramCodeBlock,
-    telegramExpandableBlockquote, telegramLink,
+    telegramExpandableBlockquote, telegramLink, telegramWrappingCode,
 } from './formatTelegramMarkdown';
 
 describe('formatTelegramMarkdown', () => {
@@ -54,6 +54,18 @@ describe('formatTelegramMarkdown', () => {
         const telegramCodeBlockResult = telegramCodeBlock('a```b');
 
         expect(telegramCodeBlockResult).toBe('````\na```b\n````');
+    });
+
+    it('shows multi-line code as one code span per line with hard line breaks', () => {
+        const wrappingCode = telegramWrappingCode('echo a; ls\n  cat `x`\n\nexit');
+
+        expect(wrappingCode).toBe('`echo a; ls`  \n``   cat `x` ``  \n  \n`exit`');
+    });
+
+    it('keeps whitespace-only lines as code in wrapping code', () => {
+        const wrappingCode = telegramWrappingCode('cat <<EOF\n   \nEOF');
+
+        expect(wrappingCode).toBe('`cat <<EOF`  \n`   `  \n`EOF`');
     });
 
     it('escapes link labels and parentheses in URL, and rejects unsafe schemes', () => {

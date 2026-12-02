@@ -6,7 +6,7 @@ import { isNonEmptyString } from '../utils/String/NonEmptyString/NonEmptyString'
 export const NODE_SHELL_EXECUTIONS_PATH = '/executions';
 export const NODE_SHELL_MAX_COMMAND_BYTES = 16 * 1024;
 export const NODE_SHELL_MAX_TIMEOUT_SECONDS = 3600;
-export const NODE_SHELL_STDOUT_PREVIEW_CHARACTERS = 256;
+export const NODE_SHELL_STDOUT_PREVIEW_CHARACTERS = 2048;
 
 /** The body of a request to start an execution. */
 export type NodeShellCommand = {

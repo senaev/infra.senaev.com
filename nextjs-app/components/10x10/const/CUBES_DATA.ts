@@ -1,4 +1,4 @@
-import { getObjectKeys } from 'utils/Object/getObjectKeys';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import type { CubeDirection } from '../types/CubeDirection';
 
