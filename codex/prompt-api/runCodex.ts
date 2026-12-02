@@ -10,7 +10,29 @@ export type PromptResult = {
     numTurns: number;
 };
 
-export type PromptRunner = (prompt: string) => Promise<PromptResult>;
+/** The reasoning efforts that `-c model_reasoning_effort=...` accepts. */
+export const REASONING_EFFORTS = [
+    'minimal',
+    'low',
+    'medium',
+    'high',
+    'xhigh',
+    'max',
+] as const;
+
+export type ReasoningEffort = typeof REASONING_EFFORTS[number];
+
+export type PromptRequest = {
+    prompt: string;
+    /** The model of this run, or undefined for the model of config.toml. */
+    model: string | undefined;
+    /** The reasoning effort of this run, or undefined for the one of config.toml. */
+    reasoningEffort: ReasoningEffort | undefined;
+    /** The time limit of this run, or undefined for the default limit of the runner. */
+    timeoutMs: number | undefined;
+};
+
+export type PromptRunner = (request: PromptRequest) => Promise<PromptResult>;
 
 /**
  * The JSONL events that `codex exec --json` prints: the answer is the text of the last
@@ -125,7 +147,8 @@ export const spawnCodex: CodexSpawner = (args) => {
  * Runs one prompt with `codex exec`, without approvals or a sandbox (the container is the
  * sandbox), and returns the final answer. The prompt goes through stdin (`-`), so its length is
  * not limited by the command line. The model and the reasoning effort come from config.toml,
- * which start.sh writes. The run folder is not a git repository, hence --skip-git-repo-check.
+ * which start.sh writes, unless the request sets its own. The run folder is not a git
+ * repository, hence --skip-git-repo-check.
  */
 export function createPromptRunner({
     spawnCodex: spawnProcess,
@@ -134,13 +157,26 @@ export function createPromptRunner({
     spawnCodex: CodexSpawner;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt) => new Promise((resolve, reject) => {
+    return (request) => new Promise((resolve, reject) => {
         const startedAt = Date.now();
+        const runTimeoutMs = request.timeoutMs ?? timeoutMs;
         const child = spawnProcess([
             'exec',
             '--json',
             '--skip-git-repo-check',
             '--dangerously-bypass-approvals-and-sandbox',
+            ...request.model === undefined
+                ? []
+                : [
+                    '--model',
+                    request.model,
+                ],
+            ...request.reasoningEffort === undefined
+                ? []
+                : [
+                    '--config',
+                    `model_reasoning_effort="${request.reasoningEffort}"`,
+                ],
             '-',
         ]);
         let settled = false;
@@ -157,7 +193,7 @@ export function createPromptRunner({
         const timer = setTimeout(() => {
             timedOut = true;
             child.kill();
-        }, timeoutMs);
+        }, runTimeoutMs);
 
         child.onError((error) => {
             // After the timeout, an error means the kill failed: the close still ends the request.
@@ -167,7 +203,7 @@ export function createPromptRunner({
         });
         child.onClose((stdout, stderr, exitCode) => settle(() => {
             if (timedOut) {
-                reject(new Error(`codex exec did not finish in ${timeoutMs} ms`));
+                reject(new Error(`codex exec did not finish in ${runTimeoutMs} ms`));
 
                 return;
             }
@@ -183,6 +219,6 @@ export function createPromptRunner({
 
             resolve(parsed);
         }));
-        child.writeStdin(prompt);
+        child.writeStdin(request.prompt);
     });
 }

@@ -17,6 +17,7 @@ import {
     TelegramCallbackQuery,
 } from './processMediaServerCallbackQuery';
 import { processMediaServerChatMessage } from './processMediaServerChatMessage';
+import type { LlmProvider } from './llm/llmProviders';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { processNodeShellCallbackQuery } from './nodeShell/processNodeShellCallbackQuery';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
@@ -28,11 +29,14 @@ export async function processTelegramWebhookData({
     update,
     obsidianSyncApi,
     nodeCommandRequests,
+    llmProviders,
 }: {
     botUser: TelegramUser;
     update: Record<string, unknown>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'addObsidianReminders' | 'createShortLink'>;
     nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
+    /** The LLMs of Tricky Dad, in fallback order. */
+    llmProviders: LlmProvider[];
 }): Promise<void> {
     logger.info('👉 processTelegramWebhookData');
     const { callback_query, message } = update;
@@ -125,14 +129,14 @@ export async function processTelegramWebhookData({
 
     if (chatIdStr === OBSIDIAN_TASKS_CHAT_ID) {
         logger.info({ messageId: message.message_id }, '🆕 Received new message in tasks chat');
-        await processTrickyDadChatMessage(message as TelegramMessage, 'Tasks Telegram chat', obsidianSyncApi);
+        await processTrickyDadChatMessage(message as TelegramMessage, 'Tasks Telegram chat', obsidianSyncApi, llmProviders);
 
         return;
     }
 
     if (chatIdStr === TRICKY_DAD_CHAT_ID) {
         logger.info({ messageId: message.message_id }, '🆕 Received new message in tricky dad chat');
-        await processTrickyDadChatMessage(message as TelegramMessage, 'Tricky Dad Telegram chat', obsidianSyncApi);
+        await processTrickyDadChatMessage(message as TelegramMessage, 'Tricky Dad Telegram chat', obsidianSyncApi, llmProviders);
 
         return;
     }

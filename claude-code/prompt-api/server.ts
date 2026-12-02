@@ -1,47 +1,100 @@
-import Fastify from 'fastify';
+import type { Server as HttpsServer } from 'node:https';
+
+import Fastify, { type FastifyInstance, type RawServerBase } from 'fastify';
 import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
+import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
+import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registerMtlsCallerAllowlist';
+import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
+import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { ALLOWED_CALLERS } from './callers';
 import { logger } from './logger';
-import { PromptRunner } from './runPrompt';
+import type { PromptRequest, PromptRunner } from './runPrompt';
 
 const MAX_PROMPT_LENGTH = 100_000;
+const MAX_MODEL_LENGTH = 100;
+// The shortest time limit a request may ask for: a shorter run cannot even start the CLI.
+const MIN_TIMEOUT_MS = 1000;
+// A model name or alias, such as `haiku` or `claude-haiku-4-5[1m]`. It goes to the command
+// line as one argument; the first character is not `-`, so it is never read as an option.
+const MODEL_PATTERN = /^[\w.[\]][\w.:/[\]-]*$/;
+
+function isModel(value: unknown): value is string {
+    return isString(value) && value.length <= MAX_MODEL_LENGTH && MODEL_PATTERN.test(value);
+}
+
+function isTimeoutMs(value: unknown, maxTimeoutMs: number): value is number {
+    return Number.isInteger(value) && (value as number) >= MIN_TIMEOUT_MS && (value as number) <= maxTimeoutMs;
+}
+
+/** Shared by the listeners of one process: one run at a time, whichever port it came from. */
+export type PromptRunLock = { running: boolean };
 
 /**
- * `POST /run` with `{ "prompt": "..." }` runs the prompt and answers with the result when the
- * run ends. One run at a time: another request during a run gets 409.
- * Only n8n reaches this port (NetworkPolicy), so there is no token.
+ * Reads `{ "prompt": "...", "model"?: "...", "timeoutMs"?: <ms> }`. Returns the request, or the
+ * message of the 400 answer.
  */
-export function createPromptApiServer(runPrompt: PromptRunner) {
-    const server = createHealthServer({
-        Fastify,
-        logger,
-    });
-    let running = false;
+export function parsePromptRequest(body: unknown, maxTimeoutMs: number): PromptRequest | string {
+    const {
+        prompt, model, timeoutMs,
+    } = (body ?? {}) as Record<string, unknown>;
 
+    if (!isString(prompt) || prompt.trim() === '' || prompt.length > MAX_PROMPT_LENGTH) {
+        return `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>" }`;
+    }
+
+    if (model !== undefined && !isModel(model)) {
+        return 'model must be a model name or alias, such as "haiku"';
+    }
+
+    if (timeoutMs !== undefined && !isTimeoutMs(timeoutMs, maxTimeoutMs)) {
+        return `timeoutMs must be an integer from ${MIN_TIMEOUT_MS} to ${maxTimeoutMs}`;
+    }
+
+    return {
+        prompt,
+        model,
+        timeoutMs,
+    };
+}
+
+/**
+ * `POST /run` runs the prompt and answers with the result when the run ends. One run at a time
+ * for all listeners that share `lock`: another request during a run gets 409.
+ */
+function registerRunRoute<RawServer extends RawServerBase>(
+    server: FastifyInstance<RawServer>,
+    {
+        runPrompt, lock, maxTimeoutMs,
+    }: { runPrompt: PromptRunner; lock: PromptRunLock; maxTimeoutMs: number }
+): void {
     server.post<{ Body: unknown }>('/run', async (request, reply) => {
-        const body = request.body as { prompt?: unknown } | null;
-        const prompt = body?.prompt;
+        const promptRequest = parsePromptRequest(request.body, maxTimeoutMs);
 
-        if (!isString(prompt) || prompt.trim() === '' || prompt.length > MAX_PROMPT_LENGTH) {
+        if (isString(promptRequest)) {
             return reply.code(400).send({
                 status: 'error',
-                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>" }`,
+                message: promptRequest,
             });
         }
 
-        if (running) {
+        if (lock.running) {
             return reply.code(409).send({
                 status: 'error',
                 message: 'Another prompt is running',
             });
         }
 
-        running = true;
-        logger.info({ promptLength: prompt.length }, '🆕 Running a prompt');
+        lock.running = true;
+        logger.info({
+            promptLength: promptRequest.prompt.length,
+            model: promptRequest.model,
+            timeoutMs: promptRequest.timeoutMs,
+        }, '🆕 Running a prompt');
 
         try {
-            const result = await runPrompt(prompt);
+            const result = await runPrompt(promptRequest);
 
             logger.info({
                 isError: result.isError,
@@ -63,9 +116,46 @@ export function createPromptApiServer(runPrompt: PromptRunner) {
                 message: error instanceof Error ? error.message : String(error),
             });
         } finally {
-            running = false;
+            lock.running = false;
         }
     });
+}
+
+export type PromptApiOptions = {
+    runPrompt: PromptRunner;
+    lock: PromptRunLock;
+    /** The longest run a request may ask for, and the limit of a request that asks for none. */
+    maxTimeoutMs: number;
+};
+
+/**
+ * Plain HTTP: `/health` for the kubelet and `/run` for n8n, which has no client certificate.
+ * Only n8n reaches this port (NetworkPolicy), so there is no token.
+ */
+export function createPromptApiServer(options: PromptApiOptions) {
+    const server = createHealthServer({
+        Fastify,
+        logger,
+    });
+
+    registerRunRoute(server, options);
+
+    return server;
+}
+
+/** `/run` behind mTLS, for the services in `ALLOWED_CALLERS`. */
+export function createPromptApiMtlsServer(
+    credentials: Signal<TlsCredentials>,
+    options: PromptApiOptions
+): FastifyInstance<HttpsServer> {
+    const server = createMtlsFastifyServer({
+        Fastify,
+        logger,
+        credentials,
+    });
+
+    registerMtlsCallerAllowlist(server, ALLOWED_CALLERS);
+    registerRunRoute(server, options);
 
     return server;
 }

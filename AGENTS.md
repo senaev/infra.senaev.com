@@ -467,13 +467,19 @@ there; `values.yaml` lists the current ones.
 
 ### Prompt API
 
-- Claude Code and Codex each serve a prompt API, `POST http://<name>-<component>:8080/run` with
-  `{ "prompt": "..." }` (`claude-code/prompt-api/`, `codex/prompt-api/`).
+- Claude Code and Codex each serve a prompt API, `POST /run` with `{ "prompt": "..." }`
+  (`claude-code/prompt-api/`, `codex/prompt-api/`), on two ports of `<name>-<component>`:
+  - `8080`, plain HTTP, for n8n (no certificate, no token; NetworkPolicy only);
+  - `8443`, mTLS, for cluster-helper only (`callers.ts`): Tricky Dad.
+  - Optional fields: `model`, `timeoutMs` (up to 60 minutes) and, for Codex, `reasoningEffort`;
+    without them the run uses the model of the container and the 60-minute limit.
   - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
-  - 502 when the run fails, 409 while another run is going on, 60 minutes at most.
-  - Only n8n can reach it. It starts before the login check, so the readiness probe does not wait
-    for a login.
+  - 502 when the run fails, 409 while another run is going on (one run at a time for both ports).
+  - It starts before the login check, so the readiness probe does not wait for a login.
+- Tricky Dad (`cluster-helper/src/llm/llmProviders.ts`) asks Codex (`gpt-6-luna`, low effort) first,
+  then Claude Code (`haiku`), then OpenRouter. A busy agent answers 409 at once, so a long n8n run
+  sends Tricky Dad to the next provider.
 
 ## Datadog APM whitelist
 

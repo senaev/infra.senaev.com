@@ -2,8 +2,10 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { PromptResult } from './runCodex';
-import { createPromptApiServer } from './server';
+import type {
+    PromptRequest, PromptResult, PromptRunner,
+} from './runCodex';
+import { createPromptApiServer, type PromptRunLock } from './server';
 
 const RESULT: PromptResult = {
     result: '☀️ Sunny, 12–21 °C',
@@ -12,18 +14,28 @@ const RESULT: PromptResult = {
     numTurns: 2,
 };
 
+const MAX_TIMEOUT_MS = 60_000;
+
+function createServer(runPrompt: PromptRunner, lock: PromptRunLock = { running: false }) {
+    return createPromptApiServer({
+        runPrompt,
+        lock,
+        maxTimeoutMs: MAX_TIMEOUT_MS,
+    });
+}
+
 describe('createPromptApiServer', () => {
     it('answers the health check', async () => {
-        const server = createPromptApiServer(() => Promise.resolve(RESULT));
+        const server = createServer(() => Promise.resolve(RESULT));
         const response = await server.inject({ url: '/health' });
 
         expect(response.statusCode).toBe(200);
     });
 
     it('runs the prompt and returns its result', async () => {
-        const prompts: string[] = [];
-        const server = createPromptApiServer((prompt) => {
-            prompts.push(prompt);
+        const requests: PromptRequest[] = [];
+        const server = createServer((request) => {
+            requests.push(request);
 
             return Promise.resolve(RESULT);
         });
@@ -40,25 +52,89 @@ describe('createPromptApiServer', () => {
             status: 'ok',
             ...RESULT,
         });
-        expect(prompts).toEqual(['Weather in Madrid?']);
+        expect(requests).toEqual([
+            {
+                prompt: 'Weather in Madrid?',
+                model: undefined,
+                reasoningEffort: undefined,
+                timeoutMs: undefined,
+            },
+        ]);
     });
 
-    it('rejects a request without a prompt', async () => {
-        const server = createPromptApiServer(() => Promise.resolve(RESULT));
+    it('passes the model, the reasoning effort and the time limit of the request', async () => {
+        const requests: PromptRequest[] = [];
+        const server = createServer((request) => {
+            requests.push(request);
+
+            return Promise.resolve(RESULT);
+        });
         const response = await server.inject({
             method: 'POST',
             url: '/run',
-            payload: { text: 'x' },
+            payload: {
+                prompt: 'x',
+                model: 'gpt-6-luna',
+                reasoningEffort: 'low',
+                timeoutMs: 30_000,
+            },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(requests).toEqual([
+            {
+                prompt: 'x',
+                model: 'gpt-6-luna',
+                reasoningEffort: 'low',
+                timeoutMs: 30_000,
+            },
+        ]);
+    });
+
+    it.each([
+        { text: 'x' },
+        {
+            prompt: 'x',
+            model: '--dangerously-skip-permissions',
+        },
+        {
+            prompt: 'x',
+            model: 'gpt-6-luna gpt-6-sol',
+        },
+        {
+            prompt: 'x',
+            reasoningEffort: 'low" model="other',
+        },
+        {
+            prompt: 'x',
+            timeoutMs: 500,
+        },
+        {
+            prompt: 'x',
+            timeoutMs: MAX_TIMEOUT_MS + 1,
+        },
+        {
+            prompt: 'x',
+            timeoutMs: 1500.5,
+        },
+    ])('rejects the request %j', async (payload) => {
+        const server = createServer(() => Promise.resolve(RESULT));
+        const response = await server.inject({
+            method: 'POST',
+            url: '/run',
+            payload,
         });
 
         expect(response.statusCode).toBe(400);
     });
 
-    it('runs one prompt at a time', async () => {
+    it('runs one prompt at a time for all servers that share the lock', async () => {
         let finish: (result: PromptResult) => void = () => {};
-        const server = createPromptApiServer(() => new Promise((resolve) => {
+        const lock = { running: false };
+        const server = createServer(() => new Promise((resolve) => {
             finish = resolve;
-        }));
+        }), lock);
+        const otherServer = createServer(() => Promise.resolve(RESULT), lock);
         const first = server.inject({
             method: 'POST',
             url: '/run',
@@ -72,14 +148,21 @@ describe('createPromptApiServer', () => {
             url: '/run',
             payload: { prompt: 'second' },
         });
+        const fromOtherServer = await otherServer.inject({
+            method: 'POST',
+            url: '/run',
+            payload: { prompt: 'third' },
+        });
 
         expect(second.statusCode).toBe(409);
+        expect(fromOtherServer.statusCode).toBe(409);
         finish(RESULT);
         expect((await first).statusCode).toBe(200);
+        expect(lock.running).toBe(false);
     });
 
     it('answers 502 when the run fails or ends with an error', async () => {
-        const failing = createPromptApiServer(() => Promise.reject(new Error('spawn codex ENOENT')));
+        const failing = createServer(() => Promise.reject(new Error('spawn codex ENOENT')));
         const failed = await failing.inject({
             method: 'POST',
             url: '/run',
@@ -94,7 +177,7 @@ describe('createPromptApiServer', () => {
             message: 'spawn codex ENOENT',
         });
 
-        const erroring = createPromptApiServer(() => Promise.resolve({
+        const erroring = createServer(() => Promise.resolve({
             ...RESULT,
             isError: true,
         }));

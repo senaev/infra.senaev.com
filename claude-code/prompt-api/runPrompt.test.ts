@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 
 import {
-    ClaudeSpawner, createPromptRunner, parsePromptResult,
+    ClaudeSpawner, createPromptRunner, parsePromptResult, type PromptRequest,
 } from './runPrompt';
 
 describe('parsePromptResult', () => {
@@ -70,6 +70,22 @@ function createFakeClaude() {
     };
 }
 
+function promptRequest(prompt: string, overrides: Partial<PromptRequest> = {}): PromptRequest {
+    return {
+        prompt,
+        model: undefined,
+        timeoutMs: undefined,
+        ...overrides,
+    };
+}
+
+const X_REQUEST = promptRequest('x');
+const WEATHER_REQUEST = promptRequest('Weather in Madrid?');
+const HAIKU_REQUEST = promptRequest('x', {
+    model: 'haiku',
+    timeoutMs: 1000,
+});
+
 describe('createPromptRunner', () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -85,7 +101,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('Weather in Madrid?');
+        })(WEATHER_REQUEST);
 
         fake.close('{"is_error":false,"result":"🌧️ Rain"}', '');
 
@@ -102,13 +118,34 @@ describe('createPromptRunner', () => {
         expect(fake.stdin).toBe('Weather in Madrid?');
     });
 
+    it('uses the model and the time limit of the request', async () => {
+        const { fake, spawn } = createFakeClaude();
+        const run = createPromptRunner({
+            spawnClaude: spawn,
+            model: 'sonnet',
+            timeoutMs: 10_000,
+        })(HAIKU_REQUEST);
+        const assertion = expect(run).rejects.toThrow('did not finish in 1000 ms');
+
+        const modelArgs = fake.args.slice(-2);
+
+        expect(modelArgs).toEqual([
+            '--model',
+            'haiku',
+        ]);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        await assertion;
+        expect(fake.killed).toBe(true);
+    });
+
     it('reports the end of stderr when there is no result', async () => {
         const { fake, spawn } = createFakeClaude();
         const run = createPromptRunner({
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
 
         fake.close('', 'Invalid API key · Please run /login\n');
 
@@ -121,7 +158,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
         const assertion = expect(run).rejects.toThrow('did not finish in 1000 ms');
 
         // The process does not close after the kill: the request fails anyway.
@@ -138,7 +175,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
 
         fake.fail(new Error('spawn claude ENOENT'));
 

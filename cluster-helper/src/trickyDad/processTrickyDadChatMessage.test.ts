@@ -4,6 +4,7 @@ import {
 import type { TelegramMessage } from 'senaev-utils/src/utils/TelegramApi/types';
 import { setTelegramMessageReaction } from 'senaev-utils/src/utils/TelegramApi/setTelegramMessageReaction';
 
+import type { LlmProvider } from '../llm/llmProviders';
 import { parseTextOrAudioMessageFromTelegram } from '../parseTextOrAudioMessageFromTelegram';
 
 import { processTrickyDadChatMessage } from './processTrickyDadChatMessage';
@@ -52,6 +53,12 @@ const message = {
 } as TelegramMessage;
 
 const obsidianSyncApi = { addObsidianReminders: vi.fn() };
+const llmProviders: LlmProvider[] = [
+    {
+        name: 'openrouter',
+        requestJson: vi.fn(),
+    },
+];
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -73,9 +80,9 @@ describe('processTrickyDadChatMessage', () => {
     it('executes a command despite Telegram rejecting the acknowledgement reaction', async () => {
         vi.mocked(setTelegramMessageReaction).mockRejectedValue(new Error('reactions disabled'));
 
-        await processTrickyDadChatMessage(message, 'Tasks Telegram chat', obsidianSyncApi);
+        await processTrickyDadChatMessage(message, 'Tasks Telegram chat', obsidianSyncApi, llmProviders);
 
-        expect(runTrickyDadCommand).toHaveBeenCalledWith('Позвонить в банк', 'Tasks Telegram chat', obsidianSyncApi);
+        expect(runTrickyDadCommand).toHaveBeenCalledWith('Позвонить в банк', 'Tasks Telegram chat', obsidianSyncApi, llmProviders);
         const expectedObject = expect.objectContaining({
             command: 'Позвонить в банк',
             replyToMessageId: 42,

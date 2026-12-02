@@ -13,7 +13,15 @@ export type PromptResult = {
     costUsd: number | null;
 };
 
-export type PromptRunner = (prompt: string) => Promise<PromptResult>;
+export type PromptRequest = {
+    prompt: string;
+    /** The model of this run, or undefined for the default model of the runner. */
+    model: string | undefined;
+    /** The time limit of this run, or undefined for the default limit of the runner. */
+    timeoutMs: number | undefined;
+};
+
+export type PromptRunner = (request: PromptRequest) => Promise<PromptResult>;
 
 /** The `--output-format json` line that `claude -p` prints at the end of a run. */
 export function parsePromptResult(stdout: string): PromptResult {
@@ -95,7 +103,8 @@ export const spawnClaude: ClaudeSpawner = (args) => {
 /**
  * Runs one prompt with `claude -p`, without approvals (the container is the sandbox), and
  * returns the final answer. The prompt goes through stdin, so its length is not limited by
- * the command line.
+ * the command line. A request can choose its own model and time limit; `model` and `timeoutMs`
+ * here are the defaults.
  */
 export function createPromptRunner({
     spawnClaude: spawnProcess,
@@ -106,7 +115,8 @@ export function createPromptRunner({
     model: string;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt) => new Promise((resolve, reject) => {
+    return (request) => new Promise((resolve, reject) => {
+        const runTimeoutMs = request.timeoutMs ?? timeoutMs;
         const child = spawnProcess([
             '--print',
             '--output-format',
@@ -114,7 +124,7 @@ export function createPromptRunner({
             '--permission-mode',
             'bypassPermissions',
             '--model',
-            model,
+            request.model ?? model,
         ]);
         let settled = false;
         // Settles the request once: the timeout does not wait for the process to close.
@@ -126,9 +136,9 @@ export function createPromptRunner({
             }
         };
         const timer = setTimeout(() => {
-            settle(() => reject(new Error(`claude -p did not finish in ${timeoutMs} ms`)));
+            settle(() => reject(new Error(`claude -p did not finish in ${runTimeoutMs} ms`)));
             child.kill();
-        }, timeoutMs);
+        }, runTimeoutMs);
 
         child.onError((error) => settle(() => reject(error)));
         child.onClose((stdout, stderr) => settle(() => {
@@ -141,6 +151,6 @@ export function createPromptRunner({
                 reject(new Error(`claude -p printed no result: ${stderr.trim().slice(-500)}`));
             }
         }));
-        child.writeStdin(prompt);
+        child.writeStdin(request.prompt);
     });
 }

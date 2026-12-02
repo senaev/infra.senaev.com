@@ -2,6 +2,7 @@ import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
+import type { LlmProvider } from '../llm/llmProviders';
 import { logger } from '../logger';
 
 import { handleAlisaRequest } from './handleAlisaRequest';
@@ -36,6 +37,12 @@ vi.mock('./sendTrickyDadReport', () => {
 });
 
 const obsidianSyncApi = { addObsidianReminders: vi.fn() };
+const llmProviders: LlmProvider[] = [
+    {
+        name: 'openrouter',
+        requestJson: vi.fn(),
+    },
+];
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -48,7 +55,7 @@ describe('handleAlisaRequest', () => {
         '   ',
         '\n\t',
     ])('does not dispatch an empty launch command [%s]', (command) => {
-        const response = handleAlisaRequest({ request: { command } }, obsidianSyncApi);
+        const response = handleAlisaRequest({ request: { command } }, obsidianSyncApi, llmProviders);
 
         expect(response).toBe('Ничего не понял. Можете, пожалуйста, повторить?');
         expect(sendTrickyDadErrorReport).toHaveBeenCalledWith({
@@ -67,7 +74,7 @@ describe('handleAlisaRequest', () => {
                 original_utterance: 'Купи хлеб',
             },
             session: { user: { user_id: 'secret-user-id' } },
-        }, obsidianSyncApi);
+        }, obsidianSyncApi, llmProviders);
 
         const mockedResult = vi.mocked(logger.info);
 

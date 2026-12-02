@@ -3,8 +3,26 @@ import {
 } from 'vitest';
 
 import {
-    CodexSpawner, createPromptRunner, parseCodexEvents,
+    CodexSpawner, createPromptRunner, parseCodexEvents, type PromptRequest,
 } from './runCodex';
+
+function promptRequest(prompt: string, overrides: Partial<PromptRequest> = {}): PromptRequest {
+    return {
+        prompt,
+        model: undefined,
+        reasoningEffort: undefined,
+        timeoutMs: undefined,
+        ...overrides,
+    };
+}
+
+const X_REQUEST = promptRequest('x');
+const WEATHER_REQUEST = promptRequest('Weather in Madrid?');
+const LUNA_REQUEST = promptRequest('x', {
+    model: 'gpt-6-luna',
+    reasoningEffort: 'low',
+    timeoutMs: 1000,
+});
 
 // The events of `codex exec --json` 0.170.0, shortened.
 const SUCCESS = [
@@ -105,7 +123,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('Weather in Madrid?');
+        })(WEATHER_REQUEST);
 
         await vi.advanceTimersByTimeAsync(300);
         fake.close(SUCCESS, '', 0);
@@ -126,12 +144,38 @@ describe('createPromptRunner', () => {
         expect(fake.stdin).toBe('Weather in Madrid?');
     });
 
+    it('uses the model, the reasoning effort and the time limit of the request', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const run = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 10_000,
+        })(LUNA_REQUEST);
+        const assertion = expect(run).rejects.toThrow('did not finish in 1000 ms');
+
+        expect(fake.args).toEqual([
+            'exec',
+            '--json',
+            '--skip-git-repo-check',
+            '--dangerously-bypass-approvals-and-sandbox',
+            '--model',
+            'gpt-6-luna',
+            '--config',
+            'model_reasoning_effort="low"',
+            '-',
+        ]);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fake.killed).toBe(true);
+        fake.close('', '', null);
+
+        await assertion;
+    });
+
     it('reports the end of stderr when the run fails without events', async () => {
         const { fake, spawn } = createFakeCodex();
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
 
         fake.close('', 'Error loading config.toml: unknown variant\n', 1);
 
@@ -146,7 +190,7 @@ describe('createPromptRunner', () => {
         const answered = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
 
         fake.close(SUCCESS, 'warning: something\n', 0);
         await expect(answered).resolves.toMatchObject({ result: '## Report' });
@@ -154,7 +198,7 @@ describe('createPromptRunner', () => {
         const failed = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
 
         fake.close(FAILURE, 'warning: something\n', 1);
         await expect(failed).resolves.toMatchObject({ result: '401 Unauthorized' });
@@ -165,7 +209,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
         let settled = false;
 
         run.then(() => {
@@ -192,7 +236,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
 
         fake.fail(new Error('spawn codex ENOENT'));
 

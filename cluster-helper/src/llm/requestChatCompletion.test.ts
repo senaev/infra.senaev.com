@@ -2,10 +2,10 @@ import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 
-import type { LlmProvider } from './llmProviders';
+import type { ChatCompletionProvider } from './llmProviders';
 import { requestChatCompletion } from './requestChatCompletion';
 
-const PROVIDER: LlmProvider = {
+const PROVIDER: ChatCompletionProvider = {
     name: 'llm-server',
     enabled: true,
     url: 'http://llm-server:8080/v1/chat/completions',
@@ -15,7 +15,7 @@ const PROVIDER: LlmProvider = {
     maxTokens: 256,
 };
 
-function request(provider: LlmProvider = PROVIDER) {
+function request(provider: ChatCompletionProvider = PROVIDER) {
     return requestChatCompletion({
         provider,
         messages: [

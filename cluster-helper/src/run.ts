@@ -12,6 +12,7 @@ import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTele
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
 import { createCodeToolsApi } from './codeToolsApi';
 import { createInternalServer } from './createInternalServer';
+import { createLlmProviderFallbackOrder } from './llm/llmProviders';
 import { createMtlsServer } from './createMtlsServer';
 import { createPublicServer, TELEGRAM_WEBHOOK_PATH } from './createPublicServer';
 import {
@@ -19,7 +20,7 @@ import {
 } from './env';
 import { logger } from './logger';
 import {
-    CODE_TOOLS_URL, MEDIA_SERVER_HELPER_URL, NODE_SHELL_URL, OBSIDIAN_SYNC_URL,
+    CLAUDE_CODE_PROMPT_API_URL, CODE_TOOLS_URL, CODEX_PROMPT_API_URL, MEDIA_SERVER_HELPER_URL, NODE_SHELL_URL, OBSIDIAN_SYNC_URL,
 } from './mtlsServiceUrls';
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createObsidianSyncApi } from './obsidianSyncApi';
@@ -78,6 +79,10 @@ export async function run(): Promise<void> {
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
     const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL);
     const nodeShellClient = createServiceClient(NODE_SHELL_URL);
+    const llmProviders = createLlmProviderFallbackOrder({
+        codexClient: createServiceClient(CODEX_PROMPT_API_URL),
+        claudeCodeClient: createServiceClient(CLAUDE_CODE_PROMPT_API_URL),
+    });
     const nodeCommandRequests = new NodeCommandRequests({
         nodeShell: createNodeShellApi(nodeShellClient),
         postApprovalMessage: ({
@@ -106,6 +111,7 @@ export async function run(): Promise<void> {
         nodeCommandRequests,
         botUser,
         webhookSecretToken,
+        llmProviders,
     });
 
     logStartupStep('public routes registered');

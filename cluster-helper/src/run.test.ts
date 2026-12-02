@@ -34,6 +34,8 @@ const mocks = vi.hoisted(() => {
 vi.mock('./env', () => {
     return {
         API_DOMAIN: 'api.test',
+        LLM_SERVER_URL: null,
+        OPENROUTER_API_KEY: 'key',
         TG_CLUSTER_CHAT_ID: 1,
         TG_TOKEN_SENAEV_COM_BOT: 'token',
     };
@@ -165,6 +167,8 @@ describe('run', () => {
             'public server',
             'mtls server',
             'alerting heartbeat monitor',
+            'senaev-claude-code client',
+            'senaev-codex client',
             'node-shell client',
             'media-server-helper client',
             'senaev-code-tools client',
@@ -186,6 +190,8 @@ describe('run', () => {
             'public server',
             'mtls server',
             'alerting heartbeat monitor',
+            'senaev-claude-code client',
+            'senaev-codex client',
             'node-shell client',
             'media-server-helper client',
             'senaev-code-tools client',
