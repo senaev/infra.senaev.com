@@ -6,6 +6,7 @@ import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsF
 import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registerMtlsCallerAllowlist';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { ALLOWED_CALLERS } from './callers';
@@ -32,12 +33,12 @@ function isTimeoutMs(value: unknown, maxTimeoutMs: number): value is number {
 export type PromptRunLock = { running: boolean };
 
 /**
- * Reads `{ "prompt": "...", "model"?: "...", "timeoutMs"?: <ms> }`. Returns the request, or the
- * message of the 400 answer.
+ * Reads `{ "prompt": "...", "model"?: "...", "timeoutMs"?: <ms>, "withoutTools"?: true }`.
+ * Returns the request, or the message of the 400 answer.
  */
 export function parsePromptRequest(body: unknown, maxTimeoutMs: number): PromptRequest | string {
     const {
-        prompt, model, timeoutMs,
+        prompt, model, timeoutMs, withoutTools,
     } = (body ?? {}) as Record<string, unknown>;
 
     if (!isString(prompt) || prompt.trim() === '' || prompt.length > MAX_PROMPT_LENGTH) {
@@ -52,10 +53,15 @@ export function parsePromptRequest(body: unknown, maxTimeoutMs: number): PromptR
         return `timeoutMs must be an integer from ${MIN_TIMEOUT_MS} to ${maxTimeoutMs}`;
     }
 
+    if (withoutTools !== undefined && !isBoolean(withoutTools)) {
+        return 'withoutTools must be true or false';
+    }
+
     return {
         prompt,
         model,
         timeoutMs,
+        withoutTools: withoutTools ?? false,
     };
 }
 
@@ -91,6 +97,7 @@ function registerRunRoute<RawServer extends RawServerBase>(
             promptLength: promptRequest.prompt.length,
             model: promptRequest.model,
             timeoutMs: promptRequest.timeoutMs,
+            withoutTools: promptRequest.withoutTools,
         }, '🆕 Running a prompt');
 
         try {

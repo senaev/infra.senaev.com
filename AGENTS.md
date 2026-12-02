@@ -473,6 +473,12 @@ there; `values.yaml` lists the current ones.
   - `8443`, mTLS, for cluster-helper only (`callers.ts`): Tricky Dad.
   - Optional fields: `model`, `timeoutMs` (up to 60 minutes) and, for Codex, `reasoningEffort`;
     without them the run uses the model of the container and the 60-minute limit.
+  - `withoutTools: true` runs a prompt that only needs an answer: Claude with no tools, no MCP
+    servers and `dontAsk`; Codex in the read-only sandbox with no approvals, no web search, no connectors or plugins
+    and no env for its commands.
+    Tricky Dad always sends it, because its messages come from outside.
+  - A run that hits its limit gets SIGTERM, then SIGKILL, for its whole process group. The run
+    counts as going on (409 for others) until the CLI has exited.
   - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
   - 502 when the run fails, 409 while another run is going on (one run at a time for both ports).

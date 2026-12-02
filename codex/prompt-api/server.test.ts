@@ -58,6 +58,7 @@ describe('createPromptApiServer', () => {
                 model: undefined,
                 reasoningEffort: undefined,
                 timeoutMs: undefined,
+                withoutTools: false,
             },
         ]);
     });
@@ -77,6 +78,7 @@ describe('createPromptApiServer', () => {
                 model: 'gpt-6-luna',
                 reasoningEffort: 'low',
                 timeoutMs: 30_000,
+                withoutTools: true,
             },
         });
 
@@ -87,6 +89,7 @@ describe('createPromptApiServer', () => {
                 model: 'gpt-6-luna',
                 reasoningEffort: 'low',
                 timeoutMs: 30_000,
+                withoutTools: true,
             },
         ]);
     });
@@ -108,6 +111,10 @@ describe('createPromptApiServer', () => {
         {
             prompt: 'x',
             timeoutMs: 500,
+        },
+        {
+            prompt: 'x',
+            withoutTools: 'yes',
         },
         {
             prompt: 'x',

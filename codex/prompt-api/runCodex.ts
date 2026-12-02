@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
@@ -30,6 +30,12 @@ export type PromptRequest = {
     reasoningEffort: ReasoningEffort | undefined;
     /** The time limit of this run, or undefined for the default limit of the runner. */
     timeoutMs: number | undefined;
+    /**
+     * Runs in the read-only sandbox with no approvals, no web search, no connectors or plugins, and
+     * no env for its commands, instead of without a sandbox: for a prompt that only needs an
+     * answer, such as parsing a message that came from outside.
+     */
+    withoutTools: boolean;
 };
 
 export type PromptRunner = (request: PromptRequest) => Promise<PromptResult>;
@@ -106,8 +112,26 @@ const KILL_GRACE_MS = 10_000;
 // The end of stderr that a failed run without events reports.
 const STDERR_TAIL_LENGTH = 500;
 
+/**
+ * The CLI is spawned as the leader of its own process group (`detached`), so a signal to the
+ * group also reaches the commands it started. Falls back to the CLI alone when the group is gone.
+ */
+function killProcessGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+    try {
+        if (child.pid === undefined) {
+            throw new Error('The process has no pid');
+        }
+
+        process.kill(-child.pid, signal);
+    } catch {
+        child.kill(signal);
+    }
+}
+
 export const spawnCodex: CodexSpawner = (args) => {
     const child = spawn('codex', args, {
+        // Its own process group, so that kill() stops the commands that the CLI started too.
+        detached: true,
         stdio: [
             'pipe',
             'pipe',
@@ -132,11 +156,12 @@ export const spawnCodex: CodexSpawner = (args) => {
         writeStdin: (text) => child.stdin.end(text),
         onClose: (listener) => child.on('close', (code) => listener(stdout, stderr, code)),
         onError: (listener) => child.on('error', listener),
+        // The whole process group: the commands that the CLI started stop with it.
         kill: () => {
-            child.kill('SIGTERM');
+            killProcessGroup(child, 'SIGTERM');
             setTimeout(() => {
                 if (child.exitCode === null && child.signalCode === null) {
-                    child.kill('SIGKILL');
+                    killProcessGroup(child, 'SIGKILL');
                 }
             }, KILL_GRACE_MS).unref();
         },
@@ -164,7 +189,24 @@ export function createPromptRunner({
             'exec',
             '--json',
             '--skip-git-repo-check',
-            '--dangerously-bypass-approvals-and-sandbox',
+            ...request.withoutTools
+                ? [
+                    '--sandbox',
+                    'read-only',
+                    '--config',
+                    'approval_policy="never"',
+                    '--config',
+                    'web_search="disabled"',
+                    // No env for its commands: GH_TOKEN and the ssh-agent socket stay out of reach.
+                    '--config',
+                    'shell_environment_policy.inherit="none"',
+                    // No ChatGPT connectors and plugins: they reach the data of the account.
+                    '--disable',
+                    'apps',
+                    '--disable',
+                    'plugins',
+                ]
+                : ['--dangerously-bypass-approvals-and-sandbox'],
             ...request.model === undefined
                 ? []
                 : [

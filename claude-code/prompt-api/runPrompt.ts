@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 
 import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -19,6 +19,11 @@ export type PromptRequest = {
     model: string | undefined;
     /** The time limit of this run, or undefined for the default limit of the runner. */
     timeoutMs: number | undefined;
+    /**
+     * Runs with no tools and no MCP servers, and denies any permission request: for a prompt
+     * that only needs an answer, such as parsing a message that came from outside.
+     */
+    withoutTools: boolean;
 };
 
 export type PromptRunner = (request: PromptRequest) => Promise<PromptResult>;
@@ -63,8 +68,26 @@ export type ClaudeSpawner = (args: string[]) => SpawnedClaude;
 // After SIGTERM, the time the CLI has to stop before SIGKILL.
 const KILL_GRACE_MS = 10_000;
 
+/**
+ * The CLI is spawned as the leader of its own process group (`detached`), so a signal to the
+ * group also reaches the commands it started. Falls back to the CLI alone when the group is gone.
+ */
+function killProcessGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+    try {
+        if (child.pid === undefined) {
+            throw new Error('The process has no pid');
+        }
+
+        process.kill(-child.pid, signal);
+    } catch {
+        child.kill(signal);
+    }
+}
+
 export const spawnClaude: ClaudeSpawner = (args) => {
     const child = spawn('claude', args, {
+        // Its own process group, so that kill() stops the commands that the CLI started too.
+        detached: true,
         stdio: [
             'pipe',
             'pipe',
@@ -89,11 +112,12 @@ export const spawnClaude: ClaudeSpawner = (args) => {
         writeStdin: (text) => child.stdin.end(text),
         onClose: (listener) => child.on('close', () => listener(stdout, stderr)),
         onError: (listener) => child.on('error', listener),
+        // The whole process group: the commands that the CLI started stop with it.
         kill: () => {
-            child.kill('SIGTERM');
+            killProcessGroup(child, 'SIGTERM');
             setTimeout(() => {
                 if (child.exitCode === null && child.signalCode === null) {
-                    child.kill('SIGKILL');
+                    killProcessGroup(child, 'SIGKILL');
                 }
             }, KILL_GRACE_MS).unref();
         },
@@ -121,13 +145,23 @@ export function createPromptRunner({
             '--print',
             '--output-format',
             'json',
-            '--permission-mode',
-            'bypassPermissions',
+            ...request.withoutTools
+                ? [
+                    '--permission-mode',
+                    'dontAsk',
+                    '--tools',
+                    '',
+                    '--strict-mcp-config',
+                ]
+                : [
+                    '--permission-mode',
+                    'bypassPermissions',
+                ],
             '--model',
             request.model ?? model,
         ]);
         let settled = false;
-        // Settles the request once: the timeout does not wait for the process to close.
+        let timedOut = false;
         const settle = (finish: () => void) => {
             if (!settled) {
                 settled = true;
@@ -135,13 +169,26 @@ export function createPromptRunner({
                 finish();
             }
         };
+        // A run that takes too long is stopped, and the request fails only once the process has
+        // closed: until then the server counts the run as going on and starts no other one.
         const timer = setTimeout(() => {
-            settle(() => reject(new Error(`claude -p did not finish in ${runTimeoutMs} ms`)));
+            timedOut = true;
             child.kill();
         }, runTimeoutMs);
 
-        child.onError((error) => settle(() => reject(error)));
+        child.onError((error) => {
+            // After the timeout, an error means the kill failed: the close still ends the request.
+            if (!timedOut) {
+                settle(() => reject(error));
+            }
+        });
         child.onClose((stdout, stderr) => settle(() => {
+            if (timedOut) {
+                reject(new Error(`claude -p did not finish in ${runTimeoutMs} ms`));
+
+                return;
+            }
+
             try {
                 const promptResult = parsePromptResult(stdout);
 

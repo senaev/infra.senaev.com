@@ -12,6 +12,7 @@ function promptRequest(prompt: string, overrides: Partial<PromptRequest> = {}): 
         model: undefined,
         reasoningEffort: undefined,
         timeoutMs: undefined,
+        withoutTools: false,
         ...overrides,
     };
 }
@@ -22,6 +23,7 @@ const LUNA_REQUEST = promptRequest('x', {
     model: 'gpt-6-luna',
     reasoningEffort: 'low',
     timeoutMs: 1000,
+    withoutTools: true,
 });
 
 // The events of `codex exec --json` 0.170.0, shortened.
@@ -144,7 +146,7 @@ describe('createPromptRunner', () => {
         expect(fake.stdin).toBe('Weather in Madrid?');
     });
 
-    it('uses the model, the reasoning effort and the time limit of the request', async () => {
+    it('uses the model, the reasoning effort, the time limit and the read-only sandbox of the request', async () => {
         const { fake, spawn } = createFakeCodex();
         const run = createPromptRunner({
             spawnCodex: spawn,
@@ -156,7 +158,18 @@ describe('createPromptRunner', () => {
             'exec',
             '--json',
             '--skip-git-repo-check',
-            '--dangerously-bypass-approvals-and-sandbox',
+            '--sandbox',
+            'read-only',
+            '--config',
+            'approval_policy="never"',
+            '--config',
+            'web_search="disabled"',
+            '--config',
+            'shell_environment_policy.inherit="none"',
+            '--disable',
+            'apps',
+            '--disable',
+            'plugins',
             '--model',
             'gpt-6-luna',
             '--config',

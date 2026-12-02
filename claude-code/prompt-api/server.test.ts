@@ -58,6 +58,7 @@ describe('createPromptApiServer', () => {
                 prompt: 'Weather in Madrid?',
                 model: undefined,
                 timeoutMs: undefined,
+                withoutTools: false,
             },
         ]);
     });
@@ -76,6 +77,7 @@ describe('createPromptApiServer', () => {
                 prompt: 'x',
                 model: 'claude-haiku-4-5[1m]',
                 timeoutMs: 30_000,
+                withoutTools: true,
             },
         });
 
@@ -85,6 +87,7 @@ describe('createPromptApiServer', () => {
                 prompt: 'x',
                 model: 'claude-haiku-4-5[1m]',
                 timeoutMs: 30_000,
+                withoutTools: true,
             },
         ]);
     });
@@ -102,6 +105,10 @@ describe('createPromptApiServer', () => {
         {
             prompt: 'x',
             timeoutMs: 500,
+        },
+        {
+            prompt: 'x',
+            withoutTools: 'yes',
         },
         {
             prompt: 'x',

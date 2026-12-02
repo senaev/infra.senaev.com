@@ -126,6 +126,7 @@ describe('requestPromptApi', () => {
             model: 'gpt-6-luna',
             reasoningEffort: 'low',
             timeoutMs: 1000,
+            withoutTools: true,
         });
     });
 

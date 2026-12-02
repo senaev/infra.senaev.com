@@ -86,6 +86,9 @@ export async function requestPromptApi({
                 model: provider.model,
                 ...provider.reasoningEffort !== undefined && { reasoningEffort: provider.reasoningEffort },
                 timeoutMs: provider.timeoutMs,
+                // The message comes from outside: the CLI gets no tools, so a message that asks
+                // for a command cannot run one. The prompt line above is only guidance.
+                withoutTools: true,
             }),
             signal: controller.signal,
         });
