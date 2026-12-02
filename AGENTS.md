@@ -172,9 +172,11 @@ For the Telegram MCP connector, ask Claude Code to send a short Markdown message
 
 ### External uptime monitor (UptimeRobot)
 
-The public status page <https://stats.uptimerobot.com/mL37XfpFU7> is rendered by JavaScript,
-so read its JSON with `curl`: `https://stats.uptimerobot.com/api/getMonitorList/mL37XfpFU7`
-lists the monitors, and `statusClass` is `success` (up) or `danger` (down).
+UptimeRobot checks `senaev.com` and `senaev.ru` from outside the cluster, so use it to check
+whether they are up. Read its public API with `curl`:
+`https://stats.uptimerobot.com/api/getMonitorList/mL37XfpFU7`. It lists the monitors with
+`name`, `statusClass` (`success` is up, `danger` is down), `dailyRatios` (uptime % per day),
+`30dRatio`, `90dRatio` and `lastDowntime`.
 
 ## MCP endpoints
 
