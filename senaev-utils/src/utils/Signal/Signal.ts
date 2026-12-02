@@ -1,6 +1,6 @@
-import { SubscribableValue } from '../../types/SubscribableValue';
+import type { SubscribableValue } from '../../types/SubscribableValue';
 
-import { SignalCallback } from './SignalCallback';
+import type { SignalCallback } from './SignalCallback';
 
 /**
  * EventEmitter with consistent value, alternative to BehaviorSubject from RxJS

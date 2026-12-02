@@ -4,19 +4,14 @@
 
 ## Current status
 
-The vmagent migration is prepared for deployment. Obsidian Sync serves metrics on a
-existing mTLS listener on `8443`. The shared allowlist includes cluster-helper
-and vmagent, and either identity can use the vault API and metrics. vmagent uses
-`v1.137.0`, which includes the client certificate rotation fix, and mounts the
-`vmagent-tls` Secret in the `telemetry` namespace.
-
-The owner reports that Next.js has moved to mTLS. The Next.js Helm template on
-`main` still points to `http://obsidian-sync:8080`, so this change keeps that
-listener for published files. Align the checked-in deployment with the live
-configuration before removing the listener and its Service and NetworkPolicy entries.
-
-After deployment, confirm the HTTPS target is healthy, the vault inventory metrics
-still arrive, and vmagent continues scraping after renewal of `vmagent-tls`.
+vmagent scrapes obsidian-sync over mTLS on `8443` (deployed). The Next.js part is in the pull
+request "Serve published notes to nextjs-app over mTLS and close plain 8080": obsidian-sync
+serves the published files on its one mTLS port, `8443`, in a route scope allowed only to
+`nextjs-app.senaev-com.svc.cluster.local` (the vault API scope refuses it); nextjs-app calls it with the client certificate
+`nextjs-app-tls` through `createMtlsClient` and `watchTlsCredentials` of senaev-utils
+(`nextjs-app/utils/Notes/notesRemoteFetch.ts`, option B; #379 linked senaev-utils into nextjs-app). Plain `8080` is
+removed from the code, the Service and the NetworkPolicy. After its deploy: run the checks in
+Verification, then check the goal box.
 
 ## Goal
 
@@ -28,12 +23,12 @@ Two callers of obsidian-sync are still on plain HTTP `:8080`, the last open edge
 - **nextjs-app** (`senaev.com`, published notes and files): `GET /?note=<name>` and `GET /?file=<name.ext>`, no authentication.
 - **vmagent** (`/metrics`): the labels of `obsidian_vault_largest_file_bytes` hold a vault file path. Today nextjs-app can read them too.
 
-The result: plain `:8080` of obsidian-sync is gone. vmagent uses the shared vault API listener, and Next.js uses a separate published-file listener.
+The result: plain `:8080` of obsidian-sync is gone. vmagent uses the shared vault API listener, and Next.js uses the same listener, in its own route scope.
 
 ## Context before the migration
 
 - obsidian-sync runs two Fastify instances (`obsidian-sync/src/server/runVaultServer.ts`): mTLS `:8443` with the protected routes (allowed caller: cluster-helper only) and plain `:8080` with `registerPublicVaultRoutes` (the published-file routes and `/metrics`). The `TODO` there points at this project.
-- `registerMtlsCallerAllowlist` applies to the whole listener. The owner approved adding vmagent to the shared vault allowlist. Next.js uses a separate listener for published files.
+- `registerMtlsCallerAllowlist` applies to the whole listener. The owner approved adding vmagent to the shared vault allowlist. Each route group is a Fastify scope with its own allowlist, so Next.js shares port `8443` and reaches only the published files. The owner asked for no extra port per caller.
 - nextjs-app: Deployment in `senaev-com/templates/nextjs-app.yaml`, `NOTES_REMOTE_URL=http://obsidian-sync:8080`, node `hetzner`. The app is in [`nextjs-app/`](../../nextjs-app/): `const/NOTES_REMOTE_URL.ts`, `utils/Notes/getNoteFromRemote.ts`, `utils/Notes/checkNoteExistsOnRemote.ts` and `app/(pages)/notes_file/[id]/route.ts` all use the global `fetch`. Image `ghcr.io/senaev/nextjs-app:latest`, Node 24, Next.js 16.
 - vmagent: the operator runs it on **senaev-madrid** (`telemetry/vm-stack/values.yaml`, `vmagent.spec`). The scrape is `VMServiceScrape obsidian-sync` (`senaev-com/templates/obsidian-sync.yaml`, port `http`, `/metrics`). The targets are pod IPs, so the TLS server name must be set by hand. vmagent is `v1.136.0`; before v1.136.1 it did not use a rotated client certificate on a kept-alive connection ([VictoriaMetrics#10393](https://github.com/VictoriaMetrics/VictoriaMetrics/issues/10393)). Our leaves last 7 days and rotate at day 4.
 - obsidian-sync has no kubelet probe, so nothing else needs the plain port. Nothing else in the repo calls `obsidian-sync:8080` (`grep`: only `nextjs-app.yaml`). cluster-helper reaches the vault on `:8443`.
@@ -49,19 +44,20 @@ before changing the transport.
    and add vmagent to its shared allowlist. Keep `8080` for published files until
    the checked-in Next.js configuration is reconciled with the deployed mTLS setup.
 2. **NetworkPolicy.** Permit cluster-helper and vmagent to reach `8443`. Next.js
-   keeps access to the published-file listener during this change.
+   keeps access to the published files during this change.
 3. **Certificates** (client only, the same settings): `nextjs-app-tls` in `senaev-com` (`internal-mtls.yaml`) and `vmagent-tls` in `telemetry` (the vm-stack chart, because a Secret is namespaced and vmagent mounts it from its own namespace).
 4. **vmagent.** Mount the Secret through `vmagent.spec.secrets` (appears at `/etc/vm/secrets/vmagent-tls/`). The scrape becomes `scheme: https`, port `https`, `tlsConfig` with `caFile`, `certFile`, `keyFile` and `serverName: obsidian-sync.senaev-com.svc.cluster.local`. Use vmagent `v1.137.0`, which includes the fix for #10393.
-5. **nextjs-app.** The way is open question 2 below. In both ways `NOTES_REMOTE_URL` ends up pointing at the mTLS port, and the plain `http://obsidian-sync:8080` is gone from the chart.
+5. **nextjs-app.** The way is open question 2 below. The URL of obsidian-sync's mTLS port is the constant `NOTES_REMOTE_URL` in `nextjs-app/const/NOTES_REMOTE_URL.ts`, not an environment variable, and the plain `http://obsidian-sync:8080` is gone from the chart.
 6. **Tests.** Verify vmagent can reach metrics and the vault API over mTLS,
-   and an unlisted client certificate cannot reach either. Verify that port 8080
-   serves only published files.
+   and an unlisted client certificate cannot reach either. Verify that nextjs-app
+   reaches the published files over mTLS on 8443 and nothing else, and that
+   obsidian-sync has no plain HTTP listener left.
 7. **Docs and cleanup.** Update `AGENTS.md` (the mTLS table and the plain-port sentence), the comment in `obsidian-sync.yaml`, and the phase 1 follow-up in `projects/2026-11-15-11-00-inter-service-certificate-authentication/README.md` (📌 to ✅). Delete nothing in Vault: there is no token.
 
 ## Open questions
 
 ❓ **2. How does nextjs-app get its certificate?**
-- **A. A sidecar in the nextjs-app pod (recommended).** A small proxy of our own (a new top-level service in this repo, built by the same CI, using `createMtlsClient` and `watchTlsCredentials` from senaev-utils) listens on `127.0.0.1:8080` and forwards `GET` to `https://obsidian-sync.senaev-com.svc.cluster.local:8444` with the client certificate. nextjs-app then uses `NOTES_REMOTE_URL=http://127.0.0.1:8080` and keeps using the global `fetch`. The key is only in the sidecar, not in the public-facing container. One pull request here, one deploy. Cost: a new image to keep (about 60 lines plus tests) and a small extra memory request.
+- **A. A sidecar in the nextjs-app pod (recommended).** A small proxy of our own (a new top-level service in this repo, built by the same CI, using `createMtlsClient` and `watchTlsCredentials` from senaev-utils) listens on `127.0.0.1:8080` and forwards `GET` to `https://obsidian-sync.senaev-com.svc.cluster.local:8443` with the client certificate. nextjs-app then uses `NOTES_REMOTE_URL=http://127.0.0.1:8080` and keeps using the global `fetch`. The key is only in the sidecar, not in the public-facing container. One pull request here, one deploy. Cost: a new image to keep (about 60 lines plus tests) and a small extra memory request.
 - **B. Change the app.** `nextjs-app` uses `createMtlsClient` from the local `senaev-utils` package for the three fetches, with a certificate watcher and the Secret mounted into the app container. The coordinated infra deployment builds the app and obsidian-sync images and applies the Helm changes. Verify the standalone Next.js build bundles or traces `senaev-utils`, `undici` and `pino`.
 
 ❓ **3. Name of the sidecar service and its image** (only for option A). For example `obsidian-published-proxy` (what it forwards) or a generic `mtls-forward-proxy`. Recommended: the first, because it forwards one fixed origin and refuses any other method and path shape.

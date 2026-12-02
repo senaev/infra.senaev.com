@@ -45,11 +45,11 @@ describe('approval message', () => {
         expect(callback).toBeUndefined();
     });
 
-    it('shows the command as a code block and escapes the explanations', () => {
+    it('shows the formatted command as a code block and escapes the explanations', () => {
         const text = formatApprovalMessage({
             request: {
                 host: 'senaev-madrid',
-                command: 'echo ``` && ls',
+                command: 'echo \'```\' && ls; cat x',
                 context: 'Fix *the* [link](x)',
                 actionDescription: 'Lists files.',
                 expectedOutcome: 'A list.',
@@ -63,7 +63,7 @@ describe('approval message', () => {
         expect(text).toContain('🖥️ **Command for ==senaev\\-madrid==**');
         expect(text).not.toContain('Request:');
         expect(text).not.toContain('Timeout:');
-        expect(text).toContain('````\necho ``` && ls\n````');
+        expect(text).toContain('````\necho \'```\' \\\n  && ls\ncat x\n````');
         expect(text).toContain('Fix \\*the\\* \\[link\\]\\(x\\)');
         expect(text).toContain('Approve before 12:10:00 UTC');
         expect(endsWithOutcome).toBe(true);

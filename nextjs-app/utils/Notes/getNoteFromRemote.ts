@@ -1,4 +1,4 @@
-import { NOTES_REMOTE_URL } from 'const/NOTES_REMOTE_URL';
+import { fetchNotesRemote } from 'utils/Notes/notesRemoteFetch';
 
 const FIRST_DELIMITER = '---\n';
 const SECOND_DELIMITER = '\n---\n';
@@ -20,9 +20,9 @@ function removeFrontmatter(markdown: string): string {
 }
 
 export async function getNoteFromRemote(noteName: string): Promise<string | null> {
-    const url = `${NOTES_REMOTE_URL()}/?note=${encodeURIComponent(noteName)}`;
+    const path = `/?note=${encodeURIComponent(noteName)}`;
 
-    const response = await fetch(url);
+    const response = await fetchNotesRemote(path);
 
     if (response.status === 404) {
         // Drain the body instead of response.body?.cancel(): cancel() can hang

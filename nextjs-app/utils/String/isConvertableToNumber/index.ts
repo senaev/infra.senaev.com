@@ -1,4 +1,4 @@
-import { isString } from '../isString';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 /**
  * Checking that argument is string and can be converted to number

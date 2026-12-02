@@ -1,6 +1,6 @@
 import { basename } from 'path';
 
-import { NOTES_REMOTE_URL } from 'const/NOTES_REMOTE_URL';
+import { fetchNotesRemote } from 'utils/Notes/notesRemoteFetch';
 import { notFound } from 'next/navigation';
 import { NextResponse } from 'next/server';
 
@@ -8,8 +8,8 @@ export async function GET(request: Request): Promise<NextResponse> {
     const fileName = basename(request.url);
     const decodedId = decodeURIComponent(fileName);
 
-    const url = `${NOTES_REMOTE_URL()}/?file=${encodeURIComponent(decodedId)}`;
-    const response = await fetch(url);
+    const path = `/?file=${encodeURIComponent(decodedId)}`;
+    const response = await fetchNotesRemote(path);
 
     if (!response.ok) {
         return notFound();

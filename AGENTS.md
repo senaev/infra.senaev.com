@@ -170,6 +170,14 @@ for the last hour, then check the `📈 Grafana MCP message` logs of cluster-hel
 For the Telegram MCP connector, ask Claude Code to send a short Markdown message to the
 `owner` channel, then check that it arrived and the `✉️ Telegram MCP message` logs of cluster-helper.
 
+### External uptime monitor (UptimeRobot)
+
+UptimeRobot checks `senaev.com` and `senaev.ru` from outside the cluster, so use it to check
+whether they are up. Read its public API with `curl`:
+`https://stats.uptimerobot.com/api/getMonitorList/mL37XfpFU7`. It lists the monitors with
+`name`, `statusClass` (`success` is up, `danger` is down), `dailyRatios` (uptime % per day),
+`30dRatio`, `90dRatio` and `lastDowntime`.
+
 ## MCP endpoints
 
 cluster-helper serves OAuth-protected MCP endpoints on `mcp.senaev.com` and uses the
@@ -251,6 +259,9 @@ is read. Code: `cluster-helper/src/telegramPublicApi.ts`. See
 Our Node.js services call each other with mTLS, not tokens. A service accepts a request only with a
 valid client certificate of our private CA, and only from the services it allows. Fail closed: never
 fall back to plain HTTP or a token.
+
+Each service exposes one mTLS port, shared by all its callers. The service checks the name in the caller's client certificate for each group of routes, so
+every caller reaches only the routes allowed to it.
 
 ## Node shell
 
