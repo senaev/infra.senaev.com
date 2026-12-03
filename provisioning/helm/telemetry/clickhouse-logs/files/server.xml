@@ -5,8 +5,8 @@
         <log remove="1"/>
         <errorlog remove="1"/>
     </logger>
-    <!-- The users log in by client certificate (users.xml). The plain port 9000 stays only for
-         the init scripts of the image, on localhost. -->
+    <!-- The users log in by client certificate (users.xml). The plain ports 9000 and 8123 stay
+         for the init scripts of the image; no Service or NetworkPolicy exposes them. -->
     <tcp_port_secure>9440</tcp_port_secure>
     <openSSL>
         <server>

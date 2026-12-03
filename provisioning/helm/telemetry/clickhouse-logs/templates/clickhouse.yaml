@@ -69,18 +69,14 @@ spec:
           ports:
             - name: native-tls
               containerPort: 9440
-            - name: http
-              containerPort: 8123
           startupProbe:
-            httpGet:
-              path: /ping
-              port: http
+            tcpSocket:
+              port: native-tls
             periodSeconds: 2
             failureThreshold: 90
           readinessProbe:
-            httpGet:
-              path: /ping
-              port: http
+            tcpSocket:
+              port: native-tls
             periodSeconds: 5
           resources:
             {{- toYaml .Values.clickhouse.resources | nindent 12 }}
