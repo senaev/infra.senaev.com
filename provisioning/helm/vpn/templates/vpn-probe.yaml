@@ -192,7 +192,6 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMPodScrape
 metadata:
   name: vpn-probe
-  # vm-operator watches only telemetry.
   namespace: telemetry
 spec:
   namespaceSelector:

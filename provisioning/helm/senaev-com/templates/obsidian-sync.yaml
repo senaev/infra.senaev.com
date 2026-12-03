@@ -110,7 +110,6 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: obsidian-sync
-  # vm-operator watches only telemetry.
   namespace: telemetry
 spec:
   namespaceSelector:

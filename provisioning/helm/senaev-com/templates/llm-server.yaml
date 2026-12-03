@@ -200,7 +200,6 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: llm-server
-  # vm-operator watches only telemetry.
   namespace: telemetry
 spec:
   namespaceSelector:
