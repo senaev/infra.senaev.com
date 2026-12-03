@@ -16,6 +16,9 @@ global:
       kind: ClusterIssuer
       group: cert-manager.io
 
+  # Basic-auth Middlewares and their Secrets live here, so Traefik needs no Secrets elsewhere for them.
+  traefikNamespace: traefik
+
   telegramClusterChatId: "-1003971743999"
   telegramMediaServerChatId: "-1003923897462"
   telegramVpnSubscriptionChatId: "-1003702952069"

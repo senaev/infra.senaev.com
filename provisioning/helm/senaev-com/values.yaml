@@ -347,6 +347,7 @@ llmServer:
     - cluster-helper
 
 ingress:
+  # middleware: a Middleware in this namespace. basicAuthMiddleware: one in global.traefikNamespace.
   entries:
     - name: senaev-com-direct
       className: traefik-hetzner
@@ -421,28 +422,28 @@ ingress:
           port: 3000
     - name: senaev-com-unmanic
       className: traefik-hetzner
-      middleware: unmanic-basicauth
+      basicAuthMiddleware: unmanic-basicauth
       hosts:
         - host: unmanic.senaev.com
           service: unmanic
           port: 8888
     - name: senaev-ru-unmanic
       className: traefik-firstvds
-      middleware: unmanic-basicauth
+      basicAuthMiddleware: unmanic-basicauth
       hosts:
         - host: unmanic.senaev.ru
           service: unmanic
           port: 8888
     - name: senaev-com-prowlarr
       className: traefik-hetzner
-      middleware: prowlarr-basicauth
+      basicAuthMiddleware: prowlarr-basicauth
       hosts:
         - host: prowlarr.senaev.com
           service: prowlarr
           port: 9696
     - name: senaev-ru-prowlarr
       className: traefik-firstvds
-      middleware: prowlarr-basicauth
+      basicAuthMiddleware: prowlarr-basicauth
       hosts:
         - host: prowlarr.senaev.ru
           service: prowlarr

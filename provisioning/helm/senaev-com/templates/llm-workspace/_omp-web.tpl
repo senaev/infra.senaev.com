@@ -37,7 +37,7 @@ apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: {{ printf "%s-omp-web-basicauth" .Values.name }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ .Values.global.traefikNamespace }}
 spec:
   refreshInterval: 30s
   secretStoreRef:
@@ -78,7 +78,7 @@ apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: {{ printf "%s-omp-web-basicauth" .Values.name }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ .Values.global.traefikNamespace }}
 spec:
   basicAuth:
     secret: {{ printf "%s-omp-web-basicauth" .Values.name }}
@@ -289,7 +289,7 @@ metadata:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
     traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-{{ .Values.name }}-omp-web-basicauth@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Values.global.traefikNamespace }}-{{ .Values.name }}-omp-web-basicauth@kubernetescrd
 spec:
   ingressClassName: {{ printf "traefik-%s" .Values.traefik }}
   tls:
