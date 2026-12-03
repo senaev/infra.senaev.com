@@ -101,6 +101,11 @@ Never merge a pull request without the user's approval of that exact pull reques
 
 Before merging, read all pull request comments and handle any open ones.
 
+## Code Review Rules
+
+Review every change against [`CODING_GUIDELINES.md`](CODING_GUIDELINES.md) and flag each
+violation of it as P1.
+
 ## Service Deployment
 
 Charts live under `provisioning/helm/<chart>/` or grouped as
