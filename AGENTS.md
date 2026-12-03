@@ -254,9 +254,11 @@ while node-exporter samples are fresh, and Alertmanager sends it every minute to
 When no heartbeat arrives for 5 minutes, cluster-helper posts `🚨 Alerting is down` to the
 cluster Telegram chat once, and `✅ Alerting recovered` when heartbeats return
 (`cluster-helper/src/alerts/alertingHeartbeatMonitor.ts`). The reported outage is saved in
-`/state/alerting-heartbeat.json` via `createOutageReport` (hostPath volume `clusterHelper.stateVolumePath`; the save is best effort), so if the pod
-restarts during an outage, the first real heartbeat after the restart still sends the recovery
-message. After a restart it waits 5 minutes before judging. It does not cover an outage of hetzner itself.
+`/state/alerting-heartbeat.json` via `createOutageReport` (hostPath volume
+`clusterHelper.stateVolumePath` on the hetzner node), so if the pod restarts during an outage, the
+first real heartbeat after the restart still sends the recovery message. The save is best effort:
+if it fails, or the file is lost, that message is not sent. The Deployment uses `Recreate`, so two
+monitors never share the file. After a restart it waits 5 minutes before judging. It does not cover an outage of hetzner itself.
 
 ## Telegram public API
 

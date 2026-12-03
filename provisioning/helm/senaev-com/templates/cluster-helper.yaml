@@ -26,6 +26,8 @@ metadata:
     app: cluster-helper
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: cluster-helper
