@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 
 import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
+import { deepEqual } from 'senaev-utils/src/utils/Object/deepEqual/deepEqual';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 
 import { logger } from '../logger';
@@ -28,10 +29,7 @@ export function createOutageReport(filePath: string): Signal<ReportedOutage | nu
         }
     }
 
-    const outageReport = new Signal<ReportedOutage | null>(
-        outage,
-        (currentOutage, nextOutage) => currentOutage?.silentSince === nextOutage?.silentSince
-    );
+    const outageReport = new Signal<ReportedOutage | null>(outage, deepEqual);
 
     outageReport.subscribe((newOutage) => {
         try {
