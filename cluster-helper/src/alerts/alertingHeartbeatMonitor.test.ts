@@ -8,8 +8,8 @@ import {
     type AlertingHeartbeatMonitor,
     createAlertingHeartbeatMonitor,
     formatDurationMinutes,
-    type ReportedOutage,
 } from './alertingHeartbeatMonitor';
+import type { OutageReport, ReportedOutage } from './outageReport';
 
 vi.mock('../logger', () => {
     return {
@@ -26,14 +26,34 @@ const MINUTE = 60_000;
 
 let monitor: AlertingHeartbeatMonitor;
 let notify: ReturnType<typeof vi.fn<(markdown: string) => Promise<void>>>;
-let saveReportedOutage: ReturnType<typeof vi.fn<(reportedOutage: ReportedOutage | null) => Promise<void>>>;
+let outageReport: OutageReport;
+let setOutage: ReturnType<typeof vi.fn<(outage: ReportedOutage | null) => Promise<void>>>;
+let retrySave: ReturnType<typeof vi.fn<() => Promise<void>>>;
+
+/** An outage report that keeps the outage in memory, as a report that has just read its file. */
+function createOutageReportWith(outage: ReportedOutage | null): OutageReport {
+    let current = outage;
+
+    setOutage = vi.fn((newOutage: ReportedOutage | null) => {
+        current = newOutage;
+
+        return Promise.resolve();
+    });
+    retrySave = vi.fn(() => Promise.resolve());
+
+    return {
+        getOutage: () => current,
+        setOutage,
+        retrySave,
+    };
+}
 
 /** Starts a monitor, as after a restart of the pod: `reportedOutage` is what the previous run saved. */
 function startMonitor(reportedOutage: ReportedOutage | null): AlertingHeartbeatMonitor {
+    outageReport = createOutageReportWith(reportedOutage);
     const newMonitor = createAlertingHeartbeatMonitor({
         notify,
-        reportedOutage,
-        saveReportedOutage,
+        outageReport,
     });
 
     newMonitor.start();
@@ -53,7 +73,6 @@ function getMessage(index: number): string {
 beforeEach(() => {
     vi.useFakeTimers({ now: START });
     notify = vi.fn(async () => {});
-    saveReportedOutage = vi.fn(async () => {});
     monitor = startMonitor(null);
 });
 
@@ -167,24 +186,24 @@ describe('createAlertingHeartbeatMonitor', () => {
         expect(message).toContain('**Alerting recovered**');
     });
 
-    describe('saved state', () => {
-        it('saves the outage once it is reported and clears it on the recovery', async () => {
+    describe('outage report', () => {
+        it('sets the outage once it is reported and clears it on the recovery', async () => {
             await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
-            expect(saveReportedOutage).toHaveBeenCalledTimes(1);
-            expect(saveReportedOutage).toHaveBeenLastCalledWith({ silentSince: START });
+            expect(setOutage).toHaveBeenCalledTimes(1);
+            expect(setOutage).toHaveBeenLastCalledWith({ silentSince: START });
 
             await monitor.recordHeartbeat();
-            expect(saveReportedOutage).toHaveBeenCalledTimes(2);
-            expect(saveReportedOutage).toHaveBeenLastCalledWith(null);
+            expect(setOutage).toHaveBeenCalledTimes(2);
+            expect(setOutage).toHaveBeenLastCalledWith(null);
         });
 
-        it('saves nothing while heartbeats arrive', async () => {
+        it('sets nothing while heartbeats arrive', async () => {
             for (let minute = 0; minute < 10; minute++) {
                 await advance(MINUTE);
                 await monitor.recordHeartbeat();
             }
 
-            expect(saveReportedOutage).not.toHaveBeenCalled();
+            expect(setOutage).not.toHaveBeenCalled();
         });
 
         it('reports the recovery after a restart as soon as the first heartbeat arrives', async () => {
@@ -199,7 +218,7 @@ describe('createAlertingHeartbeatMonitor', () => {
 
             expect(message).toContain('**Alerting recovered**');
             expect(message).toContain('after 21 min without them');
-            expect(saveReportedOutage).toHaveBeenLastCalledWith(null);
+            expect(setOutage).toHaveBeenLastCalledWith(null);
         });
 
         it('does not report a recovery after a restart while no heartbeat has arrived', async () => {
@@ -218,22 +237,13 @@ describe('createAlertingHeartbeatMonitor', () => {
             await advance(2 * ALERTING_HEARTBEAT_TIMEOUT_MS);
 
             expect(notify).not.toHaveBeenCalled();
-            expect(saveReportedOutage).not.toHaveBeenCalled();
+            expect(setOutage).not.toHaveBeenCalled();
         });
 
-        it('retries a failed save on the next check without sending the report again', async () => {
-            saveReportedOutage.mockRejectedValueOnce(new Error('Disk is full'));
+        it('asks the report to retry a failed save on every check', async () => {
+            await advance(3 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
 
-            await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
-            expect(saveReportedOutage).toHaveBeenCalledTimes(1);
-
-            await advance(ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-            expect(saveReportedOutage).toHaveBeenCalledTimes(2);
-            expect(saveReportedOutage).toHaveBeenLastCalledWith({ silentSince: START });
-
-            await advance(5 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-            expect(saveReportedOutage).toHaveBeenCalledTimes(2);
-            expect(notify).toHaveBeenCalledTimes(1);
+            expect(retrySave).toHaveBeenCalledTimes(3);
         });
     });
 
