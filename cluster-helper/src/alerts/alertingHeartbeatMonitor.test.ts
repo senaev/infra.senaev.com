@@ -3,6 +3,8 @@ import {
     afterEach, beforeEach, describe, expect, it, type MockInstance, vi,
 } from 'vitest';
 
+import { logger } from '../logger';
+
 import {
     ALERTING_HEARTBEAT_CHECK_INTERVAL_MS,
     ALERTING_HEARTBEAT_TIMEOUT_MS,
@@ -115,17 +117,13 @@ describe('createAlertingHeartbeatMonitor', () => {
         expect(message3).toContain('after 6 min without them');
     });
 
-    it('retries the report on the next check when Telegram fails', async () => {
+    it('does not retry a report that failed to send', async () => {
         notify.mockRejectedValueOnce(new Error('Telegram is down'));
 
-        await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
+        await advance(ALERTING_HEARTBEAT_TIMEOUT_MS + 5 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
+
         expect(notify).toHaveBeenCalledTimes(1);
-
-        await advance(ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-        expect(notify).toHaveBeenCalledTimes(2);
-
-        await advance(5 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-        expect(notify).toHaveBeenCalledTimes(2);
+        expect(logger.error).toHaveBeenCalledTimes(1);
     });
 
     it('does not send twice when checks come while a report is being sent', async () => {
@@ -156,21 +154,6 @@ describe('createAlertingHeartbeatMonitor', () => {
 
         expect(notify).toHaveBeenCalledTimes(2);
         const message = getMessage(1);
-
-        expect(message).toContain('**Alerting recovered**');
-    });
-
-    it('retries a failed recovery report until it is sent, then only once', async () => {
-        await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
-        notify.mockRejectedValueOnce(new Error('Telegram is down'));
-        await heartbeat();
-        expect(notify).toHaveBeenCalledTimes(2);
-
-        await advance(2 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-        await heartbeat();
-
-        expect(notify).toHaveBeenCalledTimes(3);
-        const message = getMessage(2);
 
         expect(message).toContain('**Alerting recovered**');
     });
