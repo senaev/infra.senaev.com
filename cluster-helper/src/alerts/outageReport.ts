@@ -1,4 +1,6 @@
-import { mkdir, readFile } from 'node:fs/promises';
+import {
+    mkdir, readFile, rm,
+} from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
@@ -20,10 +22,8 @@ export type OutageReport = {
     setOutage: (outage: ReportedOutage | null) => Promise<void>;
 };
 
-type OutageReportFileContent = { reportedOutageSince: number | null };
-
 /**
- * A missing file means there was no outage. An unreadable file is treated the same way and logged:
+ * The file exists only while an outage is reported, so a missing file means there was none. An unreadable file is treated the same way and logged:
  * the caller must start either way, and the worst case is one missed recovery message.
  */
 async function readOutage(filePath: string): Promise<ReportedOutage | null> {
@@ -40,10 +40,10 @@ async function readOutage(filePath: string): Promise<ReportedOutage | null> {
     }
 
     try {
-        const parsed = JSON.parse(content) as Partial<OutageReportFileContent>;
+        const parsed = JSON.parse(content) as Partial<ReportedOutage> | null;
 
-        if (isFiniteNumber(parsed.reportedOutageSince)) {
-            return { silentSince: parsed.reportedOutageSince };
+        if (isFiniteNumber(parsed?.silentSince)) {
+            return { silentSince: parsed.silentSince };
         }
 
         return null;
@@ -55,9 +55,14 @@ async function readOutage(filePath: string): Promise<ReportedOutage | null> {
 }
 
 async function writeOutage(filePath: string, outage: ReportedOutage | null): Promise<void> {
-    const fileContent: OutageReportFileContent = { reportedOutageSince: outage?.silentSince ?? null };
+    if (outage === null) {
+        await rm(filePath, { force: true });
+
+        return;
+    }
+
     const directory = dirname(filePath);
-    const content = `${JSON.stringify(fileContent)}\n`;
+    const content = `${JSON.stringify(outage)}\n`;
 
     await mkdir(directory, { recursive: true });
     await replaceFileAtomically(filePath, content);

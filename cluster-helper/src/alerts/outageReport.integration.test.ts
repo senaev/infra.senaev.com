@@ -83,6 +83,18 @@ describe('createOutageReport', () => {
         expect(secondReportOutage).toBeNull();
     });
 
+    it('removes the file when the outage is cleared, also when there is none', async () => {
+        const outageReport = await createOutageReport(filePath);
+
+        await outageReport.setOutage(null);
+        await outageReport.setOutage({ silentSince: 1 });
+        await outageReport.setOutage(null);
+        await outageReport.setOutage(null);
+        const names = await readdir(stateDirectory);
+
+        expect(names).toEqual([]);
+    });
+
     it('leaves only the file in its directory after several saves', async () => {
         const outageReport = await createOutageReport(filePath);
 
@@ -95,14 +107,14 @@ describe('createOutageReport', () => {
         expect(names).toEqual(['outage.json']);
     });
 
-    it('writes plain JSON that holds only the start time of the outage', async () => {
+    it('writes the outage as plain JSON', async () => {
         const outageReport = await createOutageReport(filePath);
 
         await outageReport.setOutage({ silentSince: 1_796_288_000_000 });
         const content = await readFile(filePath, 'utf8');
         const fileContent: unknown = JSON.parse(content);
 
-        expect(fileContent).toEqual({ reportedOutageSince: 1_796_288_000_000 });
+        expect(fileContent).toEqual({ silentSince: 1_796_288_000_000 });
     });
 
     it.each([
@@ -112,7 +124,7 @@ describe('createOutageReport', () => {
         ],
         [
             'an unexpected shape',
-            '{"reportedOutageSince":"yesterday"}',
+            '{"silentSince":"yesterday"}',
         ],
         [
             'no outage field',
@@ -134,7 +146,7 @@ describe('createOutageReport', () => {
         const firstReport = await createOutageReport(filePath);
 
         await firstReport.setOutage({ silentSince: 1 });
-        await writeFile(filePath, '{"reportedOutageSince":"yesterday"}');
+        await writeFile(filePath, '{"silentSince":"yesterday"}');
         await createOutageReport(filePath);
         expect(mocks.loggerError).not.toHaveBeenCalled();
 
