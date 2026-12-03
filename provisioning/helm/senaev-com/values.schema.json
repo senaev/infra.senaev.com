@@ -239,30 +239,11 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "enabled",
-              "hostname",
-              "secrets"
+              "enabled"
             ],
             "properties": {
               "enabled": {
                 "type": "boolean"
-              },
-              "hostname": {
-                "type": "string",
-                "minLength": 1
-              },
-              "secrets": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "ompHtpasswd"
-                ],
-                "properties": {
-                  "ompHtpasswd": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                }
               }
             }
           },
