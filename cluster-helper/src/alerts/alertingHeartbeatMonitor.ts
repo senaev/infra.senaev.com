@@ -116,7 +116,7 @@ export function createAlertingHeartbeatMonitor({
                         return;
                     }
 
-                    await outageReport.setOutage({ silentSince });
+                    outageReport.setOutage({ silentSince });
                     logger.warn({ lastHeartbeatAt }, '🚨 Alerting heartbeat lost, reported to Telegram');
                 } else if (!isDown && reportedOutage !== null && lastHeartbeatAt !== null) {
                     // A heartbeat is required: the start of this process counts as one for the
@@ -127,7 +127,7 @@ export function createAlertingHeartbeatMonitor({
                         return;
                     }
 
-                    await outageReport.setOutage(null);
+                    outageReport.setOutage(null);
                     logger.info('✅ Alerting heartbeat is back, reported to Telegram');
                 } else {
                     return;

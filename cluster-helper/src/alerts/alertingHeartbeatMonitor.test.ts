@@ -27,7 +27,7 @@ const MINUTE = 60_000;
 let monitor: AlertingHeartbeatMonitor;
 let notify: ReturnType<typeof vi.fn<(markdown: string) => Promise<void>>>;
 let outageReport: OutageReport;
-let setOutage: ReturnType<typeof vi.fn<(outage: ReportedOutage | null) => Promise<void>>>;
+let setOutage: ReturnType<typeof vi.fn<(outage: ReportedOutage | null) => void>>;
 
 /** An outage report that keeps the outage in memory, as a report that has just read its file. */
 function createOutageReportWith(outage: ReportedOutage | null): OutageReport {
@@ -35,8 +35,6 @@ function createOutageReportWith(outage: ReportedOutage | null): OutageReport {
 
     setOutage = vi.fn((newOutage: ReportedOutage | null) => {
         current = newOutage;
-
-        return Promise.resolve();
     });
 
     return {

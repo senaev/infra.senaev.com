@@ -122,7 +122,7 @@ export async function run(): Promise<void> {
                 token: TG_TOKEN_SENAEV_COM_BOT,
             });
         },
-        outageReport: await createOutageReport(ALERTING_HEARTBEAT_OUTAGE_FILE),
+        outageReport: createOutageReport(ALERTING_HEARTBEAT_OUTAGE_FILE),
     });
 
     subscribeShutdown(() => alertingHeartbeatMonitor.stop());

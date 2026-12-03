@@ -1,6 +1,6 @@
 import {
-    mkdtemp, readdir, readFile, rm, writeFile,
-} from 'node:fs/promises';
+    mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -22,27 +22,27 @@ let directory: string;
 let stateDirectory: string;
 let filePath: string;
 
-beforeEach(async () => {
+beforeEach(() => {
     const systemTemporaryDirectory = tmpdir();
     const prefix = join(systemTemporaryDirectory, 'outage-report-');
 
-    directory = await mkdtemp(prefix);
+    directory = mkdtempSync(prefix);
     // The directory of the file does not exist yet, as on the first start with a new volume.
     stateDirectory = join(directory, 'state');
     filePath = join(stateDirectory, 'outage.json');
     mocks.loggerError.mockReset();
 });
 
-afterEach(async () => {
-    await rm(directory, {
+afterEach(() => {
+    rmSync(directory, {
         recursive: true,
         force: true,
     });
 });
 
 describe('createOutageReport', () => {
-    it('has no outage when the file does not exist, without an error', async () => {
-        const outageReport = await createOutageReport(filePath);
+    it('has no outage when the file does not exist, without an error', () => {
+        const outageReport = createOutageReport(filePath);
 
         const outageReportOutage = outageReport.getOutage();
 
@@ -50,68 +50,68 @@ describe('createOutageReport', () => {
         expect(mocks.loggerError).not.toHaveBeenCalled();
     });
 
-    it('returns the outage that was set', async () => {
-        const outageReport = await createOutageReport(filePath);
+    it('returns the outage that was set', () => {
+        const outageReport = createOutageReport(filePath);
 
-        await outageReport.setOutage({ silentSince: 1_796_288_000_000 });
+        outageReport.setOutage({ silentSince: 1_796_288_000_000 });
 
         const outageReportOutage = outageReport.getOutage();
 
         expect(outageReportOutage).toEqual({ silentSince: 1_796_288_000_000 });
     });
 
-    it('gives a new report the outage of the previous one, as after a restart', async () => {
-        const firstReport = await createOutageReport(filePath);
+    it('gives a new report the outage of the previous one, as after a restart', () => {
+        const firstReport = createOutageReport(filePath);
 
-        await firstReport.setOutage({ silentSince: 1_796_288_000_000 });
-        const secondReport = await createOutageReport(filePath);
+        firstReport.setOutage({ silentSince: 1_796_288_000_000 });
+        const secondReport = createOutageReport(filePath);
 
         const secondReportOutage = secondReport.getOutage();
 
         expect(secondReportOutage).toEqual({ silentSince: 1_796_288_000_000 });
     });
 
-    it('gives a new report no outage after it was cleared', async () => {
-        const firstReport = await createOutageReport(filePath);
+    it('gives a new report no outage after it was cleared', () => {
+        const firstReport = createOutageReport(filePath);
 
-        await firstReport.setOutage({ silentSince: 1_796_288_000_000 });
-        await firstReport.setOutage(null);
-        const secondReport = await createOutageReport(filePath);
+        firstReport.setOutage({ silentSince: 1_796_288_000_000 });
+        firstReport.setOutage(null);
+        const secondReport = createOutageReport(filePath);
 
         const secondReportOutage = secondReport.getOutage();
 
         expect(secondReportOutage).toBeNull();
     });
 
-    it('removes the file when the outage is cleared, also when there is none', async () => {
-        const outageReport = await createOutageReport(filePath);
+    it('removes the file when the outage is cleared, also when there is none', () => {
+        const outageReport = createOutageReport(filePath);
 
-        await outageReport.setOutage(null);
-        await outageReport.setOutage({ silentSince: 1 });
-        await outageReport.setOutage(null);
-        await outageReport.setOutage(null);
-        const names = await readdir(stateDirectory);
+        outageReport.setOutage(null);
+        outageReport.setOutage({ silentSince: 1 });
+        outageReport.setOutage(null);
+        outageReport.setOutage(null);
+        const names = readdirSync(stateDirectory);
 
         expect(names).toEqual([]);
     });
 
-    it('leaves only the file in its directory after several saves', async () => {
-        const outageReport = await createOutageReport(filePath);
+    it('leaves only the file in its directory after several saves', () => {
+        const outageReport = createOutageReport(filePath);
 
-        await outageReport.setOutage({ silentSince: 1 });
-        await outageReport.setOutage(null);
-        await outageReport.setOutage({ silentSince: 2 });
+        outageReport.setOutage({ silentSince: 1 });
+        outageReport.setOutage(null);
+        outageReport.setOutage({ silentSince: 2 });
 
-        const names = await readdir(stateDirectory);
+        const names = readdirSync(stateDirectory);
 
         expect(names).toEqual(['outage.json']);
     });
 
-    it('writes the outage as plain JSON', async () => {
-        const outageReport = await createOutageReport(filePath);
+    it('writes the outage as plain JSON', () => {
+        const outageReport = createOutageReport(filePath);
 
-        await outageReport.setOutage({ silentSince: 1_796_288_000_000 });
-        const content = await readFile(filePath, 'utf8');
+        outageReport.setOutage({ silentSince: 1_796_288_000_000 });
+        const content = readFileSync(filePath, 'utf8');
         const fileContent: unknown = JSON.parse(content);
 
         expect(fileContent).toEqual({ silentSince: 1_796_288_000_000 });
@@ -130,39 +130,39 @@ describe('createOutageReport', () => {
             'no outage field',
             '{}',
         ],
-    ])('starts without an outage when the file holds %s', async (_name, content) => {
-        const firstReport = await createOutageReport(filePath);
+    ])('starts without an outage when the file holds %s', (_name, content) => {
+        const firstReport = createOutageReport(filePath);
 
-        await firstReport.setOutage({ silentSince: 1 });
-        await writeFile(filePath, content);
-        const secondReport = await createOutageReport(filePath);
+        firstReport.setOutage({ silentSince: 1 });
+        writeFileSync(filePath, content);
+        const secondReport = createOutageReport(filePath);
 
         const secondReportOutage = secondReport.getOutage();
 
         expect(secondReportOutage).toBeNull();
     });
 
-    it('logs an error when the file holds invalid JSON, but not for a wrong shape', async () => {
-        const firstReport = await createOutageReport(filePath);
+    it('logs an error when the file holds invalid JSON, but not for a wrong shape', () => {
+        const firstReport = createOutageReport(filePath);
 
-        await firstReport.setOutage({ silentSince: 1 });
-        await writeFile(filePath, '{"silentSince":"yesterday"}');
-        await createOutageReport(filePath);
+        firstReport.setOutage({ silentSince: 1 });
+        writeFileSync(filePath, '{"silentSince":"yesterday"}');
+        createOutageReport(filePath);
         expect(mocks.loggerError).not.toHaveBeenCalled();
 
-        await writeFile(filePath, '{oops');
-        await createOutageReport(filePath);
+        writeFileSync(filePath, '{oops');
+        createOutageReport(filePath);
         expect(mocks.loggerError).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the outage in memory and logs when the save fails', async () => {
+    it('keeps the outage in memory and logs when the save fails', () => {
         // A regular file in place of the directory makes every save fail.
-        await writeFile(stateDirectory, 'not a directory');
-        const outageReport = await createOutageReport(filePath);
+        writeFileSync(stateDirectory, 'not a directory');
+        const outageReport = createOutageReport(filePath);
 
         // Reading through a file as a directory fails too and is logged on its own.
         mocks.loggerError.mockReset();
-        await outageReport.setOutage({ silentSince: 5 });
+        outageReport.setOutage({ silentSince: 5 });
         const outage = outageReport.getOutage();
 
         expect(outage).toEqual({ silentSince: 5 });

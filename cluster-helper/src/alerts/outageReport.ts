@@ -1,11 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import {
-    mkdir, readFile, rm,
-} from 'node:fs/promises';
+    mkdirSync, readFileSync, renameSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { dirname } from 'node:path';
 
 import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { logger } from '../logger';
 
@@ -16,21 +16,22 @@ export type OutageReport = {
     /** The outage the chat was told about, or `null` when there is none. */
     getOutage: () => ReportedOutage | null;
     /**
-     * Sets what the chat was told and saves it to the file. The save is expected to succeed: a
-     * failure is logged, not thrown and not retried, and the new value stays in memory.
+     * Sets what the chat was told and saves it to the file before it returns. The save is
+     * expected to succeed: a failure is logged, not thrown and not retried, and the new value stays
+     * in memory. The file is small and written rarely, so the calls are synchronous.
      */
-    setOutage: (outage: ReportedOutage | null) => Promise<void>;
+    setOutage: (outage: ReportedOutage | null) => void;
 };
 
 /**
  * The file exists only while an outage is reported, so a missing file means there was none. An unreadable file is treated the same way and logged:
  * the caller must start either way, and the worst case is one missed recovery message.
  */
-async function readOutage(filePath: string): Promise<ReportedOutage | null> {
+function readOutage(filePath: string): ReportedOutage | null {
     let content: string;
 
     try {
-        content = await readFile(filePath, 'utf8');
+        content = readFileSync(filePath, 'utf8');
     } catch (error) {
         if (!isNotFoundError(error)) {
             logger.error(error, '❌ Failed to read the outage report, starting without it');
@@ -54,18 +55,28 @@ async function readOutage(filePath: string): Promise<ReportedOutage | null> {
     }
 }
 
-async function writeOutage(filePath: string, outage: ReportedOutage | null): Promise<void> {
+function writeOutage(filePath: string, outage: ReportedOutage | null): void {
     if (outage === null) {
-        await rm(filePath, { force: true });
+        rmSync(filePath, { force: true });
 
         return;
     }
 
     const directory = dirname(filePath);
     const content = `${JSON.stringify(outage)}\n`;
+    // Next to the file, so the rename stays on one filesystem and swaps the content atomically.
+    const temporaryPath = `${filePath}.${randomBytes(6).toString('hex')}.tmp`;
 
-    await mkdir(directory, { recursive: true });
-    await replaceFileAtomically(filePath, content);
+    mkdirSync(directory, { recursive: true });
+
+    try {
+        writeFileSync(temporaryPath, content, { flag: 'wx' });
+        renameSync(temporaryPath, filePath);
+    } catch (error) {
+        rmSync(temporaryPath, { force: true });
+
+        throw error;
+    }
 }
 
 /**
@@ -73,14 +84,14 @@ async function writeOutage(filePath: string, outage: ReportedOutage | null): Pro
  * restart the caller still knows that the outage was reported and can report the recovery.
  * The file should be on a volume that outlives the process.
  */
-export async function createOutageReport(filePath: string): Promise<OutageReport> {
-    let outage = await readOutage(filePath);
+export function createOutageReport(filePath: string): OutageReport {
+    let outage = readOutage(filePath);
 
-    async function setOutage(newOutage: ReportedOutage | null): Promise<void> {
+    function setOutage(newOutage: ReportedOutage | null): void {
         outage = newOutage;
 
         try {
-            await writeOutage(filePath, newOutage);
+            writeOutage(filePath, newOutage);
         } catch (error) {
             logger.error(error, '❌ Failed to save the outage report');
         }

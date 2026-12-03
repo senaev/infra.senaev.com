@@ -70,10 +70,12 @@ vi.mock('./alerts/alertingHeartbeatMonitor', () => {
 });
 vi.mock('./alerts/outageReport', () => {
     return {
-        createOutageReport: () => Promise.resolve({
-            getOutage: () => null,
-            setOutage: () => Promise.resolve(),
-        }),
+        createOutageReport: () => {
+            return {
+                getOutage: () => null,
+                setOutage: () => {},
+            };
+        },
     };
 });
 vi.mock('./createInternalServer', () => {
