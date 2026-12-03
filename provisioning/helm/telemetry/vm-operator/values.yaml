@@ -1,3 +1,5 @@
 victoria-metrics-operator:
   nodeSelector:
     vps: senaev-madrid
+  watchNamespaces:
+    - telemetry

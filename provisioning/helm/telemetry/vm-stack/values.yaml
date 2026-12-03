@@ -42,6 +42,9 @@ victoria-metrics-k8s-stack:
 
   grafana:
     enabled: true
+    # The sidecars read dashboards and datasources only in this namespace.
+    rbac:
+      namespaced: true
     # Required by the chart-provisioned VictoriaMetrics (DS) datasource.
     plugins:
       - victoriametrics-metrics-datasource
@@ -151,6 +154,8 @@ victoria-metrics-k8s-stack:
     enabled: true
     spec:
       scrapeInterval: 30s
+      # Our own account (templates/vmagent-rbac.yaml): the operator's one reads Secrets cluster-wide.
+      serviceAccountName: vmagent
       secrets:
         - vmagent-tls
       image:
@@ -246,6 +251,35 @@ victoria-metrics-k8s-stack:
     enabled: true
     nodeSelector:
       vps: senaev-madrid
+    # The chart's list without secrets, so it needs no cluster-wide access to Secrets.
+    collectors:
+      - certificatesigningrequests
+      - configmaps
+      - cronjobs
+      - daemonsets
+      - deployments
+      - endpointslices
+      - horizontalpodautoscalers
+      - ingresses
+      - jobs
+      - leases
+      - limitranges
+      - mutatingwebhookconfigurations
+      - namespaces
+      - networkpolicies
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - poddisruptionbudgets
+      - pods
+      - replicasets
+      - replicationcontrollers
+      - resourcequotas
+      - services
+      - statefulsets
+      - storageclasses
+      - validatingwebhookconfigurations
+      - volumeattachments
 
   prometheus-node-exporter:
     vmScrape:

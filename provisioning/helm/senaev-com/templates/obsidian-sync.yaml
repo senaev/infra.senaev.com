@@ -110,8 +110,10 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: obsidian-sync
-  namespace: {{ .Release.Namespace }}
+  namespace: telemetry
 spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace }}]
   selector:
     matchLabels:
       app: obsidian-sync

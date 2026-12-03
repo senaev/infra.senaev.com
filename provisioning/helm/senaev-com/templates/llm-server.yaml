@@ -200,8 +200,10 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: llm-server
-  namespace: {{ .Release.Namespace }}
+  namespace: telemetry
 spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace }}]
   selector:
     matchLabels:
       app: llm-server
