@@ -49,6 +49,12 @@ async function advance(ms: number): Promise<void> {
     await vi.advanceTimersByTimeAsync(ms);
 }
 
+/** Records a heartbeat and lets the send it starts run. */
+async function heartbeat(): Promise<void> {
+    monitor.recordHeartbeat();
+    await advance(0);
+}
+
 function getMessage(index: number): string {
     return notify.mock.calls[index]?.[0] ?? '';
 }
@@ -68,7 +74,7 @@ describe('createAlertingHeartbeatMonitor', () => {
     it('stays quiet while heartbeats arrive', async () => {
         for (let i = 0; i < 10; i++) {
             await advance(MINUTE);
-            await monitor.recordHeartbeat();
+            await heartbeat();
         }
 
         expect(notify).not.toHaveBeenCalled();
@@ -87,7 +93,7 @@ describe('createAlertingHeartbeatMonitor', () => {
 
     it('reports a lost heartbeat once, then the recovery once', async () => {
         await advance(MINUTE);
-        await monitor.recordHeartbeat();
+        await heartbeat();
 
         await advance(ALERTING_HEARTBEAT_TIMEOUT_MS + MINUTE);
         expect(notify).toHaveBeenCalledTimes(1);
@@ -98,8 +104,8 @@ describe('createAlertingHeartbeatMonitor', () => {
 
         expect(message4).toContain('the last heartbeat was at 18\\-11\\-2026 18:01 UTC');
 
-        await monitor.recordHeartbeat();
-        await monitor.recordHeartbeat();
+        await heartbeat();
+        await heartbeat();
         expect(notify).toHaveBeenCalledTimes(2);
         const message2 = getMessage(1);
 
@@ -144,7 +150,7 @@ describe('createAlertingHeartbeatMonitor', () => {
         }));
 
         await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
-        await monitor.recordHeartbeat();
+        await heartbeat();
         finishSend();
         await advance(0);
 
@@ -157,11 +163,11 @@ describe('createAlertingHeartbeatMonitor', () => {
     it('retries a failed recovery report until it is sent, then only once', async () => {
         await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
         notify.mockRejectedValueOnce(new Error('Telegram is down'));
-        await monitor.recordHeartbeat();
+        await heartbeat();
         expect(notify).toHaveBeenCalledTimes(2);
 
         await advance(2 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-        await monitor.recordHeartbeat();
+        await heartbeat();
 
         expect(notify).toHaveBeenCalledTimes(3);
         const message = getMessage(2);
@@ -175,7 +181,7 @@ describe('createAlertingHeartbeatMonitor', () => {
             expect(dispatchOutage).toHaveBeenCalledTimes(1);
             expect(dispatchOutage).toHaveBeenLastCalledWith({ silentSince: START });
 
-            await monitor.recordHeartbeat();
+            await heartbeat();
             expect(dispatchOutage).toHaveBeenCalledTimes(2);
             expect(dispatchOutage).toHaveBeenLastCalledWith(null);
         });
@@ -183,7 +189,7 @@ describe('createAlertingHeartbeatMonitor', () => {
         it('sets nothing while heartbeats arrive', async () => {
             for (let minute = 0; minute < 10; minute++) {
                 await advance(MINUTE);
-                await monitor.recordHeartbeat();
+                await heartbeat();
             }
 
             expect(dispatchOutage).not.toHaveBeenCalled();
@@ -194,7 +200,7 @@ describe('createAlertingHeartbeatMonitor', () => {
             monitor = startMonitor({ silentSince: START - 20 * MINUTE });
 
             await advance(ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-            await monitor.recordHeartbeat();
+            await heartbeat();
 
             expect(notify).toHaveBeenCalledTimes(1);
             const message = getMessage(0);

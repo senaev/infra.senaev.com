@@ -30,7 +30,7 @@ type AlertingHeartbeatMonitorOptions = {
 };
 
 export type AlertingHeartbeatMonitor = {
-    recordHeartbeat: () => Promise<void>;
+    recordHeartbeat: () => void;
     /** Checks the heartbeat every {@link ALERTING_HEARTBEAT_CHECK_INTERVAL_MS}. */
     start: () => void;
     stop: () => void;
@@ -65,7 +65,7 @@ export function createAlertingHeartbeatMonitor({
     const startedAt = Date.now();
     const lastHeartbeatAt = new Signal<number | null>(null);
     const isDown = new Signal(false);
-    let sendingPromise: Promise<void> | null = null;
+    let isSending = false;
     let checkTimer: NodeJS.Timeout | undefined;
 
     // A heartbeat is required for the recovery: the start of this process counts as one for the
@@ -167,28 +167,23 @@ export function createAlertingHeartbeatMonitor({
     }
 
     function reconcile(): void {
-        if (sendingPromise !== null) {
+        if (isSending) {
             return;
         }
 
-        sendingPromise = sendPendingReports().finally(() => {
-            sendingPromise = null;
+        isSending = true;
+        void sendPendingReports().finally(() => {
+            isSending = false;
         });
     }
 
     pendingReport.subscribe(reconcile);
 
-    async function recordHeartbeat(): Promise<void> {
-        const sendingBefore = sendingPromise;
+    function recordHeartbeat(): void {
         const receivedAt = Date.now();
 
         lastHeartbeatAt.dispatch(receivedAt);
         updateIsDown();
-
-        // Waits only for a send that this heartbeat started, never for one that was already running.
-        if (sendingPromise !== null && sendingPromise !== sendingBefore) {
-            await sendingPromise;
-        }
     }
 
     function start(): void {
