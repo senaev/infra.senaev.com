@@ -1,4 +1,4 @@
-# One client certificate for all agents of the DaemonSet.
+# Also the client certificate of the ClickHouse user otel_writer (files/users.xml).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -11,8 +11,10 @@ spec:
   usages:
     - digital signature
     - server auth
+    - client auth
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---
+# One client certificate for all agents of the DaemonSet.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -25,4 +27,18 @@ spec:
   usages:
     - digital signature
     - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: clickhouse-logs-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: clickhouse-logs-tls
+  dnsNames:
+    - clickhouse-logs.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - server auth
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
