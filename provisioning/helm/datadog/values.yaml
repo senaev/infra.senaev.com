@@ -20,6 +20,8 @@ datadog:
     # --- Kubernetes insights / infra metrics ---
     kubeStateMetricsCore:
       enabled: true
+      # Otherwise the Cluster Agent can list Secrets in every namespace, including the CA key in pki.
+      collectSecretMetrics: false
     orchestratorExplorer:
       enabled: true
 
