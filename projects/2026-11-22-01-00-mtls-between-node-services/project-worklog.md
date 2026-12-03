@@ -1,3 +1,74 @@
+## 2026-12-03 16:30 UTC — mTLS allowlist in the senaev-utils helpers (#393)
+
+#393 merged as 98945bcf. `createMtlsFastifyServer` requires `allowedCallers`;
+`createMtlsScopeForFastifyServer(server, callers, registerRoutes)` replaces the hand-written
+`server.register(... registerMtlsCallerAllowlist ...)` scopes. Caller lists unchanged. `callers.ts` is
+now `MTLS_CLIENTS.ts`; the certificate description comments in the Helm templates were removed.
+
+The owner asked to return the scope instead of the callback. Rejected after a test against Fastify 5.12:
+routes added to the returned scope ran without its hook, so a caller that was not allowed got 200.
+
+```
+addError=none right=200 wrong=200
+```
+
+## 2026-12-03 15:50 UTC — Traefik reads only `traefik`; old routes removed (#390, #392)
+
+#390 (3ea1f5b5) moved every route into the traefik chart behind ExternalName Services; Traefik watches
+and reads Secrets only in `traefik`. #392 (b6b6ade4) removed the old route objects from the app charts.
+Both deploys succeeded, and every host answered with the same code as before:
+
+```
+      Tests  5 passed (5)
+qbittorrent.senaev.com 200
+...
+grafana.senaev.com 302
+alertmanager.senaev.com 401
+vault.senaev.com 307
+...
+s/1bxsl9 302
+grafana redirect: https://grafana.senaev.com/login
+```
+
+The owner's check after #390 and #391:
+
+```
+traefik: yes
+senaev-com: no
+telemetry: no
+test: no
+vault: no
+vpn: no
+pki: no
+no
+```
+
+The last `no` is the Datadog Cluster Agent in `pki`.
+
+## 2026-12-03 15:30 UTC — Secret RBAC narrowed (#389, #391)
+
+#389 (3b701752) narrowed vm-operator, vmagent, Grafana, kube-state-metrics and (for now) Traefik. The
+owner's audit afterwards showed one more reader of `pki`, the Datadog Cluster Agent, fixed by #391
+(3808f894, `collectSecretMetrics: false`):
+
+```
+CAN list SECRETS IN pki: datadog/datadog-cluster-agent
+CAN get SECRETS IN pki: kube-system/generic-garbage-collector
+CAN list SECRETS IN pki: kube-system/generic-garbage-collector
+CAN get SECRETS IN pki: kube-system/namespace-controller
+CAN list SECRETS IN pki: kube-system/namespace-controller
+CAN list SECRETS IN pki: kube-system/resourcequota-controller
+CAN get SECRETS IN pki: pki/cert-manager
+...
+CAN get SECRETS IN pki: vault/vault-reloader
+CAN list SECRETS IN pki: vault/vault-reloader
+--- done
+```
+
+The rest are accepted (README, "Who can read the CA key"). The delete of the old vmagent ClusterRole and
+binding hung on `apps.victoriametrics.com/finalizer`; the owner patched the finalizers away. All 55 scrape
+targets stayed up.
+
 ## 2026-12-03 13:16 UTC — Out-of-scope callers updated
 
 Alertmanager and qBittorrent moved to cluster-helper's `8443` (#372, 471e6ead), and vmagent and

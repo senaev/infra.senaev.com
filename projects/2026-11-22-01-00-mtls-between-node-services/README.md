@@ -110,6 +110,76 @@ so a broken renewal would show in the services only after days: a `VMServiceScra
 
 Open for later: the plain-HTTP callers listed under Context (update of 2026-12-03).
 
+### Who can read the CA key (2026-12-03)
+
+The CA key is the Secret `pki/internal-ca`. Anyone who reads it can issue a certificate for any
+service name, so every mTLS check above depends on it. An RBAC audit (`kubectl auth can-i` for every
+ServiceAccount, run by the owner) found six monitoring and ingress accounts that could read Secrets in
+every namespace. All six are narrowed now:
+
+| PR | Change |
+|---|---|
+| [#389](https://github.com/senaev/infra.senaev.com/pull/389) (3b701752) | vm-operator in single-namespace mode (`watchNamespaces: [telemetry]`, all its rules in a Role there); our own vmagent ServiceAccount (`vm-stack/templates/vmagent-rbac.yaml`: discovery cluster-wide, ConfigMaps and Secrets only in `telemetry`); Grafana `rbac.namespaced: true`; kube-state-metrics without the `secrets` collector; the four scrape objects outside `telemetry` moved there with `namespaceSelector.matchNames`. Traefik got Secrets only in the namespaces with routes (an interim step) |
+| [#391](https://github.com/senaev/infra.senaev.com/pull/391) (3808f894) | Datadog `kubeStateMetricsCore.collectSecretMetrics: false`: the Cluster Agent could list every Secret. No monitor used `kubernetes_state.secret.*` |
+| [#390](https://github.com/senaev/infra.senaev.com/pull/390) (3ea1f5b5) | Every public route moved into the traefik chart (`ingressRoutes`, `ingressRouteTCPs`, `middlewares`, `basicAuth`). Each backend is an ExternalName Service in `traefik`. Traefik runs only the CRD provider, watches only `traefik`, and has one Role there |
+| [#392](https://github.com/senaev/infra.senaev.com/pull/392) (b6b6ade4) | The old Ingresses, Middlewares and basic-auth Secrets in the app charts removed. Grafana's domain is set in `grafana.ini`, because the chart used to take it from the Ingress |
+
+Traefik needs Secret access in every namespace it watches: its providers start a Secrets informer
+there and wait for it to sync, and they look up Services only in watched namespaces. `resourceNames`
+does not limit list/watch. So the only way to keep Traefik out of the app namespaces was to have all
+routes in `traefik`, pointing at ExternalName Services. The cost: Traefik no longer balances between
+pods or skips unready ones (no backend has more than one replica), and a new route goes into
+`provisioning/helm/traefik/values.yaml`, not the app chart. The unmanic routes and
+`test.senaev.com/test-elasticsearch` were dropped (both apps are disabled).
+
+One-time cleanup after #389, run by the owner: the old vmagent ClusterRole and ClusterRoleBinding
+`monitoring:telemetry:vmagent-vm-stack-victoria-metrics-k8s-stack`. In single-namespace mode the
+operator no longer manages them, so it never removes its finalizer, and the delete hung until the
+finalizer was patched away:
+
+```bash
+k3s kubectl delete clusterrolebinding,clusterrole monitoring:telemetry:vmagent-vm-stack-victoria-metrics-k8s-stack
+k3s kubectl patch clusterrolebinding monitoring:telemetry:vmagent-vm-stack-victoria-metrics-k8s-stack --type=merge -p '{"metadata":{"finalizers":null}}'
+k3s kubectl patch clusterrole monitoring:telemetry:vmagent-vm-stack-victoria-metrics-k8s-stack --type=merge -p '{"metadata":{"finalizers":null}}'
+```
+
+Verified after the deploys: every public host answers with the same code as before, the smoke tests
+pass, all 55 scrape targets are up, and the VPN probes are unchanged. `auth can-i list secrets` for
+Traefik is `yes` only in `traefik`, and `no` for the Datadog Cluster Agent in `pki`.
+
+Accounts that can still read Secrets in `pki`, all accepted:
+
+- kube-system `generic-garbage-collector`, `namespace-controller`, `resourcequota-controller` (list
+  only): built-in controllers.
+- `pki/cert-manager`, `pki/cert-manager-cainjector`: they issue and inject the certificates.
+- `vault/external-secrets`, `vault/external-secrets-cert-controller`: they write the Secrets from Vault.
+- `vault/vault-reloader`: its chart has only two modes, its own namespace or cluster-wide, and the
+  reload annotations are used in four namespaces.
+
+### mTLS helpers (2026-12-03)
+
+[#393](https://github.com/senaev/infra.senaev.com/pull/393) (98945bcf) moved the caller allowlist into
+senaev-utils. `createMtlsFastifyServer` takes a required `allowedCallers` list, and
+`createMtlsScopeForFastifyServer(server, callers, registerRoutes)` creates a route group with its own
+list. The caller lists of every service are unchanged. Each service's list file is now
+`MTLS_CLIENTS.ts`.
+
+The routes go in the `registerRoutes` callback, not on a returned scope. A version that returned the
+scope was tested against Fastify 5.12: routes added to the scope after the helper resolved did not get
+the scope's allowlist, and a caller that was not allowed got 200 instead of 403. AGENTS.md has the rule.
+
+Still open:
+
+- A per-route caller list instead of scopes: `config: { mtlsClients: [...] }` on each route, checked by
+  one server-wide hook that refuses a route without a list.
+- Trim the kube-state-metrics collectors to the metric families we use; that also removes its
+  cluster-wide ConfigMap reads.
+- vault-reloader is still cluster-wide (see above).
+- n8n → cluster-helper `:80` has no authentication, only a NetworkPolicy.
+- Traefik → our services is plain HTTP.
+- The first renewal of `vmagent-tls` and `nextjs-app-tls`, due 2026-12-04 to 12-07, see
+  [mTLS for nextjs-app and vmagent](../2026-11-22-17-18-mtls-nextjs-app-and-vmagent/README.md).
+
 ## Risks
 
 - senaev-media (media-server-helper) and senaev-madrid (code-tools) are sensitive nodes. This change touches
