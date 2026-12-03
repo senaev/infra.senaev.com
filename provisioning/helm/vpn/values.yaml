@@ -118,10 +118,6 @@ vpnSubscription:
       name: "🇫🇮 5. hetzner IPv6 TCP Reality → freedom"
       link: "vless://{XRAY_USER_UUID:5}@[2a01:4f9:c013:5425::1]:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
 
-# Disable only while preparing the namespace before the cutover; see the project runbook.
-ingress:
-  enabled: true
-
 vpnProbe:
   enabled: true
   # Profiles 1–4 run production parity checks in the controlled experiment. Set false

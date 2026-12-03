@@ -1,4 +1,4 @@
-{{- if and .Values.vpnXhttpExperiment.enabled .Values.vpnXhttpExperiment.diagnostics .Values.vpnXhttpExperiment.sourceControl .Values.vpnProbe.enabled .Values.vpnProbe.controlledExperiment .Values.ingress.enabled }}
+{{- if and .Values.vpnXhttpExperiment.enabled .Values.vpnXhttpExperiment.diagnostics .Values.vpnXhttpExperiment.sourceControl .Values.vpnProbe.enabled .Values.vpnProbe.controlledExperiment }}
 {{- $root := . }}
 {{- $titles := dict "hetzner" "Hetzner" "firstvds" "FirstVDS" }}
 {{- range $node := .Values.vpnXhttpExperiment.sourceControlNodes }}

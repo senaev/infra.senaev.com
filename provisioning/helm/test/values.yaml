@@ -26,19 +26,3 @@ elasticsearch:
       memory: 1Gi
     limits:
       memory: 2Gi
-
-ingress:
-  entries:
-    - name: test-direct
-      className: traefik-hetzner
-      hosts:
-        - host: test.senaev.com
-          service: test-echo
-          port: 80
-    - name: test-request-echo
-      className: traefik-hetzner
-      hosts:
-        - host: test.senaev.com
-          path: /echo
-          service: request-echo
-          port: 8080

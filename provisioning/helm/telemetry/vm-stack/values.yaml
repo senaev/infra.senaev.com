@@ -80,6 +80,17 @@ victoria-metrics-k8s-stack:
     grafana.ini:
       paths:
         data: /var/lib/grafana-data
+      server:
+        domain: grafana.senaev.com
+    # The route is in the traefik chart. The stack chart still builds Grafana links
+    # (vmalert external.url, rule dashboards) from these hosts and tls.
+    ingress:
+      enabled: false
+      hosts:
+        - grafana.senaev.com
+      tls:
+        - hosts:
+            - grafana.senaev.com
     # Not `extraVolumes`: the chart does not template that list, so it cannot use the global path.
     extraContainerVolumes:
       - name: grafana-data
@@ -101,36 +112,9 @@ victoria-metrics-k8s-stack:
       existingSecret: senaev-com-kv-secrets
       userKey: GRAFANA_ADMIN_USER
       passwordKey: GRAFANA_ADMIN_PASSWORD
-    ingress:
-      enabled: true
-      ingressClassName: traefik-hetzner
-      path: /
-      pathType: Prefix
-      hosts:
-        - grafana.senaev.com
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-        traefik.ingress.kubernetes.io/router.tls: "true"
-        traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-      tls:
-        - hosts:
-            - grafana.senaev.com
 
   vmsingle:
     enabled: true
-    ingress:
-      enabled: true
-      ingressClassName: traefik-hetzner
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-        traefik.ingress.kubernetes.io/router.tls: "true"
-        traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-victoriametrics-basicauth@kubernetescrd"
-      hosts:
-        - victoriametrics.senaev.com
-      tls:
-        - hosts:
-            - victoriametrics.senaev.com
     spec:
       paused: false
       replicaCount: 1
@@ -166,19 +150,6 @@ victoria-metrics-k8s-stack:
 
   alertmanager:
     enabled: true
-    ingress:
-      enabled: true
-      ingressClassName: traefik-hetzner
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-        traefik.ingress.kubernetes.io/router.tls: "true"
-        traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-alertmanager-basicauth@kubernetescrd"
-      hosts:
-        - alertmanager.senaev.com
-      tls:
-        - hosts:
-            - alertmanager.senaev.com
     spec:
       externalURL: https://alertmanager.senaev.com
       # The client certificate for the webhooks of cluster-helper, at
@@ -229,19 +200,6 @@ victoria-metrics-k8s-stack:
 
   vmalert:
     enabled: true
-    ingress:
-      enabled: true
-      ingressClassName: traefik-hetzner
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-        traefik.ingress.kubernetes.io/router.tls: "true"
-        traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-vmalert-basicauth@kubernetescrd"
-      hosts:
-        - vmalert.senaev.com
-      tls:
-        - hosts:
-            - vmalert.senaev.com
     spec:
       evaluationInterval: 30s
       nodeSelector:

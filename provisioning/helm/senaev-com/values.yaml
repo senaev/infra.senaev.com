@@ -248,9 +248,6 @@ llmWorkspaces:
         opencodePassword: OPENCODE_PASSWORD
     ompWeb:
       enabled: true
-      hostname: omp.senaev.com
-      secrets:
-        ompHtpasswd: OMP_WEB_HTPASSWD_HASH_WITH_USERNAME
     codeTools:
       enabled: true
     claudeCode:
@@ -306,9 +303,6 @@ llmWorkspaces:
         secretKey: GROQ_API_KEY
     ompWeb:
       enabled: true
-      hostname: omp.galkin.senaev.com
-      secrets:
-        ompHtpasswd: GALKIN_OMP_WEB_HTPASSWD_HASH_WITH_USERNAME
 
 # Local LLM with an OpenAI-compatible API, cluster-internal only.
 # See projects/2026-10-18-16-05-home-development-llm-server/README.md
@@ -345,105 +339,3 @@ llmServer:
   allowedClients:
     - n8n
     - cluster-helper
-
-ingress:
-  entries:
-    - name: senaev-com-direct
-      className: traefik-hetzner
-      hosts:
-        - host: qbittorrent.senaev.com
-          service: qbittorrent
-          port: 9001
-        - host: filebrowser.senaev.com
-          service: filebrowser
-          port: 8080
-        - host: jellyfin.senaev.com
-          service: jellyfin
-          port: 8096
-        - host: api.senaev.com
-          service: cluster-helper
-          port: 3000
-        # Old name of api.senaev.com. Remove it when the Alisa skill URL points to api.senaev.com.
-        - host: webhook-endpoint.senaev.com
-          service: cluster-helper
-          port: 3000
-        - host: auth.senaev.com
-          service: cluster-helper
-          port: 3000
-        - host: mcp.senaev.com
-          service: cluster-helper
-          port: 3000
-        - host: n8n.senaev.com
-          service: n8n
-          port: 5678
-    - name: senaev-com-short-links
-      className: traefik-hetzner
-      middleware: short-links-path-prefix
-      hosts:
-        - host: s.senaev.com
-          service: cluster-helper
-          port: 3000
-    - name: senaev-com-public-static
-      className: traefik-hetzner
-      middleware: public-static-path-prefix
-      hosts:
-        - host: static.senaev.com
-          service: cluster-helper
-          port: 3000
-    - name: senaev-com-xray-fallback
-      className: traefik-hetzner
-      entrypoints: websecure-xray
-      hosts:
-        - host: senaev.com
-          service: nextjs-app
-          port: 3000
-    - name: senaev-ru-direct
-      className: traefik-firstvds
-      hosts:
-        - host: webdav.senaev.ru
-          service: webdav-senaev-ru
-          port: 80
-        - host: jellyfin.senaev.ru
-          service: jellyfin
-          port: 8096
-        - host: qbittorrent.senaev.ru
-          service: qbittorrent
-          port: 9001
-        - host: filebrowser.senaev.ru
-          service: filebrowser
-          port: 8080
-    - name: senaev-ru-xray-fallback
-      className: traefik-firstvds
-      entrypoints: websecure-xray
-      hosts:
-        - host: senaev.ru
-          service: nextjs-app
-          port: 3000
-    - name: senaev-com-unmanic
-      className: traefik-hetzner
-      middleware: unmanic-basicauth
-      hosts:
-        - host: unmanic.senaev.com
-          service: unmanic
-          port: 8888
-    - name: senaev-ru-unmanic
-      className: traefik-firstvds
-      middleware: unmanic-basicauth
-      hosts:
-        - host: unmanic.senaev.ru
-          service: unmanic
-          port: 8888
-    - name: senaev-com-prowlarr
-      className: traefik-hetzner
-      middleware: prowlarr-basicauth
-      hosts:
-        - host: prowlarr.senaev.com
-          service: prowlarr
-          port: 9696
-    - name: senaev-ru-prowlarr
-      className: traefik-firstvds
-      middleware: prowlarr-basicauth
-      hosts:
-        - host: prowlarr.senaev.ru
-          service: prowlarr
-          port: 9696

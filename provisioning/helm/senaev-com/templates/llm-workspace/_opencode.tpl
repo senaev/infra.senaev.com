@@ -313,58 +313,6 @@ spec:
     - name: http
       port: 8081
       targetPort: mcp-oauth
----
-# Callback only: OpenCode validates OAuth state and exchanges the code with PKCE.
-# Native web/API authentication remains on the existing port 4096 ingress.
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: {{ printf "%s-opencode-mcp-oauth" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-spec:
-  ingressClassName: {{ printf "traefik-%s" .Values.traefik }}
-  tls:
-    - hosts: [{{ .Values.opencode.hostname | quote }}]
-  rules:
-    - host: {{ .Values.opencode.hostname | quote }}
-      http:
-        paths:
-          - path: /auth/mcp/callback
-            pathType: Exact
-            backend:
-              service:
-                name: {{ printf "%s-opencode-mcp-oauth" .Values.name }}
-                port:
-                  number: 8081
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: {{ printf "%s-opencode" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-spec:
-  ingressClassName: {{ printf "traefik-%s" .Values.traefik }}
-  tls:
-    - hosts: [{{ .Values.opencode.hostname | quote }}]
-  rules:
-    - host: {{ .Values.opencode.hostname | quote }}
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ printf "%s-opencode" .Values.name }}
-                port:
-                  number: 4096
 {{- end }}
 {{- end -}}
 {{- /* OpenCode's loopback listener for the OAuth callback of all remote MCP servers: they share

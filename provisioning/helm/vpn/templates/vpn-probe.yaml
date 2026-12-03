@@ -55,7 +55,7 @@ spec:
       nodeSelector:
         vps: {{ $probe.vps }}
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: {{ if and $.Values.vpnXhttpExperiment.enabled $.Values.vpnXhttpExperiment.diagnostics $.Values.vpnProbe.controlledExperiment $.Values.ingress.enabled (eq $index 4) }}45{{ else }}30{{ end }}
+      terminationGracePeriodSeconds: {{ if and $.Values.vpnXhttpExperiment.enabled $.Values.vpnXhttpExperiment.diagnostics $.Values.vpnProbe.controlledExperiment (eq $index 4) }}45{{ else }}30{{ end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -79,7 +79,7 @@ spec:
             - name: WEBSITE_CHECK
               value: "true"
             {{- end }}
-            {{- if and $.Values.vpnXhttpExperiment.enabled $.Values.vpnProbe.controlledExperiment $.Values.ingress.enabled (eq $index 4) }}
+            {{- if and $.Values.vpnXhttpExperiment.enabled $.Values.vpnProbe.controlledExperiment (eq $index 4) }}
             - name: XHTTP_DIAGNOSTICS
               value: {{ default false $.Values.vpnXhttpExperiment.diagnostics | quote }}
             - name: XHTTP_PROFILE_LINK
