@@ -1,6 +1,9 @@
+import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import {
-    afterEach, beforeEach, describe, expect, it, vi,
+    afterEach, beforeEach, describe, expect, it, type MockInstance, vi,
 } from 'vitest';
+
+import { logger } from '../logger';
 
 import {
     ALERTING_HEARTBEAT_CHECK_INTERVAL_MS,
@@ -9,6 +12,7 @@ import {
     createAlertingHeartbeatMonitor,
     formatDurationMinutes,
 } from './alertingHeartbeatMonitor';
+import type { ReportedOutage } from './outageReport';
 
 vi.mock('../logger', () => {
     return {
@@ -25,10 +29,32 @@ const MINUTE = 60_000;
 
 let monitor: AlertingHeartbeatMonitor;
 let notify: ReturnType<typeof vi.fn<(markdown: string) => Promise<void>>>;
+let outageReport: Signal<ReportedOutage | null>;
+let dispatchOutage: MockInstance<Signal<ReportedOutage | null>['dispatch']>;
+
+/** Starts a monitor, as after a restart of the pod: `reportedOutage` is what the previous run saved. */
+function startMonitor(reportedOutage: ReportedOutage | null): AlertingHeartbeatMonitor {
+    outageReport = new Signal<ReportedOutage | null>(reportedOutage);
+    dispatchOutage = vi.spyOn(outageReport, 'dispatch');
+    const newMonitor = createAlertingHeartbeatMonitor({
+        notify,
+        outageReport,
+    });
+
+    newMonitor.start();
+
+    return newMonitor;
+}
 
 /** Moves the fake clock and runs the checks that fall due, with their sends. */
 async function advance(ms: number): Promise<void> {
     await vi.advanceTimersByTimeAsync(ms);
+}
+
+/** Records a heartbeat and lets the send it starts run. */
+async function heartbeat(): Promise<void> {
+    monitor.recordHeartbeat();
+    await advance(0);
 }
 
 function getMessage(index: number): string {
@@ -38,8 +64,7 @@ function getMessage(index: number): string {
 beforeEach(() => {
     vi.useFakeTimers({ now: START });
     notify = vi.fn(async () => {});
-    monitor = createAlertingHeartbeatMonitor({ notify });
-    monitor.start();
+    monitor = startMonitor(null);
 });
 
 afterEach(() => {
@@ -51,7 +76,7 @@ describe('createAlertingHeartbeatMonitor', () => {
     it('stays quiet while heartbeats arrive', async () => {
         for (let i = 0; i < 10; i++) {
             await advance(MINUTE);
-            await monitor.recordHeartbeat();
+            await heartbeat();
         }
 
         expect(notify).not.toHaveBeenCalled();
@@ -70,7 +95,7 @@ describe('createAlertingHeartbeatMonitor', () => {
 
     it('reports a lost heartbeat once, then the recovery once', async () => {
         await advance(MINUTE);
-        await monitor.recordHeartbeat();
+        await heartbeat();
 
         await advance(ALERTING_HEARTBEAT_TIMEOUT_MS + MINUTE);
         expect(notify).toHaveBeenCalledTimes(1);
@@ -81,8 +106,8 @@ describe('createAlertingHeartbeatMonitor', () => {
 
         expect(message4).toContain('the last heartbeat was at 18\\-11\\-2026 18:01 UTC');
 
-        await monitor.recordHeartbeat();
-        await monitor.recordHeartbeat();
+        await heartbeat();
+        await heartbeat();
         expect(notify).toHaveBeenCalledTimes(2);
         const message2 = getMessage(1);
 
@@ -92,17 +117,13 @@ describe('createAlertingHeartbeatMonitor', () => {
         expect(message3).toContain('after 6 min without them');
     });
 
-    it('retries the report on the next check when Telegram fails', async () => {
+    it('does not retry a report that failed to send', async () => {
         notify.mockRejectedValueOnce(new Error('Telegram is down'));
 
-        await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
+        await advance(ALERTING_HEARTBEAT_TIMEOUT_MS + 5 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
+
         expect(notify).toHaveBeenCalledTimes(1);
-
-        await advance(ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-        expect(notify).toHaveBeenCalledTimes(2);
-
-        await advance(5 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-        expect(notify).toHaveBeenCalledTimes(2);
+        expect(logger.error).toHaveBeenCalledTimes(1);
     });
 
     it('does not send twice when checks come while a report is being sent', async () => {
@@ -127,7 +148,7 @@ describe('createAlertingHeartbeatMonitor', () => {
         }));
 
         await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
-        await monitor.recordHeartbeat();
+        await heartbeat();
         finishSend();
         await advance(0);
 
@@ -137,19 +158,59 @@ describe('createAlertingHeartbeatMonitor', () => {
         expect(message).toContain('**Alerting recovered**');
     });
 
-    it('retries a failed recovery report until it is sent, then only once', async () => {
-        await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
-        notify.mockRejectedValueOnce(new Error('Telegram is down'));
-        await monitor.recordHeartbeat();
-        expect(notify).toHaveBeenCalledTimes(2);
+    describe('outage report', () => {
+        it('sets the outage once it is reported and clears it on the recovery', async () => {
+            await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
+            expect(dispatchOutage).toHaveBeenCalledTimes(1);
+            expect(dispatchOutage).toHaveBeenLastCalledWith({ silentSince: START });
 
-        await advance(2 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-        await monitor.recordHeartbeat();
+            await heartbeat();
+            expect(dispatchOutage).toHaveBeenCalledTimes(2);
+            expect(dispatchOutage).toHaveBeenLastCalledWith(null);
+        });
 
-        expect(notify).toHaveBeenCalledTimes(3);
-        const message = getMessage(2);
+        it('sets nothing while heartbeats arrive', async () => {
+            for (let minute = 0; minute < 10; minute++) {
+                await advance(MINUTE);
+                await heartbeat();
+            }
 
-        expect(message).toContain('**Alerting recovered**');
+            expect(dispatchOutage).not.toHaveBeenCalled();
+        });
+
+        it('reports the recovery after a restart as soon as the first heartbeat arrives', async () => {
+            monitor.stop();
+            monitor = startMonitor({ silentSince: START - 20 * MINUTE });
+
+            await advance(ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
+            await heartbeat();
+
+            expect(notify).toHaveBeenCalledTimes(1);
+            const message = getMessage(0);
+
+            expect(message).toContain('**Alerting recovered**');
+            expect(message).toContain('after 21 min without them');
+            expect(dispatchOutage).toHaveBeenLastCalledWith(null);
+        });
+
+        it('does not report a recovery after a restart while no heartbeat has arrived', async () => {
+            monitor.stop();
+            monitor = startMonitor({ silentSince: START - 20 * MINUTE });
+
+            await advance(ALERTING_HEARTBEAT_TIMEOUT_MS - 1);
+
+            expect(notify).not.toHaveBeenCalled();
+        });
+
+        it('does not repeat the outage report after a restart while the outage goes on', async () => {
+            monitor.stop();
+            monitor = startMonitor({ silentSince: START - 20 * MINUTE });
+
+            await advance(2 * ALERTING_HEARTBEAT_TIMEOUT_MS);
+
+            expect(notify).not.toHaveBeenCalled();
+            expect(dispatchOutage).not.toHaveBeenCalled();
+        });
     });
 
     it('starts one interval and stops it', async () => {

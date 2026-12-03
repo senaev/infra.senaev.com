@@ -54,8 +54,8 @@ export function createMtlsServer({
 
         // Alertmanager posts the always-firing `alerting-heartbeat` alert here about once a minute.
         // The body is not read: any call proves that vmagent, VMSingle, vmalert and Alertmanager work.
-        scope.post('/alertmanager/heartbeat', async (_request, reply) => {
-            await alertingHeartbeatMonitor.recordHeartbeat();
+        scope.post('/alertmanager/heartbeat', (_request, reply) => {
+            alertingHeartbeatMonitor.recordHeartbeat();
 
             reply.code(204).send();
         });

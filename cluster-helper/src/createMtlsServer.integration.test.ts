@@ -131,7 +131,7 @@ beforeAll(async () => {
 beforeEach(() => {
     sendTelegramMessage.mockReset().mockResolvedValue(undefined);
     handleAlertmanagerWebhook.mockReset();
-    recordHeartbeat.mockReset().mockResolvedValue(undefined);
+    recordHeartbeat.mockReset();
 });
 
 afterAll(async () => {

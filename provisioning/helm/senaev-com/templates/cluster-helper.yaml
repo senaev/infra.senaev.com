@@ -48,10 +48,6 @@ spec:
       nodeSelector:
         vps: {{ .Values.clusterHelper.vps }}
       initContainers:
-        # The app runs as UID 1000, but both of these are hostPath directories:
-        # DirectoryOrCreate makes them root-owned, and fsGroup does not apply to
-        # hostPath. Without this repair the torrent outbox writes fail at runtime
-        # with EACCES rather than at startup, so fix ownership before the app boots.
         - name: fix-host-path-permissions
           image: busybox:1.37.0-uclibc
           securityContext:
@@ -61,7 +57,7 @@ spec:
             - sh
             - -c
             - |
-              for dir in /prowlarr-config /torrent-outbox; do
+              for dir in /prowlarr-config /torrent-outbox /persistent-state; do
                 mkdir -p "$dir"
                 chown -R 1000:1000 "$dir"
                 chmod -R u+rwX,g+rwX "$dir"
@@ -77,18 +73,17 @@ spec:
               mountPath: /prowlarr-config
             - name: torrent-outbox
               mountPath: /torrent-outbox
+            - name: persistent-state
+              mountPath: /persistent-state
       containers:
         - name: cluster-helper
           image: ghcr.io/senaev/cluster-helper:latest
           imagePullPolicy: Always
           ports:
-            # Only "webhook" is exposed through an ingress. "internal" carries the
-            # unauthenticated routes and must stay reachable from inside the cluster only.
             - containerPort: 80
               name: internal
             - containerPort: 3000
               name: webhook
-            # Needs a client certificate of the internal CA; only the services in ALLOWED_CALLERS may call it.
             - containerPort: 8443
               name: mtls
           env:
@@ -188,10 +183,6 @@ spec:
                   name: senaev-com-kv-secrets
                   key: SUPABASE_PUBLISHABLE_KEY
                   optional: false
-          # No endpoint answers until tsx has compiled the code and startup is done. On a
-          # busy node, for example during a deploy, that took longer than the liveness
-          # probe allows, and the pod was killed in a loop. The startupProbe gives a start
-          # up to 2 minutes; startup is finished when the pod is ready for the first time.
           startupProbe:
             httpGet:
               path: /health/ready
@@ -204,8 +195,6 @@ spec:
               port: internal
             initialDelaySeconds: 5
             periodSeconds: 5
-          # Only flips ready once both listeners are up and the Telegram webhook is
-          # registered, so traffic is never sent to a half-started pod.
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -218,17 +207,19 @@ spec:
             - name: prowlarr-config
               mountPath: /prowlarr-config
               readOnly: true
-            # The whole directory, never subPath or env: only a directory mount follows renewals.
-            # The path is MTLS_DIRECTORY in senaev-utils, which the service reads.
+            - name: persistent-state
+              mountPath: /persistent-state
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true
       volumes:
         - name: torrent-outbox
           hostPath:
-            # Path deliberately still says webhook-endpoint: it holds the live outbox
-            # queue on the node, and renaming it would orphan queued torrents.
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.torrentOutboxVolumePath }}
+            type: DirectoryOrCreate
+        - name: persistent-state
+          hostPath:
+            path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.persistentStateVolumePath }}
             type: DirectoryOrCreate
         - name: prowlarr-config
           hostPath:

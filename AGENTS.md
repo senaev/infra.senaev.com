@@ -76,6 +76,9 @@ merged or closed.
 
 ### Implementation (Coding)
 
+Change files with the Edit and Write tools. Do not edit files with Python, `sed` or other scripts
+run through Bash, unless the change is special, for example a mass rename across many files.
+
 When the code is ready and local checks passed, open the pull request and send its link to the user
 in the chat. Then, without waiting for an answer, run the Code Review Loop in the background (see
 [Waiting for checks and reviews](#waiting-for-checks-and-reviews)). When it is finished, tell the user to review the pull request; merging is their decision.
@@ -252,9 +255,9 @@ stack is down no alert can fire. A dead man's switch covers this: the always-fir
 while node-exporter samples are fresh, and Alertmanager sends it every minute to
 `POST /alertmanager/heartbeat` on the mTLS port of cluster-helper, which runs on hetzner.
 When no heartbeat arrives for 5 minutes, cluster-helper posts `🚨 Alerting is down` to the
-cluster Telegram chat once, and `✅ Alerting recovered` when heartbeats return
-(`cluster-helper/src/alerts/alertingHeartbeatMonitor.ts`). After a cluster-helper restart it
-waits 5 minutes before judging. It does not cover an outage of hetzner itself.
+cluster Telegram chat, and `✅ Alerting recovered` when heartbeats return
+(`cluster-helper/src/alerts/alertingHeartbeatMonitor.ts`). It does not cover an outage of hetzner
+itself.
 
 ## Telegram public API
 

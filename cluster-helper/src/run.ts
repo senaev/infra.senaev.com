@@ -10,6 +10,7 @@ import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
+import { createOutageReport } from './alerts/outageReport';
 import { createCodeToolsApi } from './codeToolsApi';
 import { createInternalServer } from './createInternalServer';
 import { createMtlsServer } from './createMtlsServer';
@@ -38,6 +39,8 @@ const HOST = '0.0.0.0';
 const INTERNAL_PORT = 80;
 const PUBLIC_PORT = 3000;
 const MTLS_PORT = 8443;
+/** In the hostPath volume mounted at /persistent-state (see the cluster-helper Deployment), so it survives a restart of the pod. */
+const ALERTING_HEARTBEAT_OUTAGE_FILE = '/persistent-state/alerting-heartbeat.json';
 
 /**
  * Starts the whole service and returns when it is up. The listeners keep the process alive.
@@ -119,6 +122,7 @@ export async function run(): Promise<void> {
                 token: TG_TOKEN_SENAEV_COM_BOT,
             });
         },
+        outageReport: createOutageReport(ALERTING_HEARTBEAT_OUTAGE_FILE),
     });
 
     subscribeShutdown(() => alertingHeartbeatMonitor.stop());

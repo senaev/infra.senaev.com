@@ -1,13 +1,21 @@
 import { formatUtcDateTime } from 'senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime';
+import { deepEqual } from 'senaev-utils/src/utils/Object/deepEqual/deepEqual';
+import { combineSignalsIntoNewOne } from 'senaev-utils/src/utils/Signal/combineSignalsIntoNewOne/combineSignalsIntoNewOne';
+import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { escapeTelegramMarkdown, telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
 import { logger } from '../logger';
+
+import type { ReportedOutage } from './outageReport';
 
 /**
  * Dead man's switch for the alerting stack. vmagent, VMSingle, vmalert and Alertmanager all run on
  * one node, so when it is down no alert can fire. Alertmanager sends the always-firing
  * `alerting-heartbeat` alert here about once a minute; this monitor, which runs on another node,
  * reports to Telegram when the heartbeats stop and again when they come back.
+ *
+ * What the chat was told is saved, so a restart of cluster-helper during an outage does not lose
+ * the recovery message: after the restart the first heartbeat reports that alerting is back.
  */
 export const ALERTING_HEARTBEAT_TIMEOUT_MS = 5 * 60_000;
 export const ALERTING_HEARTBEAT_CHECK_INTERVAL_MS = 30_000;
@@ -17,10 +25,12 @@ const LINE_BREAK = '  \n';
 type AlertingHeartbeatMonitorOptions = {
     /** Sends a Telegram Markdown message. A rejected promise means the message was not sent. */
     notify: (markdown: string) => Promise<void>;
+    /** What the chat was told, kept across restarts. */
+    outageReport: Signal<ReportedOutage | null>;
 };
 
 export type AlertingHeartbeatMonitor = {
-    recordHeartbeat: () => Promise<void>;
+    recordHeartbeat: () => void;
     /** Checks the heartbeat every {@link ALERTING_HEARTBEAT_CHECK_INTERVAL_MS}. */
     start: () => void;
     stop: () => void;
@@ -43,19 +53,60 @@ export function formatDurationMinutes(durationMs: number): string {
     return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 }
 
-export function createAlertingHeartbeatMonitor({ notify }: AlertingHeartbeatMonitorOptions): AlertingHeartbeatMonitor {
+type PendingReport =
+    | { type: 'down'; silentSince: number }
+    | { type: 'recovered'; silentSince: number; recoveredAt: number }
+    | null;
+
+export function createAlertingHeartbeatMonitor({
+    notify, outageReport,
+}: AlertingHeartbeatMonitorOptions): AlertingHeartbeatMonitor {
     // The start counts as a heartbeat: after a restart, wait a full timeout before judging.
     const startedAt = Date.now();
-    let lastHeartbeatAt: number | null = null;
-    // What the Telegram chat was last told: an outage that began at `silentSince`, or nothing.
-    let reportedOutage: { silentSince: number } | null = null;
-    let isSending = false;
+    const lastHeartbeatAt = new Signal<number | null>(null);
+    const isDown = new Signal(false);
     let checkTimer: NodeJS.Timeout | undefined;
 
+    // A heartbeat is required for the recovery: the start of this process counts as one for the
+    // timeout, but it does not prove that alerting works again.
+    const { signal: pendingReport } = combineSignalsIntoNewOne(
+        [
+            isDown,
+            lastHeartbeatAt,
+            outageReport,
+        ],
+        (down, heartbeatAt, reportedOutage): PendingReport => {
+            if (down && reportedOutage === null) {
+                return {
+                    type: 'down',
+                    silentSince: heartbeatAt ?? startedAt,
+                };
+            }
+
+            if (!down && reportedOutage !== null && heartbeatAt !== null) {
+                return {
+                    type: 'recovered',
+                    silentSince: reportedOutage.silentSince,
+                    recoveredAt: heartbeatAt,
+                };
+            }
+
+            return null;
+        },
+        deepEqual
+    );
+
+    function updateIsDown(): void {
+        const silentSince = lastHeartbeatAt.getValue() ?? startedAt;
+
+        isDown.dispatch(Date.now() - silentSince >= ALERTING_HEARTBEAT_TIMEOUT_MS);
+    }
+
     function formatDownMessage(silentSince: number): string {
-        const since = lastHeartbeatAt === null
+        const heartbeatAt = lastHeartbeatAt.getValue();
+        const since = heartbeatAt === null
             ? `no heartbeat since cluster-helper started at ${formatTime(startedAt)}`
-            : `the last heartbeat was at ${formatTime(lastHeartbeatAt)}`;
+            : `the last heartbeat was at ${formatTime(heartbeatAt)}`;
 
         return [
             `🚨 ${telegramBold('Alerting is down')}`,
@@ -71,65 +122,28 @@ export function createAlertingHeartbeatMonitor({ notify }: AlertingHeartbeatMoni
         ].join(LINE_BREAK);
     }
 
-    async function trySend(markdown: string): Promise<boolean> {
-        try {
-            await notify(markdown);
-
-            return true;
-        } catch (error) {
-            logger.error(error, '❌ Failed to send the alerting heartbeat status to Telegram, will retry');
-
-            return false;
-        }
-    }
-
-    /**
-     * Brings the chat in line with the heartbeat state. One send at a time; after each send the
-     * state is read again, because a heartbeat can arrive or stop meanwhile. A failed send is
-     * retried by the next check or heartbeat.
-     */
-    async function reconcile(): Promise<void> {
-        if (isSending) {
+    pendingReport.subscribe((report) => {
+        if (report === null) {
             return;
         }
 
-        isSending = true;
+        const markdown = report.type === 'down'
+            ? formatDownMessage(report.silentSince)
+            : formatRecoveredMessage(report.silentSince, report.recoveredAt);
 
-        try {
-            for (;;) {
-                const silentSince = lastHeartbeatAt ?? startedAt;
-                const isDown = Date.now() - silentSince >= ALERTING_HEARTBEAT_TIMEOUT_MS;
+        outageReport.dispatch(report.type === 'down' ? { silentSince: report.silentSince } : null);
 
-                if (isDown && reportedOutage === null) {
-                    const downMessage = formatDownMessage(silentSince);
+        notify(markdown).catch((error: unknown) => {
+            logger.error(error, '❌ Failed to send the alerting heartbeat status to Telegram');
+        });
+        logger.info({ type: report.type }, 'Alerting heartbeat status reported to Telegram');
+    });
 
-                    if (!await trySend(downMessage)) {
-                        return;
-                    }
+    function recordHeartbeat(): void {
+        const receivedAt = Date.now();
 
-                    reportedOutage = { silentSince };
-                    logger.warn({ lastHeartbeatAt }, '🚨 Alerting heartbeat lost, reported to Telegram');
-                } else if (!isDown && reportedOutage !== null) {
-                    const recoveredMessage = formatRecoveredMessage(reportedOutage.silentSince, lastHeartbeatAt ?? Date.now());
-
-                    if (!await trySend(recoveredMessage)) {
-                        return;
-                    }
-
-                    reportedOutage = null;
-                    logger.info('✅ Alerting heartbeat is back, reported to Telegram');
-                } else {
-                    return;
-                }
-            }
-        } finally {
-            isSending = false;
-        }
-    }
-
-    async function recordHeartbeat(): Promise<void> {
-        lastHeartbeatAt = Date.now();
-        await reconcile();
+        lastHeartbeatAt.dispatch(receivedAt);
+        updateIsDown();
     }
 
     function start(): void {
@@ -138,7 +152,7 @@ export function createAlertingHeartbeatMonitor({ notify }: AlertingHeartbeatMoni
         }
 
         checkTimer = setInterval(() => {
-            void reconcile();
+            updateIsDown();
         }, ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
         logger.info('✅ Alerting heartbeat monitor started');
     }
