@@ -1,3 +1,31 @@
+## 2026-12-03 13:16 UTC — Follow-ups closed: OTel and ClickHouse on mTLS
+
+#373 moved the OTel agents → otel-gateway to mTLS. otel-gateway crash-looped about 11 hours because
+of the option name `reload_client_ca_file`; #386 renamed it to `client_ca_file_reload`, and the agents'
+disk queues flushed. #374 (155641f4) made otel-gateway and Grafana log in to ClickHouse by client
+certificate on `9440`, with TCP probes. After deploy run 47110714146:
+
+```
+["2026-12-03 13:00:40"],["2026-12-03 13:00:35.581722469"],[7856],["grafana_reader"]
+```
+
+The newest log row is 5 seconds old, and the Grafana datasource query runs as `grafana_reader`. The
+owner deleted `CLICKHOUSE_READER_PASSWORD`, `CLICKHOUSE_WRITER_PASSWORD` and
+`INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` from Vault on 2026-12-03.
+
+Renewal: the logs show `🔐 Loaded the renewed mTLS certificate` on 2026-11-26 and 2026-11-30 for
+cluster-helper, obsidian-sync, code-tools, media-server-helper and vpn-subscription, and on 2026-12-02
+for node-shell, with no TLS or x509 errors in 14 days, so the leaves renew in place without restarts.
+The certificates added this week renew first on 2026-12-04 to 12-07. Alerts: vmalert evaluates all
+three cert-manager rules on live data; all 15 Certificates are Ready, the lowest time left is 3.47
+days.
+
+RBAC (the owner's run on hetzner): no application or LLM workspace account in `senaev-com`,
+`telemetry` or `vpn` can read Secrets or create Certificates, CertificateRequests or Issuers.
+`secret/internal-ca` is also readable by vm-operator, vm-stack-grafana, vmagent,
+traefik-ingress-controller and vault-reloader, and kube-state-metrics lists all Secrets; a follow-up
+PR narrows them. The system, cert-manager and external-secrets accounts need it.
+
 ## 2026-11-22 00:43 UTC — Deployed and verified
 
 PR #203 was squash-merged as `790ce455` and the Deploy run (`44967022067`) succeeded in all jobs,

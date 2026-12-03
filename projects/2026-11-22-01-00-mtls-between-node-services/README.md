@@ -33,6 +33,13 @@ containers. Also out of scope, for a later change: nextjs-app → obsidian-sync 
 `ghcr.io/senaev/senaev.com`, `NOTES_REMOTE_URL` in `nextjs-app.yaml:33`), so one pull request here cannot
 change both sides.
 
+Update of 2026-12-03: some of these callers moved to mTLS later. Alertmanager and qBittorrent call
+cluster-helper on `8443` ([#372](https://github.com/senaev/infra.senaev.com/pull/372), 471e6ead). vmagent
+and nextjs-app call obsidian-sync on `8443`, and its plain `8080` is closed
+([#375](https://github.com/senaev/infra.senaev.com/pull/375)). Still plain HTTP: n8n → cluster-helper `:80`
+(no authentication, NetworkPolicy only), the kubelet probes, Traefik → the services, cluster-helper →
+mcp-grafana `:8000`, and n8n → the prompt API.
+
 ## Plan
 
 One pull request for the three edges (decided by the user). Order inside it:
@@ -98,7 +105,10 @@ so a broken renewal would show in the services only after days: a `VMServiceScra
 `certificate-metrics-unavailable`. Check after its deploy: the `cert-manager` target is up in vmagent and
 `certmanager_certificate_ready_status` has a series for each of the six Certificates.
 
-Open for later: nextjs-app and vmagent to mTLS (and then close plain `:8080` of obsidian-sync).
+✅ nextjs-app and vmagent to mTLS, plain `:8080` of obsidian-sync closed: done in
+[mTLS for nextjs-app and vmagent](../2026-11-22-17-18-mtls-nextjs-app-and-vmagent/README.md) (#375).
+
+Open for later: the plain-HTTP callers listed under Context (update of 2026-12-03).
 
 ## Risks
 

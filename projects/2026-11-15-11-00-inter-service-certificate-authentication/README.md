@@ -87,8 +87,8 @@ implementation work.
 Implemented in PR #203 (the plan and the code), merged and deployed on 2026-11-22. Verified live:
 both Certificates `cluster-helper-tls` and `obsidian-sync-tls` are ready, the smoke test passes, a
 vault read through the Obsidian MCP connector works, and the logs of both services show the mTLS
-listeners and no errors. Not verified live: the RBAC checks (`kubectl auth can-i`), renewal of a leaf
-(the first one is due about 4 days after the issue), and `internal-ca` in the `pki` namespace.
+listeners and no errors. The RBAC checks (`kubectl auth can-i`) and renewal of the
+leaves issued by `internal-ca` were verified later (2026-12-03, below).
 
 - `provisioning/helm/pki/cert-manager` (cert-manager v1.21.3, on hetzner) and
   `provisioning/helm/pki/issuers` (the CA and the `internal-ca` ClusterIssuer).
@@ -101,33 +101,55 @@ listeners and no errors. Not verified live: the RBAC checks (`kubectl auth can-i
 - obsidian-sync: two Fastify instances (`registerVaultRoutes.ts`), mTLS on 8443 and public HTTP
   on 8080. cluster-helper: `run.ts` creates the client (`createMtlsClient`), and
   `obsidianSyncApi.ts` holds the calls. The token and its secret wiring are removed;
-  the Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` is unused and can be deleted.
+  the Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` is deleted since.
 
 Activation gates, checked after the deploy: the leaf Secrets are ready
 (`kubectl -n senaev-com get certificate`: done, both `READY=True`), both services start and load
 their certificate (done, logs), `npm run test:smoke` (done), and a vault read in the Obsidian MCP
-connector (done). Still open: no application or LLM workspace ServiceAccount can read the leaf
-Secrets or create Certificates and CertificateRequests
-(`kubectl auth can-i ... --as=system:serviceaccount:<namespace>:<name>`).
+connector (done). No application or LLM workspace ServiceAccount can read the leaf Secrets or
+create Certificates and CertificateRequests
+(`kubectl auth can-i ... --as=system:serviceaccount:<namespace>:<name>`: done on 2026-12-03, below).
 
-📌 Delete the Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` (path
-`senaev-com-kv`). The deploy is verified, and nothing reads it any more.
+✅ The Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` is deleted (see the Result of
+[mTLS between the Node.js services](../2026-11-22-01-00-mtls-between-node-services/README.md)).
 
 ✅ Alerts on the cert-manager metrics (Certificate not ready, leaf expires in less than
 2 days, no metrics) and a scrape of cert-manager are added in the second project's pull request.
-They are not yet seen firing on the live cluster.
+Rules verified on live data (2026-12-03): vmalert evaluates all three, all 15 Certificates are Ready,
+and the lowest time left is 3.47 days. They have not fired because nothing failed.
 
-📌 Move nextjs-app (published notes and files) and vmagent (`/metrics`) to mTLS as well: give
-them certificates from the same CA, check them on obsidian-sync, and close the plain HTTP port
-8080. The final state is that all traffic to obsidian-sync is under mTLS. Not in this PR: it
-needs changes in the Next.js app and in the vmagent scrape configuration. It also ends the
-exposure of `/metrics` to nextjs-app: until then, nextjs-app can read the `path` label of
-`obsidian_vault_largest_file_bytes` (a vault file name), as it could before this PR.
+✅ Renewal in place, without restarts (2026-12-03): the logs show `🔐 Loaded the renewed mTLS
+certificate` on 2026-11-26 and 2026-11-30 for cluster-helper, obsidian-sync, code-tools,
+media-server-helper and vpn-subscription, and on 2026-12-02 for node-shell. No TLS or x509 errors in
+14 days of logs. A forced `cmctl renew` is not needed.
 
-📌 cluster-helper has an mTLS listener on 8443 with no routes and no NetworkPolicy rule. Before the
-first route: add the check of the allowed callers (like `registerMtlsCallerAllowlist` of
-obsidian-sync, probably moved to senaev-utils), the certificate of the caller, and the
-NetworkPolicy rule.
+✅ nextjs-app and vmagent use mTLS, and obsidian-sync has no plain port left: the published files and
+`/metrics` moved from `8080` to `8443`, so the two-listener layout above is gone (#375, see
+[mTLS for nextjs-app and vmagent](../2026-11-22-17-18-mtls-nextjs-app-and-vmagent/README.md)).
+
+✅ cluster-helper's 8443 has routes, caller allowlists and NetworkPolicy rules: vpn-subscription
+(#272), Alertmanager and qBittorrent (#372).
+
+✅ The OTel agents send logs to otel-gateway over mTLS (#373). It crash-looped at first because of a
+misnamed option; #386 renamed it to `client_ca_file_reload`.
+
+✅ otel-gateway and Grafana log in to ClickHouse Logs with client certificates as `otel_writer` and
+`grafana_reader`, on `9440` only, with TCP probes (#374, 155641f4). Verified: logs are current in
+ClickHouse, and a Grafana query ran as `grafana_reader`.
+
+✅ The unused Vault properties `CLICKHOUSE_READER_PASSWORD` and `CLICKHOUSE_WRITER_PASSWORD` are
+deleted (2026-12-03).
+
+✅ RBAC checked on 2026-12-03 (the owner's run on hetzner):
+
+- `can-i --list` for every ServiceAccount in `senaev-com`, `telemetry` and `vpn`: no application or
+  LLM workspace account can read Secrets or create Certificates, CertificateRequests or Issuers.
+- `can-i get secret/internal-ca -n pki` for all ServiceAccounts: the CA key is readable by
+  kube-system `generic-garbage-collector` and `namespace-controller`, pki `cert-manager` and
+  `cert-manager-cainjector`, vault `external-secrets` and `external-secrets-cert-controller` (needed,
+  accepted), and by telemetry `vm-operator`, `vm-stack-grafana` and `vmagent`, traefik
+  `traefik-ingress-controller` and vault `vault-reloader`. kube-state-metrics can list Secrets in all
+  namespaces. A follow-up PR narrows these last six.
 
 ### Replace the CA key (lost or compromised key only)
 

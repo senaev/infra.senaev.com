@@ -1,3 +1,16 @@
+## 2026-12-03 13:16 UTC — Out-of-scope callers updated
+
+Alertmanager and qBittorrent moved to cluster-helper's `8443` (#372, 471e6ead), and vmagent and
+nextjs-app to obsidian-sync's `8443` (#375). The #372 deploy (run 47064675111) skipped vm-stack after
+clickhouse-logs failed. #384 made the deploy keep going, and run 47080283969 deployed everything:
+
+```
+deploy (telemetry, telemetry/clickhouse-logs, telemetry/vm-operator, telemetry/vm-stack): success
+```
+
+After it, Alertmanager webhook failures were 0 and deliveries 6 in 10 minutes. Still plain: n8n →
+cluster-helper `:80`, kubelet probes, Traefik, cluster-helper → mcp-grafana `:8000`, n8n → prompt API.
+
 ## 2026-11-22 16:10 UTC — Certificate alerts added
 
 The user asked to add the cert-manager alerts to the docs pull request (#275). Added: a `VMServiceScrape`
