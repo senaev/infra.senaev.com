@@ -154,6 +154,11 @@ spec:
               mountPath: /scripts/tg-notify.sh
               subPath: tg-notify.sh
               readOnly: true
+            # The client certificate of tg-notify.sh for cluster-helper. The whole directory,
+            # never subPath: only a directory mount follows renewals.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
         - name: webui-credentials-configurer
           image: python:3.13-alpine
           command:
@@ -198,6 +203,9 @@ spec:
               - key: tg-notify.sh
                 path: tg-notify.sh
                 mode: 0755
+        - name: mtls
+          secret:
+            secretName: qbittorrent-tls
         - name: configure-webui-credentials
           configMap:
             name: qbittorrent-default-config

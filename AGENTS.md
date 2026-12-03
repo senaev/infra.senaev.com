@@ -238,7 +238,7 @@ vmagent, VMSingle, vmalert and Alertmanager all run on senaev-madrid, so when th
 stack is down no alert can fire. A dead man's switch covers this: the always-firing
 `alerting-heartbeat` rule (`provisioning/helm/senaev-com/templates/alerts.yaml`) is true only
 while node-exporter samples are fresh, and Alertmanager sends it every minute to
-`POST /alertmanager/heartbeat` on the internal port of cluster-helper, which runs on hetzner.
+`POST /alertmanager/heartbeat` on the mTLS port of cluster-helper, which runs on hetzner.
 When no heartbeat arrives for 5 minutes, cluster-helper posts `🚨 Alerting is down` to the
 cluster Telegram chat once, and `✅ Alerting recovered` when heartbeats return
 (`cluster-helper/src/alerts/alertingHeartbeatMonitor.ts`). After a cluster-helper restart it

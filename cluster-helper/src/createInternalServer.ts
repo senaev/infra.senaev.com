@@ -2,30 +2,25 @@ import Fastify from 'fastify';
 import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
-import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
-import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
 import { sendDailyOverview } from './dailyOverview/sendDailyOverview';
-import {
-    JOB_SEARCH_FRAMEWORK_CHAT_ID, TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
-} from './env';
+import { JOB_SEARCH_FRAMEWORK_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
 import { logger } from './logger';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
-import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
 import { registerJobSearchRoundReportRoute } from './registerJobSearchRoundReportRoute';
 import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageRoute';
 
 /**
  * The routes that only the cluster itself may call: no ingress points at this server. They carry
  * no authentication and must never face the internet, above all /telegram/send-message, which
- * sends arbitrary messages with the bot token and would be an open relay if exposed. Its callers
- * address it as http://cluster-helper: alertmanager, qbittorrent's tg-notify.sh and n8n.
- * vpn-subscription calls the same route over mTLS. Do not merge it with the public server.
+ * sends arbitrary messages with the bot token and would be an open relay if exposed. Its only
+ * caller besides the kubelet is n8n, which addresses it as http://cluster-helper. Alertmanager,
+ * qBittorrent and vpn-subscription call cluster-helper over mTLS (`createMtlsServer`). Do not
+ * merge it with the public server.
  */
 export function createInternalServer({
-    obsidianSyncApi, alertingHeartbeatMonitor, isReady,
+    obsidianSyncApi, isReady,
 }: {
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones' | 'addJobSearchRecommendations'>;
-    alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
     isReady: () => boolean;
 }) {
     const server = createHealthServer({
@@ -41,20 +36,6 @@ export function createInternalServer({
         }
 
         reply.code(200).send({ status: 'ready' });
-    });
-
-    server.post<{ Body: unknown }>('/alertmanager/webhook', (request, reply) => {
-        handleAlertmanagerWebhook(request.body);
-
-        reply.code(204).send();
-    });
-
-    // Alertmanager posts the always-firing `alerting-heartbeat` alert here about once a minute. The
-    // body is not read: any call proves that vmagent, VMSingle, vmalert and Alertmanager work.
-    server.post('/alertmanager/heartbeat', async (_request, reply) => {
-        await alertingHeartbeatMonitor.recordHeartbeat();
-
-        reply.code(204).send();
     });
 
     registerSendTelegramMessageRoute(server);
@@ -92,24 +73,6 @@ export function createInternalServer({
             token: TG_TOKEN_SENAEV_COM_BOT,
         }),
         addToRecommendationsLog: (report) => obsidianSyncApi.addJobSearchRecommendations(report),
-    });
-
-    server.post<{ Body: unknown }>('/qbittorrent/torrent-event', async (request, reply) => {
-        if (!isTorrentEvent(request.body)) {
-            throw new Error('Invalid qBittorrent torrent event payload');
-        }
-
-        logger.info({
-            event: request.body.event,
-            name: request.body.name,
-        }, '🆕 Received qBittorrent torrent event');
-
-        await sendTelegramMessage({
-            text: formatTorrentEvent(request.body),
-            chatId: TG_MEDIA_SERVER_CHAT_ID,
-            token: TG_TOKEN_SENAEV_COM_BOT,
-        });
-        reply.code(204).send();
     });
 
     return server;
