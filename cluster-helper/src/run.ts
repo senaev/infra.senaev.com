@@ -10,6 +10,7 @@ import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
+import { createOutageReport } from './alerts/outageReport';
 import { createCodeToolsApi } from './codeToolsApi';
 import { createInternalServer } from './createInternalServer';
 import { createMtlsServer } from './createMtlsServer';
@@ -30,13 +31,16 @@ const HOST = '0.0.0.0';
 
 // Three listeners in one process, and they must stay separate.
 //
-// INTERNAL_PORT is reachable only from inside the cluster: no ingress points at it.
+// INTERNAL_PORT is reachable only from inside the cluster: no ingress points at it. Only n8n and
+// the kubelet use it.
 // PUBLIC_PORT is what the five ingresses target.
 // MTLS_PORT accepts only services with a certificate of the internal CA, and only the services
 // in `ALLOWED_CALLERS` (callers.ts) may call its routes.
 const INTERNAL_PORT = 80;
 const PUBLIC_PORT = 3000;
 const MTLS_PORT = 8443;
+/** In the hostPath volume mounted at /persistent-state (see the cluster-helper Deployment), so it survives a restart of the pod. */
+const ALERTING_HEARTBEAT_OUTAGE_FILE = '/persistent-state/alerting-heartbeat.json';
 
 /**
  * Starts the whole service and returns when it is up. The listeners keep the process alive.
@@ -118,16 +122,19 @@ export async function run(): Promise<void> {
                 token: TG_TOKEN_SENAEV_COM_BOT,
             });
         },
+        outageReport: createOutageReport(ALERTING_HEARTBEAT_OUTAGE_FILE),
     });
 
     subscribeShutdown(() => alertingHeartbeatMonitor.stop());
 
     const internalServer = createInternalServer({
         obsidianSyncApi,
-        alertingHeartbeatMonitor,
         isReady: () => isReady,
     });
-    const mtlsServer = createMtlsServer(certificates.credentials);
+    const mtlsServer = createMtlsServer({
+        credentials: certificates.credentials,
+        alertingHeartbeatMonitor,
+    });
 
     subscribeShutdown(async () => {
         // Wait for every server, also after one fails: the client closes next and the others may still serve requests.
@@ -176,7 +183,7 @@ export async function run(): Promise<void> {
     // Ready as soon as all listeners are up, deliberately before setWebhook below.
     // Gating readiness on a Telegram call would let a Telegram outage drop this pod from
     // the Service endpoints, which would also cut off Alertmanager delivery on the
-    // internal port. A hard setWebhook failure still exits and restarts the pod.
+    // mTLS port. A hard setWebhook failure still exits and restarts the pod.
     isReady = true;
     logger.info('✅ Cluster helper is ready');
     // Subscribed last, so it runs first: the pod leaves the Service endpoints before any part closes.

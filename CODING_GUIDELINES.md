@@ -10,6 +10,9 @@
 
 - Check `senaev-utils` before writing a new utility. Reuse an existing helper if it does what
   you need.
+- A helper function, type or constant that already exists in `senaev-utils`, or in another
+  package of this repository, must not be written again. Import it from `senaev-utils`; when the
+  code exists only in one package and another package needs it, move it to `senaev-utils`.
 
 ## Imports and exports
 
@@ -29,3 +32,8 @@
   type and have callers pass `undefined` explicitly.
 - Keep production function parameters limited to what production callers need. Mock
   dependencies such as timers in tests.
+
+## Comments
+
+- Avoid excessive comments. Write one only when it says something important that the code does not
+  already make obvious.

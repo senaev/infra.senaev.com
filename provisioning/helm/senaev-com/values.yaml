@@ -169,6 +169,7 @@ clusterHelper:
   # makes every issued token invalid too.
   mcpDomain: mcp.senaev.com
   torrentOutboxVolumePath: volumes/webhook-endpoint/torrent-outbox
+  persistentStateVolumePath: volumes/cluster-helper/persistent-state
 
 logGenerator:
   enabled: true
