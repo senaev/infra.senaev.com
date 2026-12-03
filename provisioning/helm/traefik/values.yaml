@@ -13,11 +13,228 @@ acmeStoragePath: /k3s-cluster/volumes/traefik/acme
 
 image: traefik:v3.2
 
-# Every namespace with an Ingress, IngressRoute or Middleware. Traefik reads Secrets only here,
-# so it cannot read the CA key in pki. A namespace missing here loses its routes.
-watchNamespaces:
-  - senaev-com
-  - telemetry
-  - test
-  - vault
-  - vpn
+# Every public route. Traefik reads only its own namespace: each backend is an ExternalName
+# Service here, <namespace>-<service>, pointing at <service>.<namespace>.svc.cluster.local.
+# A route has host, namespace, service and port; optional path (default /), pathType
+# (Prefix or Exact) and scheme (h2c). namespace and middlewares can also be set per entry.
+ingressRoutes:
+  - name: senaev-com-direct
+    traefik: hetzner
+    namespace: senaev-com
+    routes:
+      - host: qbittorrent.senaev.com
+        service: qbittorrent
+        port: 9001
+      - host: filebrowser.senaev.com
+        service: filebrowser
+        port: 8080
+      - host: jellyfin.senaev.com
+        service: jellyfin
+        port: 8096
+      - host: api.senaev.com
+        service: cluster-helper
+        port: 3000
+      # Old name of api.senaev.com. Remove it when the Alisa skill URL points to api.senaev.com.
+      - host: webhook-endpoint.senaev.com
+        service: cluster-helper
+        port: 3000
+      - host: auth.senaev.com
+        service: cluster-helper
+        port: 3000
+      - host: mcp.senaev.com
+        service: cluster-helper
+        port: 3000
+      - host: n8n.senaev.com
+        service: n8n
+        port: 5678
+  - name: senaev-com-short-links
+    traefik: hetzner
+    namespace: senaev-com
+    middlewares: [short-links-path-prefix]
+    routes:
+      - host: s.senaev.com
+        service: cluster-helper
+        port: 3000
+  - name: senaev-com-public-static
+    traefik: hetzner
+    namespace: senaev-com
+    middlewares: [public-static-path-prefix]
+    routes:
+      - host: static.senaev.com
+        service: cluster-helper
+        port: 3000
+  - name: senaev-com-prowlarr
+    traefik: hetzner
+    namespace: senaev-com
+    middlewares: [prowlarr-basicauth]
+    routes:
+      - host: prowlarr.senaev.com
+        service: prowlarr
+        port: 9696
+  # Xray Reality forwards to 8443 every senaev.com connection that is not a VPN client.
+  - name: senaev-com-xray-fallback
+    traefik: hetzner
+    entryPoints: [websecure-xray]
+    routes:
+      - host: senaev.com
+        namespace: senaev-com
+        service: nextjs-app
+        port: 3000
+      - host: senaev.com
+        path: /_vpn-xhttp-test/
+        namespace: vpn
+        service: vpn-xhttp-experiment
+        port: 8081
+        scheme: h2c
+  - name: senaev-ru-direct
+    traefik: firstvds
+    namespace: senaev-com
+    routes:
+      - host: webdav.senaev.ru
+        service: webdav-senaev-ru
+        port: 80
+      - host: jellyfin.senaev.ru
+        service: jellyfin
+        port: 8096
+      - host: qbittorrent.senaev.ru
+        service: qbittorrent
+        port: 9001
+      - host: filebrowser.senaev.ru
+        service: filebrowser
+        port: 8080
+  - name: senaev-ru-prowlarr
+    traefik: firstvds
+    namespace: senaev-com
+    middlewares: [prowlarr-basicauth]
+    routes:
+      - host: prowlarr.senaev.ru
+        service: prowlarr
+        port: 9696
+  - name: senaev-ru-xray-fallback
+    traefik: firstvds
+    namespace: senaev-com
+    entryPoints: [websecure-xray]
+    routes:
+      - host: senaev.ru
+        service: nextjs-app
+        port: 3000
+  # LLM workspaces (llmWorkspaces in the senaev-com chart).
+  - name: senaev-opencode
+    traefik: hetzner
+    namespace: senaev-com
+    entryPoints: [websecure]
+    routes:
+      - host: opencode.senaev.com
+        service: senaev-opencode
+        port: 4096
+      - host: opencode.senaev.com
+        path: /auth/mcp/callback
+        pathType: Exact
+        service: senaev-opencode-mcp-oauth
+        port: 8081
+  - name: senaev-omp-web
+    traefik: hetzner
+    namespace: senaev-com
+    entryPoints: [websecure]
+    middlewares: [senaev-omp-web-basicauth]
+    routes:
+      - host: omp.senaev.com
+        service: senaev-omp-web
+        port: 8080
+  - name: galkin-omp-web
+    traefik: hetzner
+    namespace: senaev-com
+    entryPoints: [websecure]
+    middlewares: [galkin-omp-web-basicauth]
+    routes:
+      - host: omp.galkin.senaev.com
+        service: galkin-omp-web
+        port: 8080
+  - name: grafana
+    traefik: hetzner
+    namespace: telemetry
+    routes:
+      - host: grafana.senaev.com
+        service: vm-stack-grafana
+        port: 80
+  - name: alertmanager
+    traefik: hetzner
+    namespace: telemetry
+    middlewares: [alertmanager-basicauth]
+    routes:
+      - host: alertmanager.senaev.com
+        service: vmalertmanager-vm-stack-victoria-metrics-k8s-stack
+        port: 9093
+  - name: vmalert
+    traefik: hetzner
+    namespace: telemetry
+    middlewares: [vmalert-basicauth]
+    routes:
+      - host: vmalert.senaev.com
+        service: vmalert-vm-stack-victoria-metrics-k8s-stack
+        port: 8080
+  - name: victoriametrics
+    traefik: hetzner
+    namespace: telemetry
+    middlewares: [victoriametrics-basicauth]
+    routes:
+      - host: victoriametrics.senaev.com
+        service: vmsingle-vm-stack-victoria-metrics-k8s-stack
+        port: 8428
+  - name: test
+    traefik: hetzner
+    namespace: test
+    routes:
+      - host: test.senaev.com
+        service: test-echo
+        port: 80
+      - host: test.senaev.com
+        path: /echo
+        service: request-echo
+        port: 8080
+  - name: vault-ui
+    traefik: hetzner
+    namespace: vault
+    routes:
+      - host: vault.senaev.com
+        service: vault
+        port: 8200
+  - name: vpn-subscription
+    traefik: hetzner
+    namespace: vpn
+    routes:
+      - host: vpn-subscription.senaev.com
+        service: vpn-subscription
+        port: 3000
+
+# TLS passthrough to Xray Reality (xrayVpn.instances in the vpn chart).
+ingressRouteTCPs:
+  - name: xray-vpn-hetzner-passthrough
+    traefik: hetzner
+    sni: senaev.com
+    namespace: vpn
+    service: xray-vpn-hetzner
+    port: 443
+  - name: xray-vpn-firstvds-passthrough
+    traefik: firstvds
+    sni: senaev.ru
+    namespace: vpn
+    service: xray-vpn-firstvds
+    port: 443
+
+middlewares:
+  short-links-path-prefix:
+    addPrefix:
+      prefix: /short_links
+  public-static-path-prefix:
+    addPrefix:
+      prefix: /public-static
+
+# Middleware <name>-basicauth; its htpasswd users come from this senaev-com-kv property.
+basicAuth:
+  prowlarr: PROWLARR_HTPASSWD_HASH_WITH_USERNAME
+  senaev-omp-web: OMP_WEB_HTPASSWD_HASH_WITH_USERNAME
+  galkin-omp-web: GALKIN_OMP_WEB_HTPASSWD_HASH_WITH_USERNAME
+  alertmanager: ALERTMANAGER_HTPASSWD_HASH_WITH_USERNAME
+  vmalert: VMALERT_HTPASSWD_HASH_WITH_USERNAME
+  victoriametrics: VICTORIA_METRICS_HTPASSWD_HASH_WITH_USERNAME
