@@ -11,8 +11,14 @@ certificate on `9440`, with TCP probes. After deploy run 47110714146:
 
 The newest log row is 5 seconds old, and the Grafana datasource query runs as `grafana_reader`. The
 owner deleted `CLICKHOUSE_READER_PASSWORD`, `CLICKHOUSE_WRITER_PASSWORD` and
-`INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` from Vault on 2026-12-03. Still open: the RBAC
-check, and cert-manager alerts never seen firing.
+`INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` from Vault on 2026-12-03.
+
+Renewal: the logs show `🔐 Loaded the renewed mTLS certificate` on 2026-11-26 and 2026-11-30 for
+cluster-helper, obsidian-sync, code-tools, media-server-helper and vpn-subscription, and on 2026-12-02
+for node-shell, with no TLS or x509 errors in 14 days, so the leaves renew in place without restarts.
+The certificates added this week renew first on 2026-12-04 to 12-07. Alerts: vmalert evaluates all
+three cert-manager rules on live data; all 15 Certificates are Ready, the lowest time left is 3.47
+days. Still open: only the RBAC `can-i` check, run by the owner.
 
 ## 2026-11-22 00:43 UTC — Deployed and verified
 

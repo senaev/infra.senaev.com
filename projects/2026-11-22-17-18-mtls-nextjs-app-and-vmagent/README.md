@@ -4,8 +4,8 @@
 
 ## Current status
 
-Done and deployed, except the forced renewal check in Verification. The goal box stays
-unchecked until that check passes.
+Done and deployed. The goal box stays unchecked until the first renewal of `vmagent-tls` and
+`nextjs-app-tls` is seen (due 2026-12-04 to 12-07).
 
 - vmagent scrapes obsidian-sync over mTLS on `8443`.
 - #375 (merged as 2cbd4368) moved nextjs-app to `8443` and closed plain `8080` in the code,
@@ -89,5 +89,7 @@ release deployed, `npm run test:smoke` passed 5/5, and a published notes page an
 
 Open:
 
-- Forced renewal of `vmagent-tls` and `nextjs-app-tls` (Verification, Rotation) is not done yet.
-  It needs `cmctl renew` on the cluster, run by the owner.
+- The first renewal of `vmagent-tls` and `nextjs-app-tls` (Verification, Rotation) is due 2026-12-04
+  to 12-07. A forced `cmctl renew` is not needed: the older leaves already renew in place without
+  restarts (see [inter-service certificate authentication](../2026-11-15-11-00-inter-service-certificate-authentication/README.md)).
+  Check `up{job="obsidian-sync"}` and the notes pages after that date.

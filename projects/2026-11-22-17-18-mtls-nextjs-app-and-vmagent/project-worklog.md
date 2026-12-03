@@ -12,8 +12,9 @@ deploy (senaev-com, senaev-com): success
 notes page 200
 ```
 
-The site serves published notes over the new path. The goal box stays unchecked until the forced
-renewal of `vmagent-tls` and `nextjs-app-tls` is checked.
+The site serves published notes over the new path. The goal box stays unchecked until the first
+renewal of `vmagent-tls` and `nextjs-app-tls` is seen (due 2026-12-04 to 12-07). No forced renewal:
+the older leaves already renew in place without restarts.
 
 ## 2026-12-02 21:40 UTC — nextjs-app uses the mTLS client of senaev-utils
 

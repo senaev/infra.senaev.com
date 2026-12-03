@@ -87,8 +87,8 @@ implementation work.
 Implemented in PR #203 (the plan and the code), merged and deployed on 2026-11-22. Verified live:
 both Certificates `cluster-helper-tls` and `obsidian-sync-tls` are ready, the smoke test passes, a
 vault read through the Obsidian MCP connector works, and the logs of both services show the mTLS
-listeners and no errors. Not verified live: the RBAC checks (`kubectl auth can-i`), renewal of a leaf
-(the first one is due about 4 days after the issue), and `internal-ca` in the `pki` namespace.
+listeners and no errors. Not verified live: the RBAC checks (`kubectl auth can-i`). Renewal of the
+leaves issued by `internal-ca` was verified later (2026-12-03, below).
 
 - `provisioning/helm/pki/cert-manager` (cert-manager v1.21.3, on hetzner) and
   `provisioning/helm/pki/issuers` (the CA and the `internal-ca` ClusterIssuer).
@@ -115,9 +115,16 @@ Secrets or create Certificates and CertificateRequests
 
 ✅ Alerts on the cert-manager metrics (Certificate not ready, leaf expires in less than
 2 days, no metrics) and a scrape of cert-manager are added in the second project's pull request.
-They are not yet seen firing on the live cluster.
+Rules verified on live data (2026-12-03): vmalert evaluates all three, all 15 Certificates are Ready,
+and the lowest time left is 3.47 days. They have not fired because nothing failed.
 
-✅ nextjs-app and vmagent use mTLS, and plain `8080` of obsidian-sync is closed (#375, see
+✅ Renewal in place, without restarts (2026-12-03): the logs show `🔐 Loaded the renewed mTLS
+certificate` on 2026-11-26 and 2026-11-30 for cluster-helper, obsidian-sync, code-tools,
+media-server-helper and vpn-subscription, and on 2026-12-02 for node-shell. No TLS or x509 errors in
+14 days of logs. A forced `cmctl renew` is not needed.
+
+✅ nextjs-app and vmagent use mTLS, and obsidian-sync has no plain port left: the published files and
+`/metrics` moved from `8080` to `8443`, so the two-listener layout above is gone (#375, see
 [mTLS for nextjs-app and vmagent](../2026-11-22-17-18-mtls-nextjs-app-and-vmagent/README.md)).
 
 ✅ cluster-helper's 8443 has routes, caller allowlists and NetworkPolicy rules: vpn-subscription
@@ -133,10 +140,7 @@ ClickHouse, and a Grafana query ran as `grafana_reader`.
 ✅ The unused Vault properties `CLICKHOUSE_READER_PASSWORD` and `CLICKHOUSE_WRITER_PASSWORD` are
 deleted (2026-12-03).
 
-📌 Still open:
-
-- The RBAC check above (`kubectl auth can-i`).
-- The cert-manager alerts have not been seen firing on the live cluster.
+📌 Still open: the RBAC check above (`kubectl auth can-i`), run by the owner.
 
 ### Replace the CA key (lost or compromised key only)
 
