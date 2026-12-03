@@ -4,14 +4,18 @@
 
 ## Current status
 
-vmagent scrapes obsidian-sync over mTLS on `8443` (deployed). The Next.js part is in the pull
-request "Serve published notes to nextjs-app over mTLS and close plain 8080": obsidian-sync
-serves the published files on its one mTLS port, `8443`, in a route scope allowed only to
-`nextjs-app.senaev-com.svc.cluster.local` (the vault API scope refuses it); nextjs-app calls it with the client certificate
-`nextjs-app-tls` through `createMtlsClient` and `watchTlsCredentials` of senaev-utils
-(`nextjs-app/utils/Notes/notesRemoteFetch.ts`, option B; #379 linked senaev-utils into nextjs-app). Plain `8080` is
-removed from the code, the Service and the NetworkPolicy. After its deploy: run the checks in
-Verification, then check the goal box.
+Done and deployed, except the forced renewal check in Verification. The goal box stays
+unchecked until that check passes.
+
+- vmagent scrapes obsidian-sync over mTLS on `8443`.
+- #375 (merged as 2cbd4368) moved nextjs-app to `8443` and closed plain `8080` in the code,
+  the Service and the NetworkPolicy.
+- obsidian-sync has one mTLS port, `8443`, with an allowlist per route scope: the vault API
+  scope, the published-file scope (only `nextjs-app.senaev-com.svc.cluster.local`), and a root
+  allowlist `ALL_CALLERS` for the 404 handler.
+- nextjs-app uses option B: `createMtlsClient` and `watchTlsCredentials` of senaev-utils in
+  `nextjs-app/utils/Notes/notesRemoteFetch.ts` (#379 linked senaev-utils into nextjs-app). The
+  URL is the constant `NOTES_REMOTE_URL`.
 
 ## Goal
 
@@ -54,13 +58,13 @@ before changing the transport.
    obsidian-sync has no plain HTTP listener left.
 7. **Docs and cleanup.** Update `AGENTS.md` (the mTLS table and the plain-port sentence), the comment in `obsidian-sync.yaml`, and the phase 1 follow-up in `projects/2026-11-15-11-00-inter-service-certificate-authentication/README.md` (📌 to ✅). Delete nothing in Vault: there is no token.
 
-## Open questions
+## Decisions
 
-❓ **2. How does nextjs-app get its certificate?**
+✅ **2. How does nextjs-app get its certificate?** Option B, in #375.
 - **A. A sidecar in the nextjs-app pod (recommended).** A small proxy of our own (a new top-level service in this repo, built by the same CI, using `createMtlsClient` and `watchTlsCredentials` from senaev-utils) listens on `127.0.0.1:8080` and forwards `GET` to `https://obsidian-sync.senaev-com.svc.cluster.local:8443` with the client certificate. nextjs-app then uses `NOTES_REMOTE_URL=http://127.0.0.1:8080` and keeps using the global `fetch`. The key is only in the sidecar, not in the public-facing container. One pull request here, one deploy. Cost: a new image to keep (about 60 lines plus tests) and a small extra memory request.
 - **B. Change the app.** `nextjs-app` uses `createMtlsClient` from the local `senaev-utils` package for the three fetches, with a certificate watcher and the Secret mounted into the app container. The coordinated infra deployment builds the app and obsidian-sync images and applies the Helm changes. Verify the standalone Next.js build bundles or traces `senaev-utils`, `undici` and `pino`.
 
-❓ **3. Name of the sidecar service and its image** (only for option A). For example `obsidian-published-proxy` (what it forwards) or a generic `mtls-forward-proxy`. Recommended: the first, because it forwards one fixed origin and refuses any other method and path shape.
+✅ **3. Name of the sidecar service.** Not needed: option B has no sidecar.
 
 ## Verification
 
@@ -77,3 +81,13 @@ before changing the transport.
 - The Obsidian Sync and vmagent charts may roll out at different times. Scraping may briefly fail while the new target and client certificate mount come up.
 - Verify rotation of `vmagent-tls` after deployment. The patched vmagent should use the renewed client certificate without a restart.
 - Rollback is `git revert`: the old chart and the plain port come back together. Nothing is deleted in Vault, so nothing needs restoring.
+
+## Result
+
+Verified after deploy run 46985859030 (main 016b07e8, with #375 and #373): the senaev-com
+release deployed, `npm run test:smoke` passed 5/5, and a published notes page answered 200.
+
+Open:
+
+- Forced renewal of `vmagent-tls` and `nextjs-app-tls` (Verification, Rotation) is not done yet.
+  It needs `cmctl renew` on the cluster, run by the owner.

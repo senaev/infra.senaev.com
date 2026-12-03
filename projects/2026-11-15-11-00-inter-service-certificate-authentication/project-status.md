@@ -13,6 +13,6 @@ Deployed and verified in production on 2026-11-22. Follow-ups are open.
 
 ## Follow-up (nonblocking)
 
-- Delete the Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN`.
-- Check with `kubectl auth can-i` that no application or LLM workspace ServiceAccount can read the leaf Secrets or create Certificates; the first leaf renewal (about 4 days after the issue) and `internal-ca` in `pki` are not yet observed.
-- Add cert-manager alerts; move nextjs-app and vmagent to mTLS and close port 8080 (this also ends the `/metrics` path-label exposure); before the first route on cluster-helper's 8443, add the allowed-callers check, the caller certificate and a NetworkPolicy rule. Details are in the README.
+- Check with `kubectl auth can-i` that no application or LLM workspace ServiceAccount can read the leaf Secrets or create Certificates.
+- The cert-manager alerts have not been seen firing on the live cluster.
+- Done since: the Vault properties `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN`, `CLICKHOUSE_READER_PASSWORD` and `CLICKHOUSE_WRITER_PASSWORD` are deleted, nextjs-app and vmagent use mTLS (#375), cluster-helper's 8443 has routes and allowlists (#272, #372), OTel and ClickHouse use mTLS (#373, #386, #374). Details are in the README.

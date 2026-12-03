@@ -1,3 +1,19 @@
+## 2026-12-03 13:16 UTC — Follow-ups closed: OTel and ClickHouse on mTLS
+
+#373 moved the OTel agents → otel-gateway to mTLS. otel-gateway crash-looped about 11 hours because
+of the option name `reload_client_ca_file`; #386 renamed it to `client_ca_file_reload`, and the agents'
+disk queues flushed. #374 (155641f4) made otel-gateway and Grafana log in to ClickHouse by client
+certificate on `9440`, with TCP probes. After deploy run 47110714146:
+
+```
+["2026-12-03 13:00:40"],["2026-12-03 13:00:35.581722469"],[7856],["grafana_reader"]
+```
+
+The newest log row is 5 seconds old, and the Grafana datasource query runs as `grafana_reader`. The
+owner deleted `CLICKHOUSE_READER_PASSWORD`, `CLICKHOUSE_WRITER_PASSWORD` and
+`INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` from Vault on 2026-12-03. Still open: the RBAC
+check, and cert-manager alerts never seen firing.
+
 ## 2026-11-22 00:43 UTC — Deployed and verified
 
 PR #203 was squash-merged as `790ce455` and the Deploy run (`44967022067`) succeeded in all jobs,

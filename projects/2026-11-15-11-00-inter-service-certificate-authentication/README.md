@@ -110,24 +110,33 @@ connector (done). Still open: no application or LLM workspace ServiceAccount can
 Secrets or create Certificates and CertificateRequests
 (`kubectl auth can-i ... --as=system:serviceaccount:<namespace>:<name>`).
 
-📌 Delete the Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` (path
-`senaev-com-kv`). The deploy is verified, and nothing reads it any more.
+✅ The Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` is deleted (see the Result of
+[mTLS between the Node.js services](../2026-11-22-01-00-mtls-between-node-services/README.md)).
 
 ✅ Alerts on the cert-manager metrics (Certificate not ready, leaf expires in less than
 2 days, no metrics) and a scrape of cert-manager are added in the second project's pull request.
 They are not yet seen firing on the live cluster.
 
-📌 Move nextjs-app (published notes and files) and vmagent (`/metrics`) to mTLS as well: give
-them certificates from the same CA, check them on obsidian-sync, and close the plain HTTP port
-8080. The final state is that all traffic to obsidian-sync is under mTLS. Not in this PR: it
-needs changes in the Next.js app and in the vmagent scrape configuration. It also ends the
-exposure of `/metrics` to nextjs-app: until then, nextjs-app can read the `path` label of
-`obsidian_vault_largest_file_bytes` (a vault file name), as it could before this PR.
+✅ nextjs-app and vmagent use mTLS, and plain `8080` of obsidian-sync is closed (#375, see
+[mTLS for nextjs-app and vmagent](../2026-11-22-17-18-mtls-nextjs-app-and-vmagent/README.md)).
 
-📌 cluster-helper has an mTLS listener on 8443 with no routes and no NetworkPolicy rule. Before the
-first route: add the check of the allowed callers (like `registerMtlsCallerAllowlist` of
-obsidian-sync, probably moved to senaev-utils), the certificate of the caller, and the
-NetworkPolicy rule.
+✅ cluster-helper's 8443 has routes, caller allowlists and NetworkPolicy rules: vpn-subscription
+(#272), Alertmanager and qBittorrent (#372).
+
+✅ The OTel agents send logs to otel-gateway over mTLS (#373). It crash-looped at first because of a
+misnamed option; #386 renamed it to `client_ca_file_reload`.
+
+✅ otel-gateway and Grafana log in to ClickHouse Logs with client certificates as `otel_writer` and
+`grafana_reader`, on `9440` only, with TCP probes (#374, 155641f4). Verified: logs are current in
+ClickHouse, and a Grafana query ran as `grafana_reader`.
+
+✅ The unused Vault properties `CLICKHOUSE_READER_PASSWORD` and `CLICKHOUSE_WRITER_PASSWORD` are
+deleted (2026-12-03).
+
+📌 Still open:
+
+- The RBAC check above (`kubectl auth can-i`).
+- The cert-manager alerts have not been seen firing on the live cluster.
 
 ### Replace the CA key (lost or compromised key only)
 

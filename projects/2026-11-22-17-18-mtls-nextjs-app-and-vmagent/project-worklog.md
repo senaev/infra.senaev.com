@@ -1,3 +1,20 @@
+## 2026-12-03 13:16 UTC — #375 deployed and verified; renewal check open
+
+#375 merged as 2cbd4368. Its own deploy was superseded; run 46985859030 (main 016b07e8) deployed it.
+obsidian-sync now has one mTLS port, `8443`, for all callers, with an allowlist per route scope. This
+follows the rule in `AGENTS.md`: each service has one mTLS port and checks the caller's name per route
+group.
+
+```
+deploy (senaev-com, senaev-com): success
+ ✓ ... https://senaev.com/notes/my_blog_post_senaev_speaks_12 answers 200
+      Tests  5 passed (5)
+notes page 200
+```
+
+The site serves published notes over the new path. The goal box stays unchecked until the forced
+renewal of `vmagent-tls` and `nextjs-app-tls` is checked.
+
 ## 2026-12-02 21:40 UTC — nextjs-app uses the mTLS client of senaev-utils
 
 After #379 linked senaev-utils into nextjs-app, `notesRemoteFetch.ts` dropped its own `node:https`
