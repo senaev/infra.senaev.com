@@ -7,12 +7,13 @@ import {
     CONNECTION_CLOSED_BY_SERVER, createTestCa, fetchWithoutClientCertificate, issueTestCertificate, type TestCa,
 } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/tlsCredentials';
+import { TRAEFIK } from 'senaev-utils/src/utils/mtls/TRAEFIK';
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
 import {
-    ALERTMANAGER, N8N, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, QBITTORRENT, VPN_SUBSCRIPTION,
 } from './MTLS_CLIENTS';
 import { createMtlsServer } from './createMtlsServer';
 

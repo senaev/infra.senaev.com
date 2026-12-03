@@ -30,6 +30,7 @@ async function startServer(allowedCallers: readonly string[]): Promise<string> {
         logger,
         credentials: new Signal(parseTlsCredentials(serverFiles)),
         allowedCallers,
+        logController: undefined,
     });
 
     server.get('/route', () => 'ok');

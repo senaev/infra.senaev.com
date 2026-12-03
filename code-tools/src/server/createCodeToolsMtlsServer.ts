@@ -20,6 +20,7 @@ export function createCodeToolsMtlsServer(credentials: Signal<TlsCredentials>, c
         credentials,
         allowedCallers: ALLOWED_CALLERS,
         bodyLimit: BODY_LIMIT_BYTES,
+        logController: undefined,
     });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.

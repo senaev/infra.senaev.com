@@ -7,11 +7,11 @@ import {
     CONNECTION_CLOSED_BY_SERVER, createTestCa, fetchWithoutClientCertificate, issueTestCertificate, type TestCa,
 } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
+import { TRAEFIK } from 'senaev-utils/src/utils/mtls/TRAEFIK';
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { TRAEFIK } from './MTLS_CLIENTS';
 import { createMtlsServer } from './createMtlsServer';
 
 const subscriptionRequest = vi.fn();

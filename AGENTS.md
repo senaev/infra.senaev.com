@@ -288,7 +288,7 @@ In code: `createMtlsFastifyServer({ allowedCallers })` with every caller of the 
 whose callers differ (senaev-utils `utils/mtls`). Add the routes inside the callback: a route
 added to a scope after it is registered skips its allowlist.
 
-Traefik is a caller too: `TRAEFIK` (`traefik.traefik.svc.cluster.local`, Certificate `traefik-tls`).
+Traefik is a caller too: `TRAEFIK` (senaev-utils `utils/mtls/TRAEFIK.ts`, Certificate `traefik-tls`).
 A public route to our service goes to its mTLS port in a TRAEFIK scope: list the service in
 `mtlsBackends` of `provisioning/helm/traefik/values.yaml` (one ServersTransport each) and set
 `mtls: true` on the route.

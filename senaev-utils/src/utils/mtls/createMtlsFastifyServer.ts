@@ -39,8 +39,11 @@ export function createMtlsFastifyServer({
     allowedCallers: readonly string[];
     /** Maximum request body size in bytes. When omitted, Fastify uses its own default. */
     bodyLimit?: number;
-    /** For example one that turns the request logs off, when a URL can hold a secret. */
-    logController?: LogController;
+    /**
+     * For example one that turns the request logs off, when a URL can hold a secret. `undefined`
+     * keeps Fastify's default request logs.
+     */
+    logController: LogController | undefined;
 }): FastifyInstance<HttpsServer> {
     const value = credentials.getValue();
     const server = Fastify({

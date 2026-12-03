@@ -90,6 +90,7 @@ beforeAll(async () => {
         logger,
         credentials: new Signal(parseTlsCredentials(serverFiles)),
         allowedCallers: ALL_CALLERS,
+        logController: undefined,
     }) as unknown as FastifyInstance;
     await registerVaultServerRoutes(server);
     await server.listen({

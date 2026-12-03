@@ -3,6 +3,7 @@ import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
+import { TRAEFIK } from 'senaev-utils/src/utils/mtls/TRAEFIK';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
@@ -13,7 +14,7 @@ import {
 } from './env';
 import { logger } from './logger';
 import {
-    ALERTMANAGER, ALLOWED_CALLERS, N8N, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, ALLOWED_CALLERS, N8N, QBITTORRENT, VPN_SUBSCRIPTION,
 } from './MTLS_CLIENTS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
@@ -40,6 +41,7 @@ export async function createMtlsServer({
         logger,
         credentials,
         allowedCallers: ALLOWED_CALLERS,
+        logController: undefined,
     });
 
     await createMtlsScopeForFastifyServer(server, [VPN_SUBSCRIPTION], (scope) => {
