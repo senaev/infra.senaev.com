@@ -1,7 +1,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
@@ -35,7 +35,7 @@ export async function readReportedOutage(filePath: string): Promise<ReportedOuta
     try {
         const state = JSON.parse(content) as Partial<AlertingHeartbeatState>;
 
-        if (isNumber(state.reportedOutageSince) && Number.isFinite(state.reportedOutageSince)) {
+        if (isFiniteNumber(state.reportedOutageSince)) {
             return { silentSince: state.reportedOutageSince };
         }
 
