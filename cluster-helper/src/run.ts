@@ -14,7 +14,9 @@ import { createOutageReport } from './alerts/outageReport';
 import { createCodeToolsApi } from './codeToolsApi';
 import { createInternalServer } from './createInternalServer';
 import { createMtlsServer } from './createMtlsServer';
-import { createPublicServer, TELEGRAM_WEBHOOK_PATH } from './createPublicServer';
+import {
+    createPublicRoutes, createPublicServer, TELEGRAM_WEBHOOK_PATH,
+} from './createPublicServer';
 import {
     API_DOMAIN, TG_CLUSTER_CHAT_ID, TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
@@ -33,9 +35,10 @@ const HOST = '0.0.0.0';
 //
 // INTERNAL_PORT is reachable only from inside the cluster: no ingress points at it. Only the
 // kubelet uses it, for the health checks.
-// PUBLIC_PORT is what the five ingresses target.
+// PUBLIC_PORT is what the five ingresses target, until Traefik moves to MTLS_PORT; then it goes.
 // MTLS_PORT accepts only services with a certificate of the internal CA, and only the services
-// in `ALLOWED_CALLERS` (MTLS_CLIENTS.ts) may call its routes.
+// in `ALLOWED_CALLERS` (MTLS_CLIENTS.ts) may call its routes. It also serves the public routes
+// to Traefik.
 const INTERNAL_PORT = 80;
 const PUBLIC_PORT = 3000;
 const MTLS_PORT = 8443;
@@ -104,13 +107,14 @@ export async function run(): Promise<void> {
     logStartupStep('bot info fetched');
 
     const webhookSecretToken = randomBytes(32).toString('hex');
-    const publicServer = await createPublicServer({
+    const publicRoutes = createPublicRoutes({
         obsidianSyncApi,
         codeToolsApi,
         nodeCommandRequests,
         botUser,
         webhookSecretToken,
     });
+    const publicServer = await createPublicServer(publicRoutes);
 
     logStartupStep('public routes registered');
 
@@ -132,6 +136,7 @@ export async function run(): Promise<void> {
         credentials: certificates.credentials,
         alertingHeartbeatMonitor,
         obsidianSyncApi,
+        publicRoutes,
     });
 
     subscribeShutdown(async () => {

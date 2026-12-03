@@ -80,9 +80,12 @@ vi.mock('./createInternalServer', () => {
 vi.mock('./createPublicServer', () => {
     return {
         TELEGRAM_WEBHOOK_PATH: '/telegram-webhook',
-        createPublicServer: ({ webhookSecretToken }: { webhookSecretToken: string }) => {
+        createPublicRoutes: ({ webhookSecretToken }: { webhookSecretToken: string }) => {
             mocks.publicServerWebhookSecretToken = webhookSecretToken;
 
+            return () => Promise.resolve();
+        },
+        createPublicServer: () => {
             const server = mocks.createServer('public');
 
             return Promise.resolve(server);

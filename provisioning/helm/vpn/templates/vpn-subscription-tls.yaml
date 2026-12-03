@@ -10,6 +10,8 @@ spec:
     - vpn-subscription.{{ .Release.Namespace }}.svc.cluster.local
   usages:
     - digital signature
+    # A client of cluster-helper, and the server of Traefik on the mTLS port.
     - client auth
+    - server auth
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 {{- end }}

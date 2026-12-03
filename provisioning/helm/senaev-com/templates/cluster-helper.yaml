@@ -272,6 +272,13 @@ spec:
         - podSelector:
             matchLabels:
               app: n8n
+        # The public routes, while Traefik moves from port 3000 to mTLS.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app: traefik
       ports:
         - protocol: TCP
           port: 8443

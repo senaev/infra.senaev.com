@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyPluginAsync } from 'fastify';
 import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
@@ -13,7 +13,7 @@ import {
 } from './env';
 import { logger } from './logger';
 import {
-    ALERTMANAGER, ALLOWED_CALLERS, N8N, QBITTORRENT, VPN_SUBSCRIPTION,
+    ALERTMANAGER, ALLOWED_CALLERS, N8N, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
 } from './MTLS_CLIENTS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
@@ -27,11 +27,13 @@ import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageR
  * vpn-subscription cannot fake an alert.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor, obsidianSyncApi,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi, publicRoutes,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones' | 'addJobSearchRecommendations'>;
+    /** The routes of the public hosts (`createPublicRoutes`), which Traefik forwards. */
+    publicRoutes: FastifyPluginAsync;
 }) {
     const server = createMtlsFastifyServer({
         Fastify,
@@ -115,6 +117,12 @@ export async function createMtlsServer({
             }),
             addToRecommendationsLog: (report) => obsidianSyncApi.addJobSearchRecommendations(report),
         });
+    });
+
+    // Every public host. Its routes check the end user themselves (OAuth, secret tokens), and
+    // the catch-all `GET /*` stays inside this scope, so another caller gets 403, not 401.
+    await createMtlsScopeForFastifyServer(server, [TRAEFIK], async (scope) => {
+        await scope.register(publicRoutes);
     });
 
     return server;

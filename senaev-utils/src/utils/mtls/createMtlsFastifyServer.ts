@@ -1,7 +1,9 @@
 import type { Server as HttpsServer } from 'node:https';
 
 import type FastifyFactory from 'fastify';
-import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
+import type {
+    FastifyBaseLogger, FastifyInstance, LogController,
+} from 'fastify';
 
 import type { Signal } from '../Signal/Signal';
 
@@ -28,7 +30,7 @@ import { createSecureContextOptions, type TlsCredentials } from './tlsCredential
  * senaev-utils does not need Fastify, and the service and the library use one copy.
  */
 export function createMtlsFastifyServer({
-    Fastify, logger, credentials, allowedCallers, bodyLimit,
+    Fastify, logger, credentials, allowedCallers, bodyLimit, logController,
 }: {
     Fastify: typeof FastifyFactory;
     logger: FastifyBaseLogger;
@@ -37,12 +39,15 @@ export function createMtlsFastifyServer({
     allowedCallers: readonly string[];
     /** Maximum request body size in bytes. When omitted, Fastify uses its own default. */
     bodyLimit?: number;
+    /** For example one that turns the request logs off, when a URL can hold a secret. */
+    logController?: LogController;
 }): FastifyInstance<HttpsServer> {
     const value = credentials.getValue();
     const server = Fastify({
         loggerInstance: logger,
         https: createMtlsServerOptions(value),
         ...bodyLimit === undefined ? {} : { bodyLimit },
+        ...logController === undefined ? {} : { logController },
     });
 
     registerMtlsAuthentication(server);

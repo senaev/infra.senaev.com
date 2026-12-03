@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 
-import Fastify, { type FastifyReply } from 'fastify';
+import Fastify, {
+    type FastifyPluginAsync, type FastifyReply, type FastifyRequest,
+} from 'fastify';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
@@ -11,8 +13,10 @@ import { isFunction } from 'senaev-utils/src/utils/Function/isFunction';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { type ClusterHelperTelegramApi, createClusterHelperTelegramApi } from './clusterHelperTelegramApi';
+import { createMtlsServer } from './createMtlsServer';
 import { logger } from './logger';
 import {
+    MTLS_PORT,
     PORT,
     SUBSCRIPTION_ENTRIES,
     VPN_SUBSCRIPTION_CHAT,
@@ -173,7 +177,9 @@ function getClientIpAddress(
     return ip;
 }
 
-server.get<{ Params: { secret: string } }>('/:secret', (request, reply) => {
+type SecretRequest = FastifyRequest<{ Params: { secret: string } }>;
+
+function getSubscription(request: SecretRequest, reply: FastifyReply) {
     if (!validateSecret(request.params.secret, reply)) {
         return reply;
     }
@@ -210,9 +216,9 @@ server.get<{ Params: { secret: string } }>('/:secret', (request, reply) => {
     });
 
     return htmlReply.send(html);
-});
+}
 
-server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) => {
+async function postErrorReport(request: SecretRequest, reply: FastifyReply) {
     if (!validateSecret(request.params.secret, reply)) {
         return reply;
     }
@@ -271,7 +277,15 @@ server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) =
     }
 
     return reply.type('application/json; charset=utf-8').send({ status: 'ok' });
-});
+}
+
+// Registered on two listeners while Traefik moves to mTLS: the plain `server` and the mTLS server.
+const subscriptionRoutes: FastifyPluginAsync = (scope) => {
+    scope.get('/:secret', getSubscription);
+    scope.post('/:secret', postErrorReport);
+
+    return Promise.resolve();
+};
 
 async function main(): Promise<void> {
     const subscribeShutdown = createShutdownController(
@@ -290,13 +304,32 @@ async function main(): Promise<void> {
     subscribeShutdown(() => clusterHelperClient.close());
 
     clusterHelperTelegramApi = createClusterHelperTelegramApi(clusterHelperClient);
-    subscribeShutdown(() => server.close());
+
+    await server.register(subscriptionRoutes);
+
+    const mtlsServer = await createMtlsServer({
+        credentials: certificates.credentials,
+        routes: subscriptionRoutes,
+    });
+
+    subscribeShutdown(async () => {
+        await Promise.all([
+            server.close(),
+            mtlsServer.close(),
+        ]);
+    });
 
     await server.listen({
         port: PORT,
         host: '0.0.0.0',
     });
     logger.info(`✅ VPN subscription server listening on port=${PORT}`);
+
+    await mtlsServer.listen({
+        port: MTLS_PORT,
+        host: '0.0.0.0',
+    });
+    logger.info(`✅ VPN subscription mTLS server listening on port=${MTLS_PORT}`);
 }
 
 main().catch((error: unknown) => {

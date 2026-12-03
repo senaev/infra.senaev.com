@@ -68,6 +68,35 @@ v1 cert + v2 key: Client certificate does not match its key, retrying
 The renewed certificate is used on the next run without a restart, survives a restart, and is stored
 encrypted.
 
+## 2026-12-03 21:15 UTC — Traefik → our services over mTLS, step 1
+
+Backends behind `ingressRoutes` that are our Node.js services: cluster-helper (api, webhook-endpoint,
+auth, mcp, s, static .senaev.com), vpn-subscription (vpn-subscription.senaev.com) and nextjs-app
+(senaev.com, senaev.ru). The others are third-party images (n8n, Jellyfin, qBittorrent, Grafana,
+Vault, OpenCode, OMP behind nginx, the test echo servers).
+
+Traefik cannot switch in the deploy that adds the mTLS routes: traefik and the services deploy as
+separate releases, and the images roll out after Helm. So step 1 adds both sides and keeps the routes
+on port 3000; step 2 flips the routes and removes port 3000.
+
+Checked in the Traefik 3.2 CRD provider and the chart: ServersTransport Secrets are read in the
+ServersTransport's own namespace (`traefik`), the CA from `tls.ca` or `ca.crt`, and the Role already
+lets Traefik watch Secrets and ServersTransports there, so a renewal of `traefik-tls` applies to the
+next connection. `serverName` is required: the ExternalName ends with a dot.
+
+`createPublicRoutes` creates the OAuth servers and the transfer gate once, and both listeners register
+the same plugin. The mTLS rejection logs now have the route pattern, not the URL: the vpn-subscription
+path is its secret.
+
+nextjs-app is left out, see README.
+
+`helm template` of the traefik chart before and after: no line removed, only `traefik-tls` and the two
+ServersTransports added. A route with `mtls: true` to a service outside `mtlsBackends` fails:
+
+```
+Error: execution error at (traefik/templates/routes.yaml:37:14): route senaev.com: senaev-com/nextjs-app is not in mtlsBackends
+```
+
 ## 2026-12-03 21:15 UTC — One reloader per namespace instead of vault-reloader
 
 vault-reloader read every Secret, including `pki/internal-ca`: its chart has only a cluster-wide mode

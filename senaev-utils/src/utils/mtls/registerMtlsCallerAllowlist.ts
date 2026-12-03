@@ -19,7 +19,8 @@ export function registerMtlsCallerAllowlist<RawServer extends RawServerBase>(
         if (mtlsCaller === undefined) {
             request.log.error({
                 method: request.method,
-                url: request.url,
+                // The route pattern, not the URL: a path can hold a secret (vpn-subscription).
+                route: request.routeOptions.url,
             }, '❌ A request reached the authorization without an authenticated caller');
             void reply.code(401).send({
                 status: 'error',
@@ -33,7 +34,7 @@ export function registerMtlsCallerAllowlist<RawServer extends RawServerBase>(
         if (!allowedCallers.some((name) => mtlsCaller.hasDnsName(name))) {
             request.log.warn({
                 method: request.method,
-                url: request.url,
+                route: request.routeOptions.url,
             }, '⚠️ Rejected a request from a service that is not allowed');
             void reply.code(403).send({
                 status: 'error',

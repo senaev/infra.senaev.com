@@ -1,5 +1,9 @@
 {{- if .Values.enabled }}
 {{- $backends := dict }}
+{{- $mtlsBackends := list }}
+{{- range .Values.mtlsBackends }}
+{{- $mtlsBackends = append $mtlsBackends (printf "%s/%s" .namespace .service) }}
+{{- end }}
 {{- range .Values.ingressRoutes }}
 {{- $entry := . }}
 ---
@@ -28,8 +32,14 @@ spec:
       services:
         - name: {{ $backend }}
           port: {{ .port }}
-          {{- with .scheme }}
-          scheme: {{ . }}
+          {{- if .mtls }}
+          {{- if not (has (printf "%s/%s" $namespace .service) $mtlsBackends) }}
+          {{- fail (printf "route %s: %s/%s is not in mtlsBackends" .host $namespace .service) }}
+          {{- end }}
+          scheme: https
+          serversTransport: {{ $backend }}-mtls
+          {{- else if .scheme }}
+          scheme: {{ .scheme }}
           {{- end }}
     {{- end }}
   tls:
