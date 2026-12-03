@@ -1,9 +1,3 @@
-reloader:
-  reloader:
-    deployment:
-      nodeSelector:
-        vps: hetzner
-
 vault:
   fullnameOverride: "vault"
 

@@ -1,3 +1,11 @@
+# Restarts pods on reload annotations in this namespace only (a Role, no ClusterRole).
+reloader:
+  reloader:
+    watchGlobally: false
+    deployment:
+      nodeSelector:
+        vps: hetzner
+
 xrayVpn:
   enabled: true
   instances:

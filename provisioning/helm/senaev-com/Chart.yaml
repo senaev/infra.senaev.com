@@ -5,3 +5,7 @@ type: application
 version: 0.1.0
 appVersion: "1"
 kubeVersion: ">=1.25.0"
+dependencies:
+  - name: reloader
+    version: "2.2.8"
+    repository: "./charts/reloader-2.2.8.tgz"
