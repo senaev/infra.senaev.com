@@ -1,10 +1,16 @@
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import type { LlmProvider } from './llmProviders';
+import type { ChatCompletionProvider } from './llmProviders';
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
 export type JsonSchemaFormat = { name: string; schema: Record<string, unknown> };
+
+/** One request for a JSON answer, the same for every kind of provider. */
+export type LlmJsonRequest = {
+    messages: ChatMessage[];
+    jsonSchema: JsonSchemaFormat;
+};
 
 type ChatCompletionResponse = {
     choices?: Array<{
@@ -23,7 +29,7 @@ export async function requestChatCompletion({
     messages,
     jsonSchema,
 }: {
-    provider: LlmProvider;
+    provider: ChatCompletionProvider;
     messages: ChatMessage[];
     jsonSchema: JsonSchemaFormat;
 }): Promise<string> {

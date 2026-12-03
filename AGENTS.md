@@ -470,13 +470,31 @@ there; `values.yaml` lists the current ones.
 
 ### Prompt API
 
-- Claude Code and Codex each serve a prompt API, `POST http://<name>-<component>:8080/run` with
-  `{ "prompt": "..." }` (`claude-code/prompt-api/`, `codex/prompt-api/`).
+- Claude Code and Codex each serve a prompt API, `POST /run` with `{ "prompt": "..." }`
+  (`claude-code/prompt-api/`, `codex/prompt-api/`), on two ports of `<name>-<component>`:
+  - `8080`, plain HTTP, for n8n (no certificate, no token; NetworkPolicy only);
+  - `8443`, mTLS, for cluster-helper only (`callers.ts`): Tricky Dad.
+  - Optional fields: `model`, `timeoutMs` (up to 60 minutes) and, for Codex, `reasoningEffort`;
+    without them the run uses the model of the container and the 60-minute limit.
+  - `withoutTools: true` runs a prompt that only needs an answer: Claude with no tools, no MCP
+    servers and `dontAsk`; Codex in the read-only sandbox with no approvals, no web search, no connectors or plugins
+    and no env for its commands.
+    Tricky Dad always sends it, because its messages come from outside.
+  - Accepted risk (decided by the owner on 2026-12-03): Codex cannot run without its command tool
+    in 0.170.0 (`unified_exec` cannot be disabled), and the read-only sandbox can read the whole
+    disk. A crafted Tricky Dad message could make Codex read `/code`, `/home/codex` (the ChatGPT
+    login) or `/etc/mtls` and return it as an item, which is logged and posted to the report chat.
+    No writes, no network and no env for its commands. Only the allowed Alisa users and the two
+    Tricky Dad chats can send these messages. Revisit when Codex can turn its tools off.
+  - A run that hits its limit gets SIGTERM, then SIGKILL, for its whole process group. The run
+    counts as going on (409 for others) until the CLI has exited.
   - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
-  - 502 when the run fails, 409 while another run is going on, 60 minutes at most.
-  - Only n8n can reach it. It starts before the login check, so the readiness probe does not wait
-    for a login.
+  - 502 when the run fails, 409 while another run is going on (one run at a time for both ports).
+  - It starts before the login check, so the readiness probe does not wait for a login.
+- Tricky Dad (`cluster-helper/src/llm/llmProviders.ts`) asks Codex (`gpt-6-luna`, low effort) first,
+  then Claude Code (`haiku`), then OpenRouter. A busy agent answers 409 at once, so a long n8n run
+  sends Tricky Dad to the next provider.
 
 ## Datadog APM whitelist
 

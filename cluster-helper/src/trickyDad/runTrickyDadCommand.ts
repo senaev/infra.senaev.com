@@ -1,5 +1,6 @@
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
+import type { LlmProvider } from '../llm/llmProviders';
 import { logger } from '../logger';
 
 import type { PlannedTrickyDadAction, TrickyDadObsidianSyncApi } from './actions/TrickyDadAction';
@@ -69,7 +70,8 @@ async function runAction(
 export async function runTrickyDadCommand(
     command: string,
     source: TrickyDadSource,
-    obsidianSyncApi: TrickyDadObsidianSyncApi
+    obsidianSyncApi: TrickyDadObsidianSyncApi,
+    llmProviders: LlmProvider[]
 ): Promise<TrickyDadCommandResult> {
     logger.info({
         command,
@@ -77,7 +79,7 @@ export async function runTrickyDadCommand(
     }, '👉 Start processing tricky dad command');
 
     const llmStartTime = Date.now();
-    const { actions, ...plan } = await planTrickyDadCommand(command, source);
+    const { actions, ...plan } = await planTrickyDadCommand(command, source, llmProviders);
     const llmDurationMs = Date.now() - llmStartTime;
 
     if (plan.isCommandFallback) {

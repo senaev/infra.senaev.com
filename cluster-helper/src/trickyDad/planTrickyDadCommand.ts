@@ -1,7 +1,7 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 
 import { callLlmJson, type LlmAttempt } from '../llm/callLlmJson';
-import { getLlmProviderFallbackOrder } from '../llm/llmProviders';
+import type { LlmProvider } from '../llm/llmProviders';
 import type { ChatMessage, JsonSchemaFormat } from '../llm/requestChatCompletion';
 
 import type { PlannedTrickyDadAction, TrickyDadAction } from './actions/TrickyDadAction';
@@ -75,13 +75,14 @@ export function buildActionRequest(action: TrickyDadAction): LlmRequest<PlannedT
 
 export async function planTrickyDadCommand(
     command: string,
-    source: TrickyDadSource
+    source: TrickyDadSource,
+    llmProviders: LlmProvider[]
 ): Promise<TrickyDadCommandPlan> {
     const { action } = TRICKY_DAD_SOURCES[source];
     const request = buildActionRequest(action);
 
     const result = await callLlmJson({
-        providers: getLlmProviderFallbackOrder().filter(({ enabled }) => enabled),
+        providers: llmProviders,
         messages: [
             ...request.messages,
             {

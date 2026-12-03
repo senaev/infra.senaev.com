@@ -3,6 +3,22 @@
 {{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-codex-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
 ---
+# The server certificate of the mTLS port of the prompt API. Its DNS name must match the host in
+# cluster-helper/src/mtlsServiceUrls.ts.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ printf "%s-codex-tls" .Values.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: {{ printf "%s-codex-tls" .Values.name }}
+  dnsNames:
+    - {{ printf "%s-codex.%s.svc.cluster.local" .Values.name .Release.Namespace }}
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -43,11 +59,15 @@ spec:
           securityContext:
 {{ include "senaev-com.llmWorkspace.containerAccess" . | indent 12 }}
           # The prompt API of start.sh: POST /run with { "prompt": "..." } runs `codex exec` without
-          # approvals and answers with the result when the run ends. Only n8n can reach it. The
+          # approvals and answers with the result when the run ends. Only n8n can reach 8080, and
+          # only cluster-helper 8443. The
           # probe checks only the API, which starts before the login check.
           ports:
             - name: prompt-api
               containerPort: 8080
+            # The same /run behind mTLS, for cluster-helper (Tricky Dad).
+            - name: mtls
+              containerPort: 8443
           readinessProbe:
             httpGet:
               path: /health
@@ -99,6 +119,13 @@ spec:
               mountPath: /AGENTS.md
               subPath: AGENTS.md
               readOnly: true
+            # The whole directory, never subPath or env: only a directory mount follows renewals.
+            # The path is MTLS_DIRECTORY in senaev-utils, which the prompt API reads. The agent
+            # runs in this container, so it can read the key of the server (accepted, as in
+            # code-tools: the client certificate of cluster-helper is not here).
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
       volumes:
         # CODEX_HOME (~/.codex): the login, the remote control enrollment and the session history.
         - name: data
@@ -117,6 +144,9 @@ spec:
         - name: instructions
           configMap:
             name: {{ printf "%s-instructions" .Values.name }}
+        - name: mtls
+          secret:
+            secretName: {{ printf "%s-codex-tls" .Values.name }}
 ---
 apiVersion: v1
 kind: Service
@@ -131,9 +161,14 @@ spec:
       port: 8080
       targetPort: prompt-api
       protocol: TCP
+    - name: mtls
+      port: 8443
+      targetPort: mtls
+      protocol: TCP
 ---
-# Remote control makes outbound connections only. The prompt API has no token and runs prompts
-# without approvals: the only ingress is n8n of this namespace, on the API port.
+# Remote control makes outbound connections only. The prompt API runs prompts without approvals:
+# the only ingress is n8n of this namespace on the plain port (no token), and cluster-helper on
+# the mTLS port.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -153,5 +188,13 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+    # Tricky Dad; the prompt API also checks the name in the client certificate.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cluster-helper
+      ports:
+        - protocol: TCP
+          port: 8443
 {{- end }}
 {{- end -}}

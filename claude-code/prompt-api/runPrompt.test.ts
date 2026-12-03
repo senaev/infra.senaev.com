@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 
 import {
-    ClaudeSpawner, createPromptRunner, parsePromptResult,
+    ClaudeSpawner, createPromptRunner, parsePromptResult, type PromptRequest,
 } from './runPrompt';
 
 describe('parsePromptResult', () => {
@@ -42,6 +42,8 @@ function createFakeClaude() {
         args: [] as string[],
         stdin: '',
         killed: false,
+        /** Ends the cleanup of the process group that kill() started. */
+        finishStopping: () => {},
         close: (_stdout: string, _stderr: string) => {},
         fail: (_error: Error) => {},
     };
@@ -60,6 +62,10 @@ function createFakeClaude() {
             },
             kill: () => {
                 fake.killed = true;
+
+                return new Promise<void>((resolve) => {
+                    fake.finishStopping = resolve;
+                });
             },
         };
     };
@@ -69,6 +75,24 @@ function createFakeClaude() {
         spawn,
     };
 }
+
+function promptRequest(prompt: string, overrides: Partial<PromptRequest> = {}): PromptRequest {
+    return {
+        prompt,
+        model: undefined,
+        timeoutMs: undefined,
+        withoutTools: false,
+        ...overrides,
+    };
+}
+
+const X_REQUEST = promptRequest('x');
+const WEATHER_REQUEST = promptRequest('Weather in Madrid?');
+const HAIKU_REQUEST = promptRequest('x', {
+    model: 'haiku',
+    timeoutMs: 1000,
+    withoutTools: true,
+});
 
 describe('createPromptRunner', () => {
     beforeEach(() => {
@@ -85,7 +109,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('Weather in Madrid?');
+        })(WEATHER_REQUEST);
 
         fake.close('{"is_error":false,"result":"🌧️ Rain"}', '');
 
@@ -102,34 +126,72 @@ describe('createPromptRunner', () => {
         expect(fake.stdin).toBe('Weather in Madrid?');
     });
 
+    it('uses the model, the time limit and the tool restriction of the request', async () => {
+        const { fake, spawn } = createFakeClaude();
+        const run = createPromptRunner({
+            spawnClaude: spawn,
+            model: 'sonnet',
+            timeoutMs: 10_000,
+        })(HAIKU_REQUEST);
+        const assertion = expect(run).rejects.toThrow('did not finish in 1000 ms');
+
+        expect(fake.args).toEqual([
+            '--print',
+            '--output-format',
+            'json',
+            '--permission-mode',
+            'dontAsk',
+            '--tools',
+            '',
+            '--strict-mcp-config',
+            '--model',
+            'haiku',
+        ]);
+        await vi.advanceTimersByTimeAsync(1000);
+        fake.close('', '');
+        fake.finishStopping();
+
+        await assertion;
+        expect(fake.killed).toBe(true);
+    });
+
     it('reports the end of stderr when there is no result', async () => {
         const { fake, spawn } = createFakeClaude();
         const run = createPromptRunner({
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
 
         fake.close('', 'Invalid API key · Please run /login\n');
 
         await expect(run).rejects.toThrow('claude -p printed no result: Invalid API key · Please run /login');
     });
 
-    it('stops a run that takes too long', async () => {
+    it('stops a run that takes too long and fails only once the process has closed', async () => {
         const { fake, spawn } = createFakeClaude();
+        let settled = false;
         const run = createPromptRunner({
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST).finally(() => {
+            settled = true;
+        });
         const assertion = expect(run).rejects.toThrow('did not finish in 1000 ms');
 
-        // The process does not close after the kill: the request fails anyway.
         await vi.advanceTimersByTimeAsync(1000);
+        // Killed, but still running: the request holds the lock of the server until the close.
+        expect(fake.killed).toBe(true);
+        expect(settled).toBe(false);
+
+        fake.close('{"is_error":false,"result":"late"}', '');
+        await vi.advanceTimersByTimeAsync(0);
+        // Closed, but the group gets its SIGKILL only after the grace time: the run still goes on.
+        expect(settled).toBe(false);
+        fake.finishStopping();
 
         await assertion;
-        expect(fake.killed).toBe(true);
-        fake.close('{"is_error":false,"result":"late"}', '');
     });
 
     it('fails when the CLI cannot start', async () => {
@@ -138,7 +200,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
+        })(X_REQUEST);
 
         fake.fail(new Error('spawn claude ENOENT'));
 

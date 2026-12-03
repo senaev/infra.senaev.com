@@ -38,6 +38,7 @@ import {
 } from './oauth/authorizationServer';
 import { createGoogleLogin, parseGoogleAdminEmails } from './oauth/googleLogin';
 import { GOOGLE_CALLBACK_PATH } from './oauth/registerOAuthRoutes';
+import type { LlmProvider } from './llm/llmProviders';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { processTelegramWebhookData } from './processTelegramWebhookData';
 import { proxyPublicStaticFile } from './publicStaticProxy';
@@ -100,9 +101,11 @@ function notifyLoginAttempt({
  * Serving it together with the internal routes would publish them, so do not merge the two.
  */
 export async function createPublicServer({
-    obsidianSyncApi, codeToolsApi, nodeCommandRequests, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, nodeCommandRequests, botUser, webhookSecretToken, llmProviders,
 }: {
     obsidianSyncApi: ObsidianSyncApi;
+    /** The LLMs of Tricky Dad, in fallback order. */
+    llmProviders: LlmProvider[];
     codeToolsApi: CodeToolsApi;
     nodeCommandRequests: NodeCommandRequests;
     botUser: TelegramUser;
@@ -172,7 +175,7 @@ export async function createPublicServer({
         return reply.send({
             version: '1.0',
             response: {
-                text: handleAlisaRequest(body, obsidianSyncApi),
+                text: handleAlisaRequest(body, obsidianSyncApi, llmProviders),
                 end_session: true,
             },
         });
@@ -218,6 +221,7 @@ export async function createPublicServer({
             update: update as TelegramUpdate,
             obsidianSyncApi,
             nodeCommandRequests,
+            llmProviders,
         }).then(
             () => {
                 logger.info('✅ Successfully processed Telegram update');
