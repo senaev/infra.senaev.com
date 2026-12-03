@@ -17,7 +17,7 @@ import {
 } from './approvalMessage';
 
 export const MAX_STATUS_WAIT_SECONDS = 25;
-const APPROVAL_TTL_MS = 10 * 60 * 1000;
+const APPROVAL_TTL_MS = 2 * 60 * 60 * 1000;
 const RESULT_RETENTION_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 2000;
 // node-shell's local wait process gets 70 extra seconds for shutdown and SSH overhead.

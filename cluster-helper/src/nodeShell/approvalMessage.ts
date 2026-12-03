@@ -1,4 +1,5 @@
 import { isNodeShellExecutionId, NODE_SHELL_STDOUT_PREVIEW_CHARACTERS } from 'senaev-utils/src/nodeShell/nodeShellContract';
+import { formatUtcDateTime } from 'senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime';
 import {
     escapeTelegramMarkdown, telegramBold, telegramCodeBlock,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
@@ -85,7 +86,7 @@ export function formatApprovalMessage({
         '',
         telegramCodeBlock(displayedCommand),
         '',
-        escapeTelegramMarkdown(`Approve before ${expiresAt.toISOString().slice(11, 19)} UTC.`),
+        escapeTelegramMarkdown(`Approve before ${formatUtcDateTime(expiresAt, { withSeconds: true })} UTC.`),
         ...outcome === undefined
             ? []
             : [
