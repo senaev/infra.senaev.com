@@ -1,3 +1,4 @@
+import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -68,9 +69,7 @@ vi.mock('./alerts/alertingHeartbeatMonitor', () => {
         },
     };
 });
-vi.mock('./alerts/outageReport', async () => {
-    const { Signal } = await import('senaev-utils/src/utils/Signal/Signal');
-
+vi.mock('./alerts/outageReport', () => {
     return {
         createOutageReport: () => new Signal(null),
     };

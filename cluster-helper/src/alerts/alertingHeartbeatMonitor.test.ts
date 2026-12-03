@@ -1,6 +1,6 @@
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import {
-    afterEach, beforeEach, describe, expect, it, vi,
+    afterEach, beforeEach, describe, expect, it, type MockInstance, vi,
 } from 'vitest';
 
 import {
@@ -28,7 +28,7 @@ const MINUTE = 60_000;
 let monitor: AlertingHeartbeatMonitor;
 let notify: ReturnType<typeof vi.fn<(markdown: string) => Promise<void>>>;
 let outageReport: Signal<ReportedOutage | null>;
-let dispatchOutage: ReturnType<typeof vi.spyOn<Signal<ReportedOutage | null>, 'dispatch'>>;
+let dispatchOutage: MockInstance<Signal<ReportedOutage | null>['dispatch']>;
 
 /** Starts a monitor, as after a restart of the pod: `reportedOutage` is what the previous run saved. */
 function startMonitor(reportedOutage: ReportedOutage | null): AlertingHeartbeatMonitor {
