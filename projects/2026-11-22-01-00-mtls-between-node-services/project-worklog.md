@@ -1,3 +1,14 @@
+## 2026-12-03 21:15 UTC — One reloader per namespace instead of vault-reloader
+
+vault-reloader read every Secret, including `pki/internal-ca`: its chart has only a cluster-wide mode
+and a single-namespace one (`watchGlobally: false`). `ignoreNamespaces`, `namespaceSelector` and
+`resourceLabelSelector` only filter what it acts on, not its RBAC. The owner chose one reloader per
+namespace with reload annotations: the reloader 2.2.8 subchart is now in the `senaev-com`, `vpn` and
+`telemetry/vm-stack` charts with `watchGlobally: false` (a Role in its own namespace, no ClusterRole),
+and is gone from the vault chart. `clickhouse-logs` is in `telemetry` too, so the vm-stack one covers
+it. The Datadog agents lost their reload annotation: the API key almost never changes, and a manual
+`rollout restart` covers that.
+
 ## 2026-12-03 18:00 UTC — kube-state-metrics collectors trimmed; two open items dropped
 
 Kept only the collectors whose `kube_*` families the rendered vm-stack alert rules and dashboards use:

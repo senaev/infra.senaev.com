@@ -9,7 +9,3 @@ dependencies:
   - name: vault
     version: "0.32.0"
     repository: "file://./charts/vault-0.32.0.tgz"
-  # Cluster-wide tool for reloading pods when secrets change
-  - name: reloader
-    version: "2.2.8"
-    repository: "./charts/reloader-2.2.8.tgz"

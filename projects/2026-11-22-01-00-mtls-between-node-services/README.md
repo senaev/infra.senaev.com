@@ -153,8 +153,10 @@ Accounts that can still read Secrets in `pki`, all accepted:
   only): built-in controllers.
 - `pki/cert-manager`, `pki/cert-manager-cainjector`: they issue and inject the certificates.
 - `vault/external-secrets`, `vault/external-secrets-cert-controller`: they write the Secrets from Vault.
-- `vault/vault-reloader`: its chart has only two modes, its own namespace or cluster-wide, and the
-  reload annotations are used in four namespaces.
+- `vault/vault-reloader`: removed. One reloader per namespace with reload annotations replaces it
+  (`senaev-com`, `vpn` and `telemetry`, a subchart of their charts with `watchGlobally: false`), each
+  with a Role in its own namespace only. Datadog has no reloader: after an API key change, run
+  `k3s kubectl -n datadog rollout restart deploy/datadog-cluster-agent ds/datadog`.
 
 A second, one-time audit read every Role, ClusterRole and binding and listed who can read Secrets
 directly or indirectly: create Pods or exec into them, create or patch workloads and Jobs, create
@@ -168,11 +170,11 @@ Everything else the audit found is expected:
 
 - Cluster-wide: `system:masters`, the kube-system controllers, `local-path-provisioner` (creates
   helper pods for volumes), cert-manager (its `pods:create` is for ACME challenge pods; it reads every
-  Secret anyway), external-secrets (`serviceaccounts/token` for its Vault login), vault-reloader
-  (`jobs:create` and workload patches are how it restarts pods).
+  Secret anyway), external-secrets (`serviceaccounts/token` for its Vault login).
 - One namespace only: Datadog in `datadog`, Traefik in `traefik`, Grafana, vmagent and Alertmanager in
   `telemetry`, and the cert-manager webhook's own named Secret in `pki`. vm-operator has pods, RBAC,
-  impersonate and Secrets, but in a Role in `telemetry`, so nothing outside it.
+  impersonate and Secrets, but in a Role in `telemetry`, so nothing outside it. The reloaders in
+  `senaev-com`, `vpn` and `telemetry` (`jobs:create` and workload patches are how they restart pods).
 
 ### mTLS helpers (2026-12-03)
 
@@ -190,7 +192,7 @@ Still open:
 
 - [x] Trim the kube-state-metrics collectors to the metric families the chart's alert rules and
   dashboards use (10 collectors dropped). `configmaps` stays: the "Kubernetes Resource Count" panels use it.
-- vault-reloader is still cluster-wide (see above).
+- [x] vault-reloader is replaced by one reloader per namespace (see above).
 - n8n → cluster-helper `:80` has no authentication, only a NetworkPolicy.
 - Traefik → our services is plain HTTP.
 

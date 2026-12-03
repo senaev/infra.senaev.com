@@ -92,10 +92,10 @@ datadog:
   # Cluster Agent: required for orchestratorExplorer, KSM core and cluster
   # checks. Pinned to the control plane, matching the existing operator-pinning
   # convention (vault, vm-operator).
+  # No reloader in this namespace: after an API key change in Vault, run
+  # k3s kubectl -n datadog rollout restart deploy/datadog-cluster-agent ds/datadog
   clusterAgent:
     enabled: true
-    podAnnotations:
-      secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
     nodeSelector:
       vps: hetzner
     env:
@@ -115,8 +115,6 @@ datadog:
   # everything defensively so future taints don't silently drop these nodes.
   agents:
     enabled: true
-    podAnnotations:
-      secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
