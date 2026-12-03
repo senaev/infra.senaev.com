@@ -1,5 +1,26 @@
 # RuTracker login failure worklog
 
+## 2026-12-03 21:26 UTC — Original search succeeded against RuTracker alone
+
+A fresh Telegram approval let Node Shell check the saved Debug log and replay the
+original query through Prowlarr with only RuTracker selected. The saved log places
+the original failure after FlareSolverr was called for both search and login.
+The replay returned 34 RuTracker results in six seconds.
+
+```text
+Original search Debug log (19:57:30–20:02:20 UTC)
+Debug entries in window: 10
+2026-12-03 19:57:54 (pod time) FlareSolverr invoked for RuTracker search
+2026-12-03 19:57:54 (pod time) RuTracker search dispatched
+2026-12-03 19:59:10 (pod time) FlareSolverr invoked for RuTracker login
+2026-12-03 20:01:54 (pod time) RuTracker authentication failed
+RuTracker-only replay started at 2026-12-03T21:26:28+00:00
+RuTracker search API status: 200
+Search results: 34
+Results attributed to RuTracker: 34
+Replay window ended at 2026-12-03T21:26:34+00:00
+```
+
 ## 2026-12-03 21:14 UTC — Original search replay approval expired
 
 The separate read-only replay request reached its Telegram approval deadline. The

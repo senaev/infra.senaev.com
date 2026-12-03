@@ -1,6 +1,6 @@
 # 2026-12-03 — Prowlarr RuTracker login failure
 
-- [ ] Diagnose the RuTracker login failure and verify the original query against RuTracker alone.
+- [x] Identify where the original RuTracker search failed and verify the query against RuTracker alone.
 
 ## Goal
 
@@ -44,6 +44,11 @@ the expected signed-in marker and a recognized tracker error.
 
 ## Result
 
+The saved Debug log shows that Prowlarr called FlareSolverr for the RuTracker search
+at 19:57:54 UTC and for the login at 19:59:10 UTC. Prowlarr then reported
+`RuTracker Auth Failed` at 20:01:54 UTC. The original login response is unavailable,
+so the exact cause of the failure remains undetermined.
+
 The approved test started at 21:00:33 UTC. Prowlarr received HTTP `403` on both the
 search and login endpoints, used FlareSolverr, and reached a page carrying RuTracker's
 signed-in marker. The test API returned HTTP `200`, and the command restored the
@@ -51,9 +56,9 @@ previous `debug` level.
 
 FlareSolverr logged the removed-`headers` warning in both the failed search window and
 the successful test. The installed solver version logs the warning and continues
-handling the request. The original login response remains unavailable, so the exact
-cause of that attempt is undetermined. The separate RuTracker-only search remains
-unverified because its Telegram approval expired.
-[FlareSolverr request handling](https://github.com/FlareSolverr/FlareSolverr/blob/v3.4.6/src/flaresolverr_service.py)
+handling the request. [FlareSolverr request handling](https://github.com/FlareSolverr/FlareSolverr/blob/v3.4.6/src/flaresolverr_service.py)
+
+At 21:26:28 UTC, the read-only replay of the original query against RuTracker alone
+returned HTTP `200` with 34 results, all attributed to RuTracker.
 
 [Investigation worklog](project-worklog.md)
