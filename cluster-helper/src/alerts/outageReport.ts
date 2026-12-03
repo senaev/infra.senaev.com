@@ -24,81 +24,60 @@ export type OutageReport = {
 };
 
 /**
- * The file exists only while an outage is reported, so a missing file means there was none. An unreadable file is treated the same way and logged:
- * the caller must start either way, and the worst case is one missed recovery message.
- */
-function readOutage(filePath: string): ReportedOutage | null {
-    let content: string;
-
-    try {
-        content = readFileSync(filePath, 'utf8');
-    } catch (error) {
-        if (!isNotFoundError(error)) {
-            logger.error(error, '❌ Failed to read the outage report, starting without it');
-        }
-
-        return null;
-    }
-
-    try {
-        const parsed = JSON.parse(content) as Partial<ReportedOutage> | null;
-
-        if (isFiniteNumber(parsed?.silentSince)) {
-            return { silentSince: parsed.silentSince };
-        }
-
-        return null;
-    } catch (error) {
-        logger.error(error, '❌ The outage report file is not valid JSON, starting without it');
-
-        return null;
-    }
-}
-
-function writeOutage(filePath: string, outage: ReportedOutage | null): void {
-    if (outage === null) {
-        rmSync(filePath, { force: true });
-
-        return;
-    }
-
-    const directory = dirname(filePath);
-    const content = `${JSON.stringify(outage)}\n`;
-    // Next to the file, so the rename stays on one filesystem and swaps the content atomically.
-    const temporaryPath = `${filePath}.${randomBytes(6).toString('hex')}.tmp`;
-
-    mkdirSync(directory, { recursive: true });
-
-    try {
-        writeFileSync(temporaryPath, content, { flag: 'wx' });
-        renameSync(temporaryPath, filePath);
-    } catch (error) {
-        rmSync(temporaryPath, { force: true });
-
-        throw error;
-    }
-}
-
-/**
  * Keeps what the chat was told about an outage in a file, so that it survives a restart: after the
  * restart the caller still knows that the outage was reported and can report the recovery.
  * The file should be on a volume that outlives the process.
+ *
+ * The file exists only while an outage is reported, so a missing file means there was none. An
+ * unreadable file is treated the same way and logged: the caller must start either way, and the
+ * worst case is one missed recovery message.
  */
 export function createOutageReport(filePath: string): OutageReport {
-    let outage = readOutage(filePath);
+    let outage: ReportedOutage | null = null;
 
-    function setOutage(newOutage: ReportedOutage | null): void {
-        outage = newOutage;
+    try {
+        const content = readFileSync(filePath, 'utf8');
+        const parsed = JSON.parse(content) as Partial<ReportedOutage> | null;
 
-        try {
-            writeOutage(filePath, newOutage);
-        } catch (error) {
-            logger.error(error, '❌ Failed to save the outage report');
+        if (isFiniteNumber(parsed?.silentSince)) {
+            outage = { silentSince: parsed.silentSince };
+        }
+    } catch (error) {
+        if (!isNotFoundError(error)) {
+            logger.error(error, '❌ Failed to read the outage report, starting without it');
         }
     }
 
     return {
         getOutage: () => outage,
-        setOutage,
+        setOutage: (newOutage) => {
+            outage = newOutage;
+
+            try {
+                if (newOutage === null) {
+                    rmSync(filePath, { force: true });
+
+                    return;
+                }
+
+                const directory = dirname(filePath);
+                const content = `${JSON.stringify(newOutage)}\n`;
+                // Next to the file, so the rename stays on one filesystem and swaps the content atomically.
+                const temporaryPath = `${filePath}.${randomBytes(6).toString('hex')}.tmp`;
+
+                mkdirSync(directory, { recursive: true });
+
+                try {
+                    writeFileSync(temporaryPath, content, { flag: 'wx' });
+                    renameSync(temporaryPath, filePath);
+                } catch (error) {
+                    rmSync(temporaryPath, { force: true });
+
+                    throw error;
+                }
+            } catch (error) {
+                logger.error(error, '❌ Failed to save the outage report');
+            }
+        },
     };
 }
