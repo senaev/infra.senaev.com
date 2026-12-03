@@ -8,10 +8,23 @@
 # Telegram token is injected from Vault at import time (never committed).
 # Imports are idempotent (stable entity IDs are overwritten in place).
 #
-# n8n calls cluster-helper on its mTLS port with the client certificate of the
-# cert-manager Secret n8n-tls, imported as the "SSL Certificates" credential
-# cluster-helper-mtls. The db keeps a copy, so the reloader restarts n8n when
-# cert-manager renews the Secret, and the next import stores the new one.
+# n8n calls cluster-helper on its mTLS port with the "SSL Certificates"
+# credential cluster-helper-mtls. Its fields stay empty in the db: the
+# push-client-certificate sidecar pushes the files of the cert-manager Secret
+# n8n-tls into n8n's credential overwrite endpoint at start and on renewal, and
+# n8n fills the empty fields from it on each run. No restart on renewal.
+# The endpoint token is new for each pod and never leaves it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: n8n-scripts
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: n8n
+data:
+  push-client-certificate.mjs: |
+{{ .Files.Get "config/n8n-scripts/push-client-certificate.mjs" | indent 4 }}
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -48,8 +61,8 @@ spec:
       labels:
         app: n8n
       annotations:
-        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets,n8n-tls"
-        configmap.reloader.stakater.com/reload: "n8n-provisioning"
+        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
+        configmap.reloader.stakater.com/reload: "n8n-provisioning,n8n-scripts"
     spec:
       nodeSelector:
         vps: {{ .Values.n8n.vps }}
@@ -114,18 +127,11 @@ spec:
               n8n import:credentials --input="$WORKDIR/telegram.json"
               rm -f "$WORKDIR/telegram.json"
 
-              # The client certificate for cluster-helper. JSON.stringify
-              # escapes the newlines of the PEM files; nothing is printed.
-              node -e '
-                const fs = require("fs");
-                const read = (name) => fs.readFileSync("/mtls/" + name, "utf8");
-                fs.writeFileSync(process.argv[1], JSON.stringify([{
-                  id: "cluster-helper-mtls",
-                  name: "cluster-helper mTLS (provisioned)",
-                  type: "httpSslAuth",
-                  data: { ca: read("ca.crt"), cert: read("tls.crt"), key: read("tls.key") },
-                }]));
-              ' "$WORKDIR/mtls.json"
+              # The client certificate for cluster-helper, with empty fields:
+              # n8n fills them from the overwrite that the sidecar pushes.
+              # The import also empties the fields of an older copy.
+              echo '[{"id":"cluster-helper-mtls","name":"cluster-helper mTLS (provisioned)","type":"httpSslAuth","data":{"ca":"","cert":"","key":""}}]' \
+                > "$WORKDIR/mtls.json"
               n8n import:credentials --input="$WORKDIR/mtls.json"
               rm -f "$WORKDIR/mtls.json"
 
@@ -160,9 +166,23 @@ spec:
             - name: provisioning
               mountPath: /provisioning
               readOnly: true
-            - name: mtls
-              mountPath: /mtls
-              readOnly: true
+        # A new token for the credential overwrite endpoint on each pod start,
+        # shared only with the sidecar through a memory volume.
+        - name: credentials-overwrite-token
+          image: busybox:1.37.0-uclibc
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              umask 077
+              head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > /credentials-overwrite/token
+          volumeMounts:
+            - name: credentials-overwrite
+              mountPath: /credentials-overwrite
       containers:
         - name: n8n
           image: docker.n8n.io/n8nio/n8n:latest
@@ -216,9 +236,21 @@ spec:
                   name: senaev-com-kv-secrets
                   key: N8N_ENCRYPTION_KEY
                   optional: false
+            # POST /credentials-overwrite, used by the push-client-certificate
+            # sidecar. Traefik refuses this path on n8n.senaev.com.
+            - name: CREDENTIALS_OVERWRITE_ENDPOINT
+              value: credentials-overwrite
+            - name: CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN_FILE
+              value: /credentials-overwrite/token
+            # Keep the pushed certificate (encrypted) in the db across restarts.
+            - name: CREDENTIALS_OVERWRITE_PERSISTENCE
+              value: "true"
           volumeMounts:
             - name: data
               mountPath: {{ .Values.n8n.containerDataPath }}
+            - name: credentials-overwrite
+              mountPath: /credentials-overwrite
+              readOnly: true
           # First boot runs DB migrations + provisioning import before the
           # port opens, which can take a while. The startupProbe gives that
           # up to ~5min before liveness/readiness kick in.
@@ -239,6 +271,33 @@ spec:
               path: /healthz
               port: 5678
             periodSeconds: 10
+        - name: push-client-certificate
+          # Same image as n8n: already on the node, and it has node.
+          image: docker.n8n.io/n8nio/n8n:latest
+          command: ["node", "/scripts/push-client-certificate.mjs"]
+          env:
+            - name: CERTIFICATE_DIRECTORY
+              value: /mtls
+            - name: OVERWRITE_URL
+              value: http://127.0.0.1:5678/credentials-overwrite
+            - name: TOKEN_FILE
+              value: /credentials-overwrite/token
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: mtls
+              mountPath: /mtls
+              readOnly: true
+            - name: credentials-overwrite
+              mountPath: /credentials-overwrite
+              readOnly: true
       volumes:
         - name: data
           hostPath:
@@ -247,9 +306,16 @@ spec:
         - name: provisioning
           configMap:
             name: n8n-provisioning
+        - name: scripts
+          configMap:
+            name: n8n-scripts
         - name: mtls
           secret:
             secretName: n8n-tls
+        - name: credentials-overwrite
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
 ---
 apiVersion: v1
 kind: Service

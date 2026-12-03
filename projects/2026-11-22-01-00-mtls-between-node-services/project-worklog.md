@@ -1,3 +1,39 @@
+## 2026-12-03 22:00 UTC — n8n gets a renewed client certificate without a restart
+
+The owner did not want n8n restarted on each renewal. n8n has no file-based client certificate: the
+"SSL Certificates" credential takes PEM text, `<VAR>_FILE` settings are read only at startup,
+credential expressions see only `$env`, `$vars` and `$secrets` (External Secrets is Enterprise), and
+the community node with file paths (`n8n-nodes-https`) has it in a "Pro" tier. A Code node with the
+`fs` built-in would let every Code node read the n8n db and config. So the owner chose n8n's
+credential overwrite endpoint:
+
+- `CREDENTIALS_OVERWRITE_ENDPOINT=credentials-overwrite`, with a bearer token made by an init
+  container for each pod in a memory `emptyDir` (`CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN_FILE`),
+  and `CREDENTIALS_OVERWRITE_PERSISTENCE=true`, which keeps it encrypted in the `settings` table;
+- `cluster-helper-mtls` is imported with empty fields; n8n fills empty fields from the overwrite of
+  the type `httpSslAuth` on every run;
+- the `push-client-certificate` sidecar posts `n8n-tls` at start and when the files change (checked
+  every 30 s), only when the certificate matches its key; it logs the serial number and expiry;
+- `n8n-tls` is out of the reload annotation; Traefik answers 403 on `(?i)^/+credentials-overwrite`
+  (n8n's router ignores case: `/CREDENTIALS-OVERWRITE` reached the endpoint locally).
+
+Tested with n8n 2.50.6 locally, a webhook workflow calling an mTLS server that returns the client CN:
+
+```
+before push:                      {"message":"Error in workflow"}
+wrong token:                      401
+uppercase path, wrong token:      401
+sidecar: Pushed client certificate into n8n serialNumber ...782C
+after v1 push:                    {"cn":"n8n-v1"}
+after swap to v2, no restart:     {"cn":"n8n-v2"}
+after n8n restart, no sidecar:    {"cn":"n8n-v2"}
+settings: credentialsOverwrite 1816 contains BEGIN: false
+v1 cert + v2 key: Client certificate does not match its key, retrying
+```
+
+The renewed certificate is used on the next run without a restart, survives a restart, and is stored
+encrypted.
+
 ## 2026-12-03 21:15 UTC — One reloader per namespace instead of vault-reloader
 
 vault-reloader read every Secret, including `pki/internal-ca`: its chart has only a cluster-wide mode

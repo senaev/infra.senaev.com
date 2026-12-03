@@ -18,7 +18,11 @@ spec:
     {{- $backend := printf "%s-%s" $namespace .service }}
     {{- $_ := set $backends $backend (printf "%s.%s" .service $namespace) }}
     - kind: Rule
+      {{- if .pathRegexp }}
+      match: {{ printf "Host(`%s`) && PathRegexp(`%s`)" .host .pathRegexp | quote }}
+      {{- else }}
       match: {{ printf "Host(`%s`) && %s(`%s`)" .host (ternary "Path" "PathPrefix" (eq .pathType "Exact")) (.path | default "/") | quote }}
+      {{- end }}
       {{- with $entry.middlewares }}
       middlewares:
         {{- range . }}
