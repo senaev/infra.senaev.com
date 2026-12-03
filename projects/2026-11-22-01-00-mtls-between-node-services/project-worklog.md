@@ -1,3 +1,17 @@
+## 2026-12-03 18:00 UTC — kube-state-metrics collectors trimmed; two open items dropped
+
+Kept only the collectors whose `kube_*` families the rendered vm-stack alert rules and dashboards use:
+configmaps, daemonsets, deployments, horizontalpodautoscalers, ingresses, jobs, namespaces,
+networkpolicies, nodes, persistentvolumeclaims, persistentvolumes, poddisruptionbudgets, pods,
+replicasets, resourcequotas, services, statefulsets. Dropped, no rule or panel uses them:
+certificatesigningrequests, cronjobs, endpointslices, leases, limitranges, mutating and validating
+webhook configurations, replicationcontrollers, storageclasses, volumeattachments. `configmaps` stays
+because the "Kubernetes Resource Count" panels of both Kubernetes Views dashboards count them.
+
+The owner rejected the per-route caller list design (`config: { mtlsClients }`), so it is no longer an
+open item. The owner also dropped the follow-up on the first renewal of `vmagent-tls` and
+`nextjs-app-tls`.
+
 ## 2026-12-03 17:30 UTC — RBAC audit: Datadog could patch every Deployment
 
 A one-time script read every Role, ClusterRole and binding and listed who can read Secrets directly or

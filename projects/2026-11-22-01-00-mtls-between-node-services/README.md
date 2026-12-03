@@ -188,15 +188,11 @@ the scope's allowlist, and a caller that was not allowed got 200 instead of 403.
 
 Still open:
 
-- A per-route caller list instead of scopes: `config: { mtlsClients: [...] }` on each route, checked by
-  one server-wide hook that refuses a route without a list.
-- Trim the kube-state-metrics collectors to the metric families we use; that also removes its
-  cluster-wide ConfigMap reads.
+- [x] Trim the kube-state-metrics collectors to the metric families the chart's alert rules and
+  dashboards use (10 collectors dropped). `configmaps` stays: the "Kubernetes Resource Count" panels use it.
 - vault-reloader is still cluster-wide (see above).
 - n8n → cluster-helper `:80` has no authentication, only a NetworkPolicy.
 - Traefik → our services is plain HTTP.
-- The first renewal of `vmagent-tls` and `nextjs-app-tls`, due 2026-12-04 to 12-07, see
-  [mTLS for nextjs-app and vmagent](../2026-11-22-17-18-mtls-nextjs-app-and-vmagent/README.md).
 
 ## Risks
 
