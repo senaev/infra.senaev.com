@@ -18,7 +18,13 @@ cluster-helper, obsidian-sync, code-tools, media-server-helper and vpn-subscript
 for node-shell, with no TLS or x509 errors in 14 days, so the leaves renew in place without restarts.
 The certificates added this week renew first on 2026-12-04 to 12-07. Alerts: vmalert evaluates all
 three cert-manager rules on live data; all 15 Certificates are Ready, the lowest time left is 3.47
-days. Still open: only the RBAC `can-i` check, run by the owner.
+days.
+
+RBAC (the owner's run on hetzner): no application or LLM workspace account in `senaev-com`,
+`telemetry` or `vpn` can read Secrets or create Certificates, CertificateRequests or Issuers.
+`secret/internal-ca` is also readable by vm-operator, vm-stack-grafana, vmagent,
+traefik-ingress-controller and vault-reloader, and kube-state-metrics lists all Secrets; a follow-up
+PR narrows them. The system, cert-manager and external-secrets accounts need it.
 
 ## 2026-11-22 00:43 UTC — Deployed and verified
 

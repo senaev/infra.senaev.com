@@ -13,5 +13,5 @@ Deployed and verified in production on 2026-11-22. Follow-ups are open.
 
 ## Follow-up (nonblocking)
 
-- Check with `kubectl auth can-i` that no application or LLM workspace ServiceAccount can read the leaf Secrets or create Certificates.
-- Done since: leaf renewal in place without restarts (logs from 2026-11-26 on), the cert-manager alert rules verified on live data, the Vault properties `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN`, `CLICKHOUSE_READER_PASSWORD` and `CLICKHOUSE_WRITER_PASSWORD` are deleted, nextjs-app and vmagent use mTLS (#375), cluster-helper's 8443 has routes and allowlists (#272, #372), OTel and ClickHouse use mTLS (#373, #386, #374). Details are in the README.
+- Narrow the six ServiceAccounts that can read the CA key or all Secrets (vm-operator, vm-stack-grafana, vmagent, traefik-ingress-controller, vault-reloader, kube-state-metrics): a follow-up PR.
+- Done since: the RBAC check (2026-12-03: no application or LLM workspace account can read Secrets or create Certificates), leaf renewal in place without restarts (logs from 2026-11-26 on), the cert-manager alert rules verified on live data, the Vault properties `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN`, `CLICKHOUSE_READER_PASSWORD` and `CLICKHOUSE_WRITER_PASSWORD` are deleted, nextjs-app and vmagent use mTLS (#375), cluster-helper's 8443 has routes and allowlists (#272, #372), OTel and ClickHouse use mTLS (#373, #386, #374). Details are in the README.

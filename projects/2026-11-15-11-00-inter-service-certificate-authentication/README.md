@@ -87,8 +87,8 @@ implementation work.
 Implemented in PR #203 (the plan and the code), merged and deployed on 2026-11-22. Verified live:
 both Certificates `cluster-helper-tls` and `obsidian-sync-tls` are ready, the smoke test passes, a
 vault read through the Obsidian MCP connector works, and the logs of both services show the mTLS
-listeners and no errors. Not verified live: the RBAC checks (`kubectl auth can-i`). Renewal of the
-leaves issued by `internal-ca` was verified later (2026-12-03, below).
+listeners and no errors. The RBAC checks (`kubectl auth can-i`) and renewal of the
+leaves issued by `internal-ca` were verified later (2026-12-03, below).
 
 - `provisioning/helm/pki/cert-manager` (cert-manager v1.21.3, on hetzner) and
   `provisioning/helm/pki/issuers` (the CA and the `internal-ca` ClusterIssuer).
@@ -140,7 +140,16 @@ ClickHouse, and a Grafana query ran as `grafana_reader`.
 ✅ The unused Vault properties `CLICKHOUSE_READER_PASSWORD` and `CLICKHOUSE_WRITER_PASSWORD` are
 deleted (2026-12-03).
 
-📌 Still open: the RBAC check above (`kubectl auth can-i`), run by the owner.
+✅ RBAC checked on 2026-12-03 (the owner's run on hetzner):
+
+- `can-i --list` for every ServiceAccount in `senaev-com`, `telemetry` and `vpn`: no application or
+  LLM workspace account can read Secrets or create Certificates, CertificateRequests or Issuers.
+- `can-i get secret/internal-ca -n pki` for all ServiceAccounts: the CA key is readable by
+  kube-system `generic-garbage-collector` and `namespace-controller`, pki `cert-manager` and
+  `cert-manager-cainjector`, vault `external-secrets` and `external-secrets-cert-controller` (needed,
+  accepted), and by telemetry `vm-operator`, `vm-stack-grafana` and `vmagent`, traefik
+  `traefik-ingress-controller` and vault `vault-reloader`. kube-state-metrics can list Secrets in all
+  namespaces. A follow-up PR narrows these last six.
 
 ### Replace the CA key (lost or compromised key only)
 
