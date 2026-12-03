@@ -104,8 +104,6 @@ export function createAlertingHeartbeatMonitor({
 
         try {
             for (;;) {
-                await outageReport.retrySave();
-
                 const reportedOutage = outageReport.getOutage();
 
                 const silentSince = lastHeartbeatAt ?? startedAt;

@@ -73,7 +73,6 @@ vi.mock('./alerts/outageReport', () => {
         createOutageReport: () => Promise.resolve({
             getOutage: () => null,
             setOutage: () => Promise.resolve(),
-            retrySave: () => Promise.resolve(),
         }),
     };
 });

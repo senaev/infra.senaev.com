@@ -28,7 +28,6 @@ let monitor: AlertingHeartbeatMonitor;
 let notify: ReturnType<typeof vi.fn<(markdown: string) => Promise<void>>>;
 let outageReport: OutageReport;
 let setOutage: ReturnType<typeof vi.fn<(outage: ReportedOutage | null) => Promise<void>>>;
-let retrySave: ReturnType<typeof vi.fn<() => Promise<void>>>;
 
 /** An outage report that keeps the outage in memory, as a report that has just read its file. */
 function createOutageReportWith(outage: ReportedOutage | null): OutageReport {
@@ -39,12 +38,10 @@ function createOutageReportWith(outage: ReportedOutage | null): OutageReport {
 
         return Promise.resolve();
     });
-    retrySave = vi.fn(() => Promise.resolve());
 
     return {
         getOutage: () => current,
         setOutage,
-        retrySave,
     };
 }
 
@@ -238,12 +235,6 @@ describe('createAlertingHeartbeatMonitor', () => {
 
             expect(notify).not.toHaveBeenCalled();
             expect(setOutage).not.toHaveBeenCalled();
-        });
-
-        it('asks the report to retry a failed save on every check', async () => {
-            await advance(3 * ALERTING_HEARTBEAT_CHECK_INTERVAL_MS);
-
-            expect(retrySave).toHaveBeenCalledTimes(3);
         });
     });
 

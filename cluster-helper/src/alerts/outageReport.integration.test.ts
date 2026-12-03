@@ -143,40 +143,17 @@ describe('createOutageReport', () => {
         expect(mocks.loggerError).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the outage in memory when the save fails and saves it on the retry', async () => {
+    it('keeps the outage in memory and logs when the save fails', async () => {
         // A regular file in place of the directory makes every save fail.
         await writeFile(stateDirectory, 'not a directory');
         const outageReport = await createOutageReport(filePath);
 
         // Reading through a file as a directory fails too and is logged on its own.
         mocks.loggerError.mockReset();
-
         await outageReport.setOutage({ silentSince: 5 });
+        const outage = outageReport.getOutage();
 
-        const outageReportOutage = outageReport.getOutage();
-
-        expect(outageReportOutage).toEqual({ silentSince: 5 });
+        expect(outage).toEqual({ silentSince: 5 });
         expect(mocks.loggerError).toHaveBeenCalledTimes(1);
-
-        await rm(stateDirectory);
-        await outageReport.retrySave();
-        const nextReport = await createOutageReport(filePath);
-
-        const nextReportOutage = nextReport.getOutage();
-
-        expect(nextReportOutage).toEqual({ silentSince: 5 });
-        expect(mocks.loggerError).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not write the file again when nothing changed', async () => {
-        const outageReport = await createOutageReport(filePath);
-
-        await outageReport.setOutage({ silentSince: 5 });
-        await rm(stateDirectory, { recursive: true });
-        await outageReport.retrySave();
-
-        const reading = readdir(stateDirectory);
-
-        await expect(reading).rejects.toThrow();
     });
 });

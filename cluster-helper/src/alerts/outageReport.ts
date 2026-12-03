@@ -14,12 +14,10 @@ export type OutageReport = {
     /** The outage the chat was told about, or `null` when there is none. */
     getOutage: () => ReportedOutage | null;
     /**
-     * Sets what the chat was told and saves it to the file. A failed save is logged, not thrown:
-     * the new value stays in memory and {@link OutageReport.retrySave} saves it later.
+     * Sets what the chat was told and saves it to the file. The save is expected to succeed: a
+     * failure is logged, not thrown and not retried, and the new value stays in memory.
      */
     setOutage: (outage: ReportedOutage | null) => Promise<void>;
-    /** Saves the outage again if the last save failed; does nothing otherwise. */
-    retrySave: () => Promise<void>;
 };
 
 type OutageReportFileContent = { reportedOutageSince: number | null };
@@ -72,31 +70,19 @@ async function writeOutage(filePath: string, outage: ReportedOutage | null): Pro
  */
 export async function createOutageReport(filePath: string): Promise<OutageReport> {
     let outage = await readOutage(filePath);
-    let savedOutage = outage;
-
-    async function retrySave(): Promise<void> {
-        const outageToSave = outage;
-
-        if (savedOutage?.silentSince === outageToSave?.silentSince) {
-            return;
-        }
-
-        try {
-            await writeOutage(filePath, outageToSave);
-            savedOutage = outageToSave;
-        } catch (error) {
-            logger.error(error, '❌ Failed to save the outage report, will retry');
-        }
-    }
 
     async function setOutage(newOutage: ReportedOutage | null): Promise<void> {
         outage = newOutage;
-        await retrySave();
+
+        try {
+            await writeOutage(filePath, newOutage);
+        } catch (error) {
+            logger.error(error, '❌ Failed to save the outage report');
+        }
     }
 
     return {
         getOutage: () => outage,
         setOutage,
-        retrySave,
     };
 }
