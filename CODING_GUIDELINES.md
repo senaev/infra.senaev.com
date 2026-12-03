@@ -32,3 +32,11 @@
   type and have callers pass `undefined` explicitly.
 - Keep production function parameters limited to what production callers need. Mock
   dependencies such as timers in tests.
+
+## Comments
+
+- Avoid excessive comments. Write one only when it says something important that the code does not
+  already make obvious, such as why something is done, a hidden constraint or a surprising
+  consequence.
+- Do not restate what the code does, and do not describe in a comment what a good name or a type
+  can say.
