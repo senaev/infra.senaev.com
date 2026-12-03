@@ -18,7 +18,7 @@ apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: prowlarr-basicauth
-  namespace: {{ .Values.global.traefikNamespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   refreshInterval: 30s
   secretStoreRef:
@@ -38,7 +38,7 @@ apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: prowlarr-basicauth
-  namespace: {{ .Values.global.traefikNamespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   basicAuth:
     secret: prowlarr-basicauth

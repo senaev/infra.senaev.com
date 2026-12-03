@@ -13,14 +13,11 @@ acmeStoragePath: /k3s-cluster/volumes/traefik/acme
 
 image: traefik:v3.2
 
-# Every namespace with an Ingress, IngressRoute or Middleware; the basic-auth Middlewares are in
-# traefik. Traefik reads Secrets only here, so it cannot read the CA key in pki. Both providers
-# list Secrets in each watched namespace and never start without that. A namespace missing here
-# loses its routes.
+# Every namespace with an Ingress, IngressRoute or Middleware. Traefik reads Secrets only here,
+# so it cannot read the CA key in pki. A namespace missing here loses its routes.
 watchNamespaces:
   - senaev-com
   - telemetry
   - test
-  - traefik
   - vault
   - vpn

@@ -12,8 +12,6 @@ metadata:
     traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
     {{- if .middleware }}
     traefik.ingress.kubernetes.io/router.middlewares: {{ $.Release.Namespace }}-{{ .middleware }}@kubernetescrd
-    {{- else if .basicAuthMiddleware }}
-    traefik.ingress.kubernetes.io/router.middlewares: {{ $.Values.global.traefikNamespace }}-{{ .basicAuthMiddleware }}@kubernetescrd
     {{- end }}
 spec:
   ingressClassName: {{ .className }}

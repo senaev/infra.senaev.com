@@ -125,7 +125,7 @@ victoria-metrics-k8s-stack:
         traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
         traefik.ingress.kubernetes.io/router.tls: "true"
         traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Values.global.traefikNamespace }}-victoriametrics-basicauth@kubernetescrd"
+        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-victoriametrics-basicauth@kubernetescrd"
       hosts:
         - victoriametrics.senaev.com
       tls:
@@ -173,7 +173,7 @@ victoria-metrics-k8s-stack:
         traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
         traefik.ingress.kubernetes.io/router.tls: "true"
         traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Values.global.traefikNamespace }}-alertmanager-basicauth@kubernetescrd"
+        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-alertmanager-basicauth@kubernetescrd"
       hosts:
         - alertmanager.senaev.com
       tls:
@@ -236,7 +236,7 @@ victoria-metrics-k8s-stack:
         traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
         traefik.ingress.kubernetes.io/router.tls: "true"
         traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Values.global.traefikNamespace }}-vmalert-basicauth@kubernetescrd"
+        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-vmalert-basicauth@kubernetescrd"
       hosts:
         - vmalert.senaev.com
       tls:

@@ -23,7 +23,7 @@ apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: unmanic-basicauth
-  namespace: {{ .Values.global.traefikNamespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   refreshInterval: 30s
   secretStoreRef:
@@ -43,7 +43,7 @@ apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: unmanic-basicauth
-  namespace: {{ .Values.global.traefikNamespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   basicAuth:
     secret: unmanic-basicauth
