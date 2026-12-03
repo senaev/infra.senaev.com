@@ -153,8 +153,9 @@ to avoid reloader restarts of unrelated services.
 The subscription service posts its Telegram error reports to
 `https://cluster-helper.senaev-com.svc.cluster.local:8443/telegram/send-message` over mTLS, with the
 certificate `vpn-subscription-tls` of the `vpn` release. The ExternalName Service `cluster-helper` that
-this namespace had after the move is gone, and so is the old plain-HTTP rule for it. Website fallback
-ingresses remain in `senaev-com`; Xray already uses fully qualified Traefik service names.
+this namespace had after the move is gone, and so is the old plain-HTTP rule for it. Xray uses fully
+qualified Traefik service names. The passthrough, the website fallback and the XHTTP route are in
+the traefik chart, like every public route (`provisioning/helm/traefik/values.yaml`).
 
 See [cutover and rollback](../../../projects/2026-06-10-debug-vpn-connection/NAMESPACE-MIGRATION.md).
 
