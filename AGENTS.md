@@ -77,8 +77,8 @@ merged or closed.
 ### Implementation (Coding)
 
 When the code is ready and local checks passed, open the pull request and send its link to the user
-in the chat. Then, without waiting for an answer, run the Code Review Loop, in a background sub-agent
-if you can. When it is finished, tell the user to review the pull request; merging is their decision.
+in the chat. Then, without waiting for an answer, run the Code Review Loop in the background (see
+[Waiting for checks and reviews](#waiting-for-checks-and-reviews)). When it is finished, tell the user to review the pull request; merging is their decision.
 
 ### Code Review
 
@@ -94,6 +94,13 @@ reasonable comments, or until the review agents run out of quota or do not respo
 
 Reply to every review comment, whether you accept it or reject it. For an accepted comment, say
 what you changed. For a rejected one, say why.
+
+#### Waiting for checks and reviews
+
+Waiting for CI checks, a deployment or a code review can take minutes. Do these waits in the
+background (a background sub-agent, a background command or a monitor), not in the foreground
+chat, so the user can keep talking to you. Do not poll in a foreground loop or with `sleep`. When the
+wait ends, report the result to the user.
 
 ### Merging
 
