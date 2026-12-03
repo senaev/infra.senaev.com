@@ -15,8 +15,8 @@ export const ALERTMANAGER = 'alertmanager.telemetry.svc.cluster.local';
 export const QBITTORRENT = 'qbittorrent.senaev-com.svc.cluster.local';
 
 /**
- * Every service that may reach the mTLS server at all: see `registerMtlsCallerAllowlist`. Each
- * group of routes narrows it to its own caller, so one caller cannot call the routes of another.
+ * Every service that may reach the mTLS server at all: see `createMtlsFastifyServer`. Each group
+ * of routes narrows it to its own caller, so one caller cannot call the routes of another.
  */
 export const ALLOWED_CALLERS: readonly string[] = [
     VPN_SUBSCRIPTION,

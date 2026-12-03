@@ -131,7 +131,7 @@ export async function run(): Promise<void> {
         obsidianSyncApi,
         isReady: () => isReady,
     });
-    const mtlsServer = createMtlsServer({
+    const mtlsServer = await createMtlsServer({
         credentials: certificates.credentials,
         alertingHeartbeatMonitor,
     });

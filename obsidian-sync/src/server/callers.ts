@@ -12,7 +12,7 @@ export const VMAGENT = 'vmagent.telemetry.svc.cluster.local';
  */
 export const NEXTJS_APP = 'nextjs-app.senaev-com.svc.cluster.local';
 
-/** The services that may call the protected routes: see `registerMtlsCallerAllowlist`. */
+/** The services that may call the protected vault routes. */
 export const ALLOWED_CALLERS: readonly string[] = [
     CLUSTER_HELPER,
     VMAGENT,

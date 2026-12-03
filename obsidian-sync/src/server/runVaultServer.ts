@@ -5,6 +5,7 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 import { logger } from '../logger';
 import { PUBLIC_DIR } from '../vaultPaths';
 
+import { ALL_CALLERS } from './callers';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
 
 const HOST = '0.0.0.0';
@@ -21,10 +22,11 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
         Fastify,
         logger,
         credentials: certificates.credentials,
+        allowedCallers: ALL_CALLERS,
     });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
-    registerVaultServerRoutes(server as unknown as FastifyInstance);
+    await registerVaultServerRoutes(server as unknown as FastifyInstance);
 
     await server.listen({
         port: PORT,

@@ -15,7 +15,7 @@ import {
 import { logger } from '../logger';
 
 import {
-    CLUSTER_HELPER, NEXTJS_APP, VMAGENT,
+    ALL_CALLERS, CLUSTER_HELPER, NEXTJS_APP, VMAGENT,
 } from './callers';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
 
@@ -89,8 +89,9 @@ beforeAll(async () => {
         Fastify,
         logger,
         credentials: new Signal(parseTlsCredentials(serverFiles)),
+        allowedCallers: ALL_CALLERS,
     }) as unknown as FastifyInstance;
-    registerVaultServerRoutes(server);
+    await registerVaultServerRoutes(server);
     await server.listen({
         port: 0,
         host: '127.0.0.1',

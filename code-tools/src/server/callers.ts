@@ -5,5 +5,5 @@
  */
 export const CLUSTER_HELPER = 'cluster-helper.senaev-com.svc.cluster.local';
 
-/** The services that may call the tool routes: see `registerMtlsCallerAllowlist`. */
+/** The services that may call the tool routes: see `createMtlsFastifyServer`. */
 export const ALLOWED_CALLERS: readonly string[] = [CLUSTER_HELPER];

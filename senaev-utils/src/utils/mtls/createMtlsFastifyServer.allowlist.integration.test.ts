@@ -1,6 +1,6 @@
 import type { AddressInfo } from 'node:net';
 
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify from 'fastify';
 import pino from 'pino';
 import {
     afterAll, beforeAll, describe, expect, it,
@@ -10,7 +10,6 @@ import { Signal } from '../Signal/Signal';
 
 import { createMtlsFastifyServer } from './createMtlsFastifyServer';
 import { createMtlsClient, type MtlsClient } from './mtlsClient';
-import { registerMtlsCallerAllowlist } from './registerMtlsCallerAllowlist';
 import { createTestCa, issueTestCertificate } from './testPki';
 import { parseTlsCredentials, type TlsFiles } from './tlsCredentials';
 
@@ -20,20 +19,19 @@ const SERVICE_A = 'service-a.test.svc.cluster.local';
 const SERVICE_B = 'service-b.test.svc.cluster.local';
 const SERVICE_C = 'service-c.test.svc.cluster.local';
 
-const servers: FastifyInstance[] = [];
+const servers: ReturnType<typeof createMtlsFastifyServer>[] = [];
 const clients: MtlsClient[] = [];
 let serverFiles: TlsFiles;
 let ca: Awaited<ReturnType<typeof createTestCa>>;
 
 async function startServer(allowedCallers: readonly string[]): Promise<string> {
-    // Only the raw server type (HTTPS) differs from the plain instance; the hooks do not use it.
     const server = createMtlsFastifyServer({
         Fastify,
         logger,
         credentials: new Signal(parseTlsCredentials(serverFiles)),
-    }) as unknown as FastifyInstance;
+        allowedCallers,
+    });
 
-    registerMtlsCallerAllowlist(server, allowedCallers);
     server.get('/route', () => 'ok');
     await server.listen({
         port: 0,
@@ -76,7 +74,7 @@ afterAll(async () => {
     ]);
 });
 
-describe('registerMtlsCallerAllowlist', () => {
+describe('allowedCallers of createMtlsFastifyServer', () => {
     it('lets every allowed service call a route', async () => {
         const origin = await startServer([
             SERVICE_A,

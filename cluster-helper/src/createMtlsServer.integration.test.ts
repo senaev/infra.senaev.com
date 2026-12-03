@@ -50,7 +50,7 @@ const MESSAGE = {
     text: 'hello',
 };
 
-let server: ReturnType<typeof createMtlsServer>;
+let server: Awaited<ReturnType<typeof createMtlsServer>>;
 let origin: string;
 let testCa: TestCa;
 let vpnSubscriptionClient: MtlsClient;
@@ -101,7 +101,7 @@ beforeAll(async () => {
         dnsName: 'localhost',
         usage: 'server',
     });
-    server = createMtlsServer({
+    server = await createMtlsServer({
         credentials: new Signal(parseTlsCredentials(serverFiles)),
         alertingHeartbeatMonitor: { recordHeartbeat },
     });
