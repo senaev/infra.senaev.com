@@ -12,7 +12,7 @@ import {
 
 import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
 
-import { CLUSTER_HELPER } from './callers';
+import { CLUSTER_HELPER } from './MTLS_CLIENTS';
 import { BODY_LIMIT_BYTES, createCodeToolsMtlsServer } from './createCodeToolsMtlsServer';
 
 let repos: TestRepositories;

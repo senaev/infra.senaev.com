@@ -7,6 +7,7 @@ import type { Signal } from '../Signal/Signal';
 
 import { createMtlsServerOptions } from './mtlsServer';
 import { registerMtlsAuthentication } from './registerMtlsAuthentication';
+import { registerMtlsCallerAllowlist } from './registerMtlsCallerAllowlist';
 import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials';
 
 /**
@@ -14,6 +15,10 @@ import { createSecureContextOptions, type TlsCredentials } from './tlsCredential
  * request that the certificate is still valid (`registerMtlsAuthentication`). A Fastify instance
  * has one listener, and its HTTPS options are fixed when it is created, so the protected routes
  * need an instance of their own.
+ *
+ * Only `allowedCallers` reach any route, the 404 handler included (`registerMtlsCallerAllowlist`).
+ * When route groups have different callers, list them all here and narrow each group with
+ * `createMtlsScopeForFastifyServer`.
  *
  * `credentials` comes from `watchTlsCredentials`, which the caller owns and stops. New
  * connections use each renewal; open ones keep the old certificate. Closing the server
@@ -23,11 +28,13 @@ import { createSecureContextOptions, type TlsCredentials } from './tlsCredential
  * senaev-utils does not need Fastify, and the service and the library use one copy.
  */
 export function createMtlsFastifyServer({
-    Fastify, logger, credentials, bodyLimit,
+    Fastify, logger, credentials, allowedCallers, bodyLimit,
 }: {
     Fastify: typeof FastifyFactory;
     logger: FastifyBaseLogger;
     credentials: Signal<TlsCredentials>;
+    /** The DNS names in the client certificates of the services that may call any route. */
+    allowedCallers: readonly string[];
     /** Maximum request body size in bytes. When omitted, Fastify uses its own default. */
     bodyLimit?: number;
 }): FastifyInstance<HttpsServer> {
@@ -39,6 +46,7 @@ export function createMtlsFastifyServer({
     });
 
     registerMtlsAuthentication(server);
+    registerMtlsCallerAllowlist(server, allowedCallers);
 
     const unsubscribe = credentials.subscribe((renewed) => {
         const secureContextOptions = createSecureContextOptions(renewed);

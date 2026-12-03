@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
-import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registerMtlsCallerAllowlist';
+import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
@@ -9,7 +9,7 @@ import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor
 import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
 import {
     ALERTMANAGER, ALLOWED_CALLERS, QBITTORRENT, VPN_SUBSCRIPTION,
-} from './callers';
+} from './MTLS_CLIENTS';
 import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
 import { logger } from './logger';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
@@ -17,11 +17,11 @@ import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageR
 
 /**
  * The routes for the services with a certificate of the internal CA. Only the services in
- * `ALLOWED_CALLERS` reach the server at all, and each group of routes below is registered in its
- * own Fastify scope with an allowlist of its one caller: Alertmanager cannot send arbitrary
- * Telegram messages, and vpn-subscription cannot fake an alert.
+ * `ALLOWED_CALLERS` reach the server at all, and each group of routes below is a scope with an
+ * allowlist of its one caller: Alertmanager cannot send arbitrary Telegram messages, and
+ * vpn-subscription cannot fake an alert.
  */
-export function createMtlsServer({
+export async function createMtlsServer({
     credentials, alertingHeartbeatMonitor,
 }: {
     credentials: Signal<TlsCredentials>;
@@ -31,21 +31,14 @@ export function createMtlsServer({
         Fastify,
         logger,
         credentials,
+        allowedCallers: ALLOWED_CALLERS,
     });
 
-    // First, so the check covers every route registered below and the 404 handler. The caller
-    // is already authenticated by `createMtlsFastifyServer`.
-    registerMtlsCallerAllowlist(server, ALLOWED_CALLERS);
-
-    void server.register((scope, _options, done) => {
-        registerMtlsCallerAllowlist(scope, [VPN_SUBSCRIPTION]);
+    await createMtlsScopeForFastifyServer(server, [VPN_SUBSCRIPTION], (scope) => {
         registerSendTelegramMessageRoute(scope);
-        done();
     });
 
-    void server.register((scope, _options, done) => {
-        registerMtlsCallerAllowlist(scope, [ALERTMANAGER]);
-
+    await createMtlsScopeForFastifyServer(server, [ALERTMANAGER], (scope) => {
         scope.post<{ Body: unknown }>('/alertmanager/webhook', (request, reply) => {
             handleAlertmanagerWebhook(request.body);
 
@@ -59,12 +52,9 @@ export function createMtlsServer({
 
             reply.code(204).send();
         });
-        done();
     });
 
-    void server.register((scope, _options, done) => {
-        registerMtlsCallerAllowlist(scope, [QBITTORRENT]);
-
+    await createMtlsScopeForFastifyServer(server, [QBITTORRENT], (scope) => {
         scope.post<{ Body: unknown }>('/qbittorrent/torrent-event', async (request, reply) => {
             if (!isTorrentEvent(request.body)) {
                 throw new Error('Invalid qBittorrent torrent event payload');
@@ -82,7 +72,6 @@ export function createMtlsServer({
             });
             reply.code(204).send();
         });
-        done();
     });
 
     return server;

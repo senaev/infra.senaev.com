@@ -4,6 +4,7 @@ import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsF
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import { logger } from './logger';
 import { registerTorrentFileRoutes } from './registerTorrentFileRoutes';
 
@@ -19,6 +20,7 @@ export function createTorrentFileReceiver(
         Fastify,
         logger,
         credentials,
+        allowedCallers: ALLOWED_CALLERS,
         bodyLimit: BODY_LIMIT_BYTES,
     });
 

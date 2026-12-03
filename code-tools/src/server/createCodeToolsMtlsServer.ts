@@ -6,21 +6,24 @@ import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials'
 import { logger } from '../logger';
 import type { CodeToolsConfig } from '../tools/codeToolsConfig';
 
-import { registerProtectedCodeToolsRoutes } from './registerProtectedCodeToolsRoutes';
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
+import { registerCodeToolsRoutes } from './registerCodeToolsRoutes';
 
 // code-write accepts up to 500,000 characters, which is up to about 2 MB of UTF-8 in JSON.
 export const BODY_LIMIT_BYTES = 4 * 1024 * 1024;
 
+/** Everything the tools can do, for the services in `ALLOWED_CALLERS` only. */
 export function createCodeToolsMtlsServer(credentials: Signal<TlsCredentials>, config: CodeToolsConfig) {
     const server = createMtlsFastifyServer({
         Fastify,
         logger,
         credentials,
+        allowedCallers: ALLOWED_CALLERS,
         bodyLimit: BODY_LIMIT_BYTES,
     });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
-    registerProtectedCodeToolsRoutes(server as unknown as FastifyInstance, config);
+    registerCodeToolsRoutes(server as unknown as FastifyInstance, config);
 
     return server;
 }

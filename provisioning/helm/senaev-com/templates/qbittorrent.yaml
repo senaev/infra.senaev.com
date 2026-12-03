@@ -154,8 +154,7 @@ spec:
               mountPath: /scripts/tg-notify.sh
               subPath: tg-notify.sh
               readOnly: true
-            # The client certificate of tg-notify.sh for cluster-helper. The whole directory,
-            # never subPath: only a directory mount follows renewals.
+            # Never subPath: only a directory mount follows renewals.
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true

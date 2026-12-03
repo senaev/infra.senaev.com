@@ -3,6 +3,7 @@ import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import type { ExecutionManager } from './executionManager';
 import { logger } from './logger';
 import { registerExecutionRoutes } from './registerExecutionRoutes';
@@ -14,6 +15,7 @@ export function createNodeShellServer(credentials: Signal<TlsCredentials>, manag
         Fastify,
         logger,
         credentials,
+        allowedCallers: ALLOWED_CALLERS,
     });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.

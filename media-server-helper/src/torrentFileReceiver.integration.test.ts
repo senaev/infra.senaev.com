@@ -10,7 +10,7 @@ import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { CLUSTER_HELPER } from './callers';
+import { CLUSTER_HELPER } from './MTLS_CLIENTS';
 import { createTorrentFileReceiver } from './torrentFileReceiver';
 
 const writeFile = vi.fn<(buffer: Buffer, fileName: string) => string>();

@@ -1,9 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
-import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registerMtlsCallerAllowlist';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import { ALLOWED_CALLERS } from './callers';
 import { logger } from './logger';
 
 type TorrentFileRequestBody = {
@@ -22,17 +20,13 @@ function badRequest(message: string): Error & { statusCode: number } {
 }
 
 /**
- * Writes the received torrent files to the disk, so only for the mTLS instance: only the services
- * in `ALLOWED_CALLERS` may call any route.
+ * Writes the received torrent files to the disk, so only for the mTLS server of
+ * `createTorrentFileReceiver`, which allows only `ALLOWED_CALLERS`.
  */
 export function registerTorrentFileRoutes(
-    server: Pick<FastifyInstance, 'addHook' | 'post'>,
+    server: Pick<FastifyInstance, 'post'>,
     writeFile: (buffer: Buffer, fileName: string) => string
 ): void {
-    // First, so the check covers every route registered below. The caller is already
-    // authenticated by `createMtlsFastifyServer`.
-    registerMtlsCallerAllowlist(server, ALLOWED_CALLERS);
-
     server.post<{ Body: unknown }>('/torrent-files', (request, reply) => {
         if (!isTorrentFileRequestBody(request.body)) {
             logger.error({ bodyType: typeof request.body }, '❌ Invalid torrent file request body');

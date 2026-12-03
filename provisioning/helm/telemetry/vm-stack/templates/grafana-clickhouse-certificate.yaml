@@ -1,6 +1,3 @@
-# The client certificate of Grafana for ClickHouse Logs, issued by the private CA of the pki
-# namespace. Its DNS name is the ClickHouse user grafana_reader
-# (telemetry/clickhouse-logs/files/users.xml).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

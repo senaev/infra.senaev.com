@@ -57,6 +57,7 @@ describe('createMtlsFastifyServer', () => {
             Fastify,
             logger: pino({ level: 'silent' }),
             credentials: new Signal(pair.server),
+            allowedCallers: [CALLER_NAME],
         });
 
         servers.push(server);
@@ -106,6 +107,7 @@ describe('createMtlsFastifyServer', () => {
             Fastify,
             logger: pino({ level: 'silent' }),
             credentials: serverCredentials,
+            allowedCallers: [CALLER_NAME],
         });
 
         servers.push(server);

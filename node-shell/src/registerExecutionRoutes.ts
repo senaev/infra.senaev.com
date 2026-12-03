@@ -5,9 +5,7 @@ import {
 } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
-import { registerMtlsCallerAllowlist } from 'senaev-utils/src/utils/mtls/registerMtlsCallerAllowlist';
 
-import { ALLOWED_CALLERS } from './callers';
 import type { ExecutionManager } from './executionManager';
 import { toPublicExecution } from './executionRecord';
 
@@ -33,13 +31,11 @@ function sendError(reply: FastifyReply, statusCode: number, code: string, messag
     });
 }
 
+/** Only for the mTLS server of `createNodeShellServer`, which allows only `ALLOWED_CALLERS`. */
 export function registerExecutionRoutes(
-    server: Pick<FastifyInstance, 'addHook' | 'delete' | 'get' | 'put'>,
+    server: Pick<FastifyInstance, 'delete' | 'get' | 'put'>,
     manager: Pick<ExecutionManager, 'start' | 'get' | 'stop'>
 ): void {
-    // First, so it covers every route below.
-    registerMtlsCallerAllowlist(server, ALLOWED_CALLERS);
-
     server.put<{ Params: { executionId: string }; Body: unknown }>(EXECUTION_ROUTE, async (request, reply) => {
         const { executionId } = request.params;
 
