@@ -59,7 +59,7 @@ spec:
             - sh
             - -c
             - |
-              for dir in /prowlarr-config /torrent-outbox /state; do
+              for dir in /prowlarr-config /torrent-outbox /persistent-state; do
                 mkdir -p "$dir"
                 chown -R 1000:1000 "$dir"
                 chmod -R u+rwX,g+rwX "$dir"
@@ -75,8 +75,8 @@ spec:
               mountPath: /prowlarr-config
             - name: torrent-outbox
               mountPath: /torrent-outbox
-            - name: state
-              mountPath: /state
+            - name: persistent-state
+              mountPath: /persistent-state
       containers:
         - name: cluster-helper
           image: ghcr.io/senaev/cluster-helper:latest
@@ -209,8 +209,8 @@ spec:
             - name: prowlarr-config
               mountPath: /prowlarr-config
               readOnly: true
-            - name: state
-              mountPath: /state
+            - name: persistent-state
+              mountPath: /persistent-state
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true
@@ -219,9 +219,9 @@ spec:
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.torrentOutboxVolumePath }}
             type: DirectoryOrCreate
-        - name: state
+        - name: persistent-state
           hostPath:
-            path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.stateVolumePath }}
+            path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.persistentStateVolumePath }}
             type: DirectoryOrCreate
         - name: prowlarr-config
           hostPath:

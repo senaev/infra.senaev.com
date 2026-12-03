@@ -169,8 +169,7 @@ clusterHelper:
   # makes every issued token invalid too.
   mcpDomain: mcp.senaev.com
   torrentOutboxVolumePath: volumes/webhook-endpoint/torrent-outbox
-  # State that must survive a restart of the pod, e.g. whether the alerting outage was reported.
-  stateVolumePath: volumes/cluster-helper/state
+  persistentStateVolumePath: volumes/cluster-helper/persistent-state
 
 logGenerator:
   enabled: true

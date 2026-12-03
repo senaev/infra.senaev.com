@@ -39,8 +39,8 @@ const HOST = '0.0.0.0';
 const INTERNAL_PORT = 80;
 const PUBLIC_PORT = 3000;
 const MTLS_PORT = 8443;
-/** In the hostPath volume mounted at /state (see the cluster-helper Deployment), so it survives a restart of the pod. */
-const ALERTING_HEARTBEAT_OUTAGE_FILE = '/state/alerting-heartbeat.json';
+/** In the hostPath volume mounted at /persistent-state (see the cluster-helper Deployment), so it survives a restart of the pod. */
+const ALERTING_HEARTBEAT_OUTAGE_FILE = '/persistent-state/alerting-heartbeat.json';
 
 /**
  * Starts the whole service and returns when it is up. The listeners keep the process alive.
