@@ -12,3 +12,12 @@ resources:
 acmeStoragePath: /k3s-cluster/volumes/traefik/acme
 
 image: traefik:v3.2
+
+# Every namespace with an Ingress, IngressRoute or Middleware. Traefik reads Secrets only here,
+# so it cannot read the CA key in pki. A namespace missing here loses its routes.
+watchNamespaces:
+  - senaev-com
+  - telemetry
+  - test
+  - vault
+  - vpn

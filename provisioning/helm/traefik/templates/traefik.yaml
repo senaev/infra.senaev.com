@@ -30,8 +30,10 @@ spec:
             - "--log.level=INFO"
             - "--providers.kubernetesingress=true"
             - "--providers.kubernetesingress.ingressclass=traefik-{{ .vps }}"
+            - "--providers.kubernetesingress.namespaces={{ join "," $.Values.watchNamespaces }}"
             - "--providers.kubernetescrd=true"
             - "--providers.kubernetescrd.ingressclass=traefik-{{ .vps }}"
+            - "--providers.kubernetescrd.namespaces={{ join "," $.Values.watchNamespaces }}"
             - "--entrypoints.web.address=:80"
             - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
             - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
@@ -109,7 +111,7 @@ metadata:
   name: traefik-ingress-controller
 rules:
   - apiGroups: [""]
-    resources: [services, endpoints, secrets, nodes]
+    resources: [services, endpoints, nodes]
     verbs: [get, list, watch]
   - apiGroups: [discovery.k8s.io]
     resources: [endpointslices]
@@ -136,4 +138,30 @@ subjects:
   - kind: ServiceAccount
     name: traefik-ingress-controller
     namespace: {{ .Release.Namespace }}
+---
+# Bound per namespace below, never cluster-wide.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: traefik-ingress-controller-secrets
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list, watch]
+{{- range .Values.watchNamespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: traefik-ingress-controller-secrets
+  namespace: {{ . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: traefik-ingress-controller-secrets
+subjects:
+  - kind: ServiceAccount
+    name: traefik-ingress-controller
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
 {{- end }}

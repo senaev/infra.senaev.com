@@ -1,0 +1,119 @@
+{{- /*
+The chart's rules for the operator (rbac.create), changed in two ways:
+- Secrets only in this namespace, where all our VictoriaMetrics resources and their config live.
+  No scrape object in another namespace refers to a Secret.
+- No escalate, bind or create on cluster RBAC, so the operator cannot grant itself more.
+  vmagent has its own account (vm-stack templates/vmagent-rbac.yaml), and the Alertmanager
+  role the operator makes is a Role in this namespace.
+Same names as the chart's objects, so the upgrade replaces them in place.
+*/}}
+{{- $name := printf "%s-victoria-metrics-operator" .Release.Name }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+rules:
+  - nonResourceURLs: [/metrics, /metrics/resources]
+    verbs: [get, watch, list]
+  - apiGroups: [""]
+    resources:
+      - configmaps
+      - configmaps/finalizers
+      - endpoints
+      - events
+      - persistentvolumeclaims
+      - persistentvolumeclaims/finalizers
+      - pods
+      - pods/eviction
+      - services
+      - services/finalizers
+      - serviceaccounts
+      - serviceaccounts/finalizers
+    verbs: ["*"]
+  - apiGroups: [""]
+    resources: [configmaps/status, nodes, nodes/metrics, namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources:
+      - daemonsets
+      - daemonsets/finalizers
+      - deployments
+      - deployments/finalizers
+      - replicasets
+      - statefulsets
+      - statefulsets/finalizers
+      - statefulsets/status
+    verbs: ["*"]
+  - apiGroups: [monitoring.coreos.com]
+    resources: ["*"]
+    verbs: ["*"]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterrolebindings, clusterrolebindings/finalizers, clusterroles, clusterroles/finalizers]
+    verbs: [get, list, watch, update, patch, delete]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [list, get, watch]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets, poddisruptionbudgets/finalizers]
+    verbs: ["*"]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: ["*"]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, ingresses/finalizers]
+    verbs: ["*"]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes, httproutes/finalizers]
+    verbs: ["*"]
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [list, watch, get]
+  - apiGroups: [operator.victoriametrics.com]
+    resources: ["*"]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [create, get, update]
+  - apiGroups: [""]
+    resources: [secrets, secrets/finalizers]
+    verbs: ["*"]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
