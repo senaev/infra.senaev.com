@@ -1,9 +1,10 @@
 import { formatUtcDateTime } from 'senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime';
+import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { escapeTelegramMarkdown, telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
 import { logger } from '../logger';
 
-import type { OutageReport } from './outageReport';
+import type { ReportedOutage } from './outageReport';
 
 /**
  * Dead man's switch for the alerting stack. vmagent, VMSingle, vmalert and Alertmanager all run on
@@ -23,7 +24,7 @@ type AlertingHeartbeatMonitorOptions = {
     /** Sends a Telegram Markdown message. A rejected promise means the message was not sent. */
     notify: (markdown: string) => Promise<void>;
     /** What the chat was told, kept across restarts. */
-    outageReport: OutageReport;
+    outageReport: Signal<ReportedOutage | null>;
 };
 
 export type AlertingHeartbeatMonitor = {
@@ -104,7 +105,7 @@ export function createAlertingHeartbeatMonitor({
 
         try {
             for (;;) {
-                const reportedOutage = outageReport.getOutage();
+                const reportedOutage = outageReport.getValue();
 
                 const silentSince = lastHeartbeatAt ?? startedAt;
                 const isDown = Date.now() - silentSince >= ALERTING_HEARTBEAT_TIMEOUT_MS;
@@ -116,7 +117,7 @@ export function createAlertingHeartbeatMonitor({
                         return;
                     }
 
-                    outageReport.setOutage({ silentSince });
+                    outageReport.dispatch({ silentSince });
                     logger.warn({ lastHeartbeatAt }, '🚨 Alerting heartbeat lost, reported to Telegram');
                 } else if (!isDown && reportedOutage !== null && lastHeartbeatAt !== null) {
                     // A heartbeat is required: the start of this process counts as one for the
@@ -127,7 +128,7 @@ export function createAlertingHeartbeatMonitor({
                         return;
                     }
 
-                    outageReport.setOutage(null);
+                    outageReport.dispatch(null);
                     logger.info('✅ Alerting heartbeat is back, reported to Telegram');
                 } else {
                     return;

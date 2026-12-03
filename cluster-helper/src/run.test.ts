@@ -68,14 +68,11 @@ vi.mock('./alerts/alertingHeartbeatMonitor', () => {
         },
     };
 });
-vi.mock('./alerts/outageReport', () => {
+vi.mock('./alerts/outageReport', async () => {
+    const { Signal } = await import('senaev-utils/src/utils/Signal/Signal');
+
     return {
-        createOutageReport: () => {
-            return {
-                getOutage: () => null,
-                setOutage: () => {},
-            };
-        },
+        createOutageReport: () => new Signal(null),
     };
 });
 vi.mock('./createInternalServer', () => {

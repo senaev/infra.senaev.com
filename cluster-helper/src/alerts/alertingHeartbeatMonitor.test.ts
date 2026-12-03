@@ -1,3 +1,4 @@
+import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -9,7 +10,7 @@ import {
     createAlertingHeartbeatMonitor,
     formatDurationMinutes,
 } from './alertingHeartbeatMonitor';
-import type { OutageReport, ReportedOutage } from './outageReport';
+import type { ReportedOutage } from './outageReport';
 
 vi.mock('../logger', () => {
     return {
@@ -26,26 +27,13 @@ const MINUTE = 60_000;
 
 let monitor: AlertingHeartbeatMonitor;
 let notify: ReturnType<typeof vi.fn<(markdown: string) => Promise<void>>>;
-let outageReport: OutageReport;
-let setOutage: ReturnType<typeof vi.fn<(outage: ReportedOutage | null) => void>>;
-
-/** An outage report that keeps the outage in memory, as a report that has just read its file. */
-function createOutageReportWith(outage: ReportedOutage | null): OutageReport {
-    let current = outage;
-
-    setOutage = vi.fn((newOutage: ReportedOutage | null) => {
-        current = newOutage;
-    });
-
-    return {
-        getOutage: () => current,
-        setOutage,
-    };
-}
+let outageReport: Signal<ReportedOutage | null>;
+let dispatchOutage: ReturnType<typeof vi.spyOn<Signal<ReportedOutage | null>, 'dispatch'>>;
 
 /** Starts a monitor, as after a restart of the pod: `reportedOutage` is what the previous run saved. */
 function startMonitor(reportedOutage: ReportedOutage | null): AlertingHeartbeatMonitor {
-    outageReport = createOutageReportWith(reportedOutage);
+    outageReport = new Signal<ReportedOutage | null>(reportedOutage);
+    dispatchOutage = vi.spyOn(outageReport, 'dispatch');
     const newMonitor = createAlertingHeartbeatMonitor({
         notify,
         outageReport,
@@ -184,12 +172,12 @@ describe('createAlertingHeartbeatMonitor', () => {
     describe('outage report', () => {
         it('sets the outage once it is reported and clears it on the recovery', async () => {
             await advance(ALERTING_HEARTBEAT_TIMEOUT_MS);
-            expect(setOutage).toHaveBeenCalledTimes(1);
-            expect(setOutage).toHaveBeenLastCalledWith({ silentSince: START });
+            expect(dispatchOutage).toHaveBeenCalledTimes(1);
+            expect(dispatchOutage).toHaveBeenLastCalledWith({ silentSince: START });
 
             await monitor.recordHeartbeat();
-            expect(setOutage).toHaveBeenCalledTimes(2);
-            expect(setOutage).toHaveBeenLastCalledWith(null);
+            expect(dispatchOutage).toHaveBeenCalledTimes(2);
+            expect(dispatchOutage).toHaveBeenLastCalledWith(null);
         });
 
         it('sets nothing while heartbeats arrive', async () => {
@@ -198,7 +186,7 @@ describe('createAlertingHeartbeatMonitor', () => {
                 await monitor.recordHeartbeat();
             }
 
-            expect(setOutage).not.toHaveBeenCalled();
+            expect(dispatchOutage).not.toHaveBeenCalled();
         });
 
         it('reports the recovery after a restart as soon as the first heartbeat arrives', async () => {
@@ -213,7 +201,7 @@ describe('createAlertingHeartbeatMonitor', () => {
 
             expect(message).toContain('**Alerting recovered**');
             expect(message).toContain('after 21 min without them');
-            expect(setOutage).toHaveBeenLastCalledWith(null);
+            expect(dispatchOutage).toHaveBeenLastCalledWith(null);
         });
 
         it('does not report a recovery after a restart while no heartbeat has arrived', async () => {
@@ -232,7 +220,7 @@ describe('createAlertingHeartbeatMonitor', () => {
             await advance(2 * ALERTING_HEARTBEAT_TIMEOUT_MS);
 
             expect(notify).not.toHaveBeenCalled();
-            expect(setOutage).not.toHaveBeenCalled();
+            expect(dispatchOutage).not.toHaveBeenCalled();
         });
     });
 

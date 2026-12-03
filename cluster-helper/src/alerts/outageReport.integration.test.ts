@@ -44,7 +44,7 @@ describe('createOutageReport', () => {
     it('has no outage when the file does not exist, without an error', () => {
         const outageReport = createOutageReport(filePath);
 
-        const outageReportOutage = outageReport.getOutage();
+        const outageReportOutage = outageReport.getValue();
 
         expect(outageReportOutage).toBeNull();
         expect(mocks.loggerError).not.toHaveBeenCalled();
@@ -53,9 +53,9 @@ describe('createOutageReport', () => {
     it('returns the outage that was set', () => {
         const outageReport = createOutageReport(filePath);
 
-        outageReport.setOutage({ silentSince: 1_796_288_000_000 });
+        outageReport.dispatch({ silentSince: 1_796_288_000_000 });
 
-        const outageReportOutage = outageReport.getOutage();
+        const outageReportOutage = outageReport.getValue();
 
         expect(outageReportOutage).toEqual({ silentSince: 1_796_288_000_000 });
     });
@@ -63,10 +63,10 @@ describe('createOutageReport', () => {
     it('gives a new report the outage of the previous one, as after a restart', () => {
         const firstReport = createOutageReport(filePath);
 
-        firstReport.setOutage({ silentSince: 1_796_288_000_000 });
+        firstReport.dispatch({ silentSince: 1_796_288_000_000 });
         const secondReport = createOutageReport(filePath);
 
-        const secondReportOutage = secondReport.getOutage();
+        const secondReportOutage = secondReport.getValue();
 
         expect(secondReportOutage).toEqual({ silentSince: 1_796_288_000_000 });
     });
@@ -74,11 +74,11 @@ describe('createOutageReport', () => {
     it('gives a new report no outage after it was cleared', () => {
         const firstReport = createOutageReport(filePath);
 
-        firstReport.setOutage({ silentSince: 1_796_288_000_000 });
-        firstReport.setOutage(null);
+        firstReport.dispatch({ silentSince: 1_796_288_000_000 });
+        firstReport.dispatch(null);
         const secondReport = createOutageReport(filePath);
 
-        const secondReportOutage = secondReport.getOutage();
+        const secondReportOutage = secondReport.getValue();
 
         expect(secondReportOutage).toBeNull();
     });
@@ -86,10 +86,10 @@ describe('createOutageReport', () => {
     it('removes the file when the outage is cleared, also when there is none', () => {
         const outageReport = createOutageReport(filePath);
 
-        outageReport.setOutage(null);
-        outageReport.setOutage({ silentSince: 1 });
-        outageReport.setOutage(null);
-        outageReport.setOutage(null);
+        outageReport.dispatch(null);
+        outageReport.dispatch({ silentSince: 1 });
+        outageReport.dispatch(null);
+        outageReport.dispatch(null);
         const names = readdirSync(stateDirectory);
 
         expect(names).toEqual([]);
@@ -98,9 +98,9 @@ describe('createOutageReport', () => {
     it('leaves only the file in its directory after several saves', () => {
         const outageReport = createOutageReport(filePath);
 
-        outageReport.setOutage({ silentSince: 1 });
-        outageReport.setOutage(null);
-        outageReport.setOutage({ silentSince: 2 });
+        outageReport.dispatch({ silentSince: 1 });
+        outageReport.dispatch(null);
+        outageReport.dispatch({ silentSince: 2 });
 
         const names = readdirSync(stateDirectory);
 
@@ -110,7 +110,7 @@ describe('createOutageReport', () => {
     it('writes the outage as plain JSON', () => {
         const outageReport = createOutageReport(filePath);
 
-        outageReport.setOutage({ silentSince: 1_796_288_000_000 });
+        outageReport.dispatch({ silentSince: 1_796_288_000_000 });
         const content = readFileSync(filePath, 'utf8');
         const fileContent: unknown = JSON.parse(content);
 
@@ -133,11 +133,11 @@ describe('createOutageReport', () => {
     ])('starts without an outage when the file holds %s', (_name, content) => {
         const firstReport = createOutageReport(filePath);
 
-        firstReport.setOutage({ silentSince: 1 });
+        firstReport.dispatch({ silentSince: 1 });
         writeFileSync(filePath, content);
         const secondReport = createOutageReport(filePath);
 
-        const secondReportOutage = secondReport.getOutage();
+        const secondReportOutage = secondReport.getValue();
 
         expect(secondReportOutage).toBeNull();
     });
@@ -145,7 +145,7 @@ describe('createOutageReport', () => {
     it('logs an error when the file holds invalid JSON, but not for a wrong shape', () => {
         const firstReport = createOutageReport(filePath);
 
-        firstReport.setOutage({ silentSince: 1 });
+        firstReport.dispatch({ silentSince: 1 });
         writeFileSync(filePath, '{"silentSince":"yesterday"}');
         createOutageReport(filePath);
         expect(mocks.loggerError).not.toHaveBeenCalled();
@@ -162,8 +162,8 @@ describe('createOutageReport', () => {
 
         // Reading through a file as a directory fails too and is logged on its own.
         mocks.loggerError.mockReset();
-        outageReport.setOutage({ silentSince: 5 });
-        const outage = outageReport.getOutage();
+        outageReport.dispatch({ silentSince: 5 });
+        const outage = outageReport.getValue();
 
         expect(outage).toEqual({ silentSince: 5 });
         expect(mocks.loggerError).toHaveBeenCalledTimes(1);
