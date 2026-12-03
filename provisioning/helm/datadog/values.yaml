@@ -49,6 +49,9 @@ datadog:
       portEnabled: true
       instrumentation:
         enabled: true
+        # Otherwise the Cluster Agent can patch every Deployment, including those in pki.
+        language_detection:
+          enabled: false
         # Opt-in model (Datadog's recommended production pattern, vs.
         # `enabledNamespaces` which instruments everything by default and
         # requires opting *out* per pod). Only pods carrying the native

@@ -48,7 +48,7 @@ Be extremely careful with these nodes and their networks:
 
 - Never run `kubectl` (or `helm` against a cluster) on the local machine: its kube context points at a work cluster, not at this one. To inspect this cluster, ask the user.
 - Full VPN services architecture in [`provisioning/helm/vpn/AGENTS.md`](provisioning/helm/vpn/AGENTS.md), human documentation is [`XRAY_VPN.md`](XRAY_VPN.md)
-- Every public route is in `provisioning/helm/traefik/values.yaml` (`ingressRoutes`, `ingressRouteTCPs`, `basicAuth`). Traefik reads only the `traefik` namespace and reaches each backend through an ExternalName Service there, so an Ingress or IngressRoute in another namespace is ignored
+- Every public route is in `provisioning/helm/traefik/values.yaml` (`ingressRoutes`, `ingressRouteTCPs`, `middlewares`, `basicAuth`). Traefik reads only the `traefik` namespace and reaches each backend through an ExternalName Service there, so an Ingress or IngressRoute in another namespace is ignored
 - Worker nodes connect via Tailscale; Tailscale hostnames used throughout (not public IPs)
 - The cluster is dual-stack (IPv4 primary, IPv6 secondary). k3s takes node IPs from `tailscale0` (`--flannel-iface`), so no node IP is hard-coded. Pod/Service CIDRs live in `provisioning/common/.env` and are fixed at cluster creation — changing them needs a full rebuild. See [`projects/2026-10-04-k3s-dual-stack-ipv6`](projects/2026-10-04-k3s-dual-stack-ipv6/README.md)
 - All alerting and operational notifications go to Telegram
