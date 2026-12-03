@@ -101,7 +101,7 @@ leaves issued by `internal-ca` was verified later (2026-12-03, below).
 - obsidian-sync: two Fastify instances (`registerVaultRoutes.ts`), mTLS on 8443 and public HTTP
   on 8080. cluster-helper: `run.ts` creates the client (`createMtlsClient`), and
   `obsidianSyncApi.ts` holds the calls. The token and its secret wiring are removed;
-  the Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` is unused and can be deleted.
+  the Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` is deleted since.
 
 Activation gates, checked after the deploy: the leaf Secrets are ready
 (`kubectl -n senaev-com get certificate`: done, both `READY=True`), both services start and load
