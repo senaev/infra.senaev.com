@@ -34,6 +34,8 @@ export type PromptRequest = {
      * Runs in the read-only sandbox with no approvals, no web search, no connectors or plugins, and
      * no env for its commands, instead of without a sandbox: for a prompt that only needs an
      * answer, such as parsing a message that came from outside.
+     * Its commands can still read the whole disk: `unified_exec` cannot be disabled in 0.170.0
+     * (an accepted risk, see "Prompt API" in AGENTS.md).
      */
     withoutTools: boolean;
 };

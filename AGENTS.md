@@ -477,6 +477,12 @@ there; `values.yaml` lists the current ones.
     servers and `dontAsk`; Codex in the read-only sandbox with no approvals, no web search, no connectors or plugins
     and no env for its commands.
     Tricky Dad always sends it, because its messages come from outside.
+  - Accepted risk (decided by the owner on 2026-12-03): Codex cannot run without its command tool
+    in 0.170.0 (`unified_exec` cannot be disabled), and the read-only sandbox can read the whole
+    disk. A crafted Tricky Dad message could make Codex read `/code`, `/home/codex` (the ChatGPT
+    login) or `/etc/mtls` and return it as an item, which is logged and posted to the report chat.
+    No writes, no network and no env for its commands. Only the allowed Alisa users and the two
+    Tricky Dad chats can send these messages. Revisit when Codex can turn its tools off.
   - A run that hits its limit gets SIGTERM, then SIGKILL, for its whole process group. The run
     counts as going on (409 for others) until the CLI has exited.
   - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
