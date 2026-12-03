@@ -1,3 +1,20 @@
+## 2026-12-03 17:30 UTC — RBAC audit: Datadog could patch every Deployment
+
+A one-time script read every Role, ClusterRole and binding and listed who can read Secrets directly or
+indirectly (pods, exec, workloads, Jobs, ServiceAccount tokens, impersonate, RBAC). Only one finding
+was not expected:
+
+```
+*            sa datadog/datadog-cluster-agent                             workloads:patch                                    ClusterRoleBinding /datadog-cluster-agent -> ClusterRole datadog-cluster-agent
+...
+{'apiGroups': ['apps'], 'resources': ['deployments'], 'verbs': ['list', 'get', 'watch', 'patch']}
+labels: datadog-3.223.1 datadog
+```
+
+The rule is the chart's language-detection rule (`datadog.apm.instrumentation.language_detection`),
+which only adds annotations. Disabled in #394; the rendered chart then has no `patch` rule. All other
+lines are the accepted controllers or Roles limited to their own namespace (see README).
+
 ## 2026-12-03 16:30 UTC — mTLS allowlist in the senaev-utils helpers (#393)
 
 #393 merged as 98945bcf. `createMtlsFastifyServer` requires `allowedCallers`;

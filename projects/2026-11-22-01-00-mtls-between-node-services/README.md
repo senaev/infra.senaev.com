@@ -156,6 +156,24 @@ Accounts that can still read Secrets in `pki`, all accepted:
 - `vault/vault-reloader`: its chart has only two modes, its own namespace or cluster-wide, and the
   reload annotations are used in four namespaces.
 
+A second, one-time audit read every Role, ClusterRole and binding and listed who can read Secrets
+directly or indirectly: create Pods or exec into them, create or patch workloads and Jobs, create
+ServiceAccount tokens, impersonate, or change RBAC. One more finding: the Datadog Cluster Agent could
+patch every Deployment, including those in `pki`, so it could add the CA key Secret to a pod and have
+the pod print it into the logs it collects. The rule comes from the chart's language detection, which
+only adds annotations and is not used for injection. This PR sets
+`datadog.apm.instrumentation.language_detection.enabled: false`, which removes the rule.
+
+Everything else the audit found is expected:
+
+- Cluster-wide: `system:masters`, the kube-system controllers, `local-path-provisioner` (creates
+  helper pods for volumes), cert-manager (its `pods:create` is for ACME challenge pods; it reads every
+  Secret anyway), external-secrets (`serviceaccounts/token` for its Vault login), vault-reloader
+  (`jobs:create` and workload patches are how it restarts pods).
+- One namespace only: Datadog in `datadog`, Traefik in `traefik`, Grafana, vmagent and Alertmanager in
+  `telemetry`, and the cert-manager webhook's own named Secret in `pki`. vm-operator has pods, RBAC,
+  impersonate and Secrets, but in a Role in `telemetry`, so nothing outside it.
+
 ### mTLS helpers (2026-12-03)
 
 [#393](https://github.com/senaev/infra.senaev.com/pull/393) (98945bcf) moved the caller allowlist into
