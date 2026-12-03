@@ -1,6 +1,3 @@
-# The client certificate of vpn-subscription, issued by the private CA of the pki namespace. The DNS
-# name is the identity: cluster-helper allows only this name on its mTLS port (VPN_SUBSCRIPTION in
-# cluster-helper/src/MTLS_CLIENTS.ts). The certificate authenticates vpn-subscription as a client.
 {{- if .Values.vpnSubscription.enabled }}
 apiVersion: cert-manager.io/v1
 kind: Certificate

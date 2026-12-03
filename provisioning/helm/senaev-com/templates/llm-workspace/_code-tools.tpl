@@ -3,8 +3,6 @@
 {{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-code-tools-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
 ---
-# The code-tools server certificate. Its DNS name must match the host in
-# cluster-helper/src/mtlsServiceUrls.ts.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
