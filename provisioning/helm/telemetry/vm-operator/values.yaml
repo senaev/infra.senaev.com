@@ -1,9 +1,7 @@
 victoria-metrics-operator:
   nodeSelector:
     vps: senaev-madrid
-  # templates/rbac.yaml replaces the chart's rules, which grant Secrets in every namespace.
-  rbac:
-    create: false
-  extraArgs:
-    # VMUser watches Secrets in every namespace. We have no VMUser.
-    controller.disableReconcileFor: VMUser
+  # Only its own namespace: the chart then puts all operator rules, Secrets included, in a Role
+  # in telemetry. Every VictoriaMetrics object lives in telemetry.
+  watchNamespaces:
+    - telemetry

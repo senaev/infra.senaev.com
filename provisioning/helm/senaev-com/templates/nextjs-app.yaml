@@ -76,8 +76,11 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: nextjs-app
-  namespace: {{ .Release.Namespace }}
+  # vm-operator watches only telemetry.
+  namespace: telemetry
 spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace }}]
   selector:
     matchLabels:
       app: nextjs-app
