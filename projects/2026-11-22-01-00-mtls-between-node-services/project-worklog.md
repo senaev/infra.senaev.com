@@ -9,6 +9,25 @@ and is gone from the vault chart. `clickhouse-logs` is in `telemetry` too, so th
 it. The Datadog agents lost their reload annotation: the API key almost never changes, and a manual
 `rollout restart` covers that.
 
+## 2026-12-03 21:10 UTC — n8n → cluster-helper on mTLS
+
+n8n 2.50.6 can present a client certificate: the credential type `httpSslAuth` ("SSL Certificates",
+fields `ca`, `cert`, `key`) and the HTTP Request option `provideSslCertificates` (versions 3 to 4.5).
+So nothing is set in the n8n UI:
+
+- cert-manager issues `n8n-tls` (`n8n.senaev-com.svc.cluster.local`, client auth);
+- the `provision` initContainer writes the credential JSON with `node` from the mounted Secret and
+  imports it as `cluster-helper-mtls`;
+- `daily-overview` and `job-search-round` call `https://cluster-helper.senaev-com.svc.cluster.local:8443`;
+- the reloader restarts n8n when `n8n-tls` changes, because the db keeps a copy of the certificate.
+
+cluster-helper: `GET /send-daily-overview` and `POST /job-search/round-report` moved to the mTLS server in
+a scope that allows only `N8N`. The internal server `:80` serves only the kubelet health checks; the
+Service port 80 and the n8n NetworkPolicy rule on 80 are removed, and n8n is allowed on 8443.
+
+Risk: a restart by the reloader stops a running execution (a job search round takes up to 60 minutes).
+A renewal comes about every 4 days.
+
 ## 2026-12-03 18:00 UTC — kube-state-metrics collectors trimmed; two open items dropped
 
 Kept only the collectors whose `kube_*` families the rendered vm-stack alert rules and dashboards use:

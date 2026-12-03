@@ -7,6 +7,11 @@
 # workflow + Telegram credential JSON from config/n8n/ into n8n's db. The
 # Telegram token is injected from Vault at import time (never committed).
 # Imports are idempotent (stable entity IDs are overwritten in place).
+#
+# n8n calls cluster-helper on its mTLS port with the client certificate of the
+# cert-manager Secret n8n-tls, imported as the "SSL Certificates" credential
+# cluster-helper-mtls. The db keeps a copy, so the reloader restarts n8n when
+# cert-manager renews the Secret, and the next import stores the new one.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -43,7 +48,7 @@ spec:
       labels:
         app: n8n
       annotations:
-        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
+        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets,n8n-tls"
         configmap.reloader.stakater.com/reload: "n8n-provisioning"
     spec:
       nodeSelector:
@@ -109,6 +114,21 @@ spec:
               n8n import:credentials --input="$WORKDIR/telegram.json"
               rm -f "$WORKDIR/telegram.json"
 
+              # The client certificate for cluster-helper. JSON.stringify
+              # escapes the newlines of the PEM files; nothing is printed.
+              node -e '
+                const fs = require("fs");
+                const read = (name) => fs.readFileSync("/mtls/" + name, "utf8");
+                fs.writeFileSync(process.argv[1], JSON.stringify([{
+                  id: "cluster-helper-mtls",
+                  name: "cluster-helper mTLS (provisioned)",
+                  type: "httpSslAuth",
+                  data: { ca: read("ca.crt"), cert: read("tls.crt"), key: read("tls.key") },
+                }]));
+              ' "$WORKDIR/mtls.json"
+              n8n import:credentials --input="$WORKDIR/mtls.json"
+              rm -f "$WORKDIR/mtls.json"
+
               # Import every workflow JSON mounted from config/n8n/workflows/.
               # import:workflow always deactivates/unpublishes imported
               # workflows regardless of their "active" field (that flag is
@@ -139,6 +159,9 @@ spec:
               mountPath: {{ .Values.n8n.containerDataPath }}
             - name: provisioning
               mountPath: /provisioning
+              readOnly: true
+            - name: mtls
+              mountPath: /mtls
               readOnly: true
       containers:
         - name: n8n
@@ -224,6 +247,9 @@ spec:
         - name: provisioning
           configMap:
             name: n8n-provisioning
+        - name: mtls
+          secret:
+            secretName: n8n-tls
 ---
 apiVersion: v1
 kind: Service

@@ -31,8 +31,8 @@ const HOST = '0.0.0.0';
 
 // Three listeners in one process, and they must stay separate.
 //
-// INTERNAL_PORT is reachable only from inside the cluster: no ingress points at it. Only n8n and
-// the kubelet use it.
+// INTERNAL_PORT is reachable only from inside the cluster: no ingress points at it. Only the
+// kubelet uses it, for the health checks.
 // PUBLIC_PORT is what the five ingresses target.
 // MTLS_PORT accepts only services with a certificate of the internal CA, and only the services
 // in `ALLOWED_CALLERS` (MTLS_CLIENTS.ts) may call its routes.
@@ -127,13 +127,11 @@ export async function run(): Promise<void> {
 
     subscribeShutdown(() => alertingHeartbeatMonitor.stop());
 
-    const internalServer = createInternalServer({
-        obsidianSyncApi,
-        isReady: () => isReady,
-    });
+    const internalServer = createInternalServer({ isReady: () => isReady });
     const mtlsServer = await createMtlsServer({
         credentials: certificates.credentials,
         alertingHeartbeatMonitor,
+        obsidianSyncApi,
     });
 
     subscribeShutdown(async () => {

@@ -284,6 +284,11 @@ In code: `createMtlsFastifyServer({ allowedCallers })` with every caller of the 
 whose callers differ (senaev-utils `utils/mtls`). Add the routes inside the callback: a route
 added to a scope after it is registered skips its allowlist.
 
+n8n calls cluster-helper with the client certificate of the Secret `n8n-tls`. Its `provision`
+initContainer imports it as the "SSL Certificates" credential `cluster-helper-mtls`; an HTTP Request
+node uses it with `provideSslCertificates: true` and an `https://...:8443` URL. The reloader restarts
+n8n when the certificate is renewed.
+
 ## Node shell
 
 Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`
