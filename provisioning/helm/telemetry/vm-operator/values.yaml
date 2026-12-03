@@ -1,7 +1,5 @@
 victoria-metrics-operator:
   nodeSelector:
     vps: senaev-madrid
-  # Only its own namespace: the chart then puts all operator rules, Secrets included, in a Role
-  # in telemetry. Every VictoriaMetrics object lives in telemetry.
   watchNamespaces:
     - telemetry
