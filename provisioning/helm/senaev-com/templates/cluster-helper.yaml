@@ -52,6 +52,7 @@ spec:
         # DirectoryOrCreate makes them root-owned, and fsGroup does not apply to
         # hostPath. Without this repair the torrent outbox writes fail at runtime
         # with EACCES rather than at startup, so fix ownership before the app boots.
+        # /state holds the alerting heartbeat state that has to survive a pod restart.
         - name: fix-host-path-permissions
           image: busybox:1.37.0-uclibc
           securityContext:
@@ -61,7 +62,7 @@ spec:
             - sh
             - -c
             - |
-              for dir in /prowlarr-config /torrent-outbox; do
+              for dir in /prowlarr-config /torrent-outbox /state; do
                 mkdir -p "$dir"
                 chown -R 1000:1000 "$dir"
                 chmod -R u+rwX,g+rwX "$dir"
@@ -77,6 +78,8 @@ spec:
               mountPath: /prowlarr-config
             - name: torrent-outbox
               mountPath: /torrent-outbox
+            - name: state
+              mountPath: /state
       containers:
         - name: cluster-helper
           image: ghcr.io/senaev/cluster-helper:latest
@@ -218,6 +221,9 @@ spec:
             - name: prowlarr-config
               mountPath: /prowlarr-config
               readOnly: true
+            # Path is ALERTING_HEARTBEAT_STATE_FILE in cluster-helper/src/alerts/alertingHeartbeatStateFile.ts.
+            - name: state
+              mountPath: /state
             # The whole directory, never subPath or env: only a directory mount follows renewals.
             # The path is MTLS_DIRECTORY in senaev-utils, which the service reads.
             - name: mtls
@@ -229,6 +235,10 @@ spec:
             # Path deliberately still says webhook-endpoint: it holds the live outbox
             # queue on the node, and renaming it would orphan queued torrents.
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.torrentOutboxVolumePath }}
+            type: DirectoryOrCreate
+        - name: state
+          hostPath:
+            path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.stateVolumePath }}
             type: DirectoryOrCreate
         - name: prowlarr-config
           hostPath:

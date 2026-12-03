@@ -10,6 +10,9 @@ import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
+import {
+    ALERTING_HEARTBEAT_STATE_FILE, readReportedOutage, writeReportedOutage,
+} from './alerts/alertingHeartbeatStateFile';
 import { createCodeToolsApi } from './codeToolsApi';
 import { createInternalServer } from './createInternalServer';
 import { createMtlsServer } from './createMtlsServer';
@@ -119,6 +122,8 @@ export async function run(): Promise<void> {
                 token: TG_TOKEN_SENAEV_COM_BOT,
             });
         },
+        reportedOutage: await readReportedOutage(ALERTING_HEARTBEAT_STATE_FILE),
+        saveReportedOutage: (reportedOutage) => writeReportedOutage(ALERTING_HEARTBEAT_STATE_FILE, reportedOutage),
     });
 
     subscribeShutdown(() => alertingHeartbeatMonitor.stop());

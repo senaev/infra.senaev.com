@@ -68,6 +68,13 @@ vi.mock('./alerts/alertingHeartbeatMonitor', () => {
         },
     };
 });
+vi.mock('./alerts/alertingHeartbeatStateFile', () => {
+    return {
+        ALERTING_HEARTBEAT_STATE_FILE: '/state/alerting-heartbeat.json',
+        readReportedOutage: () => Promise.resolve(null),
+        writeReportedOutage: () => Promise.resolve(),
+    };
+});
 vi.mock('./createInternalServer', () => {
     return { createInternalServer: () => mocks.createServer('internal') };
 });
