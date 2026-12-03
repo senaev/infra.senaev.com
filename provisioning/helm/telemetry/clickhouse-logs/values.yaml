@@ -264,7 +264,7 @@ otel-gateway:
               cert_file: /etc/mtls/tls.crt
               key_file: /etc/mtls/tls.key
               client_ca_file: /etc/mtls/ca.crt
-              reload_client_ca_file: true
+              client_ca_file_reload: true
               min_version: "1.3"
               reload_interval: 1h
     processors:
