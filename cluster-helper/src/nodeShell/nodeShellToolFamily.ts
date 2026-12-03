@@ -33,7 +33,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
     submit: {
         title: 'Ask to run a command on a cluster node',
         description: [
-            'Asks the owner in Telegram to approve one shell command on the specified cluster node. The request expires after ten minutes if it is still awaiting approval.',
+            'Asks the owner in Telegram to approve one shell command on the specified cluster node. The request expires after two hours if it is still awaiting approval.',
             'Returns a requestId. Call status with the requestId and waitSeconds until request.status.type is completed.',
             'Submit each command only once, even if the request is rejected or expires.',
         ].join(' '),

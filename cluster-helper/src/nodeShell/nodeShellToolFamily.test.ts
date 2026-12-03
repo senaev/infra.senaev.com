@@ -10,7 +10,7 @@ const state: NodeCommandState = {
     host: 'hetzner',
     status: { type: 'pending_approval' },
     createdAt: '2026-11-28T12:00:00.000Z',
-    expiresAt: '2026-11-28T12:10:00.000Z',
+    expiresAt: '2026-11-28T14:00:00.000Z',
 };
 
 const args = {

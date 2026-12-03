@@ -54,7 +54,7 @@ describe('approval message', () => {
                 actionDescription: 'Lists files.',
                 expectedOutcome: 'A list.',
             },
-            expiresAt: new Date('2026-11-28T12:10:00.000Z'),
+            expiresAt: new Date('2026-11-29T01:10:00.000Z'),
             outcome: '✅ Approved, running…',
             stdout: undefined,
         });
@@ -65,7 +65,7 @@ describe('approval message', () => {
         expect(text).not.toContain('Timeout:');
         expect(text).toContain('````\necho \'```\' \\\n  && ls\ncat x\n````');
         expect(text).toContain('Fix \\*the\\* \\[link\\]\\(x\\)');
-        expect(text).toContain('Approve before 12:10:00 UTC');
+        expect(text).toContain('Approve before 29\\-11\\-2026 01:10:00 UTC');
         expect(endsWithOutcome).toBe(true);
     });
 });

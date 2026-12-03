@@ -288,7 +288,7 @@ added to a scope after it is registered skips its allowlist.
 
 Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`
 once per request with the target node, the exact command, and a brief
-explanation of its purpose, action, and expected outcome. The owner has ten minutes to approve
+explanation of its purpose, action, and expected outcome. The owner has two hours to approve
 or reject the request in Telegram. Use the returned `requestId` with `node-shell-status` and
 check `request.status.type` until it is `completed`. Read the completion reason and any exit
 code or output under `request.status`. Call `node-shell-stop` with the same `requestId` to stop

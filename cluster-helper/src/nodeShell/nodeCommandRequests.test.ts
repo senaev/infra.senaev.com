@@ -76,7 +76,7 @@ describe('NodeCommandRequests', () => {
             host: 'hetzner',
             status: { type: 'pending_approval' },
             createdAt: NOW.toISOString(),
-            expiresAt: '2026-11-28T12:10:00.000Z',
+            expiresAt: '2026-11-28T14:00:00.000Z',
         });
         expect(postApprovalMessage).toHaveBeenCalledWith({
             text: expect.stringContaining('```\nhostname\n```'),
@@ -122,9 +122,10 @@ describe('NodeCommandRequests', () => {
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
     });
 
-    it('runs an approved command once under the request ID, and keeps its result', async () => {
+    it('runs a command approved after the old deadline once and keeps its result', async () => {
         const requestId = submit();
 
+        await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
         requests.decide(requestId, 'approve');
         requests.decide(requestId, 'approve');
         await vi.advanceTimersByTimeAsync(2000);
@@ -140,7 +141,7 @@ describe('NodeCommandRequests', () => {
             requestId,
             host: 'hetzner',
             createdAt: NOW.toISOString(),
-            expiresAt: '2026-11-28T12:10:00.000Z',
+            expiresAt: '2026-11-28T14:00:00.000Z',
             status: {
                 type: 'completed',
                 completionReason: 'succeeded',
@@ -149,7 +150,7 @@ describe('NodeCommandRequests', () => {
                 stdout: 'hetzner\n',
                 stderr: '',
                 outputTruncated: false,
-                finishedAt: '2026-11-28T12:00:02.000Z',
+                finishedAt: '2026-11-28T12:15:02.000Z',
             },
         });
         requests.decide(requestId, 'approve');
@@ -264,10 +265,10 @@ describe('NodeCommandRequests', () => {
         });
     });
 
-    it('expires an unapproved request after ten minutes and refuses a late approval', async () => {
+    it('expires an unapproved request after two hours and refuses a late approval', async () => {
         const requestId = submit();
 
-        await vi.advanceTimersByTimeAsync(599_999);
+        await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000 - 1);
         const beforeExpiry = await requests.status(requestId, 0);
 
         expect(beforeExpiry).toMatchObject({
