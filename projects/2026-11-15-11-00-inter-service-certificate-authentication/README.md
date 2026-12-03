@@ -106,9 +106,9 @@ leaves issued by `internal-ca` were verified later (2026-12-03, below).
 Activation gates, checked after the deploy: the leaf Secrets are ready
 (`kubectl -n senaev-com get certificate`: done, both `READY=True`), both services start and load
 their certificate (done, logs), `npm run test:smoke` (done), and a vault read in the Obsidian MCP
-connector (done). Still open: no application or LLM workspace ServiceAccount can read the leaf
-Secrets or create Certificates and CertificateRequests
-(`kubectl auth can-i ... --as=system:serviceaccount:<namespace>:<name>`).
+connector (done). No application or LLM workspace ServiceAccount can read the leaf Secrets or
+create Certificates and CertificateRequests
+(`kubectl auth can-i ... --as=system:serviceaccount:<namespace>:<name>`: done on 2026-12-03, below).
 
 ✅ The Vault property `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN` is deleted (see the Result of
 [mTLS between the Node.js services](../2026-11-22-01-00-mtls-between-node-services/README.md)).
