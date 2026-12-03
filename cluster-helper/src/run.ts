@@ -35,7 +35,7 @@ const HOST = '0.0.0.0';
 // the kubelet use it.
 // PUBLIC_PORT is what the five ingresses target.
 // MTLS_PORT accepts only services with a certificate of the internal CA, and only the services
-// in `ALLOWED_CALLERS` (callers.ts) may call its routes.
+// in `ALLOWED_CALLERS` (MTLS_CLIENTS.ts) may call its routes.
 const INTERNAL_PORT = 80;
 const PUBLIC_PORT = 3000;
 const MTLS_PORT = 8443;

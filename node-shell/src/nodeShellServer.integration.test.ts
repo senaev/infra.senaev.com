@@ -11,7 +11,7 @@ import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { CLUSTER_HELPER } from './callers';
+import { CLUSTER_HELPER } from './MTLS_CLIENTS';
 import type { ExecutionManager } from './executionManager';
 import type { ExecutionRecord } from './executionRecord';
 import { createNodeShellServer } from './nodeShellServer';

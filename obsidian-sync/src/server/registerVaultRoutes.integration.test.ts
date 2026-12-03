@@ -16,7 +16,7 @@ import { logger } from '../logger';
 
 import {
     ALL_CALLERS, CLUSTER_HELPER, NEXTJS_APP, VMAGENT,
-} from './callers';
+} from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
 
 const PROTECTED_REQUESTS = [

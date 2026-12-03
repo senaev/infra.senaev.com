@@ -6,7 +6,7 @@ import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials'
 import { logger } from '../logger';
 import type { CodeToolsConfig } from '../tools/codeToolsConfig';
 
-import { ALLOWED_CALLERS } from './callers';
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import { registerCodeToolsRoutes } from './registerCodeToolsRoutes';
 
 // code-write accepts up to 500,000 characters, which is up to about 2 MB of UTF-8 in JSON.

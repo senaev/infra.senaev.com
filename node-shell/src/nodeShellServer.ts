@@ -3,7 +3,7 @@ import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 
-import { ALLOWED_CALLERS } from './callers';
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import type { ExecutionManager } from './executionManager';
 import { logger } from './logger';
 import { registerExecutionRoutes } from './registerExecutionRoutes';

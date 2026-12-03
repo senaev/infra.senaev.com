@@ -1,6 +1,6 @@
 # The client certificate of Alertmanager, issued by the private CA of the pki namespace. The DNS
 # name is the identity: cluster-helper allows only this name on its Alertmanager routes
-# (ALERTMANAGER in cluster-helper/src/callers.ts).
+# (ALERTMANAGER in cluster-helper/src/MTLS_CLIENTS.ts).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

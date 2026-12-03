@@ -9,7 +9,7 @@ import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor
 import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
 import {
     ALERTMANAGER, ALLOWED_CALLERS, QBITTORRENT, VPN_SUBSCRIPTION,
-} from './callers';
+} from './MTLS_CLIENTS';
 import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
 import { logger } from './logger';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';

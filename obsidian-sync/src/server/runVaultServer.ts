@@ -5,7 +5,7 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 import { logger } from '../logger';
 import { PUBLIC_DIR } from '../vaultPaths';
 
-import { ALL_CALLERS } from './callers';
+import { ALL_CALLERS } from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
 
 const HOST = '0.0.0.0';

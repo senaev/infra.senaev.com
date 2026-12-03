@@ -18,7 +18,7 @@ spec:
 {{- end }}
 {{- if .Values.nextjs.enabled }}
 # The client certificate of senaev.com for the published notes and files of obsidian-sync
-# (NEXTJS_APP in obsidian-sync/src/server/callers.ts, the published-file routes only).
+# (NEXTJS_APP in obsidian-sync/src/server/MTLS_CLIENTS.ts, the published-file routes only).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -67,7 +67,7 @@ spec:
 ---
 {{- end }}
 {{- if .Values.qbittorrent.enabled }}
-# The client certificate of tg-notify.sh in qBittorrent: QBITTORRENT in cluster-helper/src/callers.ts.
+# The client certificate of tg-notify.sh in qBittorrent: QBITTORRENT in cluster-helper/src/MTLS_CLIENTS.ts.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

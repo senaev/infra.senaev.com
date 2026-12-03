@@ -4,7 +4,7 @@ import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsF
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
-import { ALLOWED_CALLERS } from './callers';
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import { logger } from './logger';
 import { registerTorrentFileRoutes } from './registerTorrentFileRoutes';
 

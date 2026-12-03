@@ -4,7 +4,7 @@ import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/cre
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import { ALLOWED_CALLERS, PUBLISHED_FILE_CALLERS } from './callers';
+import { ALLOWED_CALLERS, PUBLISHED_FILE_CALLERS } from './MTLS_CLIENTS';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
 import { registerPublicFileRoutes } from './registerPublicFileRoutes';

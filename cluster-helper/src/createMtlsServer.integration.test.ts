@@ -12,7 +12,7 @@ import {
 
 import {
     ALERTMANAGER, QBITTORRENT, VPN_SUBSCRIPTION,
-} from './callers';
+} from './MTLS_CLIENTS';
 import { createMtlsServer } from './createMtlsServer';
 
 const sendTelegramMessage = vi.hoisted(() => vi.fn());
