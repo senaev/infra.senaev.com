@@ -83,6 +83,8 @@ function createFakeCodex() {
         args: [] as string[],
         stdin: '',
         killed: false,
+        /** Ends the cleanup of the process group that kill() started. */
+        finishStopping: () => {},
         close: (_stdout: string, _stderr: string, _exitCode: number | null) => {},
         fail: (_error: Error) => {},
     };
@@ -101,6 +103,10 @@ function createFakeCodex() {
             },
             kill: () => {
                 fake.killed = true;
+
+                return new Promise<void>((resolve) => {
+                    fake.finishStopping = resolve;
+                });
             },
         };
     };
@@ -179,6 +185,7 @@ describe('createPromptRunner', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(fake.killed).toBe(true);
         fake.close('', '', null);
+        fake.finishStopping();
 
         await assertion;
     });
@@ -240,6 +247,10 @@ describe('createPromptRunner', () => {
         expect(settled).toBe(false);
 
         fake.close(SUCCESS, '', null);
+        await vi.advanceTimersByTimeAsync(0);
+        // Closed, but the group gets its SIGKILL only after the grace time: the run still goes on.
+        expect(settled).toBe(false);
+        fake.finishStopping();
 
         await expect(run).rejects.toThrow('codex exec did not finish in 1000 ms');
     });

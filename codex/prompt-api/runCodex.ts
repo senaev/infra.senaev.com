@@ -102,7 +102,11 @@ export type SpawnedCodex = {
     onClose: (listener: (stdout: string, stderr: string, exitCode: number | null) => void) => void;
     /** Called when the process could not start. */
     onError: (listener: (error: Error) => void) => void;
-    kill: () => void;
+    /**
+     * Stops the process group. Resolves once the group has got its SIGKILL: until then a command
+     * that ignores SIGTERM may still run.
+     */
+    kill: () => Promise<void>;
 };
 
 export type CodexSpawner = (args: string[]) => SpawnedCodex;
@@ -133,9 +137,15 @@ function killProcessGroup(child: ChildProcess, signal: NodeJS.Signals): void {
  * when the CLI has already exited: a command it started may ignore SIGTERM, outlive it, and keep
  * the output pipes open (the run then never closes) or run on next to the next run.
  */
-export function stopProcessGroup(child: ChildProcess, graceMs: number): void {
+export function stopProcessGroup(child: ChildProcess, graceMs: number): Promise<void> {
     killProcessGroup(child, 'SIGTERM');
-    setTimeout(() => killProcessGroup(child, 'SIGKILL'), graceMs).unref();
+
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            killProcessGroup(child, 'SIGKILL');
+            resolve();
+        }, graceMs).unref();
+    });
 }
 
 export const spawnCodex: CodexSpawner = (args) => {
@@ -225,7 +235,8 @@ export function createPromptRunner({
             '-',
         ]);
         let settled = false;
-        let timedOut = false;
+        // Set when the run hit its limit: resolves once the whole process group is killed.
+        let stopping: Promise<void> | undefined;
         const settle = (finish: () => void) => {
             if (!settled) {
                 settled = true;
@@ -234,21 +245,23 @@ export function createPromptRunner({
             }
         };
         // A run that takes too long is stopped, and the request fails only once the process has
-        // closed: until then the server counts the run as going on and starts no other one.
+        // closed and its whole group is killed: until then the server counts the run as going on
+        // and starts no other one.
         const timer = setTimeout(() => {
-            timedOut = true;
-            child.kill();
+            stopping = child.kill();
         }, runTimeoutMs);
 
         child.onError((error) => {
             // After the timeout, an error means the kill failed: the close still ends the request.
-            if (!timedOut) {
+            if (stopping === undefined) {
                 settle(() => reject(error));
             }
         });
         child.onClose((stdout, stderr, exitCode) => settle(() => {
-            if (timedOut) {
-                reject(new Error(`codex exec did not finish in ${runTimeoutMs} ms`));
+            if (stopping !== undefined) {
+                const error = new Error(`codex exec did not finish in ${runTimeoutMs} ms`);
+
+                void stopping.then(() => reject(error));
 
                 return;
             }

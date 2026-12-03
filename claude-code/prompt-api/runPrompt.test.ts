@@ -42,6 +42,8 @@ function createFakeClaude() {
         args: [] as string[],
         stdin: '',
         killed: false,
+        /** Ends the cleanup of the process group that kill() started. */
+        finishStopping: () => {},
         close: (_stdout: string, _stderr: string) => {},
         fail: (_error: Error) => {},
     };
@@ -60,6 +62,10 @@ function createFakeClaude() {
             },
             kill: () => {
                 fake.killed = true;
+
+                return new Promise<void>((resolve) => {
+                    fake.finishStopping = resolve;
+                });
             },
         };
     };
@@ -143,6 +149,7 @@ describe('createPromptRunner', () => {
         ]);
         await vi.advanceTimersByTimeAsync(1000);
         fake.close('', '');
+        fake.finishStopping();
 
         await assertion;
         expect(fake.killed).toBe(true);
@@ -179,6 +186,10 @@ describe('createPromptRunner', () => {
         expect(settled).toBe(false);
 
         fake.close('{"is_error":false,"result":"late"}', '');
+        await vi.advanceTimersByTimeAsync(0);
+        // Closed, but the group gets its SIGKILL only after the grace time: the run still goes on.
+        expect(settled).toBe(false);
+        fake.finishStopping();
 
         await assertion;
     });
