@@ -6,27 +6,27 @@ import { formatJobSearchRoundAnswer, parseJobSearchRoundAnswer } from './jobSear
 
 const fullAnswer = {
     apply: {
-        title: 'Ebury, Staff Engineer, Madrid',
-        text: 'A Staff role in Madrid. See [[Job Requirements]].',
-        link: 'https://job-boards.eu.greenhouse.io/ebury/jobs/1',
-        coverLetter: 'Dear Ebury team,\n\nMy name is Andrei.',
+        title: 'Company A, Staff Engineer',
+        text: 'A Staff role. See [[Job Requirements]].',
+        link: 'https://example.com/jobs/1',
+        coverLetter: 'Dear Company A team,\n\nMy name is […].',
         referral: {
-            text: 'nobody in my notes works there. Ask in YNDX Family.',
+            text: 'nobody in my notes works there.',
             message: 'Hi […], could you refer me?',
         },
     },
     followUps: [
         {
-            title: '[[Career opportunities in Nebius]], the coding invite',
+            title: '[[Career opportunities in Company B]], the coding invite',
             text: 'Check your email.',
-            message: 'Hi Milly, when should I expect the invite?',
+            message: 'Hi […], when should I expect the invite?',
         },
     ],
-    followUpNote: '[[Career opportunities in Ashby]] waits for the company.',
+    followUpNote: '[[Career opportunities in Company C]] waits for the company.',
     improveFramework: {
-        title: 'add Teamtailor to [[Job Search Sources]]',
+        title: 'add a source to [[Job Search Sources]]',
         text: 'Two companies were found only there. Proposed text:',
-        proposedText: '## Teamtailor\n\n- **How:** read `/jobs.rss`.',
+        proposedText: '## Source\n\n- **How:** read `/jobs.rss`.',
     },
     improveChances: {
         title: 'add a Staff-level block to the CV',
@@ -72,7 +72,7 @@ describe('parseJobSearchRoundAnswer', () => {
             },
             improveChances: {
                 title: 'practice live coding',
-                text: 'Nebius asks for it.',
+                text: 'Company B asks for it.',
             },
         });
 
@@ -94,7 +94,7 @@ describe('parseJobSearchRoundAnswer', () => {
                 },
                 improveChances: {
                     title: 'practice live coding',
-                    text: 'Nebius asks for it.',
+                    text: 'Company B asks for it.',
                 },
                 broken: undefined,
             },
@@ -139,16 +139,16 @@ describe('formatJobSearchRoundAnswer', () => {
 
         expect(paragraphs).toEqual([
             '**Job search round, 2026-12-04**',
-            '**1. Apply: Ebury, Staff Engineer, Madrid.** A Staff role in Madrid. See [[Job Requirements]].',
-            'https://job-boards.eu.greenhouse.io/ebury/jobs/1',
-            '> Dear Ebury team,\n>\n> My name is Andrei.',
-            'Referral: nobody in my notes works there. Ask in YNDX Family.',
+            '**1. Apply: Company A, Staff Engineer.** A Staff role. See [[Job Requirements]].',
+            'https://example.com/jobs/1',
+            '> Dear Company A team,\n>\n> My name is […].',
+            'Referral: nobody in my notes works there.',
             '> Hi […], could you refer me?',
-            '**2. Follow up: [[Career opportunities in Nebius]], the coding invite.** Check your email.',
-            '> Hi Milly, when should I expect the invite?',
-            '[[Career opportunities in Ashby]] waits for the company.',
-            '**3. Improve the framework: add Teamtailor to [[Job Search Sources]].** Two companies were found only there. Proposed text:',
-            '> ## Teamtailor\n>\n> - **How:** read `/jobs.rss`.',
+            '**2. Follow up: [[Career opportunities in Company B]], the coding invite.** Check your email.',
+            '> Hi […], when should I expect the invite?',
+            '[[Career opportunities in Company C]] waits for the company.',
+            '**3. Improve the framework: add a source to [[Job Search Sources]].** Two companies were found only there. Proposed text:',
+            '> ## Source\n>\n> - **How:** read `/jobs.rss`.',
             '**4. Improve my chances: add a Staff-level block to the CV.** Three rejections at application review.',
             '**What\'s broken:** Nothing that only you can fix.',
             'Details: LLM Work Log, 2026-12-04 04:00 UTC',
@@ -173,7 +173,7 @@ describe('formatJobSearchRoundAnswer', () => {
             },
             improveChances: {
                 title: 'practice live coding',
-                text: 'Nebius asks for it.',
+                text: 'Company B asks for it.',
             },
             broken: undefined,
         }, '2026-12-04', '04:00');
@@ -184,7 +184,7 @@ describe('formatJobSearchRoundAnswer', () => {
             '**1. Apply: nothing this round.** No new position fits.',
             '**2. Follow up:** nothing needs your move now.',
             '**3. Improve the framework: nothing.** No change.',
-            '**4. Improve my chances: practice live coding.** Nebius asks for it.',
+            '**4. Improve my chances: practice live coding.** Company B asks for it.',
             'Details: LLM Work Log, 2026-12-04 04:00 UTC',
         ]);
     });

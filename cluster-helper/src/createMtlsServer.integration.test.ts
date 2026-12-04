@@ -68,7 +68,7 @@ const ROUND_ANSWER = {
     },
     improveChances: {
         title: 'practice live coding',
-        text: 'Nebius asks for it.',
+        text: 'Company B asks for it.',
     },
 };
 
@@ -83,7 +83,7 @@ const ROUND_MESSAGE = [
     '**1. Apply: nothing this round.** No new position fits.',
     '**2. Follow up:** nothing needs your move now.',
     '**3. Improve the framework: nothing.** No change.',
-    '**4. Improve my chances: practice live coding.** Nebius asks for it.',
+    '**4. Improve my chances: practice live coding.** Company B asks for it.',
     'Details: LLM Work Log, 2026-12-03 04:00 UTC',
 ].join('\n\n');
 

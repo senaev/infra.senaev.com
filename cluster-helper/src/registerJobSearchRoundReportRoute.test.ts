@@ -27,7 +27,7 @@ const answer = {
     },
     followUps: [
         {
-            title: '[[Career opportunities in Nebius]]',
+            title: '[[Career opportunities in Company B]]',
             text: 'Check your email.',
         },
     ],
@@ -37,7 +37,7 @@ const answer = {
     },
     improveChances: {
         title: 'practice live coding',
-        text: 'Nebius asks for it.',
+        text: 'Company B asks for it.',
     },
 };
 
@@ -50,9 +50,9 @@ const report = {
 const formattedText = [
     '**Job search round, 2026-11-25**',
     '**1. Apply: nothing this round.** No new position fits.',
-    '**2. Follow up: [[Career opportunities in Nebius]].** Check your email.',
+    '**2. Follow up: [[Career opportunities in Company B]].** Check your email.',
     '**3. Improve the framework: nothing.** No change.',
-    '**4. Improve my chances: practice live coding.** Nebius asks for it.',
+    '**4. Improve my chances: practice live coding.** Company B asks for it.',
     'Details: LLM Work Log, 2026-11-25 04:00 UTC',
 ].join('\n\n');
 
@@ -92,7 +92,7 @@ describe('POST /job-search/round-report', () => {
         const body = response.json();
 
         expect(body).toEqual({ status: 'ok' });
-        const telegramText = formattedText.replace('[[Career opportunities in Nebius]]', '==Career opportunities in Nebius==');
+        const telegramText = formattedText.replace('[[Career opportunities in Company B]]', '==Career opportunities in Company B==');
 
         expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(telegramText);
         expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith(formattedReport);

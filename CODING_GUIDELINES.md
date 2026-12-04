@@ -4,6 +4,9 @@
 
 - Keep secrets and sensitive data out of code, checked-in configuration, logs, tests, and
   messages. This includes tokens, private keys, passwords, and personal data.
+- Personal data includes the owner's private life: the names of real people, and the companies of
+  the owner's job search or work. Use placeholders such as `Company A` or `[…]` in tests, examples,
+  comments, commit messages and pull requests.
 - Limit access to what the change needs.
 
 ## Shared library
