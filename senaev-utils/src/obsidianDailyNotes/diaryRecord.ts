@@ -23,21 +23,13 @@ export function formatRecordTimestamp(now: Date, timeZone: string = RECORD_TIME_
     return `${read('year')}-${read('month')}-${read('day')} ${read('hour')}:${read('minute')}`;
 }
 
-/**
- * Formats the diary records of one `day` written in one call: the first gets the timestamp
- * link at the start, the last gets the ✍️ mark at the end, the ones between get neither.
- * A single record gets both. Preserves paragraph breaks in the texts.
- */
-export function formatDiaryRecords(day: string, texts: readonly string[], now: Date): string[] {
-    const lastIndex = texts.length - 1;
-
-    return texts.map((text, index) => {
-        const prefix = index === 0 ? `[[${day}|🎙️ ${formatRecordTimestamp(now)}]]: ` : '';
-        const suffix = index === lastIndex ? ' ✍️' : '';
-
-        return `${prefix}${text}${suffix}`;
-    });
+/** The timestamp link that starts the first diary record of `day` written in one call. */
+export function formatDiaryRecordStart(day: string, now: Date): string {
+    return `[[${day}|🎙️ ${formatRecordTimestamp(now)}]]: `;
 }
+
+/** The mark that ends the last diary record of a day written in one call. */
+export const DIARY_RECORD_END = ' ✍️';
 
 // Emoji are written with or without the variation selector; both mean the same marker.
 function normalizeLine(line: string): string {

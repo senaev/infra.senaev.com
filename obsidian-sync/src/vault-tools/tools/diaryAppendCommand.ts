@@ -10,7 +10,9 @@ import {
     hasReminder, type ReminderNote, type ReminderSource,
 } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
-import { formatDiaryRecords, insertDiaryRecords } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
+import {
+    DIARY_RECORD_END, formatDiaryRecordStart, insertDiaryRecords,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
 import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
@@ -199,25 +201,20 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
     const now = new Date();
 
     // Records of one day keep their order; days keep the order of their first record.
-    const textsByDate = new Map<string, string[]>();
-
-    for (const { date, text } of input.records) {
-        const texts = textsByDate.get(date) ?? [];
-
-        texts.push(text);
-        textsByDate.set(date, texts);
-    }
-
+    // The first record of a day starts with the timestamp link, the last one ends with ✍️.
     const recordsByPath = new Map<string, string[]>();
 
-    for (const [
-        date,
-        texts,
-    ] of textsByDate) {
+    for (const { date, text } of input.records) {
         const path = dailyNotePath(date);
-        const formattedRecords = formatDiaryRecords(date, texts, now);
+        const records = recordsByPath.get(path) ?? [];
+        const start = records.length === 0 ? formatDiaryRecordStart(date, now) : '';
 
-        recordsByPath.set(path, formattedRecords);
+        records.push(`${start}${text}`);
+        recordsByPath.set(path, records);
+    }
+
+    for (const records of recordsByPath.values()) {
+        records[records.length - 1] += DIARY_RECORD_END;
     }
 
     const paths = [...recordsByPath.keys()];
