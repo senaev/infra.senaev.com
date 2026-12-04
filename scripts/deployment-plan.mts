@@ -1,19 +1,28 @@
 import { match } from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-    existsSync, globSync, readFileSync,
+    existsSync, globSync, readFileSync, realpathSync,
 } from 'node:fs';
 import {
-    basename, dirname, join, sep,
+    basename, dirname, isAbsolute, join, resolve, sep,
 } from 'node:path';
 
 const CONFIG_FILE = '.github/deploy-config.json';
 const HELM_PATH = 'provisioning/helm';
+const SHARED_UTILS_PATH = 'senaev-utils';
+const LOCAL_DEPENDENCY_PREFIXES = [
+    'file:',
+    './',
+    '../',
+    '/',
+];
 const PIPELINE_FILES = new Set([
     '.github/workflows/deploy.yml',
     '.github/workflows/build-service.yml',
     CONFIG_FILE,
     'scripts/deployment-plan.mts',
+    // Older deployment bases can still report changes to the previous planner.
+    'scripts/deployment_plan.py',
 ]);
 const SHARED_CHART_FILES = new Set([
     `${HELM_PATH}/global-values.yaml`,
@@ -41,6 +50,10 @@ function identifier(value: string): string {
     match(value, /^[a-z0-9][a-z0-9-]*$/, `Invalid deployment identifier: ${value}`);
 
     return value;
+}
+
+function canonicalPath(path: string): string {
+    return existsSync(path) ? realpathSync.native(path) : resolve(path);
 }
 
 function discoverCharts(root: string, options: NonNullable<DeploymentConfig['charts']>) {
@@ -82,6 +95,8 @@ export function planDeployment(root: string, changed: readonly string[] | undefi
     const allCharts = full || changed?.some((path) => SHARED_CHART_FILES.has(path));
     const selectedCharts = new Set<string>();
     const builds: ImageBuild[] = [];
+    const sharedUtilsPath = join(root, SHARED_UTILS_PATH);
+    const sharedUtils = canonicalPath(sharedUtilsPath);
 
     const [owner = ''] = repository.toLowerCase().split('/', 1);
     const dockerfiles = globSync('{*,.*}/Dockerfile', { cwd: root }).sort();
@@ -106,16 +121,23 @@ export function planDeployment(root: string, changed: readonly string[] | undefi
             `${name}/`,
             ...paths,
         ];
-        const packagePath = join(root, name, 'package.json');
+        const servicePath = join(root, name);
+        const packagePath = join(servicePath, 'package.json');
 
         if (existsSync(packagePath)) {
             const source = readFileSync(packagePath, 'utf8');
             const { dependencies = {} } = JSON.parse(source) as {
-                dependencies?: Record<string, unknown>;
+                dependencies?: Record<string, string>;
             };
+            const utilsSpec = dependencies[SHARED_UTILS_PATH] ?? '';
 
-            if (Object.hasOwn(dependencies, 'senaev-utils')) {
-                inputs.push('senaev-utils/');
+            if (LOCAL_DEPENDENCY_PREFIXES.some((prefix) => utilsSpec.startsWith(prefix))) {
+                const localPath = utilsSpec.startsWith('file:') ? utilsSpec.slice('file:'.length) : utilsSpec;
+                const dependencyPath = isAbsolute(localPath) ? localPath : `${servicePath}${sep}${localPath}`;
+
+                if (canonicalPath(dependencyPath) === sharedUtils) {
+                    inputs.push(`${SHARED_UTILS_PATH}/`);
+                }
             }
         }
 

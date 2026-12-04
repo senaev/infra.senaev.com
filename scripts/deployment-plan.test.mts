@@ -60,6 +60,8 @@ const fixtures = {
     'web/Dockerfile': '',
     'web/package.json': JSON.stringify({ dependencies: { 'senaev-utils': 'file:../senaev-utils' } }),
     'probe/Dockerfile': '',
+    'probe/package.json': JSON.stringify({ dependencies: { 'senaev-utils': '1.0.0' } }),
+    'senaev-utils/package.json': '{}',
     'provisioning/helm/telemetry/vm-stack/Chart.yaml': '',
     'provisioning/helm/telemetry/vm-operator/Chart.yaml': '',
     'provisioning/helm/senaev-com/Chart.yaml': '',

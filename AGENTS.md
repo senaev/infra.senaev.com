@@ -407,18 +407,9 @@ for this repository.
 
 ## Shared Package: senaev-utils
 
-`senaev-utils/` holds the shared TypeScript library, moved here from its own repo with its full history. It ships raw source (`files: ["src"]`, no build step), so consumers import the TypeScript directly.
-
-The services in this repo consume it **by path**: `"senaev-utils": "file:../senaev-utils"`, which npm links as a symlink into `node_modules`. A change to `senaev-utils/` is therefore picked up immediately, with no version bump and no publish step in between.
-
-It is **also published to npm**, because `supabase-list-notes` lives in a separate repo and pins an exact published version. `.github/workflows/publish-senaev-utils.yml` lints, tests and typechecks it, then publishes `1.0.0-ci.<run_id>.<attempt>` under the `ci` dist-tag on every push to `main` that touches `senaev-utils/**`. That external consumer is why publishing stays on npm, and why the package must keep `@types/node` in `dependencies` and must not raise `engines.node` past `>=18`. For the same reason the mTLS client uses undici 6.x (`undici` 7 needs Node 20.18).
-
-Services linking the library use the repository root as their Docker context.
-The planner rebuilds packages declaring a `senaev-utils` dependency when the
-library changes. The root `.dockerignore` keeps that context small; services
-must not carry their own. Context exceptions are declared in the deployment config.
-
-Publishing uses npm **trusted publishing** (OIDC, no token). The trusted publisher on npmjs.com is bound to both the repository and the workflow filename, so renaming either breaks publishing until it is updated.
+- Reuse shared TypeScript helpers from [`senaev-utils/`](senaev-utils/).
+- Services using `file:../senaev-utils` rebuild when the library changes. For services that pin
+  an npm release, update their manifests and lockfiles to upgrade.
 
 ## Secrets Management
 
