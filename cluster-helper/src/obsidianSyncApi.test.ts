@@ -104,6 +104,29 @@ describe('the other obsidian-sync calls', () => {
     });
 });
 
+describe('getShortLink', () => {
+    it.each([
+        '',
+        '   ',
+    ])('finds no link for an empty id, without asking obsidian-sync: %j', async (shortId) => {
+        const url = await getShortLink(shortId);
+
+        expect(url).toBeNull();
+        expect(mtlsFetchMock).not.toHaveBeenCalled();
+    });
+
+    it('finds no link when obsidian-sync answers 404', async () => {
+        mockFetch(404, {
+            status: 'error',
+            message: 'Not found',
+        });
+
+        const url = await getShortLink('missing');
+
+        expect(url).toBeNull();
+    });
+});
+
 describe('file-reference forwarding', () => {
     it('posts the small file reference as JSON without embedding file bytes', async () => {
         const fetchMock = mockFetch(200, {
