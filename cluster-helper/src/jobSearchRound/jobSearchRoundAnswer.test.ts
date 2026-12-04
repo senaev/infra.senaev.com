@@ -171,23 +171,28 @@ describe('formatJobSearchRoundAnswer', () => {
 
         expect(paragraphs).toEqual([
             '**Job search round, 2026-12-04**',
-            '**1. Apply: Company A, Staff Engineer.** A Staff role. See [[Job Requirements]].',
+            '### Apply: Company A, Staff Engineer',
+            'A Staff role. See [[Job Requirements]].',
             'https://example.com/jobs/1',
             '> Dear Company A team,\n>\n> My name is […].',
             'Referral: nobody in my notes works there.',
             '> Hi […], could you refer me?',
-            '**2. Follow up: [[Career opportunities in Company B]], the coding invite.** Check your email.',
+            '### Follow up: [[Career opportunities in Company B]], the coding invite',
+            'Check your email.',
             '> Hi […], when should I expect the invite?',
             '[[Career opportunities in Company C]] waits for the company.',
-            '**3. Improve the framework: add a source to [[Job Search Sources]].** Two companies were found only there. Proposed text:',
+            '### Improve the framework: add a source to [[Job Search Sources]]',
+            'Two companies were found only there. Proposed text:',
             '> ## Source\n>\n> - **How:** read `/jobs.rss`.',
-            '**4. Improve my chances: add a Staff-level block to the CV.** Three rejections at application review.',
-            '**What\'s broken:** Nothing that only you can fix.',
+            '### Improve my chances: add a Staff-level block to the CV',
+            'Three rejections at application review.',
+            '### What\'s broken',
+            'Nothing that only you can fix.',
             'Details: LLM Work Log, 2026-12-04 04:00 UTC',
         ]);
     });
 
-    it('says when nothing needs a follow-up, and keeps a title that already ends with a mark', () => {
+    it('says when nothing needs a follow-up, and drops the period that ends a title', () => {
         const text = formatJobSearchRoundAnswer({
             apply: {
                 title: 'nothing this round.',
@@ -213,10 +218,14 @@ describe('formatJobSearchRoundAnswer', () => {
 
         expect(paragraphs).toEqual([
             '**Job search round, 2026-12-04**',
-            '**1. Apply: nothing this round.** No new position fits.',
-            '**2. Follow up:** nothing needs your move now.',
-            '**3. Improve the framework: nothing.** No change.',
-            '**4. Improve my chances: practice live coding.** Company B asks for it.',
+            '### Apply: nothing this round',
+            'No new position fits.',
+            '### Follow up',
+            'Nothing needs your move now.',
+            '### Improve the framework: nothing',
+            'No change.',
+            '### Improve my chances: practice live coding',
+            'Company B asks for it.',
             'Details: LLM Work Log, 2026-12-04 04:00 UTC',
         ]);
     });

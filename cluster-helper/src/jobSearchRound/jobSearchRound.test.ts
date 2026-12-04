@@ -33,10 +33,14 @@ const ANSWER = JSON.stringify({
 
 const MESSAGE = [
     '**Job search round, 2026-12-04**',
-    '**1. Apply: nothing this round.** No new position fits.',
-    '**2. Follow up:** nothing needs your move now.',
-    '**3. Improve the framework: nothing.** No change.',
-    '**4. Improve my chances: practice live coding.** Company B asks for it.',
+    '### Apply: nothing this round',
+    'No new position fits.',
+    '### Follow up',
+    'Nothing needs your move now.',
+    '### Improve the framework: nothing',
+    'No change.',
+    '### Improve my chances: practice live coding',
+    'Company B asks for it.',
     'Details: LLM Work Log, 2026-12-04 04:00 UTC',
 ].join('\n\n');
 
