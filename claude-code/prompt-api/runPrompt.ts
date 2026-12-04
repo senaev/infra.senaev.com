@@ -13,7 +13,8 @@ export type PromptResult = {
     costUsd: number | null;
 };
 
-export type PromptRunner = (prompt: string) => Promise<PromptResult>;
+/** The `signal` stops the run: the process is killed and the promise rejects. */
+export type PromptRunner = (prompt: string, signal: AbortSignal) => Promise<PromptResult>;
 
 /** The `--output-format json` line that `claude -p` prints at the end of a run. */
 export function parsePromptResult(stdout: string): PromptResult {
@@ -106,7 +107,13 @@ export function createPromptRunner({
     model: string;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt) => new Promise((resolve, reject) => {
+    return (prompt, signal) => new Promise((resolve, reject) => {
+        if (signal.aborted) {
+            reject(new Error('The caller cancelled the run'));
+
+            return;
+        }
+
         const child = spawnProcess([
             '--print',
             '--output-format',
@@ -117,21 +124,43 @@ export function createPromptRunner({
             model,
         ]);
         let settled = false;
-        // Settles the request once: the timeout does not wait for the process to close.
+        // Why the run was stopped, when it was.
+        let stopReason: string | undefined;
         const settle = (finish: () => void) => {
             if (!settled) {
                 settled = true;
                 clearTimeout(timer);
+                signal.removeEventListener('abort', onAbort);
                 finish();
             }
         };
-        const timer = setTimeout(() => {
-            settle(() => reject(new Error(`claude -p did not finish in ${timeoutMs} ms`)));
-            child.kill();
-        }, timeoutMs);
+        // A stopped run fails only once the process has closed: until then the server counts the
+        // run as going on and starts no other one. The kill ends with SIGKILL, so it closes.
+        const stop = (reason: string) => {
+            if (stopReason === undefined) {
+                stopReason = reason;
+                child.kill();
+            }
+        };
+        const timer = setTimeout(() => stop(`claude -p did not finish in ${timeoutMs} ms`), timeoutMs);
+        // The caller is gone, for example after its restart: nobody would read the answer.
+        const onAbort = () => stop('The caller cancelled the run');
 
-        child.onError((error) => settle(() => reject(error)));
+        signal.addEventListener('abort', onAbort);
+
+        child.onError((error) => {
+            // After a stop, an error means the kill failed: the close still ends the request.
+            if (stopReason === undefined) {
+                settle(() => reject(error));
+            }
+        });
         child.onClose((stdout, stderr) => settle(() => {
+            if (stopReason !== undefined) {
+                reject(new Error(stopReason));
+
+                return;
+            }
+
             try {
                 const promptResult = parsePromptResult(stdout);
 

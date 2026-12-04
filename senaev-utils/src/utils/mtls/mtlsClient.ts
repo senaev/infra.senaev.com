@@ -13,8 +13,18 @@ export type MtlsClient = {
     close: () => Promise<void>;
 };
 
-function createAgent(credentials: TlsCredentials): Agent {
-    return new Agent({ connect: createSecureContextOptions(credentials) });
+function createAgent(credentials: TlsCredentials, responseTimeoutMs: number | undefined): Agent {
+    const connect = createSecureContextOptions(credentials);
+
+    if (responseTimeoutMs === undefined) {
+        return new Agent({ connect });
+    }
+
+    return new Agent({
+        connect,
+        headersTimeout: responseTimeoutMs,
+        bodyTimeout: responseTimeoutMs,
+    });
 }
 
 /**
@@ -29,14 +39,23 @@ function createAgent(credentials: TlsCredentials): Agent {
  *
  * It uses undici's own `fetch` with its own `Agent`: the built-in `fetch` cannot take TLS
  * options, and a global dispatcher would change every other request of the process.
+ *
+ * `responseTimeoutMs` raises undici's limits on waiting for the response headers and between
+ * body chunks (5 minutes each by default), for a service that answers only when a long job ends.
  */
-export function createMtlsClient({ origin, credentials }: { origin: string; credentials: Signal<TlsCredentials> }): MtlsClient {
+export function createMtlsClient({
+    origin, credentials, responseTimeoutMs,
+}: {
+    origin: string;
+    credentials: Signal<TlsCredentials>;
+    responseTimeoutMs: number | undefined;
+}): MtlsClient {
     const value = credentials.getValue();
-    let agent = createAgent(value);
+    let agent = createAgent(value, responseTimeoutMs);
     const unsubscribe = credentials.subscribe((renewed) => {
         const previous = agent;
 
-        agent = createAgent(renewed);
+        agent = createAgent(renewed, responseTimeoutMs);
         void previous.close().catch(() => undefined);
     });
 

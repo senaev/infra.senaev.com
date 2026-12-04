@@ -17,5 +17,6 @@ export async function createTestMtlsClient({
     return createMtlsClient({
         origin,
         credentials: new Signal(parseTlsCredentials(files)),
+        responseTimeoutMs: undefined,
     });
 }

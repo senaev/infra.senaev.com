@@ -20,10 +20,9 @@ const sendTelegramMessage = vi.hoisted(() => vi.fn());
 const handleAlertmanagerWebhook = vi.hoisted(() => vi.fn());
 const sendDailyOverview = vi.hoisted(() => vi.fn());
 const recordHeartbeat = vi.fn();
-const addJobSearchRecommendations = vi.fn();
+const startJobSearchRound = vi.fn<() => Promise<void> | undefined>();
 const obsidianSyncApi = {
     getMilestones: vi.fn(),
-    addJobSearchRecommendations,
 };
 
 vi.mock('senaev-utils/src/utils/TelegramApi/sendTelegramMessage', () => {
@@ -39,7 +38,6 @@ vi.mock('./env', () => {
     return {
         TG_TOKEN_SENAEV_COM_BOT: 'bot-token',
         TG_MEDIA_SERVER_CHAT_ID: 'media-chat',
-        JOB_SEARCH_FRAMEWORK_CHAT_ID: 'job-search-chat',
     };
 });
 
@@ -54,12 +52,6 @@ const TORRENT_EVENT = {
     fileCount: '1',
     sizeBytes: '1024',
     tracker: '',
-};
-
-const ROUND_REPORT = {
-    date: '2026-12-03',
-    time: '04:00',
-    text: 'Job search round',
 };
 
 const publicWebhook = vi.fn();
@@ -97,6 +89,7 @@ function createClient(files: TlsFiles): MtlsClient {
     return createMtlsClient({
         origin,
         credentials: new Signal(parseTlsCredentials(files)),
+        responseTimeoutMs: undefined,
     });
 }
 
@@ -139,6 +132,7 @@ beforeAll(async () => {
         credentials: new Signal(parseTlsCredentials(serverFiles)),
         alertingHeartbeatMonitor: { recordHeartbeat },
         obsidianSyncApi,
+        jobSearchRound: { start: startJobSearchRound },
         publicRoutes,
     });
     await server.listen({
@@ -175,7 +169,7 @@ beforeEach(() => {
         messageId: 7,
         text: 'overview',
     });
-    addJobSearchRecommendations.mockReset().mockResolvedValue(undefined);
+    startJobSearchRound.mockReset().mockResolvedValue(undefined);
 });
 
 afterAll(async () => {
@@ -275,22 +269,14 @@ describe('the mTLS server of cluster-helper', () => {
         expect(sendDailyOverview).toHaveBeenCalledExactlyOnceWith(obsidianSyncApi, '2026-12-03');
     });
 
-    it('delivers a job search round report from n8n to Telegram and the log', async () => {
-        const request = postJson(ROUND_REPORT);
-        const response = await n8nClient.fetch('/job-search/round-report', request);
-        const expectedMessage = expect.objectContaining({
-            chatId: 'job-search-chat',
-            token: 'bot-token',
-        });
+    it('starts a job search round for n8n', async () => {
+        const response = await n8nClient.fetch('/job-search/round', { method: 'POST' });
 
-        expect(response.status).toBe(200);
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(expectedMessage);
-        expect(addJobSearchRecommendations).toHaveBeenCalledExactlyOnceWith(ROUND_REPORT);
+        expect(response.status).toBe(202);
+        expect(startJobSearchRound).toHaveBeenCalledOnce();
     });
 
     it('refuses the n8n routes to the other callers and does nothing', async () => {
-        const request = postJson(ROUND_REPORT);
-
         const otherClients = [
             vpnSubscriptionClient,
             alertmanagerClient,
@@ -301,12 +287,12 @@ describe('the mTLS server of cluster-helper', () => {
 
         for (const client of otherClients) {
             expect((await client.fetch('/send-daily-overview', { method: 'GET' })).status).toBe(403);
-            expect((await client.fetch('/job-search/round-report', request)).status).toBe(403);
+            expect((await client.fetch('/job-search/round', { method: 'POST' })).status).toBe(403);
         }
 
         expect(sendDailyOverview).not.toHaveBeenCalled();
         expect(sendTelegramMessage).not.toHaveBeenCalled();
-        expect(addJobSearchRecommendations).not.toHaveBeenCalled();
+        expect(startJobSearchRound).not.toHaveBeenCalled();
     });
 
     it('refuses the other routes to n8n', async () => {

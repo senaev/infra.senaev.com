@@ -76,6 +76,7 @@ describe('createMtlsFastifyServer', () => {
         const client = createMtlsClient({
             origin,
             credentials: new Signal(pair.client),
+            responseTimeoutMs: undefined,
         });
 
         clients.push(client);
@@ -124,6 +125,7 @@ describe('createMtlsFastifyServer', () => {
         const client = createMtlsClient({
             origin,
             credentials: clientCredentials,
+            responseTimeoutMs: undefined,
         });
 
         clients.push(client);

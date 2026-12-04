@@ -18,11 +18,22 @@ import {
     createPublicRoutes, TELEGRAM_WEBHOOK_PATH,
 } from './createPublicRoutes';
 import {
-    API_DOMAIN, TG_CLUSTER_CHAT_ID, TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
+    API_DOMAIN,
+    JOB_SEARCH_FRAMEWORK_CHAT_ID,
+    TG_CLUSTER_CHAT_ID,
+    TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
+    TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
+import { createJobSearchRound } from './jobSearchRound/jobSearchRound';
+import { createPromptApi, PROMPT_API_RESPONSE_TIMEOUT_MS } from './jobSearchRound/promptApi';
 import { logger } from './logger';
 import {
-    CODE_TOOLS_URL, MEDIA_SERVER_HELPER_URL, NODE_SHELL_URL, OBSIDIAN_SYNC_URL,
+    CLAUDE_CODE_PROMPT_API_URL,
+    CODE_TOOLS_URL,
+    CODEX_PROMPT_API_URL,
+    MEDIA_SERVER_HELPER_URL,
+    NODE_SHELL_URL,
+    OBSIDIAN_SYNC_URL,
 } from './mtlsServiceUrls';
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createObsidianSyncApi } from './obsidianSyncApi';
@@ -67,22 +78,26 @@ export async function run(): Promise<void> {
     subscribeShutdown(() => certificates.stop());
 
     // One client for each service, because a client sends its certificate to one origin only.
-    const createServiceClient = (origin: string) => {
+    const createServiceClient = (origin: string, responseTimeoutMs: number | undefined) => {
         const client = createMtlsClient({
             origin,
             credentials: certificates.credentials,
+            responseTimeoutMs,
         });
 
         subscribeShutdown(() => client.close());
 
         return client;
     };
-    const obsidianSyncClient = createServiceClient(OBSIDIAN_SYNC_URL);
+    const obsidianSyncClient = createServiceClient(OBSIDIAN_SYNC_URL, undefined);
     const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
-    const codeToolsClient = createServiceClient(CODE_TOOLS_URL);
+    const codeToolsClient = createServiceClient(CODE_TOOLS_URL, undefined);
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
-    const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL);
-    const nodeShellClient = createServiceClient(NODE_SHELL_URL);
+    const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL, undefined);
+    const nodeShellClient = createServiceClient(NODE_SHELL_URL, undefined);
+    // They answer only when the prompt ends, which can take up to an hour.
+    const claudeCodeClient = createServiceClient(CLAUDE_CODE_PROMPT_API_URL, PROMPT_API_RESPONSE_TIMEOUT_MS);
+    const codexClient = createServiceClient(CODEX_PROMPT_API_URL, PROMPT_API_RESPONSE_TIMEOUT_MS);
     const nodeCommandRequests = new NodeCommandRequests({
         nodeShell: createNodeShellApi(nodeShellClient),
         postApprovalMessage: ({
@@ -126,11 +141,29 @@ export async function run(): Promise<void> {
 
     subscribeShutdown(() => alertingHeartbeatMonitor.stop());
 
+    const jobSearchRound = createJobSearchRound({
+        claude: createPromptApi(claudeCodeClient),
+        codex: createPromptApi(codexClient),
+        targets: {
+            sendTelegramMessage: (text) => sendTelegramMessage({
+                text,
+                chatId: JOB_SEARCH_FRAMEWORK_CHAT_ID,
+                token: TG_TOKEN_SENAEV_COM_BOT,
+            }),
+            addToRecommendationsLog: (report) => obsidianSyncApi.addJobSearchRecommendations(report),
+        },
+        notify: (text) => sendTelegramMessage({
+            chatId: TG_CLUSTER_CHAT_ID,
+            text,
+            token: TG_TOKEN_SENAEV_COM_BOT,
+        }),
+    });
     const internalServer = createInternalServer({ isReady: () => isReady });
     const mtlsServer = await createMtlsServer({
         credentials: certificates.credentials,
         alertingHeartbeatMonitor,
         obsidianSyncApi,
+        jobSearchRound,
         publicRoutes,
     });
 
@@ -148,6 +181,8 @@ export async function run(): Promise<void> {
             throw new AggregateError(errors, 'Failed to close a server');
         }
     });
+    // Before the servers and the clients close: it reports the stopped round to Telegram.
+    subscribeShutdown(() => jobSearchRound.stop());
 
     await startTorrentOutboxProcessor({
         client: mediaServerHelperClient,

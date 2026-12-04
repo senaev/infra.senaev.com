@@ -92,6 +92,8 @@ function createFakeCodex() {
 }
 
 describe('createPromptRunner', () => {
+    const { signal } = new AbortController();
+
     beforeEach(() => {
         vi.useFakeTimers();
     });
@@ -105,7 +107,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('Weather in Madrid?');
+        })('Weather in Madrid?', signal);
 
         await vi.advanceTimersByTimeAsync(300);
         fake.close(SUCCESS, '', 0);
@@ -131,7 +133,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })('x', signal);
 
         fake.close('', 'Error loading config.toml: unknown variant\n', 1);
 
@@ -146,7 +148,7 @@ describe('createPromptRunner', () => {
         const answered = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })('x', signal);
 
         fake.close(SUCCESS, 'warning: something\n', 0);
         await expect(answered).resolves.toMatchObject({ result: '## Report' });
@@ -154,7 +156,7 @@ describe('createPromptRunner', () => {
         const failed = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })('x', signal);
 
         fake.close(FAILURE, 'warning: something\n', 1);
         await expect(failed).resolves.toMatchObject({ result: '401 Unauthorized' });
@@ -165,7 +167,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })('x', signal);
         let settled = false;
 
         run.then(() => {
@@ -187,12 +189,41 @@ describe('createPromptRunner', () => {
         await expect(run).rejects.toThrow('codex exec did not finish in 1000 ms');
     });
 
+    it('stops the run when the caller cancels it, once the process has closed', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const controller = new AbortController();
+        const run = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })('x', controller.signal);
+
+        controller.abort();
+        expect(fake.killed).toBe(true);
+        fake.close('', '', null);
+
+        await expect(run).rejects.toThrow('The caller cancelled the run');
+    });
+
+    it('does not start a run that the caller has already cancelled', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const controller = new AbortController();
+
+        controller.abort();
+        const run = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })('x', controller.signal);
+
+        await expect(run).rejects.toThrow('The caller cancelled the run');
+        expect(fake.args).toEqual([]);
+    });
+
     it('fails when the CLI cannot start', async () => {
         const { fake, spawn } = createFakeCodex();
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x');
+        })('x', signal);
 
         fake.fail(new Error('spawn codex ENOENT'));
 

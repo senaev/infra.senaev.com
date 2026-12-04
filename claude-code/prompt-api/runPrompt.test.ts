@@ -71,6 +71,8 @@ function createFakeClaude() {
 }
 
 describe('createPromptRunner', () => {
+    const { signal } = new AbortController();
+
     beforeEach(() => {
         vi.useFakeTimers();
     });
@@ -85,7 +87,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('Weather in Madrid?');
+        })('Weather in Madrid?', signal);
 
         fake.close('{"is_error":false,"result":"🌧️ Rain"}', '');
 
@@ -108,7 +110,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
+        })('x', signal);
 
         fake.close('', 'Invalid API key · Please run /login\n');
 
@@ -121,15 +123,57 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
-        const assertion = expect(run).rejects.toThrow('did not finish in 1000 ms');
+        })('x', signal);
+        let settled = false;
 
-        // The process does not close after the kill: the request fails anyway.
+        run.then(() => {
+            settled = true;
+        }, () => {
+            settled = true;
+        });
         await vi.advanceTimersByTimeAsync(1000);
 
-        await assertion;
+        // The run is stopped, and the request waits until the process has closed, also when the
+        // kill fails.
+        fake.fail(new Error('kill EPERM'));
+        await vi.advanceTimersByTimeAsync(0);
         expect(fake.killed).toBe(true);
+        expect(settled).toBe(false);
+
         fake.close('{"is_error":false,"result":"late"}', '');
+
+        await expect(run).rejects.toThrow('did not finish in 1000 ms');
+    });
+
+    it('stops the run when the caller cancels it, once the process has closed', async () => {
+        const { fake, spawn } = createFakeClaude();
+        const controller = new AbortController();
+        const run = createPromptRunner({
+            spawnClaude: spawn,
+            model: 'sonnet',
+            timeoutMs: 1000,
+        })('x', controller.signal);
+
+        controller.abort();
+        expect(fake.killed).toBe(true);
+        fake.close('', '');
+
+        await expect(run).rejects.toThrow('The caller cancelled the run');
+    });
+
+    it('does not start a run that the caller has already cancelled', async () => {
+        const { fake, spawn } = createFakeClaude();
+        const controller = new AbortController();
+
+        controller.abort();
+        const run = createPromptRunner({
+            spawnClaude: spawn,
+            model: 'sonnet',
+            timeoutMs: 1000,
+        })('x', controller.signal);
+
+        await expect(run).rejects.toThrow('The caller cancelled the run');
+        expect(fake.args).toEqual([]);
     });
 
     it('fails when the CLI cannot start', async () => {
@@ -138,7 +182,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x');
+        })('x', signal);
 
         fake.fail(new Error('spawn claude ENOENT'));
 

@@ -75,6 +75,7 @@ describe('the obsidian-sync API over real mTLS', () => {
         client = createMtlsClient({
             origin,
             credentials: clientCredentials,
+            responseTimeoutMs: undefined,
         });
 
         const result = await proxyPublicStaticFile({

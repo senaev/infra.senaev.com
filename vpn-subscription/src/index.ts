@@ -280,6 +280,7 @@ async function main(): Promise<void> {
     const clusterHelperClient = createMtlsClient({
         origin: CLUSTER_HELPER_ORIGIN,
         credentials: certificates.credentials,
+        responseTimeoutMs: undefined,
     });
 
     subscribeShutdown(() => clusterHelperClient.close());

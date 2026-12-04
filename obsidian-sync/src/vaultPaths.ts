@@ -20,7 +20,7 @@ export const REMINDERS_FILE_PATH = join(OBSIDIAN_VAULT_PATH, '@senaev', 'reminde
 
 /**
  * Receives each job search round's answer through `POST /job-search/recommendations`, from
- * cluster-helper's `/job-search/round-report`, which posts the same text to Telegram: the note
+ * cluster-helper's job search round (`cluster-helper/src/jobSearchRound/`), which posts the same text to Telegram: the note
  * never depends on an LLM copying it.
  */
 export const JOB_SEARCH_RECOMMENDATIONS_LOG_PATH = join(

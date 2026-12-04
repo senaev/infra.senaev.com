@@ -52,6 +52,7 @@ async function startClient(origin: string, serviceName: string): Promise<MtlsCli
     const client = createMtlsClient({
         origin,
         credentials: new Signal(parseTlsCredentials(issueTestCertificateResult)),
+        responseTimeoutMs: undefined,
     });
 
     clients.push(client);

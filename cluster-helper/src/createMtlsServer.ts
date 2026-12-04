@@ -11,14 +11,13 @@ import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTele
 import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
 import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
 import { sendDailyOverview } from './dailyOverview/sendDailyOverview';
-import {
-    JOB_SEARCH_FRAMEWORK_CHAT_ID, TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
-} from './env';
+import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
+import type { JobSearchRound } from './jobSearchRound/jobSearchRound';
+import { registerJobSearchRoundRoute } from './jobSearchRound/registerJobSearchRoundRoute';
 import { logger } from './logger';
 import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
-import { registerJobSearchRoundReportRoute } from './registerJobSearchRoundReportRoute';
 import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageRoute';
 
 /**
@@ -28,11 +27,12 @@ import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageR
  * vpn-subscription cannot fake an alert.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor, obsidianSyncApi, publicRoutes,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi, jobSearchRound, publicRoutes,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
-    obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones' | 'addJobSearchRecommendations'>;
+    obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones'>;
+    jobSearchRound: Pick<JobSearchRound, 'start'>;
     /** The routes of the public hosts (`createPublicRoutes`), which Traefik forwards. */
     publicRoutes: FastifyPluginAsync;
 }) {
@@ -110,15 +110,7 @@ export async function createMtlsServer({
             }
         });
 
-        // Called by the n8n `job-search-round` workflow once a round has ended.
-        registerJobSearchRoundReportRoute(scope, {
-            sendTelegramMessage: (text) => sendTelegramMessage({
-                text,
-                chatId: JOB_SEARCH_FRAMEWORK_CHAT_ID,
-                token: TG_TOKEN_SENAEV_COM_BOT,
-            }),
-            addToRecommendationsLog: (report) => obsidianSyncApi.addJobSearchRecommendations(report),
-        });
+        registerJobSearchRoundRoute(scope, jobSearchRound);
     });
 
     // Every public host. Its routes check the end user themselves (OAuth, secret tokens), and

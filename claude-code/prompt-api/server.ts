@@ -1,5 +1,4 @@
-import Fastify from 'fastify';
-import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
+import type { FastifyInstance } from 'fastify';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from './logger';
@@ -10,13 +9,9 @@ const MAX_PROMPT_LENGTH = 100_000;
 /**
  * `POST /run` with `{ "prompt": "..." }` runs the prompt and answers with the result when the
  * run ends. One run at a time: another request during a run gets 409.
- * Only n8n reaches this port (NetworkPolicy), so there is no token.
+ * The server is the mTLS one (`main.ts`), so only the services in `ALLOWED_CALLERS` reach it.
  */
-export function createPromptApiServer(runPrompt: PromptRunner) {
-    const server = createHealthServer({
-        Fastify,
-        logger,
-    });
+export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, runPrompt: PromptRunner): void {
     let running = false;
 
     server.post<{ Body: unknown }>('/run', async (request, reply) => {
@@ -40,8 +35,18 @@ export function createPromptApiServer(runPrompt: PromptRunner) {
         running = true;
         logger.info({ promptLength: prompt.length }, '🆕 Running a prompt');
 
+        // The caller dropped the request, for example on its restart: nobody would read the
+        // answer, so the run stops and the next request does not get 409.
+        const controller = new AbortController();
+
+        reply.raw.on('close', () => {
+            if (!reply.raw.writableFinished) {
+                controller.abort();
+            }
+        });
+
         try {
-            const result = await runPrompt(prompt);
+            const result = await runPrompt(prompt, controller.signal);
 
             logger.info({
                 isError: result.isError,
@@ -56,7 +61,11 @@ export function createPromptApiServer(runPrompt: PromptRunner) {
                 ...result,
             });
         } catch (error) {
-            logger.error(error, '❌ Could not run the prompt');
+            if (controller.signal.aborted) {
+                logger.warn('🛑 The caller dropped the request, so the run was stopped');
+            } else {
+                logger.error(error, '❌ Could not run the prompt');
+            }
 
             return reply.code(502).send({
                 status: 'error',
@@ -66,6 +75,4 @@ export function createPromptApiServer(runPrompt: PromptRunner) {
             running = false;
         }
     });
-
-    return server;
 }
