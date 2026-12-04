@@ -15,5 +15,4 @@ export const ALERTMANAGER = 'alertmanager.telemetry.svc.cluster.local';
 
 export const VMAGENT = 'vmagent.telemetry.svc.cluster.local';
 
-/** Traefik (Certificate `traefik-tls` in the traefik chart), which forwards the public routes. */
 export const TRAEFIK = 'traefik.traefik.svc.cluster.local';
