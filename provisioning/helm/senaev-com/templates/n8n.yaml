@@ -87,7 +87,7 @@ spec:
         # Vault-backed secret so it is never committed to git, and it is encrypted
         # into the db using the same N8N_ENCRYPTION_KEY as the main container.
         - name: provision
-          image: docker.n8n.io/n8nio/n8n:latest
+          image: {{ .Values.n8n.image }}
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
@@ -185,7 +185,7 @@ spec:
               mountPath: /credentials-overwrite
       containers:
         - name: n8n
-          image: docker.n8n.io/n8nio/n8n:latest
+          image: {{ .Values.n8n.image }}
           ports:
             - name: http
               containerPort: 5678

@@ -283,14 +283,6 @@ In code: `createMtlsFastifyServer({ allowedCallers })` with every caller of the 
 `createMtlsScopeForFastifyServer(server, callers, (scope) => { ...routes })` per group of routes
 whose callers differ (senaev-utils `utils/mtls`). Add the routes inside the callback: a route
 added to a scope after it is registered skips its allowlist.
-
-n8n calls cluster-helper with the client certificate of the Secret `n8n-tls`. An HTTP Request node
-uses the "SSL Certificates" credential `cluster-helper-mtls` with `provideSslCertificates: true` and an
-`https://...:8443` URL. The credential is imported with empty fields; the `push-client-certificate`
-sidecar posts the files of `n8n-tls` to n8n's credential overwrite endpoint (`/credentials-overwrite`,
-a bearer token made for each pod) at start and on each renewal, and n8n fills the empty fields from
-it on every run, so a renewal needs no restart. Traefik refuses that path on `n8n.senaev.com`.
-
 ## Node shell
 
 Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`

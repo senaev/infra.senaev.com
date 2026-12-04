@@ -1,3 +1,19 @@
+## 2026-12-04 10:00 UTC — n8n pinned to 2.49.9
+
+`CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN` is in the n8n source but not in its docs, and the image
+was `:latest`, which moved to 3.4.4 on 2026-12-04. Without the token, n8n accepts one push per start
+and refuses the renewal ("Preset credentials can be set once"). So `n8n.image` is now the version the
+cluster runs; its source has the same token check, persistence and empty-field fill as 2.50.6:
+
+```
+$ n8n --version
+2.49.9
+imageID docker.n8n.io/n8nio/n8n@sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea
+Docker Hub n8nio/n8n:2.49.9 sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea
+```
+
+The owner removed the n8n paragraph from AGENTS.md.
+
 ## 2026-12-03 22:00 UTC — n8n gets a renewed client certificate without a restart
 
 The owner did not want n8n restarted on each renewal. n8n has no file-based client certificate: the
