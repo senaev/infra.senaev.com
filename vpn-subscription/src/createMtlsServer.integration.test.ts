@@ -2,7 +2,8 @@ import type { AddressInfo } from 'node:net';
 
 import type { FastifyPluginAsync } from 'fastify';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
-import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient';
+import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
     CONNECTION_CLOSED_BY_SERVER, createTestCa, fetchWithoutClientCertificate, issueTestCertificate, type TestCa,
 } from 'senaev-utils/src/utils/mtls/testPki';
@@ -33,16 +34,11 @@ let testCa: TestCa;
 let traefikClient: MtlsClient;
 let otherServiceClient: MtlsClient;
 
-async function createCallerClient(dnsName: string): Promise<MtlsClient> {
-    const files = await issueTestCertificate({
+function createCallerClient(dnsName: string): Promise<MtlsClient> {
+    return createTestMtlsClient({
         ca: testCa,
-        dnsName,
-        usage: 'client',
-    });
-
-    return createMtlsClient({
         origin,
-        credentials: new Signal(parseTlsCredentials(files)),
+        dnsName,
     });
 }
 

@@ -3,13 +3,12 @@ import type { AddressInfo } from 'node:net';
 
 import { createLogger } from 'senaev-utils/src/utils/createLogger';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
-import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient';
+import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
     N8N, TRAEFIK, VMAGENT,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
-import {
-    createTestCa, issueTestCertificate, type TestCa,
-} from 'senaev-utils/src/utils/mtls/testPki';
+import { createTestCa, issueTestCertificate } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
     afterAll, beforeAll, describe, expect, it,
@@ -43,19 +42,6 @@ let traefikClient: MtlsClient;
 let vmagentClient: MtlsClient;
 let otherServiceClient: MtlsClient;
 
-async function createClient(ca: TestCa, origin: string, dnsName: string): Promise<MtlsClient> {
-    const files = await issueTestCertificate({
-        ca,
-        dnsName,
-        usage: 'client',
-    });
-
-    return createMtlsClient({
-        origin,
-        credentials: new Signal(parseTlsCredentials(files)),
-    });
-}
-
 beforeAll(async () => {
     const ca = await createTestCa();
     const serverFiles = await issueTestCertificate({
@@ -86,9 +72,21 @@ beforeAll(async () => {
     const origin = `https://localhost:${mtlsPort}`;
 
     healthOrigin = `http://127.0.0.1:${healthPort}`;
-    traefikClient = await createClient(ca, origin, TRAEFIK);
-    vmagentClient = await createClient(ca, origin, VMAGENT);
-    otherServiceClient = await createClient(ca, origin, N8N);
+    traefikClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: TRAEFIK,
+    });
+    vmagentClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: VMAGENT,
+    });
+    otherServiceClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: N8N,
+    });
 });
 
 afterAll(async () => {

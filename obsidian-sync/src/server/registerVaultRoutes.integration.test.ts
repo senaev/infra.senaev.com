@@ -3,10 +3,9 @@ import type { AddressInfo } from 'node:net';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
-import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import {
-    createTestCa, issueTestCertificate, type TestCa,
-} from 'senaev-utils/src/utils/mtls/testPki';
+import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient';
+import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { createTestCa, issueTestCertificate } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
     afterAll, beforeAll, describe, expect, it,
@@ -64,19 +63,6 @@ let nextjsAppClient: MtlsClient;
 let otherServiceClient: MtlsClient;
 let vmagentClient: MtlsClient;
 
-async function createClient(ca: TestCa, origin: string, dnsName: string): Promise<MtlsClient> {
-    const files = await issueTestCertificate({
-        ca,
-        dnsName,
-        usage: 'client',
-    });
-
-    return createMtlsClient({
-        origin,
-        credentials: new Signal(parseTlsCredentials(files)),
-    });
-}
-
 beforeAll(async () => {
     const ca = await createTestCa();
     const serverFiles = await issueTestCertificate({
@@ -101,10 +87,26 @@ beforeAll(async () => {
     const { port } = server.server.address() as AddressInfo;
     const origin = `https://localhost:${port}`;
 
-    allowedClient = await createClient(ca, origin, CLUSTER_HELPER);
-    nextjsAppClient = await createClient(ca, origin, NEXTJS_APP);
-    otherServiceClient = await createClient(ca, origin, 'nextjs-app.test.svc.cluster.local');
-    vmagentClient = await createClient(ca, origin, VMAGENT);
+    allowedClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: CLUSTER_HELPER,
+    });
+    nextjsAppClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: NEXTJS_APP,
+    });
+    otherServiceClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: 'nextjs-app.test.svc.cluster.local',
+    });
+    vmagentClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: VMAGENT,
+    });
 });
 
 afterAll(async () => {
