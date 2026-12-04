@@ -407,23 +407,10 @@ for this repository.
 
 ## Shared Package: senaev-utils
 
-`senaev-utils/` holds the shared TypeScript library, moved here from its own repo with its full history. It ships raw source (`files: ["src"]`, no build step), so consumers import the TypeScript directly.
-
-Most services consume it by path (`"senaev-utils": "file:../senaev-utils"`), which npm links into
-`node_modules`. Claude Code and Codex pin exact versions from npm and upgrade when their manifests
-and lockfiles are updated.
-
-`.github/workflows/publish-senaev-utils.yml` lints, tests and typechecks the package, then
-publishes `1.0.0-ci.<run_id>.<attempt>` under the `ci` dist-tag on pushes to `main` that touch
-`senaev-utils/**`. The external consumer `supabase-list-notes` also pins a published version.
-To support it, keep `@types/node` in `dependencies`, `engines.node` at `>=18`, and the mTLS
-client on undici 6.x (`undici` 7 needs Node 20.18).
-
-Services linking the library use the repository root as their Docker context and share its
-`.dockerignore`. The deployment planner rebuilds those services when the library changes.
-Context exceptions are declared in the deployment config.
-
-Publishing uses npm **trusted publishing** (OIDC, no token). The trusted publisher on npmjs.com is bound to both the repository and the workflow filename, so renaming either breaks publishing until it is updated.
+- Reuse shared TypeScript helpers from [`senaev-utils/`](senaev-utils/).
+- Services using `file:../senaev-utils` rebuild when the library changes. Claude Code and Codex
+  pin exact npm releases. Update their manifests and lockfiles to upgrade them.
+- Keep the published package compatible with Node 18 for external consumers.
 
 ## Secrets Management
 
