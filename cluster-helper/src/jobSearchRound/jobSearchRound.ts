@@ -1,3 +1,5 @@
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+
 import { logger } from '../logger';
 
 import {
@@ -21,10 +23,6 @@ export function createJobSearchRoundPrompt(date: string, time: string): string {
         `Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now ${date} ${time} UTC.`,
         JOB_SEARCH_ROUND_ANSWER_FORMAT,
     ].join('\n\n');
-}
-
-function getErrorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -118,7 +116,7 @@ export function createJobSearchRound({
                     }
 
                     logger.error(error, '❌ The job search round failed');
-                    await notifySafely(`⚠️ Failed to run the job search round: ${getErrorMessage(error)}`);
+                    await notifySafely(`⚠️ Failed to run the job search round: ${stringifyUnknownError(error)}`);
                 })
                 .finally(() => {
                     current = undefined;

@@ -1,4 +1,5 @@
 import { replaceWikiLinksWithHighlights } from 'senaev-utils/src/obsidianMarkdown/replaceWikiLinksWithHighlights';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
 import { logger } from '../logger';
 
@@ -78,7 +79,7 @@ export async function deliverJobSearchRoundReport(report: JobSearchRoundReport, 
             err: reason,
             target,
         }, '❌ Failed to deliver a job search round report');
-        failures.push(`${target}: ${reason instanceof Error ? reason.message : String(reason)}`);
+        failures.push(`${target}: ${stringifyUnknownError(reason)}`);
     });
 
     return failures;
