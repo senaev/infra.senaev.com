@@ -10,7 +10,6 @@ vi.mock('../env', () => {
     return {
         OBSIDIAN_TASKS_CHAT_ID: 'tasks-chat',
         TRICKY_DAD_CHAT_ID: 'tricky-dad-chat',
-        LLM_SERVER_URL: 'http://llm-server:8080',
         OPENROUTER_API_KEY: 'key',
         API_DOMAIN: 'example.com',
     };
@@ -70,7 +69,7 @@ beforeEach(() => {
 });
 
 describe('planTrickyDadCommand', () => {
-    it('asks only the enabled providers: OpenRouter, not the disabled llm-server', async () => {
+    it('asks OpenRouter', async () => {
         answerWith({ items: ['Хлеб'] });
 
         await planTrickyDadCommand('купи хлеб', 'Tricky Dad Telegram chat');
