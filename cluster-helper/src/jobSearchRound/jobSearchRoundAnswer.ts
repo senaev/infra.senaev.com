@@ -35,6 +35,42 @@ export type JobSearchRoundAnswer = {
     broken: string | undefined;
 };
 
+/** The format of `JobSearchRoundAnswer` for the prompt: the LLM learns it only from here. */
+export const JOB_SEARCH_ROUND_ANSWER_FORMAT = `Answer with one JSON object and nothing around it. I turn it into the message: I add the numbers, the kinds, the first and last lines, and the \`>\` quotes of the drafts.
+
+{
+  "apply": {
+    "title": "the company and the role, or what to say when nothing is worth applying",
+    "text": "what to do and why",
+    "link": "the link to the posting, or null",
+    "coverLetter": "the draft cover letter, or null",
+    "referral": {
+      "text": "who can refer me and how, or that there is nobody",
+      "message": "the draft message to them, or null"
+    }
+  },
+  "followUps": [
+    {
+      "title": "the company file link and the subject",
+      "text": "what to do and why",
+      "message": "the draft message, or null"
+    }
+  ],
+  "followUpNote": "one line about the companies that wait and need no move from me, or null",
+  "improveFramework": {
+    "title": "the change in short",
+    "text": "what to change and why",
+    "proposedText": "the text to add to a note, or null"
+  },
+  "improveChances": {
+    "title": "the change in short",
+    "text": "what to change, why, and the first concrete step"
+  },
+  "broken": "the What's broken paragraph, or null"
+}
+
+Every "title" and "text" is required. "followUps" is an empty list when nothing needs my move; "referral" is null when there is no posting. "title" and "text" are Markdown with Obsidian links such as [[Career opportunities in Company A]]. Drafts and "proposedText" are plain text with newlines, without \`>\`.`;
+
 class InvalidAnswerError extends Error {}
 
 function readString(object: Record<string, unknown>, key: string): string {

@@ -18,7 +18,7 @@ function isValidTime(time: unknown): time is string {
 }
 
 export function registerJobSearchRoutes(server: Pick<FastifyInstance, 'post'>): void {
-    // cluster-helper's /job-search/round-report: the answer of a job search round, as posted to Telegram.
+    // From cluster-helper's job search round: the answer of a round, as posted to Telegram.
     server.post<{ Body: unknown }>('/job-search/recommendations', async (request, reply) => {
         const body = isObjectOrArray(request.body) ? request.body : {};
         const {

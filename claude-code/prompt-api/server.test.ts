@@ -1,9 +1,10 @@
+import Fastify from 'fastify';
 import {
     describe, expect, it,
 } from 'vitest';
 
-import { PromptResult } from './runPrompt';
-import { createPromptApiServer } from './server';
+import { PromptResult, PromptRunner } from './runPrompt';
+import { registerPromptApiRoutes } from './server';
 
 const RESULT: PromptResult = {
     result: '☀️ Sunny, 12–21 °C',
@@ -13,14 +14,15 @@ const RESULT: PromptResult = {
     costUsd: 0.01,
 };
 
-describe('createPromptApiServer', () => {
-    it('answers the health check', async () => {
-        const server = createPromptApiServer(() => Promise.resolve(RESULT));
-        const response = await server.inject({ url: '/health' });
+function createPromptApiServer(runPrompt: PromptRunner) {
+    const server = Fastify();
 
-        expect(response.statusCode).toBe(200);
-    });
+    registerPromptApiRoutes(server, runPrompt);
 
+    return server;
+}
+
+describe('registerPromptApiRoutes', () => {
     it('runs the prompt and returns its result', async () => {
         const prompts: string[] = [];
         const server = createPromptApiServer((prompt) => {

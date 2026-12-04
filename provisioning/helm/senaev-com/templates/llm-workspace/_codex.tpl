@@ -3,6 +3,20 @@
 {{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-codex-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
 ---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ printf "%s-codex-tls" .Values.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: {{ printf "%s-codex-tls" .Values.name }}
+  dnsNames:
+    - {{ printf "%s-codex.%s.svc.cluster.local" .Values.name .Release.Namespace }}
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -43,15 +57,19 @@ spec:
           securityContext:
 {{ include "senaev-com.llmWorkspace.containerAccess" . | indent 12 }}
           # The prompt API of start.sh: POST /run with { "prompt": "..." } runs `codex exec` without
-          # approvals and answers with the result when the run ends. Only n8n can reach it. The
-          # probe checks only the API, which starts before the login check.
+          # approvals and answers with the result when the run ends. Only cluster-helper can call
+          # it. The probe checks only the API, which starts before the login check.
           ports:
-            - name: prompt-api
-              containerPort: 8080
+            # Plain HTTP with only /health, for the kubelet, which cannot present a certificate.
+            - name: health
+              containerPort: 8081
+            # POST /run, behind mTLS.
+            - name: mtls
+              containerPort: 8443
           readinessProbe:
             httpGet:
               path: /health
-              port: prompt-api
+              port: health
             periodSeconds: 10
           resources:
             requests:
@@ -99,7 +117,17 @@ spec:
               mountPath: /AGENTS.md
               subPath: AGENTS.md
               readOnly: true
+            # The whole directory, never subPath or env: only a directory mount follows renewals.
+            # The path is MTLS_DIRECTORY in senaev-utils, which the prompt API reads. The agent runs
+            # in this container, so it can read the server key (accepted, as in Code Tools): the
+            # certificate is for server auth only, so it cannot call other services.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
       volumes:
+        - name: mtls
+          secret:
+            secretName: {{ printf "%s-codex-tls" .Values.name }}
         # CODEX_HOME (~/.codex): the login, the remote control enrollment and the session history.
         - name: data
           hostPath:
@@ -127,13 +155,14 @@ spec:
   selector:
     app: {{ printf "%s-codex" .Values.name }}
   ports:
-    - name: prompt-api
-      port: 8080
-      targetPort: prompt-api
+    - name: mtls
+      port: 8443
+      targetPort: mtls
       protocol: TCP
 ---
-# Remote control makes outbound connections only. The prompt API has no token and runs prompts
-# without approvals: the only ingress is n8n of this namespace, on the API port.
+# Remote control makes outbound connections only. The prompt API runs prompts without approvals:
+# the only ingress is cluster-helper, on the mTLS port, which also checks the name in its client
+# certificate. The health port 8081 has no rule: only the kubelet uses it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -149,9 +178,9 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app: n8n
+              app: cluster-helper
       ports:
         - protocol: TCP
-          port: 8080
+          port: 8443
 {{- end }}
 {{- end -}}
