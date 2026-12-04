@@ -410,7 +410,6 @@ for this repository.
 - Reuse shared TypeScript helpers from [`senaev-utils/`](senaev-utils/).
 - Services using `file:../senaev-utils` rebuild when the library changes. For services that pin
   an npm release, update their manifests and lockfiles to upgrade.
-- Keep the published package compatible with Node 18 for external consumers.
 
 ## Secrets Management
 
