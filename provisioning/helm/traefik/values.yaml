@@ -16,7 +16,7 @@ image: traefik:v3.2
 # Every public route. Traefik reads only its own namespace: each backend is an ExternalName
 # Service here, <namespace>-<service>, pointing at <service>.<namespace>.svc.cluster.local.
 # A route has host, namespace, service and port; optional path (default /), pathType
-# (Prefix or Exact), pathRegexp (instead of path) and scheme (h2c). namespace and middlewares can also be set per entry.
+# (Prefix or Exact) and scheme (h2c). namespace and middlewares can also be set per entry.
 ingressRoutes:
   - name: senaev-com-direct
     traefik: hetzner
@@ -63,18 +63,6 @@ ingressRoutes:
       - host: static.senaev.com
         service: cluster-helper
         port: 3000
-  # n8n's credential overwrite endpoint is only for its sidecar: 403 from outside. n8n matches
-  # routes case-insensitively, so the regexp does too. The longer rule wins over the
-  # n8n.senaev.com route above.
-  - name: senaev-com-n8n-credentials-overwrite
-    traefik: hetzner
-    namespace: senaev-com
-    middlewares: [deny-all]
-    routes:
-      - host: n8n.senaev.com
-        pathRegexp: (?i)^/+credentials-overwrite
-        service: n8n
-        port: 5678
   - name: senaev-com-prowlarr
     traefik: hetzner
     namespace: senaev-com
@@ -241,10 +229,6 @@ middlewares:
   public-static-path-prefix:
     addPrefix:
       prefix: /public-static
-  # 403 for every client: no request comes from this address.
-  deny-all:
-    ipAllowList:
-      sourceRange: [255.255.255.255/32]
 
 # Middleware <name>-basicauth; its htpasswd users come from this senaev-com-kv property.
 basicAuth:

@@ -13,7 +13,8 @@
 # push-client-certificate sidecar pushes the files of the cert-manager Secret
 # n8n-tls into n8n's credential overwrite endpoint at start and on renewal, and
 # n8n fills the empty fields from it on each run. No restart on renewal.
-# The endpoint token is new for each pod and never leaves it.
+# The endpoint shares the public port, so its path and its bearer token are
+# both random, new for each pod, and never leave it.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -166,9 +167,11 @@ spec:
             - name: provisioning
               mountPath: /provisioning
               readOnly: true
-        # A new token for the credential overwrite endpoint on each pod start,
-        # shared only with the sidecar through a memory volume.
-        - name: credentials-overwrite-token
+        # A new path and token for the credential overwrite endpoint on each
+        # pod start, shared only with the sidecar through a memory volume.
+        # Without a token n8n accepts only one push per start, so a renewal
+        # would be refused.
+        - name: credentials-overwrite-secrets
           image: busybox:1.37.0-uclibc
           securityContext:
             runAsUser: 1000
@@ -179,7 +182,9 @@ spec:
             - |
               set -e
               umask 077
-              head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > /credentials-overwrite/token
+              for name in endpoint token; do
+                head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "/credentials-overwrite/$name"
+              done
           volumeMounts:
             - name: credentials-overwrite
               mountPath: /credentials-overwrite
@@ -236,10 +241,9 @@ spec:
                   name: senaev-com-kv-secrets
                   key: N8N_ENCRYPTION_KEY
                   optional: false
-            # POST /credentials-overwrite, used by the push-client-certificate
-            # sidecar. Traefik refuses this path on n8n.senaev.com.
-            - name: CREDENTIALS_OVERWRITE_ENDPOINT
-              value: credentials-overwrite
+            # POST /<random path>, used by the push-client-certificate sidecar.
+            - name: CREDENTIALS_OVERWRITE_ENDPOINT_FILE
+              value: /credentials-overwrite/endpoint
             - name: CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN_FILE
               value: /credentials-overwrite/token
             # Keep the pushed certificate (encrypted) in the db across restarts.
@@ -282,8 +286,10 @@ spec:
           env:
             - name: CERTIFICATE_DIRECTORY
               value: /mtls
-            - name: OVERWRITE_URL
-              value: http://127.0.0.1:5678/credentials-overwrite
+            - name: N8N_URL
+              value: http://127.0.0.1:5678
+            - name: ENDPOINT_FILE
+              value: /credentials-overwrite/endpoint
             - name: TOKEN_FILE
               value: /credentials-overwrite/token
           resources:

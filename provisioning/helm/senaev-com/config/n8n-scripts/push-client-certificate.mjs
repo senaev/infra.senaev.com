@@ -3,7 +3,7 @@
 // Secret n8n-tls into n8n's credential overwrite endpoint when the sidecar starts and whenever
 // cert-manager renews them, so n8n needs no restart. n8n stores the overwrite in its db
 // (CREDENTIALS_OVERWRITE_PERSISTENCE) and fills the empty fields of every httpSslAuth credential
-// from it on each run. It never logs a certificate or a key.
+// from it on each run. It never logs a certificate, a key, the endpoint path or the token.
 import {
     createHash, createPrivateKey, X509Certificate,
 } from 'node:crypto';
@@ -11,7 +11,8 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const CERTIFICATE_DIRECTORY = requireEnv('CERTIFICATE_DIRECTORY');
-const OVERWRITE_URL = requireEnv('OVERWRITE_URL');
+const N8N_URL = requireEnv('N8N_URL');
+const ENDPOINT_FILE = requireEnv('ENDPOINT_FILE');
 const TOKEN_FILE = requireEnv('TOKEN_FILE');
 
 // The kubelet updates a mounted Secret about a minute after it changes; renewal is 72 h before expiry.
@@ -64,8 +65,9 @@ function describeCertificate({ cert, key }) {
 }
 
 async function pushCertificate(files) {
+    const endpoint = (await readFile(ENDPOINT_FILE, 'utf8')).trim();
     const token = (await readFile(TOKEN_FILE, 'utf8')).trim();
-    const response = await fetch(OVERWRITE_URL, {
+    const response = await fetch(`${N8N_URL}/${endpoint}`, {
         method: 'POST',
         headers: {
             authorization: `Bearer ${token}`,
@@ -75,8 +77,8 @@ async function pushCertificate(files) {
     });
 
     if (!response.ok) {
-        // The error body of this endpoint is a fixed message without the request data.
-        throw new Error(`n8n credential overwrite failed with ${response.status}: ${await response.text()}`);
+        // Only the status: n8n's 404 page repeats the request path, which is secret.
+        throw new Error(`n8n credential overwrite failed with ${response.status}`);
     }
 }
 

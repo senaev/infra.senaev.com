@@ -1,3 +1,21 @@
+## 2026-12-04 10:15 UTC — overwrite endpoint on a random path; Traefik rule removed
+
+The owner wanted the endpoint protected in the pod, not by Traefik. n8n serves it on the public
+port 5678 and has no setting to bind it elsewhere, so its path is now random too:
+`CREDENTIALS_OVERWRITE_ENDPOINT_FILE` and `..._AUTH_TOKEN_FILE` each read 64 random hex characters
+that the init container writes for each pod. The Traefik route, `deny-all` and `pathRegexp` are gone.
+The token stays: without it n8n accepts one push per start ("Preset credentials can be set once").
+n8n's 404 page repeats the path, so the sidecar logs only the status of a failed push.
+
+```
+old fixed path:                      404
+random path, no token:               401
+random path, uppercase, no token:    401
+after v2 push:                       {"cn":"n8n-v2"}
+after v1 push (second, no restart):  {"cn":"n8n-v1"}
+path in n8n log:                     0
+```
+
 ## 2026-12-04 10:00 UTC — n8n pinned to 2.49.9
 
 `CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN` is in the n8n source but not in its docs, and the image
