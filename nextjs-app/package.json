@@ -4,12 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && npm run build:server",
+    "build:server": "esbuild server/main.ts --bundle --platform=node --format=cjs --target=node24 --external:next --outfile=.next/standalone/nextjs-app/main.js",
     "typegen": "next typegen"
   },
   "dependencies": {
     "@next/font": "14.2.15",
     "classnames": "2.5.1",
+    "fastify": "5.12.6",
     "github-slugger": "2.0.0",
     "highlight.js": "11.11.1",
     "is-number": "7.0.0",
@@ -27,6 +29,7 @@
     "@types/node": "25.3.3",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "esbuild": "0.28.2",
     "typescript": "5.9.3"
   }
 }

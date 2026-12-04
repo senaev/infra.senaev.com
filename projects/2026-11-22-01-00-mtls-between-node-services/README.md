@@ -200,9 +200,9 @@ Still open:
   their public routes are in a TRAEFIK scope (`traefik.traefik.svc.cluster.local`, Certificate
   `traefik-tls`), each route has `mtls: true` and a ServersTransport, and port 3000 is gone. Switched
   in one deploy, with a short outage of these hosts accepted by the owner.
-- Traefik → nextjs-app is plain HTTP: `next start` cannot ask for a client certificate, and the
-  kubelet probes and the metrics scrape use the same port; it needs a custom server with a separate
-  plain port for them.
+- [x] Traefik → nextjs-app uses mTLS on `8443` (PR `nextjs-app-mtls`): a custom server
+  (`nextjs-app/server/`) runs Next's request handler behind Fastify. TRAEFIK gets the site, VMAGENT
+  only `/api/metrics`; a plain port 8080 serves only `/api/health` to the probes. Port 3000 is gone.
 
 ## Risks
 
