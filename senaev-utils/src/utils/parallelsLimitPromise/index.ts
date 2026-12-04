@@ -1,30 +1,30 @@
-import { type AsyncFunction, parallelLimit } from 'async';
-
 import { PositiveInteger } from '../../types/Number/PositiveInteger';
 
-export function parallelsLimitPromise<T>(functions: (() => Promise<T>)[], limit: PositiveInteger): Promise<T[]> {
-    return new Promise<T[]>((resolve, reject) => {
-        const tasks = functions.map<AsyncFunction<T>>((asyncFunction) => (callback) => {
-            asyncFunction()
-                .then((result) => {
-                    callback(null, result);
-                })
-                .catch((error) => {
-                    callback(error);
-                });
-        });
+/**
+ * Runs the functions with at most `limit` of them at once, and returns their results in the order
+ * of `functions`. When one rejects, no new function starts and the promise rejects with its error;
+ * the functions already running are not awaited.
+ */
+export function parallelsLimitPromise<T>(functions: readonly (() => Promise<T>)[], limit: PositiveInteger): Promise<T[]> {
+    const results = new Array<T>(functions.length);
+    let nextIndex = 0;
+    let failed = false;
 
-        parallelLimit<T>(
-            tasks,
-            limit,
-            (error, result) => {
-                if (error) {
-                    error.message = `parallelsLimitPromise error=[${error.message}]`;
-                    reject(error);
-                } else {
-                    resolve(result as T[]);
-                }
+    const work = async (): Promise<void> => {
+        while (!failed && nextIndex < functions.length) {
+            const index = nextIndex;
+
+            nextIndex += 1;
+
+            try {
+                results[index] = await functions[index]!();
+            } catch (error) {
+                failed = true;
+                throw error;
             }
-        );
-    });
+        }
+    };
+    const workers = Array.from({ length: Math.min(limit, functions.length) }, work);
+
+    return Promise.all(workers).then(() => results);
 }
