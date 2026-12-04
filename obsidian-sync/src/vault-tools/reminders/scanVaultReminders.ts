@@ -5,8 +5,9 @@ import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
 import type { ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
-import { mapWithConcurrency } from 'senaev-utils/src/utils/Promise/mapWithConcurrency/mapWithConcurrency';
+import { parallelsLimitPromise } from 'senaev-utils/src/utils/parallelsLimitPromise';
 
 import { isNotePath } from '../access/vaultAccess';
 import { type PathError, walkVault } from '../access/walkVault';
@@ -16,7 +17,7 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 import { findReminderLines, type ReminderLine } from './findReminderLines';
 
 /** How many notes are read at once. */
-const PARALLEL_READS = 32;
+const PARALLEL_READS = 32 as PositiveInteger;
 
 /** A reminder as the tools return it: where it is, its line as written, and its fields. */
 export type VaultReminder = {
@@ -54,7 +55,7 @@ export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteSc
 
     // One read at a time took about 14 s on a vault of about 3,800 notes, longer than the 5 s that
     // a tool call waits before it answers with a running operation.
-    const reads = await mapWithConcurrency(paths, PARALLEL_READS, async (path) => {
+    const readNote = async (path: string) => {
         try {
             const absolutePath = join(config.root, path);
             const content = await readTextFile(absolutePath, execution);
@@ -71,7 +72,9 @@ export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteSc
                 error: stringifyUnknownError(error),
             };
         }
-    });
+    };
+    const readFunctions = paths.map((path) => () => readNote(path));
+    const reads = await parallelsLimitPromise(readFunctions, PARALLEL_READS);
 
     for (const read of reads) {
         const { path } = read;
