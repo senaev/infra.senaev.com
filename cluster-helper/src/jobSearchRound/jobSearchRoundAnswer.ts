@@ -218,18 +218,23 @@ function quote(text: string | undefined): string | undefined {
         .join('\n');
 }
 
-/** The first paragraph of a recommendation: its number, kind and title in bold, then its text. */
-function recommendation(number: number, kind: string, { title, text }: { title: string; text: string }): string {
-    const trimmed = title.trim();
-    const hasEndMark = [
-        '.',
-        '!',
-        '?',
-        ':',
-    ].some((mark) => trimmed.endsWith(mark));
-    const sentence = hasEndMark ? trimmed : `${trimmed}.`;
+/**
+ * A section heading. Level 3, because the LLM Recommendations Log puts each record under its own
+ * level 2 heading.
+ */
+function heading(title: string): string {
+    return `### ${title}`;
+}
 
-    return `**${number}. ${kind}: ${sentence}** ${text.trim()}`;
+/** A recommendation: a heading with its kind and title, then its text. */
+function recommendation(kind: string, { title, text }: { title: string; text: string }): string[] {
+    const trimmed = title.trim();
+    const withoutPeriod = trimmed.endsWith('.') ? trimmed.slice(0, -1) : trimmed;
+
+    return [
+        heading(`${kind}: ${withoutPeriod}`),
+        text.trim(),
+    ];
 }
 
 /** The answer as one Markdown message: the same text goes to Telegram and to the LLM Recommendations Log. */
@@ -237,25 +242,34 @@ export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, date: s
     const {
         apply, followUps, followUpNote, improveFramework, improveChances, broken,
     } = answer;
+    const brokenParagraphs = broken === undefined
+        ? []
+        : [
+            heading('What\'s broken'),
+            broken.trim(),
+        ];
     const followUpParagraphs = followUps.length === 0
-        ? ['**2. Follow up:** nothing needs your move now.']
+        ? [
+            heading('Follow up'),
+            'Nothing needs your move now.',
+        ]
         : followUps.flatMap((followUp) => [
-            recommendation(2, 'Follow up', followUp),
+            ...recommendation('Follow up', followUp),
             quote(followUp.message),
         ]);
     const paragraphs = [
         `**Job search round, ${date}**`,
-        recommendation(1, 'Apply', apply),
+        ...recommendation('Apply', apply),
         apply.link?.trim(),
         quote(apply.coverLetter),
         apply.referral === undefined ? undefined : `Referral: ${apply.referral.text.trim()}`,
         quote(apply.referral?.message),
         ...followUpParagraphs,
         followUpNote?.trim(),
-        recommendation(3, 'Improve the framework', improveFramework),
+        ...recommendation('Improve the framework', improveFramework),
         quote(improveFramework.proposedText),
-        recommendation(4, 'Improve my chances', improveChances),
-        broken === undefined ? undefined : `**What's broken:** ${broken.trim()}`,
+        ...recommendation('Improve my chances', improveChances),
+        ...brokenParagraphs,
         `Details: LLM Work Log, ${date} ${time} UTC`,
     ];
 
