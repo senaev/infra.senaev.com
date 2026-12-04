@@ -4,13 +4,17 @@ import type {
 import { replaceWikiLinksWithHighlights } from 'senaev-utils/src/obsidianMarkdown/replaceWikiLinksWithHighlights';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { formatJobSearchRoundAnswer, parseJobSearchRoundAnswer } from './jobSearchRoundAnswer';
 import { logger } from './logger';
 
 export type JobSearchRoundReport = {
     /** The start time of the round in UTC, `YYYY-MM-DD` and `HH:MM`: the heading of its log record. */
     date: string;
     time: string;
-    /** The answer of the round: Telegram Rich Markdown with Obsidian `[[links]]`. */
+    /**
+     * In the request: the answer of the round, the JSON of `JobSearchRoundAnswer`. To the targets: that
+     * answer as Telegram Rich Markdown with Obsidian `[[links]]`.
+     */
     text: string;
 };
 
@@ -30,7 +34,8 @@ function isJobSearchRoundReport(body: unknown): body is JobSearchRoundReport {
 }
 
 /**
- * The one call of the n8n `job-search-round` workflow after a round: posts the answer to Telegram,
+ * The one call of the n8n `job-search-round` workflow after a round: turns its JSON answer into one
+ * Markdown message (an answer that is not that JSON goes as it came, with a warning), posts it to Telegram,
  * with the Obsidian links turned into highlights, and adds it, links unchanged, to the LLM
  * Recommendations Log. Both run at once and neither waits for the other, so a failed log write
  * cannot stop the message. Nothing is retried: a second message would be a duplicate.
@@ -55,13 +60,28 @@ export function registerJobSearchRoundReportRoute<RawServer extends RawServerBas
             textLength: report.text.length,
         }, '🆕 Received a job search round report');
 
+        const parsed = parseJobSearchRoundAnswer(report.text);
+        let text: string;
+
+        if ('answer' in parsed) {
+            text = formatJobSearchRoundAnswer(parsed.answer, report.date, report.time);
+        } else {
+            // The round's recommendations must not be lost: deliver the answer as it came.
+            logger.warn({
+                date: report.date,
+                time: report.time,
+                reason: parsed.error,
+            }, '⚠️ The job search round answer is not the structured JSON, delivering it as it is');
+            text = `⚠️ The round didn't answer with the structured JSON (${parsed.error}), so this is its answer as it came.\n\n${report.text}`;
+        }
+
         // Each delivery starts in its own async function, so even a synchronous throw, e.g. in the
         // link conversion, fails only that delivery.
         const deliveries = [
             {
                 target: 'Telegram',
                 deliver: async () => {
-                    const replaceWikiLinksWithHighlightsResult = replaceWikiLinksWithHighlights(report.text);
+                    const replaceWikiLinksWithHighlightsResult = replaceWikiLinksWithHighlights(text);
 
                     await targets.sendTelegramMessage(replaceWikiLinksWithHighlightsResult);
                 },
@@ -69,7 +89,11 @@ export function registerJobSearchRoundReportRoute<RawServer extends RawServerBas
             {
                 target: 'LLM Recommendations Log',
                 deliver: async () => {
-                    await targets.addToRecommendationsLog(report);
+                    await targets.addToRecommendationsLog({
+                        date: report.date,
+                        time: report.time,
+                        text,
+                    });
                 },
             },
         ];

@@ -9,6 +9,7 @@ vi.mock('./logger', () => {
     return {
         logger: {
             info: vi.fn(),
+            warn: vi.fn(),
             error: vi.fn(),
         },
     };
@@ -19,10 +20,46 @@ const addToRecommendationsLog = vi.fn<(report: { date: string; time: string; tex
 
 let server: ReturnType<typeof Fastify>;
 
+const answer = {
+    apply: {
+        title: 'nothing this round',
+        text: 'No new position fits.',
+    },
+    followUps: [
+        {
+            title: '[[Career opportunities in Nebius]]',
+            text: 'Check your email.',
+        },
+    ],
+    improveFramework: {
+        title: 'nothing',
+        text: 'No change.',
+    },
+    improveChances: {
+        title: 'practice live coding',
+        text: 'Nebius asks for it.',
+    },
+};
+
 const report = {
     date: '2026-11-25',
     time: '04:00',
-    text: '**Job search round, 2026-11-25**\n\nSee [[Career opportunities in Nebius]]',
+    text: JSON.stringify(answer),
+};
+
+const formattedText = [
+    '**Job search round, 2026-11-25**',
+    '**1. Apply: nothing this round.** No new position fits.',
+    '**2. Follow up: [[Career opportunities in Nebius]].** Check your email.',
+    '**3. Improve the framework: nothing.** No change.',
+    '**4. Improve my chances: practice live coding.** Nebius asks for it.',
+    'Details: LLM Work Log, 2026-11-25 04:00 UTC',
+].join('\n\n');
+
+const formattedReport = {
+    date: report.date,
+    time: report.time,
+    text: formattedText,
 };
 
 beforeEach(() => {
@@ -48,15 +85,34 @@ function post(body: unknown) {
 }
 
 describe('POST /job-search/round-report', () => {
-    it('sends the message with links turned into highlights and logs the text with links unchanged', async () => {
+    it('turns the JSON answer into a message, sends it with links as highlights and logs it with links unchanged', async () => {
         const response = await post(report);
 
         expect(response.statusCode).toBe(200);
         const body = response.json();
 
         expect(body).toEqual({ status: 'ok' });
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith('**Job search round, 2026-11-25**\n\nSee ==Career opportunities in Nebius==');
-        expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith(report);
+        const telegramText = formattedText.replace('[[Career opportunities in Nebius]]', '==Career opportunities in Nebius==');
+
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(telegramText);
+        expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith(formattedReport);
+    });
+
+    it('delivers an answer that is not the JSON as it came, after a warning', async () => {
+        const response = await post({
+            ...report,
+            text: '**Job search round, 2026-11-25**',
+        });
+
+        expect(response.statusCode).toBe(200);
+        const text = '⚠️ The round didn\'t answer with the structured JSON (the answer is not JSON), so this is its answer as it came.\n\n**Job search round, 2026-11-25**';
+
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(text);
+        expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith({
+            date: report.date,
+            time: report.time,
+            text,
+        });
     });
 
     it('starts both deliveries without waiting for the other', async () => {
@@ -102,7 +158,7 @@ describe('POST /job-search/round-report', () => {
             status: 'error',
             message: 'Telegram: Telegram answered 500',
         });
-        expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith(report);
+        expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith(formattedReport);
     });
 
     it('names both targets when both fail', async () => {

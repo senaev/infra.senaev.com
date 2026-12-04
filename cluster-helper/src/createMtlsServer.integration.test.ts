@@ -56,11 +56,36 @@ const TORRENT_EVENT = {
     tracker: '',
 };
 
+const ROUND_ANSWER = {
+    apply: {
+        title: 'nothing this round',
+        text: 'No new position fits.',
+    },
+    followUps: [],
+    improveFramework: {
+        title: 'nothing',
+        text: 'No change.',
+    },
+    improveChances: {
+        title: 'practice live coding',
+        text: 'Nebius asks for it.',
+    },
+};
+
 const ROUND_REPORT = {
     date: '2026-12-03',
     time: '04:00',
-    text: 'Job search round',
+    text: JSON.stringify(ROUND_ANSWER),
 };
+
+const ROUND_MESSAGE = [
+    '**Job search round, 2026-12-03**',
+    '**1. Apply: nothing this round.** No new position fits.',
+    '**2. Follow up:** nothing needs your move now.',
+    '**3. Improve the framework: nothing.** No change.',
+    '**4. Improve my chances: practice live coding.** Nebius asks for it.',
+    'Details: LLM Work Log, 2026-12-03 04:00 UTC',
+].join('\n\n');
 
 const publicWebhook = vi.fn();
 
@@ -279,13 +304,18 @@ describe('the mTLS server of cluster-helper', () => {
         const request = postJson(ROUND_REPORT);
         const response = await n8nClient.fetch('/job-search/round-report', request);
         const expectedMessage = expect.objectContaining({
+            text: ROUND_MESSAGE,
             chatId: 'job-search-chat',
             token: 'bot-token',
         });
 
         expect(response.status).toBe(200);
         expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(expectedMessage);
-        expect(addJobSearchRecommendations).toHaveBeenCalledExactlyOnceWith(ROUND_REPORT);
+        expect(addJobSearchRecommendations).toHaveBeenCalledExactlyOnceWith({
+            date: ROUND_REPORT.date,
+            time: ROUND_REPORT.time,
+            text: ROUND_MESSAGE,
+        });
     });
 
     it('refuses the n8n routes to the other callers and does nothing', async () => {
