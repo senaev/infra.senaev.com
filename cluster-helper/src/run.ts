@@ -113,8 +113,6 @@ export async function run(): Promise<void> {
         webhookSecretToken,
     });
 
-    logStartupStep('public routes registered');
-
     const alertingHeartbeatMonitor = createAlertingHeartbeatMonitor({
         notify: async (text) => {
             await sendTelegramMessage({
@@ -135,6 +133,8 @@ export async function run(): Promise<void> {
         obsidianSyncApi,
         publicRoutes,
     });
+
+    logStartupStep('mtls routes registered');
 
     subscribeShutdown(async () => {
         // Wait for every server, also after one fails: the client closes next and the others may still serve requests.
