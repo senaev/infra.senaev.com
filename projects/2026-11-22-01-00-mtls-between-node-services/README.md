@@ -47,6 +47,12 @@ and Traefik → cluster-helper, vpn-subscription and nextjs-app
 probes (on a separate health port, closed to other pods), cluster-helper → mcp-grafana `:8000`
 (a third-party server), and n8n → the prompt API of Claude Code and Codex.
 
+Update of 2026-12-04, later: n8n no longer calls the prompt API. It starts the job search round on
+cluster-helper, which calls the prompt API of Claude Code and Codex over mTLS on `8443`, the only
+allowed caller ([#409](https://github.com/senaev/infra.senaev.com/pull/409)). Still plain HTTP: the
+kubelet probes and cluster-helper → mcp-grafana `:8000` → Grafana (third-party servers that cannot
+require a client certificate; see Result).
+
 ## Plan
 
 One pull request for the three edges (decided by the user). Order inside it:
@@ -117,8 +123,13 @@ so a broken renewal would show in the services only after days: a `VMServiceScra
 
 ✅ n8n and Traefik to mTLS (2026-12-04): see "Follow-ups" below. Every call to our own Node.js
 services now needs a client certificate of the private CA; only the kubelet probes reach a plain
-health port. Open for later: cluster-helper → mcp-grafana and n8n → the prompt API (Context, update of
-2026-12-04).
+health port. The prompt API of Claude Code and Codex is mTLS too, called by cluster-helper only
+([#409](https://github.com/senaev/infra.senaev.com/pull/409)).
+
+Open for later: cluster-helper → mcp-grafana → Grafana. Both can serve HTTPS with a server certificate,
+but neither can require a client certificate (mcp-grafana checks callers only by a bearer token). So
+either HTTPS only (encryption and server identity, callers still limited by the NetworkPolicy), or a
+small mTLS proxy sidecar in front of each server for a real caller check.
 
 ### Who can read the CA key (2026-12-03)
 
