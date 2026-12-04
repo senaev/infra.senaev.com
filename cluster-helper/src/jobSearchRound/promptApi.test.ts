@@ -8,7 +8,7 @@ import { createPromptApi } from './promptApi';
 /** A client whose `/run` answers with `status` and `body`, as JSON unless it is a string. */
 function createClient(status: number, body: unknown) {
     const text = isString(body) ? body : JSON.stringify(body);
-    const fetch = vi.fn((_path: string, _init?: RequestInit) => Promise.resolve(new Response(text, { status })));
+    const fetch = vi.fn((_path: string, _init: RequestInit | undefined) => Promise.resolve(new Response(text, { status })));
 
     return {
         fetch,
