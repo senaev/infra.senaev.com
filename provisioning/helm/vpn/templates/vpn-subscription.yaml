@@ -31,8 +31,6 @@ spec:
           image: ghcr.io/senaev/vpn-subscription:latest
           imagePullPolicy: Always
           ports:
-            - containerPort: 3000
-              name: http
             # Only Traefik, with its client certificate (MTLS_CLIENTS.ts).
             - containerPort: 8443
               name: mtls
@@ -95,9 +93,6 @@ spec:
   selector:
     app: vpn-subscription
   ports:
-    - name: http
-      port: 3000
-      targetPort: 3000
     - name: mtls
       port: 8443
       targetPort: 8443

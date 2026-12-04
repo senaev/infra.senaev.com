@@ -1,3 +1,12 @@
+## 2026-12-04 12:10 UTC — Traefik → cluster-helper and vpn-subscription switched in one step
+
+The owner accepted a short outage, so the PR no longer keeps port 3000 for the switch-over: the
+routes of cluster-helper (api, webhook-endpoint, auth, mcp, s, static) and vpn-subscription go to
+8443 with `mtls: true`, and the plain listeners, `createPublicServer`, container and Service ports
+3000 and the NetworkPolicy rule on 3000 are removed. Until both the new Traefik routes and the new
+images are up, these hosts answer 5xx. All mTLS caller names moved to senaev-utils
+`utils/mtls/MTLS_CLIENTS.ts`; each service keeps only its allowlist.
+
 ## 2026-12-04 10:15 UTC — overwrite endpoint on a random path; Traefik rule removed
 
 The owner wanted the endpoint protected in the pod, not by Traefik. n8n serves it on the public

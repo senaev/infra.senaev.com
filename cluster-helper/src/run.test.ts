@@ -77,18 +77,13 @@ vi.mock('./alerts/outageReport', () => {
 vi.mock('./createInternalServer', () => {
     return { createInternalServer: () => mocks.createServer('internal') };
 });
-vi.mock('./createPublicServer', () => {
+vi.mock('./createPublicRoutes', () => {
     return {
         TELEGRAM_WEBHOOK_PATH: '/telegram-webhook',
         createPublicRoutes: ({ webhookSecretToken }: { webhookSecretToken: string }) => {
             mocks.publicServerWebhookSecretToken = webhookSecretToken;
 
             return () => Promise.resolve();
-        },
-        createPublicServer: () => {
-            const server = mocks.createServer('public');
-
-            return Promise.resolve(server);
         },
     };
 });
@@ -171,7 +166,6 @@ describe('run', () => {
         expect(mocks.closed).toEqual([
             'torrent outbox',
             'internal server',
-            'public server',
             'mtls server',
             'alerting heartbeat monitor',
             'node-shell client',
@@ -192,7 +186,6 @@ describe('run', () => {
         expect(mocks.closed).toEqual([
             'torrent outbox',
             'internal server',
-            'public server',
             'mtls server',
             'alerting heartbeat monitor',
             'node-shell client',
@@ -210,7 +203,7 @@ describe('run', () => {
         );
     });
 
-    it('gives Telegram the same webhook secret that the public server checks', async () => {
+    it('gives Telegram the same webhook secret that the public routes check', async () => {
         await run();
 
         expect(mocks.publicServerWebhookSecretToken).toMatch(/^[0-9a-f]{64}$/u);

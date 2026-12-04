@@ -20,5 +20,5 @@ RUN npm ci --omit=dev
 COPY senaev-utils/src /app/senaev-utils/src
 COPY vpn-subscription /app/vpn-subscription
 
-EXPOSE 3000
+EXPOSE 8443
 CMD ["npm", "start"]

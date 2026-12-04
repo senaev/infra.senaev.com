@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
-import Fastify, {
-    type FastifyPluginAsync, type FastifyReply, type FastifyRequest,
+import type {
+    FastifyPluginAsync, FastifyReply, FastifyRequest,
 } from 'fastify';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
@@ -17,7 +17,6 @@ import { createMtlsServer } from './createMtlsServer';
 import { logger } from './logger';
 import {
     MTLS_PORT,
-    PORT,
     SUBSCRIPTION_ENTRIES,
     VPN_SUBSCRIPTION_CHAT,
     VPN_SUBSCRIPTION_CHAT_ID,
@@ -26,7 +25,6 @@ import {
     XRAY_USER_UUID,
 } from './env';
 import { renderInstructionsPage } from './renderInstructionsPage';
-import { logController, logServerError } from './requestLogging';
 
 // The host must match the DNS name in cluster-helper's certificate.
 const CLUSTER_HELPER_ORIGIN = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';
@@ -39,13 +37,6 @@ const ANNOUNCEMENTS = [
 ];
 const announcement = ANNOUNCEMENTS.join(' ');
 const subscriptionUrl = `https://vpn-subscription.senaev.com/${VPN_SUBSCRIPTION_SECRET}`;
-
-const server = Fastify({
-    loggerInstance: logger,
-    logController,
-});
-
-server.setErrorHandler(logServerError);
 
 // Set in main() before the server listens, so a request always finds it.
 let clusterHelperTelegramApi: ClusterHelperTelegramApi | undefined;
@@ -279,7 +270,6 @@ async function postErrorReport(request: SecretRequest, reply: FastifyReply) {
     return reply.type('application/json; charset=utf-8').send({ status: 'ok' });
 }
 
-// Registered on two listeners while Traefik moves to mTLS: the plain `server` and the mTLS server.
 const subscriptionRoutes: FastifyPluginAsync = (scope) => {
     scope.get('/:secret', getSubscription);
     scope.post('/:secret', postErrorReport);
@@ -305,25 +295,12 @@ async function main(): Promise<void> {
 
     clusterHelperTelegramApi = createClusterHelperTelegramApi(clusterHelperClient);
 
-    await server.register(subscriptionRoutes);
-
     const mtlsServer = await createMtlsServer({
         credentials: certificates.credentials,
         routes: subscriptionRoutes,
     });
 
-    subscribeShutdown(async () => {
-        await Promise.all([
-            server.close(),
-            mtlsServer.close(),
-        ]);
-    });
-
-    await server.listen({
-        port: PORT,
-        host: '0.0.0.0',
-    });
-    logger.info(`✅ VPN subscription server listening on port=${PORT}`);
+    subscribeShutdown(() => mtlsServer.close());
 
     await mtlsServer.listen({
         port: MTLS_PORT,

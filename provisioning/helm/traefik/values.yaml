@@ -35,17 +35,21 @@ ingressRoutes:
         port: 8096
       - host: api.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
       # Old name of api.senaev.com. Remove it when the Alisa skill URL points to api.senaev.com.
       - host: webhook-endpoint.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
       - host: auth.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
       - host: mcp.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
       - host: n8n.senaev.com
         service: n8n
         port: 5678
@@ -56,7 +60,8 @@ ingressRoutes:
     routes:
       - host: s.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
   - name: senaev-com-public-static
     traefik: hetzner
     namespace: senaev-com
@@ -64,7 +69,8 @@ ingressRoutes:
     routes:
       - host: static.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
   - name: senaev-com-prowlarr
     traefik: hetzner
     namespace: senaev-com
@@ -207,7 +213,8 @@ ingressRoutes:
     routes:
       - host: vpn-subscription.senaev.com
         service: vpn-subscription
-        port: 3000
+        port: 8443
+        mtls: true
 
 # Our Node.js services that accept the client certificate of Traefik (traefik-tls) on their
 # mTLS port, with TRAEFIK in their MTLS_CLIENTS.ts. Each gets a ServersTransport

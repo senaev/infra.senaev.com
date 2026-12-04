@@ -9,8 +9,7 @@ import { logController, logServerError } from './requestLogging';
 
 /**
  * The subscription routes for Traefik, which presents its client certificate of the internal CA.
- * Every other caller is refused. Like the plain server, it logs no requests: the path holds the
- * subscription secret.
+ * Every other caller is refused. It logs no requests: the path holds the subscription secret.
  */
 export async function createMtlsServer({
     credentials, routes,

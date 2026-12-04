@@ -1,4 +1,4 @@
-import Fastify, { type FastifyPluginAsync, type FastifyReply } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { ResourceReadGate } from 'senaev-utils/src/toolServer/ResourceReadGate';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { createTelegramApiBaseUrl } from 'senaev-utils/src/utils/TelegramApi/createTelegramApiBaseUrl';
@@ -97,10 +97,7 @@ function notifyLoginAttempt({
  * the bearer secret of /telegram-public-bot-api), part of the OAuth flow, or
  * safe to publish, and the catch-all answers 401 so nothing new leaks by accident.
  *
- * Returns a plugin, registered on two listeners while Traefik moves to mTLS: the plain public
- * server (`createPublicServer`) and the TRAEFIK scope of the mTLS server (`createMtlsServer`).
- * The state (the OAuth servers, the file transfer gate) is created here once, so both
- * listeners share it.
+ * Returns a plugin, registered in the TRAEFIK scope of the mTLS server (`createMtlsServer`).
  *
  * Serving these routes together with the internal routes would publish those, so do not merge
  * the two.
@@ -375,13 +372,4 @@ export function createPublicRoutes({
             telegramApiBaseUrl: createTelegramApiBaseUrl(TG_TOKEN_SENAEV_COM_BOT),
         });
     };
-}
-
-/** The plain HTTP listener of the public routes, which Traefik uses until it moves to the mTLS port. */
-export async function createPublicServer(publicRoutes: FastifyPluginAsync) {
-    const server = Fastify({ loggerInstance: logger });
-
-    await server.register(publicRoutes);
-
-    return server;
 }
