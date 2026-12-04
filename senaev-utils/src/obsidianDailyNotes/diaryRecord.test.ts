@@ -6,7 +6,7 @@ import { renderDailyNote } from './dailyNoteTemplate';
 import {
     DIARY_RECORD_MARKER,
     findDiaryRecordAnchor,
-    formatDiaryRecord,
+    formatDiaryRecords,
     formatRecordTimestamp,
     insertDiaryRecords,
 } from './diaryRecord';
@@ -21,12 +21,27 @@ describe('formatRecordTimestamp', () => {
     });
 });
 
-describe('formatDiaryRecord', () => {
-    it('links the day with the time of writing and keeps multiline text', () => {
-        const formattedDiaryRecord = formatDiaryRecord('2026-09-27', 'First\n\nSecond', new Date('2026-09-28T22:05:09Z'));
+describe('formatDiaryRecords', () => {
+    const now = new Date('2026-09-28T22:05:09Z');
 
-        expect(formattedDiaryRecord)
-            .toBe('[[2026-09-27|🎙️ 2026-09-29 00:05]]: First\n\nSecond ✍️');
+    it('links the day and marks the end of a single record, keeping multiline text', () => {
+        const formatted = formatDiaryRecords('2026-09-27', ['First\n\nSecond'], now);
+
+        expect(formatted).toEqual(['[[2026-09-27|🎙️ 2026-09-29 00:05]]: First\n\nSecond ✍️']);
+    });
+
+    it('puts the link only on the first record and ✍️ only on the last', () => {
+        const formatted = formatDiaryRecords('2026-09-27', [
+            'A',
+            'B',
+            'C',
+        ], now);
+
+        expect(formatted).toEqual([
+            '[[2026-09-27|🎙️ 2026-09-29 00:05]]: A',
+            'B',
+            'C ✍️',
+        ]);
     });
 });
 

@@ -10,7 +10,7 @@ import {
     hasReminder, type ReminderNote, type ReminderSource,
 } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
-import { formatDiaryRecord, insertDiaryRecords } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
+import { formatDiaryRecords, insertDiaryRecords } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
 import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
@@ -199,16 +199,25 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
     const now = new Date();
 
     // Records of one day keep their order; days keep the order of their first record.
-    const recordsByPath = new Map<string, string[]>();
+    const textsByDate = new Map<string, string[]>();
 
     for (const { date, text } of input.records) {
+        const texts = textsByDate.get(date) ?? [];
+
+        texts.push(text);
+        textsByDate.set(date, texts);
+    }
+
+    const recordsByPath = new Map<string, string[]>();
+
+    for (const [
+        date,
+        texts,
+    ] of textsByDate) {
         const path = dailyNotePath(date);
-        const records = recordsByPath.get(path) ?? [];
+        const formattedRecords = formatDiaryRecords(date, texts, now);
 
-        const formattedRecord = formatDiaryRecord(date, text, now);
-
-        records.push(formattedRecord);
-        recordsByPath.set(path, records);
+        recordsByPath.set(path, formattedRecords);
     }
 
     const paths = [...recordsByPath.keys()];

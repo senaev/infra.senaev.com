@@ -24,11 +24,19 @@ export function formatRecordTimestamp(now: Date, timeZone: string = RECORD_TIME_
 }
 
 /**
- * Formats one diary record of `day` with a timestamp link at the start and a ✍️ mark at
- * the end. Preserves paragraph breaks in the text.
+ * Formats the diary records of one `day` written in one call: the first gets the timestamp
+ * link at the start, the last gets the ✍️ mark at the end, the ones between get neither.
+ * A single record gets both. Preserves paragraph breaks in the texts.
  */
-export function formatDiaryRecord(day: string, text: string, now: Date): string {
-    return `[[${day}|🎙️ ${formatRecordTimestamp(now)}]]: ${text} ✍️`;
+export function formatDiaryRecords(day: string, texts: readonly string[], now: Date): string[] {
+    const lastIndex = texts.length - 1;
+
+    return texts.map((text, index) => {
+        const prefix = index === 0 ? `[[${day}|🎙️ ${formatRecordTimestamp(now)}]]: ` : '';
+        const suffix = index === lastIndex ? ' ✍️' : '';
+
+        return `${prefix}${text}${suffix}`;
+    });
 }
 
 // Emoji are written with or without the variation selector; both mean the same marker.
