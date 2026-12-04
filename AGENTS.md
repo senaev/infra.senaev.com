@@ -55,6 +55,10 @@ Be extremely careful with these nodes and their networks:
 - When you show a pull request link to the user, link to its changes page, `https://github.com/<owner>/<repo>/pull/<number>/changes`, not to the main page of the pull request
 - Never log a whole request body or other external JSON (webhooks, API payloads). Log only the fields that the code uses, by name: a payload can hold IDs, tokens and personal data that the logs (Datadog, Loki) must not keep
 
+## Changing AGENTS.md
+
+- Keep only concise, general information here. Technical details (values, ports, schemas, step-by-step behavior) belong in the code, config and scripts, where they cannot go stale. Point to them by path.
+
 ## SDLC
 
 When writing or reviewing code, follow [`CODING_GUIDELINES.md`](CODING_GUIDELINES.md).
