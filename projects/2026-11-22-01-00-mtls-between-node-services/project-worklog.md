@@ -1,3 +1,11 @@
+## 2026-12-04 16:48 UTC — Prompt API over mTLS came with #409; mcp-grafana left open
+
+#409 moved the job search round into cluster-helper: n8n only starts it, and cluster-helper calls the
+prompt API of Claude Code and Codex over mTLS on `8443` (cluster-helper the only allowed caller,
+`/health` on 8081). #411 (the same for n8n as the caller) was closed unmerged as superseded.
+Left open: cluster-helper → mcp-grafana → Grafana. Both third-party servers can serve HTTPS but cannot
+require a client certificate, so the options are HTTPS only or an mTLS proxy sidecar; not decided.
+
 ## 2026-12-04 13:45 UTC — Traefik backends over mTLS verified live (#400, #406)
 
 Both deploys succeeded. Checked by the owner: the Traefik client certificate is ready, and the MCP
