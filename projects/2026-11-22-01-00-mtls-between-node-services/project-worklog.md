@@ -1,3 +1,17 @@
+## 2026-12-04 13:00 UTC — cluster-helper port 80 stays, only for the kubelet
+
+Port 80 serves only `/health` and `/health/ready` for the probes: the kubelet cannot present a
+client certificate (no probe type supports one), so the probes cannot use 8443. The NetworkPolicy
+allows other pods only on 8443. Checked by the owner: from a pod in senaev-com the port is refused,
+from the hetzner node it answers, so the refusal is the policy (kube-router rejects, not drops):
+
+```
+pod np-check:  wget: can't connect to remote host (10.42.0.223): Connection refused
+hetzner host:  curl http://10.42.0.223/health -> {"status":"ok"}
+```
+
+The node itself and `hostNetwork` pods on hetzner can still reach it; the routes return no data.
+
 ## 2026-12-04 12:10 UTC — Traefik → cluster-helper and vpn-subscription switched in one step
 
 The owner accepted a short outage, so the PR no longer keeps port 3000 for the switch-over: the
