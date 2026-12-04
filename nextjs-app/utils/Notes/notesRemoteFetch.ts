@@ -13,6 +13,7 @@ async function createNotesClient(): Promise<MtlsClient> {
     return createMtlsClient({
         origin: NOTES_REMOTE_URL,
         credentials,
+        responseTimeoutMs: undefined,
     });
 }
 

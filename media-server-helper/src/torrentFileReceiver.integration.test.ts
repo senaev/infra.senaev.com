@@ -25,6 +25,7 @@ function createClient(files: TlsFiles): MtlsClient {
     return createMtlsClient({
         origin,
         credentials: new Signal(parseTlsCredentials(files)),
+        responseTimeoutMs: undefined,
     });
 }
 

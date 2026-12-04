@@ -77,6 +77,7 @@ function startClient(origin: string, files: TlsFiles): MtlsClient {
     const client = createMtlsClient({
         origin,
         credentials: new Signal(toCredentials(files)),
+        responseTimeoutMs: undefined,
     });
 
     clients.push(client);
@@ -341,6 +342,7 @@ describe('mTLS between a client and a server', () => {
         const client = createMtlsClient({
             origin,
             credentials: clientCredentials,
+            responseTimeoutMs: undefined,
         });
 
         clients.push(client);

@@ -82,7 +82,7 @@ export async function run(): Promise<void> {
         const client = createMtlsClient({
             origin,
             credentials: certificates.credentials,
-            ...responseTimeoutMs === undefined ? {} : { responseTimeoutMs },
+            responseTimeoutMs,
         });
 
         subscribeShutdown(() => client.close());

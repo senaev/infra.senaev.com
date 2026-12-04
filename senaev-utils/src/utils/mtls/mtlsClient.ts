@@ -48,7 +48,7 @@ export function createMtlsClient({
 }: {
     origin: string;
     credentials: Signal<TlsCredentials>;
-    responseTimeoutMs?: number;
+    responseTimeoutMs: number | undefined;
 }): MtlsClient {
     const value = credentials.getValue();
     let agent = createAgent(value, responseTimeoutMs);
