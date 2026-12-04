@@ -124,7 +124,8 @@ export function createPromptRunner({
             model,
         ]);
         let settled = false;
-        // Settles the request once: the timeout does not wait for the process to close.
+        // Why the run was stopped, when it was.
+        let stopReason: string | undefined;
         const settle = (finish: () => void) => {
             if (!settled) {
                 settled = true;
@@ -133,9 +134,13 @@ export function createPromptRunner({
                 finish();
             }
         };
-        const stop = (message: string) => {
-            settle(() => reject(new Error(message)));
-            child.kill();
+        // A stopped run fails only once the process has closed: until then the server counts the
+        // run as going on and starts no other one. The kill ends with SIGKILL, so it closes.
+        const stop = (reason: string) => {
+            if (stopReason === undefined) {
+                stopReason = reason;
+                child.kill();
+            }
         };
         const timer = setTimeout(() => stop(`claude -p did not finish in ${timeoutMs} ms`), timeoutMs);
         // The caller is gone, for example after its restart: nobody would read the answer.
@@ -143,8 +148,19 @@ export function createPromptRunner({
 
         signal.addEventListener('abort', onAbort);
 
-        child.onError((error) => settle(() => reject(error)));
+        child.onError((error) => {
+            // After a stop, an error means the kill failed: the close still ends the request.
+            if (stopReason === undefined) {
+                settle(() => reject(error));
+            }
+        });
         child.onClose((stdout, stderr) => settle(() => {
+            if (stopReason !== undefined) {
+                reject(new Error(stopReason));
+
+                return;
+            }
+
             try {
                 const promptResult = parsePromptResult(stdout);
 
