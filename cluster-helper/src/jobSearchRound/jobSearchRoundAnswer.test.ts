@@ -101,6 +101,38 @@ describe('parseJobSearchRoundAnswer', () => {
         });
     });
 
+    it('treats an empty referral as absent', () => {
+        const result = parse({
+            ...fullAnswer,
+            apply: {
+                ...fullAnswer.apply,
+                referral: '',
+            },
+        });
+
+        expect(result).toEqual({
+            answer: {
+                ...fullAnswer,
+                apply: {
+                    ...fullAnswer.apply,
+                    referral: undefined,
+                },
+            },
+        });
+    });
+
+    it('refuses a referral that is not an object', () => {
+        const result = parse({
+            ...fullAnswer,
+            apply: {
+                ...fullAnswer.apply,
+                referral: 'nobody',
+            },
+        });
+
+        expect(result).toEqual({ error: '"referral" must be an object' });
+    });
+
     it('refuses text that is not JSON', () => {
         const result = parseJobSearchRoundAnswer('**Job search round, 2026-12-04**');
 

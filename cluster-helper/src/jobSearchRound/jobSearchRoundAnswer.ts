@@ -83,7 +83,7 @@ function readString(object: Record<string, unknown>, key: string): string {
     return value;
 }
 
-/** An absent field may also come as `null` or an empty string. */
+/** An absent field may also come as `null` or an empty string; so may an absent `referral`. */
 function readOptionalString(object: Record<string, unknown>, key: string): string | undefined {
     const value = object[key];
 
@@ -132,7 +132,9 @@ function toAnswer(json: unknown): JobSearchRoundAnswer {
     }
 
     const apply = readObject(json, 'apply');
-    const referral = apply.referral === undefined || apply.referral === null ? undefined : readObject(apply, 'referral');
+    const referral = apply.referral === undefined || apply.referral === null || apply.referral === ''
+        ? undefined
+        : readObject(apply, 'referral');
     const followUps = json.followUps ?? [];
 
     if (!Array.isArray(followUps)) {
