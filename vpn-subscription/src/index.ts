@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import Fastify, { type FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
@@ -11,9 +11,10 @@ import { isFunction } from 'senaev-utils/src/utils/Function/isFunction';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { type ClusterHelperTelegramApi, createClusterHelperTelegramApi } from './clusterHelperTelegramApi';
+import { createMtlsServer } from './createMtlsServer';
 import { logger } from './logger';
 import {
-    PORT,
+    MTLS_PORT,
     SUBSCRIPTION_ENTRIES,
     VPN_SUBSCRIPTION_CHAT,
     VPN_SUBSCRIPTION_CHAT_ID,
@@ -22,7 +23,6 @@ import {
     XRAY_USER_UUID,
 } from './env';
 import { renderInstructionsPage } from './renderInstructionsPage';
-import { logController, logServerError } from './requestLogging';
 
 // The host must match the DNS name in cluster-helper's certificate.
 const CLUSTER_HELPER_ORIGIN = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';
@@ -35,13 +35,6 @@ const ANNOUNCEMENTS = [
 ];
 const announcement = ANNOUNCEMENTS.join(' ');
 const subscriptionUrl = `https://vpn-subscription.senaev.com/${VPN_SUBSCRIPTION_SECRET}`;
-
-const server = Fastify({
-    loggerInstance: logger,
-    logController,
-});
-
-server.setErrorHandler(logServerError);
 
 // Set in main() before the server listens, so a request always finds it.
 let clusterHelperTelegramApi: ClusterHelperTelegramApi | undefined;
@@ -173,7 +166,9 @@ function getClientIpAddress(
     return ip;
 }
 
-server.get<{ Params: { secret: string } }>('/:secret', (request, reply) => {
+type SecretRequest = FastifyRequest<{ Params: { secret: string } }>;
+
+function getSubscription(request: SecretRequest, reply: FastifyReply) {
     if (!validateSecret(request.params.secret, reply)) {
         return reply;
     }
@@ -210,9 +205,9 @@ server.get<{ Params: { secret: string } }>('/:secret', (request, reply) => {
     });
 
     return htmlReply.send(html);
-});
+}
 
-server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) => {
+async function postErrorReport(request: SecretRequest, reply: FastifyReply) {
     if (!validateSecret(request.params.secret, reply)) {
         return reply;
     }
@@ -271,7 +266,7 @@ server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) =
     }
 
     return reply.type('application/json; charset=utf-8').send({ status: 'ok' });
-});
+}
 
 async function main(): Promise<void> {
     const subscribeShutdown = createShutdownController(
@@ -290,13 +285,24 @@ async function main(): Promise<void> {
     subscribeShutdown(() => clusterHelperClient.close());
 
     clusterHelperTelegramApi = createClusterHelperTelegramApi(clusterHelperClient);
-    subscribeShutdown(() => server.close());
 
-    await server.listen({
-        port: PORT,
+    const mtlsServer = await createMtlsServer({
+        credentials: certificates.credentials,
+        routes: (scope) => {
+            scope.get('/:secret', getSubscription);
+            scope.post('/:secret', postErrorReport);
+
+            return Promise.resolve();
+        },
+    });
+
+    subscribeShutdown(() => mtlsServer.close());
+
+    await mtlsServer.listen({
+        port: MTLS_PORT,
         host: '0.0.0.0',
     });
-    logger.info(`✅ VPN subscription server listening on port=${PORT}`);
+    logger.info(`✅ VPN subscription mTLS server listening on port=${MTLS_PORT}`);
 }
 
 main().catch((error: unknown) => {

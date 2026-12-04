@@ -196,7 +196,13 @@ Still open:
 - [x] n8n → cluster-helper uses mTLS on `8443`. A sidecar pushes the renewed `n8n-tls` into n8n
   without a restart (credential overwrite endpoint). After deploy, check the first renewal of
   `n8n-tls` (about 4 days later): the sidecar logs the new certificate, and the next call still passes.
-- Traefik → our services is plain HTTP.
+- [x] Traefik → cluster-helper and vpn-subscription uses mTLS on `8443` (PR `traefik-backend-mtls`):
+  their public routes are in a TRAEFIK scope (`traefik.traefik.svc.cluster.local`, Certificate
+  `traefik-tls`), each route has `mtls: true` and a ServersTransport, and port 3000 is gone. Switched
+  in one deploy, with a short outage of these hosts accepted by the owner.
+- Traefik → nextjs-app is plain HTTP: `next start` cannot ask for a client certificate, and the
+  kubelet probes and the metrics scrape use the same port; it needs a custom server with a separate
+  plain port for them.
 
 ## Risks
 

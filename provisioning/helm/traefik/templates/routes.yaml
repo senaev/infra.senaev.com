@@ -1,5 +1,6 @@
 {{- if .Values.enabled }}
 {{- $backends := dict }}
+{{- $mtlsBackends := dict }}
 {{- range .Values.ingressRoutes }}
 {{- $entry := . }}
 ---
@@ -28,8 +29,12 @@ spec:
       services:
         - name: {{ $backend }}
           port: {{ .port }}
-          {{- with .scheme }}
-          scheme: {{ . }}
+          {{- if .mtls }}
+          {{- $_ := set $mtlsBackends $backend (printf "%s.%s" .service $namespace) }}
+          scheme: https
+          serversTransport: {{ $backend }}-mtls
+          {{- else if .scheme }}
+          scheme: {{ .scheme }}
           {{- end }}
     {{- end }}
   tls:
@@ -67,6 +72,24 @@ spec:
   type: ExternalName
   # The final dot skips the search domains of the pod's resolv.conf.
   externalName: {{ $target }}.svc.cluster.local.
+{{- end }}
+{{- range $name, $target := $mtlsBackends }}
+---
+# The routes with `mtls: true` to {{ $target }}: the client certificate traefik-tls, and only the
+# internal CA for the server certificate of the service.
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: {{ $name }}-mtls
+  namespace: {{ $.Release.Namespace }}
+spec:
+  # The ExternalName ends with a dot, and the certificate has no IP address, so the name is set.
+  serverName: {{ $target }}.svc.cluster.local
+  certificatesSecrets:
+    - traefik-tls
+  # ca.crt of the same Secret: the CA of the internal ClusterIssuer.
+  rootCAsSecrets:
+    - traefik-tls
 {{- end }}
 {{- range $name, $spec := .Values.middlewares }}
 ---

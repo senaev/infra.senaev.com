@@ -23,6 +23,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
         logger,
         credentials: certificates.credentials,
         allowedCallers: ALL_CALLERS,
+        logController: undefined,
     });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.

@@ -9,10 +9,10 @@ import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/
 import {
     afterAll, beforeAll, describe, expect, it,
 } from 'vitest';
+import { CLUSTER_HELPER } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 
 import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
 
-import { CLUSTER_HELPER } from './MTLS_CLIENTS';
 import { BODY_LIMIT_BYTES, createCodeToolsMtlsServer } from './createCodeToolsMtlsServer';
 
 let repos: TestRepositories;

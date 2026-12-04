@@ -17,6 +17,9 @@ image: traefik:v3.2
 # Service here, <namespace>-<service>, pointing at <service>.<namespace>.svc.cluster.local.
 # A route has host, namespace, service and port; optional path (default /), pathType
 # (Prefix or Exact) and scheme (h2c). namespace and middlewares can also be set per entry.
+# `mtls: true` sends the route over HTTPS with the client certificate of Traefik (traefik-tls)
+# through a ServersTransport <namespace>-<service>-mtls; its port must then be the mTLS port of
+# a service that allows TRAEFIK.
 ingressRoutes:
   - name: senaev-com-direct
     traefik: hetzner
@@ -33,17 +36,21 @@ ingressRoutes:
         port: 8096
       - host: api.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
       # Old name of api.senaev.com. Remove it when the Alisa skill URL points to api.senaev.com.
       - host: webhook-endpoint.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
       - host: auth.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
       - host: mcp.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
       - host: n8n.senaev.com
         service: n8n
         port: 5678
@@ -54,7 +61,8 @@ ingressRoutes:
     routes:
       - host: s.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
   - name: senaev-com-public-static
     traefik: hetzner
     namespace: senaev-com
@@ -62,7 +70,8 @@ ingressRoutes:
     routes:
       - host: static.senaev.com
         service: cluster-helper
-        port: 3000
+        port: 8443
+        mtls: true
   - name: senaev-com-prowlarr
     traefik: hetzner
     namespace: senaev-com
@@ -205,7 +214,8 @@ ingressRoutes:
     routes:
       - host: vpn-subscription.senaev.com
         service: vpn-subscription
-        port: 3000
+        port: 8443
+        mtls: true
 
 # TLS passthrough to Xray Reality (xrayVpn.instances in the vpn chart).
 ingressRouteTCPs:

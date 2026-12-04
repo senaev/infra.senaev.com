@@ -9,8 +9,8 @@ import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import { CLUSTER_HELPER, VPN_SUBSCRIPTION } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 
-import { CLUSTER_HELPER } from './MTLS_CLIENTS';
 import { createTorrentFileReceiver } from './torrentFileReceiver';
 
 const writeFile = vi.fn<(buffer: Buffer, fileName: string) => string>();
@@ -60,7 +60,7 @@ beforeAll(async () => {
     clusterHelperClient = createClient(issueTestCertificateResult);
     const issueTestCertificateResult2 = await issueTestCertificate({
         ca,
-        dnsName: 'vpn-subscription.vpn.svc.cluster.local',
+        dnsName: VPN_SUBSCRIPTION,
         usage: 'client',
     });
 

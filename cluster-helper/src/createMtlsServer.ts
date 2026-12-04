@@ -1,8 +1,11 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyPluginAsync } from 'fastify';
 import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
+import {
+    ALERTMANAGER, N8N, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+} from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
@@ -12,9 +15,7 @@ import {
     JOB_SEARCH_FRAMEWORK_CHAT_ID, TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
 import { logger } from './logger';
-import {
-    ALERTMANAGER, ALLOWED_CALLERS, N8N, QBITTORRENT, VPN_SUBSCRIPTION,
-} from './MTLS_CLIENTS';
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
 import { registerJobSearchRoundReportRoute } from './registerJobSearchRoundReportRoute';
@@ -27,17 +28,20 @@ import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageR
  * vpn-subscription cannot fake an alert.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor, obsidianSyncApi,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi, publicRoutes,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones' | 'addJobSearchRecommendations'>;
+    /** The routes of the public hosts (`createPublicRoutes`), which Traefik forwards. */
+    publicRoutes: FastifyPluginAsync;
 }) {
     const server = createMtlsFastifyServer({
         Fastify,
         logger,
         credentials,
         allowedCallers: ALLOWED_CALLERS,
+        logController: undefined,
     });
 
     await createMtlsScopeForFastifyServer(server, [VPN_SUBSCRIPTION], (scope) => {
@@ -115,6 +119,12 @@ export async function createMtlsServer({
             }),
             addToRecommendationsLog: (report) => obsidianSyncApi.addJobSearchRecommendations(report),
         });
+    });
+
+    // Every public host. Its routes check the end user themselves (OAuth, secret tokens), and
+    // the catch-all `GET /*` stays inside this scope, so another caller gets 403, not 401.
+    await createMtlsScopeForFastifyServer(server, [TRAEFIK], async (scope) => {
+        await scope.register(publicRoutes);
     });
 
     return server;

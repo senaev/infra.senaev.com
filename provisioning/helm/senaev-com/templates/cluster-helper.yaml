@@ -64,8 +64,6 @@ spec:
           ports:
             - containerPort: 80
               name: internal
-            - containerPort: 3000
-              name: webhook
             - containerPort: 8443
               name: mtls
           env:
@@ -224,9 +222,6 @@ spec:
     app: cluster-helper
   # No port for the internal server: only the kubelet calls it, at the pod's own address.
   ports:
-    - name: webhook
-      port: 3000
-      targetPort: 3000
     - name: mtls
       port: 8443
       targetPort: 8443
@@ -246,16 +241,6 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: traefik
-          podSelector:
-            matchLabels:
-              app: traefik
-      ports:
-        - protocol: TCP
-          port: 3000
-    - from:
-        - namespaceSelector:
-            matchLabels:
               kubernetes.io/metadata.name: vpn
           podSelector:
             matchLabels:
@@ -272,6 +257,13 @@ spec:
         - podSelector:
             matchLabels:
               app: n8n
+        # The public routes.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app: traefik
       ports:
         - protocol: TCP
           port: 8443

@@ -1,4 +1,4 @@
-import Fastify, { type FastifyReply } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { ResourceReadGate } from 'senaev-utils/src/toolServer/ResourceReadGate';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { createTelegramApiBaseUrl } from 'senaev-utils/src/utils/TelegramApi/createTelegramApiBaseUrl';
@@ -97,9 +97,12 @@ function notifyLoginAttempt({
  * the bearer secret of /telegram-public-bot-api), part of the OAuth flow, or
  * safe to publish, and the catch-all answers 401 so nothing new leaks by accident.
  *
- * Serving it together with the internal routes would publish them, so do not merge the two.
+ * Returns a plugin, registered in the TRAEFIK scope of the mTLS server (`createMtlsServer`).
+ *
+ * Serving these routes together with the internal routes would publish those, so do not merge
+ * the two.
  */
-export async function createPublicServer({
+export function createPublicRoutes({
     obsidianSyncApi, codeToolsApi, nodeCommandRequests, botUser, webhookSecretToken,
 }: {
     obsidianSyncApi: ObsidianSyncApi;
@@ -107,132 +110,8 @@ export async function createPublicServer({
     nodeCommandRequests: NodeCommandRequests;
     botUser: TelegramUser;
     webhookSecretToken: string;
-}) {
-    const server = Fastify({ loggerInstance: logger });
-
-    server.get('/healthz', (_request, reply) => reply.send('OK'));
-
-    // Backs the public short link redirector at https://s.senaev.com/<shortId>.
-    // The ingress for s.senaev.com rewrites "/<shortId>" to "/short_links/<shortId>"
-    // via a Traefik AddPrefix middleware before it reaches this app, so this route
-    // itself stays namespaced and doesn't need any host-based logic.
-    server.get('/short_links/:shortId', async (request, reply) => {
-        const { shortId } = request.params as { shortId: string };
-
-        try {
-            const targetUrl = await obsidianSyncApi.getShortLink(shortId);
-
-            if (targetUrl === null) {
-                return reply.code(404).send('Not Found');
-            }
-
-            return reply.redirect(targetUrl, 302);
-        } catch (err: unknown) {
-            logger.error(err, '❌ Error resolving short link');
-
-            return reply.code(500).send('Internal Server Error');
-        }
-    });
-
-    // Backs https://static.senaev.com, whose ingress rewrites "/<path>" to
-    // "/public-static/<path>" via a Traefik AddPrefix middleware, the same trick
-    // s.senaev.com uses above. The files live in the Obsidian vault, which only the
-    // ClusterIP-only obsidian-sync container can reach, so this route proxies to
-    // it. Registered before the catch-all below only for readability — Fastify
-    // matches the more specific route regardless of declaration order.
-    server.get('/public-static/*', async (request, reply) => {
-        const { '*': path } = request.params as { '*': string };
-
-        try {
-            const result = await proxyPublicStaticFile({
-                obsidianSyncApi,
-                path,
-                requestHeaders: request.headers,
-            });
-
-            return reply.code(result.status).headers(result.headers).send(result.body);
-        } catch (err: unknown) {
-            logger.error(err, '❌ Error proxying public static file');
-
-            return reply.code(502).type('text/plain').send('Bad Gateway');
-        }
-    });
-
-    server.get('/*', (_request, reply) => reply.code(401).send('Unauthorized'));
-
+}): FastifyPluginAsync {
     const alisaAllowedUserIds = parseAlisaAllowedUserIds(ALISA_ALLOWED_USER_IDS);
-
-    server.post(ALISA_WEBHOOK_PATH, ({ body }, reply) => {
-        if (!isAllowedAlisaRequest(body, alisaAllowedUserIds)) {
-            logger.warn('⛔ Rejected Alisa request from an unknown skill or user');
-
-            return reply.code(401).send('Unauthorized');
-        }
-
-        return reply.send({
-            version: '1.0',
-            response: {
-                text: handleAlisaRequest(body, obsidianSyncApi),
-                end_session: true,
-            },
-        });
-    });
-
-    server.post(TELEGRAM_WEBHOOK_PATH, (request, reply) => {
-        const secret = request.headers['x-telegram-bot-api-secret-token'];
-
-        if (secret !== webhookSecretToken) {
-            logger.warn(
-                { path: TELEGRAM_WEBHOOK_PATH },
-                '⚠️ Unauthorized request with invalid secret token'
-            );
-
-            return reply.code(401).send('Unauthorized');
-        }
-
-        const update = request.body;
-
-        if (!isObjectOrArray(update)) {
-            logger.warn(
-                {
-                    path: TELEGRAM_WEBHOOK_PATH,
-                    bodyType: typeof update,
-                },
-                '⚠️ Invalid request with non-object body'
-            );
-
-            return reply.code(400).send('Bad Request');
-        }
-
-        const describeTelegramUpdateResult = describeTelegramUpdate(update);
-
-        logger.info(describeTelegramUpdateResult, '🆕 Received Telegram update');
-
-        // Telegram waits about a minute for this response and redelivers the same update
-        // when it does not arrive. A Prowlarr search can outlast that by minutes, and every
-        // redelivery used to start its own search, so one request answered the chat several
-        // times. Acknowledge first and process detached: Telegram gets its 200 straight away
-        // and the work takes as long as it takes.
-        void processTelegramWebhookData({
-            botUser,
-            update: update as TelegramUpdate,
-            obsidianSyncApi,
-            nodeCommandRequests,
-        }).then(
-            () => {
-                logger.info('✅ Successfully processed Telegram update');
-            },
-            (err: unknown) => {
-                // Datadog ignores the numeric pino level and shows every line as info; it reads `status` first.
-                logger.error({
-                    err,
-                    status: 'error',
-                }, '❌ Error processing Telegram webhook data');
-            }
-        );
-
-        return reply.send('OK');
-    });
 
     // Four MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
     // which does all vault work, the code-* tools to code-tools, and the
@@ -351,24 +230,146 @@ export async function createPublicServer({
         transactionSecret: AUTH_TOKEN_SIGNING_SECRET,
     });
 
-    await server.register(mcpEndpoints, {
-        authorizationServer,
-        googleLogin,
-        onLoginAttempt: notifyLoginAttempt,
-        authDomain: AUTH_DOMAIN,
-        mcpDomain: MCP_DOMAIN,
-        replyToObsidianMessage: (message, reply) => replyToMcpMessage(message, reply, obsidianMcpServer),
-        replyToCodeMessage: (message, reply) => replyToMcpMessage(message, reply, codeMcpServer),
-        replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
-        replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
-        grafanaUpstreamUrl: MCP_GRAFANA_URL,
-    });
+    return async (server) => {
+        server.get('/healthz', (_request, reply) => reply.send('OK'));
 
-    await server.register(telegramPublicApi, {
-        prefix: TELEGRAM_PUBLIC_API_PATH,
-        secret: TELEGRAM_PUBLIC_API_SECRET,
-        telegramApiBaseUrl: createTelegramApiBaseUrl(TG_TOKEN_SENAEV_COM_BOT),
-    });
+        // Backs the public short link redirector at https://s.senaev.com/<shortId>.
+        // The ingress for s.senaev.com rewrites "/<shortId>" to "/short_links/<shortId>"
+        // via a Traefik AddPrefix middleware before it reaches this app, so this route
+        // itself stays namespaced and doesn't need any host-based logic.
+        server.get('/short_links/:shortId', async (request, reply) => {
+            const { shortId } = request.params as { shortId: string };
 
-    return server;
+            try {
+                const targetUrl = await obsidianSyncApi.getShortLink(shortId);
+
+                if (targetUrl === null) {
+                    return reply.code(404).send('Not Found');
+                }
+
+                return reply.redirect(targetUrl, 302);
+            } catch (err: unknown) {
+                logger.error(err, '❌ Error resolving short link');
+
+                return reply.code(500).send('Internal Server Error');
+            }
+        });
+
+        // Backs https://static.senaev.com, whose ingress rewrites "/<path>" to
+        // "/public-static/<path>" via a Traefik AddPrefix middleware, the same trick
+        // s.senaev.com uses above. The files live in the Obsidian vault, which only the
+        // ClusterIP-only obsidian-sync container can reach, so this route proxies to
+        // it. Registered before the catch-all below only for readability — Fastify
+        // matches the more specific route regardless of declaration order.
+        server.get('/public-static/*', async (request, reply) => {
+            const { '*': path } = request.params as { '*': string };
+
+            try {
+                const result = await proxyPublicStaticFile({
+                    obsidianSyncApi,
+                    path,
+                    requestHeaders: request.headers,
+                });
+
+                return reply.code(result.status).headers(result.headers).send(result.body);
+            } catch (err: unknown) {
+                logger.error(err, '❌ Error proxying public static file');
+
+                return reply.code(502).type('text/plain').send('Bad Gateway');
+            }
+        });
+
+        server.get('/*', (_request, reply) => reply.code(401).send('Unauthorized'));
+
+        server.post(ALISA_WEBHOOK_PATH, ({ body }, reply) => {
+            if (!isAllowedAlisaRequest(body, alisaAllowedUserIds)) {
+                logger.warn('⛔ Rejected Alisa request from an unknown skill or user');
+
+                return reply.code(401).send('Unauthorized');
+            }
+
+            return reply.send({
+                version: '1.0',
+                response: {
+                    text: handleAlisaRequest(body, obsidianSyncApi),
+                    end_session: true,
+                },
+            });
+        });
+
+        server.post(TELEGRAM_WEBHOOK_PATH, (request, reply) => {
+            const secret = request.headers['x-telegram-bot-api-secret-token'];
+
+            if (secret !== webhookSecretToken) {
+                logger.warn(
+                    { path: TELEGRAM_WEBHOOK_PATH },
+                    '⚠️ Unauthorized request with invalid secret token'
+                );
+
+                return reply.code(401).send('Unauthorized');
+            }
+
+            const update = request.body;
+
+            if (!isObjectOrArray(update)) {
+                logger.warn(
+                    {
+                        path: TELEGRAM_WEBHOOK_PATH,
+                        bodyType: typeof update,
+                    },
+                    '⚠️ Invalid request with non-object body'
+                );
+
+                return reply.code(400).send('Bad Request');
+            }
+
+            const describeTelegramUpdateResult = describeTelegramUpdate(update);
+
+            logger.info(describeTelegramUpdateResult, '🆕 Received Telegram update');
+
+            // Telegram waits about a minute for this response and redelivers the same update
+            // when it does not arrive. A Prowlarr search can outlast that by minutes, and every
+            // redelivery used to start its own search, so one request answered the chat several
+            // times. Acknowledge first and process detached: Telegram gets its 200 straight away
+            // and the work takes as long as it takes.
+            void processTelegramWebhookData({
+                botUser,
+                update: update as TelegramUpdate,
+                obsidianSyncApi,
+                nodeCommandRequests,
+            }).then(
+                () => {
+                    logger.info('✅ Successfully processed Telegram update');
+                },
+                (err: unknown) => {
+                    // Datadog ignores the numeric pino level and shows every line as info; it reads `status` first.
+                    logger.error({
+                        err,
+                        status: 'error',
+                    }, '❌ Error processing Telegram webhook data');
+                }
+            );
+
+            return reply.send('OK');
+        });
+
+        await server.register(mcpEndpoints, {
+            authorizationServer,
+            googleLogin,
+            onLoginAttempt: notifyLoginAttempt,
+            authDomain: AUTH_DOMAIN,
+            mcpDomain: MCP_DOMAIN,
+            replyToObsidianMessage: (message, reply) => replyToMcpMessage(message, reply, obsidianMcpServer),
+            replyToCodeMessage: (message, reply) => replyToMcpMessage(message, reply, codeMcpServer),
+            replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
+            replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
+            grafanaUpstreamUrl: MCP_GRAFANA_URL,
+        });
+
+        await server.register(telegramPublicApi, {
+            prefix: TELEGRAM_PUBLIC_API_PATH,
+            secret: TELEGRAM_PUBLIC_API_SECRET,
+            telegramApiBaseUrl: createTelegramApiBaseUrl(TG_TOKEN_SENAEV_COM_BOT),
+        });
+    };
 }

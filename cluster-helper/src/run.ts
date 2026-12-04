@@ -14,7 +14,9 @@ import { createOutageReport } from './alerts/outageReport';
 import { createCodeToolsApi } from './codeToolsApi';
 import { createInternalServer } from './createInternalServer';
 import { createMtlsServer } from './createMtlsServer';
-import { createPublicServer, TELEGRAM_WEBHOOK_PATH } from './createPublicServer';
+import {
+    createPublicRoutes, TELEGRAM_WEBHOOK_PATH,
+} from './createPublicRoutes';
 import {
     API_DOMAIN, TG_CLUSTER_CHAT_ID, TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
@@ -29,15 +31,14 @@ import { startTorrentOutboxProcessor } from './torrentOutbox';
 
 const HOST = '0.0.0.0';
 
-// Three listeners in one process, and they must stay separate.
+// Two listeners in one process, and they must stay separate.
 //
 // INTERNAL_PORT is reachable only from inside the cluster: no ingress points at it. Only the
 // kubelet uses it, for the health checks.
-// PUBLIC_PORT is what the five ingresses target.
 // MTLS_PORT accepts only services with a certificate of the internal CA, and only the services
-// in `ALLOWED_CALLERS` (MTLS_CLIENTS.ts) may call its routes.
+// in `ALLOWED_CALLERS` (MTLS_CLIENTS.ts) may call its routes. Traefik reaches the public routes
+// here too, with its own certificate.
 const INTERNAL_PORT = 80;
-const PUBLIC_PORT = 3000;
 const MTLS_PORT = 8443;
 /** In the hostPath volume mounted at /persistent-state (see the cluster-helper Deployment), so it survives a restart of the pod. */
 const ALERTING_HEARTBEAT_OUTAGE_FILE = '/persistent-state/alerting-heartbeat.json';
@@ -104,15 +105,13 @@ export async function run(): Promise<void> {
     logStartupStep('bot info fetched');
 
     const webhookSecretToken = randomBytes(32).toString('hex');
-    const publicServer = await createPublicServer({
+    const publicRoutes = createPublicRoutes({
         obsidianSyncApi,
         codeToolsApi,
         nodeCommandRequests,
         botUser,
         webhookSecretToken,
     });
-
-    logStartupStep('public routes registered');
 
     const alertingHeartbeatMonitor = createAlertingHeartbeatMonitor({
         notify: async (text) => {
@@ -132,13 +131,15 @@ export async function run(): Promise<void> {
         credentials: certificates.credentials,
         alertingHeartbeatMonitor,
         obsidianSyncApi,
+        publicRoutes,
     });
+
+    logStartupStep('mtls routes registered');
 
     subscribeShutdown(async () => {
         // Wait for every server, also after one fails: the client closes next and the others may still serve requests.
         const results = await Promise.allSettled([
             internalServer.close(),
-            publicServer.close(),
             mtlsServer.close(),
         ]);
         const errors = results.flatMap((result) => result.status === 'rejected' ? [result.reason] : []);
@@ -163,13 +164,6 @@ export async function run(): Promise<void> {
     });
     logger.info({ port: INTERNAL_PORT }, '✅ Internal server listening');
     logStartupStep('internal server listening');
-
-    await publicServer.listen({
-        port: PUBLIC_PORT,
-        host: HOST,
-    });
-    logger.info({ port: PUBLIC_PORT }, '✅ Public server listening');
-    logStartupStep('public server listening');
 
     await mtlsServer.listen({
         port: MTLS_PORT,

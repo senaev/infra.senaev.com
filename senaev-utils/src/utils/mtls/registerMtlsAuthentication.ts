@@ -24,7 +24,8 @@ export function registerMtlsAuthentication<RawServer extends RawServerBase>(serv
         if (!authentication.ok) {
             request.log.warn({
                 method: request.method,
-                url: request.url,
+                // The route pattern, not the URL: a path can hold a secret (vpn-subscription).
+                route: request.routeOptions.url,
                 reason: authentication.reason,
             }, '⚠️ Rejected a request without a valid client certificate');
             void reply.code(401).send({

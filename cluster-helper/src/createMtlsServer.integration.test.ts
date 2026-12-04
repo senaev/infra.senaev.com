@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'node:net';
 
+import type { FastifyPluginAsync } from 'fastify';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
@@ -7,12 +8,12 @@ import {
 } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
+    ALERTMANAGER, N8N, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+} from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
+import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import {
-    ALERTMANAGER, N8N, QBITTORRENT, VPN_SUBSCRIPTION,
-} from './MTLS_CLIENTS';
 import { createMtlsServer } from './createMtlsServer';
 
 const sendTelegramMessage = vi.hoisted(() => vi.fn());
@@ -61,6 +62,21 @@ const ROUND_REPORT = {
     text: 'Job search round',
 };
 
+const publicWebhook = vi.fn();
+
+// Stands in for `createPublicRoutes`, which has its own tests: here only the scope matters.
+const publicRoutes: FastifyPluginAsync = (scope) => {
+    scope.get('/healthz', (_request, reply) => reply.send('OK'));
+    scope.get('/*', (_request, reply) => reply.code(401).send('Unauthorized'));
+    scope.post('/telegram-webhook', (_request, reply) => {
+        publicWebhook();
+
+        return reply.send('OK');
+    });
+
+    return Promise.resolve();
+};
+
 const MESSAGE = {
     chatId: '42',
     text: 'hello',
@@ -74,6 +90,7 @@ let otherServiceClient: MtlsClient;
 let alertmanagerClient: MtlsClient;
 let qbittorrentClient: MtlsClient;
 let n8nClient: MtlsClient;
+let traefikClient: MtlsClient;
 let serverFiles: TlsFiles;
 
 function createClient(files: TlsFiles): MtlsClient {
@@ -122,6 +139,7 @@ beforeAll(async () => {
         credentials: new Signal(parseTlsCredentials(serverFiles)),
         alertingHeartbeatMonitor: { recordHeartbeat },
         obsidianSyncApi,
+        publicRoutes,
     });
     await server.listen({
         port: 0,
@@ -145,9 +163,11 @@ beforeAll(async () => {
     alertmanagerClient = await createCallerClient(ALERTMANAGER);
     qbittorrentClient = await createCallerClient(QBITTORRENT);
     n8nClient = await createCallerClient(N8N);
+    traefikClient = await createCallerClient(TRAEFIK);
 });
 
 beforeEach(() => {
+    publicWebhook.mockReset();
     sendTelegramMessage.mockReset().mockResolvedValue(undefined);
     handleAlertmanagerWebhook.mockReset();
     recordHeartbeat.mockReset();
@@ -165,6 +185,7 @@ afterAll(async () => {
         alertmanagerClient.close(),
         qbittorrentClient.close(),
         n8nClient.close(),
+        traefikClient.close(),
         server.close(),
     ]);
 });
@@ -274,6 +295,7 @@ describe('the mTLS server of cluster-helper', () => {
             vpnSubscriptionClient,
             alertmanagerClient,
             qbittorrentClient,
+            traefikClient,
             otherServiceClient,
         ];
 
@@ -295,6 +317,47 @@ describe('the mTLS server of cluster-helper', () => {
         const torrentEventRequest = postJson(TORRENT_EVENT);
 
         expect((await n8nClient.fetch('/qbittorrent/torrent-event', torrentEventRequest)).status).toBe(403);
+        expect((await n8nClient.fetch('/healthz', { method: 'GET' })).status).toBe(403);
+        expect(sendTelegramMessage).not.toHaveBeenCalled();
+        expect(recordHeartbeat).not.toHaveBeenCalled();
+        expect(publicWebhook).not.toHaveBeenCalled();
+    });
+
+    it('serves the public routes to Traefik', async () => {
+        const health = await traefikClient.fetch('/healthz', { method: 'GET' });
+
+        expect(health.status).toBe(200);
+        const body = await health.text();
+
+        expect(body).toBe('OK');
+        expect((await traefikClient.fetch('/telegram-webhook', { method: 'POST' })).status).toBe(200);
+        expect(publicWebhook).toHaveBeenCalledOnce();
+        expect((await traefikClient.fetch('/anything', { method: 'GET' })).status).toBe(401);
+    });
+
+    it('refuses the public routes, the catch-all included, to the other callers', async () => {
+        for (const client of [
+            vpnSubscriptionClient,
+            alertmanagerClient,
+            qbittorrentClient,
+            n8nClient,
+        ]) {
+            expect((await client.fetch('/healthz', { method: 'GET' })).status).toBe(403);
+            expect((await client.fetch('/anything', { method: 'GET' })).status).toBe(403);
+            expect((await client.fetch('/telegram-webhook', { method: 'POST' })).status).toBe(403);
+        }
+
+        expect((await otherServiceClient.fetch('/healthz', { method: 'GET' })).status).toBe(403);
+        expect(publicWebhook).not.toHaveBeenCalled();
+    });
+
+    it('refuses the routes of the other callers to Traefik', async () => {
+        const sendMessageRequestResult = sendMessageRequest();
+        const torrentEventRequest = postJson(TORRENT_EVENT);
+
+        expect((await traefikClient.fetch('/telegram/send-message', sendMessageRequestResult)).status).toBe(403);
+        expect((await traefikClient.fetch('/alertmanager/heartbeat', { method: 'POST' })).status).toBe(403);
+        expect((await traefikClient.fetch('/qbittorrent/torrent-event', torrentEventRequest)).status).toBe(403);
         expect(sendTelegramMessage).not.toHaveBeenCalled();
         expect(recordHeartbeat).not.toHaveBeenCalled();
     });

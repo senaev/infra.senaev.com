@@ -16,6 +16,7 @@ export function createNodeShellServer(credentials: Signal<TlsCredentials>, manag
         logger,
         credentials,
         allowedCallers: ALLOWED_CALLERS,
+        logController: undefined,
     });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.

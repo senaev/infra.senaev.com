@@ -1,3 +1,26 @@
+## 2026-12-04 13:00 UTC — cluster-helper port 80 stays, only for the kubelet
+
+Port 80 serves only `/health` and `/health/ready` for the probes: the kubelet cannot present a
+client certificate (no probe type supports one), so the probes cannot use 8443. The NetworkPolicy
+allows other pods only on 8443. Checked by the owner: from a pod in senaev-com the port is refused,
+from the hetzner node it answers, so the refusal is the policy (kube-router rejects, not drops):
+
+```
+pod np-check:  wget: can't connect to remote host (10.42.0.223): Connection refused
+hetzner host:  curl http://10.42.0.223/health -> {"status":"ok"}
+```
+
+The node itself and `hostNetwork` pods on hetzner can still reach it; the routes return no data.
+
+## 2026-12-04 12:10 UTC — Traefik → cluster-helper and vpn-subscription switched in one step
+
+The owner accepted a short outage, so the PR no longer keeps port 3000 for the switch-over: the
+routes of cluster-helper (api, webhook-endpoint, auth, mcp, s, static) and vpn-subscription go to
+8443 with `mtls: true`, and the plain listeners, `createPublicServer`, container and Service ports
+3000 and the NetworkPolicy rule on 3000 are removed. Until both the new Traefik routes and the new
+images are up, these hosts answer 5xx. All mTLS caller names moved to senaev-utils
+`utils/mtls/MTLS_CLIENTS.ts`; each service keeps only its allowlist.
+
 ## 2026-12-04 10:15 UTC — overwrite endpoint on a random path; Traefik rule removed
 
 The owner wanted the endpoint protected in the pod, not by Traefik. n8n serves it on the public
@@ -67,6 +90,35 @@ v1 cert + v2 key: Client certificate does not match its key, retrying
 
 The renewed certificate is used on the next run without a restart, survives a restart, and is stored
 encrypted.
+
+## 2026-12-03 21:15 UTC — Traefik → our services over mTLS, step 1
+
+Backends behind `ingressRoutes` that are our Node.js services: cluster-helper (api, webhook-endpoint,
+auth, mcp, s, static .senaev.com), vpn-subscription (vpn-subscription.senaev.com) and nextjs-app
+(senaev.com, senaev.ru). The others are third-party images (n8n, Jellyfin, qBittorrent, Grafana,
+Vault, OpenCode, OMP behind nginx, the test echo servers).
+
+Traefik cannot switch in the deploy that adds the mTLS routes: traefik and the services deploy as
+separate releases, and the images roll out after Helm. So step 1 adds both sides and keeps the routes
+on port 3000; step 2 flips the routes and removes port 3000.
+
+Checked in the Traefik 3.2 CRD provider and the chart: ServersTransport Secrets are read in the
+ServersTransport's own namespace (`traefik`), the CA from `tls.ca` or `ca.crt`, and the Role already
+lets Traefik watch Secrets and ServersTransports there, so a renewal of `traefik-tls` applies to the
+next connection. `serverName` is required: the ExternalName ends with a dot.
+
+`createPublicRoutes` creates the OAuth servers and the transfer gate once, and both listeners register
+the same plugin. The mTLS rejection logs now have the route pattern, not the URL: the vpn-subscription
+path is its secret.
+
+nextjs-app is left out, see README.
+
+`helm template` of the traefik chart before and after: no line removed, only `traefik-tls` and the two
+ServersTransports added. A route with `mtls: true` to a service outside `mtlsBackends` fails:
+
+```
+Error: execution error at (traefik/templates/routes.yaml:37:14): route senaev.com: senaev-com/nextjs-app is not in mtlsBackends
+```
 
 ## 2026-12-03 21:15 UTC — One reloader per namespace instead of vault-reloader
 

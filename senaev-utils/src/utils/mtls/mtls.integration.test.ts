@@ -164,6 +164,21 @@ describe('mTLS between a client and a server', () => {
         await expect(response).rejects.toThrow();
     });
 
+    // A service that serves the mTLS port needs `server auth` in its Certificate, not only `client auth`.
+    it('refuses a server certificate that is only for clients', async () => {
+        const pki = await createPki();
+        const clientOnly = await issueTestCertificate({
+            ca: pki.ca,
+            dnsName: 'localhost',
+            usage: 'client',
+        });
+        const { origin } = await startServer(clientOnly);
+
+        const response = startClient(origin, pki.client).fetch('/');
+
+        await expect(response).rejects.toMatchObject({ cause: { code: 'INVALID_PURPOSE' } });
+    });
+
     it('denies another service of the same CA, after the handshake', async () => {
         const pki = await createPki();
         const other = await issueTestCertificate({

@@ -10,8 +10,8 @@ import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import { CLUSTER_HELPER } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 
-import { CLUSTER_HELPER } from './MTLS_CLIENTS';
 import type { ExecutionManager } from './executionManager';
 import type { ExecutionRecord } from './executionRecord';
 import { createNodeShellServer } from './nodeShellServer';
