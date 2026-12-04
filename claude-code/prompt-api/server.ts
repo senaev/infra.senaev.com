@@ -1,22 +1,36 @@
-import Fastify from 'fastify';
-import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
+import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
+import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from './logger';
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import { PromptRunner } from './runPrompt';
 
 const MAX_PROMPT_LENGTH = 100_000;
 
+/** The prompt API for the services in `ALLOWED_CALLERS` only, with their client certificates. */
+export function createPromptApiMtlsServer(credentials: Signal<TlsCredentials>, runPrompt: PromptRunner) {
+    const server = createMtlsFastifyServer({
+        Fastify,
+        logger,
+        credentials,
+        allowedCallers: ALLOWED_CALLERS,
+        logController: undefined,
+    });
+
+    // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
+    registerPromptApiRoutes(server as unknown as FastifyInstance, runPrompt);
+
+    return server;
+}
+
 /**
  * `POST /run` with `{ "prompt": "..." }` runs the prompt and answers with the result when the
  * run ends. One run at a time: another request during a run gets 409.
- * Only n8n reaches this port (NetworkPolicy), so there is no token.
  */
-export function createPromptApiServer(runPrompt: PromptRunner) {
-    const server = createHealthServer({
-        Fastify,
-        logger,
-    });
+export function registerPromptApiRoutes(server: FastifyInstance, runPrompt: PromptRunner): void {
     let running = false;
 
     server.post<{ Body: unknown }>('/run', async (request, reply) => {
@@ -66,6 +80,4 @@ export function createPromptApiServer(runPrompt: PromptRunner) {
             running = false;
         }
     });
-
-    return server;
 }

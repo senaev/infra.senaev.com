@@ -494,13 +494,15 @@ there; `values.yaml` lists the current ones.
 
 ### Prompt API
 
-- Claude Code and Codex each serve a prompt API, `POST http://<name>-<component>:8080/run` with
+- Claude Code and Codex each serve a prompt API,
+  `POST https://<name>-<component>.<namespace>.svc.cluster.local:8443/run` with
   `{ "prompt": "..." }` (`claude-code/prompt-api/`, `codex/prompt-api/`).
   - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
   - 502 when the run fails, 409 while another run is going on, 60 minutes at most.
-  - Only n8n can reach it. It starts before the login check, so the readiness probe does not wait
-    for a login.
+  - Behind mTLS: only n8n (`MTLS_CLIENTS.ts`), with its client certificate. `/health` is on the
+    plain port 8081. It starts before the login check, so the readiness probe does not wait for a
+    login.
 
 ## Datadog APM whitelist
 

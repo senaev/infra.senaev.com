@@ -38,12 +38,19 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://senaev-claude-code:8080/run",
+        "url": "https://senaev-claude-code.senaev-com.svc.cluster.local:8443/run",
+        "provideSslCertificates": true,
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ prompt: $('Take the start time').item.json.prompt }) }}",
         "options": {
           "timeout": 3660000
+        }
+      },
+      "credentials": {
+        "httpSslAuth": {
+          "id": "cluster-helper-mtls",
+          "name": "cluster-helper mTLS (provisioned)"
         }
       },
       "id": "run-prompt",
@@ -93,12 +100,19 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://senaev-codex:8080/run",
+        "url": "https://senaev-codex.senaev-com.svc.cluster.local:8443/run",
+        "provideSslCertificates": true,
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ prompt: $('Take the start time').item.json.prompt }) }}",
         "options": {
           "timeout": 3660000
+        }
+      },
+      "credentials": {
+        "httpSslAuth": {
+          "id": "cluster-helper-mtls",
+          "name": "cluster-helper mTLS (provisioned)"
         }
       },
       "id": "run-prompt-codex",

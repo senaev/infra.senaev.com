@@ -1,9 +1,10 @@
+import Fastify from 'fastify';
 import {
     describe, expect, it,
 } from 'vitest';
 
-import { PromptResult } from './runCodex';
-import { createPromptApiServer } from './server';
+import { PromptResult, PromptRunner } from './runCodex';
+import { registerPromptApiRoutes } from './server';
 
 const RESULT: PromptResult = {
     result: '☀️ Sunny, 12–21 °C',
@@ -12,14 +13,16 @@ const RESULT: PromptResult = {
     numTurns: 2,
 };
 
-describe('createPromptApiServer', () => {
-    it('answers the health check', async () => {
-        const server = createPromptApiServer(() => Promise.resolve(RESULT));
-        const response = await server.inject({ url: '/health' });
+/** The routes on a plain instance: the mTLS checks are in createPromptApiMtlsServer.integration.test.ts. */
+function createPromptApiServer(runPrompt: PromptRunner) {
+    const server = Fastify();
 
-        expect(response.statusCode).toBe(200);
-    });
+    registerPromptApiRoutes(server, runPrompt);
 
+    return server;
+}
+
+describe('registerPromptApiRoutes', () => {
     it('runs the prompt and returns its result', async () => {
         const prompts: string[] = [];
         const server = createPromptApiServer((prompt) => {
