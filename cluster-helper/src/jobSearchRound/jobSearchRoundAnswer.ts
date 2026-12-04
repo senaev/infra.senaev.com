@@ -36,7 +36,7 @@ export type JobSearchRoundAnswer = {
 };
 
 /** The format of `JobSearchRoundAnswer` for the prompt: the LLM learns it only from here. */
-export const JOB_SEARCH_ROUND_ANSWER_FORMAT = `Answer with one JSON object and nothing around it. I turn it into the message: I add the numbers, the kinds, the first and last lines, and the \`>\` quotes of the drafts.
+export const JOB_SEARCH_ROUND_ANSWER_FORMAT = `Answer with one JSON object and nothing around it. I turn it into the message: I add the headings with the kinds, the first and last lines, and the \`>\` quotes of the drafts.
 
 {
   "apply": {
