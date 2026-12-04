@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type {
-    FastifyPluginAsync, FastifyReply, FastifyRequest,
-} from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
@@ -270,13 +268,6 @@ async function postErrorReport(request: SecretRequest, reply: FastifyReply) {
     return reply.type('application/json; charset=utf-8').send({ status: 'ok' });
 }
 
-const subscriptionRoutes: FastifyPluginAsync = (scope) => {
-    scope.get('/:secret', getSubscription);
-    scope.post('/:secret', postErrorReport);
-
-    return Promise.resolve();
-};
-
 async function main(): Promise<void> {
     const subscribeShutdown = createShutdownController(
         process,
@@ -297,7 +288,12 @@ async function main(): Promise<void> {
 
     const mtlsServer = await createMtlsServer({
         credentials: certificates.credentials,
-        routes: subscriptionRoutes,
+        routes: (scope) => {
+            scope.get('/:secret', getSubscription);
+            scope.post('/:secret', postErrorReport);
+
+            return Promise.resolve();
+        },
     });
 
     subscribeShutdown(() => mtlsServer.close());
