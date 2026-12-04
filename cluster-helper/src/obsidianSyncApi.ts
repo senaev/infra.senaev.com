@@ -90,9 +90,14 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
      * `GET /short_links/:id` HTTP API, which reads the mapping from the Obsidian
      * vault's short_links.csv file.
      *
-     * Returns the target URL, or `null` if the short link id is not found.
+     * Returns the target URL, or `null` if the short link id is not found. An empty id (the bare
+     * https://s.senaev.com/) has no link: obsidian-sync would answer 400 to it.
      */
     async function getShortLink(shortId: string): Promise<string | null> {
+        if (shortId.trim() === '') {
+            return null;
+        }
+
         const response = await fetchObsidianSync(`/short_links/${encodeURIComponent(shortId)}`);
 
         if (response.status === 404) {
