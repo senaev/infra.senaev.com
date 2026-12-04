@@ -50,8 +50,10 @@ def plan(root, changed, repository):
             raise ValueError(f"Service {name} references missing chart {chart}")
         paths = [f"{name}/", *options.get("paths", [])]
         package = dockerfile.parent / "package.json"
-        if package.exists() and "senaev-utils" in json.loads(package.read_text()).get("dependencies", {}):
-            paths.append("senaev-utils/")
+        if package.exists():
+            dependencies = json.loads(package.read_text()).get("dependencies", {})
+            if dependencies.get("senaev-utils") == "file:../senaev-utils":
+                paths.append("senaev-utils/")
         if not full and not any(p == ".dockerignore" or any(p.startswith(prefix) for prefix in paths) for p in changed):
             continue
         image = options.get("repository", f"ghcr.io/{repository.split('/')[0].lower()}/{name}")
