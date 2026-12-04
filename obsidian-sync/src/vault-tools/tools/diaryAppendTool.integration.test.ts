@@ -61,7 +61,7 @@ describe('diaryAppendTool', () => {
         const other = await readFile(filePath2, 'utf8');
 
         expect(day).toMatch(new RegExp(`^Morning\\n\\n${firstRecord('2026-11-18', 'Мы гуляли\\.').source}\\n\\nSecond\\. ✍️\\n\\n${MARKER}\\nEnd\\n$`));
-        expect(other).toMatch(new RegExp(`^Before\\n\\n${record('2026-11-17', 'Yesterday\\.').source}\\n\\n${MARKER}\\nAfter\\n$`));
+        expect(other).toMatch(new RegExp(`^Before\\n\\n${firstRecord('2026-11-17', 'Yesterday\\.').source}\\n\\n${MARKER}\\nAfter\\n$`));
         expect(result.notes).toMatchObject([
             {
                 path: DAY,

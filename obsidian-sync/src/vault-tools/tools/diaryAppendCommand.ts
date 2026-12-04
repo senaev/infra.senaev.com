@@ -201,8 +201,10 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
     const now = new Date();
 
     // Records of one day keep their order; days keep the order of their first record.
-    // The first record of a day starts with the timestamp link, the last one ends with ✍️.
+    // The first record of a day starts with the timestamp link; only the last record of the
+    // whole call ends with ✍️.
     const recordsByPath = new Map<string, string[]>();
+    let lastRecords: string[] | undefined;
 
     for (const { date, text } of input.records) {
         const path = dailyNotePath(date);
@@ -211,10 +213,11 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
 
         records.push(`${start}${text}`);
         recordsByPath.set(path, records);
+        lastRecords = records;
     }
 
-    for (const records of recordsByPath.values()) {
-        records[records.length - 1] += DIARY_RECORD_END;
+    if (lastRecords) {
+        lastRecords[lastRecords.length - 1] += DIARY_RECORD_END;
     }
 
     const paths = [...recordsByPath.keys()];
