@@ -20,8 +20,8 @@ path in n8n log:                     0
 
 `CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN` is in the n8n source but not in its docs, and the image
 was `:latest`, which moved to 3.4.4 on 2026-12-04. Without the token, n8n accepts one push per start
-and refuses the renewal ("Preset credentials can be set once"). So `n8n.image` is now the version the
-cluster runs; its source has the same token check, persistence and empty-field fill as 2.50.6:
+and refuses the renewal ("Preset credentials can be set once"). So the image in `n8n.yaml` (hard-coded
+there, both containers) is now the version the cluster runs; its source has the same token check, persistence and empty-field fill as 2.50.6:
 
 ```
 $ n8n --version

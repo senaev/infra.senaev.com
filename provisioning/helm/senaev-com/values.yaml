@@ -208,9 +208,6 @@ n8n:
   vps: hetzner
   volumePath: volumes/n8n
   containerDataPath: /home/node/.n8n
-  # Pinned: the client certificate relies on CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN, which n8n
-  # does not document. Check it in the n8n source before an upgrade.
-  image: docker.n8n.io/n8nio/n8n:2.49.9
 
 # Each entry owns its resources, data, credentials and ingress independently.
 # The entry name is the prefix of its resource names: renaming an entry replaces its PVCs.

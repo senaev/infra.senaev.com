@@ -88,7 +88,8 @@ spec:
         # Vault-backed secret so it is never committed to git, and it is encrypted
         # into the db using the same N8N_ENCRYPTION_KEY as the main container.
         - name: provision
-          image: {{ .Values.n8n.image }}
+          # Same version as the n8n container below.
+          image: docker.n8n.io/n8nio/n8n:2.49.9
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
@@ -190,7 +191,9 @@ spec:
               mountPath: /credentials-overwrite
       containers:
         - name: n8n
-          image: {{ .Values.n8n.image }}
+          # Pinned: the client certificate relies on CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN,
+          # which n8n does not document. Check it in the n8n source before an upgrade.
+          image: docker.n8n.io/n8nio/n8n:2.49.9
           ports:
             - name: http
               containerPort: 5678
