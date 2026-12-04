@@ -27,16 +27,9 @@ RUN npm install --global --no-audit --no-fund @openai/codex@0.170.0 \
 
 ENV HOME=/home/codex
 
-# Built from the repository root: the prompt API links senaev-utils with a file: dependency, as
-# the other services do. Its own dependencies are installed next to it, because Node resolves a
-# linked module's imports from its real path.
-COPY senaev-utils/package*.json /app/senaev-utils/
 COPY codex/package*.json /app/codex/
-WORKDIR /app/senaev-utils
-RUN npm ci --omit=dev
 WORKDIR /app/codex
 RUN npm ci --omit=dev
-COPY senaev-utils/src /app/senaev-utils/src
 COPY codex /app/codex
 
 WORKDIR /code

@@ -41,6 +41,7 @@ def plan(root, changed, repository):
     selected_charts = set(charts) if full or bool(set(changed or []) & SHARED_CHART_FILES) else {
         name for name in charts if any(p.startswith(f"provisioning/helm/{name}/") for p in changed)
     }
+    shared_utils = (root / "senaev-utils").resolve()
     builds = []
     for dockerfile in sorted(root.glob("*/Dockerfile")):
         name = identifier(dockerfile.parent.name)
@@ -50,8 +51,13 @@ def plan(root, changed, repository):
             raise ValueError(f"Service {name} references missing chart {chart}")
         paths = [f"{name}/", *options.get("paths", [])]
         package = dockerfile.parent / "package.json"
-        if package.exists() and "senaev-utils" in json.loads(package.read_text()).get("dependencies", {}):
-            paths.append("senaev-utils/")
+        if package.exists():
+            dependencies = json.loads(package.read_text()).get("dependencies", {})
+            utils_spec = dependencies.get("senaev-utils", "")
+            if utils_spec.startswith(("file:", "./", "../", "/")):
+                utils_path = dockerfile.parent / utils_spec.removeprefix("file:")
+                if utils_path.resolve() == shared_utils:
+                    paths.append("senaev-utils/")
         if not full and not any(p == ".dockerignore" or any(p.startswith(prefix) for prefix in paths) for p in changed):
             continue
         image = options.get("repository", f"ghcr.io/{repository.split('/')[0].lower()}/{name}")
