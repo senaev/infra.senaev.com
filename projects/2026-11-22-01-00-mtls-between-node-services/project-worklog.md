@@ -1,3 +1,21 @@
+## 2026-12-04 13:05 UTC — Traefik → nextjs-app over mTLS, with a custom server
+
+`next start` cannot ask for a client certificate, so the container now runs `server/main.ts`,
+bundled with esbuild next to the standalone `server.js`. It prepares Next the way `server.js` does
+(the config from `.next/required-server-files.json`, `customServer: true`) and hands every request
+to `app.getRequestHandler()` from two Fastify listeners:
+
+- 8443, mTLS: TRAEFIK gets the whole site, VMAGENT only `GET /api/metrics`. `/api/metrics` is no
+  longer public through Traefik. Fastify parses no body: Next reads it from the raw request.
+- 8080, plain: only `GET /api/health`, for the probes. The new NetworkPolicy lets only Traefik and
+  vmagent in, on 8443.
+
+`nextjs-app-tls` gets `server auth`. Both xray-fallback routes (senaev.com on hetzner, senaev.ru on
+firstvds) go to 8443 with `mtls: true`; switched in one deploy, a short outage accepted by the owner.
+Checked locally on the built bundle with test certificates: Traefik 200 on `/` and `/socials`, 403 on
+`/api/metrics`; vmagent 200 on `/api/metrics`, 403 on `/`; another service 403; no or foreign
+certificate refused in the handshake; the health port 200 on `/api/health`, 404 elsewhere.
+
 ## 2026-12-04 13:00 UTC — cluster-helper port 80 stays, only for the kubelet
 
 Port 80 serves only `/health` and `/health/ready` for the probes: the kubelet cannot present a

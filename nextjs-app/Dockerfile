@@ -25,13 +25,13 @@ FROM node:24.22.0-slim
 
 WORKDIR /app/nextjs-app
 ENV NODE_ENV=production
-ENV HOSTNAME=0.0.0.0
-ENV PORT=3000
 
 COPY --from=builder --chown=node:node /app/nextjs-app/.next/standalone /app/
 COPY --from=builder --chown=node:node /app/nextjs-app/public ./public
 COPY --from=builder --chown=node:node /app/nextjs-app/.next/static ./.next/static
 
 USER node
-EXPOSE 3000
-CMD ["node", "server.js"]
+# 8443: mTLS for Traefik and vmagent; 8080: only `/api/health`, for the kubelet probes.
+EXPOSE 8080 8443
+# server/main.ts, bundled by `npm run build`; it serves the standalone build itself.
+CMD ["node", "main.js"]

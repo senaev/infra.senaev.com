@@ -27,6 +27,7 @@ spec:
   usages:
     - digital signature
     - client auth
+    - server auth
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---
 {{- end }}

@@ -88,7 +88,8 @@ ingressRoutes:
       - host: senaev.com
         namespace: senaev-com
         service: nextjs-app
-        port: 3000
+        port: 8443
+        mtls: true
       - host: senaev.com
         path: /_vpn-xhttp-test/
         namespace: vpn
@@ -126,7 +127,8 @@ ingressRoutes:
     routes:
       - host: senaev.ru
         service: nextjs-app
-        port: 3000
+        port: 8443
+        mtls: true
   # LLM workspaces (llmWorkspaces in the senaev-com chart).
   - name: senaev-opencode
     traefik: hetzner
