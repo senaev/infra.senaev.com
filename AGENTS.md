@@ -498,7 +498,8 @@ there; `values.yaml` lists the current ones.
   `{ "prompt": "..." }` (`claude-code/prompt-api/`, `codex/prompt-api/`).
   - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
-  - 502 when the run fails, 409 while another run is going on, 60 minutes at most.
+  - 502 when the run fails, 409 while another run is going on, 60 minutes at most. When the
+    caller drops the request, the run stops.
   - Behind mTLS, and only cluster-helper may call it; `/health` is on plain HTTP 8081. It starts
     before the login check, so the readiness probe does not wait for a login.
 - The job search round uses it: n8n calls `POST /job-search/round` of cluster-helper on schedule,

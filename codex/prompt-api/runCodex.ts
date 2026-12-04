@@ -10,7 +10,8 @@ export type PromptResult = {
     numTurns: number;
 };
 
-export type PromptRunner = (prompt: string) => Promise<PromptResult>;
+/** The `signal` stops the run: the process is killed and the promise rejects once it closes. */
+export type PromptRunner = (prompt: string, signal: AbortSignal) => Promise<PromptResult>;
 
 /**
  * The JSONL events that `codex exec --json` prints: the answer is the text of the last
@@ -134,7 +135,13 @@ export function createPromptRunner({
     spawnCodex: CodexSpawner;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt) => new Promise((resolve, reject) => {
+    return (prompt, signal) => new Promise((resolve, reject) => {
+        if (signal.aborted) {
+            reject(new Error('The caller cancelled the run'));
+
+            return;
+        }
+
         const startedAt = Date.now();
         const child = spawnProcess([
             'exec',
@@ -144,30 +151,39 @@ export function createPromptRunner({
             '-',
         ]);
         let settled = false;
-        let timedOut = false;
+        // Why the run was stopped, when it was.
+        let stopReason: string | undefined;
         const settle = (finish: () => void) => {
             if (!settled) {
                 settled = true;
                 clearTimeout(timer);
+                signal.removeEventListener('abort', onAbort);
                 finish();
             }
         };
-        // A run that takes too long is stopped, and the request fails only once the process has
-        // closed: until then the server counts the run as going on and starts no other one.
-        const timer = setTimeout(() => {
-            timedOut = true;
-            child.kill();
-        }, timeoutMs);
+        // A stopped run fails only once the process has closed: until then the server counts the
+        // run as going on and starts no other one.
+        const stop = (reason: string) => {
+            if (stopReason === undefined) {
+                stopReason = reason;
+                child.kill();
+            }
+        };
+        const timer = setTimeout(() => stop(`codex exec did not finish in ${timeoutMs} ms`), timeoutMs);
+        // The caller is gone, for example after its restart: nobody would read the answer.
+        const onAbort = () => stop('The caller cancelled the run');
+
+        signal.addEventListener('abort', onAbort);
 
         child.onError((error) => {
-            // After the timeout, an error means the kill failed: the close still ends the request.
-            if (!timedOut) {
+            // After a stop, an error means the kill failed: the close still ends the request.
+            if (stopReason === undefined) {
                 settle(() => reject(error));
             }
         });
         child.onClose((stdout, stderr, exitCode) => settle(() => {
-            if (timedOut) {
-                reject(new Error(`codex exec did not finish in ${timeoutMs} ms`));
+            if (stopReason !== undefined) {
+                reject(new Error(stopReason));
 
                 return;
             }

@@ -13,7 +13,8 @@ export type PromptResult = {
     costUsd: number | null;
 };
 
-export type PromptRunner = (prompt: string) => Promise<PromptResult>;
+/** The `signal` stops the run: the process is killed and the promise rejects. */
+export type PromptRunner = (prompt: string, signal: AbortSignal) => Promise<PromptResult>;
 
 /** The `--output-format json` line that `claude -p` prints at the end of a run. */
 export function parsePromptResult(stdout: string): PromptResult {
@@ -106,7 +107,13 @@ export function createPromptRunner({
     model: string;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt) => new Promise((resolve, reject) => {
+    return (prompt, signal) => new Promise((resolve, reject) => {
+        if (signal.aborted) {
+            reject(new Error('The caller cancelled the run'));
+
+            return;
+        }
+
         const child = spawnProcess([
             '--print',
             '--output-format',
@@ -122,13 +129,19 @@ export function createPromptRunner({
             if (!settled) {
                 settled = true;
                 clearTimeout(timer);
+                signal.removeEventListener('abort', onAbort);
                 finish();
             }
         };
-        const timer = setTimeout(() => {
-            settle(() => reject(new Error(`claude -p did not finish in ${timeoutMs} ms`)));
+        const stop = (message: string) => {
+            settle(() => reject(new Error(message)));
             child.kill();
-        }, timeoutMs);
+        };
+        const timer = setTimeout(() => stop(`claude -p did not finish in ${timeoutMs} ms`), timeoutMs);
+        // The caller is gone, for example after its restart: nobody would read the answer.
+        const onAbort = () => stop('The caller cancelled the run');
+
+        signal.addEventListener('abort', onAbort);
 
         child.onError((error) => settle(() => reject(error)));
         child.onClose((stdout, stderr) => settle(() => {

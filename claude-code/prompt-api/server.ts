@@ -35,8 +35,18 @@ export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, r
         running = true;
         logger.info({ promptLength: prompt.length }, '🆕 Running a prompt');
 
+        // The caller dropped the request, for example on its restart: nobody would read the
+        // answer, so the run stops and the next request does not get 409.
+        const controller = new AbortController();
+
+        reply.raw.on('close', () => {
+            if (!reply.raw.writableFinished) {
+                controller.abort();
+            }
+        });
+
         try {
-            const result = await runPrompt(prompt);
+            const result = await runPrompt(prompt, controller.signal);
 
             logger.info({
                 isError: result.isError,
@@ -51,7 +61,11 @@ export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, r
                 ...result,
             });
         } catch (error) {
-            logger.error(error, '❌ Could not run the prompt');
+            if (controller.signal.aborted) {
+                logger.warn('🛑 The caller dropped the request, so the run was stopped');
+            } else {
+                logger.error(error, '❌ Could not run the prompt');
+            }
 
             return reply.code(502).send({
                 status: 'error',
