@@ -40,6 +40,13 @@ and nextjs-app call obsidian-sync on `8443`, and its plain `8080` is closed
 (no authentication, NetworkPolicy only), the kubelet probes, Traefik → the services, cluster-helper →
 mcp-grafana `:8000`, and n8n → the prompt API.
 
+Update of 2026-12-04: n8n → cluster-helper ([#398](https://github.com/senaev/infra.senaev.com/pull/398))
+and Traefik → cluster-helper, vpn-subscription and nextjs-app
+([#400](https://github.com/senaev/infra.senaev.com/pull/400),
+[#406](https://github.com/senaev/infra.senaev.com/pull/406)) use mTLS too. Still plain HTTP: the kubelet
+probes (on a separate health port, closed to other pods), cluster-helper → mcp-grafana `:8000`
+(a third-party server), and n8n → the prompt API of Claude Code and Codex.
+
 ## Plan
 
 One pull request for the three edges (decided by the user). Order inside it:
@@ -108,7 +115,10 @@ so a broken renewal would show in the services only after days: a `VMServiceScra
 ✅ nextjs-app and vmagent to mTLS, plain `:8080` of obsidian-sync closed: done in
 [mTLS for nextjs-app and vmagent](../2026-11-22-17-18-mtls-nextjs-app-and-vmagent/README.md) (#375).
 
-Open for later: the plain-HTTP callers listed under Context (update of 2026-12-03).
+✅ n8n and Traefik to mTLS (2026-12-04): see "Follow-ups" below. Every call to our own Node.js
+services now needs a client certificate of the private CA; only the kubelet probes reach a plain
+health port. Open for later: cluster-helper → mcp-grafana and n8n → the prompt API (Context, update of
+2026-12-04).
 
 ### Who can read the CA key (2026-12-03)
 
@@ -188,21 +198,30 @@ The routes go in the `registerRoutes` callback, not on a returned scope. A versi
 scope was tested against Fastify 5.12: routes added to the scope after the helper resolved did not get
 the scope's allowlist, and a caller that was not allowed got 200 instead of 403. AGENTS.md has the rule.
 
-Still open:
+### Follow-ups (2026-12-04)
+
+All done and verified on the live cluster on 2026-12-04 (worklog record of 13:45 UTC):
 
 - [x] Trim the kube-state-metrics collectors to the metric families the chart's alert rules and
   dashboards use (10 collectors dropped). `configmaps` stays: the "Kubernetes Resource Count" panels use it.
 - [x] vault-reloader is replaced by one reloader per namespace (see above).
-- [x] n8n → cluster-helper uses mTLS on `8443`. A sidecar pushes the renewed `n8n-tls` into n8n
-  without a restart (credential overwrite endpoint). After deploy, check the first renewal of
-  `n8n-tls` (about 4 days later): the sidecar logs the new certificate, and the next call still passes.
-- [x] Traefik → cluster-helper and vpn-subscription uses mTLS on `8443` (PR `traefik-backend-mtls`):
-  their public routes are in a TRAEFIK scope (`traefik.traefik.svc.cluster.local`, Certificate
-  `traefik-tls`), each route has `mtls: true` and a ServersTransport, and port 3000 is gone. Switched
-  in one deploy, with a short outage of these hosts accepted by the owner.
-- [x] Traefik → nextjs-app uses mTLS on `8443` (PR `nextjs-app-mtls`): a custom server
-  (`nextjs-app/server/`) runs Next's request handler behind Fastify. TRAEFIK gets the site, VMAGENT
-  only `/api/metrics`; a plain port 8080 serves only `/api/health` to the probes. Port 3000 is gone.
+- [x] n8n → cluster-helper uses mTLS on `8443` ([#398](https://github.com/senaev/infra.senaev.com/pull/398)).
+  A sidecar pushes the renewed `n8n-tls` into n8n without a restart (credential overwrite endpoint).
+- [x] Traefik → cluster-helper and vpn-subscription uses mTLS on `8443`
+  ([#400](https://github.com/senaev/infra.senaev.com/pull/400)): their public routes are in a TRAEFIK
+  scope (`traefik.traefik.svc.cluster.local`, Certificate `traefik-tls`), each route has `mtls: true`
+  and a ServersTransport, and port 3000 is gone. cluster-helper keeps port 80 only for the probes.
+- [x] Traefik → nextjs-app uses mTLS on `8443` ([#406](https://github.com/senaev/infra.senaev.com/pull/406)):
+  a custom server (`nextjs-app/server/`) runs Next's request handler behind Fastify. TRAEFIK gets the
+  site, VMAGENT only `/api/metrics` (no longer public); a plain port 8080 serves only `/api/health` to
+  the probes. Port 3000 is gone.
+
+#400 and #406 each switched in one deploy, with a short outage of their hosts accepted by the owner.
+
+Open points:
+
+- [ ] Check the first renewal of `n8n-tls` (about 2026-12-08): the sidecar logs the new certificate,
+  and the next n8n call to cluster-helper still passes.
 
 ## Risks
 
