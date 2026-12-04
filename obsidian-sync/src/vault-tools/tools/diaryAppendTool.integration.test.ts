@@ -15,7 +15,9 @@ import { diaryAppendTool } from './diaryAppendTool';
 const DAY = 'periodic/day/2026-11-18.md';
 const OTHER_DAY = 'periodic/day/2026-11-17.md';
 const MARKER = '⬆️ Daily Note ⬆️';
-const record = (day: string, text: string) => new RegExp(`\\[\\[${day}\\|🎙️ \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\]\\]: ${text} ✍️`);
+const LINK = (day: string) => `\\[\\[${day}\\|🎙️ \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\]\\]: `;
+const record = (day: string, text: string) => new RegExp(`${LINK(day)}${text} ✍️`);
+const firstRecord = (day: string, text: string) => new RegExp(`${LINK(day)}${text}`);
 
 let vault: TestVault | undefined;
 
@@ -58,8 +60,8 @@ describe('diaryAppendTool', () => {
         const filePath2 = path(OTHER_DAY);
         const other = await readFile(filePath2, 'utf8');
 
-        expect(day).toMatch(new RegExp(`^Morning\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n\\n${record('2026-11-18', 'Second\\.').source}\\n\\n${MARKER}\\nEnd\\n$`));
-        expect(other).toMatch(new RegExp(`^Before\\n\\n${record('2026-11-17', 'Yesterday\\.').source}\\n\\n${MARKER}\\nAfter\\n$`));
+        expect(day).toMatch(new RegExp(`^Morning\\n\\n${firstRecord('2026-11-18', 'Мы гуляли\\.').source}\\n\\nSecond\\. ✍️\\n\\n${MARKER}\\nEnd\\n$`));
+        expect(other).toMatch(new RegExp(`^Before\\n\\n${firstRecord('2026-11-17', 'Yesterday\\.').source}\\n\\n${MARKER}\\nAfter\\n$`));
         expect(result.notes).toMatchObject([
             {
                 path: DAY,

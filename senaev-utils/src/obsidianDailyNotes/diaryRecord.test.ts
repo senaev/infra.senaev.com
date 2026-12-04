@@ -6,7 +6,7 @@ import { renderDailyNote } from './dailyNoteTemplate';
 import {
     DIARY_RECORD_MARKER,
     findDiaryRecordAnchor,
-    formatDiaryRecord,
+    formatDiaryRecordStart,
     formatRecordTimestamp,
     insertDiaryRecords,
 } from './diaryRecord';
@@ -21,12 +21,11 @@ describe('formatRecordTimestamp', () => {
     });
 });
 
-describe('formatDiaryRecord', () => {
-    it('links the day with the time of writing and keeps multiline text', () => {
-        const formattedDiaryRecord = formatDiaryRecord('2026-09-27', 'First\n\nSecond', new Date('2026-09-28T22:05:09Z'));
+describe('formatDiaryRecordStart', () => {
+    it('links the day with the time of writing', () => {
+        const start = formatDiaryRecordStart('2026-09-27', new Date('2026-09-28T22:05:09Z'));
 
-        expect(formattedDiaryRecord)
-            .toBe('[[2026-09-27|🎙️ 2026-09-29 00:05]]: First\n\nSecond ✍️');
+        expect(start).toBe('[[2026-09-27|🎙️ 2026-09-29 00:05]]: ');
     });
 });
 
