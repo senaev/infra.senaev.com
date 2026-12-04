@@ -3,7 +3,9 @@ import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
-import { TRAEFIK } from 'senaev-utils/src/utils/mtls/TRAEFIK';
+import {
+    ALERTMANAGER, N8N, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+} from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
@@ -13,9 +15,7 @@ import {
     JOB_SEARCH_FRAMEWORK_CHAT_ID, TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
 import { logger } from './logger';
-import {
-    ALERTMANAGER, ALLOWED_CALLERS, N8N, QBITTORRENT, VPN_SUBSCRIPTION,
-} from './MTLS_CLIENTS';
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
 import { registerJobSearchRoundReportRoute } from './registerJobSearchRoundReportRoute';

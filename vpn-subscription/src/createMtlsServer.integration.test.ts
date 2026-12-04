@@ -7,7 +7,7 @@ import {
     CONNECTION_CLOSED_BY_SERVER, createTestCa, fetchWithoutClientCertificate, issueTestCertificate, type TestCa,
 } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
-import { TRAEFIK } from 'senaev-utils/src/utils/mtls/TRAEFIK';
+import { CLUSTER_HELPER, TRAEFIK } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -65,7 +65,7 @@ beforeAll(async () => {
     });
     origin = `https://localhost:${(server.server.address() as AddressInfo).port}`;
     traefikClient = await createCallerClient(TRAEFIK);
-    otherServiceClient = await createCallerClient('cluster-helper.senaev-com.svc.cluster.local');
+    otherServiceClient = await createCallerClient(CLUSTER_HELPER);
 });
 
 beforeEach(() => {

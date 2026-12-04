@@ -11,12 +11,13 @@ import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials'
 import {
     afterAll, beforeAll, describe, expect, it,
 } from 'vitest';
+import {
+    CLUSTER_HELPER, NEXTJS_APP, VMAGENT,
+} from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 
 import { logger } from '../logger';
 
-import {
-    ALL_CALLERS, CLUSTER_HELPER, NEXTJS_APP, VMAGENT,
-} from './MTLS_CLIENTS';
+import { ALL_CALLERS } from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
 
 const PROTECTED_REQUESTS = [
