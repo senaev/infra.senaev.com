@@ -1,7 +1,7 @@
 import type { Logger } from 'pino';
 
-import { wrapError } from '../Error/wrapError';
-import { Signal } from '../Signal/Signal';
+import { wrapError } from '../Error/wrapError.ts';
+import { Signal } from '../Signal/Signal.ts';
 
 import {
     isSameTlsFiles,
@@ -9,7 +9,7 @@ import {
     parseTlsCredentials,
     readTlsFiles,
     type TlsCredentials,
-} from './tlsCredentials';
+} from './tlsCredentials.ts';
 
 export const TLS_POLL_INTERVAL_MS = 30_000;
 

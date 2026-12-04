@@ -5,7 +5,7 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { logController, logServerError } from './requestLogging';
+import { logController, logServerError } from './requestLogging.ts';
 
 const SECRET = 'subscription-secret-123';
 

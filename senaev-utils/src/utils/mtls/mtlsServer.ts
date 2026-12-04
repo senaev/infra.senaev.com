@@ -1,7 +1,7 @@
 import type { Socket } from 'node:net';
 import { TLSSocket } from 'node:tls';
 
-import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials';
+import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials.ts';
 
 /** Options for `https.createServer` / Fastify `https`: the client must present a certificate of our CA. */
 export function createMtlsServerOptions(credentials: TlsCredentials) {

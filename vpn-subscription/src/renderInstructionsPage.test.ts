@@ -2,7 +2,7 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { renderInstructionsPage } from './renderInstructionsPage';
+import { renderInstructionsPage } from './renderInstructionsPage.ts';
 
 function render(overrides: Partial<Parameters<typeof renderInstructionsPage>[0]> = {}): string {
     return renderInstructionsPage({

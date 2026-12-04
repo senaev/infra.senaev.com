@@ -1,11 +1,11 @@
 import Fastify, { type FastifyPluginAsync } from 'fastify';
-import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
-import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
-import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
+import type { Signal } from 'senaev-utils/src/utils/Signal/Signal.ts';
+import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer.ts';
+import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials.ts';
 
-import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
-import { logger } from './logger';
-import { logController, logServerError } from './requestLogging';
+import { ALLOWED_CALLERS } from './MTLS_CLIENTS.ts';
+import { logger } from './logger.ts';
+import { logController, logServerError } from './requestLogging.ts';
 
 /**
  * The subscription routes for Traefik, which presents its client certificate of the internal CA.

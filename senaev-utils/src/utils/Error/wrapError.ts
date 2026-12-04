@@ -1,6 +1,6 @@
-import { isObjectOrArray } from '../../types/Object/Object';
-import { isFunction } from '../Function/isFunction';
-import { isString } from '../String/isString';
+import { isObjectOrArray } from '../../types/Object/Object.ts';
+import { isFunction } from '../Function/isFunction.ts';
+import { isString } from '../String/isString.ts';
 
 export function wrapError(error: unknown, {
     messageModifier,

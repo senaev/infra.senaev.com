@@ -1,18 +1,18 @@
 import { createHash } from 'node:crypto';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
-import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
+import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient.ts';
+import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials.ts';
+import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController.ts';
 import {
     telegramBold, telegramCode, escapeTelegramMarkdown,
-} from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
-import { isFunction } from 'senaev-utils/src/utils/Function/isFunction';
-import { isString } from 'senaev-utils/src/utils/String/isString';
+} from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown.ts';
+import { isFunction } from 'senaev-utils/src/utils/Function/isFunction.ts';
+import { isString } from 'senaev-utils/src/utils/String/isString.ts';
 
-import { type ClusterHelperTelegramApi, createClusterHelperTelegramApi } from './clusterHelperTelegramApi';
-import { createMtlsServer } from './createMtlsServer';
-import { logger } from './logger';
+import { type ClusterHelperTelegramApi, createClusterHelperTelegramApi } from './clusterHelperTelegramApi.ts';
+import { createMtlsServer } from './createMtlsServer.ts';
+import { logger } from './logger.ts';
 import {
     MTLS_PORT,
     SUBSCRIPTION_ENTRIES,
@@ -21,8 +21,8 @@ import {
     VPN_SUBSCRIPTION_SECRET,
     XRAY_REALITY_PUBLIC_KEY,
     XRAY_USER_UUID,
-} from './env';
-import { renderInstructionsPage } from './renderInstructionsPage';
+} from './env.ts';
+import { renderInstructionsPage } from './renderInstructionsPage.ts';
 
 // The host must match the DNS name in cluster-helper's certificate.
 const CLUSTER_HELPER_ORIGIN = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';

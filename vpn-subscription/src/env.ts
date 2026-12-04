@@ -1,5 +1,5 @@
-import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
-import { isString } from 'senaev-utils/src/utils/String/isString';
+import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv.ts';
+import { isString } from 'senaev-utils/src/utils/String/isString.ts';
 
 type SubscriptionEntry = {
     name: string;

@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
-import { escapeHtml } from 'senaev-utils/src/utils/String/escapeHtml/escapeHtml';
+import { escapeHtml } from 'senaev-utils/src/utils/String/escapeHtml/escapeHtml.ts';
 
 // Resolved against this module rather than the working directory, so the page renders the
 // same no matter where the process was started from.
-const INSTRUCTIONS_TEMPLATE_PATH = resolve(__dirname, 'instructions-page.html');
+const INSTRUCTIONS_TEMPLATE_URL = new URL('./instructions-page.html', import.meta.url);
 
 export function renderInstructionsPage({
     subscriptionUrl,
@@ -18,7 +17,7 @@ export function renderInstructionsPage({
     announcements: string[];
     telegramChatUrl: string;
 }): string {
-    const template = readFileSync(INSTRUCTIONS_TEMPLATE_PATH, 'utf8');
+    const template = readFileSync(INSTRUCTIONS_TEMPLATE_URL, 'utf8');
     const happLink = `happ://add/${subscriptionUrl}`;
     const renderedAnnouncements = announcements
         .map((announcement) => `<li>${escapeHtml(announcement)}</li>`)

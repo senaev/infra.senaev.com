@@ -1,14 +1,13 @@
 {
   "name": "vpn-subscription",
   "version": "1.0.0",
-  "type": "commonjs",
+  "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "start": "tsx src/index.ts"
+    "start": "node src/index.ts"
   },
   "dependencies": {
     "fastify": "5.12.6",
-    "senaev-utils": "file:../senaev-utils",
-    "tsx": "4.23.15"
+    "senaev-utils": "file:../senaev-utils"
   }
 }

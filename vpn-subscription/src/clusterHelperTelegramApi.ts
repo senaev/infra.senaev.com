@@ -1,4 +1,4 @@
-import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient.ts';
 
 export type ClusterHelperTelegramApi = ReturnType<typeof createClusterHelperTelegramApi>;
 

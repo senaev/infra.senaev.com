@@ -7,10 +7,10 @@ import type {
 
 import type { Signal } from '../Signal/Signal';
 
-import { createMtlsServerOptions } from './mtlsServer';
-import { registerMtlsAuthentication } from './registerMtlsAuthentication';
-import { registerMtlsCallerAllowlist } from './registerMtlsCallerAllowlist';
-import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials';
+import { createMtlsServerOptions } from './mtlsServer.ts';
+import { registerMtlsAuthentication } from './registerMtlsAuthentication.ts';
+import { registerMtlsCallerAllowlist } from './registerMtlsCallerAllowlist.ts';
+import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials.ts';
 
 /**
  * HTTPS that accepts only clients with a certificate of the internal CA, and checks on every

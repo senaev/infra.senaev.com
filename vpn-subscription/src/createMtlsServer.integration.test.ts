@@ -1,19 +1,19 @@
 import type { AddressInfo } from 'node:net';
 
 import type { FastifyPluginAsync } from 'fastify';
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
-import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient';
-import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { Signal } from 'senaev-utils/src/utils/Signal/Signal.ts';
+import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient.ts';
+import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient.ts';
 import {
     CONNECTION_CLOSED_BY_SERVER, createTestCa, fetchWithoutClientCertificate, issueTestCertificate, type TestCa,
-} from 'senaev-utils/src/utils/mtls/testPki';
-import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
-import { CLUSTER_HELPER, TRAEFIK } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
+} from 'senaev-utils/src/utils/mtls/testPki.ts';
+import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials.ts';
+import { CLUSTER_HELPER, TRAEFIK } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS.ts';
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createMtlsServer } from './createMtlsServer';
+import { createMtlsServer } from './createMtlsServer.ts';
 
 const subscriptionRequest = vi.fn();
 

@@ -2,7 +2,7 @@ import type {
     FastifyInstance, FastifyRequest, RawServerBase,
 } from 'fastify';
 
-import { authenticateMtlsCaller, type MtlsCaller } from './mtlsServer';
+import { authenticateMtlsCaller, type MtlsCaller } from './mtlsServer.ts';
 
 /** A request on a server with `registerMtlsAuthentication`. Cast to it to set or read the caller. */
 export type FastifyRequestWithMtls = FastifyRequest & {

@@ -2,7 +2,7 @@ import {
     describe, expect, it, vi,
 } from 'vitest';
 
-import { createClusterHelperTelegramApi } from './clusterHelperTelegramApi';
+import { createClusterHelperTelegramApi } from './clusterHelperTelegramApi.ts';
 
 describe('createClusterHelperTelegramApi', () => {
     it('posts the message to the send-message route of cluster-helper through the client', async () => {

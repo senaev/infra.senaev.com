@@ -12,12 +12,16 @@ import type { SignalCallback } from './SignalCallback';
  */
 export class Signal<T> implements SubscribableValue<T> {
     private readonly callbacks: Set<SignalCallback<T>> = new Set<SignalCallback<T>>();
+    private _value: T;
+    private readonly checkToEqualFunction: (currentValue: T, nextValue: T) => boolean;
 
     public constructor(
-        private _value: T,
-        private readonly checkToEqualFunction: (currentValue: T, nextValue: T) => boolean = (currentValue, nextValue) =>
-            currentValue === nextValue
-    ) { }
+        value: T,
+        checkToEqualFunction: (currentValue: T, nextValue: T) => boolean = (currentValue, nextValue) => currentValue === nextValue
+    ) {
+        this._value = value;
+        this.checkToEqualFunction = checkToEqualFunction;
+    }
 
     public getValue(): T {
         return this._value;

@@ -4,7 +4,7 @@ import {
 
 import type { Signal } from '../Signal/Signal';
 
-import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials';
+import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials.ts';
 
 export type MtlsFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
