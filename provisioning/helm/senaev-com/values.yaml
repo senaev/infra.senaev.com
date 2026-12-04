@@ -311,39 +311,3 @@ llmWorkspaces:
         secretKey: GROQ_API_KEY
     ompWeb:
       enabled: true
-
-# Local LLM with an OpenAI-compatible API, cluster-internal only.
-# See projects/2026-10-18-16-05-home-development-llm-server/README.md
-llmServer:
-  enabled: false
-  vps: senaev-media
-  modelsVolumePath: volumes/llm-server/models
-  port: 8080
-  # One of the 4 cores stays free for Jellyfin and the node.
-  threads: 3
-  # Run the model on the iGPU (llama.cpp Vulkan backend). The iGPU is shared with Jellyfin
-  # and Unmanic. With the defaults of b12098, the Intel N150 iGPU gives garbage output.
-  gpu: true
-  # ggml-vulkan switches, used only when gpu is true. The integer dot product shaders give
-  # garbage on Intel iGPUs: https://github.com/ggml-org/llama.cpp/issues/17056
-  vulkanEnv:
-    GGML_VK_DISABLE_INTEGER_DOT_PRODUCT: "1"
-  contextSize: 8192
-  # Chosen over Gemma-3-4B-it in step 9: the same quality, 3x faster with a shared prompt.
-  model:
-    file: Qwen3-4B-Instruct-2507-Q4_K_M.gguf
-    url: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
-    sha256: 3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597
-  # Model 2.3 GiB + f16 KV cache for 8k tokens ~1.1 GiB + compute buffers.
-  # request = limit, so the scheduler reserves the memory on the node.
-  resources:
-    requests:
-      cpu: 1
-      memory: 5Gi
-    limits:
-      cpu: 3
-      memory: 5Gi
-  # Pods (by "app" label) that may call the API.
-  allowedClients:
-    - n8n
-    - cluster-helper

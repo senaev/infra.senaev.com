@@ -6,9 +6,8 @@ import type { LlmProvider } from './llmProviders';
 import { requestChatCompletion } from './requestChatCompletion';
 
 const PROVIDER: LlmProvider = {
-    name: 'llm-server',
-    enabled: true,
-    url: 'http://llm-server:8080/v1/chat/completions',
+    name: 'test-provider',
+    url: 'http://test-provider/v1/chat/completions',
     model: 'default',
     headers: { 'X-Test': 'yes' },
     timeoutMs: 1000,
@@ -103,7 +102,7 @@ describe('requestChatCompletion', () => {
 
         const requestResult = request();
 
-        await expect(requestResult).rejects.toThrow('llm-server request failed: 503 loading model');
+        await expect(requestResult).rejects.toThrow('test-provider request failed: 503 loading model');
     });
 
     it('throws when the response has no message content', async () => {
@@ -113,7 +112,7 @@ describe('requestChatCompletion', () => {
 
         const requestResult = request();
 
-        await expect(requestResult).rejects.toThrow('llm-server response did not contain message content');
+        await expect(requestResult).rejects.toThrow('test-provider response did not contain message content');
     });
 
     it.each([
@@ -148,7 +147,7 @@ describe('requestChatCompletion', () => {
         vi.stubGlobal('fetch', mock);
 
         const requestResult = request();
-        const assertion = expect(requestResult).rejects.toThrow('llm-server request timed out after 1000ms');
+        const assertion = expect(requestResult).rejects.toThrow('test-provider request timed out after 1000ms');
 
         await vi.advanceTimersByTimeAsync(1000);
         await assertion;
@@ -167,7 +166,7 @@ describe('requestChatCompletion', () => {
         vi.stubGlobal('fetch', mock);
 
         const result = request();
-        const assertion = expect(result).rejects.toThrow('llm-server request timed out after 1000ms');
+        const assertion = expect(result).rejects.toThrow('test-provider request timed out after 1000ms');
 
         await vi.advanceTimersByTimeAsync(1000);
         await assertion;

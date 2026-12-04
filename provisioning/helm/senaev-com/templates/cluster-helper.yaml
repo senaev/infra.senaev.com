@@ -91,10 +91,6 @@ spec:
               value: http://prowlarr:{{ .Values.prowlarr.webuiPort }}
             - name: PROWLARR_CONFIG_FILE
               value: /prowlarr-config/config.xml
-            {{- if .Values.llmServer.enabled }}
-            - name: LLM_SERVER_URL
-              value: "http://llm-server:{{ .Values.llmServer.port }}"
-            {{- end }}
             - name: TELEGRAM_PUBLIC_API_SECRET
               valueFrom:
                 secretKeyRef:

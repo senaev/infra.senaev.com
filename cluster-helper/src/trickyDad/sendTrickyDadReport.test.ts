@@ -51,10 +51,10 @@ function buildResult(overrides: Partial<TrickyDadCommandResult> = {}): TrickyDad
     return {
         isCommandFallback: false,
         error: null,
-        llmProvider: 'llm-server',
+        llmProvider: 'other-provider',
         llmAttempts: [
             {
-                provider: 'llm-server',
+                provider: 'other-provider',
                 durationMs: 8500,
                 error: null,
             },
@@ -114,7 +114,7 @@ describe('isTrickyDadCommandFailed', () => {
             llmProvider: 'openrouter',
             llmAttempts: [
                 {
-                    provider: 'llm-server',
+                    provider: 'other-provider',
                     durationMs: 90000,
                     error: 'timed out',
                 },
@@ -183,9 +183,9 @@ describe('formatTrickyDadReport', () => {
                 llmProvider: 'openrouter',
                 llmAttempts: [
                     {
-                        provider: 'llm-server',
+                        provider: 'other-provider',
                         durationMs: 90000,
-                        error: 'llm-server request timed out after 90000ms',
+                        error: 'other-provider request timed out after 90000ms',
                     },
                     {
                         provider: 'openrouter',
@@ -213,8 +213,8 @@ describe('formatTrickyDadReport', () => {
         expect(text).toContain('🛒 **Хлеб**');
         expect(text).toContain('- 👉 **Позвонить в банк**\n\n\\<found\\> 1');
         expect(text).toContain('📍 Куда: 🛒 add\\_shopping\\_items, 👉 add\\_reminders');
-        expect(text).toContain('🤖 LLM: llm\\-server 90000ms ❌ → openrouter 900ms ✅');
-        expect(text).toContain('❌ llm\\-server: llm\\-server request timed out after 90000ms');
+        expect(text).toContain('🤖 LLM: other\\-provider 90000ms ❌ → openrouter 900ms ✅');
+        expect(text).toContain('❌ other\\-provider: other\\-provider request timed out after 90000ms');
         expect(text).toContain('🗄️ add\\_reminders: 300ms');
     });
 
