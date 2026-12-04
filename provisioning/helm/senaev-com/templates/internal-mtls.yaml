@@ -78,6 +78,22 @@ spec:
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---
 {{- end }}
+{{- if .Values.n8n.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: n8n-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: n8n-tls
+  dnsNames:
+    - n8n.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
 {{- if .Values.clusterHelper.enabled }}
 apiVersion: cert-manager.io/v1
 kind: Certificate

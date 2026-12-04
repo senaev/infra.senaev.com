@@ -11,13 +11,19 @@ import {
 } from 'vitest';
 
 import {
-    ALERTMANAGER, QBITTORRENT, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, QBITTORRENT, VPN_SUBSCRIPTION,
 } from './MTLS_CLIENTS';
 import { createMtlsServer } from './createMtlsServer';
 
 const sendTelegramMessage = vi.hoisted(() => vi.fn());
 const handleAlertmanagerWebhook = vi.hoisted(() => vi.fn());
+const sendDailyOverview = vi.hoisted(() => vi.fn());
 const recordHeartbeat = vi.fn();
+const addJobSearchRecommendations = vi.fn();
+const obsidianSyncApi = {
+    getMilestones: vi.fn(),
+    addJobSearchRecommendations,
+};
 
 vi.mock('senaev-utils/src/utils/TelegramApi/sendTelegramMessage', () => {
     return { sendTelegramMessage };
@@ -25,10 +31,14 @@ vi.mock('senaev-utils/src/utils/TelegramApi/sendTelegramMessage', () => {
 vi.mock('./alerts/handleAlertmanagerWebhook', () => {
     return { handleAlertmanagerWebhook };
 });
+vi.mock('./dailyOverview/sendDailyOverview', () => {
+    return { sendDailyOverview };
+});
 vi.mock('./env', () => {
     return {
         TG_TOKEN_SENAEV_COM_BOT: 'bot-token',
         TG_MEDIA_SERVER_CHAT_ID: 'media-chat',
+        JOB_SEARCH_FRAMEWORK_CHAT_ID: 'job-search-chat',
     };
 });
 
@@ -45,6 +55,12 @@ const TORRENT_EVENT = {
     tracker: '',
 };
 
+const ROUND_REPORT = {
+    date: '2026-12-03',
+    time: '04:00',
+    text: 'Job search round',
+};
+
 const MESSAGE = {
     chatId: '42',
     text: 'hello',
@@ -57,6 +73,7 @@ let vpnSubscriptionClient: MtlsClient;
 let otherServiceClient: MtlsClient;
 let alertmanagerClient: MtlsClient;
 let qbittorrentClient: MtlsClient;
+let n8nClient: MtlsClient;
 let serverFiles: TlsFiles;
 
 function createClient(files: TlsFiles): MtlsClient {
@@ -104,6 +121,7 @@ beforeAll(async () => {
     server = await createMtlsServer({
         credentials: new Signal(parseTlsCredentials(serverFiles)),
         alertingHeartbeatMonitor: { recordHeartbeat },
+        obsidianSyncApi,
     });
     await server.listen({
         port: 0,
@@ -126,12 +144,18 @@ beforeAll(async () => {
     otherServiceClient = createClient(issueTestCertificateResult2);
     alertmanagerClient = await createCallerClient(ALERTMANAGER);
     qbittorrentClient = await createCallerClient(QBITTORRENT);
+    n8nClient = await createCallerClient(N8N);
 });
 
 beforeEach(() => {
     sendTelegramMessage.mockReset().mockResolvedValue(undefined);
     handleAlertmanagerWebhook.mockReset();
     recordHeartbeat.mockReset();
+    sendDailyOverview.mockReset().mockResolvedValue({
+        messageId: 7,
+        text: 'overview',
+    });
+    addJobSearchRecommendations.mockReset().mockResolvedValue(undefined);
 });
 
 afterAll(async () => {
@@ -140,6 +164,7 @@ afterAll(async () => {
         otherServiceClient.close(),
         alertmanagerClient.close(),
         qbittorrentClient.close(),
+        n8nClient.close(),
         server.close(),
     ]);
 });
@@ -218,6 +243,58 @@ describe('the mTLS server of cluster-helper', () => {
 
         expect((await alertmanagerClient.fetch('/qbittorrent/torrent-event', request)).status).toBe(403);
         expect((await qbittorrentClient.fetch('/alertmanager/heartbeat', { method: 'POST' })).status).toBe(403);
+        expect(sendTelegramMessage).not.toHaveBeenCalled();
+        expect(recordHeartbeat).not.toHaveBeenCalled();
+    });
+
+    it('sends the daily overview for n8n', async () => {
+        const response = await n8nClient.fetch('/send-daily-overview?date=2026-12-03', { method: 'GET' });
+
+        expect(response.status).toBe(200);
+        expect(sendDailyOverview).toHaveBeenCalledExactlyOnceWith(obsidianSyncApi, '2026-12-03');
+    });
+
+    it('delivers a job search round report from n8n to Telegram and the log', async () => {
+        const request = postJson(ROUND_REPORT);
+        const response = await n8nClient.fetch('/job-search/round-report', request);
+        const expectedMessage = expect.objectContaining({
+            chatId: 'job-search-chat',
+            token: 'bot-token',
+        });
+
+        expect(response.status).toBe(200);
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(expectedMessage);
+        expect(addJobSearchRecommendations).toHaveBeenCalledExactlyOnceWith(ROUND_REPORT);
+    });
+
+    it('refuses the n8n routes to the other callers and does nothing', async () => {
+        const request = postJson(ROUND_REPORT);
+
+        const otherClients = [
+            vpnSubscriptionClient,
+            alertmanagerClient,
+            qbittorrentClient,
+            otherServiceClient,
+        ];
+
+        for (const client of otherClients) {
+            expect((await client.fetch('/send-daily-overview', { method: 'GET' })).status).toBe(403);
+            expect((await client.fetch('/job-search/round-report', request)).status).toBe(403);
+        }
+
+        expect(sendDailyOverview).not.toHaveBeenCalled();
+        expect(sendTelegramMessage).not.toHaveBeenCalled();
+        expect(addJobSearchRecommendations).not.toHaveBeenCalled();
+    });
+
+    it('refuses the other routes to n8n', async () => {
+        const sendMessageRequestResult = sendMessageRequest();
+
+        expect((await n8nClient.fetch('/telegram/send-message', sendMessageRequestResult)).status).toBe(403);
+        expect((await n8nClient.fetch('/alertmanager/heartbeat', { method: 'POST' })).status).toBe(403);
+        const torrentEventRequest = postJson(TORRENT_EVENT);
+
+        expect((await n8nClient.fetch('/qbittorrent/torrent-event', torrentEventRequest)).status).toBe(403);
         expect(sendTelegramMessage).not.toHaveBeenCalled();
         expect(recordHeartbeat).not.toHaveBeenCalled();
     });

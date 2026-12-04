@@ -7,12 +7,17 @@ import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTele
 
 import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
 import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
+import { sendDailyOverview } from './dailyOverview/sendDailyOverview';
 import {
-    ALERTMANAGER, ALLOWED_CALLERS, QBITTORRENT, VPN_SUBSCRIPTION,
-} from './MTLS_CLIENTS';
-import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
+    JOB_SEARCH_FRAMEWORK_CHAT_ID, TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT,
+} from './env';
 import { logger } from './logger';
+import {
+    ALERTMANAGER, ALLOWED_CALLERS, N8N, QBITTORRENT, VPN_SUBSCRIPTION,
+} from './MTLS_CLIENTS';
+import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
+import { registerJobSearchRoundReportRoute } from './registerJobSearchRoundReportRoute';
 import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageRoute';
 
 /**
@@ -22,10 +27,11 @@ import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageR
  * vpn-subscription cannot fake an alert.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
+    obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones' | 'addJobSearchRecommendations'>;
 }) {
     const server = createMtlsFastifyServer({
         Fastify,
@@ -71,6 +77,43 @@ export async function createMtlsServer({
                 token: TG_TOKEN_SENAEV_COM_BOT,
             });
             reply.code(204).send();
+        });
+    });
+
+    await createMtlsScopeForFastifyServer(server, [N8N], (scope) => {
+        // Called once a day by the n8n `daily-overview` workflow. A GET with a side effect, so that
+        // the scheduler needs no body.
+        scope.get<{ Querystring: { date?: string } }>('/send-daily-overview', async (request, reply) => {
+            try {
+                const { messageId, text } = await sendDailyOverview(obsidianSyncApi, request.query.date);
+
+                logger.info({
+                    messageId,
+                    text,
+                }, '✅ Daily overview sent');
+
+                return reply.code(200).send({
+                    status: 'ok',
+                    messageId,
+                });
+            } catch (error) {
+                logger.error(error, '❌ Failed to send daily overview');
+
+                return reply.code(502).send({
+                    status: 'error',
+                    message: error instanceof Error ? error.message : String(error),
+                });
+            }
+        });
+
+        // Called by the n8n `job-search-round` workflow once a round has ended.
+        registerJobSearchRoundReportRoute(scope, {
+            sendTelegramMessage: (text) => sendTelegramMessage({
+                text,
+                chatId: JOB_SEARCH_FRAMEWORK_CHAT_ID,
+                token: TG_TOKEN_SENAEV_COM_BOT,
+            }),
+            addToRecommendationsLog: (report) => obsidianSyncApi.addJobSearchRecommendations(report),
         });
     });
 

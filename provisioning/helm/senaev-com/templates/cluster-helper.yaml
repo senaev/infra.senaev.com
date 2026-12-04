@@ -222,10 +222,8 @@ spec:
   type: ClusterIP
   selector:
     app: cluster-helper
+  # No port for the internal server: only the kubelet calls it, at the pod's own address.
   ports:
-    - name: internal
-      port: 80
-      targetPort: 80
     - name: webhook
       port: 3000
       targetPort: 3000
@@ -256,13 +254,6 @@ spec:
         - protocol: TCP
           port: 3000
     - from:
-        - podSelector:
-            matchLabels:
-              app: n8n
-      ports:
-        - protocol: TCP
-          port: 80
-    - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: vpn
@@ -278,6 +269,9 @@ spec:
         - podSelector:
             matchLabels:
               app: qbittorrent
+        - podSelector:
+            matchLabels:
+              app: n8n
       ports:
         - protocol: TCP
           port: 8443

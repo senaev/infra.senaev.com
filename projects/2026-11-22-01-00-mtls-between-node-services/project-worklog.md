@@ -1,3 +1,73 @@
+## 2026-12-04 10:15 UTC — overwrite endpoint on a random path; Traefik rule removed
+
+The owner wanted the endpoint protected in the pod, not by Traefik. n8n serves it on the public
+port 5678 and has no setting to bind it elsewhere, so its path is now random too:
+`CREDENTIALS_OVERWRITE_ENDPOINT_FILE` and `..._AUTH_TOKEN_FILE` each read 64 random hex characters
+that the init container writes for each pod. The Traefik route, `deny-all` and `pathRegexp` are gone.
+The token stays: without it n8n accepts one push per start ("Preset credentials can be set once").
+n8n's 404 page repeats the path, so the sidecar logs only the status of a failed push.
+
+```
+old fixed path:                      404
+random path, no token:               401
+random path, uppercase, no token:    401
+after v2 push:                       {"cn":"n8n-v2"}
+after v1 push (second, no restart):  {"cn":"n8n-v1"}
+path in n8n log:                     0
+```
+
+## 2026-12-04 10:00 UTC — n8n pinned to 2.49.9
+
+`CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN` is in the n8n source but not in its docs, and the image
+was `:latest`, which moved to 3.4.4 on 2026-12-04. Without the token, n8n accepts one push per start
+and refuses the renewal ("Preset credentials can be set once"). So the image in `n8n.yaml` (hard-coded
+there, both containers) is now the version the cluster runs; its source has the same token check, persistence and empty-field fill as 2.50.6:
+
+```
+$ n8n --version
+2.49.9
+imageID docker.n8n.io/n8nio/n8n@sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea
+Docker Hub n8nio/n8n:2.49.9 sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea
+```
+
+The owner removed the n8n paragraph from AGENTS.md.
+
+## 2026-12-03 22:00 UTC — n8n gets a renewed client certificate without a restart
+
+The owner did not want n8n restarted on each renewal. n8n has no file-based client certificate: the
+"SSL Certificates" credential takes PEM text, `<VAR>_FILE` settings are read only at startup,
+credential expressions see only `$env`, `$vars` and `$secrets` (External Secrets is Enterprise), and
+the community node with file paths (`n8n-nodes-https`) has it in a "Pro" tier. A Code node with the
+`fs` built-in would let every Code node read the n8n db and config. So the owner chose n8n's
+credential overwrite endpoint:
+
+- `CREDENTIALS_OVERWRITE_ENDPOINT=credentials-overwrite`, with a bearer token made by an init
+  container for each pod in a memory `emptyDir` (`CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN_FILE`),
+  and `CREDENTIALS_OVERWRITE_PERSISTENCE=true`, which keeps it encrypted in the `settings` table;
+- `cluster-helper-mtls` is imported with empty fields; n8n fills empty fields from the overwrite of
+  the type `httpSslAuth` on every run;
+- the `push-client-certificate` sidecar posts `n8n-tls` at start and when the files change (checked
+  every 30 s), only when the certificate matches its key; it logs the serial number and expiry;
+- `n8n-tls` is out of the reload annotation; Traefik answers 403 on `(?i)^/+credentials-overwrite`
+  (n8n's router ignores case: `/CREDENTIALS-OVERWRITE` reached the endpoint locally).
+
+Tested with n8n 2.50.6 locally, a webhook workflow calling an mTLS server that returns the client CN:
+
+```
+before push:                      {"message":"Error in workflow"}
+wrong token:                      401
+uppercase path, wrong token:      401
+sidecar: Pushed client certificate into n8n serialNumber ...782C
+after v1 push:                    {"cn":"n8n-v1"}
+after swap to v2, no restart:     {"cn":"n8n-v2"}
+after n8n restart, no sidecar:    {"cn":"n8n-v2"}
+settings: credentialsOverwrite 1816 contains BEGIN: false
+v1 cert + v2 key: Client certificate does not match its key, retrying
+```
+
+The renewed certificate is used on the next run without a restart, survives a restart, and is stored
+encrypted.
+
 ## 2026-12-03 21:15 UTC — One reloader per namespace instead of vault-reloader
 
 vault-reloader read every Secret, including `pki/internal-ca`: its chart has only a cluster-wide mode
@@ -8,6 +78,25 @@ namespace with reload annotations: the reloader 2.2.8 subchart is now in the `se
 and is gone from the vault chart. `clickhouse-logs` is in `telemetry` too, so the vm-stack one covers
 it. The Datadog agents lost their reload annotation: the API key almost never changes, and a manual
 `rollout restart` covers that.
+
+## 2026-12-03 21:10 UTC — n8n → cluster-helper on mTLS
+
+n8n 2.50.6 can present a client certificate: the credential type `httpSslAuth` ("SSL Certificates",
+fields `ca`, `cert`, `key`) and the HTTP Request option `provideSslCertificates` (versions 3 to 4.5).
+So nothing is set in the n8n UI:
+
+- cert-manager issues `n8n-tls` (`n8n.senaev-com.svc.cluster.local`, client auth);
+- the `provision` initContainer writes the credential JSON with `node` from the mounted Secret and
+  imports it as `cluster-helper-mtls`;
+- `daily-overview` and `job-search-round` call `https://cluster-helper.senaev-com.svc.cluster.local:8443`;
+- the reloader restarts n8n when `n8n-tls` changes, because the db keeps a copy of the certificate.
+
+cluster-helper: `GET /send-daily-overview` and `POST /job-search/round-report` moved to the mTLS server in
+a scope that allows only `N8N`. The internal server `:80` serves only the kubelet health checks; the
+Service port 80 and the n8n NetworkPolicy rule on 80 are removed, and n8n is allowed on 8443.
+
+Risk: a restart by the reloader stops a running execution (a job search round takes up to 60 minutes).
+A renewal comes about every 4 days.
 
 ## 2026-12-03 18:00 UTC — kube-state-metrics collectors trimmed; two open items dropped
 

@@ -114,12 +114,19 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://cluster-helper/job-search/round-report",
+        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/job-search/round-report",
+        "provideSslCertificates": true,
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ date: $('Take the start time').item.json.date, time: $('Take the start time').item.json.time, text: $json.result }) }}",
         "options": {
           "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpSslAuth": {
+          "id": "cluster-helper-mtls",
+          "name": "cluster-helper mTLS (provisioned)"
         }
       },
       "id": "report-round",

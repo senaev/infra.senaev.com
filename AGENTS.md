@@ -287,7 +287,6 @@ In code: `createMtlsFastifyServer({ allowedCallers })` with every caller of the 
 `createMtlsScopeForFastifyServer(server, callers, (scope) => { ...routes })` per group of routes
 whose callers differ (senaev-utils `utils/mtls`). Add the routes inside the callback: a route
 added to a scope after it is registered skips its allowlist.
-
 ## Node shell
 
 Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`

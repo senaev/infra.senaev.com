@@ -193,7 +193,9 @@ Still open:
 - [x] Trim the kube-state-metrics collectors to the metric families the chart's alert rules and
   dashboards use (10 collectors dropped). `configmaps` stays: the "Kubernetes Resource Count" panels use it.
 - [x] vault-reloader is replaced by one reloader per namespace (see above).
-- n8n → cluster-helper `:80` has no authentication, only a NetworkPolicy.
+- [x] n8n → cluster-helper uses mTLS on `8443`. A sidecar pushes the renewed `n8n-tls` into n8n
+  without a restart (credential overwrite endpoint). After deploy, check the first renewal of
+  `n8n-tls` (about 4 days later): the sidecar logs the new certificate, and the next call still passes.
 - Traefik → our services is plain HTTP.
 
 ## Risks
