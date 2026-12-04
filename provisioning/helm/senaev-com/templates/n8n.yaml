@@ -272,9 +272,13 @@ spec:
               port: 5678
             periodSeconds: 10
         - name: push-client-certificate
-          # Same image as n8n: already on the node, and it has node.
-          image: docker.n8n.io/n8nio/n8n:latest
+          # The script uses only Node built-ins.
+          image: node:24-alpine
           command: ["node", "/scripts/push-client-certificate.mjs"]
+          # The owner of the token file, which only its owner can read.
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
           env:
             - name: CERTIFICATE_DIRECTORY
               value: /mtls
