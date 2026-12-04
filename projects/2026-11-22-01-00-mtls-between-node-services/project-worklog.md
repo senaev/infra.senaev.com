@@ -1,3 +1,20 @@
+## 2026-12-04 13:45 UTC — Traefik backends over mTLS verified live (#400, #406)
+
+Both deploys succeeded. Checked by the owner: the Traefik client certificate is ready, and the MCP
+connectors (cluster-helper over mTLS) work:
+
+```
+k3s kubectl -n traefik get certificate traefik-tls
+NAME          READY   SECRET        AGE
+traefik-tls   True    traefik-tls   56m
+```
+
+Checked from outside and in the monitoring: `npm run test:smoke` 5/5; senaev.com, senaev.ru (firstvds
+Traefik) and `/socials` answer 200, `/api/metrics` answers 403 on both domains. nextjs-app logs
+`✅ nextjs-app listening` and no `Rejected a request`; no TLS errors in the Traefik logs. vmagent scrapes
+the new pod over HTTPS: `up{job="nextjs-app", endpoint="https"} = 1`, and `nextjs_http_requests_total`
+keeps counting. Every own Node.js backend behind Traefik is now mTLS only.
+
 ## 2026-12-04 13:05 UTC — Traefik → nextjs-app over mTLS, with a custom server
 
 `next start` cannot ask for a client certificate, so the container now runs `server/main.ts`,
