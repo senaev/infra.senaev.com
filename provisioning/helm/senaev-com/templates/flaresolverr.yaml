@@ -1,12 +1,12 @@
 {{- if and .Values.prowlarr.enabled .Values.prowlarr.flaresolverr.enabled }}
-{{- $loggingScript := .Files.Get "config/flaresolverr/log-rutracker-requests.py" }}
+{{- $loggingScript := .Files.Get "config/flaresolverr/log-tracker-requests.py" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: flaresolverr-request-logging
   namespace: {{ .Release.Namespace }}
 data:
-  log-rutracker-requests.py: |
+  log-tracker-requests.py: |
 {{ $loggingScript | indent 4 }}
 ---
 apiVersion: apps/v1
@@ -33,7 +33,7 @@ spec:
       containers:
         - name: flaresolverr
           image: ghcr.io/flaresolverr/flaresolverr:v3.4.6
-          args: ["/usr/local/bin/python", "-u", "/app/log-rutracker-requests.py"]
+          args: ["/usr/local/bin/python", "-u", "/app/log-tracker-requests.py"]
           env:
             - name: LOG_LEVEL
               value: {{ .Values.prowlarr.flaresolverr.logLevel | quote }}
@@ -50,8 +50,8 @@ spec:
             - name: shared-memory
               mountPath: /dev/shm
             - name: request-logging
-              mountPath: /app/log-rutracker-requests.py
-              subPath: log-rutracker-requests.py
+              mountPath: /app/log-tracker-requests.py
+              subPath: log-tracker-requests.py
               readOnly: true
       volumes:
         - name: shared-memory
