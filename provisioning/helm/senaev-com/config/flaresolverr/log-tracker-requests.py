@@ -94,13 +94,13 @@ def install_timing_hooks() -> None:
         return func_timeout(timeout, run_in_context, args, kwargs)
 
     @wraps(click_verify)
-    def click_verify_with_timing(driver):
+    def click_verify_with_timing(*args, **kwargs):
         timings = REQUEST_TIMINGS.get()
         if timings is None:
-            return click_verify(driver)
+            return click_verify(*args, **kwargs)
         timings.challenge_retries += 1
         with timings.challenge_wait.measure():
-            return click_verify(driver)
+            return click_verify(*args, **kwargs)
 
     class TimedChallengeWait(service.WebDriverWait):
         until = time_phase(service.WebDriverWait.until, "challenge_wait")

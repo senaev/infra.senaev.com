@@ -32,7 +32,7 @@ spec:
         vps: {{ .Values.prowlarr.vps }}
       containers:
         - name: flaresolverr
-          image: ghcr.io/flaresolverr/flaresolverr:v3.4.6
+          image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
           args: ["/usr/local/bin/python", "-u", "/app/log-tracker-requests.py"]
           env:
             - name: LOG_LEVEL
