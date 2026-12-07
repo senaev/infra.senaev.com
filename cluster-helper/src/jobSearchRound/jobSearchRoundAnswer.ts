@@ -37,14 +37,14 @@ export const JOB_SEARCH_ROUND_ANSWER_FORMAT = `Answer with one JSON object and n
 {
   "apply": {
     "title": "the company and the role, or what to say when nothing is worth applying",
-    "text": "what to do and why",
+    "text": "what to do and why, at most 135 words and one link",
     "link": "the link to the posting, or null",
     "coverLetter": "the draft cover letter, or null"
   },
   "followUps": [
     {
       "title": "the company file link and the subject",
-      "text": "what to do and why",
+      "text": "what to do and why, in one sentence",
       "message": "the draft message, or null"
     }
   ],
