@@ -11,10 +11,6 @@ export type JobSearchRoundAnswer = {
         text: string;
         link: string | undefined;
         coverLetter: string | undefined;
-        referral: {
-            text: string;
-            message: string | undefined;
-        } | undefined;
     };
     followUps: {
         title: string;
@@ -43,11 +39,7 @@ export const JOB_SEARCH_ROUND_ANSWER_FORMAT = `Answer with one JSON object and n
     "title": "the company and the role, or what to say when nothing is worth applying",
     "text": "what to do and why",
     "link": "the link to the posting, or null",
-    "coverLetter": "the draft cover letter, or null",
-    "referral": {
-      "text": "who can refer me and how, or that there is nobody",
-      "message": "the draft message to them, or null"
-    }
+    "coverLetter": "the draft cover letter, or null"
   },
   "followUps": [
     {
@@ -69,7 +61,7 @@ export const JOB_SEARCH_ROUND_ANSWER_FORMAT = `Answer with one JSON object and n
   "broken": "the What's broken paragraph, or null"
 }
 
-Every "title" and "text" is required. "followUps" is an empty list when nothing needs my move; "referral" is null when there is no posting. "title" and "text" are Markdown with Obsidian links such as [[Career opportunities in Company A]]. Drafts and "proposedText" are plain text with newlines, without \`>\`.`;
+Every "title" and "text" is required. "followUps" is an empty list when nothing needs my move. "title" and "text" are Markdown with Obsidian links such as [[Career opportunities in Company A]]. Drafts and "proposedText" are plain text with newlines, without \`>\`.`;
 
 class InvalidAnswerError extends Error {}
 
@@ -83,7 +75,7 @@ function readString(object: Record<string, unknown>, key: string): string {
     return value;
 }
 
-/** An absent field may also come as `null` or an empty string; so may an absent `referral`. */
+/** An absent field may also come as `null` or an empty string. */
 function readOptionalString(object: Record<string, unknown>, key: string): string | undefined {
     const value = object[key];
 
@@ -132,9 +124,6 @@ function toAnswer(json: unknown): JobSearchRoundAnswer {
     }
 
     const apply = readObject(json, 'apply');
-    const referral = apply.referral === undefined || apply.referral === null || apply.referral === ''
-        ? undefined
-        : readObject(apply, 'referral');
     const followUps = json.followUps ?? [];
 
     if (!Array.isArray(followUps)) {
@@ -150,12 +139,6 @@ function toAnswer(json: unknown): JobSearchRoundAnswer {
             text: readString(apply, 'text'),
             link: readOptionalString(apply, 'link'),
             coverLetter: readOptionalString(apply, 'coverLetter'),
-            referral: referral === undefined
-                ? undefined
-                : {
-                    text: readString(referral, 'text'),
-                    message: readOptionalString(referral, 'message'),
-                },
         },
         followUps: followUps.map((item: unknown) => {
             if (!isObject(item)) {
@@ -262,8 +245,6 @@ export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, date: s
         ...recommendation('Apply', apply),
         apply.link?.trim(),
         quote(apply.coverLetter),
-        apply.referral === undefined ? undefined : `Referral: ${apply.referral.text.trim()}`,
-        quote(apply.referral?.message),
         ...followUpParagraphs,
         followUpNote?.trim(),
         ...recommendation('Improve the framework', improveFramework),

@@ -10,10 +10,6 @@ const fullAnswer = {
         text: 'A Staff role. See [[Job Requirements]].',
         link: 'https://example.com/jobs/1',
         coverLetter: 'Dear Company A team,\n\nMy name is […].',
-        referral: {
-            text: 'nobody in my notes works there.',
-            message: 'Hi […], could you refer me?',
-        },
     },
     followUps: [
         {
@@ -64,7 +60,6 @@ describe('parseJobSearchRoundAnswer', () => {
                 text: 'No new position fits.',
                 link: null,
                 coverLetter: '',
-                referral: null,
             },
             improveFramework: {
                 title: 'nothing',
@@ -83,7 +78,6 @@ describe('parseJobSearchRoundAnswer', () => {
                     text: 'No new position fits.',
                     link: undefined,
                     coverLetter: undefined,
-                    referral: undefined,
                 },
                 followUps: [],
                 followUpNote: undefined,
@@ -101,36 +95,19 @@ describe('parseJobSearchRoundAnswer', () => {
         });
     });
 
-    it('treats an empty referral as absent', () => {
+    it('ignores a referral from an answer in the old format', () => {
         const result = parse({
             ...fullAnswer,
             apply: {
                 ...fullAnswer.apply,
-                referral: '',
-            },
-        });
-
-        expect(result).toEqual({
-            answer: {
-                ...fullAnswer,
-                apply: {
-                    ...fullAnswer.apply,
-                    referral: undefined,
+                referral: {
+                    text: 'nobody in my notes works there.',
+                    message: null,
                 },
             },
         });
-    });
 
-    it('refuses a referral that is not an object', () => {
-        const result = parse({
-            ...fullAnswer,
-            apply: {
-                ...fullAnswer.apply,
-                referral: 'nobody',
-            },
-        });
-
-        expect(result).toEqual({ error: '"referral" must be an object' });
+        expect(result).toEqual({ answer: fullAnswer });
     });
 
     it('refuses text that is not JSON', () => {
@@ -175,8 +152,6 @@ describe('formatJobSearchRoundAnswer', () => {
             'A Staff role. See [[Job Requirements]].',
             'https://example.com/jobs/1',
             '> Dear Company A team,\n>\n> My name is […].',
-            'Referral: nobody in my notes works there.',
-            '> Hi […], could you refer me?',
             '### Follow up: [[Career opportunities in Company B]], the coding invite',
             'Check your email.',
             '> Hi […], when should I expect the invite?',
@@ -199,7 +174,6 @@ describe('formatJobSearchRoundAnswer', () => {
                 text: 'No new position fits.',
                 link: undefined,
                 coverLetter: undefined,
-                referral: undefined,
             },
             followUps: [],
             followUpNote: undefined,
