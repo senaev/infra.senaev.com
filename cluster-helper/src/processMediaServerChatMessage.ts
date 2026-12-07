@@ -1,3 +1,5 @@
+import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 import { downloadFileFromTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/downloadFileFromTelegramMessage';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 import { setTelegramMessageReaction } from 'senaev-utils/src/utils/TelegramApi/setTelegramMessageReaction';
@@ -105,12 +107,22 @@ async function processMediaServerChatMessageInternal({ message, progress }: {
 export async function processMediaServerChatMessage({ message }: {
     message: TelegramMessage;
 }): Promise<void> {
-    await setTelegramMessageReaction({
-        chatId: message.chat.id,
-        messageId: message.message_id,
-        token: TG_TOKEN_SENAEV_COM_BOT,
-        reactions: ['👀'],
-    });
+    try {
+        await setTelegramMessageReaction({
+            chatId: message.chat.id,
+            messageId: message.message_id,
+            token: TG_TOKEN_SENAEV_COM_BOT,
+            reactions: ['👀'],
+        });
+    } catch (error) {
+        const cause = error instanceof Error ? error.cause ?? error : error;
+        const code = isObjectOrArray(cause) && isString(cause.code) ? cause.code : undefined;
+
+        logger.warn({
+            messageId: message.message_id,
+            code,
+        }, '⚠️ Failed to react to media server message');
+    }
 
     const progress: SearchProgress = {};
 
