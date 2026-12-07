@@ -11,5 +11,3 @@ I run my own services: my website [senaev.com](nextjs-app/), n8n automations, LL
 - **Security:** secrets live in HashiCorp Vault; services authenticate each other with mTLS from a private CA. The agents run without approval prompts, so the limits are outside them: the SSH key stays in a sidecar (an agent can push but can't read the key), each MCP server needs my Google login, and a command on a node needs my approval in Telegram.
 - **LLM workspaces:** isolated workspaces for coding agents (Claude Code, Codex, OpenCode) that work with my repos and use MCP servers to access my notes and telemetry.
 - **Backend services in TypeScript and Node.js:** cluster-helper (Telegram and webhooks), obsidian-sync (an MCP server for my notes), and a prompt API that runs Claude Code on a schedule for my daily tasks.
-
-**Result:** since November 2026, the scheduled Claude Code agent has run 14 job search rounds. I applied for 11 positions it found and added 8 job sources it proposed.
