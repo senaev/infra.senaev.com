@@ -7,7 +7,7 @@ Parts, used together in one pod:
 - container: a native sidecar in initContainers, with the secrets in its own env;
 - env, volumeMounts: in the agent container;
 - volumes: in the pod;
-- configMap: once per workspace, the gh wrapper.
+- configMap: once per workspace, the gh wrapper (rendered with Codex, the only user so far).
 */}}
 
 {{- define "senaev-com.llmWorkspace.mitmProxy.port" -}}3128{{- end -}}

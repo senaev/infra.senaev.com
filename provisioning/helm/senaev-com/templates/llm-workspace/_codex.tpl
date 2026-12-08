@@ -3,6 +3,8 @@
 {{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-codex-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
 ---
+{{ include "senaev-com.llmWorkspace.mitmProxy.configMap" . }}
+---
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

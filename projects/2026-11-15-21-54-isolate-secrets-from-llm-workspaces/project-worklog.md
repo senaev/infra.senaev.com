@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-12-08 13:00 UTC — First version: mitm-proxy only in Codex
+
+The user decided to ship the mitm-proxy in Codex only, and not touch the other containers.
+`_claude-code.tpl`, `_opencode.tpl`, `_code-tools.tpl`, `_omp-web.tpl` and `_workspace.tpl` are
+back to main; the gh-wrapper ConfigMap is rendered by `_codex.tpl`. The other four agents keep
+the real `GH_TOKEN` until Codex is verified; moving them is a future task.
+
 ## 2026-12-08 12:31 UTC — PR updated with main; Codex and the startup probe fixed
 
 Main (`21e5b3d8`) was merged into the PR. Main had added Codex after this PR, with the real
