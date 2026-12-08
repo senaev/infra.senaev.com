@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-08 17:13 UTC — mitm-proxy in all agent containers
+
+PR #212 (Codex only) was merged as `2ad35a7a`; Deploy run 48079257592 succeeded. The user asked
+to move the other agents too. `claude-code`, `opencode-serve`, `code-tools` and `omp-web` (OMP
+only with `git`) now get the `mitm-proxy` sidecar, the gh wrapper and the placeholder
+`GH_TOKEN`, the same way as Codex. The wrapper ConfigMap moved from `_codex.tpl` to
+`_workspace.tpl`, once per workspace with `git`. `helm template` shows the real `GH_TOKEN` only
+in the `mitm-proxy` containers of the five senaev deployments; galkin's OMP has no sidecar.
+
+A scan of Codex's HOME found the real token in an old shell snapshot (before the deploy) and a
+different token in a session log of 2026-11-22: rotating `GH_TOKEN` stays a future task, now
+unblocked.
+
 ## 2026-12-08 13:00 UTC — First version: mitm-proxy only in Codex
 
 The user decided to ship the mitm-proxy in Codex only, and not touch the other containers.

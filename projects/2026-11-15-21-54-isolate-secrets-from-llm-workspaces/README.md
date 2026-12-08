@@ -40,7 +40,7 @@ fine-grained tokens and repository rules.
 | Vault property | Workspace | Agent containers that hold it | How | Used by | Plan |
 |---|---|---|---|---|---|
 | `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web` | file in `/root/.ssh` (`git-init` copies it for OpenCode and Code Tools) | git over SSH | **Now:** ssh-agent sidecar (PR #210). Future task: one key per component, rotate |
-| `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web` (`codex` only in the sidecar) | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Now:** mitm-proxy sidecar, first in Codex only (PR #212). Future tasks: the other four, rotate, narrow |
+| `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web`, `codex` | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Now:** mitm-proxy sidecar, Codex (PR #212), then the other four. Future tasks: rotate, narrow |
 | `OPENROUTER_API_KEY` (connector) | senaev, galkin | `opencode-serve`, `omp-web` | env; OMP `models.yml` names the env var | the harness, for the model calls | Future task: local proxy that adds the key |
 | `GROQ_API_KEY` (speech to text) | senaev, galkin | `omp-web` (`OMP_WEB_STT_KEY`) | env | OMP voice input | Future task: same proxy |
 | `GROQ_API_KEY` (speech to text) | senaev | — (`opencode-telegram-bot`, no agent) | env | bot voice input | Keep. Future task: check the shared `opencode-data` folder |
@@ -79,12 +79,14 @@ the workspace has `git`; galkin has none).
   host keys in `/etc/ssh/ssh_known_hosts` (from `api.github.com/meta`), as the Claude Code and
   OMP images already do.
 
-### Now: GitHub token (mitm-proxy), Codex first (PR #212)
+### Now: GitHub token (mitm-proxy)
 
 `GH_TOKEN` is a classic personal access token (`repo`, `workflow`, no expiry), used only by
-`gh`. A new general sidecar, `mitm-proxy/` (image `ghcr.io/senaev/mitm-proxy`), holds it. The
-first version runs only in Codex; the other agent containers keep the real token until it works
-there.
+`gh`. A new general sidecar, `mitm-proxy/` (image `ghcr.io/senaev/mitm-proxy`), holds it. It
+ran first in Codex (PR #212, merged); the next PR adds it to `claude-code`, `opencode-serve`,
+`code-tools` and `omp-web` (OMP only when the workspace has `git`), the same way. After it no
+agent container has the real token. The `<name>-mitm-proxy` ConfigMap is rendered once per
+workspace with `git` (`_workspace.tpl`).
 
 ```
 agent container                                 mitm-proxy sidecar                 GitHub
@@ -116,13 +118,12 @@ of the agent's repository would all give the token back, or run the agent's code
 
 ### Future tasks
 
-- [ ] **mitm-proxy in the other agent containers:** `claude-code`, `opencode-serve`,
-  `code-tools` and `omp-web`, the same way as Codex, once it works there.
 - [ ] **One SSH key per component**, as deploy keys or keys of a limited account. Rotate
   `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY`: it was readable by agents. The user creates the keys in
   GitHub and Vault.
-- [ ] **Rotate `GH_TOKEN`:** it was readable by agents. After all agents use the proxy: new token
-  in Vault, then revoke the old one.
+- [ ] **Rotate `GH_TOKEN`:** it was readable by agents, and an old Codex shell snapshot in
+  `~/.codex/shell_snapshots/` still holds it. Once all agents use the proxy: new token in
+  Vault, then revoke the old one.
 - [ ] **Narrow `GH_TOKEN`:** a fine-grained token, or a GitHub App whose short-lived tokens the
   mitm-proxy makes itself, limited to the repositories and permissions the workspaces need.
 - [ ] **Misuse of `GH_TOKEN` (out of scope so far):** with `repo` an agent can add a deploy key
@@ -156,12 +157,14 @@ deployments are `senaev-claude-code`, `senaev-opencode-telegram`, `senaev-code-t
 - The OpenCode, OMP and Code Tools smoke checks still pass (`npm run test:smoke`; a ChatGPT
   `code-*` tool call through cluster-helper).
 
-GitHub token, after deploy, in `codex` (`deploy/senaev-codex -c codex`):
+GitHub token, after deploy, in each of `codex`, `claude-code`, `opencode-serve`, `code-tools`
+and `omp-web` (deployments `senaev-codex`, `senaev-claude-code`, `senaev-opencode-telegram`,
+`senaev-code-tools`, `senaev-omp-web`):
 
-- `senaev-codex` is Ready, with the `ssh-agent` and `mitm-proxy` sidecars running and no restarts.
+- All five pods are Ready, with the `ssh-agent` and `mitm-proxy` sidecars running and no restarts.
 - `which gh` is `/usr/local/bin/gh`; `gh api user -q .login` answers `senaev`; `gh pr list` works.
 - `echo $GH_TOKEN` shows only the placeholder; `/usr/bin/gh api user` gets "Bad credentials".
 - `env | grep -c ghp_` is `0`, and the real token is in no file:
   `grep -rl 'ghp_' / --exclude-dir={proc,sys,code} 2>/dev/null` finds nothing.
-- `kubectl -n senaev-com logs deploy/senaev-codex -c mitm-proxy` shows `listening` and
+- `kubectl -n senaev-com logs deploy/<deployment> -c mitm-proxy` shows `listening` and
   `request` lines with host, method, path and status only.
