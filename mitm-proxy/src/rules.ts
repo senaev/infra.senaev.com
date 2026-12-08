@@ -1,0 +1,81 @@
+import { validateHeaderValue } from 'node:http';
+
+import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { isEmptyObject } from 'senaev-utils/src/utils/Object/isEmptyObject';
+import { isString } from 'senaev-utils/src/utils/String/isString';
+
+export type HeaderRules = ReadonlyMap<string, Readonly<Record<string, string>>>;
+
+const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+const HEADER_NAME = /^[a-z0-9-]+$/;
+const VARIABLE = /\$\{([A-Z0-9_]+)\}/g;
+
+export const HOP_BY_HOP_HEADERS: ReadonlySet<string> = new Set([
+    'connection',
+    'keep-alive',
+    'proxy-authenticate',
+    'proxy-authorization',
+    'proxy-connection',
+    'te',
+    'trailer',
+    'transfer-encoding',
+    'upgrade',
+]);
+
+export function parseRules(json: string, env: Readonly<Record<string, string | undefined>>): HeaderRules {
+    const parsed: unknown = JSON.parse(json);
+
+    if (!isObject(parsed) || isEmptyObject(parsed)) {
+        throw new Error('MITM_RULES must be a JSON object with at least one host');
+    }
+
+    const rules = new Map<string, Record<string, string>>();
+
+    for (const [
+        host,
+        headers,
+    ] of Object.entries(parsed)) {
+        if (!HOST.test(host)) {
+            throw new Error(`MITM_RULES: "${host}" is not a lower-case host name`);
+        }
+
+        if (!isObject(headers) || isEmptyObject(headers)) {
+            throw new Error(`MITM_RULES: ${host} must have an object with at least one header`);
+        }
+
+        const resolved: Record<string, string> = {};
+
+        for (const [
+            name,
+            template,
+        ] of Object.entries(headers)) {
+            if (!HEADER_NAME.test(name) || name === 'host' || HOP_BY_HOP_HEADERS.has(name)) {
+                throw new Error(`MITM_RULES: ${host} cannot set the header "${name}"`);
+            }
+
+            if (!isString(template)) {
+                throw new Error(`MITM_RULES: ${host} header ${name} must be a string`);
+            }
+
+            resolved[name] = template.replace(VARIABLE, (_match, variable: string) => {
+                const value = env[variable];
+
+                if (!value) {
+                    throw new Error(`MITM_RULES: ${host} header ${name} needs the environment variable ${variable}`);
+                }
+
+                return value;
+            });
+
+            try {
+                validateHeaderValue(name, resolved[name]);
+            } catch {
+                throw new Error(`MITM_RULES: ${host} header ${name} has an invalid value`);
+            }
+        }
+
+        rules.set(host, resolved);
+    }
+
+    return rules;
+}

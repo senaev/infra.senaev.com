@@ -13,6 +13,7 @@ const PACKAGES = [
     'code-tools',
     'llm-workspace-telegram-login',
     'media-server-helper',
+    'mitm-proxy',
     'nextjs-app',
     'node-shell',
     'obsidian-sync',

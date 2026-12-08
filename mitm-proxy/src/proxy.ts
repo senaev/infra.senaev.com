@@ -1,0 +1,199 @@
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import type { Duplex } from 'node:stream';
+import tls from 'node:tls';
+
+import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+
+import type { Certificates } from './certificates';
+import { HOP_BY_HOP_HEADERS, type HeaderRules } from './rules';
+
+export type LogEntry = Record<string, string | number>;
+
+export type ProxyOptions = {
+    rules: HeaderRules;
+    certificates: Certificates;
+    log: (entry: LogEntry) => void;
+};
+
+const ESTABLISHED = 'HTTP/1.1 200 Connection Established\r\n\r\n';
+
+export function createMitmProxy(options: ProxyOptions): http.Server {
+    const secureContext = tls.createSecureContext({
+        cert: options.certificates.serverCertificate,
+        key: options.certificates.serverKey,
+    });
+    const forwarders = new Map([...options.rules].map(([
+        host,
+        headers,
+    ]) => [
+        host,
+        createForwarder(host, headers, options),
+    ]));
+
+    const proxy = http.createServer((_request, response) => {
+        response.writeHead(405, { 'content-type': 'text/plain' }).end('Use this proxy as HTTPS_PROXY (CONNECT).\n');
+    });
+
+    proxy.on('connect', (request: http.IncomingMessage, client: Duplex, head: Buffer) => {
+        const target = parseAuthority(request.url ?? '');
+
+        if (!target) {
+            client.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+
+            return;
+        }
+
+        const forwarder = target.port === 443 ? forwarders.get(target.host) : undefined;
+
+        if (forwarder) {
+            intercept(client, head, secureContext, forwarder);
+        } else {
+            tunnel(client, head, target, options.log);
+        }
+    });
+
+    return proxy;
+}
+
+function intercept(client: Duplex, head: Buffer, secureContext: tls.SecureContext, forwarder: http.Server): void {
+    client.write(ESTABLISHED);
+
+    if (head.length > 0) {
+        client.unshift(head);
+    }
+
+    const tlsSocket = new tls.TLSSocket(client as net.Socket, {
+        isServer: true,
+        secureContext,
+    });
+
+    tlsSocket.on('error', () => tlsSocket.destroy());
+    forwarder.emit('connection', tlsSocket);
+}
+
+function createForwarder(host: string, ruleHeaders: Readonly<Record<string, string>>, options: ProxyOptions): http.Server {
+    const agent = new https.Agent({ keepAlive: true });
+
+    return http.createServer((request, response) => {
+        if (!request.url?.startsWith('/')) {
+            response.writeHead(400).end();
+
+            return;
+        }
+
+        const startedAt = Date.now();
+        const upstreamRequest = https.request({
+            host,
+            port: 443,
+            servername: host,
+            agent,
+            method: request.method,
+            path: request.url,
+            headers: {
+                ...withoutHopByHop(request.headers),
+                host,
+                ...ruleHeaders,
+            },
+        }, (upstreamResponse) => {
+            const responseHeaders = withoutHopByHop(upstreamResponse.headers);
+
+            response.writeHead(upstreamResponse.statusCode ?? 502, responseHeaders);
+            upstreamResponse.on('error', () => response.destroy());
+            upstreamResponse.on('close', () => {
+                if (!upstreamResponse.complete) {
+                    response.destroy();
+                }
+            });
+            upstreamResponse.pipe(response);
+            options.log({
+                event: 'request',
+                host,
+                method: request.method ?? '',
+                path: request.url?.split('?')[0] ?? '',
+                status: upstreamResponse.statusCode ?? 0,
+                ms: Date.now() - startedAt,
+            });
+        });
+
+        upstreamRequest.on('error', (error) => {
+            options.log({
+                event: 'upstream-error',
+                host,
+                error: error.message,
+            });
+
+            if (response.headersSent) {
+                response.destroy();
+            } else {
+                response.writeHead(502).end();
+            }
+        });
+
+        response.on('close', () => {
+            if (!response.writableFinished) {
+                upstreamRequest.destroy();
+            }
+        });
+        request.pipe(upstreamRequest);
+    });
+}
+
+function tunnel(client: Duplex, head: Buffer, target: Authority, log: ProxyOptions['log']): void {
+    let connected = false;
+    const upstream = net.connect(target.port, target.host, () => {
+        connected = true;
+        client.write(ESTABLISHED);
+        upstream.write(head);
+        upstream.pipe(client);
+        client.pipe(upstream);
+    });
+
+    upstream.on('error', (error) => {
+        log({
+            event: 'tunnel-error',
+            host: target.host,
+            port: target.port,
+            error: error.message,
+        });
+
+        if (connected) {
+            client.destroy();
+        } else {
+            client.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+        }
+    });
+    client.on('error', () => upstream.destroy());
+    client.on('close', () => upstream.destroy());
+}
+
+type Authority = { host: string; port: number };
+
+export function parseAuthority(authority: string): Authority | undefined {
+    const match = /^(?:\[([0-9a-f:.]+)\]|([a-z0-9.-]+)):(\d{1,5})$/i.exec(authority);
+    const host = match?.[1] ?? match?.[2];
+    const port = Number(match?.[3]);
+
+    if (!host || !isValidPort(port)) {
+        return undefined;
+    }
+
+    return {
+        host: host.toLowerCase(),
+        port,
+    };
+}
+
+function isValidPort(port: number): boolean {
+    return isPositiveInteger(port) && port <= 65535;
+}
+
+function withoutHopByHop<T extends http.IncomingHttpHeaders>(headers: T): T {
+    const nominated = new Set((headers.connection ?? '')
+        .split(',')
+        .map((name) => name.trim().toLowerCase()));
+    const kept = Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.has(name) && !nominated.has(name));
+
+    return Object.fromEntries(kept) as T;
+}

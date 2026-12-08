@@ -140,7 +140,7 @@ jobs:
             resources=$(kubectl -n ${{ matrix.namespace }} get deployments,statefulsets,daemonsets -o json)
             workloads=$(printf '%s' "$resources" | jq -r --argjson builds "$BUILT_IMAGES" '
                 [$builds[].repository + ":latest"] as $images |
-                .items[] | select(any(.spec.template.spec.containers[];
+                .items[] | select(any((.spec.template.spec.containers + (.spec.template.spec.initContainers // []))[];
                   .image as $image | $images | index($image))) |
                 (.kind | ascii_downcase) + "/" + .metadata.name')
             printf '%s\n' "$workloads" | while IFS= read -r workload; do

@@ -2,9 +2,36 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "required": [
-    "llmWorkspaces"
+    "llmWorkspaces",
+    "mitmProxy"
   ],
   "properties": {
+    "mitmProxy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "port",
+        "rules"
+      ],
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "rules": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "llmWorkspaces": {
       "type": "object",
       "propertyNames": {

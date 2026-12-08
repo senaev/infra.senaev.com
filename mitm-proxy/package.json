@@ -1,0 +1,14 @@
+{
+  "name": "mitm-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sidecar HTTPS proxy that adds secret headers for some hosts, so the agent containers never hold the secrets",
+  "type": "commonjs",
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "senaev-utils": "1.0.0-ci.47371964000.1",
+    "tsx": "4.23.15"
+  }
+}

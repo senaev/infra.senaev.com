@@ -209,6 +209,15 @@ n8n:
   volumePath: volumes/n8n
   containerDataPath: /home/node/.n8n
 
+mitmProxy:
+  port: 3128
+  # host → { header → value }. ${NAME} is an env var of the sidecar, filled in at its start.
+  rules:
+    api.github.com:
+      authorization: token ${GH_TOKEN}
+    uploads.github.com:
+      authorization: token ${GH_TOKEN}
+
 # Each entry owns its resources, data, credentials and ingress independently.
 # The entry name is the prefix of its resource names: renaming an entry replaces its PVCs.
 llmWorkspaces:
