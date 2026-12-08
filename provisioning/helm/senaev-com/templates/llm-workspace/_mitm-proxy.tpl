@@ -32,11 +32,19 @@ Parts, used together in one pod:
         secretKeyRef:
           name: {{ .secretName }}
           key: {{ .context.Values.git.githubToken }}
-  # The port opens after the CA bundle is written, so the agent container starts with it.
+  # The port opens after the CA bundle is written, so the agent container starts with it. An exec
+  # probe, because the proxy listens only on 127.0.0.1 and a tcpSocket probe goes to the pod IP.
+  # Node, because it is surely in the image.
   startupProbe:
-    tcpSocket:
-      port: {{ include "senaev-com.llmWorkspace.mitmProxy.port" . }}
+    exec:
+      command:
+        - node
+        - -e
+        - >-
+          require('net').connect({{ include "senaev-com.llmWorkspace.mitmProxy.port" . }}, '127.0.0.1')
+          .on('connect', () => process.exit(0)).on('error', () => process.exit(1))
     periodSeconds: 1
+    timeoutSeconds: 5
     failureThreshold: 60
   securityContext:
 {{ include "senaev-com.llmWorkspace.containerAccess" . | indent 4 }}

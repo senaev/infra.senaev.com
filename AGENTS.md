@@ -500,7 +500,7 @@ there; `values.yaml` lists the current ones.
 ### Secrets
 
 An agent can read everything in its container, so credentials stay in sidecars (Claude Code,
-OpenCode, Code Tools and OMP with `git`):
+Codex, OpenCode, Code Tools and OMP with `git`):
 
 - `ssh-agent` (`_ssh-agent.tpl`) holds the SSH key; the agent gets `SSH_AUTH_SOCK`.
 - `mitm-proxy` (`mitm-proxy/`, `_mitm-proxy.tpl`) holds `GH_TOKEN`; the agent's `gh` goes through

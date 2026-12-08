@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-08 12:31 UTC — PR updated with main; Codex and the startup probe fixed
+
+Main (`21e5b3d8`) was merged into the PR. Main had added Codex after this PR, with the real
+`GH_TOKEN` in its env; Codex now gets the mitm-proxy sidecar like the other agents, so no agent
+container has the real token. The startup probe of mitm-proxy was `tcpSocket`, which the kubelet
+sends to the pod IP while the proxy listens only on `127.0.0.1`, so the sidecar would never be
+ready. It is now an exec probe that connects to `127.0.0.1:3128` with `node` (which is surely in
+the image; `nc` in the alpine image was not checked). The user decided not to use the cluster mTLS
+here: agent and proxy talk over loopback in one pod. The Code Tools internal token was already
+replaced by mTLS on main, so its row and task were updated.
+
 ## 2026-11-16 18:25 UTC — GitHub token moved into a general mitm-proxy sidecar
 
 PR #210 (SSH) was merged and deployed: Deploy run 43828138069 succeeded. In `claude-code`:

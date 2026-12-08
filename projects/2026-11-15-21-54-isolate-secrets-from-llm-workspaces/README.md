@@ -40,12 +40,12 @@ fine-grained tokens and repository rules.
 | Vault property | Workspace | Agent containers that hold it | How | Used by | Plan |
 |---|---|---|---|---|---|
 | `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web` | file in `/root/.ssh` (`git-init` copies it for OpenCode and Code Tools) | git over SSH | **Now:** ssh-agent sidecar (PR #210). Future task: one key per component, rotate |
-| `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web` | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Done:** mitm-proxy sidecar (PR "GitHub token in a mitm-proxy sidecar"). Future tasks: rotate, narrow |
+| `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web`, `codex` | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Done:** mitm-proxy sidecar (PR "GitHub token in a mitm-proxy sidecar"). Future tasks: rotate, narrow |
 | `OPENROUTER_API_KEY` (connector) | senaev, galkin | `opencode-serve`, `omp-web` | env; OMP `models.yml` names the env var | the harness, for the model calls | Future task: local proxy that adds the key |
 | `GROQ_API_KEY` (speech to text) | senaev, galkin | `omp-web` (`OMP_WEB_STT_KEY`) | env | OMP voice input | Future task: same proxy |
 | `GROQ_API_KEY` (speech to text) | senaev | — (`opencode-telegram-bot`, no agent) | env | bot voice input | Keep. Future task: check the shared `opencode-data` folder |
 | `OPENCODE_PASSWORD` | senaev | `opencode-serve` | env | OpenCode's own web authentication | Future task: authenticate at a proxy or Traefik in front |
-| `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS` | senaev | `code-tools` | env | Code Tools checks cluster-helper calls | Future task: check the token in a proxy in front |
+| `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS` | senaev | — | — | — | **Done:** replaced by mTLS between cluster-helper and Code Tools |
 | `TG_TOKEN_OPENCODE_SENAEV_BOT`, `TG_SENAEV_USER_ID` | senaev | — (`opencode-telegram-bot`) | env | the OpenCode bot | Already separated |
 | `TG_TOKEN_CLAUDE_HELPER_BOT`, `TG_SENAEV_USER_ID` | senaev | — (`telegram-login`) | env | the Claude login bot | Already separated |
 | `OMP_WEB_HTPASSWD_HASH_WITH_USERNAME`, `GALKIN_OMP_WEB_HTPASSWD_HASH_WITH_USERNAME` | senaev, galkin | — (Traefik middleware) | Secret for Traefik | OMP basic auth | Already separated |
@@ -130,8 +130,6 @@ of the agent's repository would all give the token back, or run the agent's code
   placeholder key.
 - [ ] **`OPENCODE_PASSWORD`:** authenticate at a proxy or Traefik in front of OpenCode, so
   `opencode-serve` does not need it.
-- [ ] **`INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS`:** check it in a proxy in front of
-  Code Tools.
 - [ ] **Shared `opencode-data` folder:** check what `opencode-telegram-bot` stores in
   `/root/.config/opencode-telegram-bot`, which `opencode-serve` can read.
 
@@ -153,7 +151,8 @@ deployments are `senaev-claude-code`, `senaev-opencode-telegram`, `senaev-code-t
 - The OpenCode, OMP and Code Tools smoke checks still pass (`npm run test:smoke`; a ChatGPT
   `code-*` tool call through cluster-helper).
 
-GitHub token, after deploy, in each of the same four containers:
+GitHub token, after deploy, in each of the same four containers and in `codex`
+(`senaev-codex`, which has the mitm-proxy sidecar too):
 
 - `which gh` is `/usr/local/bin/gh`; `gh api user -q .login` answers `senaev`; `gh pr list` works.
 - `echo $GH_TOKEN` shows only the placeholder; `/usr/bin/gh api user` gets "Bad credentials".
