@@ -4,8 +4,10 @@ import net from 'node:net';
 import type { Duplex } from 'node:stream';
 import tls from 'node:tls';
 
-import type { Certificates } from './certificates.ts';
-import { HOP_BY_HOP_HEADERS, type HeaderRules } from './rules.ts';
+import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+
+import type { Certificates } from './certificates';
+import { HOP_BY_HOP_HEADERS, type HeaderRules } from './rules';
 
 export type LogEntry = Record<string, string | number>;
 
@@ -206,7 +208,7 @@ export function parseAuthority(authority: string): Authority | undefined {
 }
 
 function isValidPort(port: number): boolean {
-    return Number.isInteger(port) && port >= 1 && port <= 65535;
+    return isPositiveInteger(port) && port <= 65535;
 }
 
 function withoutHopByHop<T extends http.IncomingHttpHeaders>(headers: T): T {

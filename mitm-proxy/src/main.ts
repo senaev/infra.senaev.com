@@ -3,9 +3,9 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-import { createCertificates } from './certificates.ts';
-import { createMitmProxy, type LogEntry } from './proxy.ts';
-import { parseRules } from './rules.ts';
+import { createCertificates } from './certificates';
+import { createMitmProxy, type LogEntry } from './proxy';
+import { parseRules } from './rules';
 
 // Only containers of the same pod reach 127.0.0.1.
 const PORT = 3128;

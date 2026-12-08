@@ -16,9 +16,9 @@ import {
     it,
 } from 'vitest';
 
-import { createCertificates, type Certificates } from './certificates.ts';
-import { createMitmProxy, type LogEntry } from './proxy.ts';
-import { parseRules } from './rules.ts';
+import { createCertificates, type Certificates } from './certificates';
+import { createMitmProxy, type LogEntry } from './proxy';
+import { parseRules } from './rules';
 
 const HOST = 'api.test';
 const SECRET = 'token real-secret';

@@ -2,8 +2,8 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { parseAuthority } from './proxy.ts';
-import { parseRules } from './rules.ts';
+import { parseAuthority } from './proxy';
+import { parseRules } from './rules';
 
 describe('parseRules', () => {
     it('fills in environment variables', () => {
