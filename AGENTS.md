@@ -309,7 +309,7 @@ Run all checks from the repository root; the packages have no check scripts of t
 ```
 npm run simple-checks   # all checks below at once, concurrently -- what the pre-push hook runs
 npm run lint            # eslint, one root eslint.config.mjs for all packages
-npm run typecheck       # tsc --noEmit per package, in sequence
+npm run typecheck       # tsc --noEmit for every top-level package without its own typecheck script, at once (scripts/typecheck.mts)
 npm test                # fast unit suite (100 ms per-case target, not a hard timeout)
 npm run test:integration # real filesystem/process/worker and dependency integration coverage
 npm run test:all         # both suites; this is the CI/pre-push test gate
