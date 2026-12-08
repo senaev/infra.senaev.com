@@ -211,6 +211,7 @@ n8n:
 
 mitmProxy:
   port: 3128
+  # host → { header → value }. ${NAME} is an env var of the sidecar, filled in at its start.
   rules:
     api.github.com:
       authorization: token ${GH_TOKEN}
