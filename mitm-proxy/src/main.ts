@@ -3,12 +3,16 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
+import { convertAndAssertPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
+
 import { createCertificates } from './certificates';
 import { createMitmProxy, type LogEntry } from './proxy';
 import { parseRules } from './rules';
 
-// Only containers of the same pod reach 127.0.0.1.
-const PORT = 3128;
+// Only containers of the same pod reach 127.0.0.1. From mitmProxy.port in the Helm values.
+const portEnv = requireEnv('MITM_PORT');
+const PORT = convertAndAssertPositiveInteger(portEnv);
 // Shared with the agent containers, read-only there. Holds only public certificates.
 const SHARED_FOLDER = '/mitm-proxy';
 // The system CAs of this image. The bundle for clients is these plus the proxy CA, so the
@@ -22,12 +26,8 @@ function log(entry: LogEntry): void {
     })}\n`);
 }
 
-const rulesJson = process.env.MITM_RULES;
-
-if (!rulesJson) {
-    throw new Error('MITM_RULES is required');
-}
-
+// From mitmProxy.rules in the Helm values.
+const rulesJson = requireEnv('MITM_RULES');
 const rules = parseRules(rulesJson, process.env);
 const certificates = createCertificates([...rules.keys()]);
 

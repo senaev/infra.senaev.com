@@ -1,7 +1,7 @@
 {{/* The mitm-proxy sidecar (image mitm-proxy/) holds secret headers for some hosts. The agent
 container has placeholders and sends requests through the proxy, which sets the real header
 only on a verified TLS connection to the exact host. The agent can use the secret but cannot
-read it. Today it holds GH_TOKEN for api.github.com and uploads.github.com.
+read it. The port and the rules are mitmProxy in values.yaml.
 
 Parts, used together in one pod:
 - container: a native sidecar in initContainers, with the secrets in its own env;
@@ -10,14 +10,6 @@ Parts, used together in one pod:
 - configMap: once per workspace, the gh wrapper (rendered with Codex, the only user so far).
 */}}
 
-{{- define "senaev-com.llmWorkspace.mitmProxy.port" -}}3128{{- end -}}
-
-{{/* host → headers; ${NAME} is an env var of the sidecar. */}}
-{{- define "senaev-com.llmWorkspace.mitmProxy.rules" -}}
-{{- $github := dict "authorization" "token ${GH_TOKEN}" -}}
-{{- dict "api.github.com" $github "uploads.github.com" $github | toJson -}}
-{{- end -}}
-
 {{/* .secretName is the component Secret that holds .Values.git.githubToken. */}}
 {{- define "senaev-com.llmWorkspace.mitmProxy.container" -}}
 - name: mitm-proxy
@@ -25,8 +17,10 @@ Parts, used together in one pod:
   imagePullPolicy: Always
   restartPolicy: Always
   env:
+    - name: MITM_PORT
+      value: {{ .context.Values.mitmProxy.port | quote }}
     - name: MITM_RULES
-      value: {{ include "senaev-com.llmWorkspace.mitmProxy.rules" . | quote }}
+      value: {{ .context.Values.mitmProxy.rules | toJson | quote }}
     - name: GH_TOKEN
       valueFrom:
         secretKeyRef:
@@ -41,7 +35,7 @@ Parts, used together in one pod:
         - node
         - -e
         - >-
-          require('net').connect({{ include "senaev-com.llmWorkspace.mitmProxy.port" . }}, '127.0.0.1')
+          require('net').connect({{ .context.Values.mitmProxy.port }}, '127.0.0.1')
           .on('connect', () => process.exit(0)).on('error', () => process.exit(1))
     periodSeconds: 1
     timeoutSeconds: 5
@@ -96,7 +90,7 @@ data:
     #!/bin/sh
     # gh through the mitm-proxy sidecar, which adds the real GitHub token. GH_TOKEN here is a
     # placeholder. /usr/bin/gh without this wrapper gets "Bad credentials".
-    export HTTPS_PROXY=http://127.0.0.1:{{ include "senaev-com.llmWorkspace.mitmProxy.port" . }}
+    export HTTPS_PROXY=http://127.0.0.1:{{ .Values.mitmProxy.port }}
     export SSL_CERT_FILE=/mitm-proxy/ca-bundle.crt
     unset NO_PROXY no_proxy
     exec /usr/bin/gh "$@"

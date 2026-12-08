@@ -97,8 +97,9 @@ gh  (wrapper /usr/local/bin/gh)
                                               no: plain tunnel, adds nothing
 ```
 
-- Rules: `MITM_RULES`, a JSON map host → headers, with `${VAR}` from the sidecar env
-  (`templates/llm-workspace/_mitm-proxy.tpl`). More secrets later are more rules.
+- Rules and port: `mitmProxy` in `provisioning/helm/senaev-com/values.yaml`. The rules are a map
+  host → headers, with `${VAR}` from the sidecar env, passed as `MITM_RULES`; the port as
+  `MITM_PORT`. More secrets later are more rules.
 - The CA is made at each start by openssl, limited by name constraints to the rule hosts, and
   its key is deleted after it signs the one server certificate. Only the public bundle (system
   CAs + this CA) is in the shared, read-only `/mitm-proxy` folder.
