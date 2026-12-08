@@ -70,11 +70,23 @@ jobs:
           except urllib.error.HTTPError as error:
               raise SystemExit(f'{repository}: published image is not publicly pullable (HTTP {error.code}). Check package visibility/access before deploying.')
           PYTHON
+
+  notify:
+    needs: build
+    if: always() && inputs.publish_image
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/actions/notify-telegram
+          persist-credentials: false
       - name: Notify Telegram
-        if: always() && inputs.publish_image
         uses: ./.github/actions/notify-telegram
         with:
           bot_token: ${{ secrets.TG_BOT_TOKEN }}
-          status: ${{ job.status }}
+          status: ${{ needs.build.result }}
           title: Image ${{ inputs.service }}
           link_text: built
