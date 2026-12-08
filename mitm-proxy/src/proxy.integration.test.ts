@@ -18,6 +18,7 @@ import { parseRules } from './rules';
 
 const HOST = 'api.test';
 const realHttpsRequest = https.request;
+const endlessClosed = Promise.withResolvers<void>();
 const SECRET = 'token real-secret';
 
 type Echo = { method: string; url: string; headers: http.IncomingHttpHeaders; body: string };
@@ -38,6 +39,13 @@ beforeAll(async () => {
             key: upstreamCertificates.serverKey,
         },
         (request, response) => {
+            if (request.url === '/endless') {
+                response.on('close', () => endlessClosed.resolve());
+                response.writeHead(200).write('first');
+
+                return;
+            }
+
             if (request.url === '/truncated') {
                 response.writeHead(200, {
                     'content-length': '10',
@@ -154,6 +162,27 @@ describe('mitm proxy', () => {
                 complete: false,
                 hop: undefined,
             });
+        });
+    });
+
+    it('cancels the upstream request when the client disconnects', async () => {
+        await withProxy({}, async (proxyPort) => {
+            const socket = await connect(proxyPort, `${HOST}:443`);
+            const clientRequest = http.request({
+                createConnection: () => tls.connect({
+                    socket,
+                    servername: HOST,
+                    ca: proxyCertificates.caCertificate,
+                }),
+                path: '/endless',
+            }, (response) => {
+                response.once('data', () => clientRequest.destroy());
+            });
+
+            clientRequest.on('error', () => undefined);
+            clientRequest.end();
+
+            await endlessClosed.promise;
         });
     });
 

@@ -131,6 +131,11 @@ function createForwarder(host: string, ruleHeaders: Readonly<Record<string, stri
             }
         });
 
+        response.on('close', () => {
+            if (!response.writableFinished) {
+                upstreamRequest.destroy();
+            }
+        });
         request.pipe(upstreamRequest);
     });
 }
