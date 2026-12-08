@@ -1,3 +1,5 @@
+import { validateHeaderValue } from 'node:http';
+
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isEmptyObject } from 'senaev-utils/src/utils/Object/isEmptyObject';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -64,6 +66,12 @@ export function parseRules(json: string, env: Readonly<Record<string, string | u
 
                 return value;
             });
+
+            try {
+                validateHeaderValue(name, resolved[name]);
+            } catch {
+                throw new Error(`MITM_RULES: ${host} header ${name} has an invalid value`);
+            }
         }
 
         rules.set(host, resolved);

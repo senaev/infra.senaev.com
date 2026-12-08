@@ -29,6 +29,13 @@ describe('parseRules', () => {
             .toThrow('api.github.com header authorization needs the environment variable GH_TOKEN');
     });
 
+    it('fails on a value that is not a valid header, and does not show it', () => {
+        const parse = () => parseRules('{"api.github.com": {"authorization": "token ${GH_TOKEN}"}}', { GH_TOKEN: 'secret\n' });
+
+        expect(parse).toThrow('MITM_RULES: api.github.com header authorization has an invalid value');
+        expect(parse).not.toThrow(/secret/);
+    });
+
     it.each([
         [
             'an empty object',

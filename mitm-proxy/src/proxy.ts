@@ -110,6 +110,12 @@ function createForwarder(host: string, ruleHeaders: Readonly<Record<string, stri
             const responseHeaders = withoutHopByHop(upstreamResponse.headers);
 
             response.writeHead(upstreamResponse.statusCode ?? 502, responseHeaders);
+            upstreamResponse.on('error', () => response.destroy());
+            upstreamResponse.on('close', () => {
+                if (!upstreamResponse.complete) {
+                    response.destroy();
+                }
+            });
             upstreamResponse.pipe(response);
             options.log({
                 event: 'request',
@@ -189,7 +195,10 @@ function isValidPort(port: number): boolean {
 }
 
 function withoutHopByHop<T extends http.IncomingHttpHeaders>(headers: T): T {
-    const kept = Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.has(name));
+    const nominated = new Set((headers.connection ?? '')
+        .split(',')
+        .map((name) => name.trim().toLowerCase()));
+    const kept = Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.has(name) && !nominated.has(name));
 
     return Object.fromEntries(kept) as T;
 }

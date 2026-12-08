@@ -36,6 +36,17 @@ beforeAll(async () => {
             key: upstreamCertificates.serverKey,
         },
         (request, response) => {
+            if (request.url === '/truncated') {
+                response.writeHead(200, {
+                    'content-length': '10',
+                    connection: 'x-upstream-hop',
+                    'x-upstream-hop': 'private',
+                });
+                response.write('abc', () => response.socket?.destroy());
+
+                return;
+            }
+
             let body = '';
 
             request.on('data', (chunk: Buffer) => {
@@ -90,6 +101,56 @@ describe('mitm proxy', () => {
                 authorization: SECRET,
                 host: HOST,
                 'x-kept': 'yes',
+            });
+        });
+    });
+
+    it('drops the headers that Connection names', async () => {
+        await withProxy({}, async (proxyPort) => {
+            const response = await requestThroughProxy(proxyPort, `${HOST}:443`, {
+                ca: proxyCertificates.caCertificate,
+                path: '/',
+                headers: {
+                    connection: 'X-Hop, keep-alive',
+                    'x-hop': 'private',
+                    'x-kept': 'yes',
+                },
+            });
+            const echo = JSON.parse(response.body) as Echo;
+
+            expect(echo.headers['x-hop']).toBeUndefined();
+            expect(echo.headers['x-kept']).toBe('yes');
+        });
+    });
+
+    it('breaks the response when the upstream body is incomplete', async () => {
+        await withProxy({}, async (proxyPort) => {
+            const socket = await connect(proxyPort, `${HOST}:443`);
+            const outcome = await new Promise<{ complete: boolean; hop: string | undefined }>((resolve) => {
+                http.request({
+                    createConnection: () => tls.connect({
+                        socket,
+                        servername: HOST,
+                        ca: proxyCertificates.caCertificate,
+                    }),
+                    path: '/truncated',
+                }, (response) => {
+                    const hop = response.headers['x-upstream-hop'];
+
+                    response.on('error', () => undefined);
+                    response.on('close', () => resolve({
+                        complete: response.complete,
+                        hop: Array.isArray(hop) ? hop.join(',') : hop,
+                    }));
+                    response.resume();
+                })
+                    .on('error', () => undefined)
+                    .end();
+            });
+
+            expect(outcome).toEqual({
+                complete: false,
+                hop: undefined,
             });
         });
     });
