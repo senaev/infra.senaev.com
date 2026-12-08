@@ -15,7 +15,6 @@ export type ProxyOptions = {
     rules: HeaderRules;
     certificates: Certificates;
     log: (entry: LogEntry) => void;
-    upstream?: { address: string; port: number; ca: string };
 };
 
 const ESTABLISHED = 'HTTP/1.1 200 Connection Established\r\n\r\n';
@@ -76,16 +75,6 @@ function intercept(client: Duplex, head: Buffer, secureContext: tls.SecureContex
 
 function createForwarder(host: string, ruleHeaders: Readonly<Record<string, string>>, options: ProxyOptions): http.Server {
     const agent = new https.Agent({ keepAlive: true });
-    const destination = options.upstream
-        ? {
-            host: options.upstream.address,
-            port: options.upstream.port,
-            ca: options.upstream.ca,
-        }
-        : {
-            host,
-            port: 443,
-        };
 
     return http.createServer((request, response) => {
         if (!request.url?.startsWith('/')) {
@@ -96,7 +85,8 @@ function createForwarder(host: string, ruleHeaders: Readonly<Record<string, stri
 
         const startedAt = Date.now();
         const upstreamRequest = https.request({
-            ...destination,
+            host,
+            port: 443,
             servername: host,
             agent,
             method: request.method,

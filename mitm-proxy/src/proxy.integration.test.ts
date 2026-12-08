@@ -9,6 +9,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 
 import { createCertificates, type Certificates } from './certificates';
@@ -16,6 +17,7 @@ import { createMitmProxy, type LogEntry } from './proxy';
 import { parseRules } from './rules';
 
 const HOST = 'api.test';
+const realHttpsRequest = https.request;
 const SECRET = 'token real-secret';
 
 type Echo = { method: string; url: string; headers: http.IncomingHttpHeaders; body: string };
@@ -254,18 +256,23 @@ async function withProxy(
         rules,
         certificates: proxyCertificates,
         log: (entry) => logs.push(entry),
-        upstream: {
-            address: '127.0.0.1',
-            port: upstreamPort,
-            ca: upstreamCa,
-        },
     });
+    const request = vi.spyOn(https, 'request').mockImplementation(((
+        options: https.RequestOptions,
+        callback: (response: http.IncomingMessage) => void
+    ) => realHttpsRequest({
+        ...options,
+        host: '127.0.0.1',
+        port: upstreamPort,
+        ca: upstreamCa,
+    }, callback)) as typeof https.request);
 
     try {
         const proxyPort = await listen(proxy);
 
         await run(proxyPort);
     } finally {
+        request.mockRestore();
         proxy.closeAllConnections();
         proxy.close();
     }
