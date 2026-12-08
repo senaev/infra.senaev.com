@@ -12,7 +12,7 @@
     "ci:all": "bash scripts/ci-all.sh",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "typecheck": "tsc -p senaev-utils --noEmit && tsc -p claude-code --noEmit && tsc -p codex --noEmit && tsc -p cluster-helper --noEmit && tsc -p code-tools --noEmit && tsc -p llm-workspace-telegram-login --noEmit && tsc -p media-server-helper --noEmit && tsc -p mitm-proxy --noEmit && tsc -p node-shell --noEmit && npm run typegen --prefix nextjs-app && tsc -p nextjs-app --noEmit && tsc -p obsidian-sync --noEmit && tsc -p vpn-subscription --noEmit && tsc -p scripts --noEmit",
+    "typecheck": "npm run typegen --prefix nextjs-app && concurrently --group --names senaev-utils,claude-code,codex,cluster-helper,code-tools,llm-workspace-telegram-login,media-server-helper,mitm-proxy,node-shell,nextjs-app,obsidian-sync,vpn-subscription,scripts \"tsc -p senaev-utils --noEmit\" \"tsc -p claude-code --noEmit\" \"tsc -p codex --noEmit\" \"tsc -p cluster-helper --noEmit\" \"tsc -p code-tools --noEmit\" \"tsc -p llm-workspace-telegram-login --noEmit\" \"tsc -p media-server-helper --noEmit\" \"tsc -p mitm-proxy --noEmit\" \"tsc -p node-shell --noEmit\" \"tsc -p nextjs-app --noEmit\" \"tsc -p obsidian-sync --noEmit\" \"tsc -p vpn-subscription --noEmit\" \"tsc -p scripts --noEmit\"",
     "test": "vitest --run --project=\"*-unit\" --project=senaev-utils-pure",
     "test:watch": "vitest --project=\"*-unit\" --project=senaev-utils-pure",
     "check:python": "bash scripts/check-syntax.sh python",
