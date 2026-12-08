@@ -497,18 +497,6 @@ there; `values.yaml` lists the current ones.
   and cluster-helper runs the round with the answer format in the prompt
   (`cluster-helper/src/jobSearchRound/`).
 
-### Secrets
-
-An agent can read everything in its container, so credentials belong in sidecars:
-
-- `ssh-agent` (`_ssh-agent.tpl`) holds the SSH key; the agent gets `SSH_AUTH_SOCK`.
-- `mitm-proxy` (`mitm-proxy/`, `_mitm-proxy.tpl`) holds `GH_TOKEN`; the agent's `gh` goes through
-  it and gets a placeholder token. Another secret is another `MITM_RULES` rule. Only Codex uses it
-  so far; the other agents still have the real token.
-
-See
-[`projects/2026-11-15-21-54-isolate-secrets-from-llm-workspaces`](projects/2026-11-15-21-54-isolate-secrets-from-llm-workspaces/README.md).
-
 ## Datadog APM whitelist
 
 The Datadog node agent runs only on the nodes in the `agents` node affinity of
