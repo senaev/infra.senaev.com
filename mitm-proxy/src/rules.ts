@@ -2,24 +2,12 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isEmptyObject } from 'senaev-utils/src/utils/Object/isEmptyObject';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-/**
- * Which headers the proxy sets on requests to which host.
- *
- * MITM_RULES is a JSON object: host → { header name → value }. A value may name environment
- * variables of the proxy as ${NAME}. They are filled in at start, so a secret lives only in the
- * proxy's own environment:
- *
- *     {"api.github.com": {"authorization": "token ${GH_TOKEN}"}}
- *
- * Error messages name hosts, headers and variables, never values.
- */
 export type HeaderRules = ReadonlyMap<string, Readonly<Record<string, string>>>;
 
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const HEADER_NAME = /^[a-z0-9-]+$/;
 const VARIABLE = /\$\{([A-Z0-9_]+)\}/g;
 
-// Headers that describe the connection, not the request. A rule cannot set them.
 export const HOP_BY_HOP_HEADERS: ReadonlySet<string> = new Set([
     'connection',
     'keep-alive',

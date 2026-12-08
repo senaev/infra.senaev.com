@@ -209,11 +209,8 @@ n8n:
   volumePath: volumes/n8n
   containerDataPath: /home/node/.n8n
 
-# The mitm-proxy sidecar of LLM workspaces (templates/llm-workspace/_mitm-proxy.tpl).
 mitmProxy:
-  # On 127.0.0.1 of the pod: the sidecar listens on it, the startup probe and the gh wrapper use it.
   port: 3128
-  # host → { header → value }. ${NAME} is an env var of the sidecar, filled in at its start.
   rules:
     api.github.com:
       authorization: token ${GH_TOKEN}

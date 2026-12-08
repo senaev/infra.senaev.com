@@ -1,8 +1,3 @@
-/**
- * Real sockets, real TLS and real openssl certificates: the behaviour under test is exactly
- * what crosses them, so nothing is mocked. "api.test" plays the GitHub API: a local HTTPS
- * server that echoes what it received.
- */
 import http from 'node:http';
 import https from 'node:https';
 import net, { type AddressInfo } from 'node:net';
@@ -101,7 +96,6 @@ describe('mitm proxy', () => {
 
     it('only tunnels any other host, so it adds nothing', async () => {
         await withProxy({}, async (proxyPort) => {
-            // Not a rule host: TLS goes end to end to the upstream, with its own certificate.
             const response = await requestThroughProxy(proxyPort, `127.0.0.1:${upstreamPort}`, {
                 ca: upstreamCertificates.caCertificate,
                 path: '/',
@@ -116,8 +110,6 @@ describe('mitm proxy', () => {
         const before = received.length;
         const logs: LogEntry[] = [];
 
-        // The proxy does not trust the upstream certificate, as with an /etc/hosts entry
-        // that points api.github.com at another server.
         await withProxy({
             upstreamCa: proxyCertificates.caCertificate,
             logs,
@@ -236,7 +228,6 @@ async function requestThroughProxy(proxyPort: number, authority: string, request
     }, request.body);
 }
 
-/** Opens a CONNECT tunnel, as a client with HTTPS_PROXY does. */
 function connect(proxyPort: number, authority: string): Promise<net.Socket> {
     return new Promise((resolve, reject) => {
         http.request({

@@ -49,8 +49,7 @@ spec:
       hostname: {{ printf "%s-codex" .Values.name }}
       nodeSelector:
         vps: {{ .Values.vps }}
-      # The SSH key and the GitHub token are only in sidecars: Codex signs through the ssh-agent
-      # socket and sends gh through mitm-proxy.
+      # The SSH key is only in the ssh-agent container: Codex signs through its socket.
       initContainers:
 {{ include "senaev-com.llmWorkspace.sshAgent.container" . | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.container" (dict "context" . "secretName" (printf "%s-codex-env" .Values.name)) | indent 8 }}
