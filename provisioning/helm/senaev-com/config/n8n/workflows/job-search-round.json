@@ -1,0 +1,128 @@
+{
+  "id": "job-search-round",
+  "name": "Job search round: cluster-helper runs LLM Job Search Playbook in Claude Code (Codex when the Claude limit is used up) and sends the report to Telegram and Obsidian",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 4 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Monday to Friday at 04:00 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/job-search/round",
+        "provideSslCertificates": true,
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpSslAuth": {
+          "id": "cluster-helper-mtls",
+          "name": "cluster-helper mTLS (provisioned)"
+        }
+      },
+      "id": "start-round",
+      "name": "Start the round in cluster-helper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueErrorOutput",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// cluster-helper answers 202 at once and reports the round itself, also its failures.\n// Here only the start can fail: 409 when a round is still running, or cluster-helper is down.\nconst item = $input.first().json;\nconst err = item.error ?? item;\nconst message = (err && err.message) ? err.message : JSON.stringify(err).slice(0, 300);\n\nreturn [{\n  json: {\n    text: `⚠️ Failed to start the job search round: ${message}`,\n  },\n}];"
+      },
+      "id": "format-error",
+      "name": "Format error message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_CLUSTER_CHAT_ID }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "telegram-notify-error",
+      "name": "Notify cluster chat",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "senaev-com-bot",
+          "name": "senaev.com bot (provisioned)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Monday to Friday at 04:00 UTC": {
+      "main": [
+        [
+          {
+            "node": "Start the round in cluster-helper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start the round in cluster-helper": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Format error message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format error message": {
+      "main": [
+        [
+          {
+            "node": "Notify cluster chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "active": true
+}

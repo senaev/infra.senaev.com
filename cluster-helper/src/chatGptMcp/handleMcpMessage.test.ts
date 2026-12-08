@@ -4,7 +4,7 @@ import {
 
 import { describeMcpExchange, handleMcpMessage } from './handleMcpMessage';
 import {
-    type CallTool, createToolFamilies, listMcpTools, type ToolFamily,
+    type CallTool, createCodeToolFamily, createObsidianToolFamily, listMcpTools, type ToolFamily,
 } from './toolFamilies';
 
 function request(method: string, params?: unknown) {
@@ -17,20 +17,22 @@ function request(method: string, params?: unknown) {
 }
 
 function handlers(overrides: { callVaultTool?: CallTool; callCodeTool?: CallTool } = {}): ToolFamily[] {
-    return createToolFamilies({
-        callVaultTool: vi.fn(),
-        callCodeTool: vi.fn(),
-        ...overrides,
-    });
+    return [
+        createObsidianToolFamily({ callVaultTool: overrides.callVaultTool ?? vi.fn() }),
+        createCodeToolFamily({ callCodeTool: overrides.callCodeTool ?? vi.fn() }),
+    ];
 }
 
-const ALL_TOOLS = listMcpTools(handlers());
+const defaultToolHandlers = handlers();
+const ALL_TOOLS = listMcpTools(defaultToolHandlers);
 const OBSIDIAN_TOOLS = ALL_TOOLS.filter((tool) => tool.name.startsWith('obsidian-'));
 const CODE_TOOLS = ALL_TOOLS.filter((tool) => tool.name.startsWith('code-'));
 
 describe('handleMcpMessage', () => {
     it('negotiates the requested protocol version on initialize', async () => {
-        const response = await handleMcpMessage(request('initialize', { protocolVersion: '2025-03-26' }), handlers());
+        const requestResult = request('initialize', { protocolVersion: '2025-03-26' });
+        const handlersResult = handlers();
+        const response = await handleMcpMessage(requestResult, handlersResult);
 
         expect(response).toMatchObject({
             id: 1,
@@ -41,29 +43,46 @@ describe('handleMcpMessage', () => {
         });
     });
 
+    it('names the server in serverInfo', async () => {
+        const requestResult = request('initialize');
+        const handlersResult = handlers();
+        const response = await handleMcpMessage(requestResult, handlersResult, { serverName: 'senaev-obsidian' });
+
+        expect(response).toMatchObject({ result: { serverInfo: { name: 'senaev-obsidian' } } });
+    });
+
     it('initializes without calling obsidian-sync', async () => {
         const callVaultTool = vi.fn();
-        const response = await handleMcpMessage(request('initialize'), handlers({ callVaultTool }));
+        const requestResult = request('initialize');
+        const handlersResult = handlers({ callVaultTool });
+        const response = await handleMcpMessage(requestResult, handlersResult);
 
         expect(callVaultTool).not.toHaveBeenCalled();
         expect(response).not.toHaveProperty('result.instructions');
     });
 
     it('returns no response for a notification', async () => {
-        expect(await handleMcpMessage({
+        const handlersResult = handlers();
+        const handleMcpMessageResult = await handleMcpMessage({
             jsonrpc: '2.0',
             method: 'notifications/initialized',
-        }, handlers())).toBeNull();
+        }, handlersResult);
+
+        expect(handleMcpMessageResult).toBeNull();
     });
 
     it('lists the Obsidian tools, then the code tools, each with the auth policy', async () => {
         const securitySchemes = [{ type: 'oauth2' }];
-        const response = await handleMcpMessage(request('tools/list'), handlers(), { securitySchemes });
+        const requestResult = request('tools/list');
+        const handlersResult = handlers();
+        const response = await handleMcpMessage(requestResult, handlersResult, { securitySchemes });
         const { tools } = (response as {
             result: { tools: { name: string; description: string; securitySchemes: unknown }[] };
         }).result;
 
-        expect(tools.map((tool) => tool.name)).toEqual([
+        const mappedItems = tools.map((tool) => tool.name);
+
+        expect(mappedItems).toEqual([
             'obsidian-csv_query',
             'obsidian-download',
             'obsidian-download_chunk',
@@ -77,9 +96,9 @@ describe('handleMcpMessage', () => {
             'obsidian-patch',
             'obsidian-move',
             'obsidian-diary_append',
-            'obsidian-tasks_list',
-            'obsidian-tasks_create',
-            'obsidian-tasks_update',
+            'obsidian-reminders_list',
+            'obsidian-reminders_create',
+            'obsidian-reminders_update',
             'obsidian-operations',
             'obsidian-operation_status',
             'obsidian-operation_result',
@@ -95,11 +114,15 @@ describe('handleMcpMessage', () => {
             'code-operation_result',
             'code-operation_cancel',
         ]);
-        expect(tools.every((tool) => tool.securitySchemes === securitySchemes)).toBe(true);
+        const allMatch = tools.every((tool) => tool.securitySchemes === securitySchemes);
+
+        expect(allMatch).toBe(true);
     });
 
     it('points every Obsidian tool to the vault AGENTS.md', () => {
-        expect(OBSIDIAN_TOOLS.filter((tool) => !tool.name.startsWith('obsidian-operation')).every((tool) => tool.description.includes('read AGENTS.md with obsidian-read'))).toBe(true);
+        const allMatch = OBSIDIAN_TOOLS.filter((tool) => !tool.name.startsWith('obsidian-operation')).every((tool) => tool.description.includes('read AGENTS.md with obsidian-read'));
+
+        expect(allMatch).toBe(true);
     });
 
     it('uses only tool names that OpenAI function calling accepts', () => {
@@ -109,11 +132,23 @@ describe('handleMcpMessage', () => {
     });
 
     it('rejects an unknown tool, the removed save_diary_text, and an unknown method', async () => {
-        expect(await handleMcpMessage(request('tools/call', { name: 'other' }), handlers()))
+        const requestResult2 = request('tools/call', { name: 'other' });
+        const handlersResult2 = handlers();
+        const handleMcpMessageResult2 = await handleMcpMessage(requestResult2, handlersResult2);
+
+        expect(handleMcpMessageResult2)
             .toMatchObject({ error: { code: -32602 } });
-        expect(await handleMcpMessage(request('tools/call', { name: 'save_diary_text' }), handlers()))
+        const requestResult3 = request('tools/call', { name: 'save_diary_text' });
+        const handlersResult3 = handlers();
+        const handleMcpMessageResult3 = await handleMcpMessage(requestResult3, handlersResult3);
+
+        expect(handleMcpMessageResult3)
             .toMatchObject({ error: { code: -32602 } });
-        expect(await handleMcpMessage(request('unknown/method'), handlers()))
+        const requestResult = request('unknown/method');
+        const handlersResult = handlers();
+        const handleMcpMessageResult = await handleMcpMessage(requestResult, handlersResult);
+
+        expect(handleMcpMessageResult)
             .toMatchObject({ error: { code: -32601 } });
     });
 });
@@ -131,12 +166,17 @@ describe('Obsidian tool proxy', () => {
                 tool: tool.name,
             };
 
-            await handleMcpMessage(request('tools/call', {
+            const requestResult = request('tools/call', {
                 name: tool.name,
                 arguments: args,
-            }), handlers({ callVaultTool }));
+            });
+            const handlersResult = handlers({ callVaultTool });
 
-            expect(callVaultTool).toHaveBeenLastCalledWith(tool.name.slice('obsidian-'.length), args);
+            await handleMcpMessage(requestResult, handlersResult);
+
+            const slice = tool.name.slice('obsidian-'.length);
+
+            expect(callVaultTool).toHaveBeenLastCalledWith(slice, args);
         }
 
         expect(callVaultTool).toHaveBeenCalledTimes(OBSIDIAN_TOOLS.length);
@@ -148,7 +188,10 @@ describe('Obsidian tool proxy', () => {
             body: { status: 'ok' },
         });
 
-        await handleMcpMessage(request('tools/call', { name: 'obsidian-list' }), handlers({ callVaultTool }));
+        const requestResult = request('tools/call', { name: 'obsidian-list' });
+        const handlersResult = handlers({ callVaultTool });
+
+        await handleMcpMessage(requestResult, handlersResult);
 
         expect(callVaultTool).toHaveBeenCalledWith('list', {});
     });
@@ -158,15 +201,17 @@ describe('Obsidian tool proxy', () => {
             status: 'ok',
             entries: [{ path: 'Note.md' }],
         };
-        const response = await handleMcpMessage(request('tools/call', {
+        const requestResult = request('tools/call', {
             name: 'obsidian-list',
             arguments: {},
-        }), handlers({
+        });
+        const handlersResult = handlers({
             callVaultTool: vi.fn().mockResolvedValue({
                 isError: false,
                 body,
             }),
-        }));
+        });
+        const response = await handleMcpMessage(requestResult, handlersResult);
 
         expect(response).toMatchObject({
             result: {
@@ -189,15 +234,17 @@ describe('Obsidian tool proxy', () => {
             message: 'The note changed since it was read',
             details: { currentHash: 'abc' },
         };
-        const response = await handleMcpMessage(request('tools/call', {
+        const requestResult = request('tools/call', {
             name: 'obsidian-patch',
             arguments: {},
-        }), handlers({
+        });
+        const handlersResult = handlers({
             callVaultTool: vi.fn().mockResolvedValue({
                 isError: true,
                 body,
             }),
-        }));
+        });
+        const response = await handleMcpMessage(requestResult, handlersResult);
 
         expect(response).toMatchObject({
             result: {
@@ -208,10 +255,12 @@ describe('Obsidian tool proxy', () => {
     });
 
     it('turns an unreachable obsidian-sync into a tool error, not a protocol error', async () => {
-        const response = await handleMcpMessage(request('tools/call', {
+        const requestResult = request('tools/call', {
             name: 'obsidian-search',
             arguments: { queries: ['x'] },
-        }), handlers({ callVaultTool: vi.fn().mockRejectedValue(new Error('connect ECONNREFUSED')) }));
+        });
+        const handlersResult = handlers({ callVaultTool: vi.fn().mockRejectedValue(new Error('connect ECONNREFUSED')) });
+        const response = await handleMcpMessage(requestResult, handlersResult);
 
         expect(response).toMatchObject({
             result: {
@@ -223,7 +272,9 @@ describe('Obsidian tool proxy', () => {
 
     it('does not forward an obsidian- name that is not a known tool', async () => {
         const callVaultTool = vi.fn();
-        const response = await handleMcpMessage(request('tools/call', { name: 'obsidian-permanent_delete' }), handlers({ callVaultTool }));
+        const requestResult = request('tools/call', { name: 'obsidian-permanent_delete' });
+        const handlersResult = handlers({ callVaultTool });
+        const response = await handleMcpMessage(requestResult, handlersResult);
 
         expect(callVaultTool).not.toHaveBeenCalled();
         expect(response).toMatchObject({ error: { code: -32602 } });
@@ -239,15 +290,20 @@ describe('code tool proxy', () => {
         });
 
         for (const tool of CODE_TOOLS) {
-            await handleMcpMessage(request('tools/call', {
+            const requestResult = request('tools/call', {
                 name: tool.name,
                 arguments: { cwd: '/code' },
-            }), handlers({
+            });
+            const handlersResult = handlers({
                 callVaultTool,
                 callCodeTool,
-            }));
+            });
 
-            expect(callCodeTool).toHaveBeenLastCalledWith(tool.name.slice('code-'.length), { cwd: '/code' });
+            await handleMcpMessage(requestResult, handlersResult);
+
+            const slice = tool.name.slice('code-'.length);
+
+            expect(callCodeTool).toHaveBeenLastCalledWith(slice, { cwd: '/code' });
         }
 
         expect(callCodeTool).toHaveBeenCalledTimes(CODE_TOOLS.length);
@@ -255,10 +311,12 @@ describe('code tool proxy', () => {
     });
 
     it('names the code tools server when it cannot be reached', async () => {
-        const response = await handleMcpMessage(request('tools/call', {
+        const requestResult = request('tools/call', {
             name: 'code-run',
             arguments: {},
-        }), handlers({ callCodeTool: vi.fn().mockRejectedValue(new Error('The operation was aborted due to timeout')) }));
+        });
+        const handlersResult = handlers({ callCodeTool: vi.fn().mockRejectedValue(new Error('The operation was aborted due to timeout')) });
+        const response = await handleMcpMessage(requestResult, handlersResult);
 
         expect(response).toMatchObject({
             result: {
@@ -275,23 +333,28 @@ describe('describeMcpExchange', () => {
             ...ALL_TOOLS.map((tool) => tool.name),
             'unknown-tool',
         ]) {
-            const description = describeMcpExchange(request('tools/call', {
+            const requestResult = request('tools/call', {
                 name,
                 arguments: {
                     command: 'echo private-command',
                     content: 'private-content',
                 },
-            }), null);
+            });
+            const description = describeMcpExchange(requestResult, null);
 
             expect(description).toMatchObject({ tool: name });
-            expect(JSON.stringify(description)).not.toContain('private');
+            const serialized = JSON.stringify(description);
+
+            expect(serialized).not.toContain('private');
         }
     });
 });
 
 describe('ChatGPT file references', () => {
     it('advertises fileParams metadata and the complete optional file properties', async () => {
-        const response = await handleMcpMessage(request('tools/list'), handlers());
+        const requestResult = request('tools/list');
+        const handlersResult = handlers();
+        const response = await handleMcpMessage(requestResult, handlersResult);
 
         expect(response).toMatchObject({
             result: {
@@ -338,9 +401,14 @@ describe('ChatGPT file references', () => {
             arguments: args,
         });
 
-        await handleMcpMessage(message, handlers({ callVaultTool }));
+        const handlersResult = handlers({ callVaultTool });
+
+        await handleMcpMessage(message, handlersResult);
         expect(callVaultTool).toHaveBeenCalledWith('upload', args);
-        expect(JSON.stringify(describeMcpExchange(message, null))).not.toContain('secret=private');
+        const describeMcpExchangeResult = describeMcpExchange(message, null);
+        const serialized = JSON.stringify(describeMcpExchangeResult);
+
+        expect(serialized).not.toContain('secret=private');
     });
 });
 
@@ -389,10 +457,12 @@ describe('CSV SQL proxy contract', () => {
             isError: body.status === 'error',
             body,
         });
-        const result = await handleMcpMessage(request('tools/call', {
+        const requestResult = request('tools/call', {
             name: 'obsidian-csv_query',
             arguments: args,
-        }), handlers({ callVaultTool }));
+        });
+        const handlersResult = handlers({ callVaultTool });
+        const result = await handleMcpMessage(requestResult, handlersResult);
 
         expect(callVaultTool).toHaveBeenCalledWith('csv_query', args);
         expect(result).toMatchObject({

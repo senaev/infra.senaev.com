@@ -19,23 +19,17 @@ RUN apt-get update \
     && rm /tmp/helm.tar.gz \
     && rm -rf /var/lib/apt/lists/*
 
-# Remote Control needs a recent version. Raise the pin in a pull request to update.
+# Remote Control needs a recent version. Raise the pin in a pull request to update, together with
+# the one in llm-workspace-telegram-login/Dockerfile.
 RUN npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.325 \
     && claude --version
 
 ENV HOME=/home/claude \
     DISABLE_UPDATES=1
 
-# Built from the repository root: the Telegram helper links senaev-utils with a file:
-# dependency, as the other services do. Its own dependencies are installed next to it,
-# because Node resolves a linked module's imports from its real path.
-COPY senaev-utils/package*.json /app/senaev-utils/
 COPY claude-code/package*.json /app/claude-code/
-WORKDIR /app/senaev-utils
-RUN npm ci --omit=dev
 WORKDIR /app/claude-code
 RUN npm ci --omit=dev
-COPY senaev-utils/src /app/senaev-utils/src
 COPY claude-code /app/claude-code
 
 WORKDIR /code

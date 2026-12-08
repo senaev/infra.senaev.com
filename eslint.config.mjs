@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+
+import { includeIgnoreFile } from '@eslint/compat';
 import pluginJs from '@eslint/js';
 import stylistic from '@stylistic/eslint-plugin';
 import pluginImportX from 'eslint-plugin-import-x';
@@ -7,18 +10,34 @@ import pluginReactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import noParenthesizedArrowBody from './eslint-rules/no-parenthesized-arrow-body.mjs';
+
 const INDENT = 4;
 
-// senaev-utils is the only package with React code, so the React plugin and its rules are
-// scoped to it. The five node services never load them.
-const REACT_FILES = ['senaev-utils/**/*.{ts,tsx,jsx}'];
+const gitIgnorePath = join(import.meta.dirname, '.gitignore');
+const reactRecommended = pluginReact.configs.flat.recommended;
+const reactHooksRecommended = pluginReactHooks.configs.flat.recommended;
+const callArgumentWrappers = `:matches(${[
+    'AwaitExpression',
+    'ChainExpression',
+    'SpreadElement',
+    'TSAsExpression',
+    'TSInstantiationExpression',
+    'TSNonNullExpression',
+    'TSSatisfiesExpression',
+    'TSTypeAssertion',
+].join(', ')})`;
 
 /** @type {import('eslint').Linter.Config[]} */
 export default [
+    includeIgnoreFile(gitIgnorePath),
     {
         ignores: [
             '**/dist/**',
-            '**/node_modules/**',
+            // Vendored browser scripts and static demos are served as-is.
+            'nextjs-app/public/**',
+            // The Obsidian plugin uses its own ESLint rules in the release workflow.
+            'obsidian-personal-tools/**',
         ],
     },
     { files: ['**/*.{js,mjs,cjs,ts,jsx,tsx}'] },
@@ -50,21 +69,20 @@ export default [
         },
     },
     {
-        files: REACT_FILES,
-        ...pluginReact.configs.flat.recommended,
+        files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+        languageOptions: reactRecommended.languageOptions,
+        plugins: {
+            ...reactRecommended.plugins,
+            ...reactHooksRecommended.plugins,
+        },
         settings: {
             react: {
                 version: 'detect',
             },
         },
-    },
-    {
-        files: REACT_FILES,
-        ...pluginReactHooks.configs.flat.recommended,
-    },
-    {
-        files: REACT_FILES,
         rules: {
+            ...reactRecommended.rules,
+            ...reactHooksRecommended.rules,
             'react/jsx-boolean-value': [
                 'error',
                 'always',
@@ -150,6 +168,7 @@ export default [
             '@stylistic': stylistic,
             'import-x': pluginImportX,
             'no-only-tests': pluginNoOnlyTests,
+            local: { rules: { 'no-parenthesized-arrow-body': noParenthesizedArrowBody } },
         },
         rules: {
             'one-var': [
@@ -437,6 +456,11 @@ export default [
                 'as-needed',
                 { requireReturnForObjectLiteral: true },
             ],
+            'local/no-parenthesized-arrow-body': 'error',
+            '@stylistic/no-extra-parens': [
+                'error',
+                'functions',
+            ],
             'brace-style': [
                 'error',
                 '1tbs',
@@ -562,9 +586,31 @@ export default [
             'no-restricted-syntax': [
                 'error',
                 {
+                    selector: [
+                        'LogicalExpression[operator=/^[&|]{2}$/] > LogicalExpression[operator=/^[&|]{2}$/] > LogicalExpression[operator=/^[&|]{2}$/]',
+                        'LogicalExpression[operator=/^[&|]{2}$/][left.operator=/^[&|]{2}$/][right.operator=/^[&|]{2}$/]',
+                    ].join(', '),
+                    message: 'Use at most two && or || operators per expression. Split this into smaller conditions.',
+                },
+                {
+                    selector: [
+                        'BinaryExpression[operator=/^[!=]==?$/][left.type="UnaryExpression"][left.operator="typeof"]:matches([right.value=/^(string|number|boolean|function)$/], [right.type="TemplateLiteral"][right.expressions.length=0][right.quasis.0.value.cooked=/^(string|number|boolean|function)$/])',
+                        'BinaryExpression[operator=/^[!=]==?$/][right.type="UnaryExpression"][right.operator="typeof"]:matches([left.value=/^(string|number|boolean|function)$/], [left.type="TemplateLiteral"][left.expressions.length=0][left.quasis.0.value.cooked=/^(string|number|boolean|function)$/])',
+                    ].join(', '),
+                    message: 'Use the corresponding senaev-utils guard (isString, isNumber, isBoolean, or isFunction).',
+                },
+                {
                     selector: 'CallExpression[callee.name=onBeforeMount]',
                     message:
             'Affecting template in onBeforeMount can lead to rehydration mismatches',
+                },
+                {
+                    selector: [
+                        'CallExpression > CallExpression.arguments',
+                        // Inside the argument, every ancestor of the call must be a wrapper.
+                        `CallExpression > ${callArgumentWrappers}.arguments:has(CallExpression:not(:not(${callArgumentWrappers}) CallExpression))`,
+                    ].join(', '),
+                    message: 'Assign the result of this call to a variable and pass the variable as the argument.',
                 },
             ],
             'no-extra-semi': 'error',
@@ -600,7 +646,6 @@ export default [
         ],
         ignores: [
             '**/*.test.ts',
-            '**/*.spec.ts',
             '**/testing/**',
         ],
         rules: {

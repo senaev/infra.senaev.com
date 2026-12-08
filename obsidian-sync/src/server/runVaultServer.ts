@@ -1,35 +1,33 @@
-import { INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN, OBSIDIAN_VAULT_PATH } from '../env';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
+import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
+
 import { logger } from '../logger';
-import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 import { PUBLIC_DIR } from '../vaultPaths';
 
-import { createVaultServer } from './createVaultServer';
-import { registerInternalTokenCheck } from './registerInternalTokenCheck';
-import { registerMilestoneRoutes } from './registerMilestoneRoutes';
-import { registerPublicFileRoutes } from './registerPublicFileRoutes';
-import { registerPublicStaticRoutes } from './registerPublicStaticRoutes';
-import { registerShortLinkRoutes } from './registerShortLinkRoutes';
-import { registerTaskRoutes } from './registerTaskRoutes';
-import { registerVaultToolRoutes } from './registerVaultToolRoutes';
-import { registerVaultMetricsRoutes } from './registerVaultMetricsRoutes';
+import { ALL_CALLERS } from './MTLS_CLIENTS';
+import { registerVaultServerRoutes } from './registerVaultRoutes';
 
 const HOST = '0.0.0.0';
-const PORT = 8080;
+const PORT = 8443;
 
-/** Starts the vault HTTP API and resolves once it is accepting connections. */
-export async function runVaultServer() {
-    const server = createVaultServer();
+/**
+ * Starts the vault HTTPS server (mTLS, no plain HTTP port) and resolves once it accepts
+ * connections. Every caller uses this one port; each route group checks the name in the
+ * caller's certificate: see `registerVaultServerRoutes`.
+ */
+export async function runVaultServer(): Promise<{ close: () => Promise<void> }> {
+    const certificates = await watchTlsCredentials({ logger });
+    const server = createMtlsFastifyServer({
+        Fastify,
+        logger,
+        credentials: certificates.credentials,
+        allowedCallers: ALL_CALLERS,
+        logController: undefined,
+    });
 
-    // First, so the check covers every route registered below.
-    registerInternalTokenCheck(server, INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN);
-    registerVaultMetricsRoutes(server, OBSIDIAN_VAULT_PATH);
-    registerVaultToolRoutes(server, createVaultToolsConfig(OBSIDIAN_VAULT_PATH));
-    registerTaskRoutes(server);
-    registerShortLinkRoutes(server);
-    registerMilestoneRoutes(server);
-    registerPublicStaticRoutes(server);
-    // Registered last because it installs a catch-all GET route.
-    registerPublicFileRoutes(server);
+    // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
+    await registerVaultServerRoutes(server as unknown as FastifyInstance);
 
     await server.listen({
         port: PORT,
@@ -40,5 +38,10 @@ export async function runVaultServer() {
         publicDir: PUBLIC_DIR,
     }, '✅ Vault server listening');
 
-    return server;
+    return {
+        close: async () => {
+            certificates.stop();
+            await server.close();
+        },
+    };
 }

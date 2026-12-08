@@ -13,7 +13,9 @@ const valid = {
 };
 
 it('uses text-only parameters and bounded default output', () => {
-    expect(parseCsvQuery(valid)).toEqual({
+    const csvQuery = parseCsvQuery(valid);
+
+    expect(csvQuery).toEqual({
         ...valid,
         params: [],
         maxRows: 200,
@@ -122,16 +124,19 @@ it('accepts version preconditions without adding an operation flag', () => {
             },
         ],
     }).tables[0]?.expectedHash).toBeNull();
-    expect(parseCsvQuery({
+    const expectedHash = 'a'.repeat(64);
+    const versionedQuery = parseCsvQuery({
         ...valid,
         tables: [
             {
                 name: 't',
                 paths: ['a.csv'],
-                expectedHash: 'a'.repeat(64),
+                expectedHash,
             },
         ],
-    }).tables[0]?.expectedHash).toBe('a'.repeat(64));
+    });
+
+    expect(versionedQuery.tables[0]?.expectedHash).toBe(expectedHash);
 });
 
 it.each([

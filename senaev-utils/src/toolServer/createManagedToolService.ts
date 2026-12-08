@@ -27,7 +27,9 @@ export function createManagedToolService<Name extends string, Config>(options: {
         close: () => manager.close(),
         call: (name: string, input: unknown) => {
             if (isOperationToolName(name)) {
-                return manager.control(name, readOperationArguments(name, input));
+                const operationArguments = readOperationArguments(name, input);
+
+                return manager.control(name, operationArguments);
             }
 
             if (!Object.hasOwn(options.tools, name)) {

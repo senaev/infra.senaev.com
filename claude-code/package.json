@@ -1,13 +1,14 @@
 {
   "name": "claude-code",
   "version": "1.0.0",
-  "description": "Image of the claude-code pod: Claude Code Remote Control, and a Telegram helper that renews its login",
+  "description": "Image of the claude-code pod: Claude Code Remote Control, and an HTTP API that runs prompts for n8n",
   "type": "commonjs",
   "scripts": {
-    "start:telegram-login": "tsx telegram-login/main.ts"
+    "start:prompt-api": "tsx prompt-api/main.ts"
   },
   "dependencies": {
-    "senaev-utils": "file:../senaev-utils",
+    "fastify": "5.12.6",
+    "senaev-utils": "1.0.0-ci.47371964000.1",
     "tsx": "4.23.15"
   }
 }

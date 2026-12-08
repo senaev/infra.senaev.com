@@ -1,0 +1,17 @@
+{{- if .Values.vpnSubscription.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vpn-subscription-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: vpn-subscription-tls
+  dnsNames:
+    - vpn-subscription.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    # A client of cluster-helper, and the server of Traefik on the mTLS port.
+    - client auth
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+{{- end }}

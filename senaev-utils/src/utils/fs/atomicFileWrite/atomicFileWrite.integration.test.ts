@@ -15,7 +15,10 @@ import { createFileExclusively, replaceFileAtomically } from './atomicFileWrite'
 let folder: string;
 
 beforeEach(async () => {
-    folder = await mkdtemp(join(tmpdir(), 'atomic-file-write-'));
+    const tmpdirResult = tmpdir();
+    const joined = join(tmpdirResult, 'atomic-file-write-');
+
+    folder = await mkdtemp(joined);
 });
 
 afterEach(async () => {
@@ -32,17 +35,26 @@ describe('replaceFileAtomically', () => {
         await writeFile(path, 'old');
         await replaceFileAtomically(path, 'new');
 
-        expect(await readFile(path, 'utf8')).toBe('new');
-        expect(await readdir(folder)).toEqual(['note.md']);
+        const contents = await readFile(path, 'utf8');
+
+        expect(contents).toBe('new');
+        const entries = await readdir(folder);
+
+        expect(entries).toEqual(['note.md']);
     });
 
     test('keeps the permission bits, so a script stays executable', async () => {
         const path = join(folder, 'run.sh');
 
+        // The umask of the runner trims the requested mode, so compare with the actual one.
         await writeFile(path, 'old', { mode: 0o755 });
+        const before = (await stat(path)).mode & 0o777;
+
+        expect(before & 0o100).toBe(0o100);
+
         await replaceFileAtomically(path, 'new');
 
-        expect((await stat(path)).mode & 0o777).toBe(0o755);
+        expect((await stat(path)).mode & 0o777).toBe(before);
     });
 });
 
@@ -52,8 +64,12 @@ describe('createFileExclusively', () => {
 
         await createFileExclusively(path, 'content');
 
-        expect(await readFile(path, 'utf8')).toBe('content');
-        expect(await readdir(folder)).toEqual(['note.md']);
+        const contents = await readFile(path, 'utf8');
+
+        expect(contents).toBe('content');
+        const entries = await readdir(folder);
+
+        expect(entries).toEqual(['note.md']);
     });
 
     test('fails with EEXIST and keeps an existing file unchanged', async () => {
@@ -63,8 +79,14 @@ describe('createFileExclusively', () => {
 
         const error: unknown = await createFileExclusively(path, 'new').catch((caught: unknown) => caught);
 
-        expect(isAlreadyExistsError(error)).toBe(true);
-        expect(await readFile(path, 'utf8')).toBe('existing');
-        expect(await readdir(folder)).toEqual(['note.md']);
+        const isAlreadyExistsErrorResult = isAlreadyExistsError(error);
+
+        expect(isAlreadyExistsErrorResult).toBe(true);
+        const contents = await readFile(path, 'utf8');
+
+        expect(contents).toBe('existing');
+        const entries = await readdir(folder);
+
+        expect(entries).toEqual(['note.md']);
     });
 });

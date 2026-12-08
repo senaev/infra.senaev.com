@@ -6,11 +6,15 @@ import { collectIntegerSequences } from './collectIntegerSequences';
 
 describe('collectIntegerSequences', () => {
     it('should handle empty array', () => {
-        expect(collectIntegerSequences([])).toEqual([]);
+        const integerSequences = collectIntegerSequences([]);
+
+        expect(integerSequences).toEqual([]);
     });
 
     it('should handle single number', () => {
-        expect(collectIntegerSequences([1])).toEqual([
+        const integerSequences = collectIntegerSequences([1]);
+
+        expect(integerSequences).toEqual([
             {
                 start: 1,
                 length: 1,
@@ -19,13 +23,15 @@ describe('collectIntegerSequences', () => {
     });
 
     it('should handle consecutive numbers', () => {
-        expect(collectIntegerSequences([
+        const integerSequences = collectIntegerSequences([
             1,
             2,
             3,
             4,
             5,
-        ])).toEqual([
+        ]);
+
+        expect(integerSequences).toEqual([
             {
                 start: 1,
                 length: 5,
@@ -34,12 +40,14 @@ describe('collectIntegerSequences', () => {
     });
 
     it('should handle non-consecutive numbers', () => {
-        expect(collectIntegerSequences([
+        const integerSequences = collectIntegerSequences([
             1,
             3,
             5,
             7,
-        ])).toEqual([
+        ]);
+
+        expect(integerSequences).toEqual([
             {
                 start: 1,
                 length: 1,
@@ -60,7 +68,7 @@ describe('collectIntegerSequences', () => {
     });
 
     it('should handle mixed sequences', () => {
-        expect(collectIntegerSequences([
+        const integerSequences = collectIntegerSequences([
             1,
             2,
             3,
@@ -69,7 +77,9 @@ describe('collectIntegerSequences', () => {
             8,
             9,
             10,
-        ])).toEqual([
+        ]);
+
+        expect(integerSequences).toEqual([
             {
                 start: 1,
                 length: 3,
@@ -86,14 +96,16 @@ describe('collectIntegerSequences', () => {
     });
 
     it('should handle negative numbers', () => {
-        expect(collectIntegerSequences([
+        const integerSequences = collectIntegerSequences([
             -3,
             -2,
             -1,
             0,
             1,
             2,
-        ])).toEqual([
+        ]);
+
+        expect(integerSequences).toEqual([
             {
                 start: -3,
                 length: 6,

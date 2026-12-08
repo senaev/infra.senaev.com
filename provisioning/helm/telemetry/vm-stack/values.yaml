@@ -1,3 +1,11 @@
+# Restarts pods on reload annotations in this namespace only (a Role, no ClusterRole).
+reloader:
+  reloader:
+    watchGlobally: false
+    deployment:
+      nodeSelector:
+        vps: hetzner
+
 # Central telemetry runs on Madrid using manually migrated existing data.
 # See projects/2026-11-14-18-42-migrate-telemetry-to-madrid/migration.md.
 victoria-metrics-k8s-stack:
@@ -9,16 +17,66 @@ victoria-metrics-k8s-stack:
       cleanup:
         enabled: false
 
+  defaultDatasources:
+    extra:
+      - name: ClickHouse Logs
+        uid: clickhouse-logs
+        type: grafana-clickhouse-datasource
+        access: proxy
+        editable: false
+        jsonData:
+          # mTLS: the user grafana_reader is the DNS name of the client certificate
+          # grafana-clickhouse-tls (templates/grafana-clickhouse-certificate.yaml).
+          host: clickhouse-logs.telemetry.svc.cluster.local
+          port: 9440
+          protocol: native
+          secure: true
+          tlsAuth: true
+          tlsAuthWithCACert: true
+          tlsSkipVerify: false
+          username: grafana_reader
+          defaultDatabase: otel
+          logs:
+            defaultDatabase: otel
+            defaultTable: otel_logs
+            otelEnabled: true
+            otelVersion: "1.30.0"
+          queryTimeout: "30"
+        # Grafana expands the variables after it parses the file, so a multi-line PEM is fine.
+        secureJsonData:
+          tlsCACert: $CLICKHOUSE_TLS_CA
+          tlsClientCert: $CLICKHOUSE_TLS_CERT
+          tlsClientKey: $CLICKHOUSE_TLS_KEY
+
   grafana:
     enabled: true
+    # The sidecars read dashboards and datasources only in this namespace.
+    rbac:
+      namespaced: true
     # Required by the chart-provisioned VictoriaMetrics (DS) datasource.
     plugins:
       - victoriametrics-metrics-datasource
+      - grafana-clickhouse-datasource@4.23.5
+    # The datasource keeps the certificate in the Grafana database from the provisioning at
+    # start, so the reloader restarts Grafana after each renewal (every 4 days).
+    envValueFrom:
+      CLICKHOUSE_TLS_CA:
+        secretKeyRef:
+          name: grafana-clickhouse-tls
+          key: ca.crt
+      CLICKHOUSE_TLS_CERT:
+        secretKeyRef:
+          name: grafana-clickhouse-tls
+          key: tls.crt
+      CLICKHOUSE_TLS_KEY:
+        secretKeyRef:
+          name: grafana-clickhouse-tls
+          key: tls.key
     replicas: 1
     nodeSelector:
       vps: senaev-madrid
     annotations:
-      secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
+      secret.reloader.stakater.com/reload: "senaev-com-kv-secrets,grafana-clickhouse-tls"
     # The data directory is a hostPath on the node, not a PVC. It keeps the Grafana database
     # across restarts: the mcp-grafana service account and its token, and the dashboards and
     # alerts made in the UI or over MCP. `type: Directory` makes the pod wait if the directory
@@ -30,6 +88,17 @@ victoria-metrics-k8s-stack:
     grafana.ini:
       paths:
         data: /var/lib/grafana-data
+      server:
+        domain: grafana.senaev.com
+    # The route is in the traefik chart. The stack chart still builds Grafana links
+    # (vmalert external.url, rule dashboards) from these hosts and tls.
+    ingress:
+      enabled: false
+      hosts:
+        - grafana.senaev.com
+      tls:
+        - hosts:
+            - grafana.senaev.com
     # Not `extraVolumes`: the chart does not template that list, so it cannot use the global path.
     extraContainerVolumes:
       - name: grafana-data
@@ -51,36 +120,9 @@ victoria-metrics-k8s-stack:
       existingSecret: senaev-com-kv-secrets
       userKey: GRAFANA_ADMIN_USER
       passwordKey: GRAFANA_ADMIN_PASSWORD
-    ingress:
-      enabled: true
-      ingressClassName: traefik-hetzner
-      path: /
-      pathType: Prefix
-      hosts:
-        - grafana.senaev.com
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-        traefik.ingress.kubernetes.io/router.tls: "true"
-        traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-      tls:
-        - hosts:
-            - grafana.senaev.com
 
   vmsingle:
     enabled: true
-    ingress:
-      enabled: true
-      ingressClassName: traefik-hetzner
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-        traefik.ingress.kubernetes.io/router.tls: "true"
-        traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-victoriametrics-basicauth@kubernetescrd"
-      hosts:
-        - victoriametrics.senaev.com
-      tls:
-        - hosts:
-            - victoriametrics.senaev.com
     spec:
       paused: false
       replicaCount: 1
@@ -104,26 +146,24 @@ victoria-metrics-k8s-stack:
     enabled: true
     spec:
       scrapeInterval: 30s
+      # Our own account (templates/vmagent-rbac.yaml): the operator's one reads Secrets cluster-wide.
+      serviceAccountName: vmagent
+      secrets:
+        - vmagent-tls
+      image:
+        # Picks up the rotated scrape client certificate (VictoriaMetrics#10393).
+        tag: v1.137.0
       nodeSelector:
         vps: senaev-madrid
 
   alertmanager:
     enabled: true
-    ingress:
-      enabled: true
-      ingressClassName: traefik-hetzner
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-        traefik.ingress.kubernetes.io/router.tls: "true"
-        traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-alertmanager-basicauth@kubernetescrd"
-      hosts:
-        - alertmanager.senaev.com
-      tls:
-        - hosts:
-            - alertmanager.senaev.com
     spec:
       externalURL: https://alertmanager.senaev.com
+      # The client certificate for the webhooks of cluster-helper, at
+      # /etc/vm/secrets/alertmanager-tls/ (templates/alertmanager-certificate.yaml).
+      secrets:
+        - alertmanager-tls
       nodeSelector:
         vps: senaev-madrid
     useManagedConfig: true
@@ -131,6 +171,13 @@ victoria-metrics-k8s-stack:
       route:
         receiver: blackhole
         routes:
+          # The always-firing heartbeat, resent every minute; see the alerting-heartbeat rule.
+          - matchers:
+              - route="alerting-heartbeat"
+            receiver: alerting-heartbeat-receiver
+            group_wait: 0s
+            group_interval: 30s
+            repeat_interval: 1m
           - matchers:
               - route="senaev-com-alerts"
             receiver: telegram-alerts-receiver
@@ -139,26 +186,28 @@ victoria-metrics-k8s-stack:
             repeat_interval: 24h
       receivers:
         - name: blackhole
+        - name: alerting-heartbeat-receiver
+          webhook_configs:
+            - url: https://cluster-helper.senaev-com.svc.cluster.local:8443/alertmanager/heartbeat
+              send_resolved: false
+              http_config:
+                # Read on each new connection, so a renewal needs no restart.
+                tls_config:
+                  caFile: /etc/vm/secrets/alertmanager-tls/ca.crt
+                  certFile: /etc/vm/secrets/alertmanager-tls/tls.crt
+                  keyFile: /etc/vm/secrets/alertmanager-tls/tls.key
         - name: telegram-alerts-receiver
           webhook_configs:
-            - url: http://cluster-helper.senaev-com.svc.cluster.local/alertmanager/webhook
+            - url: https://cluster-helper.senaev-com.svc.cluster.local:8443/alertmanager/webhook
               send_resolved: true
+              http_config:
+                tls_config:
+                  caFile: /etc/vm/secrets/alertmanager-tls/ca.crt
+                  certFile: /etc/vm/secrets/alertmanager-tls/tls.crt
+                  keyFile: /etc/vm/secrets/alertmanager-tls/tls.key
 
   vmalert:
     enabled: true
-    ingress:
-      enabled: true
-      ingressClassName: traefik-hetzner
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-        traefik.ingress.kubernetes.io/router.tls: "true"
-        traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-        traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-vmalert-basicauth@kubernetescrd"
-      hosts:
-        - vmalert.senaev.com
-      tls:
-        - hosts:
-            - vmalert.senaev.com
     spec:
       evaluationInterval: 30s
       nodeSelector:
@@ -168,6 +217,42 @@ victoria-metrics-k8s-stack:
     enabled: true
     nodeSelector:
       vps: senaev-madrid
+    # Only what the alert rules and dashboards of the chart use. No secrets, so no cluster-wide
+    # access to Secrets.
+    collectors:
+      - configmaps
+      - daemonsets
+      - deployments
+      - horizontalpodautoscalers
+      - ingresses
+      - jobs
+      - namespaces
+      - networkpolicies
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - poddisruptionbudgets
+      - pods
+      - replicasets
+      - resourcequotas
+      - services
+      - statefulsets
+
+  prometheus-node-exporter:
+    vmScrape:
+      spec:
+        # Helm replaces lists, so this repeats the chart's endpoint (version 0.72.2) and adds
+        # relabelConfigs: a `node` label with the Kubernetes node name, so that node alerts
+        # name the VPS instead of only its tailnet IP and the exporter pod.
+        endpoints:
+          - port: metrics
+            relabelConfigs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                target_label: node
+            metricRelabelConfigs:
+              - action: drop
+                source_labels: [mountpoint]
+                regex: "/var/lib/kubelet/pods.+"
 
 smokepingProber:
   enabled: true
@@ -199,15 +284,26 @@ iperf3Monitor:
     - senaev-media
     - proxmox-madrid
     - senaev-madrid
+  # Each test is capped at 20 Mbit/s unless it sets bitrateMbps (1-1000).
   tests:
+    # 100 Mbit/s (2026-11-26, VPN repair project): VPN profile 1 runs over this Tailscale link
+    # and tops out at ~30 Mbit/s; this shows whether the link (FirstVDS: 1 vCPU, userspace
+    # WireGuard) is the limit.
     - source: hetzner
       target: firstvds
+      bitrateMbps: 100
     - source: firstvds
       target: hetzner
+      bitrateMbps: 100
     - source: senaev-media
       target: hetzner
     - source: senaev-media
       target: firstvds
+    # Download direction to home (2026-11-20, VPN repair project).
+    - source: hetzner
+      target: senaev-media
+    - source: firstvds
+      target: senaev-media
     - source: proxmox-madrid
       target: hetzner
     - source: proxmox-madrid
@@ -237,8 +333,9 @@ iperf3Monitor:
       requests:
         cpu: 10m
         memory: 32Mi
+      # Enough for iperf3 itself at 100 Mbit/s; used only during a 10 s test.
       limits:
-        cpu: 100m
+        cpu: 500m
         memory: 128Mi
   server:
     port: 5201

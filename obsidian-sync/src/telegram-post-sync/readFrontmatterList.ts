@@ -55,7 +55,9 @@ export function readFrontmatterList(frontmatter: string, key: string): string[] 
             break;
         }
 
-        const item = unquoteFrontmatterItem(trimmed.slice(1));
+        const rawItem = trimmed.slice(1);
+
+        const item = unquoteFrontmatterItem(rawItem);
 
         if (item !== '') {
             items.push(item);

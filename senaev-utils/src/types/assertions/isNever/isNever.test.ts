@@ -34,8 +34,14 @@ describe('isNever', () => {
         };
 
         // Test that all enum values are handled
-        expect(exhaustiveHandler(TestEnum.ONE)).toBe('first');
-        expect(exhaustiveHandler(TestEnum.TWO)).toBe('second');
-        expect(exhaustiveHandler(TestEnum.THREE)).toBe('third');
+        const exhaustiveHandlerResult3 = exhaustiveHandler(TestEnum.ONE);
+
+        expect(exhaustiveHandlerResult3).toBe('first');
+        const exhaustiveHandlerResult = exhaustiveHandler(TestEnum.TWO);
+
+        expect(exhaustiveHandlerResult).toBe('second');
+        const exhaustiveHandlerResult2 = exhaustiveHandler(TestEnum.THREE);
+
+        expect(exhaustiveHandlerResult2).toBe('third');
     });
 });

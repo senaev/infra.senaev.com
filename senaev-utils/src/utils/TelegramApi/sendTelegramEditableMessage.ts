@@ -24,6 +24,7 @@ export function sendTelegramEditableMessage({
     chatId,
     disableLinkPreview,
     onSendError,
+    replyMarkup: initialReplyMarkup,
     replyToMessageId,
     text,
     token,
@@ -31,16 +32,18 @@ export function sendTelegramEditableMessage({
     chatId: string;
     disableLinkPreview?: boolean | undefined;
     onSendError?: ((error: unknown) => void) | undefined;
+    replyMarkup: InlineKeyboardMarkup | undefined;
     replyToMessageId?: number | undefined;
     text: string;
     token: string;
 }): TelegramEditableMessage {
-    const sentMessageId: Promise<number | undefined> = createTelegramRichMessage({
+    const sentMessageId = createTelegramRichMessage({
         chatId,
         token,
         markdown: text,
         media: [],
         ...(disableLinkPreview !== undefined && { disableLinkPreview }),
+        ...(initialReplyMarkup !== undefined && { replyMarkup: initialReplyMarkup }),
         ...(replyToMessageId !== undefined && { replyToMessageId }),
     }).catch((error: unknown) => {
         onSendError?.(error);

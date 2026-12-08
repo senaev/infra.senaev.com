@@ -50,18 +50,6 @@ describe('runTool', () => {
         });
     });
 
-    it('does not pass the internal token to the command', async () => {
-        // vitest.setup.ts puts the token into process.env, which the test config is made from.
-        expect(process.env.INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS).toBeTruthy();
-
-        const result = await runTool(repos.config, {
-            cwd: repos.path('demo'),
-            command: 'echo "token:${INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS:-}"',
-        });
-
-        expect(result.stdout).toBe('token:\n');
-    });
-
     it('stops a command under the common execution deadline', async () => {
         const manager = new OperationManager('test');
         const args = {
@@ -90,17 +78,23 @@ describe('runTool', () => {
     });
 
     it('refuses a folder that does not exist, a file and a relative folder', async () => {
-        await expect(runTool(repos.config, {
+        const runToolResult2 = runTool(repos.config, {
             cwd: repos.path('nope'),
             command: 'true',
-        })).rejects.toMatchObject({ code: 'not_found' });
-        await expect(runTool(repos.config, {
+        });
+
+        await expect(runToolResult2).rejects.toMatchObject({ code: 'not_found' });
+        const runToolResult3 = runTool(repos.config, {
             cwd: repos.path('demo', 'AGENTS.md'),
             command: 'true',
-        })).rejects.toMatchObject({ code: 'not_found' });
-        await expect(runTool(repos.config, {
+        });
+
+        await expect(runToolResult3).rejects.toMatchObject({ code: 'not_found' });
+        const runToolResult = runTool(repos.config, {
             cwd: 'demo',
             command: 'true',
-        })).rejects.toMatchObject({ code: 'invalid_arguments' });
+        });
+
+        await expect(runToolResult).rejects.toMatchObject({ code: 'invalid_arguments' });
     });
 });

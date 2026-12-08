@@ -19,7 +19,9 @@ describe('ISODateString', () => {
             ];
 
             validDates.forEach((date) => {
-                expect(isISODateString(date)).toBe(true);
+                const isISODateStringResult = isISODateString(date);
+
+                expect(isISODateStringResult).toBe(true);
             });
         });
 
@@ -34,7 +36,9 @@ describe('ISODateString', () => {
             ];
 
             invalidDates.forEach((date) => {
-                expect(isISODateString(date)).toBe(false);
+                const isISODateStringResult = isISODateString(date);
+
+                expect(isISODateStringResult).toBe(false);
             });
         });
     });

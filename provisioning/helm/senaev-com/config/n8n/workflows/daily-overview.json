@@ -25,9 +25,16 @@
     },
     {
       "parameters": {
-        "url": "http://cluster-helper/send-daily-overview",
+        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/send-daily-overview",
+        "provideSslCertificates": true,
         "options": {
           "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpSslAuth": {
+          "id": "cluster-helper-mtls",
+          "name": "cluster-helper mTLS (provisioned)"
         }
       },
       "id": "send-daily-overview",

@@ -90,23 +90,29 @@ export async function getShortLinkUrl(id: string): Promise<string | null> {
  * this row.
  */
 export async function createShortLink(targetUrl: string): Promise<string> {
-    return await withWriteLock(() => withFileMutation(SHORT_LINKS_FILE_PATH, async () => {
-        // Read again: the cache may be older than the file, and the whole file is written back.
-        cache = null;
-        const current = await ensureCacheFresh();
-        const table = current?.table ?? parseShortLinksCsv('');
-        const id = generateUniqueShortLinkId(table.links);
-        const content = appendShortLinkRow(current?.content ?? '', table.headers, id, targetUrl);
+    return await withWriteLock(() => {
+        const execution = createCommandExecution();
 
-        if (current === null) {
-            await mkdir(dirname(SHORT_LINKS_FILE_PATH), { recursive: true });
-            await createFileExclusively(SHORT_LINKS_FILE_PATH, content);
-        } else {
-            await replaceFileAtomically(SHORT_LINKS_FILE_PATH, content);
-        }
+        return withFileMutation(SHORT_LINKS_FILE_PATH, async () => {
+            // Read again: the cache may be older than the file, and the whole file is written back.
+            cache = null;
+            const current = await ensureCacheFresh();
+            const table = current?.table ?? parseShortLinksCsv('');
+            const id = generateUniqueShortLinkId(table.links);
+            const content = appendShortLinkRow(current?.content ?? '', table.headers, id, targetUrl);
 
-        cache = null;
+            if (current === null) {
+                const linksDirectory = dirname(SHORT_LINKS_FILE_PATH);
 
-        return id;
-    }, createCommandExecution()));
+                await mkdir(linksDirectory, { recursive: true });
+                await createFileExclusively(SHORT_LINKS_FILE_PATH, content);
+            } else {
+                await replaceFileAtomically(SHORT_LINKS_FILE_PATH, content);
+            }
+
+            cache = null;
+
+            return id;
+        }, execution);
+    });
 }

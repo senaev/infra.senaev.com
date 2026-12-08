@@ -29,31 +29,9 @@ data:
         baseUrl: {{ $connector.baseUrl | quote }}
         apiKey: {{ $connector.secretKey | quote }}
 {{- end }}
+  # OMP has no MCP servers; start.sh still installs this file and replaces any older list.
   mcp.json: |
-{{- $servers := dict }}
-{{- range $name, $server := $agent.mcp }}
-{{- $_ := set $servers $name (merge (dict "type" "http") $server) }}
-{{- end }}
-{{ dict "mcpServers" $servers | toPrettyJson | indent 4 }}
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: {{ printf "%s-omp-web-basicauth" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-spec:
-  refreshInterval: 30s
-  secretStoreRef:
-    name: vault-cluster-secret-store
-    kind: ClusterSecretStore
-  target:
-    name: {{ printf "%s-omp-web-basicauth" .Values.name }}
-    creationPolicy: Owner
-  data:
-    - secretKey: users
-      remoteRef:
-        key: senaev-com-kv
-        property: {{ .Values.ompWeb.secrets.ompHtpasswd }}
+{{ dict "mcpServers" dict | toPrettyJson | indent 4 }}
 ---
 # Only the keys that OMP reads: a node can read every secret its pods use, whole.
 apiVersion: external-secrets.io/v1
@@ -76,16 +54,6 @@ spec:
         key: senaev-com-kv
         property: {{ $key }}
 {{- end }}
----
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: {{ printf "%s-omp-web-basicauth" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-spec:
-  basicAuth:
-    secret: {{ printf "%s-omp-web-basicauth" .Values.name }}
-    removeHeader: true
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -181,8 +149,6 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
           volumeMounts:
-            - name: projects
-              mountPath: /projects
             - name: code
               mountPath: /code
             - name: state
@@ -228,15 +194,12 @@ spec:
             - name: proxy-tmp
               mountPath: /tmp
       volumes:
-        - name: projects
-          persistentVolumeClaim:
-            claimName: {{ printf "%s-projects" .Values.name }}
-        - name: code
-          persistentVolumeClaim:
-            claimName: {{ printf "%s-code" .Values.name }}
+{{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
+        # Logins, sessions and settings of OMP: a folder on the node of the workspace.
         - name: state
-          persistentVolumeClaim:
-            claimName: {{ printf "%s-omp-web-state" .Values.name }}
+          hostPath:
+            path: {{ printf "%s/volumes/%s-omp-web-state" .Values.global.clusterRootPath .Values.name }}
+            type: DirectoryOrCreate
 {{- if .Values.git }}
 {{ include "senaev-com.llmWorkspace.sshAgent.volumes" (dict "context" . "secretName" (printf "%s-omp-web-env" .Values.name)) | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
@@ -249,19 +212,6 @@ spec:
             name: {{ printf "%s-instructions" .Values.name }}
         - name: proxy-tmp
           emptyDir: {}
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ printf "%s-omp-web-state" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    helm.sh/resource-policy: keep
-spec:
-  accessModes: [ReadWriteOnce]
-  resources:
-    requests:
-      storage: {{ .Values.ompWeb.storageSize }}
 ---
 apiVersion: v1
 kind: Service
@@ -300,31 +250,5 @@ spec:
         - protocol: TCP
           port: 8080
 {{ include "senaev-com.llmWorkspace.egress" . }}
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: {{ printf "%s-omp-web" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-{{ .Values.name }}-omp-web-basicauth@kubernetescrd
-spec:
-  ingressClassName: {{ printf "traefik-%s" .Values.traefik }}
-  tls:
-    - hosts: [{{ .Values.ompWeb.hostname | quote }}]
-  rules:
-    - host: {{ .Values.ompWeb.hostname | quote }}
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ printf "%s-omp-web" .Values.name }}
-                port:
-                  number: 8080
 {{- end }}
 {{- end -}}

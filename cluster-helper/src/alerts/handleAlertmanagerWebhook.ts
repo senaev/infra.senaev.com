@@ -8,6 +8,7 @@ import {
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 import { formatUtcDateTime } from 'senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { TG_CLUSTER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from '../env';
 import { logger } from '../logger';
@@ -19,7 +20,9 @@ function formatDate(dateString: string): string {
 function isUnsetAlertEnd(dateString: string): boolean {
     const date = new Date(dateString);
 
-    return Number.isNaN(date.getTime()) || date.getUTCFullYear() <= 1;
+    const time = date.getTime();
+
+    return Number.isNaN(time) || date.getUTCFullYear() <= 1;
 }
 
 function formatAlertTimeRange(startsAt: string, endsAt: string): string {
@@ -59,12 +62,29 @@ const ALERT_SEVERITIES = {
     critical: '🚨',
 } as const;
 
+const TELEGRAM_LINE_BREAK = '  \n';
+
+function getStringField(record: object, key: string): string | null {
+    const value = (record as Record<string, unknown>)[key];
+
+    return isString(value) && value !== '' ? value : null;
+}
+
+/** One `Name: value` line, or null when the alert has no such value. */
+function formatField(name: string, value: string | null, { code = false }: { code?: boolean } = {}): string | null {
+    if (value === null) {
+        return null;
+    }
+
+    return `${telegramBold(`${name}:`)} ${code ? telegramCode(value) : escapeTelegramMarkdown(value)}`;
+}
+
 type AlertItem = {
     message: string;
 };
 
 export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertItem[] {
-    logger.info({ requestBody }, '👉 Processing Alertmanager webhook');
+    logger.info('👉 Processing Alertmanager webhook');
 
     if (typeof requestBody !== 'object' || requestBody === null) {
         throw new Error(`❌ Received Alertmanager webhook with invalid body=[${requestBody}]`);
@@ -83,8 +103,6 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
     const items: AlertItem[] = [];
 
     for (const alert of alerts) {
-        logger.info({ alert }, '👉 Processing alert');
-
         const {
             status, startsAt, endsAt, labels, annotations, generatorURL,
         } = alert;
@@ -99,11 +117,11 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
             throw new Error(`❌ Received Alertmanager webhook with invalid alert status=[${status}]`);
         }
 
-        if (typeof startsAt !== 'string' || typeof endsAt !== 'string') {
+        if (!isString(startsAt) || !isString(endsAt)) {
             throw new Error(`❌ Received Alertmanager webhook with invalid alert startsAt=[${startsAt}] or endsAt=[${endsAt}]`);
         }
 
-        if (typeof generatorURL !== 'string') {
+        if (!isString(generatorURL)) {
             throw new Error(`❌ Received Alertmanager webhook with invalid alert generatorURL=[${generatorURL}]`);
         }
 
@@ -111,45 +129,50 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
             throw new Error(`❌ Received Alertmanager webhook with invalid alert labels=[${labels}]`);
         }
 
-        const {
-            severity, alertname, alertgroup, instance, job, pod,
-        } = labels;
+        const { severity, alertname } = labels as Record<string, unknown>;
 
-        if (typeof alertname !== 'string') {
+        if (!isString(alertname)) {
             throw new Error(`❌ Received Alertmanager webhook with invalid alertname label=[${alertname}]`);
         }
 
-        if (typeof alertgroup !== 'string') {
-            throw new Error(`❌ Received Alertmanager webhook with invalid alertgroup label=[${alertgroup}]`);
-        }
+        // Not `status`: Datadog reads that attribute as the log level, and maps `firing` to emergency.
+        logger.info({
+            alertname,
+            alertStatus: status,
+        }, '👉 Processing alert');
 
-        if (typeof instance !== 'string') {
-            throw new Error(`❌ Received Alertmanager webhook with invalid instance label=[${instance}]`);
-        }
-
-        if (typeof job !== 'string') {
-            throw new Error(`❌ Received Alertmanager webhook with invalid job label=[${job}]`);
-        }
-
-        if (typeof pod !== 'string') {
-            throw new Error(`❌ Received Alertmanager webhook with invalid pod label=[${pod}]`);
-        }
-
-        const severityEmoji = ALERT_SEVERITIES[severity as keyof typeof ALERT_SEVERITIES];
+        const severityEmoji = ALERT_SEVERITIES[severity as keyof typeof ALERT_SEVERITIES] ?? '';
 
         const normalizedGeneratorUrl = normalizeGrafanaUrl(generatorURL);
+        const stringField = getStringField(labels, 'node');
+        const stringField2 = getStringField(annotations, 'summary');
+        const stringField3 = getStringField(annotations, 'description');
+        const alertTimeRange = formatAlertTimeRange(startsAt, endsAt);
+        const stringField4 = getStringField(labels, 'job');
+        const stringField5 = getStringField(labels, 'pod');
+        const fieldLines = [
+            formatField('VPS', stringField, { code: true }),
+            formatField('Summary', stringField2),
+            formatField('Description', stringField3),
+            formatField('Time', alertTimeRange),
+            formatField('Job', stringField4, { code: true }),
+            formatField('Pod', stringField5, { code: true }),
+        ].filter((line) => line !== null);
         const lines = [
             `${statusEmoji}${severityEmoji} ${telegramBold(alertname)} ${telegramLink({
                 text: '🔗',
                 url: normalizedGeneratorUrl,
             })}`,
-            `${telegramBold('Time:')} ${escapeTelegramMarkdown(formatAlertTimeRange(startsAt, endsAt))}`,
-            `${telegramBold('Job:')} ${telegramCode(job)}`,
-            `${telegramBold('Pod:')} ${telegramCode(pod)}`,
-            telegramExpandableBlockquote(JSON.stringify(alert, null, 2).split('\n')),
+            ...fieldLines,
         ];
+        const parts = JSON.stringify(alert, null, 2).split('\n');
+        const message = [
+            // Telegram Markdown joins lines that end with a plain newline; two spaces make a line break.
+            lines.join(TELEGRAM_LINE_BREAK),
+            telegramExpandableBlockquote(parts),
+        ].join('\n\n');
 
-        items.push({ message: lines.join('\n') });
+        items.push({ message });
     }
 
     return items;
@@ -172,8 +195,10 @@ export async function handleAlertmanagerWebhook(requestBody: unknown): Promise<v
         logger.error(err, '❌ Error handling Alertmanager webhook');
 
         logger.info('👉 Sending error to Telegram');
+        const stringifyUnknownErrorResult = stringifyUnknownError(err);
+
         await sendTelegramMessage({
-            text: `❌ Error handling Alertmanager webhook:\n${escapeTelegramMarkdown(stringifyUnknownError(err))}\n\nReceived body:\n${escapeTelegramMarkdown(JSON.stringify(requestBody) ?? 'undefined')}`,
+            text: `❌ Error handling Alertmanager webhook:\n${escapeTelegramMarkdown(stringifyUnknownErrorResult)}\n\nReceived body:\n${escapeTelegramMarkdown(JSON.stringify(requestBody) ?? 'undefined')}`,
             token: TG_TOKEN_SENAEV_COM_BOT,
             chatId: TG_CLUSTER_CHAT_ID,
         });

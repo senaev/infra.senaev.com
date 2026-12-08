@@ -119,7 +119,7 @@ export async function sendTrickyDadReport({
     });
 
     const chatIds = getTrickyDadReportChatIds(result, source);
-    const deliveries = await Promise.allSettled(chatIds.map(async (chatId) => {
+    const mappedItems = chatIds.map(async (chatId) => {
         logger.info({
             chatId,
             source,
@@ -132,7 +132,8 @@ export async function sendTrickyDadReport({
             media: [],
             ...(chatId === sourceChatId && replyToMessageId !== undefined && { replyToMessageId }),
         });
-    }));
+    });
+    const deliveries = await Promise.allSettled(mappedItems);
     const failures = deliveries.flatMap((delivery, index) => {
         if (delivery.status === 'fulfilled') {
             return [];

@@ -46,8 +46,8 @@ spec:
           image: ghcr.io/senaev/obsidian-sync:latest
           imagePullPolicy: Always
           ports:
-            - name: http
-              containerPort: 8080
+            - name: https
+              containerPort: 8443
               protocol: TCP
           env:
             - name: OBSIDIAN_AUTH_TOKEN
@@ -72,20 +72,22 @@ spec:
                   name: senaev-com-kv-secrets
                   key: TG_TOKEN_SENAEV_COM_BOT
                   optional: false
-            - name: INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN
-                  optional: false
           volumeMounts:
             - name: vault
               mountPath: {{ .Values.obsidianSync.containerVaultPath }}
+            # The whole directory, never subPath or env: only a directory mount follows renewals.
+            # The path is MTLS_DIRECTORY in senaev-utils, which the service reads.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
       volumes:
         - name: vault
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.obsidianSync.volumePath }}
             type: DirectoryOrCreate
+        - name: mtls
+          secret:
+            secretName: obsidian-sync-tls
 ---
 apiVersion: v1
 kind: Service
@@ -99,27 +101,32 @@ spec:
   selector:
     app: obsidian-sync
   ports:
-    - name: http
-      port: 8080
-      targetPort: 8080
+    - name: https
+      port: 8443
+      targetPort: 8443
       protocol: TCP
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: obsidian-sync
-  namespace: {{ .Release.Namespace }}
+  namespace: telemetry
 spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace }}]
   selector:
     matchLabels:
       app: obsidian-sync
   endpoints:
-    - port: http
+    - port: https
+      scheme: https
       path: /metrics
+      tlsConfig:
+        caFile: /etc/vm/secrets/vmagent-tls/ca.crt
+        certFile: /etc/vm/secrets/vmagent-tls/tls.crt
+        keyFile: /etc/vm/secrets/vmagent-tls/tls.key
+        serverName: obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local
 ---
-# Only its two application callers and vmagent can reach obsidian-sync.
-# Internal-token access: cluster-helper (all routes) and nextjs-app (public file routes).
-# vmagent can access only the unauthenticated /metrics route (other routes still require auth).
 # Egress is not limited, because `ob sync` needs the internet. k3s enforces this with its
 # built-in kube-router policy controller.
 apiVersion: networking.k8s.io/v1
@@ -138,16 +145,16 @@ spec:
         - podSelector:
             matchLabels:
               app: cluster-helper
-        - podSelector:
-            matchLabels:
-              app: nextjs-app
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: telemetry
           podSelector:
             matchLabels:
               app.kubernetes.io/name: vmagent
+        - podSelector:
+            matchLabels:
+              app: nextjs-app
       ports:
         - protocol: TCP
-          port: 8080
+          port: 8443
 {{- end }}

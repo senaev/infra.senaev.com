@@ -13,34 +13,13 @@ data:
 ---
 {{ include "senaev-com.llmWorkspace.mitmProxy.configMap" . }}
 {{- end }}
-{{- if .Values.ompWeb.enabled }}
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ printf "%s-projects" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    helm.sh/resource-policy: keep
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: {{ .Values.projectsStorageSize }}
-{{- end }}
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ printf "%s-code" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    helm.sh/resource-policy: keep
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: {{ .Values.codeStorageSize }}
+{{- end -}}
+
+{{/* The /code volume of every coding component of the workspace: a folder on its node, shared by
+the pods through the workspace node selector. */}}
+{{- define "senaev-com.llmWorkspace.codeVolume" -}}
+- name: code
+  hostPath:
+    path: {{ printf "%s/volumes/%s-code" .Values.global.clusterRootPath .Values.name }}
+    type: DirectoryOrCreate
 {{- end -}}

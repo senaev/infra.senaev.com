@@ -1,7 +1,7 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 
 import { callLlmJson, type LlmAttempt } from '../llm/callLlmJson';
-import { getLlmProviderFallbackOrder } from '../llm/llmProviders';
+import { OPENROUTER_PROVIDER } from '../llm/llmProviders';
 import type { ChatMessage, JsonSchemaFormat } from '../llm/requestChatCompletion';
 
 import type { PlannedTrickyDadAction, TrickyDadAction } from './actions/TrickyDadAction';
@@ -29,7 +29,7 @@ type LlmRequest<T> = {
 const JSON_ONLY_LINE = 'Return only JSON matching the schema, preserving the original language in all text fields.';
 
 function requireObject(value: unknown, what: string): Record<string, unknown> {
-    if (!isObject(value) || Array.isArray(value)) {
+    if (!isObject(value)) {
         throw new Error(`${what} must be an object, got [${JSON.stringify(value)}]`);
     }
 
@@ -65,7 +65,11 @@ export function buildActionRequest(action: TrickyDadAction): LlmRequest<PlannedT
                 additionalProperties: false,
             },
         },
-        parse: (value) => action.parseArgs(requireObject(value, action.type)),
+        parse: (value) => {
+            const requireObjectResult = requireObject(value, action.type);
+
+            return action.parseArgs(requireObjectResult);
+        },
     };
 }
 
@@ -77,7 +81,7 @@ export async function planTrickyDadCommand(
     const request = buildActionRequest(action);
 
     const result = await callLlmJson({
-        providers: getLlmProviderFallbackOrder().filter(({ enabled }) => enabled),
+        providers: [OPENROUTER_PROVIDER],
         messages: [
             ...request.messages,
             {

@@ -1,6 +1,7 @@
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { callLlmJson } from './callLlmJson';
 import type { LlmProvider } from './llmProviders';
@@ -22,7 +23,6 @@ vi.mock('./requestChatCompletion', () => {
 function buildProvider(name: string): LlmProvider {
     return {
         name,
-        enabled: true,
         url: `http://${name}/v1/chat/completions`,
         model: 'model',
         headers: {},
@@ -37,7 +37,7 @@ const REMOTE = buildProvider('remote');
 function parseAnswer(value: unknown): string {
     const { answer } = value as { answer?: unknown };
 
-    if (typeof answer !== 'string') {
+    if (!isString(answer)) {
         throw new Error('answer is not a string');
     }
 
@@ -105,10 +105,12 @@ describe('callLlmJson', () => {
 
         expect(result.value).toBe('from remote');
         expect(result.provider).toBe('remote');
-        expect(result.attempts.map(({ provider, error }) => [
+        const mappedItems = result.attempts.map(({ provider, error }) => [
             provider,
             error,
-        ])).toEqual([
+        ]);
+
+        expect(mappedItems).toEqual([
             [
                 'local',
                 expect.stringContaining('timed out'),
@@ -148,7 +150,9 @@ describe('callLlmJson', () => {
 
         expect(result.value).toBeNull();
         expect(result.provider).toBeNull();
-        expect(result.attempts.map(({ provider }) => provider)).toEqual([
+        const mappedItems = result.attempts.map(({ provider }) => provider);
+
+        expect(mappedItems).toEqual([
             'local',
             'remote',
         ]);

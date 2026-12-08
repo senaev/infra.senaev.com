@@ -3,12 +3,16 @@ import {
     assertUnsignedInteger,
     isUnsignedInteger,
 } from 'senaev-utils/src/types/Number/UnsignedInteger';
-import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { callTelegramApi } from 'senaev-utils/src/utils/TelegramApi/callTelegramApi';
 import { createTelegramRichMessage } from 'senaev-utils/src/utils/TelegramApi/createTelegramRichMessage';
 import { TelegramMessage, TelegramUser } from 'senaev-utils/src/utils/TelegramApi/types';
-import { escapeTelegramMarkdown } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
+import {
+    escapeTelegramMarkdown,
+    telegramBold,
+    telegramLink,
+} from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import { type TelegramProgressMessage } from 'senaev-utils/src/utils/TelegramApi/startTelegramProgressMessage';
 
 import { TG_TOKEN_SENAEV_COM_BOT } from './env';
@@ -44,7 +48,7 @@ function answerCallbackQuery({
     });
 }
 
-function createDownloadStartedText({
+function createDownloadStartedMarkdown({
     release,
     startedAt,
     user,
@@ -60,22 +64,33 @@ function createDownloadStartedText({
         .filter(Boolean)
         .join(' ');
 
-    return [
-        '👀 Запрос на загрузку файла получен',
-        '',
-        `Название: ${release.title ?? 'Untitled'}`,
-        `Индексер: ${release.indexer ?? 'unknown'}`,
-        `Размер: ${isUnsignedInteger(release.size) ? formatBytes(release.size) : 'no-size'}`,
-        `Сиды: ${release.seeders ?? release.peers ?? 0}`,
-        `Личи: ${release.leechers ?? '?'}`,
-        release.publishDate && `Дата публикации: ${release.publishDate}`,
-        release.infoUrl && `Info URL: ${release.infoUrl}`,
-        '',
-        `Кто: ${startedBy}`,
-        `Когда: ${startedAt.toISOString()}`,
+    const size = isUnsignedInteger(release.size) ? formatBytes(release.size) : 'no-size';
+    const requestTime = startedAt.toISOString();
+    const details = [
+        `- **Индексер:** ${escapeTelegramMarkdown(release.indexer ?? 'unknown')}`,
+        `- **Размер:** ${escapeTelegramMarkdown(size)}`,
+        `- **Сиды:** ${release.seeders ?? release.peers ?? 0}`,
+        `- **Личи:** ${release.leechers ?? '?'}`,
+        release.publishDate && `- **Дата публикации:** ${escapeTelegramMarkdown(release.publishDate)}`,
+        `- **Кто:** ${escapeTelegramMarkdown(startedBy)}`,
+        `- **Когда:** ${escapeTelegramMarkdown(requestTime)}`,
     ]
         .filter(Boolean)
         .join('\n');
+
+    const trackerLink = release.infoUrl && telegramLink({
+        text: 'Страница раздачи',
+        url: release.infoUrl,
+    });
+
+    return [
+        '👀 **Запрос на загрузку файла получен**',
+        telegramBold(release.title ?? 'Untitled'),
+        details,
+        trackerLink,
+    ]
+        .filter(Boolean)
+        .join('\n\n');
 }
 
 function createDownloadProgressText({
@@ -85,11 +100,13 @@ function createDownloadProgressText({
     elapsedSeconds: number;
     release: ProwlarrRelease;
 }): string {
-    return escapeTelegramMarkdown([
+    const joinedPath = [
         `⬇️ ${release.title ?? 'Untitled'}`,
         '',
         `⏳ Отправляю в qBittorrent… ${elapsedSeconds} сек`,
-    ].join('\n'));
+    ].join('\n');
+
+    return escapeTelegramMarkdown(joinedPath);
 }
 
 async function sendCallbackQueryErrorMessage({
@@ -150,7 +167,7 @@ async function processMediaServerCallbackQueryInternal({
         throw new Error('Missing value');
     }
 
-    if (!message || !isObject(message.chat)) {
+    if (!message || !isObjectOrArray(message.chat)) {
         throw new Error('Search message is gone');
     }
 
@@ -226,11 +243,11 @@ async function processMediaServerCallbackQueryInternal({
 
         logger.info('👉 Editing Telegram message with started download details');
         await progressMessage.finish({
-            text: escapeTelegramMarkdown(createDownloadStartedText({
+            text: createDownloadStartedMarkdown({
                 release,
                 startedAt: new Date(),
                 user: from,
-            })),
+            }),
         });
         logger.info({ title: release.title }, '✅ Started torrent download');
 

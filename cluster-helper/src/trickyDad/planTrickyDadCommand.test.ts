@@ -10,7 +10,6 @@ vi.mock('../env', () => {
     return {
         OBSIDIAN_TASKS_CHAT_ID: 'tasks-chat',
         TRICKY_DAD_CHAT_ID: 'tricky-dad-chat',
-        LLM_SERVER_URL: 'http://llm-server:8080',
         OPENROUTER_API_KEY: 'key',
         API_DOMAIN: 'example.com',
     };
@@ -18,10 +17,6 @@ vi.mock('../env', () => {
 
 vi.mock('../llm/callLlmJson', () => {
     return { callLlmJson: vi.fn() };
-});
-
-vi.mock('../obsidianSyncApi', () => {
-    return { addObsidianTasks: vi.fn() };
 });
 
 vi.mock('./actions/addItemsToSupabaseGroceryList', () => {
@@ -74,33 +69,37 @@ beforeEach(() => {
 });
 
 describe('planTrickyDadCommand', () => {
-    it('asks only the enabled providers: OpenRouter, not the disabled llm-server', async () => {
+    it('asks OpenRouter', async () => {
         answerWith({ items: ['Хлеб'] });
 
         await planTrickyDadCommand('купи хлеб', 'Tricky Dad Telegram chat');
 
-        expect(getRequest().providers.map(({ name }) => name)).toEqual(['openrouter']);
+        const mappedItems = getRequest().providers.map(({ name }) => name);
+
+        expect(mappedItems).toEqual(['openrouter']);
     });
 
     it.each([
         'Tricky Dad Telegram chat',
         'Alisa',
-    ] as const)('asks only for shopping items, never for tasks, from %s', async (source) => {
+    ] as const)('asks only for shopping items, never for reminders, from %s', async (source) => {
         answerWith({ items: ['Арбуз'] });
 
         const plan = await planTrickyDadCommand('попроси умного папу купить арбуз', source);
 
         expect(getRequest().jsonSchema.name).toBe('add_shopping_items');
-        expect(getRequest().messages[0]?.content).not.toContain('add_tasks');
+        expect(getRequest().messages[0]?.content).not.toContain('add_reminders');
         expect(plan.isCommandFallback).toBe(false);
         expect(plan.llmProvider).toBe('openrouter');
-        expect(plan.actions.map(({
+        const mappedItems = plan.actions.map(({
             type, entries, reportChatId,
         }) => [
             type,
             entries,
             reportChatId,
-        ])).toEqual([
+        ]);
+
+        expect(mappedItems).toEqual([
             [
                 'add_shopping_items',
                 ['Арбуз'],
@@ -109,9 +108,9 @@ describe('planTrickyDadCommand', () => {
         ]);
     });
 
-    it('asks only for tasks, never for shopping items, from the Tasks chat', async () => {
+    it('asks only for reminders, never for shopping items, from the Tasks chat', async () => {
         answerWith({
-            tasks: [
+            reminders: [
                 {
                     title: 'Купить хлеб',
                     date: null,
@@ -121,8 +120,10 @@ describe('planTrickyDadCommand', () => {
 
         const plan = await planTrickyDadCommand('купить хлеб', 'Tasks Telegram chat');
 
-        expect(plan.actions.map(({ type }) => type)).toEqual(['add_tasks']);
-        expect(getRequest().jsonSchema.name).toBe('add_tasks');
+        const mappedItems = plan.actions.map(({ type }) => type);
+
+        expect(mappedItems).toEqual(['add_reminders']);
+        expect(getRequest().jsonSchema.name).toBe('add_reminders');
         expect(getRequest().messages[0]?.content).not.toContain('add_shopping_items');
     });
 
@@ -146,18 +147,22 @@ describe('planTrickyDadCommand', () => {
     it('rejects whitespace-only shopping items, so the next provider tries', async () => {
         answerWith({ items: ['  '] });
 
-        await expect(planTrickyDadCommand('купить', 'Tricky Dad Telegram chat')).rejects.toThrow('every item must be a non-empty string');
+        const planTrickyDadCommandResult = planTrickyDadCommand('купить', 'Tricky Dad Telegram chat');
+
+        await expect(planTrickyDadCommandResult).rejects.toThrow('every item must be a non-empty string');
     });
 
     it('rejects an answer that is not an object, so the next provider tries', async () => {
         answerWith(['Хлеб']);
 
-        await expect(planTrickyDadCommand('купи хлеб', 'Alisa')).rejects.toThrow('add_shopping_items must be an object');
+        const planTrickyDadCommandResult = planTrickyDadCommand('купи хлеб', 'Alisa');
+
+        await expect(planTrickyDadCommandResult).rejects.toThrow('add_shopping_items must be an object');
     });
 
     it('rejects invalid arguments, so the next provider tries', async () => {
         answerWith({
-            tasks: [
+            reminders: [
                 {
                     title: 'Позвонить',
                     date: 'завтра',
@@ -165,7 +170,9 @@ describe('planTrickyDadCommand', () => {
             ],
         });
 
-        await expect(planTrickyDadCommand('позвонить завтра', 'Tasks Telegram chat')).rejects.toThrow('date must be a real YYYY-MM-DD');
+        const planTrickyDadCommandResult = planTrickyDadCommand('позвонить завтра', 'Tasks Telegram chat');
+
+        await expect(planTrickyDadCommandResult).rejects.toThrow('date must be a real YYYY-MM-DD');
     });
 
     it.each([
@@ -174,7 +181,7 @@ describe('planTrickyDadCommand', () => {
         '2026-11-00',
     ])('rejects a nonexistent calendar date %s', async (date) => {
         answerWith({
-            tasks: [
+            reminders: [
                 {
                     title: 'Позвонить',
                     date,
@@ -182,12 +189,14 @@ describe('planTrickyDadCommand', () => {
             ],
         });
 
-        await expect(planTrickyDadCommand('позвонить', 'Tasks Telegram chat')).rejects.toThrow('date must be a real YYYY-MM-DD');
+        const planTrickyDadCommandResult = planTrickyDadCommand('позвонить', 'Tasks Telegram chat');
+
+        await expect(planTrickyDadCommandResult).rejects.toThrow('date must be a real YYYY-MM-DD');
     });
 
     it('accepts a real leap day', async () => {
         answerWith({
-            tasks: [
+            reminders: [
                 {
                     title: 'Позвонить',
                     date: '2028-02-29',
@@ -209,10 +218,12 @@ describe('planTrickyDadCommand', () => {
         expect(plan.isCommandFallback).toBe(true);
         expect(plan.error).toBe('❌ No LLM provider gave a usable answer');
         expect(plan.llmAttempts[0]?.error).toBe('invalid response');
-        expect(plan.actions.map(({ type, entries }) => [
+        const mappedItems = plan.actions.map(({ type, entries }) => [
             type,
             entries,
-        ])).toEqual([
+        ]);
+
+        expect(mappedItems).toEqual([
             [
                 'add_shopping_items',
                 ['купи арбуз'],
@@ -220,18 +231,20 @@ describe('planTrickyDadCommand', () => {
         ]);
     });
 
-    it('saves the raw command as a task in Obsidian Tasks when no provider answers', async () => {
+    it('saves the raw command as a reminder in Obsidian Tasks when no provider answers', async () => {
         answerWithNothing();
 
         const plan = await planTrickyDadCommand('позвонить маме', 'Tasks Telegram chat');
 
         expect(plan.isCommandFallback).toBe(true);
-        expect(plan.actions.map(({ type, entries }) => [
+        const mappedItems = plan.actions.map(({ type, entries }) => [
             type,
             entries,
-        ])).toEqual([
+        ]);
+
+        expect(mappedItems).toEqual([
             [
-                'add_tasks',
+                'add_reminders',
                 ['позвонить маме'],
             ],
         ]);

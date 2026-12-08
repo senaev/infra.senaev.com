@@ -7,6 +7,25 @@
 # workflow + Telegram credential JSON from config/n8n/ into n8n's db. The
 # Telegram token is injected from Vault at import time (never committed).
 # Imports are idempotent (stable entity IDs are overwritten in place).
+#
+# n8n calls cluster-helper on its mTLS port with the "SSL Certificates"
+# credential cluster-helper-mtls. Its fields stay empty in the db: the
+# push-client-certificate sidecar pushes the files of the cert-manager Secret
+# n8n-tls into n8n's credential overwrite endpoint at start and on renewal, and
+# n8n fills the empty fields from it on each run. No restart on renewal.
+# The endpoint shares the public port, so its path and its bearer token are
+# both random, new for each pod, and never leave it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: n8n-scripts
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: n8n
+data:
+  push-client-certificate.mjs: |
+{{ .Files.Get "config/n8n-scripts/push-client-certificate.mjs" | indent 4 }}
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -44,7 +63,7 @@ spec:
         app: n8n
       annotations:
         secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
-        configmap.reloader.stakater.com/reload: "n8n-provisioning"
+        configmap.reloader.stakater.com/reload: "n8n-provisioning,n8n-scripts"
     spec:
       nodeSelector:
         vps: {{ .Values.n8n.vps }}
@@ -69,7 +88,8 @@ spec:
         # Vault-backed secret so it is never committed to git, and it is encrypted
         # into the db using the same N8N_ENCRYPTION_KEY as the main container.
         - name: provision
-          image: docker.n8n.io/n8nio/n8n:latest
+          # Same version as the n8n container below.
+          image: docker.n8n.io/n8nio/n8n:2.49.9
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
@@ -109,6 +129,14 @@ spec:
               n8n import:credentials --input="$WORKDIR/telegram.json"
               rm -f "$WORKDIR/telegram.json"
 
+              # The client certificate for cluster-helper, with empty fields:
+              # n8n fills them from the overwrite that the sidecar pushes.
+              # The import also empties the fields of an older copy.
+              echo '[{"id":"cluster-helper-mtls","name":"cluster-helper mTLS (provisioned)","type":"httpSslAuth","data":{"ca":"","cert":"","key":""}}]' \
+                > "$WORKDIR/mtls.json"
+              n8n import:credentials --input="$WORKDIR/mtls.json"
+              rm -f "$WORKDIR/mtls.json"
+
               # Import every workflow JSON mounted from config/n8n/workflows/.
               # import:workflow always deactivates/unpublishes imported
               # workflows regardless of their "active" field (that flag is
@@ -124,9 +152,14 @@ spec:
               echo "Publishing scheduled workflows..."
               n8n publish:workflow --id=torrenteros-application-watcher || true
               n8n publish:workflow --id=daily-overview || true
+              n8n publish:workflow --id=job-search-round || true
 
               echo "Unpublishing manual-only workflows..."
               n8n unpublish:workflow --id=example-scrape-to-telegram || true
+
+              # Removed workflows stay in the db after their file is gone: keep them off.
+              echo "Unpublishing removed workflows..."
+              n8n unpublish:workflow --id=madrid-weather || true
 
               echo "Provisioning complete."
           volumeMounts:
@@ -135,9 +168,32 @@ spec:
             - name: provisioning
               mountPath: /provisioning
               readOnly: true
+        # A new path and token for the credential overwrite endpoint on each
+        # pod start, shared only with the sidecar through a memory volume.
+        # Without a token n8n accepts only one push per start, so a renewal
+        # would be refused.
+        - name: credentials-overwrite-secrets
+          image: busybox:1.37.0-uclibc
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              umask 077
+              for name in endpoint token; do
+                head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "/credentials-overwrite/$name"
+              done
+          volumeMounts:
+            - name: credentials-overwrite
+              mountPath: /credentials-overwrite
       containers:
         - name: n8n
-          image: docker.n8n.io/n8nio/n8n:latest
+          # Pinned: the client certificate relies on CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN,
+          # which n8n does not document. Check it in the n8n source before an upgrade.
+          image: docker.n8n.io/n8nio/n8n:2.49.9
           ports:
             - name: http
               containerPort: 5678
@@ -188,9 +244,20 @@ spec:
                   name: senaev-com-kv-secrets
                   key: N8N_ENCRYPTION_KEY
                   optional: false
+            # POST /<random path>, used by the push-client-certificate sidecar.
+            - name: CREDENTIALS_OVERWRITE_ENDPOINT_FILE
+              value: /credentials-overwrite/endpoint
+            - name: CREDENTIALS_OVERWRITE_ENDPOINT_AUTH_TOKEN_FILE
+              value: /credentials-overwrite/token
+            # Keep the pushed certificate (encrypted) in the db across restarts.
+            - name: CREDENTIALS_OVERWRITE_PERSISTENCE
+              value: "true"
           volumeMounts:
             - name: data
               mountPath: {{ .Values.n8n.containerDataPath }}
+            - name: credentials-overwrite
+              mountPath: /credentials-overwrite
+              readOnly: true
           # First boot runs DB migrations + provisioning import before the
           # port opens, which can take a while. The startupProbe gives that
           # up to ~5min before liveness/readiness kick in.
@@ -211,6 +278,39 @@ spec:
               path: /healthz
               port: 5678
             periodSeconds: 10
+        - name: push-client-certificate
+          # The script uses only Node built-ins.
+          image: node:24-alpine
+          command: ["node", "/scripts/push-client-certificate.mjs"]
+          # The owner of the token file, which only its owner can read.
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          env:
+            - name: CERTIFICATE_DIRECTORY
+              value: /mtls
+            - name: N8N_URL
+              value: http://127.0.0.1:5678
+            - name: ENDPOINT_FILE
+              value: /credentials-overwrite/endpoint
+            - name: TOKEN_FILE
+              value: /credentials-overwrite/token
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: mtls
+              mountPath: /mtls
+              readOnly: true
+            - name: credentials-overwrite
+              mountPath: /credentials-overwrite
+              readOnly: true
       volumes:
         - name: data
           hostPath:
@@ -219,6 +319,16 @@ spec:
         - name: provisioning
           configMap:
             name: n8n-provisioning
+        - name: scripts
+          configMap:
+            name: n8n-scripts
+        - name: mtls
+          secret:
+            secretName: n8n-tls
+        - name: credentials-overwrite
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
 ---
 apiVersion: v1
 kind: Service

@@ -1,7 +1,6 @@
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createLineLocator } from 'senaev-utils/src/files/textEdits';
-
-import { parseMarkdown } from './parseMarkdown';
+import { parseMarkdown } from 'senaev-utils/src/obsidianMarkdown/parseMarkdown';
 
 export type Section = {
     /** Every heading from the outermost ancestor down to this one. */
@@ -76,6 +75,8 @@ export function collectSections(content: string): Section[] {
 
         ancestors.push(heading);
 
+        const endOffset = Math.max(heading.start, end - 1);
+
         return {
             headingPath,
             depth: heading.depth,
@@ -83,7 +84,7 @@ export function collectSections(content: string): Section[] {
             bodyStart: heading.bodyStart,
             end,
             startLine: lineOf(heading.start),
-            endLine: lineOf(Math.max(heading.start, end - 1)),
+            endLine: lineOf(endOffset),
         };
     });
 }

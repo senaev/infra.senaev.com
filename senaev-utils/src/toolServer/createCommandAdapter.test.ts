@@ -59,7 +59,10 @@ describe('typed command input adapter', () => {
     it('rejects invalid input before invoking business code', async () => {
         const { execute, adapter } = fixture();
 
-        await expect(adapter({ prefix: '' }, { text: 42 }, createCommandExecution())).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const commandExecution = createCommandExecution();
+        const adapterResult = adapter({ prefix: '' }, { text: 42 }, commandExecution);
+
+        await expect(adapterResult).rejects.toMatchObject({ code: 'invalid_arguments' });
         expect(execute).not.toHaveBeenCalled();
     });
 
@@ -71,7 +74,10 @@ describe('typed command input adapter', () => {
         const reason = new Error('already cancelled');
 
         controller.abort(reason);
-        await expect(adapter({ prefix: '' }, {}, createCommandExecution({ signal: controller.signal }))).rejects.toBe(reason);
+        const commandExecution = createCommandExecution({ signal: controller.signal });
+        const adapterResult = adapter({ prefix: '' }, {}, commandExecution);
+
+        await expect(adapterResult).rejects.toBe(reason);
         expect(parse).not.toHaveBeenCalled();
         expect(execute).not.toHaveBeenCalled();
     });

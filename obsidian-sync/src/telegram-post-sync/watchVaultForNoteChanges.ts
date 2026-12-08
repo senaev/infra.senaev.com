@@ -50,7 +50,7 @@ function startWatching(): void {
             return;
         }
 
-        const { code } = (error as NodeJS.ErrnoException);
+        const { code } = error as NodeJS.ErrnoException;
 
         if (code === 'ENOSPC') {
             logger.error(

@@ -1,4 +1,4 @@
-import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { TelegramMessage, TelegramUser } from 'senaev-utils/src/utils/TelegramApi/types';
 
 import { describeTelegramUpdate } from './describeTelegramUpdate';
@@ -17,27 +17,45 @@ import {
     TelegramCallbackQuery,
 } from './processMediaServerCallbackQuery';
 import { processMediaServerChatMessage } from './processMediaServerChatMessage';
+import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
+import { processNodeShellCallbackQuery } from './nodeShell/processNodeShellCallbackQuery';
+import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { processOwnerDirectMessage } from './processOwnerDirectMessage';
 import { processTrickyDadChatMessage } from './trickyDad/processTrickyDadChatMessage';
 
 export async function processTelegramWebhookData({
     botUser,
     update,
+    obsidianSyncApi,
+    nodeCommandRequests,
 }: {
     botUser: TelegramUser;
     update: Record<string, unknown>;
+    obsidianSyncApi: Pick<ObsidianSyncApi, 'addObsidianReminders' | 'createShortLink'>;
+    nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
 }): Promise<void> {
     logger.info('👉 processTelegramWebhookData');
     const { callback_query, message } = update;
 
-    if (isObject(callback_query)) {
+    if (isObjectOrArray(callback_query)) {
         const { message: callbackMessage } = callback_query;
 
-        if (!isObject(callbackMessage) || !isObject(callbackMessage.chat)) {
+        if (!isObjectOrArray(callbackMessage) || !isObjectOrArray(callbackMessage.chat)) {
             throw new Error('❌ Telegram callback query has no message chat information');
         }
 
         const chatIdStr = String(callbackMessage.chat.id);
+
+        if (chatIdStr === TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID) {
+            logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in owner direct message chat');
+            const approval = await processNodeShellCallbackQuery(callback_query as unknown as TelegramCallbackQuery);
+
+            if (approval !== undefined) {
+                nodeCommandRequests.decide(approval.requestId, approval.decision);
+            }
+
+            return;
+        }
 
         if (chatIdStr !== TG_MEDIA_SERVER_CHAT_ID) {
             throw new Error(`❌ Received Telegram callback query from unexpected chat id=[${chatIdStr}]`);
@@ -54,13 +72,15 @@ export async function processTelegramWebhookData({
         return;
     }
 
-    if (!isObject(message)) {
-        throw new Error(`❌ Unsupported Telegram update type received in Webhook Data topic [${JSON.stringify(describeTelegramUpdate(update))}]`);
+    if (!isObjectOrArray(message)) {
+        const describeTelegramUpdateResult = describeTelegramUpdate(update);
+
+        throw new Error(`❌ Unsupported Telegram update type received in Webhook Data topic [${JSON.stringify(describeTelegramUpdateResult)}]`);
     }
 
     const { chat, from } = message;
 
-    if (!isObject(from)) {
+    if (!isObjectOrArray(from)) {
         throw new Error('❌ Telegram message has no sender information');
     }
 
@@ -76,7 +96,7 @@ export async function processTelegramWebhookData({
         return;
     }
 
-    if (!isObject(chat)) {
+    if (!isObjectOrArray(chat)) {
         throw new Error('❌ Telegram message has no chat information');
     }
 
@@ -105,14 +125,14 @@ export async function processTelegramWebhookData({
 
     if (chatIdStr === OBSIDIAN_TASKS_CHAT_ID) {
         logger.info({ messageId: message.message_id }, '🆕 Received new message in tasks chat');
-        await processTrickyDadChatMessage(message as TelegramMessage, 'Tasks Telegram chat');
+        await processTrickyDadChatMessage(message as TelegramMessage, 'Tasks Telegram chat', obsidianSyncApi);
 
         return;
     }
 
     if (chatIdStr === TRICKY_DAD_CHAT_ID) {
         logger.info({ messageId: message.message_id }, '🆕 Received new message in tricky dad chat');
-        await processTrickyDadChatMessage(message as TelegramMessage, 'Tricky Dad Telegram chat');
+        await processTrickyDadChatMessage(message as TelegramMessage, 'Tricky Dad Telegram chat', obsidianSyncApi);
 
         return;
     }
@@ -122,7 +142,7 @@ export async function processTelegramWebhookData({
             { messageId: message.message_id },
             '🆕 Received new message in owner direct message chat'
         );
-        await processOwnerDirectMessage(message as TelegramMessage);
+        await processOwnerDirectMessage(message as TelegramMessage, obsidianSyncApi);
 
         return;
     }

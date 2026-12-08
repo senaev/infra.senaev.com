@@ -1,22 +1,4 @@
 {{- if .Values.clusterHelper.enabled }}
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: short-links-path-prefix
-  namespace: {{ .Release.Namespace }}
-spec:
-  addPrefix:
-    prefix: /short_links
----
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: public-static-path-prefix
-  namespace: {{ .Release.Namespace }}
-spec:
-  addPrefix:
-    prefix: /public-static
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -48,10 +30,6 @@ spec:
       nodeSelector:
         vps: {{ .Values.clusterHelper.vps }}
       initContainers:
-        # The app runs as UID 1000, but both of these are hostPath directories:
-        # DirectoryOrCreate makes them root-owned, and fsGroup does not apply to
-        # hostPath. Without this repair the torrent outbox writes fail at runtime
-        # with EACCES rather than at startup, so fix ownership before the app boots.
         - name: fix-host-path-permissions
           image: busybox:1.37.0-uclibc
           securityContext:
@@ -61,7 +39,7 @@ spec:
             - sh
             - -c
             - |
-              for dir in /prowlarr-config /torrent-outbox; do
+              for dir in /prowlarr-config /torrent-outbox /persistent-state; do
                 mkdir -p "$dir"
                 chown -R 1000:1000 "$dir"
                 chmod -R u+rwX,g+rwX "$dir"
@@ -77,17 +55,17 @@ spec:
               mountPath: /prowlarr-config
             - name: torrent-outbox
               mountPath: /torrent-outbox
+            - name: persistent-state
+              mountPath: /persistent-state
       containers:
         - name: cluster-helper
           image: ghcr.io/senaev/cluster-helper:latest
           imagePullPolicy: Always
           ports:
-            # Only "webhook" is exposed through an ingress. "internal" carries the
-            # unauthenticated routes and must stay reachable from inside the cluster only.
             - containerPort: 80
               name: internal
-            - containerPort: 3000
-              name: webhook
+            - containerPort: 8443
+              name: mtls
           env:
             - name: API_DOMAIN
               value: {{ .Values.clusterHelper.apiDomain }}
@@ -105,32 +83,14 @@ spec:
               value: {{ .Values.global.obsidianTasksChatId | quote }}
             - name: TRICKY_DAD_CHAT_ID
               value: {{ .Values.global.trickyDadChatId | quote }}
+            - name: JOB_SEARCH_FRAMEWORK_CHAT_ID
+              value: {{ .Values.global.jobSearchFrameworkChatId | quote }}
             - name: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID
               value: {{ .Values.global.telegramSenaevComBotDirectMessageWithOwnerChatId | quote }}
             - name: PROWLARR_URL
               value: http://prowlarr:{{ .Values.prowlarr.webuiPort }}
             - name: PROWLARR_CONFIG_FILE
               value: /prowlarr-config/config.xml
-            - name: OBSIDIAN_SYNC_URL
-              value: "http://obsidian-sync:8080"
-            - name: CODE_TOOLS_URL
-              value: "http://senaev-code-tools:8080"
-            - name: INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS
-                  optional: false
-            {{- if .Values.llmServer.enabled }}
-            - name: LLM_SERVER_URL
-              value: "http://llm-server:{{ .Values.llmServer.port }}"
-            {{- end }}
-            - name: LLM_ENDPOINT_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: LLM_ENDPOINT_API_KEY
-                  optional: false
             - name: TELEGRAM_PUBLIC_API_SECRET
               valueFrom:
                 secretKeyRef:
@@ -150,18 +110,6 @@ spec:
                 secretKeyRef:
                   name: senaev-com-kv-secrets
                   key: ALISA_ALLOWED_USER_IDS
-                  optional: false
-            - name: AUTH_MY_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: AUTH_MY_USERNAME
-                  optional: false
-            - name: AUTH_MY_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: AUTH_MY_PASSWORD
                   optional: false
             - name: AUTH_TOKEN_SIGNING_SECRET
               valueFrom:
@@ -187,12 +135,6 @@ spec:
                   name: senaev-com-kv-secrets
                   key: GOOGLE_OAUTH_ADMIN_EMAILS
                   optional: false
-            - name: INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_OBSIDIAN
-                  optional: false
             - name: OPENROUTER_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -217,10 +159,6 @@ spec:
                   name: senaev-com-kv-secrets
                   key: SUPABASE_PUBLISHABLE_KEY
                   optional: false
-          # No endpoint answers until tsx has compiled the code and startup is done. On a
-          # busy node, for example during a deploy, that took longer than the liveness
-          # probe allows, and the pod was killed in a loop. The startupProbe gives a start
-          # up to 2 minutes; startup is finished when the pod is ready for the first time.
           startupProbe:
             httpGet:
               path: /health/ready
@@ -229,12 +167,10 @@ spec:
             failureThreshold: 24
           livenessProbe:
             httpGet:
-              path: /health/live
+              path: /health
               port: internal
             initialDelaySeconds: 5
             periodSeconds: 5
-          # Only flips ready once both listeners are up and the Telegram webhook is
-          # registered, so traffic is never sent to a half-started pod.
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -247,17 +183,27 @@ spec:
             - name: prowlarr-config
               mountPath: /prowlarr-config
               readOnly: true
+            - name: persistent-state
+              mountPath: /persistent-state
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
       volumes:
         - name: torrent-outbox
           hostPath:
-            # Path deliberately still says webhook-endpoint: it holds the live outbox
-            # queue on the node, and renaming it would orphan queued torrents.
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.torrentOutboxVolumePath }}
+            type: DirectoryOrCreate
+        - name: persistent-state
+          hostPath:
+            path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.persistentStateVolumePath }}
             type: DirectoryOrCreate
         - name: prowlarr-config
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.prowlarr.volumePath }}/config
             type: DirectoryOrCreate
+        - name: mtls
+          secret:
+            secretName: cluster-helper-tls
 ---
 apiVersion: v1
 kind: Service
@@ -270,17 +216,12 @@ spec:
   type: ClusterIP
   selector:
     app: cluster-helper
+  # No port for the internal server: only the kubelet calls it, at the pod's own address.
   ports:
-    - name: internal
-      port: 80
-      targetPort: 80
-    - name: webhook
-      port: 3000
-      targetPort: 3000
+    - name: mtls
+      port: 8443
+      targetPort: 8443
 ---
-# The "internal" port has no authentication, and /telegram/send-message sends any text
-# from the bot, so only its known callers can reach it. The public "webhook" port is
-# reached through Traefik only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -296,43 +237,30 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: traefik
+              kubernetes.io/metadata.name: vpn
           podSelector:
             matchLabels:
-              app: traefik
-        # /llm, with the API key
-        - podSelector:
-            matchLabels:
-              app: n8n
-      ports:
-        - protocol: TCP
-          port: 3000
-    - from:
-        # Alertmanager: /alertmanager/webhook
+              app: vpn-subscription
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: telemetry
           podSelector:
             matchLabels:
               app.kubernetes.io/name: vmalertmanager
-        # /telegram/send-message; retain the old caller during cutover/rollback.
-        - namespaceSelector:
-            matchExpressions:
-              - key: kubernetes.io/metadata.name
-                operator: In
-                values: [senaev-com, vpn]
-          podSelector:
-            matchLabels:
-              app: vpn-subscription
-        # /send-daily-overview
-        - podSelector:
-            matchLabels:
-              app: n8n
-        # /qbittorrent/torrent-event
         - podSelector:
             matchLabels:
               app: qbittorrent
+        - podSelector:
+            matchLabels:
+              app: n8n
+        # The public routes.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app: traefik
       ports:
         - protocol: TCP
-          port: 80
+          port: 8443
 {{- end }}

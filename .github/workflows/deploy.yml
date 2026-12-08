@@ -121,9 +121,20 @@ jobs:
           envs: BUILT_IMAGES
           script: |
             set -e
+            # One failed chart must not block the others of the namespace: a crash-looping
+            # otel-gateway once stopped the vm-stack upgrade, which was running behind it.
+            # The job still fails at the end, and nothing is restarted after a failure.
+            failed=""
             for chart in ${{ join(matrix.charts, ' ') }}; do
-              /k3s-cluster/provisioning/control-plane/upgrade-namespace.sh "$chart" ${{ matrix.namespace }} --wait --timeout 300s
+              if ! /k3s-cluster/provisioning/control-plane/upgrade-namespace.sh "$chart" ${{ matrix.namespace }} --wait --timeout 300s; then
+                echo "❌ Helm upgrade of $chart failed, continuing with the other charts"
+                failed="$failed $chart"
+              fi
             done
+            if [ -n "$failed" ]; then
+              echo "❌ Failed charts:$failed"
+              exit 1
+            fi
             # Helm has created any new workloads. Refresh only those using rebuilt
             # latest images; chart-only changes need no additional restart.
             resources=$(kubectl -n ${{ matrix.namespace }} get deployments,statefulsets,daemonsets -o json)

@@ -2,11 +2,15 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import { isNumber } from '../../../types/Number/Number';
+
 import { separateArray } from './separateArray';
 
 describe('separateArray', () => {
     it('empty', () => {
-        expect(separateArray([], () => true)).to.eql([
+        const separateArrayResult = separateArray([], () => true);
+
+        expect(separateArrayResult).to.eql([
             [],
             [],
         ]);
@@ -27,7 +31,7 @@ describe('separateArray', () => {
             '7',
             8,
             '9',
-        ], (val) => typeof val === 'number');
+        ], (val) => isNumber(val));
 
         expect(numbers).to.eql([
             0,
@@ -83,10 +87,11 @@ describe('separateArray', () => {
                 3,
             ],
         ]);
+        const valuesResult = map.values();
         const [
             evenValues,
             oddValues,
-        ] = separateArray(map.values(), (val) => val % 2 === 0);
+        ] = separateArray(valuesResult, (val) => val % 2 === 0);
 
         expect(evenValues).to.eql([2]);
         expect(oddValues).to.eql([

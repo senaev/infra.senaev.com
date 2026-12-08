@@ -1,8 +1,9 @@
 import { posix } from 'node:path';
 import { Readable } from 'node:stream';
 
-import { OBSIDIAN_SYNC_URL } from './env';
-import { fetchObsidianSync } from './obsidianSyncApi';
+import { isString } from 'senaev-utils/src/utils/String/isString';
+
+import type { ObsidianSyncApi } from './obsidianSyncApi';
 
 /** Trailing slash is load-bearing: see the prefix check in buildUpstreamPath. */
 const UPSTREAM_PREFIX = '/public-static/';
@@ -34,10 +35,10 @@ export type PublicStaticResult = {
 };
 
 /**
- * Builds the upstream URL and proves it stayed under the prefix, returning
+ * Builds the upstream path and proves it stayed under the prefix, returning
  * `null` to reject the request.
  *
- * This is a security boundary, not tidying. obsidian-sync serves `POST /tasks`
+ * This is a security boundary, not tidying. obsidian-sync serves `POST /reminders`
  * and `/short_links` alongside the static files, so a `..` that survives to the
  * end would walk the request out of `/public-static/` and onto one of them.
  *
@@ -49,7 +50,7 @@ export type PublicStaticResult = {
  * - The URL parser, which `fetch` runs on whatever it is given, collapses all
  *   three.
  *
- * Checking only the first pass leaves `%252e%252e/tasks` reaching `/tasks`: one
+ * Checking only the first pass leaves `%252e%252e/reminders` reaching `/reminders`: one
  * decode turns it into `%2e%2e`, which `join` keeps and the URL parser then
  * resolves. Checking the parsed `pathname` closes that, because it inspects the
  * exact bytes that will go out.
@@ -57,7 +58,7 @@ export type PublicStaticResult = {
  * The prefix is compared including its trailing slash, or a sibling path like
  * `/public-static-evil` would satisfy it.
  */
-function buildUpstreamUrl(rawPath: string): URL | null {
+function buildUpstreamPath(rawPath: string): string | null {
     let decoded: string;
 
     try {
@@ -76,19 +77,13 @@ function buildUpstreamUrl(rawPath: string): URL | null {
         return null;
     }
 
-    let url: URL;
+    const url = URL.parse(joined, 'https://localhost');
 
-    try {
-        url = new URL(`${OBSIDIAN_SYNC_URL}${joined}`);
-    } catch {
+    if (!url?.pathname.startsWith(UPSTREAM_PREFIX)) {
         return null;
     }
 
-    if (!url.pathname.startsWith(UPSTREAM_PREFIX)) {
-        return null;
-    }
-
-    return url;
+    return `${url.pathname}${url.search}`;
 }
 
 /**
@@ -100,15 +95,17 @@ function buildUpstreamUrl(rawPath: string): URL | null {
  * process's memory.
  */
 export async function proxyPublicStaticFile({
+    obsidianSyncApi,
     path,
     requestHeaders,
 }: {
+    obsidianSyncApi: Pick<ObsidianSyncApi, 'fetchObsidianSync'>;
     path: string;
     requestHeaders: Record<string, string | string[] | undefined>;
 }): Promise<PublicStaticResult> {
-    const upstreamUrl = buildUpstreamUrl(path);
+    const upstreamPath = buildUpstreamPath(path);
 
-    if (upstreamUrl === null) {
+    if (upstreamPath === null) {
         return {
             status: 400,
             headers: { 'content-type': 'text/plain' },
@@ -121,12 +118,12 @@ export async function proxyPublicStaticFile({
     for (const name of FORWARDED_REQUEST_HEADERS) {
         const value = requestHeaders[name];
 
-        if (typeof value === 'string') {
+        if (isString(value)) {
             headers[name] = value;
         }
     }
 
-    const response = await fetchObsidianSync(upstreamUrl, { headers });
+    const response = await obsidianSyncApi.fetchObsidianSync(upstreamPath, { headers });
 
     if (response.status === 404) {
         return {

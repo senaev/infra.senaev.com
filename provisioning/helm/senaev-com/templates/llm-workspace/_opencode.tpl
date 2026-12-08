@@ -1,7 +1,6 @@
 {{- define "senaev-com.llmWorkspace.opencode" -}}
 {{- $agent := .Values.agent }}
 {{- if .Values.opencode.enabled }}
-{{- $oauth := .Values.opencode.mcpOAuth }}
 {{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey .Values.telegram.token .Values.telegram.allowedUser $agent.speechToText.secretKey }}
 {{- range $connector := $agent.connectors }}
 {{- $keys = append $keys $connector.secretKey }}
@@ -100,9 +99,10 @@ spec:
 {{- end }}
             - name: OPENCODE_CONFIG_CONTENT
 {{- $servers := dict }}
-{{- range $name, $server := $agent.mcp }}
+{{- range $name, $server := .Values.opencode.mcp }}
 {{- $remote := merge (dict "type" "remote") (deepCopy $server) }}
-{{- $_ := set $remote "oauth" (merge (dict "redirect_uri" (printf "https://%s/auth/mcp/callback" $.Values.opencode.mcpOAuth.hostname) "callback_port" $.Values.opencode.mcpOAuth.callbackPort) $remote.oauth) }}
+{{- $remoteOAuth := merge (dict "redirect_uri" (printf "https://%s/auth/mcp/callback" $.Values.opencode.hostname) "callback_port" (include "senaev-com.opencodeMcpOAuthCallbackPort" $ | int)) (deepCopy ($remote.oauth | default dict)) }}
+{{- $_ := set $remote "oauth" $remoteOAuth }}
 {{- $_ := set $servers $name $remote }}
 {{- end }}
 {{- $providers := dict }}
@@ -223,9 +223,7 @@ spec:
             type: DirectoryOrCreate
 {{ include "senaev-com.llmWorkspace.sshAgent.volumes" (dict "context" . "secretName" (printf "%s-opencode-env" .Values.name)) | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
-        - name: code
-          persistentVolumeClaim:
-            claimName: {{ printf "%s-code" .Values.name }}
+{{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
         - name: instructions
           configMap:
             name: {{ printf "%s-instructions" .Values.name }}
@@ -315,59 +313,12 @@ spec:
     - name: http
       port: 8081
       targetPort: mcp-oauth
----
-# Callback only: OpenCode validates OAuth state and exchanges the code with PKCE.
-# Native web/API authentication remains on the existing port 4096 ingress.
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: {{ printf "%s-opencode-mcp-oauth" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-spec:
-  ingressClassName: {{ printf "traefik-%s" .Values.traefik }}
-  tls:
-    - hosts: [{{ $oauth.hostname | quote }}]
-  rules:
-    - host: {{ $oauth.hostname | quote }}
-      http:
-        paths:
-          - path: /auth/mcp/callback
-            pathType: Exact
-            backend:
-              service:
-                name: {{ printf "%s-opencode-mcp-oauth" .Values.name }}
-                port:
-                  number: 8081
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: {{ printf "%s-opencode" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-spec:
-  ingressClassName: {{ printf "traefik-%s" .Values.traefik }}
-  tls:
-    - hosts: [{{ .Values.opencode.hostname | quote }}]
-  rules:
-    - host: {{ .Values.opencode.hostname | quote }}
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ printf "%s-opencode" .Values.name }}
-                port:
-                  number: 4096
 {{- end }}
+{{- end -}}
+{{- /* OpenCode's loopback listener for the OAuth callback of all remote MCP servers: they share
+it, so log in to one server at a time. nginx proxies https://<hostname>/auth/mcp/callback to it. */}}
+{{- define "senaev-com.opencodeMcpOAuthCallbackPort" -}}
+4100
 {{- end -}}
 {{- define "senaev-com.opencodeMcpOAuthNginx" -}}
 worker_processes 1;
@@ -388,7 +339,7 @@ http {
     location = /healthz { return 200 'ok'; }
     location = /auth/mcp/callback {
       limit_except GET { deny all; }
-      proxy_pass http://127.0.0.1:{{ .Values.opencode.mcpOAuth.callbackPort }};
+      proxy_pass http://127.0.0.1:{{ include "senaev-com.opencodeMcpOAuthCallbackPort" . }};
       proxy_set_header Host 127.0.0.1;
       proxy_set_header Authorization "";
       proxy_set_header Cookie "";

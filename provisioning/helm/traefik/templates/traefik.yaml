@@ -28,10 +28,11 @@ spec:
           image: "{{ $.Values.image }}"
           args:
             - "--log.level=INFO"
-            - "--providers.kubernetesingress=true"
-            - "--providers.kubernetesingress.ingressclass=traefik-{{ .vps }}"
             - "--providers.kubernetescrd=true"
             - "--providers.kubernetescrd.ingressclass=traefik-{{ .vps }}"
+            - "--providers.kubernetescrd.namespaces={{ $.Release.Namespace }}"
+            - "--providers.kubernetescrd.allowExternalNameServices=true"
+            - "--providers.kubernetescrd.disableClusterScopeResources=true"
             - "--entrypoints.web.address=:80"
             - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
             - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
@@ -85,16 +86,6 @@ spec:
     - name: websecure-xray
       port: 8443
       targetPort: 8443
----
-apiVersion: networking.k8s.io/v1
-kind: IngressClass
-metadata:
-  name: traefik-{{ .vps }}
-  labels:
-    app: traefik
-    traefik-deployment: {{ .vps }}
-spec:
-  controller: traefik.io/ingress-controller
 {{- end }}
 ---
 apiVersion: v1
@@ -104,33 +95,29 @@ metadata:
   namespace: {{ .Release.Namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: Role
 metadata:
   name: traefik-ingress-controller
+  namespace: {{ .Release.Namespace }}
 rules:
   - apiGroups: [""]
-    resources: [services, endpoints, secrets, nodes]
+    resources: [services, secrets]
     verbs: [get, list, watch]
   - apiGroups: [discovery.k8s.io]
     resources: [endpointslices]
     verbs: [get, list, watch]
-  - apiGroups: [extensions, networking.k8s.io]
-    resources: [ingresses, ingressclasses]
-    verbs: [get, list, watch]
-  - apiGroups: [extensions, networking.k8s.io]
-    resources: [ingresses/status]
-    verbs: [update]
   - apiGroups: [traefik.io]
     resources: [middlewares, middlewaretcps, ingressroutes, traefikservices, ingressroutetcps, ingressrouteudps, tlsoptions, tlsstores, serverstransports, serverstransporttcps]
     verbs: [get, list, watch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: RoleBinding
 metadata:
   name: traefik-ingress-controller
+  namespace: {{ .Release.Namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
+  kind: Role
   name: traefik-ingress-controller
 subjects:
   - kind: ServiceAccount

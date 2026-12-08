@@ -15,15 +15,35 @@ import { walkDirectory } from './walkDirectory';
 let root: string;
 
 beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'walk-directory-'));
-    await mkdir(join(root, 'a/b'), { recursive: true });
-    await mkdir(join(root, 'skip'));
-    await writeFile(join(root, 'top.md'), '');
-    await writeFile(join(root, 'a/one.md'), '');
-    await writeFile(join(root, 'a/b/two.txt'), '');
-    await writeFile(join(root, 'skip/hidden.md'), '');
-    await symlink(join(root, 'a'), join(root, 'link-to-a'));
-    await symlink(join(root, 'top.md'), join(root, 'link.md'));
+    const tempDirectory = tmpdir();
+    const tempPrefix = join(tempDirectory, 'walk-directory-');
+
+    root = await mkdtemp(tempPrefix);
+    const nestedDirectory = join(root, 'a/b');
+
+    await mkdir(nestedDirectory, { recursive: true });
+    const skippedDirectory = join(root, 'skip');
+
+    await mkdir(skippedDirectory);
+    const topFile = join(root, 'top.md');
+
+    await writeFile(topFile, '');
+    const nestedMarkdownFile = join(root, 'a/one.md');
+
+    await writeFile(nestedMarkdownFile, '');
+    const nestedTextFile = join(nestedDirectory, 'two.txt');
+
+    await writeFile(nestedTextFile, '');
+    const skippedFile = join(skippedDirectory, 'hidden.md');
+
+    await writeFile(skippedFile, '');
+    const firstDirectory = join(root, 'a');
+    const directoryLink = join(root, 'link-to-a');
+
+    await symlink(firstDirectory, directoryLink);
+    const fileLink = join(root, 'link.md');
+
+    await symlink(topFile, fileLink);
 });
 
 afterEach(async () => {
@@ -35,9 +55,12 @@ afterEach(async () => {
 
 describe('walkDirectory', () => {
     test('returns every file at any depth as root-relative paths, and never follows symlinks', async () => {
-        const { files, errors } = await walkDirectory(root, '', {}, createCommandExecution());
+        const commandExecution = createCommandExecution();
+        const { files, errors } = await walkDirectory(root, '', {}, commandExecution);
 
-        expect(files.sort()).toEqual([
+        const sortedItems = files.sort();
+
+        expect(sortedItems).toEqual([
             'a/b/two.txt',
             'a/one.md',
             'skip/hidden.md',
@@ -47,26 +70,35 @@ describe('walkDirectory', () => {
     });
 
     test('applies the folder and file filters, and can start below the root', async () => {
+        const commandExecution2 = createCommandExecution();
         const filtered = await walkDirectory(root, '', {
             includeFolder: (path) => path !== 'skip',
             includeFile: (path) => path.endsWith('.md'),
-        }, createCommandExecution());
-        const below = await walkDirectory(root, 'a', {}, createCommandExecution());
+        }, commandExecution2);
+        const commandExecution = createCommandExecution();
+        const below = await walkDirectory(root, 'a', {}, commandExecution);
 
-        expect(filtered.files.sort()).toEqual([
+        const sortedItems = filtered.files.sort();
+
+        expect(sortedItems).toEqual([
             'a/one.md',
             'top.md',
         ]);
-        expect(below.files.sort()).toEqual([
+        const sortedItems2 = below.files.sort();
+
+        expect(sortedItems2).toEqual([
             'a/b/two.txt',
             'a/one.md',
         ]);
     });
 
     test('reports a folder that cannot be read and goes on', async () => {
-        const { files, errors } = await walkDirectory(root, 'missing', {}, createCommandExecution());
+        const commandExecution = createCommandExecution();
+        const { files, errors } = await walkDirectory(root, 'missing', {}, commandExecution);
 
         expect(files).toEqual([]);
-        expect(errors.map((error) => error.path)).toEqual(['missing']);
+        const mappedItems = errors.map((error) => error.path);
+
+        expect(mappedItems).toEqual(['missing']);
     });
 });

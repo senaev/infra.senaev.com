@@ -31,10 +31,19 @@ spec:
           image: ghcr.io/senaev/vpn-subscription:latest
           imagePullPolicy: Always
           ports:
-            - containerPort: 3000
+            # Only Traefik, with its client certificate (MTLS_CLIENTS.ts).
+            - containerPort: 8443
+              name: mtls
           env:
             - name: SUBSCRIPTION_ENTRIES
-              value: {{ toJson .Values.vpnSubscription.entries | quote }}
+              {{- /* subscription: false marks a probe-only entry (a protocol Happ cannot import). */}}
+              {{- $entries := list }}
+              {{- range $entry := .Values.vpnSubscription.entries }}
+              {{- if ne $entry.subscription false }}
+              {{- $entries = append $entries $entry }}
+              {{- end }}
+              {{- end }}
+              value: {{ toJson $entries | quote }}
             - name: VPN_SUBSCRIPTION_CHAT_ID
               value: {{ .Values.global.telegramVpnSubscriptionChatId | quote }}
             - name: VPN_SUBSCRIPTION_SECRET
@@ -61,6 +70,16 @@ spec:
                   name: senaev-com-kv-secrets
                   key: XRAY_REALITY_PUBLIC_KEY
                   optional: false
+          volumeMounts:
+            # The whole directory, never subPath or env: only a directory mount follows renewals.
+            # The path is MTLS_DIRECTORY in senaev-utils, which the service reads.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: vpn-subscription-tls
 ---
 apiVersion: v1
 kind: Service
@@ -74,6 +93,7 @@ spec:
   selector:
     app: vpn-subscription
   ports:
-    - port: 3000
-      targetPort: 3000
+    - name: mtls
+      port: 8443
+      targetPort: 8443
 {{- end }}

@@ -1,13 +1,20 @@
 import { createHash } from 'node:crypto';
 
-import Fastify, { type FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
+import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 import {
     telegramBold, telegramCode, escapeTelegramMarkdown,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
+import { isFunction } from 'senaev-utils/src/utils/Function/isFunction';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { type ClusterHelperTelegramApi, createClusterHelperTelegramApi } from './clusterHelperTelegramApi';
+import { createMtlsServer } from './createMtlsServer';
 import { logger } from './logger';
 import {
-    PORT,
+    MTLS_PORT,
     SUBSCRIPTION_ENTRIES,
     VPN_SUBSCRIPTION_CHAT,
     VPN_SUBSCRIPTION_CHAT_ID,
@@ -16,7 +23,9 @@ import {
     XRAY_USER_UUID,
 } from './env';
 import { renderInstructionsPage } from './renderInstructionsPage';
-import { logController, logServerError } from './requestLogging';
+
+// The host must match the DNS name in cluster-helper's certificate.
+const CLUSTER_HELPER_ORIGIN = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';
 
 const TITLE = 'Senaev🔐VPN';
 const ANNOUNCEMENTS = [
@@ -27,12 +36,8 @@ const ANNOUNCEMENTS = [
 const announcement = ANNOUNCEMENTS.join(' ');
 const subscriptionUrl = `https://vpn-subscription.senaev.com/${VPN_SUBSCRIPTION_SECRET}`;
 
-const server = Fastify({
-    loggerInstance: logger,
-    logController,
-});
-
-server.setErrorHandler(logServerError);
+// Set in main() before the server listens, so a request always finds it.
+let clusterHelperTelegramApi: ClusterHelperTelegramApi | undefined;
 
 const macroValues: Record<string, string> = {
     XRAY_REALITY_PUBLIC_KEY,
@@ -101,10 +106,14 @@ function getClosestBirthday(): string {
     const januaryTenthThisYear = Date.UTC(year, 0, 10, 0, 0, 0);
 
     if (now.getTime() < januaryTenthThisYear) {
-        return String(Math.floor(januaryTenthThisYear / 1000));
+        const wholeValue = Math.floor(januaryTenthThisYear / 1000);
+
+        return String(wholeValue);
     }
 
-    return String(Math.floor(Date.UTC(year + 1, 0, 10, 0, 0, 0) / 1000));
+    const wholeValue2 = Math.floor(Date.UTC(year + 1, 0, 10, 0, 0, 0) / 1000);
+
+    return String(wholeValue2);
 }
 
 let configRequestsCount = 0;
@@ -126,8 +135,11 @@ const HAPP_SUBSCRIPTION_HEADERS: Record<string, HeaderValue> = {
     announce: toBase64HeaderValue(announcement),
 };
 
-const subscriptionBody = `${SUBSCRIPTION_ENTRIES.map((entry) =>
-    withName(replaceMacros(entry.link), entry.name)).join('\n')}\n`;
+const subscriptionBody = `${SUBSCRIPTION_ENTRIES.map((entry) => {
+    const replaceMacrosResult = replaceMacros(entry.link);
+
+    return withName(replaceMacrosResult, entry.name);
+}).join('\n')}\n`;
 
 function validateSecret(secret: string, reply: FastifyReply) {
     if (secret !== VPN_SUBSCRIPTION_SECRET) {
@@ -154,7 +166,9 @@ function getClientIpAddress(
     return ip;
 }
 
-server.get<{ Params: { secret: string } }>('/:secret', (request, reply) => {
+type SecretRequest = FastifyRequest<{ Params: { secret: string } }>;
+
+function getSubscription(request: SecretRequest, reply: FastifyReply) {
     if (!validateSecret(request.params.secret, reply)) {
         return reply;
     }
@@ -169,7 +183,7 @@ server.get<{ Params: { secret: string } }>('/:secret', (request, reply) => {
             header,
             value,
         ]) => {
-            reply.header(header, typeof value === 'function' ? value() : value);
+            reply.header(header, isFunction(value) ? value() : value);
         });
 
         return reply
@@ -180,18 +194,20 @@ server.get<{ Params: { secret: string } }>('/:secret', (request, reply) => {
 
     htmlRequestsCount++;
 
-    return reply
+    const htmlReply = reply
         .header('Cache-Control', 'no-store')
-        .type('text/html; charset=utf-8')
-        .send(renderInstructionsPage({
-            title: TITLE,
-            subscriptionUrl,
-            announcements: ANNOUNCEMENTS,
-            telegramChatUrl: VPN_SUBSCRIPTION_CHAT,
-        }));
-});
+        .type('text/html; charset=utf-8');
+    const html = renderInstructionsPage({
+        title: TITLE,
+        subscriptionUrl,
+        announcements: ANNOUNCEMENTS,
+        telegramChatUrl: VPN_SUBSCRIPTION_CHAT,
+    });
 
-server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) => {
+    return htmlReply.send(html);
+}
+
+async function postErrorReport(request: SecretRequest, reply: FastifyReply) {
     if (!validateSecret(request.params.secret, reply)) {
         return reply;
     }
@@ -210,7 +226,7 @@ server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) =
 
     const { message } = body as { message?: unknown };
 
-    if (!message || typeof message !== 'string') {
+    if (!message || !isString(message)) {
         return reply.code(400).type('application/json; charset=utf-8').send({
             status: 'error',
             message: 'Missing or invalid \'message\' field in request body',
@@ -231,15 +247,13 @@ server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) =
         escapeTelegramMarkdown(message),
     ].join('\n');
 
-    const clusterHelperResponse = await fetch('http://cluster-helper/telegram/send-message', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            chatId: String(VPN_SUBSCRIPTION_CHAT_ID),
-            text: telegramMessage,
-        }),
+    if (!clusterHelperTelegramApi) {
+        throw new Error('The cluster-helper client is not started');
+    }
+
+    const clusterHelperResponse = await clusterHelperTelegramApi.sendMessage({
+        chatId: String(VPN_SUBSCRIPTION_CHAT_ID),
+        text: telegramMessage,
     });
 
     if (!clusterHelperResponse.ok) {
@@ -252,23 +266,45 @@ server.post<{ Params: { secret: string } }>('/:secret', async (request, reply) =
     }
 
     return reply.type('application/json; charset=utf-8').send({ status: 'ok' });
-});
+}
 
 async function main(): Promise<void> {
-    await server.listen({
-        port: PORT,
+    const subscribeShutdown = createShutdownController(
+        process,
+        (error) => logger.error(error, '❌ Failed to close a part of the service')
+    );
+    const certificates = await watchTlsCredentials({ logger });
+
+    subscribeShutdown(() => certificates.stop());
+
+    const clusterHelperClient = createMtlsClient({
+        origin: CLUSTER_HELPER_ORIGIN,
+        credentials: certificates.credentials,
+        responseTimeoutMs: undefined,
+    });
+
+    subscribeShutdown(() => clusterHelperClient.close());
+
+    clusterHelperTelegramApi = createClusterHelperTelegramApi(clusterHelperClient);
+
+    const mtlsServer = await createMtlsServer({
+        credentials: certificates.credentials,
+        routes: (scope) => {
+            scope.get('/:secret', getSubscription);
+            scope.post('/:secret', postErrorReport);
+
+            return Promise.resolve();
+        },
+    });
+
+    subscribeShutdown(() => mtlsServer.close());
+
+    await mtlsServer.listen({
+        port: MTLS_PORT,
         host: '0.0.0.0',
     });
-    logger.info(`✅ VPN subscription server listening on port=${PORT}`);
+    logger.info(`✅ VPN subscription mTLS server listening on port=${MTLS_PORT}`);
 }
-
-async function shutdown(): Promise<void> {
-    await server.close();
-    process.exit(0);
-}
-
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
 
 main().catch((error: unknown) => {
     logger.error(error, '❌ Failed to start server');

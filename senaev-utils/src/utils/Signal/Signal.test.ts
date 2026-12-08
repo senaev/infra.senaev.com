@@ -36,7 +36,9 @@ describe('Signal', () => {
 
         signal.dispatch(222);
 
-        expect(signal.getValue()).toEqual(222);
+        const value = signal.getValue();
+
+        expect(value).toEqual(222);
 
         expect(spy).toBeCalledTimes(2);
         expect(spy).nthCalledWith(1, 111);
@@ -48,23 +50,31 @@ describe('Signal', () => {
 
         const signal = new Signal(0, (a, b) => a % 2 === b % 2);
 
-        expect(signal.getValue()).toEqual(0);
+        const value4 = signal.getValue();
+
+        expect(value4).toEqual(0);
 
         signal.subscribe(spy);
 
         signal.dispatch(1);
         expect(spy).nthCalledWith(1, 1);
-        expect(signal.getValue()).toEqual(1);
+        const value = signal.getValue();
+
+        expect(value).toEqual(1);
 
         // is odd again, callbacks should not be dispatched
         signal.dispatch(3);
         expect(spy).toBeCalledTimes(1);
-        expect(signal.getValue()).toEqual(1);
+        const value2 = signal.getValue();
+
+        expect(value2).toEqual(1);
 
         // now even, dispatch callbacks
         signal.dispatch(2);
         expect(spy).nthCalledWith(2, 2);
-        expect(signal.getValue()).toEqual(2);
+        const value3 = signal.getValue();
+
+        expect(value3).toEqual(2);
     });
 
     it('should be able to unsubscribe functions)', () => {
@@ -73,7 +83,9 @@ describe('Signal', () => {
 
         const signal = new Signal(0);
 
-        expect(signal.getValue()).toEqual(0);
+        const value = signal.getValue();
+
+        expect(value).toEqual(0);
 
         const unsubscribeFirst = signal.subscribe(spy1);
         const unsubscribeSecond = signal.subscribe(spy2);

@@ -38,11 +38,13 @@ function startReconcileLoop(signal: AbortSignal, track: (work: Promise<void>) =>
         }
 
         running = true;
-        track(reconcileTrackedNotes(signal)
+        const reconcileTask = reconcileTrackedNotes(signal)
             .catch((error) => reportSyncError('Reconcile pass failed', error))
             .finally(() => {
                 running = false;
-            }));
+            });
+
+        track(reconcileTask);
     }, RECONCILE_INTERVAL_MS);
 
     return () => clearInterval(timer);
@@ -80,11 +82,15 @@ async function startTelegramPostSync(options: {
 
     loadPushedNoteHashes();
 
-    own(watchVaultForNoteChanges((relativePath) => {
+    const stopWatching = watchVaultForNoteChanges((relativePath) => {
         if (!signal.aborted) {
-            track(syncNoteToTelegramPost(relativePath));
+            const syncTask = syncNoteToTelegramPost(relativePath);
+
+            track(syncTask);
         }
-    }));
+    });
+
+    own(stopWatching);
 
     const tracked = await scanVaultForTrackedNotes();
 
@@ -100,7 +106,9 @@ async function startTelegramPostSync(options: {
         return;
     }
 
-    own(startReconcileLoop(signal, track));
+    const stopReconcileLoop = startReconcileLoop(signal, track);
+
+    own(stopReconcileLoop);
 
     logger.info(
         {
@@ -112,17 +120,9 @@ async function startTelegramPostSync(options: {
 }
 
 /** Fire-and-forget wrapper so a sync failure can never prevent the container starting. */
-export function startTelegramPostSyncInBackground(parentSignal: AbortSignal): { close: () => Promise<void> } {
+export function startTelegramPostSyncInBackground(): { close: () => Promise<void> } {
     const controller = new AbortController();
     const { signal } = controller;
-    const abort = () => controller.abort(parentSignal.reason);
-
-    if (parentSignal.aborted) {
-        abort();
-    } else {
-        parentSignal.addEventListener('abort', abort, { once: true });
-    }
-
     const pending = new Set<Promise<void>>();
     const resources = new Set<() => void>();
     const stopScheduling = () => {
@@ -145,7 +145,7 @@ export function startTelegramPostSyncInBackground(parentSignal: AbortSignal): { 
     };
 
     signal.addEventListener('abort', stopScheduling, { once: true });
-    track(startTelegramPostSync({
+    const startTask = startTelegramPostSync({
         signal,
         track,
         own,
@@ -153,12 +153,13 @@ export function startTelegramPostSyncInBackground(parentSignal: AbortSignal): { 
         if (!signal.aborted) {
             await reportSyncError('Telegram post sync failed to start', error);
         }
-    }));
+    });
+
+    track(startTask);
 
     return {
         close: async () => {
             controller.abort(new Error('Background sync stopping'));
-            parentSignal.removeEventListener('abort', abort);
             stopScheduling();
             signal.removeEventListener('abort', stopScheduling);
             await Promise.allSettled(pending);

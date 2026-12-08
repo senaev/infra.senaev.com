@@ -1,0 +1,20 @@
+{{- if .Values.enabled }}
+{{- /*
+The client certificate that Traefik presents on the routes with `mtls: true`. Its DNS name is
+TRAEFIK in senaev-utils MTLS_CLIENTS.ts. Traefik reads Secrets of its own namespace only, and
+watches them, so a renewal is used for the next new connection without a restart.
+*/}}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: traefik-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: traefik-tls
+  dnsNames:
+    - traefik.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+{{- end }}

@@ -1,0 +1,10 @@
+{
+    "extends": "./tsconfig.json",
+    "exclude": [
+        "node_modules",
+        "**/*.test.ts",
+        // Bundled by esbuild, not by Next. Its senaev-utils imports need the fastify types,
+        // which the image does not install next to senaev-utils; `npm run typecheck` checks it.
+        "server"
+    ]
+}

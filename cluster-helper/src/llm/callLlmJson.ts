@@ -46,7 +46,8 @@ export async function callLlmJson<T>({
                 messages,
                 jsonSchema,
             });
-            const value = parse(JSON.parse(content));
+            const parseResult = JSON.parse(content);
+            const value = parse(parseResult);
             const durationMs = Date.now() - startTime;
 
             attempts.push({

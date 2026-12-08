@@ -32,7 +32,10 @@ export function validateDownloadUrl(input: string): URL {
     const host = url.hostname.toLowerCase();
     const allowed = host === 'oaiusercontent.com' || host.endsWith('.oaiusercontent.com');
 
-    if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || (url.port !== '' && url.port !== '443') || !allowed) {
+    const invalidOrigin = url.protocol !== 'https:' || url.username !== '' || url.password !== '';
+    const validPort = url.port === '' || url.port === '443';
+
+    if (invalidOrigin || !validPort || !allowed) {
         throw invalidArguments('File download URL must use HTTPS on an approved OpenAI file storage host');
     }
 
@@ -51,8 +54,10 @@ function parse(input: unknown) {
 
     validateDownloadUrl(downloadUrl);
 
+    const rawPath = requiredNonEmptyString(args, 'path');
+
     return {
-        path: normalizeVaultPath(requiredNonEmptyString(args, 'path'), 'path'),
+        path: normalizeVaultPath(rawPath, 'path'),
         fileId: requiredNonEmptyString(file, 'file_id', 512),
         downloadUrl,
         mimeType: optionalString(file, 'mime_type', 256),
@@ -163,7 +168,9 @@ async function upload(config: VaultToolsConfig, input: Input, execution: Command
             throw new CommandError('already_exists', 'Destination exists; upload to a different path');
         }
 
-        const temporary = join(dirname(absolute), `.upload-${randomUUID()}.tmp`);
+        const targetDirectory = dirname(absolute);
+
+        const temporary = join(targetDirectory, `.upload-${randomUUID()}.tmp`);
 
         try {
             const result = await downloadFile(input.downloadUrl, temporary, execution);

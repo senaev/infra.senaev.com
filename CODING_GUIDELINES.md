@@ -1,0 +1,42 @@
+# Coding guidelines
+
+## Secrets and sensitive data
+
+- Keep secrets and sensitive data out of code, checked-in configuration, logs, tests, and
+  messages. This includes tokens, private keys, passwords, and personal data.
+- Personal data includes the owner's private life: the names of real people, and the companies of
+  the owner's job search or work. Use placeholders such as `Company A` or `[…]` in tests, examples,
+  comments, commit messages and pull requests.
+- Limit access to what the change needs.
+
+## Shared library
+
+- Check `senaev-utils` before writing a new utility. Reuse an existing helper if it does what
+  you need.
+- A helper function, type or constant that already exists in `senaev-utils`, or in another
+  package of this repository, must not be written again. Import it from `senaev-utils`; when the
+  code exists only in one package and another package needs it, move it to `senaev-utils`.
+
+## Imports and exports
+
+- Keep exports with their definitions. Import symbols directly from the files that define them.
+
+## Early exits
+
+- Prefer early exits that simplify control flow, such as guard clauses that reduce nesting.
+
+## Regular expressions
+
+- Prefer standard string methods when they can easily replace a regular expression.
+
+## Function parameters
+
+- Prefer required parameters. When a value can be absent, include `undefined` in the parameter's
+  type and have callers pass `undefined` explicitly.
+- Keep production function parameters limited to what production callers need. Mock
+  dependencies such as timers in tests.
+
+## Comments
+
+- Avoid excessive comments. Write one only when it says something important that the code does not
+  already make obvious.

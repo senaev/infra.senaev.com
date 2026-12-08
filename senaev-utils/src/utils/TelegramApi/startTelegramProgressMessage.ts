@@ -30,6 +30,7 @@ export function startTelegramProgressMessage({
         token,
         disableLinkPreview: true,
         text: buildText(0),
+        replyMarkup: undefined,
         ...(replyToMessageId !== undefined && { replyToMessageId }),
         // Nothing is left to refresh if the message was never posted. This runs no earlier
         // than the next microtask, by which point the timer below exists.
@@ -40,8 +41,10 @@ export function startTelegramProgressMessage({
     });
 
     const timer = setInterval(() => {
+        const roundResult = Math.round((Date.now() - startedAt) / 1000);
+
         void message
-            .edit({ text: buildText(Math.round((Date.now() - startedAt) / 1000)) })
+            .edit({ text: buildText(roundResult) })
             .catch((error: unknown) => {
                 onWriteError?.(error);
             });

@@ -1,0 +1,76 @@
+.MainPage__container {
+    display: flex;
+    justify-content: center;
+    padding: 0 1em 5em 1em;
+}
+
+.MainPage__column {
+    max-width: 36em;
+    width: 100%;
+    font-size: 18px;
+    line-height: 1.7em;
+}
+
+.MainPage__header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 1.2em 0 0.8em 0;
+}
+
+.MainPage__avatar {
+    border-radius: 50%;
+    margin-bottom: 0.4em;
+}
+
+.MainPage__header h1 {
+    margin: 0;
+}
+
+.MainPage__duty {
+    margin: 0.2em 0 0 0;
+}
+
+.MainPage__location {
+    margin: 0;
+    color: #666;
+}
+
+.MainPage__links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5em;
+    margin-bottom: 2em;
+    font-size: 0.8em;
+    line-height: 1.5em;
+}
+
+/* Each link is a light tag: the label in grey, the address as the link. */
+.MainPage__tag {
+    padding: 0.2em 0.8em;
+    border-radius: 1em;
+    background: #eef3f8;
+    color: #666;
+    white-space: nowrap;
+}
+
+.MainPage__tag a {
+    color: #2c3e50;
+    text-decoration: none;
+}
+
+.MainPage__tag a:hover {
+    text-decoration: underline;
+}
+
+.MainPage__about h2 {
+    margin: 0.3em 0;
+}
+
+@media (max-width: 600px) {
+    .MainPage__column {
+        font-size: 16px;
+    }
+}

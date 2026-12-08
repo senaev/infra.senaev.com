@@ -11,14 +11,16 @@ export function encryptString({
     string: string;
     secret: string;
 }): Promise<string> {
-    return new EncryptJWT({
+    const jwt = new EncryptJWT({
         string,
     })
         .setProtectedHeader({
             alg: 'dir',
             enc: 'A128CBC-HS256',
-        })
-        .encrypt(base64url.decode(secret));
+        });
+    const key = base64url.decode(secret);
+
+    return jwt.encrypt(key);
 }
 
 export async function decryptString({
@@ -28,7 +30,8 @@ export async function decryptString({
     string: string;
     secret: string;
 }): Promise<string> {
-    const { payload } = await jwtDecrypt(string, base64url.decode(secret));
+    const key = base64url.decode(secret);
+    const { payload } = await jwtDecrypt(string, key);
 
     return payload.string as string;
 }

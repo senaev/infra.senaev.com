@@ -21,7 +21,10 @@ import { withFileMutation } from './withFileMutation';
 let root: string;
 
 beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'explicit-file-execution-'));
+    const tmpdirResult = tmpdir();
+    const joined = join(tmpdirResult, 'explicit-file-execution-');
+
+    root = await mkdtemp(joined);
 });
 afterEach(async () => {
     await rm(root, {
@@ -47,19 +50,31 @@ describe('explicit file execution capabilities', () => {
             return diff;
         }, execution);
 
-        expect(await readFile(file, 'utf8')).toBe('after');
+        const contents2 = await readFile(file, 'utf8');
+
+        expect(contents2).toBe('after');
         expect(result.diff).toContain('+after');
         expect([...ownChanges]).toEqual(['sample.md']);
         const newPath = await prepareNewFilePath(root, 'new/child.md', execution);
 
-        expect(newPath).toBe(join(root, 'new/child.md'));
-        expect(ownChanges.has('new')).toBe(true);
+        const joined = join(root, 'new/child.md');
+
+        expect(newPath).toBe(joined);
+        const hasItem = ownChanges.has('new');
+
+        expect(hasItem).toBe(true);
         await createFileExclusively(newPath, 'created', execution.signal, () => execution.changedPath('new/child.md'));
-        await expect(createFileExclusively(file, 'overwrite', execution.signal)).rejects.toMatchObject({ code: 'EEXIST' });
-        expect(await readFile(file, 'utf8')).toBe('after');
+        const fileExclusively = createFileExclusively(file, 'overwrite', execution.signal);
+
+        await expect(fileExclusively).rejects.toMatchObject({ code: 'EEXIST' });
+        const contents = await readFile(file, 'utf8');
+
+        expect(contents).toBe('after');
         const walk = await walkDirectory(root, '', {}, execution);
 
-        expect(walk.files.sort()).toEqual([
+        const sortedItems = walk.files.sort();
+
+        expect(sortedItems).toEqual([
             'new/child.md',
             'sample.md',
         ]);
@@ -74,12 +89,24 @@ describe('explicit file execution capabilities', () => {
         controller.abort(reason);
         const execution = createCommandExecution({ signal: controller.signal });
 
-        await expect(readTextFile(join(root, 'missing'), execution)).rejects.toBe(reason);
-        await expect(replaceExactlyOnceAsync('text', 'missing', 'new', { execution })).rejects.toBe(reason);
-        await expect(createFileDiffAsync('note', 'old', 'new', execution)).rejects.toBe(reason);
-        await expect(withFileMutation('reserved', run, execution)).rejects.toBe(reason);
+        const joined = join(root, 'missing');
+        const textFile = readTextFile(joined, execution);
+
+        await expect(textFile).rejects.toBe(reason);
+        const replaceExactlyOnceAsyncResult = replaceExactlyOnceAsync('text', 'missing', 'new', { execution });
+
+        await expect(replaceExactlyOnceAsyncResult).rejects.toBe(reason);
+        const fileDiffAsync = createFileDiffAsync('note', 'old', 'new', execution);
+
+        await expect(fileDiffAsync).rejects.toBe(reason);
+        const withFileMutationResult = withFileMutation('reserved', run, execution);
+
+        await expect(withFileMutationResult).rejects.toBe(reason);
         expect(run).not.toHaveBeenCalled();
-        expect(await withFileMutation('reserved', () => Promise.resolve('available'), createCommandExecution())).toBe('available');
+        const commandExecution = createCommandExecution();
+        const withFileMutationResult2 = await withFileMutation('reserved', () => Promise.resolve('available'), commandExecution);
+
+        expect(withFileMutationResult2).toBe('available');
     });
 
     it('releases reservations after cancellation of a running handler', async () => {
@@ -101,7 +128,10 @@ describe('explicit file execution capabilities', () => {
             await ready;
             controller.abort(reason);
             expect(await observed).toBe(reason);
-            expect(await withFileMutation('active', () => Promise.resolve('released'), createCommandExecution())).toBe('released');
+            const commandExecution = createCommandExecution();
+            const withFileMutationResult = await withFileMutation('active', () => Promise.resolve('released'), commandExecution);
+
+            expect(withFileMutationResult).toBe('released');
         } finally {
             controller.abort(reason);
             await observed;

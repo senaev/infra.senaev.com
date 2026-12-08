@@ -126,7 +126,9 @@ function createForwarder(host: string, ruleHeaders: Readonly<Record<string, stri
                 ...ruleHeaders,
             },
         }, (upstreamResponse) => {
-            response.writeHead(upstreamResponse.statusCode ?? 502, withoutHopByHop(upstreamResponse.headers));
+            const responseHeaders = withoutHopByHop(upstreamResponse.headers);
+
+            response.writeHead(upstreamResponse.statusCode ?? 502, responseHeaders);
             upstreamResponse.pipe(response);
             // No headers and no query: they can hold tokens.
             options.log({
@@ -193,7 +195,7 @@ export function parseAuthority(authority: string): Authority | undefined {
     const host = match?.[1] ?? match?.[2];
     const port = Number(match?.[3]);
 
-    if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+    if (!host || !isValidPort(port)) {
         return undefined;
     }
 
@@ -203,6 +205,12 @@ export function parseAuthority(authority: string): Authority | undefined {
     };
 }
 
+function isValidPort(port: number): boolean {
+    return Number.isInteger(port) && port >= 1 && port <= 65535;
+}
+
 function withoutHopByHop<T extends http.IncomingHttpHeaders>(headers: T): T {
-    return Object.fromEntries(Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.has(name))) as T;
+    const kept = Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.has(name));
+
+    return Object.fromEntries(kept) as T;
 }

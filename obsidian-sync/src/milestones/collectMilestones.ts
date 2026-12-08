@@ -1,3 +1,5 @@
+import { isString } from 'senaev-utils/src/utils/String/isString';
+
 import {
     addDays, type CalendarDay, formatIsoCalendarDay,
 } from './calendarDay';
@@ -40,8 +42,10 @@ function parseFrontmatterDate(value: unknown): CalendarDay | null {
         };
     }
 
-    if (typeof value === 'string') {
-        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+    if (isString(value)) {
+        const trimmedValue = value.trim();
+
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmedValue);
 
         if (!match) {
             return null;
@@ -86,7 +90,7 @@ function matchMilestone(
 
     const rule = type.ruleProperty === undefined ? undefined : note.frontmatter[type.ruleProperty];
 
-    if (typeof rule !== 'string') {
+    if (!isString(rule)) {
         return null;
     }
 

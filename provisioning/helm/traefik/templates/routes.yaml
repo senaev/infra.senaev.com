@@ -1,0 +1,136 @@
+{{- if .Values.enabled }}
+{{- $backends := dict }}
+{{- $mtlsBackends := dict }}
+{{- range .Values.ingressRoutes }}
+{{- $entry := . }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    kubernetes.io/ingress.class: traefik-{{ .traefik }}
+spec:
+  entryPoints: {{ toJson (.entryPoints | default (list "web" "websecure")) }}
+  routes:
+    {{- range .routes }}
+    {{- $namespace := .namespace | default $entry.namespace }}
+    {{- $backend := printf "%s-%s" $namespace .service }}
+    {{- $_ := set $backends $backend (printf "%s.%s" .service $namespace) }}
+    - kind: Rule
+      match: {{ printf "Host(`%s`) && %s(`%s`)" .host (ternary "Path" "PathPrefix" (eq .pathType "Exact")) (.path | default "/") | quote }}
+      {{- with $entry.middlewares }}
+      middlewares:
+        {{- range . }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      services:
+        - name: {{ $backend }}
+          port: {{ .port }}
+          {{- if .mtls }}
+          {{- $_ := set $mtlsBackends $backend (printf "%s.%s" .service $namespace) }}
+          scheme: https
+          serversTransport: {{ $backend }}-mtls
+          {{- else if .scheme }}
+          scheme: {{ .scheme }}
+          {{- end }}
+    {{- end }}
+  tls:
+    certResolver: letsencrypt
+{{- end }}
+{{- range .Values.ingressRouteTCPs }}
+{{- $backend := printf "%s-%s" .namespace .service }}
+{{- $_ := set $backends $backend (printf "%s.%s" .service .namespace) }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRouteTCP
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    kubernetes.io/ingress.class: traefik-{{ .traefik }}
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: {{ printf "HostSNI(`%s`)" .sni | quote }}
+      services:
+        - name: {{ $backend }}
+          port: {{ .port }}
+  tls:
+    passthrough: true
+{{- end }}
+{{- range $name, $target := $backends }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  type: ExternalName
+  # The final dot skips the search domains of the pod's resolv.conf.
+  externalName: {{ $target }}.svc.cluster.local.
+{{- end }}
+{{- range $name, $target := $mtlsBackends }}
+---
+# The routes with `mtls: true` to {{ $target }}: the client certificate traefik-tls, and only the
+# internal CA for the server certificate of the service.
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: {{ $name }}-mtls
+  namespace: {{ $.Release.Namespace }}
+spec:
+  # The ExternalName ends with a dot, and the certificate has no IP address, so the name is set.
+  serverName: {{ $target }}.svc.cluster.local
+  certificatesSecrets:
+    - traefik-tls
+  # ca.crt of the same Secret: the CA of the internal ClusterIssuer.
+  rootCAsSecrets:
+    - traefik-tls
+{{- end }}
+{{- range $name, $spec := .Values.middlewares }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+{{ toYaml $spec | indent 2 }}
+{{- end }}
+{{- range $name, $property := .Values.basicAuth }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}-basicauth
+  namespace: {{ $.Release.Namespace }}
+spec:
+  refreshInterval: 30s
+  secretStoreRef:
+    name: vault-cluster-secret-store
+    kind: ClusterSecretStore
+  target:
+    name: {{ $name }}-basicauth
+    creationPolicy: Owner
+    deletionPolicy: Delete
+  data:
+    - secretKey: users
+      remoteRef:
+        key: senaev-com-kv
+        property: {{ $property }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-basicauth
+  namespace: {{ $.Release.Namespace }}
+spec:
+  basicAuth:
+    secret: {{ $name }}-basicauth
+    removeHeader: true
+{{- end }}
+{{- end }}

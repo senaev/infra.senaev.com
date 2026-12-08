@@ -1,8 +1,8 @@
 import {
     describe, expect, it,
 } from 'vitest';
+import { extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
-import { extractLinks } from './extractLinks';
 import { createLinkIndex, resolveLink } from './resolveLink';
 
 const FILES = [
@@ -43,14 +43,18 @@ function resolve(markdown: string, sourcePath = 'periodic/day/2026-10-07.md') {
 
 describe('resolveLink', () => {
     it('resolves a unique note name anywhere in the vault, case-insensitively', () => {
-        expect(resolve('[[madrid]]')).toEqual({
+        const absolutePath = resolve('[[madrid]]');
+
+        expect(absolutePath).toEqual({
             status: 'resolved',
             path: 'places/cities/Madrid.md',
         });
     });
 
     it('reports a name that several notes share instead of picking one', () => {
-        expect(resolve('[[Ideas]]')).toEqual({
+        const absolutePath = resolve('[[Ideas]]');
+
+        expect(absolutePath).toEqual({
             status: 'ambiguous',
             candidates: [
                 'archive/Ideas.md',
@@ -60,62 +64,84 @@ describe('resolveLink', () => {
     });
 
     it('resolves a path from the vault root exactly', () => {
-        expect(resolve('[[notes/Ideas]]')).toEqual({
+        const absolutePath = resolve('[[notes/Ideas]]');
+
+        expect(absolutePath).toEqual({
             status: 'resolved',
             path: 'notes/Ideas.md',
         });
     });
 
     it('resolves a partial path by its ending, and reports it when that is ambiguous', () => {
-        expect(resolve('[[DataDog/Flex]]')).toEqual({
+        const absolutePath2 = resolve('[[DataDog/Flex]]');
+
+        expect(absolutePath2).toEqual({
             status: 'resolved',
             path: 'work/DataDog/Flex.md',
         });
-        expect(resolve('[[Flex]]')).toMatchObject({ status: 'ambiguous' });
+        const absolutePath = resolve('[[Flex]]');
+
+        expect(absolutePath).toMatchObject({ status: 'ambiguous' });
     });
 
     it('resolves attachments by their full file name', () => {
-        expect(resolve('![[photo.png]]')).toEqual({
+        const absolutePath = resolve('![[photo.png]]');
+
+        expect(absolutePath).toEqual({
             status: 'resolved',
             path: '_Resources/photo.png',
         });
     });
 
     it('resolves Markdown links relative to the note first', () => {
-        expect(resolve('[a](../../Apache.md)')).toEqual({
+        const absolutePath = resolve('[a](../../Apache.md)');
+
+        expect(absolutePath).toEqual({
             status: 'resolved',
             path: 'Apache.md',
         });
-        expect(resolve('[a](Madrid.md)', 'places/cities/Other.md')).toEqual({
+        const absolutePath2 = resolve('[a](Madrid.md)', 'places/cities/Other.md');
+
+        expect(absolutePath2).toEqual({
             status: 'resolved',
             path: 'places/cities/Madrid.md',
         });
     });
 
     it('never resolves a relative path that climbs out of the vault', () => {
-        expect(resolve('[a](../../../Apache.md)')).toEqual({ status: 'unresolved' });
+        const absolutePath = resolve('[a](../../../Apache.md)');
+
+        expect(absolutePath).toEqual({ status: 'unresolved' });
     });
 
     it('resolves a link with only a heading or block to the note itself', () => {
-        expect(resolve('[[#^abc]]', 'Apache.md')).toEqual({
+        const absolutePath = resolve('[[#^abc]]', 'Apache.md');
+
+        expect(absolutePath).toEqual({
             status: 'resolved',
             path: 'Apache.md',
         });
     });
 
     it('reports a frontmatter alias match separately, because Obsidian does not resolve it', () => {
-        expect(resolve('[[Юля]]')).toEqual({
+        const absolutePath = resolve('[[Юля]]');
+
+        expect(absolutePath).toEqual({
             status: 'alias',
             candidates: ['_people/@luli.md'],
         });
     });
 
     it('reports a missing target as unresolved', () => {
-        expect(resolve('[[Nowhere]]')).toEqual({ status: 'unresolved' });
+        const absolutePath = resolve('[[Nowhere]]');
+
+        expect(absolutePath).toEqual({ status: 'unresolved' });
     });
 
     it('does not try to resolve external links', () => {
-        expect(resolve('[x](mailto:a@b.c)')).toEqual({
+        const absolutePath = resolve('[x](mailto:a@b.c)');
+
+        expect(absolutePath).toEqual({
             status: 'external',
             url: 'mailto:a@b.c',
         });

@@ -1,10 +1,10 @@
 import { posix } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { type ExtractedLink, extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
 import { readVaultNotes } from '../access/readVaultNotes';
 import { normalizeVaultPath, resolveExistingNote } from '../access/vaultAccess';
-import { type ExtractedLink, extractLinks } from '../markdown/extractLinks';
 import {
     createLinkIndex, type LinkIndex, type LinkResolution, resolveLink,
 } from '../markdown/resolveLink';
@@ -116,7 +116,10 @@ export async function linksCommand(config: VaultToolsConfig, input: LinksCommand
                 await execution.checkpoint();
             }
 
-            outgoing.push(describeLink(link, resolveLink(index, path, link)));
+            const linkTarget = resolveLink(index, path, link);
+            const description = describeLink(link, linkTarget);
+
+            outgoing.push(description);
         }
     }
 

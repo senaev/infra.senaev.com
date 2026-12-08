@@ -3,7 +3,8 @@ import { Readable } from 'node:stream';
 import type {
     FastifyPluginCallback, FastifyReply, FastifyRequest,
 } from 'fastify';
-import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { AccessTokenCheck } from '../oauth/authorizationServer';
 import { sendBearerChallenge } from '../oauth/sendBearerChallenge';
@@ -47,9 +48,10 @@ function parseJsonRpcMessage(body: unknown): Record<string, unknown> | undefined
     }
 
     try {
-        const message: unknown = JSON.parse(body.toString('utf8'));
+        const text = body.toString('utf8');
+        const message: unknown = JSON.parse(text);
 
-        return isObject(message) ? message : undefined;
+        return isObjectOrArray(message) ? message : undefined;
     } catch {
         return undefined;
     }
@@ -62,7 +64,7 @@ function describeJsonRpcMessage(message: Record<string, unknown> | undefined) {
 
     return {
         method: message.method,
-        tool: isObject(message.params) ? message.params.name : undefined,
+        tool: isObjectOrArray(message.params) ? message.params.name : undefined,
     };
 }
 
@@ -85,7 +87,7 @@ function forwardedRequestHeaders(request: FastifyRequest): Record<string, string
     for (const name of FORWARDED_REQUEST_HEADERS) {
         const value = request.headers[name];
 
-        if (typeof value === 'string') {
+        if (isString(value)) {
             headers[name] = value;
         }
     }

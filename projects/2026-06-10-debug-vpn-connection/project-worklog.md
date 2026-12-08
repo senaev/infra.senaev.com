@@ -1,3 +1,378 @@
+## 2026-11-27 15:10 UTC — Round 9 result: profile 10 works from home and beats profile 1
+
+Home probes, 3 h after #348 (`increase(vpn_probe_checks_total[3h])`, VPN route): profile 10
+247 success / 0 failure, profile 1 247 / 0, profile 9 15 / 151. Mean durations of the parity checks
+(`avg_over_time(vpn_probe_duration_seconds[3h])`, VPN vs direct): Cloudflare 1 MiB 0.80 vs 0.89 s
+(profile 10) and 1.38 vs 0.73 s (profile 1); 4 MiB 1.79 vs 1.03 and 2.22 vs 1.02; httpbingo 64 KiB
+0.59 vs 1.30 and 1.55 vs 1.68. The user: profiles 9 and 10 work on mobile data. So salamander passes
+where plain QUIC is dropped on the way home. Decision (round 10): profile 10 first in the
+subscription, profile 9 off, the profile 1 alert generalized per profile to 1 and 10; the new
+expression, run on live data with profile 9 included, gave 0 for 1 and 10 and 1 for 9.
+
+## 2026-11-27 11:50 UTC — Round 8 result: the server answers, the QUIC handshake is dropped after FirstVDS
+
+#347 deployed at 10:27 UTC; `xray-hysteria-firstvds` runs with `host_network="true"`. The h3 test
+from outside Russia still gets no reply (43 of 43), h2 still gets its close. tcpdump on firstvds
+(user) while the test ran:
+
+```
+14:30:28.623156 ens3  In  IP 47.58.178.47.52269 > 157.22.197.112.443: UDP, length 1200
+14:30:28.710379 ens3  Out IP 157.22.197.112.443 > 47.58.178.47.52269: UDP, length 1280
+14:30:28.710422 ens3  Out IP 157.22.197.112.443 > 47.58.178.47.52269: UDP, length 1280
+14:30:28.710457 ens3  Out IP 157.22.197.112.443 > 47.58.178.47.52269: UDP, length 1280
+...
+IpFragFails 2, UdpSndbufErrors 0; ens3 mtu 1500
+```
+
+So the host-network fix was needed (in the pod nothing of this size left), but the replies are lost
+after ens3. A size test: a Python sender on firstvds UDP 40000 answered each packet of a receiver
+here with random packets of 100–1472 B and two with a QUIC long header (0xc3, version 1), 600 and
+1280 B. All sizes and both QUIC-shaped packets arrived (11:43 UTC). Profile 9 from home: VPN checks
+fail as before (about 26 of 28 per 30 min; the 2–3 successes per window were there before the
+deploy). The drop needs the real QUIC handshake, which anyone can decrypt (the Initial keys come from
+the client's connection ID) to see the TLS ServerHello. Decision (round 9): profile 10, the same
+server with salamander on UDP 47443; profile 9 stays as the control.
+
+## 2026-11-27 — Round 8: profile 9 fails because the pod MTU drops the QUIC handshake
+
+Profile 9 fails from home (probe: `handshake did not complete in time`) and on the user's phone over
+mobile data, where profile 1 works. tcpdump on firstvds (user): home Initials (1250 B) reach the pod
+through the hostPort DNAT; only small packets (96 B, 37 B) go back; the client resends its Initial.
+
+A hand-built QUIC v1 Initial (Node, [`sources/quic-initial-probe.mjs`](sources/quic-initial-probe.mjs), decrypts the server's Initial) from
+a cloud host outside Russia, checked first on cloudflare.com (ServerHello + 3 Handshake packets):
+
+```
+== 157.22.197.112 443 senaev.ru h3
+no reply in 4 s
+== 157.22.197.112 443 senaev.ru h2
+<- 45 B from 157.22.197.112:443
+   Initial pn=0 45 B: CONNECTION_CLOSE(code=0x178 (TLS alert 120), frame=0, reason="")
+```
+
+Xray answers small packets at once, but sends nothing when it must send its certificate flight. The
+pod MTU is ~1280 (tailscale0 1350 minus VXLAN), and quic-go's packets are 1280 bytes of UDP payload
+(1308 on the wire); Xray's Hysteria listener does not set `InitialPacketSize` (hub.go), and quic-go
+allows no less than 1200. TCP (profile 1) adapts its MSS, so only QUIC is hit. Fix: the firstvds
+instance runs with `hostNetwork` (ens3, MTU 1500). UDP 443 then goes through the INPUT chain, where
+ufw must allow it.
+
+## 2026-11-27 — Profile 9: Hysteria2 to FirstVDS, exit Hetzner (user request)
+
+The user asked for profile 1's route with Hysteria as the FirstVDS entry. `xrayHysteria` became a list
+of instances (node, certificate, exit); the Hetzner instance stays off, the new `firstvds` instance
+listens on UDP 443 with the senaev.ru certificate from Traefik on firstvds and sends traffic to
+`xray-vpn-hetzner:1080`, like profile 1. Stacked on round 7 (#341), which turns off profiles 6–8.
+
+## 2026-11-26 23:30 UTC — Round 6 result: profile 1 at parity when FirstVDS is healthy; FirstVDS stalled 2 h
+
+- iperf3 at 100 Mbit/s (#332): firstvds → hetzner 99.8 Mbit/s (cap); hetzner → firstvds 38.5
+  (20:39, during the stall), 83.0 (21:33), 76.3 (22:25) Mbit/s. From 30 s CPU windows FirstVDS ran
+  ~85–100 % during the 10 s tests: the CPU caps the tunnel at ~80 Mbit/s, above profile 1's needs.
+- Profile 1 parity, 6 h (Datadog): Cloudflare 4 MiB VPN 1.57–1.68 s when healthy vs direct 1.72 s mean;
+  `tls_ms` ~730–770 vs ~590 direct (connection setup +150 ms); 28 failures, all 10 s timeouts, all
+  in 19:40–21:30.
+- 19:40–21:30: smokeping to firstvds from hetzner/madrid/home 0.5–16 s (normally 17–70 ms); hetzner →
+  senaev.ru public 70–80 ms; FirstVDS CPU minutes with busy=1 and steal=0 (paused VM). Hetzner's other
+  links normal. After 21:28 steal ~1.5 % (was ~15 %). Not caused by our tests (19:43 timeout came first).
+- Decision (round 7): alerts for profile 1 failures and FirstVDS stalls; turn off profiles 6/7/8.
+  Propose a second Russian entry VPS to the user.
+
+## 2026-11-26 — Round 5 result; FirstVDS ↔ Hetzner public path blocked; round 6 measures the tunnel
+
+- Home: profiles 6, 7, 8 fail everything. On Hetzner (user ran it) no conntrack entry for UDP
+  47443/443/41642 and the hostPort DNAT counters stay flat for a minute; Tailscale's UDP 41641
+  flows (also from FirstVDS) are `[ASSURED]`. The home ISP drops all three UDP shapes.
+- From FirstVDS (user ran it): `000 connect=0.000000` 10 of 10 to https://senaev.com/ (public IP),
+  `200 connect≈0.02` 10 of 10 with `--resolve senaev.com:443:100.120.76.115` (Tailscale); TCP 22
+  and 80 to 77.42.120.71 fail; ping 17 ms OK; Cloudflare 200. Hetzner: no rule with `157.22`, no
+  fail2ban/crowdsec. A filter on the path, most likely at FirstVDS's provider, since ~17:00 UTC.
+- Profile 1 after the FirstVDS fix: 4 MiB 1.76–2.12 s vs 1.03–1.21 s direct, ~30 Mbit/s ceiling.
+  Decision: measure the FirstVDS ↔ Hetzner Tailscale link at 100 Mbit/s with the iperf3 monitor
+  (per-test `bitrateMbps`, agent CPU limit 0.5) to tell CPU/plan from the home leg.
+
+## 2026-11-25 18:00–19:00 UTC — UDP to Hetzner stopped; FirstVDS overload took senaev.ru down
+
+- Profile 6 from FirstVDS passed every check until ~16:55 UTC, then failed everything. The
+  `xray-hysteria` server logged its last `tunnelling request` at 16:59:27 and nothing after, also
+  on UDP 443 and on `xray-wireguard` (41642) after #308. No deploy touched networking then
+  (#321 was the Obsidian plugin). Asked the user for `iptables -t nat` and `journalctl` on Hetzner.
+- The #308 deploy restarted 4 probe pods on FirstVDS (1 vCPU, 1 GB): CPU 100 % 17:56–18:03,
+  disk reads ~200 MB/s, node NotReady once; senaev.ru (Traefik on FirstVDS) timed out 17:54:30–
+  18:04:30. Underlying: since otel-agent arrived (2026-11-22 ~21:00 UTC) the node swaps 5–7 MB/s
+  each way, 1,200–1,800 major faults/s, 35–59 MB/s reads. #323 removed probes 7/8 there; this
+  change removes `vpn-probe-6-firstvds` and `vpn-source-control-firstvds` (~40 MB RSS, ~100 MB
+  working set); otel-agent's limit goes 256Mi → 128Mi in a separate PR.
+- iperf3 home → Hetzner over Tailscale is ~2 Mbit/s these hours, not 19.9: "Tailscale UDP passes
+  from home" does not hold right now.
+
+## 2026-11-25 — Profile 6 passes from FirstVDS only; round 5 probes UDP 443 and WireGuard
+
+#304 deployed `vpn-probe-6-firstvds`. Parity over 24 h (VictoriaMetrics,
+`sum by (profile, result) (increase(vpn_probe_checks_total{check=~"parity_.*", route="vpn"}[24h]))`):
+
+```
+⚡ 6. hetzner UDP → freedom                 failure 509  success 0
+⚡ 6. hetzner UDP → freedom (from firstvds) failure 0    success 236
+🇫🇮 1. firstvds → hetzner                   failure 5    success 503
+🇷🇺 3. hetzner → senaev-media               failure 323  success 187
+💄 4. hetzner → freedom                     failure 322  success 185
+```
+
+The Hysteria2 server and config work; the home ISP drops Hysteria2 with salamander on UDP
+47443, while Tailscale's WireGuard to Hetzner passes. Happ docs list VLESS, VMess, Socks5,
+Trojan, Shadowsocks and Hysteria2 only, so WireGuard cannot be a Happ profile.
+
+Decision: test two UDP shapes at once, each from home and from FirstVDS: profile 7, Hysteria2 on
+UDP 443 without obfuscation (Happ-compatible; never really tested from home, #260 was blocked by
+our NetworkPolicy), and profile 8, WireGuard on UDP 41642 (probe only, `subscription: false`).
+Their results tell "unknown UDP is dropped" from "QUIC is dropped" from "only Tailscale passes".
+The xray-vpn servers render unchanged (helm template diff against main); the render script
+gets the WireGuard key macros only in `xray-wireguard`.
+
+The playbook is now in [VPN-REPAIR-PLAYBOOK.md](VPN-REPAIR-PLAYBOOK.md) (agreed with the user
+on 2026-11-25).
+
+## 2026-11-24 22:25 UTC — UDP allowed, profile 6 still gets no answer; probe it from FirstVDS
+
+#281 deployed (run 45499675087, success): the probe NetworkPolicy allows UDP 47443. Profile 6
+still fails every VPN check from home, with the same client error at `info`:
+
+```
+22:16:42 app/proxyman/outbound: failed to process outbound traffic > proxy/hysteria: failed to find an available destination > timeout: no recent network activity
+```
+
+`xray-hysteria` logged nothing in 3 h besides its start. Parity over 6 h (Datadog
+`@check:parity_* @route:vpn`): profile 1 130/131, profile 3 48/131, profile 4 50/129, profile 6
+0/133. Hetzner side is ruled out as far as visible: hostPort DNAT in iptables, no Hetzner Cloud
+firewall.
+
+Decision: probe profile 6 also from firstvds (`vpnProbe.remoteSources`), outside the home ISP.
+If it passes there, the home ISP drops this UDP; if it fails there too, the problem is on the
+Hetzner side or in the config. The existing probe Deployments render unchanged (helm template
+diff); only `vpn-probe-6-firstvds` is added. Its logs are not in Datadog (no agent on
+firstvds); the result is in VictoriaMetrics, profile `⚡ 6. hetzner UDP → freedom (from firstvds)`.
+
+## 2026-11-22 — Profile 6 "failures" were our NetworkPolicy, not the ISP
+
+After #261 (UDP 47443, salamander) the probe's Xray client logged for every attempt
+`proxy/hysteria: failed to find an available destination > timeout: no recent network
+activity`, and `xray-hysteria` logged no incoming attempt. On hetzner (user ran it):
+`iptables -t nat -S | grep 47443` shows the CNI hostPort DNAT to the pod
+(`-p udp --dport 47443 -j DNAT --to-destination 10.42.0.223:47443`); the Hetzner Cloud console
+has 0 firewalls. Cause: the `vpn-probe` NetworkPolicy allowed public egress only on TCP 443,
+so the probe's UDP packets were dropped inside the cluster on senaev-media. Both #260 and
+#261 results for profile 6 are therefore invalid; the ISP was never tested. Happ is not
+affected by this policy.
+
+Fix: egress UDP `xrayHysteria.port` for the probe pods. Also the CodeRabbit note on #261:
+`--invalid` replaces only the first credential macro, even when the obfs password uses the
+same seed.
+
+## 2026-11-20 22:50 UTC — Profile 6 fails on UDP 443; add salamander and a high port
+
+#260 deployed 22:21 UTC (deploy run 44827767189 succeeded). `xray-hysteria` started cleanly
+(Datadog `kube_deployment:xray-hysteria`):
+
+```
+22:21:23 certificate-init  Updated tls.crt for senaev.com
+22:21:23 certificate-init  Updated tls.key for senaev.com
+22:21:24 xray              [Warning] core: Xray 26.9.30 started
+```
+
+`vpn-probe-6`, every VPN check failed at once while direct passed:
+
+```
+22:21:50 parity_httpbingo_16384 vpn    ok=false curl_exit=35 bytes=0 tls_ms=0 stage=setup
+22:22:20 parity_httpbingo_16384 vpn    ok=false curl_exit=35 bytes=0 tls_ms=0 stage=setup
+22:22:41 parity_httpbingo_65536 vpn    ok=false curl_exit=35 bytes=0 tls_ms=0 stage=setup
+22:22:30 parity_httpbingo_16384 direct ok=true  bytes=16384
+```
+
+The client logged nothing at `warning`: in Xray 26.9.30 Hysteria errors are logged at `info`
+(`proxy/hysteria/client.go`). The three xray-vpn pods kept their names (not restarted).
+
+Decision (user approved "prepare fix"): salamander obfuscation (Xray `finalmask.udp`
+`salamander`, checked in the source at tag v26.9.30) with the password derived from seed
+`6-obfs`, port UDP 47443 instead of 443, `info` logs on the server and the probe client. The
+probe now derives every `{XRAY_USER_UUID:<seed>}` macro in a link; `--invalid` still changes
+only the first (the user credential).
+
+Prediction: profile 6 passes parity; if not, the `info` logs show whether the QUIC handshake
+times out (packets dropped) or is rejected.
+
+## 2026-11-20 20:45 UTC — Round 4: freeze is not daily; add a Hysteria2 (UDP) profile
+
+24 h after #240 (deployed 2026-11-19 22:25 UTC). Hourly VPN failure of httpbingo parity:
+profiles 3/4 94–100 % until 08:00, 33–50 % in 08:00–09:00, 0 % from 09:00 to
+20:30 UTC (profile 4: 11 % in two hours). Profile 1: 0 % every hour. Failure stages today
+(Datadog `@check:parity_* @route:vpn @ok:false`):
+
+```
+profile 3: transfer 169 (avg 22365 bytes), setup 7, response 1
+profile 4: transfer 170 (avg 19920 bytes), setup 6, response 4
+profile 1: setup 1
+```
+
+Cloudflare 4 MiB median ms, night 23:00–14:00 / evening 15:00–20:30: direct 925–983 /
+1176–1200; profile 1 VPN 1408 / 1686; profile 3 5066 / 4771; profile 4 1466 / 1526.
+Leg checks (VictoriaMetrics mean success duration, 3 h windows): FirstVDS Cloudflare 4 MiB
+0.64–0.71 s at night, 0.86–1.13 s 14:00–20:00; FirstVDS senaev.com 512 KiB 0.33–0.52 s;
+Hetzner 0.26–0.33 s and 0.16–0.25 s. FirstVDS pod logs are not in Datadog (no agent on that
+node); its leg results are only in VictoriaMetrics.
+
+iperf3 (2 h means): senaev-media → hetzner 19.80–19.86 Mbit/s all day, including 00:00–08:30
+while VLESS/TCP to Hetzner froze; hetzner → firstvds 20, dips to 13.0 in the windows ending
+10:00 and 20:00; firstvds → hetzner and senaev-media → firstvds 20.
+
+Decision (user approved the UDP idea on 2026-11-19): add Hysteria2 in Xray 26.9.30 (the
+release has `proxy/hysteria` and the `hysteria` transport, version 2, inbound and outbound;
+checked in the source at tag v26.9.30). Separate Deployment `xray-hysteria` on hetzner, UDP
+443 hostPort (Traefik binds only TCP 80/443), TLS from Traefik's Let's Encrypt `acme.json`
+(copied by an init container and an hourly sidecar; Xray reloads files hourly), auth = UUID
+seed 6, exit freedom. Subscription profile 6 and `vpn-probe-6` (parity, throughput, matrix).
+iperf3 pairs hetzner → senaev-media and firstvds → senaev-media added. The three xray-vpn
+Deployments render byte-identical to main (helm template diff), so the Reality profiles do
+not restart.
+
+Prediction: profile 6 passes parity during the next TCP freeze of profiles 3/4, and its 4 MiB
+time is within ~1.5× direct. iperf3 hetzner → senaev-media stays near 20 Mbit/s.
+
+## 2026-11-19 22:10 UTC — Round 3: evening Hetzner freeze is back; profile 1 survives
+
+24 h after #233 (deployed 2026-11-18 22:58 UTC). Parity counts 22:58–21:58 UTC (VPN
+success/total, direct always 130–131/131 or 44/44):
+
+```
+profile 1: httpbingo 16K 130/131, 64K 130/131, 256K 128/131; cloudflare 1M 44/44, 4M 43/44
+profile 3: httpbingo 16K 89/131, 64K 91/131, 256K 87/131;     cloudflare 1M 29/44, 4M 29/44
+profile 4: httpbingo 16K 90/131, 64K 89/131, 256K 89/131;     cloudflare 1M 28/44, 4M 29/44
+```
+
+Hourly VPN failure (httpbingo parity) on profiles 3/4: 0 until 14:00 UTC, 33 % in
+14:00–15:00, 94–100 % from 15:00 to now (22:00). Profile 1: 0–17 %, 3 % overall. Failure
+stages 14:00–22:00: profile 3 transfer 140, setup 12, response 2; profile 4 transfer 149,
+response 5, setup 1 (avg 3.5–6 KB received); profile 1 setup 6. Datadog
+`service:vpn-probe @check:parity_* @route:vpn @ok:false`.
+
+Uncapped Cloudflare download, median ms night (23:00–14:00) vs evening (15:00–22:00):
+direct 4 MiB ~950 vs ~1060; profile 1 VPN 4 MiB 1437 vs 5488 (p90 8187); profile 3 6065 vs
+none; profile 4 1495 vs none. Profile 1 successful parity TLS setup in the evening: mean
+1627 ms, p95 5712 ms. 7 h failure rates: `senaev.ru` HEAD from home 10.6 %, from Hetzner
+8.5 %; profile 1 `transfer_cloudflare_4096` (3 s budget) 38 %.
+
+Unrelated deploys at 21:48–21:58 UTC (#239 Codex, diary) restarted the VPN pods; all are
+Running with no restarts.
+
+Decision: profile 1 is the production route (already first in the subscription). Round 3
+measures where profile 1 loses speed in the evening: new `leg_cloudflare_4194304` and
+`leg_hetzner_524288` (uncapped, direct) on the FirstVDS and Hetzner source-control pods,
+every 30–31 min, plus a dashboard panel. The endpoint caps responses at 512 KiB.
+
+Prediction: in the evening FirstVDS downloads slow down (both targets) while Hetzner
+stays fast — FirstVDS itself is the bottleneck. If only FirstVDS → senaev.com slows, the
+middle leg is throttled.
+
+## 2026-11-18 22:30 UTC — Round 2: VPN recovered; measure speed
+
+Analysis of 2 h after #226 (deployed ~20:20 UTC) plus the day's trend (VictoriaMetrics
+`vpn_probe_checks_total`, Datadog `service:vpn-probe`).
+
+VPN-route failure rate, httpbingo and Cloudflare transfers, profiles 1/3/4, 20-minute
+windows ending at: 19:20 23 %, 19:40 17 %, 20:00 7 %, 20:20 8 %, 20:40 9 %, 21:00 0 %,
+21:20 0 %. Direct Cloudflare failure rate: ~50 % until 20:00, 6 % at 20:20, then 0 %. The
+recovery started before #226, which changed no path. Hourly VPN failure rate earlier in
+the day: 22–28 % 08:00–14:00, 7–20 % 14:00–17:00, 35–50 % 17:00–19:00.
+
+Parity since #226: 103/104 VPN vs 103/103 direct across profiles 1/3/4 and 16/64/256 KiB.
+VPN failures since 20:20: profile 1 `transfer_httpbingo_16384` and
+`transfer_cloudflare_65536` at 20:32 (curl 28, no TLS = setup stall); profile 4
+`parity_httpbingo_262144` at 21:16 (curl 28 after 61140 bytes = transfer stall). None
+after 21:17. `senaev.ru` failures fell to 0.5–1 %.
+
+Mean 256 KiB parity duration (ms): direct ~8700 on every profile (the probe's own 32 KiB/s
+cap); VPN 8850 (profile 1), 9740 (profile 3), 8900 (profile 4). Successful VPN setups take
+~1.3 s to TLS and ~1.6 s to first byte, far below the 10 s budget.
+
+Change: `request()` takes `limit_rate` (default 32768, unchanged for every existing
+check). New `parity_cloudflare_{1048576,4194304}` downloads run uncapped right after
+every third parity round in the same worker (no overlap with parity pairs), budget 10 s
+connect + size at 128 KiB/s (18 s / 42 s). New counter
+`vpn_probe_success_duration_seconds_total` gives mean successful download time; new
+dashboard panel compares it VPN vs direct. Traffic: ~30 MiB per run, ~1.4 GB/day.
+
+Prediction: uncapped downloads succeed on both routes; VPN time within ~1.5× direct on
+profiles 1 and 4 and slower on profile 3 (exit in Russia). If parity success drops again
+at a similar time in the next 24 h, the external change (likely ISP policy) is time-of-day
+dependent.
+
+## 2026-11-18 20:30 UTC — Round 1: ISP behaviour changed; measure production parity
+
+Agreed round workflow with the user (see README "Round workflow"). Retired
+`project-status.md`; its last content (stale since #165) is kept below.
+
+Analysis of the 3 days after #202 (Datadog logs, VictoriaMetrics). At ~13:30 UTC on
+2026-11-18, with no deploy, the home source changed. 15-minute timeline of direct
+`transfer_https_hetzner_65536` on vpn-probe-4:
+```
+13:15 false x3
+13:30 false x1, true x2
+13:45 true x2 ... 19:45 true x3   (one failure at 16:15)
+```
+6-hour counts before → after, home (vpn-probe-4) vs Hetzner source:
+```
+transfer_h1_fresh_endpoint_65536   home 0/34 -> 8/8      hetzner 34/34
+transfer_https_hetzner_65536       home 0/66 -> 65/66    hetzner 65/65
+transfer_cloudflare_16384 direct   home ok   -> 0/18 (curl 28, tls_ms 0)
+website_senaev_ru (all sources)    ~100% until 15:30, then 81-90% from home and hetzner
+```
+Every VPN-route failure after 14:00 on home is `curl_exit=28` with `tls_ms=0` (no
+partial transfers). Socket samples of a failed exit gate:
+```
+1.098: #1 ESTAB rx5993 tx2733/2732 rq0 sq0
+2.111: #1 ESTAB rx5993 tx2733/2732 rq0 sq0
+```
+So entry TLS completes and the inner request gets nothing back; no SYN-SENT sockets
+in any failed arm. The old ~20 KB freeze is gone; direct Cloudflare from home is now
+blocked, which invalidates every Cloudflare comparison.
+
+Decision: measure what "repaired" means directly. New `parity_loop` per production probe:
+every 600-660 s, httpbingo 16/64/256 KiB directly and through the profile, alternating
+order, 10 s setup budget, `failure_stage` (setup/response/transfer). Profile 3
+(hetzner → senaev-media) joins profiles 1 and 4; profile 5 (IPv6) stays off because home
+has no IPv6. New Grafana panel "Production parity". Planned bodies: 672 KiB per
+probe per round, ~3 probes x ~140 rounds/day ≈ 270 MiB/day. Existing diagnostics unchanged.
+126 Python tests pass; Helm renders replicas 1/3/4 = 1, 5 = 0.
+
+Previous `project-status.md`, verbatim:
+```
+- [ ] Restore reliable VPN access from the affected Russian ISPs.
+
+## Current stage
+
+#155 merged at0428b757; deployment43307488174 succeeded. All5 website smoke
+checks passed. Live Grafana has current-status/duration/age panels; fresh
+website_senaev_ru metrics show success for home and Hetzner. Logs confirm200,
+curl0, home879ms and Hetzner623ms at21:14 UTC. These are website availability
+results, not evidence that the VPN candidate is repaired.
+
+#158 fresh8KiB controls deployed. Before the availability rollout reset counters,
+home4/8KiB passed2/2 each and16KiB failed2/2; Hetzner all3 sizes passed3/3.
+Exit checks passed. Preliminary sample only; compare direct controls and more rounds.
+
+## Prepared next step
+
+PR #165 appends independent fresh12KiB after existing4/16/8KiB. Same exit,
+TLS/time/rate/byte-count and lifecycle guards; earlier failure does not suppress
+it. Adds28KiB planned response allowance per eligible cycle, not wire-byte limit.
+94 tests and local real-process integration pass; CI/review pending. Not merged
+or deployed. [Evidence and interpretation](H1-PAYLOAD-VALIDATION.md).
+
+No host networking, server/credential/privilege or production subscription changes.
+FirstVDS entry-only; Hetzner and senaev-media remain exits. Original failed
+candidate acceptance stays failed; no Happ profile promotion is justified.
+```
+
 ## 2026-11-14 19:38 UTC — Prioritized five-minute endpoint pair
 
 Prioritize the16KiB same-endpoint direct/XHTTP pair in a dedicated serial worker

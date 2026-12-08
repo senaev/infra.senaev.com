@@ -34,7 +34,9 @@ describe('mapObjectValues', () => {
         ret,
     ]) => {
         test(`${JSON.stringify(obj)} -> ${ret}`, () => {
-            expect(mapObjectValues(obj, (value, key) => `${key}-${value}`)).to.eql(ret);
+            const mapObjectValuesResult = mapObjectValues(obj, (value, key) => `${key}-${value}`);
+
+            expect(mapObjectValuesResult).to.eql(ret);
         });
     });
 

@@ -19,7 +19,7 @@ const PAGES = [
 // Short link: cluster-helper → obsidian-sync.
 const SHORT_LINK = {
     url: 'https://s.senaev.com/1bxsl9',
-    location: 'https://senaev.com/cv/5min',
+    location: 'https://senaev.com/cv',
 };
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -46,6 +46,8 @@ describe('public websites', () => {
         const response = await request(SHORT_LINK.url);
 
         expect(response.status).toBe(302);
-        expect(response.headers.get('location')).toBe(SHORT_LINK.location);
+        const item = response.headers.get('location');
+
+        expect(item).toBe(SHORT_LINK.location);
     });
 });

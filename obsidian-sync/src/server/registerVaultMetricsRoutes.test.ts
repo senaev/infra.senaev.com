@@ -7,34 +7,43 @@ import { join } from 'node:path';
 import {
     afterEach, expect, it,
 } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
 
-import { createVaultServer } from './createVaultServer';
-import { registerInternalTokenCheck } from './registerInternalTokenCheck';
+import { logger } from '../logger';
+
 import { registerVaultMetricsRoutes } from './registerVaultMetricsRoutes';
 
-const token = 'telemetry-internal-secret';
-const servers: ReturnType<typeof createVaultServer>[] = [];
+const servers: FastifyInstance[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-    await Promise.all(servers.map((server) => server.close()));
-    await Promise.all(roots.map((root) => rm(root, {
+    const serversItems = servers.map((server) => server.close());
+
+    await Promise.all(serversItems);
+    const rootsItems = roots.map((root) => rm(root, {
         recursive: true,
         force: true,
-    })));
+    }));
+
+    await Promise.all(rootsItems);
     servers.length = 0;
     roots.length = 0;
 });
 
-it('exposes only the scrape metrics without credentials, while requiring auth for file details', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'vault-metrics-route-'));
+it('serves the scrape metrics', async () => {
+    const tempDir = tmpdir();
+    const vaultMetricsRoutePath = join(tempDir, 'vault-metrics-route-');
+    const root = await mkdtemp(vaultMetricsRoutePath);
 
     roots.push(root);
-    await writeFile(join(root, 'file.csv'), 'hello');
-    const server = createVaultServer();
+    const filePath = join(root, 'file.csv');
+
+    await writeFile(filePath, 'hello');
+    const server = Fastify({
+        loggerInstance: logger,
+    });
 
     servers.push(server);
-    registerInternalTokenCheck(server, token);
     registerVaultMetricsRoutes(server, root);
 
     const metrics = await server.inject({
@@ -46,35 +55,16 @@ it('exposes only the scrape metrics without credentials, while requiring auth fo
     expect(metrics.headers['content-type']).toMatch(/^text\/plain; version=0\.0\.4/u);
     expect(metrics.body).toContain('obsidian_vault_files_total 1');
     expect(metrics.body).toContain('obsidian_vault_scan_success 1');
-
-    const forbidden = await server.inject({
-        method: 'GET',
-        url: '/vault/file-stats',
-    });
-
-    expect(forbidden.statusCode).toBe(401);
-    const authenticated = await server.inject({
-        method: 'GET',
-        url: '/vault/file-stats',
-        headers: { authorization: `Bearer ${token}` },
-    });
-
-    expect(authenticated.statusCode).toBe(200);
-    expect(authenticated.json()).toMatchObject({
-        totalFiles: 1,
-        largest: {
-            path: 'file.csv',
-            bytes: 5,
-        },
-    });
 });
 
 it('indicates scan failure instead of serving stale inventory as healthy', async () => {
-    const root = join(tmpdir(), 'this-vault-does-not-exist');
-    const server = createVaultServer();
+    const tempDir = tmpdir();
+    const root = join(tempDir, 'this-vault-does-not-exist');
+    const server = Fastify({
+        loggerInstance: logger,
+    });
 
     servers.push(server);
-    registerInternalTokenCheck(server, token);
     registerVaultMetricsRoutes(server, root);
     const metrics = await server.inject({
         method: 'GET',

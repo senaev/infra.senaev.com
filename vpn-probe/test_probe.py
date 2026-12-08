@@ -43,6 +43,132 @@ class ConfigTests(unittest.TestCase):
                 probe.client_config(link, 'b', 'p')
 
 
+HYSTERIA_LINK = 'hysteria2://{XRAY_USER_UUID:6}@senaev.com:443?sni=senaev.com'
+
+
+class HysteriaConfigTests(unittest.TestCase):
+    def test_derived_auth_verified_tls_and_no_direct_outbound(self):
+        config, seed = probe.client_config(HYSTERIA_LINK, 'base', 'public', port=1081)
+        expected = str(uuid.UUID(hashlib.sha256(b'base:6').hexdigest()[:32]))
+        outbound = config['outbounds'][0]
+        self.assertEqual(seed, '6')
+        self.assertEqual([x['protocol'] for x in config['outbounds']], ['hysteria'])
+        self.assertEqual(outbound['settings'], {'version': 2, 'address': 'senaev.com', 'port': 443})
+        stream = outbound['streamSettings']
+        self.assertEqual(stream['hysteriaSettings'], {'version': 2, 'auth': expected})
+        self.assertEqual(stream['tlsSettings'], {'serverName': 'senaev.com', 'alpn': ['h3'],
+                                                 'allowInsecure': False})
+        self.assertNotIn('finalmask', stream)
+        self.assertEqual(config['log']['loglevel'], 'info')
+        self.assertEqual(config['inbounds'][0], {'listen': '127.0.0.1', 'port': 1081, 'protocol': 'socks',
+                                                 'settings': {'auth': 'noauth', 'udp': False}})
+
+    def test_invalid_credentials_only_change_auth(self):
+        good, _ = probe.client_config(HYSTERIA_LINK, 'base', 'public')
+        bad, _ = probe.client_config(HYSTERIA_LINK, 'base', 'public', invalid=True)
+        good_auth = good['outbounds'][0]['streamSettings']['hysteriaSettings']
+        bad_auth = bad['outbounds'][0]['streamSettings']['hysteriaSettings']
+        self.assertNotEqual(good_auth['auth'], bad_auth['auth'])
+        bad_auth['auth'] = good_auth['auth']
+        self.assertEqual(good, bad)
+
+    def test_salamander_password_is_derived_and_not_randomized(self):
+        link = (HYSTERIA_LINK.replace(':443', ':47443')
+                + '&obfs=salamander&obfs-password={XRAY_USER_UUID:6-obfs}')
+        good, seed = probe.client_config(link, 'base', 'public')
+        bad, _ = probe.client_config(link, 'base', 'public', invalid=True)
+        expected = str(uuid.UUID(hashlib.sha256(b'base:6-obfs').hexdigest()[:32]))
+        self.assertEqual(seed, '6')
+        self.assertEqual(good['outbounds'][0]['settings']['port'], 47443)
+        for config in (good, bad):
+            self.assertEqual(config['outbounds'][0]['streamSettings']['finalmask'], {
+                'udp': [{'type': 'salamander', 'settings': {'password': expected}}]})
+
+    def test_invalid_changes_only_the_credential_when_seeds_repeat(self):
+        link = HYSTERIA_LINK + '&obfs=salamander&obfs-password={XRAY_USER_UUID:6}'
+        good, _ = probe.client_config(link, 'base', 'public')
+        bad, _ = probe.client_config(link, 'base', 'public', invalid=True)
+        good_stream = good['outbounds'][0]['streamSettings']
+        bad_stream = bad['outbounds'][0]['streamSettings']
+        self.assertNotEqual(good_stream['hysteriaSettings']['auth'], bad_stream['hysteriaSettings']['auth'])
+        self.assertEqual(good_stream['finalmask'], bad_stream['finalmask'])
+        self.assertEqual(good_stream['finalmask']['udp'][0]['settings']['password'],
+                         good_stream['hysteriaSettings']['auth'])
+
+    def test_rejects_insecure_or_incomplete_links(self):
+        for link in [HYSTERIA_LINK + '&insecure=1', HYSTERIA_LINK.replace('?sni=senaev.com', ''),
+                     HYSTERIA_LINK.replace(':443', ''), HYSTERIA_LINK + '&obfs=other&obfs-password=x',
+                     HYSTERIA_LINK + '&obfs=salamander', HYSTERIA_LINK.replace('sni=senaev.com', 'obfs=salamander&obfs-password=x')]:
+            with self.assertRaises(ValueError):
+                probe.client_config(link, 'b', 'p')
+
+
+WIREGUARD_LINK = ('wireguard://{XRAY_WIREGUARD_PRIVATE_KEY:8}@senaev.com:41642'
+                  '?publickey={XRAY_WIREGUARD_PUBLIC_KEY:8-server}&address=10.0.0.2/32&mtu=1280')
+# Computed by the server render script (Node.js) for XRAY_USER_UUID=base.
+NODE_PRIVATE_KEY_8 = 'gBDAxic3nmmxZ-bxic5bwiUDuG6dFraaPIb_FccZJ0Y'
+NODE_PRIVATE_KEY_8_SERVER = 'uMMtViQ4MP1h345JiSQBEr5bQtRlWGT6ThyNYMqT_VU'
+NODE_PUBLIC_KEY_8_SERVER = 'HWbRD0QPR6K8rX3oYvxSP3PqpUsW3mHevjAo92NixF8'
+
+
+def x25519_output(command, **kwargs):
+    keys = {NODE_PRIVATE_KEY_8_SERVER: NODE_PUBLIC_KEY_8_SERVER}
+    return Mock(returncode=0, stdout=f'PrivateKey: {command[-1]}\n'
+                f'Password (PublicKey): {keys[command[-1]]}\nHash32: x\n')
+
+
+class WireguardConfigTests(unittest.TestCase):
+    def test_private_key_matches_the_server_render_script(self):
+        self.assertEqual(probe.wireguard_private_key('base', '8'), NODE_PRIVATE_KEY_8)
+        self.assertEqual(probe.wireguard_private_key('base', '8-server'), NODE_PRIVATE_KEY_8_SERVER)
+
+    @patch('probe.subprocess.run', side_effect=x25519_output)
+    def test_user_space_client_with_derived_keys_and_no_direct_outbound(self, run):
+        config, seed = probe.client_config(WIREGUARD_LINK, 'base', 'unused', port=1081)
+        self.assertEqual(seed, '8')
+        self.assertEqual(config['outbounds'], [{'protocol': 'wireguard', 'settings': {
+            'secretKey': NODE_PRIVATE_KEY_8, 'address': ['10.0.0.2/32'],
+            'peers': [{'publicKey': NODE_PUBLIC_KEY_8_SERVER, 'endpoint': 'senaev.com:41642'}],
+            'mtu': 1280, 'noKernelTun': True}}])
+        self.assertEqual(config['inbounds'][0]['port'], 1081)
+        self.assertEqual(run.call_args.args[0], ['xray', 'x25519', '-i', NODE_PRIVATE_KEY_8_SERVER])
+
+    @patch('probe.subprocess.run', side_effect=x25519_output)
+    def test_invalid_credentials_change_only_the_client_key(self, run):
+        good, _ = probe.client_config(WIREGUARD_LINK, 'base', 'unused')
+        bad, _ = probe.client_config(WIREGUARD_LINK, 'base', 'unused', invalid=True)
+        good_settings, bad_settings = good['outbounds'][0]['settings'], bad['outbounds'][0]['settings']
+        self.assertNotEqual(good_settings['secretKey'], bad_settings['secretKey'])
+        self.assertEqual(len(bad_settings['secretKey']), 43)
+        bad_settings['secretKey'] = good_settings['secretKey']
+        self.assertEqual(good, bad)
+
+    @patch('probe.subprocess.run', return_value=Mock(returncode=1, stdout=''))
+    def test_public_key_failure_is_reported_without_the_key(self, run):
+        with self.assertRaises(RuntimeError) as error:
+            probe.client_config(WIREGUARD_LINK, 'base', 'unused')
+        self.assertEqual(str(error.exception), 'wireguard_public_key_failed')
+
+    @patch('probe.subprocess.run', side_effect=probe.subprocess.TimeoutExpired(['xray', 'secret'], 10))
+    def test_public_key_timeout_does_not_carry_the_command_line(self, run):
+        with self.assertRaises(RuntimeError) as error:
+            probe.client_config(WIREGUARD_LINK, 'base', 'unused')
+        self.assertEqual(str(error.exception), 'wireguard_public_key_failed')
+        self.assertTrue(error.exception.__suppress_context__)
+
+    @patch('probe.subprocess.run', side_effect=x25519_output)
+    def test_ipv6_endpoint_is_bracketed(self, run):
+        config, _ = probe.client_config(WIREGUARD_LINK.replace('senaev.com', '[2001:db8::1]'), 'base', 'unused')
+        self.assertEqual(config['outbounds'][0]['settings']['peers'][0]['endpoint'], '[2001:db8::1]:41642')
+
+    @patch('probe.subprocess.run', side_effect=x25519_output)
+    def test_rejects_incomplete_or_extended_links(self, run):
+        for link in [WIREGUARD_LINK.replace('&mtu=1280', ''), WIREGUARD_LINK.replace(':41642', ''),
+                     WIREGUARD_LINK.replace('address=10.0.0.2/32&', ''), WIREGUARD_LINK + '&reserved=1,2,3']:
+            with self.assertRaises(ValueError):
+                probe.client_config(link, 'base', 'unused')
+
+
 class RequestTests(unittest.TestCase):
     @patch('probe.subprocess.run')
     def test_explicit_proxy_no_bypass_and_partial_body_rejected(self, run):

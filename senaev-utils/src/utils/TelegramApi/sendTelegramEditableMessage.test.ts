@@ -45,6 +45,7 @@ function send({ onSendError }: { onSendError?: (error: unknown) => void } = {}) 
         token: 'token',
         text: 'first',
         disableLinkPreview: true,
+        replyMarkup: undefined,
         ...(onSendError && { onSendError }),
     });
 }
@@ -77,17 +78,32 @@ describe('sendTelegramEditableMessage', () => {
         expect(send().edit).toBeInstanceOf(Function);
     });
 
-    it('should reply to a message when asked to', () => {
+    it('should send the initial keyboard and reply to a message when asked to', () => {
+        const replyMarkup = {
+            inline_keyboard: [
+                [
+                    {
+                        text: 'Approve',
+                        callback_data: 'approve',
+                    },
+                ],
+            ],
+        };
+
         sendTelegramEditableMessage({
             chatId: '-100',
             token: 'token',
             text: 'first',
+            replyMarkup,
             replyToMessageId: 42,
         });
 
-        expect(createTelegramRichMessageMock).toHaveBeenCalledWith(expect.objectContaining({
+        const expectedObject = expect.objectContaining({
+            replyMarkup,
             replyToMessageId: 42,
-        }));
+        });
+
+        expect(createTelegramRichMessageMock).toHaveBeenCalledWith(expectedObject);
     });
 
     it('should edit the message it posted, keeping its id to itself', async () => {
@@ -163,7 +179,9 @@ describe('sendTelegramEditableMessage', () => {
             secondEdit,
         ]);
 
-        expect(editedTexts()).toEqual([
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual([
             'second',
             'third',
         ]);
@@ -192,7 +210,9 @@ describe('sendTelegramEditableMessage', () => {
             newestEdit,
         ]);
 
-        expect(editedTexts()).toEqual([
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual([
             'second',
             'fourth',
         ]);
@@ -203,7 +223,9 @@ describe('sendTelegramEditableMessage', () => {
 
         editTelegramRichMessageMock.mockRejectedValueOnce(failure);
 
-        await expect(send().edit({ text: 'second' })).rejects.toThrow(failure);
+        const editResult = send().edit({ text: 'second' });
+
+        await expect(editResult).rejects.toThrow(failure);
     });
 
     it('should keep accepting writes after one failed', async () => {
@@ -211,10 +233,14 @@ describe('sendTelegramEditableMessage', () => {
 
         const message = send();
 
-        await expect(message.edit({ text: 'second' })).rejects.toThrow();
+        const editResult = message.edit({ text: 'second' });
+
+        await expect(editResult).rejects.toThrow();
         await message.edit({ text: 'third' });
 
-        expect(editedTexts()).toEqual([
+        const editedTextsResult = editedTexts();
+
+        expect(editedTextsResult).toEqual([
             'second',
             'third',
         ]);
@@ -237,7 +263,9 @@ describe('sendTelegramEditableMessage', () => {
         });
 
         it('should resolve a write without issuing it', async () => {
-            await expect(send().edit({ text: 'second' })).resolves.toBeUndefined();
+            const editResult = send().edit({ text: 'second' });
+
+            await expect(editResult).resolves.toBeUndefined();
 
             expect(editTelegramRichMessageMock).not.toHaveBeenCalled();
         });

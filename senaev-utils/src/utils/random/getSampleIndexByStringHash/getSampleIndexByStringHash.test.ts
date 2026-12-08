@@ -13,13 +13,19 @@ describe('getSampleIndexByStringHash', () => {
         const str = 'hello world';
         const maxInteger = 10;
 
-        expect(getSampleIndexByStringHash(str, maxInteger)).toBe(getSampleIndexByStringHash(str, maxInteger));
+        const sampleIndexByStringHash = getSampleIndexByStringHash(str, maxInteger);
+        const sampleIndexByStringHash2 = getSampleIndexByStringHash(str, maxInteger);
+
+        expect(sampleIndexByStringHash).toBe(sampleIndexByStringHash2);
     });
 
     it('should return different indices for different strings', () => {
         const maxInteger = 10;
 
-        expect(getSampleIndexByStringHash('foo', maxInteger)).not.toBe(getSampleIndexByStringHash('bar', maxInteger));
+        const sampleIndexByStringHash = getSampleIndexByStringHash('foo', maxInteger);
+        const sampleIndexByStringHash2 = getSampleIndexByStringHash('bar', maxInteger);
+
+        expect(sampleIndexByStringHash).not.toBe(sampleIndexByStringHash2);
     });
 
     it('should return an index within the range of maxInteger', () => {
@@ -34,26 +40,38 @@ describe('getSampleIndexByStringHash', () => {
     it('should handle empty string', () => {
         const maxInteger = 10;
 
-        expect(getSampleIndexByStringHash('', maxInteger)).toBe(1);
+        const sampleIndexByStringHash = getSampleIndexByStringHash('', maxInteger);
+
+        expect(sampleIndexByStringHash).toBe(1);
     });
 
     it('should handle unicode characters', () => {
         const maxInteger = 10;
 
-        expect(getSampleIndexByStringHash('😀', maxInteger)).toBe(getSampleIndexByStringHash('😀', maxInteger));
-        expect(getSampleIndexByStringHash('��', maxInteger)).not.toBe(getSampleIndexByStringHash('😁', maxInteger));
+        const sampleIndexByStringHash = getSampleIndexByStringHash('😀', maxInteger);
+        const sampleIndexByStringHash2 = getSampleIndexByStringHash('😀', maxInteger);
+
+        expect(sampleIndexByStringHash).toBe(sampleIndexByStringHash2);
+        const sampleIndexByStringHash3 = getSampleIndexByStringHash('��', maxInteger);
+        const sampleIndexByStringHash4 = getSampleIndexByStringHash('😁', maxInteger);
+
+        expect(sampleIndexByStringHash3).not.toBe(sampleIndexByStringHash4);
     });
 
     it('should handle maxInteger of 1', () => {
         const str = 'test';
 
-        expect(getSampleIndexByStringHash(str, 1)).toBe(0);
+        const sampleIndexByStringHash = getSampleIndexByStringHash(str, 1);
+
+        expect(sampleIndexByStringHash).toBe(0);
     });
 
     it('should handle maxInteger of 0', () => {
         const str = 'test';
 
-        expect(getSampleIndexByStringHash(str, 0)).toBe(NaN);
+        const sampleIndexByStringHash = getSampleIndexByStringHash(str, 0);
+
+        expect(sampleIndexByStringHash).toBe(NaN);
     });
 
     it('values should be random', () => {
@@ -160,7 +178,11 @@ describe('getSampleIndexByStringHash', () => {
             7,
         ];
 
-        const result = createArray(100).map((_, i) => getSampleIndexByStringHash(String(i), 10));
+        const result = createArray(100).map((_, i) => {
+            const StringResult = String(i);
+
+            return getSampleIndexByStringHash(StringResult, 10);
+        });
 
         expect(result).toEqual(expectedValues);
     });

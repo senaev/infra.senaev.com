@@ -10,16 +10,20 @@ import { mergeRanges } from './mergeRanges';
 
 describe('mergeRanges', () => {
     it('should return empty array for empty input', () => {
-        expect(mergeRanges([])).toEqual([]);
+        const mergeRangesResult = mergeRanges([]);
+
+        expect(mergeRangesResult).toEqual([]);
     });
 
     it('should return single range unchanged', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 1,
                 3,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 3,
@@ -28,7 +32,7 @@ describe('mergeRanges', () => {
     });
 
     it('should merge overlapping ranges', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 1,
                 3,
@@ -37,14 +41,16 @@ describe('mergeRanges', () => {
                 2,
                 4,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 4,
             ],
         ]);
 
-        expect(mergeRanges([
+        const mergeRangesResult2 = mergeRanges([
             [
                 1,
                 4,
@@ -53,7 +59,9 @@ describe('mergeRanges', () => {
                 2,
                 3,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult2).toEqual([
             [
                 1,
                 4,
@@ -62,7 +70,7 @@ describe('mergeRanges', () => {
     });
 
     it('should merge multiple overlapping ranges', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 1,
                 3,
@@ -75,7 +83,9 @@ describe('mergeRanges', () => {
                 5,
                 8,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 8,
@@ -84,7 +94,7 @@ describe('mergeRanges', () => {
     });
 
     it('should keep non-overlapping ranges separate', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 1,
                 2,
@@ -97,7 +107,9 @@ describe('mergeRanges', () => {
                 7,
                 8,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 2,
@@ -114,7 +126,7 @@ describe('mergeRanges', () => {
     });
 
     it('should handle mix of overlapping and non-overlapping ranges', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 1,
                 3,
@@ -131,7 +143,9 @@ describe('mergeRanges', () => {
                 9,
                 10,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 4,
@@ -148,7 +162,7 @@ describe('mergeRanges', () => {
     });
 
     it('should handle ranges with same start point', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 1,
                 4,
@@ -157,7 +171,9 @@ describe('mergeRanges', () => {
                 1,
                 3,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 4,
@@ -166,7 +182,7 @@ describe('mergeRanges', () => {
     });
 
     it('should handle ranges with same end point', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 1,
                 4,
@@ -175,7 +191,9 @@ describe('mergeRanges', () => {
                 2,
                 4,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 4,
@@ -184,7 +202,7 @@ describe('mergeRanges', () => {
     });
 
     it('should handle completely contained ranges', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 1,
                 6,
@@ -193,7 +211,9 @@ describe('mergeRanges', () => {
                 2,
                 4,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 6,
@@ -202,7 +222,7 @@ describe('mergeRanges', () => {
     });
 
     it('should handle unsorted input ranges', () => {
-        expect(mergeRanges([
+        const mergeRangesResult = mergeRanges([
             [
                 2,
                 4,
@@ -211,7 +231,9 @@ describe('mergeRanges', () => {
                 1,
                 3,
             ],
-        ])).toEqual([
+        ]);
+
+        expect(mergeRangesResult).toEqual([
             [
                 1,
                 4,
@@ -256,7 +278,8 @@ describe('mergeRanges', () => {
                 4,
             ],
         ];
-        const originalInput = JSON.parse(JSON.stringify(input));
+        const serialized = JSON.stringify(input);
+        const originalInput = JSON.parse(serialized);
 
         mergeRanges(input);
         expect(input).toEqual(originalInput);

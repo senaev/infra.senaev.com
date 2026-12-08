@@ -56,10 +56,13 @@ function forwardedRequest() {
 }
 
 beforeEach(async () => {
-    fetchTelegram = vi.fn<typeof fetch>().mockResolvedValue(telegramAnswer(200, {
+    const telegramFetchMock = vi.fn<typeof fetch>();
+    const answer = telegramAnswer(200, {
         ok: true,
         result: { message_id: 1 },
-    }));
+    });
+
+    fetchTelegram = telegramFetchMock.mockResolvedValue(answer);
     vi.stubGlobal('fetch', fetchTelegram);
     logLines = [];
     server = Fastify({
@@ -91,7 +94,9 @@ describe('telegramPublicApi', () => {
             const response = await call({ secret });
 
             expect(response.statusCode).toBe(401);
-            expect(response.json()).toMatchObject({ ok: false });
+            const body = response.json();
+
+            expect(body).toMatchObject({ ok: false });
         }
 
         expect(fetchTelegram).not.toHaveBeenCalled();
@@ -129,14 +134,21 @@ describe('telegramPublicApi', () => {
         };
         const response = await call({ payload: JSON.stringify(body) });
 
-        expect(forwardedRequest()).toMatchObject({
+        const forwardedRequestResult = forwardedRequest();
+
+        expect(forwardedRequestResult).toMatchObject({
             url: `${TELEGRAM_API_BASE_URL}/sendMessage`,
             method: 'POST',
             headers: { 'content-type': 'application/json' },
         });
-        expect(JSON.parse(String(forwardedRequest().body))).toEqual(body);
+        const StringResult = String(forwardedRequest().body);
+        const parsed = JSON.parse(StringResult);
+
+        expect(parsed).toEqual(body);
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({
+        const body2 = response.json();
+
+        expect(body2).toEqual({
             ok: true,
             result: { message_id: 1 },
         });
@@ -149,7 +161,9 @@ describe('telegramPublicApi', () => {
             payload: null,
         });
 
-        expect(forwardedRequest()).toMatchObject({
+        const forwardedRequestResult = forwardedRequest();
+
+        expect(forwardedRequestResult).toMatchObject({
             url: `${TELEGRAM_API_BASE_URL}/getMe`,
             body: '{}',
         });
@@ -169,12 +183,16 @@ describe('telegramPublicApi', () => {
             description: 'Bad Request: chat not found',
         };
 
-        fetchTelegram.mockResolvedValue(telegramAnswer(400, error));
+        const telegramAnswerResult = telegramAnswer(400, error);
+
+        fetchTelegram.mockResolvedValue(telegramAnswerResult);
 
         const response = await call();
 
         expect(response.statusCode).toBe(400);
-        expect(response.json()).toEqual(error);
+        const body = response.json();
+
+        expect(body).toEqual(error);
     });
 
     it('answers 502 when Telegram is unreachable', async () => {
@@ -183,7 +201,9 @@ describe('telegramPublicApi', () => {
         const response = await call();
 
         expect(response.statusCode).toBe(502);
-        expect(response.json()).toMatchObject({ ok: false });
+        const body = response.json();
+
+        expect(body).toMatchObject({ ok: false });
     });
 
     it('logs neither the secret, the bot token nor the body', async () => {

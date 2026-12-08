@@ -11,6 +11,7 @@ import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/is
 import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { type FileDiff } from 'senaev-utils/src/files/createFileDiff';
 import { invalidArguments, CommandError } from 'senaev-utils/src/commands/CommandError';
+import { extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
 import {
     assertByteHash, assertFilePath, decodeText, hashBytes, MAX_FILE_BYTES, prepareNewVaultFile, readFileBytes, resolveExistingFile,
@@ -19,7 +20,6 @@ import { readVaultNotes, type VaultNotes } from '../access/readVaultNotes';
 import {
     assertNotePath, isNotePath, normalizeVaultPath, prepareNewNote, resolveExistingNote,
 } from '../access/vaultAccess';
-import { extractLinks } from '../markdown/extractLinks';
 import { createLinkIndex, resolveLink } from '../markdown/resolveLink';
 import {
     applyTextEdits, pointsRelativelyAt, rewriteLinkTarget, type TextEdit,
@@ -57,10 +57,12 @@ type SkippedLink = {
  * inside the moved note, and links that the new name would make ambiguous.
  */
 async function planLinkUpdates(notes: VaultNotes, path: string, newPath: string, execution: CommandExecution) {
-    const rename = (file: string) => (file === path ? newPath : file);
+    const rename = (file: string) => file === path ? newPath : file;
     const indexBefore = createLinkIndex(notes.files, notes.aliasesByNote);
+    const renamedFiles = notes.files.map(rename);
+
     const indexAfter = createLinkIndex(
-        notes.files.map(rename),
+        renamedFiles,
         new Map([...notes.aliasesByNote].map(([
             note,
             aliases,
@@ -147,7 +149,9 @@ async function planLinkUpdates(notes: VaultNotes, path: string, newPath: string,
 /** An early, readable refusal; the exclusive create at the end is the race-free check. */
 async function assertNothingAt(config: VaultToolsConfig, path: string, execution: CommandExecution): Promise<void> {
     try {
-        await stat(join(config.root, path));
+        const candidatePath = join(config.root, path);
+
+        await stat(candidatePath);
     } catch (error) {
         execution.throwIfAborted();
         if (isNotFoundError(error)) {
@@ -242,13 +246,20 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
         ]),
     ], async () => {
         if (attachment !== null) {
-            assertByteHash(await readFileBytes(oldAbsolutePath, execution), hashBytes(attachment));
+            const existingBytes = await readFileBytes(oldAbsolutePath, execution);
+            const attachmentHash = hashBytes(attachment);
+
+            assertByteHash(existingBytes, attachmentHash);
         }
 
         const diffResult = await collectDiffs(updates, execution);
 
         for (const update of updates) {
-            assertExpectedHash(await readTextFile(join(config.root, update.source), execution), hashContent(update.before), 'note');
+            const sourcePath = join(config.root, update.source);
+            const sourceText = await readTextFile(sourcePath, execution);
+            const priorHash = hashContent(update.before);
+
+            assertExpectedHash(sourceText, priorHash, 'note');
         }
 
         const newAbsolutePath = isNote
@@ -274,16 +285,25 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
                 await execution.checkpoint();
                 const absolutePath = await resolveExistingNote(config, update.source, execution);
 
-                assertExpectedHash(await readTextFile(absolutePath, execution), hashContent(update.before), 'note');
+                const currentText = await readTextFile(absolutePath, execution);
+                const updateHash = hashContent(update.before);
+
+                assertExpectedHash(currentText, updateHash, 'note');
                 await replaceFileAtomically(absolutePath, update.after, execution.signal, () => execution.changedPath(update.source));
             }
         }
 
         await execution.checkpoint();
         if (attachment !== null) {
-            assertByteHash(await readFileBytes(oldAbsolutePath, execution), hashBytes(attachment));
+            const currentAttachmentBytes = await readFileBytes(oldAbsolutePath, execution);
+            const expectedAttachmentHash = hashBytes(attachment);
+
+            assertByteHash(currentAttachmentBytes, expectedAttachmentHash);
         } else if (movedNote !== undefined) {
-            assertExpectedHash(await readTextFile(oldAbsolutePath, execution), hashContent(movedNote.before), 'note');
+            const sourceContent = await readTextFile(oldAbsolutePath, execution);
+            const expectedMovedHash = hashContent(movedNote.before);
+
+            assertExpectedHash(sourceContent, expectedMovedHash, 'note');
         }
 
         await unlink(oldAbsolutePath);

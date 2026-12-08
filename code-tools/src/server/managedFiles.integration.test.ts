@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises';
 import { completeOperation } from 'senaev-utils/src/operations/testing/completeOperation';
 import type { OperationLaunchReply, OperationObservation } from 'senaev-utils/src/operations/operationTypes';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
-import { createBearerAuthorizationHeader } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -11,7 +10,7 @@ import {
 import { CODE_TOOLS } from '../tools/codeTools';
 import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
 
-import { createCodeToolsServer, type CodeToolsServer } from './createCodeToolsServer';
+import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
 
 type Reply = {
     status: string; code?: string;
@@ -22,11 +21,11 @@ type Reply = {
 
 describe('all managed file tools', { timeout: 60000 }, () => {
     let repos: TestRepositories;
-    let server: CodeToolsServer;
+    let server: TestCodeToolsServer;
 
     beforeEach(async () => {
         repos = await createTestRepositories({ demo: { 'README.md': 'hello\nsecond\n' } });
-        server = createCodeToolsServer('files-test', repos.config);
+        server = createTestCodeToolsServer(repos.config);
     });
     afterEach(async () => {
         await server.close();
@@ -38,14 +37,15 @@ describe('all managed file tools', { timeout: 60000 }, () => {
         return server.inject({
             method: 'POST',
             url: `/code/${tool}`,
-            headers: { authorization: createBearerAuthorizationHeader('files-test') },
             payload,
         });
     }
 
     async function completed(tool: string, payload: Record<string, unknown>) {
+        const body = (await call(tool, payload)).json<OperationLaunchReply>();
+
         return await completeOperation(
-            (await call(tool, payload)).json<OperationLaunchReply>(),
+            body,
             async (input) => (await call('operation_result', input)).json<OperationObservation>()
         ) as unknown as Reply;
     }
@@ -99,17 +99,21 @@ describe('all managed file tools', { timeout: 60000 }, () => {
                 state: 'completed',
                 timeoutSeconds: 10800,
             });
-            expect(await completed(tool, payload)).toEqual(first);
+            const completedResult = await completed(tool, payload);
+
+            expect(completedResult).toEqual(first);
             const retained = (await call('operation_result', { id: first.operation.id })).json<Reply>();
             const {
                 status: _status, operation: _operation, ...domain
             } = first;
 
             expect(retained.result).toEqual(domain);
-            expect((await call(tool, {
+            const body = (await call(tool, {
                 ...payload,
                 executionPolicy: executionPolicy === 'queued' ? 'parallel' : 'queued',
-            })).json())
+            })).json();
+
+            expect(body)
                 .toMatchObject({ code: 'conflict' });
             if (tool === 'read') {
                 expect(first.files).toEqual([
@@ -222,7 +226,9 @@ describe('all managed file tools', { timeout: 60000 }, () => {
         expect((await call('operation_result', { id: body.operation.id })).json<Reply>().operation.state).toBe('running');
         await call('operation_cancel', { id: body.operation.id });
         await vi.waitFor(async () => {
-            expect((await call('operation_result', { id: body.operation.id })).json<Reply>())
+            const body2 = (await call('operation_result', { id: body.operation.id })).json<Reply>();
+
+            expect(body2)
                 .toMatchObject({
                     operation: { state: 'cancelled' },
                     result: { code: 'cancelled' },
@@ -261,7 +267,9 @@ describe('all managed file tools', { timeout: 60000 }, () => {
 
             await vi.waitFor(() => expect(CODE_TOOLS[tool as keyof typeof CODE_TOOLS]).toHaveBeenCalledOnce());
             await vi.advanceTimersByTimeAsync(1000);
-            expect((await pending).json<Reply>())
+            const body = (await pending).json<Reply>();
+
+            expect(body)
                 .toMatchObject({
                     code: 'timed_out',
                     operation: { state: 'timed_out' },
@@ -301,6 +309,9 @@ describe('all managed file tools', { timeout: 60000 }, () => {
                 .toMatchObject({ code: tool === 'write' ? 'conflict' : 'not_found' });
         }
 
-        expect(await readFile(repos.path('demo', 'README.md'), 'utf8')).toBe('hello\nsecond\n');
+        const pathResult = repos.path('demo', 'README.md');
+        const contents = await readFile(pathResult, 'utf8');
+
+        expect(contents).toBe('hello\nsecond\n');
     });
 });

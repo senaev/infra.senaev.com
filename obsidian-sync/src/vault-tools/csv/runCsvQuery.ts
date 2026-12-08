@@ -25,8 +25,16 @@ export type CsvQueryResult = {
 export async function runCsvQuery(input: CsvQueryInput, execution: CommandExecution): Promise<CsvQueryResult> {
     execution.throwIfAborted();
     const worker = join(__dirname, 'queryWorker.cjs');
-    const parser = dirname(dirname(dirname(createRequire(__filename).resolve('csv-parse/sync'))));
-    const stringifier = dirname(dirname(dirname(createRequire(__filename).resolve('csv-stringify/sync'))));
+    const csvParseEntry = createRequire(__filename).resolve('csv-parse/sync');
+    const csvParseCjsPath = dirname(csvParseEntry);
+    const csvParseDistPath = dirname(csvParseCjsPath);
+
+    const parser = dirname(csvParseDistPath);
+    const csvStringifyEntry = createRequire(__filename).resolve('csv-stringify/sync');
+    const csvStringifyCjsPath = dirname(csvStringifyEntry);
+    const csvStringifyDistPath = dirname(csvStringifyCjsPath);
+
+    const stringifier = dirname(csvStringifyDistPath);
     const writable = input.tables.some((table) => Object.hasOwn(table, 'expectedHash'));
     const child = spawn(process.execPath, [
         '--permission',
@@ -102,7 +110,9 @@ export async function runCsvQuery(input: CsvQueryInput, execution: CommandExecut
         if (execution.signal.aborted) {
             abort();
         } else {
-            child.stdin.end(JSON.stringify(input));
+            const inputJson = JSON.stringify(input);
+
+            child.stdin.end(inputJson);
         }
     });
 }

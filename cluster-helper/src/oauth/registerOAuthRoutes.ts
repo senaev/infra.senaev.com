@@ -4,7 +4,8 @@ import type { CookieSerializeOptions } from '@fastify/cookie';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { httpRateLimit } from 'senaev-utils/src/utils/http/httpRateLimit';
 import { registerHttpRequestSupport } from 'senaev-utils/src/utils/http/registerHttpRequestSupport';
-import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
+import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import type {
     AuthorizationServer, AuthorizeOutcome, AuthorizeRequest, LoginAttempt,
@@ -20,7 +21,7 @@ import {
 const LOGIN_PAGE_CSP = [
     'default-src \'none\'',
     'style-src \'unsafe-inline\'',
-    'form-action \'self\' https://chatgpt.com https://accounts.google.com',
+    'form-action \'self\' https://accounts.google.com',
     'frame-ancestors \'none\'',
     'base-uri \'none\'',
 ].join('; ');
@@ -46,16 +47,18 @@ const TRANSACTION_COOKIE_OPTIONS: CookieSerializeOptions = {
 };
 
 function asParams(value: unknown): Record<string, unknown> {
-    return isObject(value) ? value : {};
+    return isObjectOrArray(value) ? value : {};
 }
 
 function sendAuthorizationError(reply: FastifyReply, status: number, message: string, continueUrl?: string) {
-    return reply.code(status)
+    const errorReply = reply.code(status)
         .header('Cache-Control', 'no-store')
         .header('Content-Security-Policy', LOGIN_PAGE_CSP)
         .header('X-Frame-Options', 'DENY')
-        .type('text/html')
-        .send(renderAuthorizationError(message, reply.request.id, continueUrl));
+        .type('text/html');
+    const html = renderAuthorizationError(message, reply.request.id, continueUrl);
+
+    return errorReply.send(html);
 }
 
 function sendAuthorizeOutcome(reply: FastifyReply, outcome: AuthorizeOutcome) {
@@ -70,23 +73,27 @@ function sendAuthorizeOutcome(reply: FastifyReply, outcome: AuthorizeOutcome) {
 
         const nonce = randomBytes(16).toString('base64');
 
-        return reply.code(200)
+        const successReply = reply.code(200)
             .header('Content-Security-Policy', `${LOGIN_PAGE_CSP}; script-src 'nonce-${nonce}'`)
             .header('X-Frame-Options', 'DENY')
-            .type('text/html')
-            .send(renderAuthorizationSuccess(outcome.location, nonce));
+            .type('text/html');
+        const html = renderAuthorizationSuccess(outcome.location, nonce);
+
+        return successReply.send(html);
     }
 
     if (outcome.kind === 'reject') {
         return sendAuthorizationError(reply, 400, outcome.message);
     }
 
-    return reply
+    const loginReply = reply
         .code(outcome.error === undefined ? 200 : 401)
         .header('Content-Security-Policy', LOGIN_PAGE_CSP)
         .header('X-Frame-Options', 'DENY')
-        .type('text/html')
-        .send(renderLoginPage(outcome.request, outcome.error));
+        .type('text/html');
+    const loginHtml = renderLoginPage(outcome.request, outcome.error);
+
+    return loginReply.send(loginHtml);
 }
 
 function showLoginAgain(reply: FastifyReply, request: AuthorizeRequest, error: string) {
@@ -132,8 +139,9 @@ export const oauthRoutes: FastifyPluginAsync<OAuthRoutesOptions> = async (instan
             return reply.send(error);
         }
 
-        const status = isObject(error) && typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode <= 599
-            ? error.statusCode
+        const statusCode = isObjectOrArray(error) ? error.statusCode : undefined;
+        const status = isNumber(statusCode) && statusCode >= 400 && statusCode <= 599
+            ? statusCode
             : 500;
         let message = 'The sign-in request could not be read. Return to the app and start the connection again.';
 
@@ -152,14 +160,18 @@ export const oauthRoutes: FastifyPluginAsync<OAuthRoutesOptions> = async (instan
         return sendAuthorizationError(reply, status, message);
     });
 
-    instance.get('/.well-known/oauth-authorization-server', onAuthDomain, (_request, reply) => reply.send(authorizationServer.authorizationServerMetadata()));
+    instance.get('/.well-known/oauth-authorization-server', onAuthDomain, (_request, reply) => {
+        const metadata = authorizationServer.authorizationServerMetadata();
 
-    instance.get('/authorize', onAuthDomain, (request, reply) => sendAuthorizeOutcome(reply, authorizationServer.authorize(asParams(request.query))));
+        return reply.send(metadata);
+    });
 
-    instance.post('/authorize', {
-        ...onAuthDomain,
-        ...httpRateLimit('login'),
-    }, (request, reply) => sendAuthorizeOutcome(reply, authorizationServer.login(asParams(request.body))));
+    instance.get('/authorize', onAuthDomain, (request, reply) => {
+        const params = asParams(request.query);
+        const outcome = authorizationServer.authorize(params);
+
+        return sendAuthorizeOutcome(reply, outcome);
+    });
 
     instance.get(GOOGLE_START_PATH, {
         ...onAuthDomain,
@@ -167,7 +179,8 @@ export const oauthRoutes: FastifyPluginAsync<OAuthRoutesOptions> = async (instan
     }, async (request, reply) => {
         // The hidden fields come from the browser, so the request is checked again here:
         // otherwise a link with another redirect_uri would send the code elsewhere.
-        const outcome = authorizationServer.authorize(asParams(request.query));
+        const params = asParams(request.query);
+        const outcome = authorizationServer.authorize(params);
 
         if (outcome.kind !== 'show-login') {
             return sendAuthorizeOutcome(reply, outcome);
@@ -197,7 +210,7 @@ export const oauthRoutes: FastifyPluginAsync<OAuthRoutesOptions> = async (instan
                 error: result.error instanceof Error ? result.error.message : 'unknown',
             }, 'Google sign-in failed');
 
-            return showLoginAgain(reply, result.request, 'Google sign-in failed. Try again, or sign in with the password.');
+            return showLoginAgain(reply, result.request, 'Google sign-in failed. Try again.');
         case 'denied':
             onLoginAttempt?.({
                 method: 'google',
@@ -216,10 +229,12 @@ export const oauthRoutes: FastifyPluginAsync<OAuthRoutesOptions> = async (instan
             account: result.email,
         });
 
-        return sendAuthorizeOutcome(reply, authorizationServer.completeAuthorization(result.request, {
+        const outcome = authorizationServer.completeAuthorization(result.request, {
             method: 'google',
             email: result.email,
-        }));
+        });
+
+        return sendAuthorizeOutcome(reply, outcome);
     }
 
     instance.get(GOOGLE_CALLBACK_PATH, {
@@ -241,7 +256,8 @@ export const oauthRoutes: FastifyPluginAsync<OAuthRoutesOptions> = async (instan
         ...onAuthDomain,
         ...httpRateLimit('token'),
     }, async (request, reply) => {
-        const { status, body } = await authorizationServer.token(asParams(request.body));
+        const params = asParams(request.body);
+        const { status, body } = await authorizationServer.token(params);
 
         return reply.code(status).header('Cache-Control', 'no-store').send(body);
     });

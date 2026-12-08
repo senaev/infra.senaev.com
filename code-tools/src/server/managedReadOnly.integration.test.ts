@@ -5,7 +5,6 @@ import { join } from 'node:path';
 
 import { createCommandExecution, type CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { withCommandExecution } from 'senaev-utils/src/commands/testing/withCommandExecution';
-import { createBearerAuthorizationHeader } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -16,7 +15,7 @@ import { listTool } from '../tools/listTool';
 import { searchTool } from '../tools/searchTool';
 import { parseRipgrepJson } from '../tools/searchCommand';
 
-import { createCodeToolsServer, type CodeToolsServer } from './createCodeToolsServer';
+import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
 
 const metadata = vi.hoisted(() => {
     return { beforeStat: (_path: unknown) => undefined as void };
@@ -35,8 +34,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     };
 });
 
-const HEADERS = { authorization: createBearerAuthorizationHeader('read-only-test') };
-
 type Reply = {
     status: string; code?: string; files?: unknown[]; entries?: unknown[];
     operation: { id: string; state: string; startedAt: number | null; timeoutSeconds: number };
@@ -46,7 +43,7 @@ type Reply = {
 
 describe('managed search and list', () => {
     let repos: TestRepositories;
-    let server: CodeToolsServer;
+    let server: TestCodeToolsServer;
 
     beforeEach(async () => {
         repos = await createTestRepositories({
@@ -55,7 +52,7 @@ describe('managed search and list', () => {
                 'src/a.ts': 'needle\n',
             },
         });
-        server = createCodeToolsServer('read-only-test', repos.config);
+        server = createTestCodeToolsServer(repos.config);
     });
     afterEach(async () => {
         await server.close();
@@ -68,7 +65,6 @@ describe('managed search and list', () => {
         return server.inject({
             method: 'POST',
             url: `/code/${tool}`,
-            headers: HEADERS,
             payload,
         });
     }
@@ -77,8 +73,12 @@ describe('managed search and list', () => {
         const bin = repos.path('demo', '.test-bin');
 
         await mkdir(bin, { recursive: true });
-        await writeFile(join(bin, name), content);
-        await chmod(join(bin, name), 0o755);
+        const joined2 = join(bin, name);
+
+        await writeFile(joined2, content);
+        const joined = join(bin, name);
+
+        await chmod(joined, 0o755);
         repos.config.commandEnv.PATH = `${bin}:${process.env.PATH ?? ''}`;
     }
 
@@ -105,26 +105,32 @@ describe('managed search and list', () => {
                 .toMatchObject(tool === 'search' ? { files: first.files } : { entries: first.entries });
         }
 
-        expect((await call('search', {
+        const body2 = (await call('search', {
             folder: repos.path('demo'),
             queries: ['missing'],
-        })).json<Reply>())
+        })).json<Reply>();
+
+        expect(body2)
             .toMatchObject({
                 status: 'ok',
                 matchedFiles: 0,
                 operation: { state: 'completed' },
             });
-        expect((await call('search', {
+        const body3 = (await call('search', {
             folder: repos.path('demo'),
             queries: ['('],
             regex: true,
-        })).json<Reply>())
+        })).json<Reply>();
+
+        expect(body3)
             .toMatchObject({
                 status: 'error',
                 code: 'invalid_arguments',
                 operation: { state: 'failed' },
             });
-        expect((await call('list', { folder: repos.path('missing') })).json<Reply>()).toMatchObject({
+        const body = (await call('list', { folder: repos.path('missing') })).json<Reply>();
+
+        expect(body).toMatchObject({
             status: 'error',
             code: 'not_found',
             operation: { state: 'failed' },
@@ -219,7 +225,9 @@ describe('managed search and list', () => {
 
         expect(retained.result).toMatchObject({ code: 'timed_out' });
         expect(retained.result).not.toHaveProperty('files');
-        expect(retained.logs).toContainEqual(expect.objectContaining({ text: 'partial-json-output\n' }));
+        const expectedObject = expect.objectContaining({ text: 'partial-json-output\n' });
+
+        expect(retained.logs).toContainEqual(expectedObject);
     }, 8000);
 
     it('waits for ripgrep cleanup before list releases its slot', async () => {
@@ -258,14 +266,16 @@ describe('managed search and list', () => {
             }
         };
 
-        await expect(withCommandExecution({
+        const withCommandExecutionResult = withCommandExecution({
             signal: controller.signal,
             log: () => undefined,
             changedPaths: new Set<string>(),
         }, (execution: CommandExecution) => listTool(repos.config, {
             folder: repos.path('demo'),
             recursive: true,
-        }, execution))).rejects.toBe(reason);
+        }, execution));
+
+        await expect(withCommandExecutionResult).rejects.toBe(reason);
         expect(readPaths).toEqual([repos.path('demo', 'README.md')]);
     });
 
@@ -284,10 +294,12 @@ describe('managed search and list', () => {
             listTool,
             searchTool,
         ]) {
-            await expect(withCommandExecution<unknown>(context, (execution: CommandExecution) => tool(repos.config, {
+            const withCommandExecutionResult = withCommandExecution<unknown>(context, (execution: CommandExecution) => tool(repos.config, {
                 folder: repos.path('demo'),
                 queries: ['needle'],
-            }, execution))).rejects.toBe(reason);
+            }, execution));
+
+            await expect(withCommandExecutionResult).rejects.toBe(reason);
         }
 
         const controller = new AbortController();
@@ -302,12 +314,19 @@ describe('managed search and list', () => {
         });
 
         setImmediate(() => setImmediate(() => controller.abort(reason)));
-        await expect(withCommandExecution(
+        const withCommandExecutionResult = withCommandExecution(
             {
                 ...context,
                 signal: controller.signal,
             },
-            () => parseRipgrepJson(Array.from({ length: 2000 }, () => line).join('\n'), createCommandExecution({ signal: controller.signal }))
-        )).rejects.toBe(reason);
+            () => {
+                const joined = Array.from({ length: 2000 }, () => line).join('\n');
+                const commandExecution = createCommandExecution({ signal: controller.signal });
+
+                return parseRipgrepJson(joined, commandExecution);
+            }
+        );
+
+        await expect(withCommandExecutionResult).rejects.toBe(reason);
     });
 });

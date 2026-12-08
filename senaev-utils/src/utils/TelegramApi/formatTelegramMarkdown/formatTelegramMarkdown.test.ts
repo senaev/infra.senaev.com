@@ -9,51 +9,87 @@ import {
 
 describe('formatTelegramMarkdown', () => {
     it('escapes user text, including GFM block and inline delimiters', () => {
-        expect(escapeTelegramMarkdown('A *[test](x) | # <b> $10 \\')).toBe('A \\*\\[test\\]\\(x\\) \\| \\# \\<b\\> \\$10 \\\\');
-        expect(telegramBold('a * b')).toBe('**a \\* b**');
+        const escapeTelegramMarkdownResult = escapeTelegramMarkdown('A *[test](x) | # <b> $10 \\');
+
+        expect(escapeTelegramMarkdownResult).toBe('A \\*\\[test\\]\\(x\\) \\| \\# \\<b\\> \\$10 \\\\');
+        const telegramBoldResult = telegramBold('a * b');
+
+        expect(telegramBoldResult).toBe('**a \\* b**');
     });
 
     it('keeps whitespace outside bold formatting and avoids empty emphasis', () => {
-        expect(telegramBold(' leading and trailing ')).toBe(' **leading and trailing** ');
-        expect(telegramBold('  *hello*\t')).toBe('  **\\*hello\\***\t');
-        expect(telegramBold('   ')).toBe('   ');
-        expect(telegramBold('')).toBe('');
+        const telegramBoldResult4 = telegramBold(' leading and trailing ');
+
+        expect(telegramBoldResult4).toBe(' **leading and trailing** ');
+        const telegramBoldResult3 = telegramBold('  *hello*\t');
+
+        expect(telegramBoldResult3).toBe('  **\\*hello\\***\t');
+        const telegramBoldResult2 = telegramBold('   ');
+
+        expect(telegramBoldResult2).toBe('   ');
+        const telegramBoldResult = telegramBold('');
+
+        expect(telegramBoldResult).toBe('');
     });
 
     it('preserves backticks and punctuation within code spans and fences', () => {
-        expect(telegramCode('npm run build')).toBe('`npm run build`');
-        expect(telegramCode('')).toBe('');
-        expect(telegramCode('   ')).toBe('   ');
-        expect(telegramCode(' a ')).toBe('`  a  `');
-        expect(telegramCode('a`b')).toBe('`` a`b ``');
-        expect(telegramCode('a\nb')).toBe('```\na\nb\n```');
-        expect(telegramCodeBlock('a```b')).toBe('````\na```b\n````');
+        const telegramCodeResult6 = telegramCode('npm run build');
+
+        expect(telegramCodeResult6).toBe('`npm run build`');
+        const telegramCodeResult = telegramCode('');
+
+        expect(telegramCodeResult).toBe('');
+        const telegramCodeResult2 = telegramCode('   ');
+
+        expect(telegramCodeResult2).toBe('   ');
+        const telegramCodeResult3 = telegramCode(' a ');
+
+        expect(telegramCodeResult3).toBe('`  a  `');
+        const telegramCodeResult4 = telegramCode('a`b');
+
+        expect(telegramCodeResult4).toBe('`` a`b ``');
+        const telegramCodeResult5 = telegramCode('a\nb');
+
+        expect(telegramCodeResult5).toBe('```\na\nb\n```');
+        const telegramCodeBlockResult = telegramCodeBlock('a```b');
+
+        expect(telegramCodeBlockResult).toBe('````\na```b\n````');
     });
 
     it('escapes link labels and parentheses in URL, and rejects unsafe schemes', () => {
-        expect(telegramLink({
+        const telegramLinkResult2 = telegramLink({
             text: '[open]',
             url: 'https://example.com/a(b)?x=1&y=2',
-        }))
+        });
+
+        expect(telegramLinkResult2)
             .toBe('[\\[open\\]](https://example.com/a%28b%29?x=1&y=2)');
-        expect(telegramLink({
+        const telegramLinkResult3 = telegramLink({
             text: 'already escaped',
             url: 'https://example.com/a%20b/%2F/%2520',
-        })).toBe('[already escaped](https://example.com/a%20b/%2F/%2520)');
-        expect(telegramLink({
+        });
+
+        expect(telegramLinkResult3).toBe('[already escaped](https://example.com/a%20b/%2F/%2520)');
+        const telegramLinkResult4 = telegramLink({
             text: 'unescaped percent',
             url: 'https://example.com/100% finished',
-        })).toBe('[unescaped percent](https://example.com/100%25%20finished)');
-        expect(telegramLink({
+        });
+
+        expect(telegramLinkResult4).toBe('[unescaped percent](https://example.com/100%25%20finished)');
+        const telegramLinkResult = telegramLink({
             text: 'open',
             url: 'javascript:alert(1)',
-        })).toBe('open');
+        });
+
+        expect(telegramLinkResult).toBe('open');
     });
 
     it('renders collapsible details in rich Markdown without parsing untrusted input', () => {
-        expect(telegramExpandableBlockquote([
+        const telegramExpandableBlockquoteResult = telegramExpandableBlockquote([
             'first * line',
             '<img>',
-        ])).toBe('<details><summary>Details</summary>\n\nfirst \\* line  \n\\<img\\>\n</details>');
+        ]);
+
+        expect(telegramExpandableBlockquoteResult).toBe('<details><summary>Details</summary>\n\nfirst \\* line  \n\\<img\\>\n</details>');
     });
 });

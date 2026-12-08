@@ -1,0 +1,195 @@
+name: Obsidian Personal Tools
+
+on:
+  pull_request:
+    paths:
+      - obsidian-personal-tools/**
+      - senaev-utils/**
+      - .github/workflows/obsidian-personal-tools.yml
+      - .nvmrc
+  push:
+    branches: [main]
+    paths:
+      - obsidian-personal-tools/**
+      - senaev-utils/**
+      - .github/workflows/obsidian-personal-tools.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      built: ${{ steps.build.outputs.built }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check whether the plugin has landed
+        id: plugin
+        run: |
+          if [[ -d obsidian-personal-tools ]]; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Plugin source is not present in this revision.'
+          fi
+      - uses: actions/setup-node@v6
+        if: steps.plugin.outputs.present == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            obsidian-personal-tools/package-lock.json
+            senaev-utils/package-lock.json
+      - name: Validate and build plugin
+        if: steps.plugin.outputs.present == 'true'
+        id: build
+        working-directory: obsidian-personal-tools
+        run: |
+          npm ci --prefix ../senaev-utils
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+          echo 'built=true' >> "$GITHUB_OUTPUT"
+      - name: Upload release files
+        if: >-
+          steps.build.outputs.built == 'true' &&
+          (github.ref == 'refs/heads/main' ||
+          (github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository))
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-personal-tools
+          path: |
+            obsidian-personal-tools/dist/main.js
+            obsidian-personal-tools/dist/manifest.json
+            obsidian-personal-tools/dist/styles.css
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && needs.check.outputs.built == 'true'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: obsidian-personal-tools-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/actions/notify-telegram
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: obsidian-personal-tools
+          path: dist
+      - name: Publish GitHub release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -er .version dist/manifest.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          for asset in main.js manifest.json styles.css; do
+            test -s "dist/$asset"
+          done
+
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $version already exists."
+            exit 0
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          gh release create "$version" dist/main.js dist/manifest.json dist/styles.css \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$version" --notes "Senaev Personal Tools $version"
+
+      - name: Notify Telegram
+        if: always() && steps.release.outputs.version != ''
+        uses: ./.github/actions/notify-telegram
+        with:
+          bot_token: ${{ secrets.TG_BOT_TOKEN }}
+          status: ${{ job.status }}
+          title: <b>Obsidian Personal Tools</b> <code>${{ steps.release.outputs.version }}</code>
+
+  # BRAT "Latest version" installs the highest semver release, pre-releases included, so a
+  # PR build is versioned 0.0.0-pr<PR>... to sort below every stable release. It reaches
+  # only a device where its tag is selected by hand.
+  publish-pr:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.check.outputs.built == 'true'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    # Its own group: a pending job of the shared release group would be replaced, and a
+    # pending stable release must never be lost to a PR build.
+    concurrency:
+      group: obsidian-personal-tools-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/actions/notify-telegram
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: obsidian-personal-tools
+          path: dist
+      - name: Publish GitHub pre-release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base_version=$(jq -er .version dist/manifest.json)
+          [[ "$base_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          for asset in main.js manifest.json styles.css; do
+            test -s "dist/$asset"
+          done
+
+          if gh release view "$base_version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $base_version already exists. Bump the plugin version to get a pre-release."
+            exit 0
+          fi
+
+          pr_state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,headRefOid \
+            --jq '.state + " " + .headRefOid')
+          if [[ "$pr_state" != "OPEN $HEAD_SHA" ]]; then
+            echo "::notice::The PR is closed or has newer commits ($pr_state). No pre-release for $HEAD_SHA."
+            exit 0
+          fi
+
+          version="0.0.0-pr$PR_NUMBER.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          jq --arg version "$version" '.version = $version' dist/manifest.json > manifest.json
+          mv manifest.json dist/manifest.json
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          gh release create "$version" dist/main.js dist/manifest.json dist/styles.css \
+            --repo "$GITHUB_REPOSITORY" --target "$HEAD_SHA" --prerelease --latest=false \
+            --title "$version" --notes "Test build of $base_version from $PR_URL for BRAT."
+
+          older_pr_releases_filter=".[] | select(.isPrerelease and (.tagName | contains(\"-pr$PR_NUMBER.\")) and .tagName != \"$version\") | .tagName"
+          older_pr_releases=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
+            --json tagName,isPrerelease --jq "$older_pr_releases_filter")
+          for old_version in $older_pr_releases; do
+            gh release delete "$old_version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done
+
+      - name: Notify Telegram
+        if: always() && steps.release.outputs.version != ''
+        uses: ./.github/actions/notify-telegram
+        with:
+          bot_token: ${{ secrets.TG_BOT_TOKEN }}
+          status: ${{ job.status }}
+          title: <b>Obsidian Personal Tools</b> pre-release <code>${{ steps.release.outputs.version }}</code>

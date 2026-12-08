@@ -6,9 +6,11 @@ export function withCommandExecution<T>(options: {
     log: CommandExecution['log'];
     changedPaths: Set<string>;
 }, run: (execution: CommandExecution) => Promise<T>): Promise<T> {
-    return run(createCommandExecution({
+    const commandExecution = createCommandExecution({
         signal: options.signal,
         log: options.log,
         changedPath: (path) => options.changedPaths.add(path),
-    }));
+    });
+
+    return run(commandExecution);
 }

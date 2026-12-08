@@ -1,6 +1,7 @@
 import { CODE_MCP_TOOL_DEFINITIONS, CODE_TOOL_PREFIX } from 'senaev-utils/src/codeTools/codeToolDefinitions';
 import { OBSIDIAN_TOOL_PREFIX, VAULT_MCP_TOOL_DEFINITIONS } from 'senaev-utils/src/obsidianVaultTools/vaultToolDefinitions';
 import type { ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 export type ToolReply = {
     isError: boolean;
@@ -26,24 +27,25 @@ export type ToolFamily = {
 
 export type McpTool = ToolDefinition & { name: string };
 
-export function createToolFamilies({
-    callVaultTool, callCodeTool, readVaultResource,
-}: { callVaultTool: CallTool; callCodeTool: CallTool; readVaultResource?: (uri: string, signal?: AbortSignal) => Promise<ToolReply> }): ToolFamily[] {
-    return [
-        {
-            prefix: OBSIDIAN_TOOL_PREFIX,
-            definitions: VAULT_MCP_TOOL_DEFINITIONS,
-            backendName: 'The Obsidian vault',
-            call: callVaultTool,
-            ...readVaultResource !== undefined && { readResource: readVaultResource },
-        },
-        {
-            prefix: CODE_TOOL_PREFIX,
-            definitions: CODE_MCP_TOOL_DEFINITIONS,
-            backendName: 'The code tools server',
-            call: callCodeTool,
-        },
-    ];
+export function createObsidianToolFamily({
+    callVaultTool, readVaultResource,
+}: { callVaultTool: CallTool; readVaultResource?: (uri: string, signal?: AbortSignal) => Promise<ToolReply> }): ToolFamily {
+    return {
+        prefix: OBSIDIAN_TOOL_PREFIX,
+        definitions: VAULT_MCP_TOOL_DEFINITIONS,
+        backendName: 'The Obsidian vault',
+        call: callVaultTool,
+        ...readVaultResource !== undefined && { readResource: readVaultResource },
+    };
+}
+
+export function createCodeToolFamily({ callCodeTool }: { callCodeTool: CallTool }): ToolFamily {
+    return {
+        prefix: CODE_TOOL_PREFIX,
+        definitions: CODE_MCP_TOOL_DEFINITIONS,
+        backendName: 'The code tools server',
+        call: callCodeTool,
+    };
 }
 
 export function listMcpTools(families: readonly ToolFamily[]): McpTool[] {
@@ -60,7 +62,7 @@ export function listMcpTools(families: readonly ToolFamily[]): McpTool[] {
 
 /** The family and backend tool behind an MCP tool name, or `null` for a name that is not ours. */
 export function findTool(families: readonly ToolFamily[], mcpToolName: unknown): { family: ToolFamily; toolName: string } | null {
-    if (typeof mcpToolName !== 'string') {
+    if (!isString(mcpToolName)) {
         return null;
     }
 

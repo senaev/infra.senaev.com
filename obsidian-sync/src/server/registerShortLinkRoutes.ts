@@ -1,19 +1,19 @@
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
-import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
+import type { FastifyInstance } from 'fastify';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from '../logger';
 import { isAllowedShortLinkTarget } from '../short-links/shortLinksCsv';
 import { createShortLink, getShortLinkUrl } from '../short-links/shortLinksStore';
 
-import type { VaultServer } from './createVaultServer';
-
 const MAX_URL_LENGTH = 8192;
 
-export function registerShortLinkRoutes(server: VaultServer): void {
+export function registerShortLinkRoutes(server: Pick<FastifyInstance, 'get' | 'post'>): void {
     server.post<{ Body: unknown }>('/short_links', async (request, reply) => {
         const { body } = request;
 
-        if (!isObject(body)) {
+        if (!isObjectOrArray(body)) {
             return reply
                 .code(400)
                 .send({
@@ -24,7 +24,7 @@ export function registerShortLinkRoutes(server: VaultServer): void {
 
         const { link } = body;
 
-        if (typeof link !== 'string' || link.trim() === '') {
+        if (!isString(link) || link.trim() === '') {
             return reply.code(400).send({
                 status: 'error',
                 message: 'Field "link" is required and must be a non-empty string',

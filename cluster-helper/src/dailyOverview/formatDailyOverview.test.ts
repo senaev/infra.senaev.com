@@ -32,7 +32,7 @@ function overview(today: Milestone[], tomorrow: Milestone[]): MilestonesOverview
 
 describe('formatDailyOverview', () => {
     it('lists today and tomorrow in separate sections, with the note name as code', () => {
-        const text = formatDailyOverview(overview(
+        const overviewResult = overview(
             [
                 milestone({
                     fileName: '@yavladimirov',
@@ -50,9 +50,10 @@ describe('formatDailyOverview', () => {
                     emoji: '💃',
                 }),
             ]
-        ));
+        );
+        const text = formatDailyOverview(overviewResult);
 
-        expect(text).toBe([
+        const joined = [
             '## 🔔 Доброе утро субботы, 29 ноября',
             '',
             '### Сегодня',
@@ -66,11 +67,13 @@ describe('formatDailyOverview', () => {
             '🍳 [mastereat.ru](https://mastereat.ru/)',
             '',
             'Хорошего дня, ваш Умный Папа ❤️',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(text).toBe(joined);
     });
 
     it('words a death anniversary and falls back to the type name for an unknown type', () => {
-        const text = formatDailyOverview(overview(
+        const overviewResult = overview(
             [
                 milestone({
                     type: 'death',
@@ -83,20 +86,24 @@ describe('formatDailyOverview', () => {
                 }),
             ],
             []
-        ));
+        );
+        const text = formatDailyOverview(overviewResult);
 
         expect(text).toContain('- ==@\u2060x== death anniversary (31) ⚰️\n- ==@\u2060x== wedding 💍');
     });
 
     it('leaves out an empty day', () => {
-        const text = formatDailyOverview(overview([], [milestone({})]));
+        const overviewResult = overview([], [milestone({})]);
+        const text = formatDailyOverview(overviewResult);
 
         expect(text).not.toContain('### Сегодня');
         expect(text).toContain('29 ноября\n\n### Завтра');
     });
 
     it('says so when both days are empty', () => {
-        expect(formatDailyOverview(overview([], []))).toBe([
+        const overviewResult = overview([], []);
+        const formattedDailyOverview = formatDailyOverview(overviewResult);
+        const joined = [
             '## 🔔 Доброе утро субботы, 29 ноября',
             '',
             'Сегодня и завтра событий нет 🤷‍♂️',
@@ -105,7 +112,9 @@ describe('formatDailyOverview', () => {
             '🍳 [mastereat.ru](https://mastereat.ru/)',
             '',
             'Хорошего дня, ваш Умный Папа ❤️',
-        ].join('\n'));
+        ].join('\n');
+
+        expect(formattedDailyOverview).toBe(joined);
     });
 
     it('names the day by the date it is given, whatever the local time zone', () => {
@@ -155,10 +164,16 @@ describe('formatDailyOverview', () => {
     });
 
     it('breaks every @username with a word joiner, so Telegram does not link it', () => {
-        expect(formatDailyOverview(overview([milestone({ fileName: '@anna & @bob' })], []))).toContain('- ==@\u2060anna & @\u2060bob== birthday 🥳');
+        const overviewResult = overview([milestone({ fileName: '@anna & @bob' })], []);
+        const formattedDailyOverview = formatDailyOverview(overviewResult);
+
+        expect(formattedDailyOverview).toContain('- ==@\u2060anna & @\u2060bob== birthday 🥳');
     });
 
     it('escapes markdown characters in the note name', () => {
-        expect(formatDailyOverview(overview([milestone({ fileName: '*Tom* & [Jerry] a==b' })], []))).toContain('- ==\\*Tom\\* & \\[Jerry\\] a\\=\\=b== birthday 🥳');
+        const overviewResult = overview([milestone({ fileName: '*Tom* & [Jerry] a==b' })], []);
+        const formattedDailyOverview = formatDailyOverview(overviewResult);
+
+        expect(formattedDailyOverview).toContain('- ==\\*Tom\\* & \\[Jerry\\] a\\=\\=b== birthday 🥳');
     });
 });

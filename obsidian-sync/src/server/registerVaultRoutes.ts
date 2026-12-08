@@ -1,0 +1,42 @@
+import type { FastifyInstance } from 'fastify';
+import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
+
+import { OBSIDIAN_VAULT_PATH } from '../env';
+import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
+
+import { ALLOWED_CALLERS, PUBLISHED_FILE_CALLERS } from './MTLS_CLIENTS';
+import { registerJobSearchRoutes } from './registerJobSearchRoutes';
+import { registerMilestoneRoutes } from './registerMilestoneRoutes';
+import { registerPublicFileRoutes } from './registerPublicFileRoutes';
+import { registerPublicStaticRoutes } from './registerPublicStaticRoutes';
+import { registerShortLinkRoutes } from './registerShortLinkRoutes';
+import { registerReminderRoutes } from './registerReminderRoutes';
+import { registerVaultMetricsRoutes } from './registerVaultMetricsRoutes';
+import { registerVaultToolRoutes } from './registerVaultToolRoutes';
+
+/**
+ * Everything that reads or edits the vault. Only for the scope of `ALLOWED_CALLERS`: see
+ * `registerVaultServerRoutes`.
+ */
+function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 'get' | 'post' | 'register'>): void {
+    const toolsConfig = createVaultToolsConfig(OBSIDIAN_VAULT_PATH);
+
+    registerVaultMetricsRoutes(server, OBSIDIAN_VAULT_PATH);
+    registerVaultToolRoutes(server, toolsConfig);
+    registerReminderRoutes(server);
+    registerJobSearchRoutes(server);
+    registerShortLinkRoutes(server);
+    registerMilestoneRoutes(server);
+    registerPublicStaticRoutes(server);
+}
+
+/**
+ * All routes of the one mTLS listener. Each group of routes is a Fastify scope with its own
+ * allowlist, so a service reaches only its own routes on the shared port: the public-facing
+ * nextjs-app reads published notes and files and cannot reach the vault API. The server itself
+ * must allow `ALL_CALLERS` (`createMtlsFastifyServer`), which also covers the 404 handler.
+ */
+export async function registerVaultServerRoutes(server: FastifyInstance): Promise<void> {
+    await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, registerProtectedVaultRoutes);
+    await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, registerPublicFileRoutes);
+}

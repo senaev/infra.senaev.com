@@ -73,7 +73,9 @@ export class CircularBuffer<T> {
         const items: T[] = [];
 
         for (let i = 0; i < resultCount; i++) {
-            items.push(this.pop()!);
+            const popResult = this.pop()!;
+
+            items.push(popResult);
         }
 
         return items;
@@ -99,7 +101,9 @@ export class CircularBuffer<T> {
         const items: T[] = [];
 
         for (let i = 0; i < resultCount; i++) {
-            items.push(this.shift()!);
+            const shiftResult = this.shift()!;
+
+            items.push(shiftResult);
         }
 
         return items;

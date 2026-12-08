@@ -53,7 +53,9 @@ export function resolveImageEmbeds(body: string): ResolveImageEmbedsResult {
             return brokenMarker(rawTarget);
         }
 
-        if (!PHOTO_EXTENSIONS.has(extname(fileName).toLowerCase())) {
+        const extension = extname(fileName).toLowerCase();
+
+        if (!PHOTO_EXTENSIONS.has(extension)) {
             logger.warn({ fileName }, '⚠️ Embed is not a supported image type');
 
             return brokenMarker(fileName);

@@ -8,10 +8,14 @@ import { configDefaults, defineConfig } from 'vitest/config';
 // one with a `@vitest-environment jsdom` docblock at the top of the file.
 const PACKAGES = [
     'claude-code',
+    'codex',
     'cluster-helper',
     'code-tools',
+    'llm-workspace-telegram-login',
     'media-server-helper',
     'mitm-proxy',
+    'nextjs-app',
+    'node-shell',
     'obsidian-sync',
     'senaev-utils',
     'vpn-subscription',
@@ -20,7 +24,6 @@ const PACKAGES = [
 // These packages validate their environment at import time, so their tests need values in
 // place before the module graph is evaluated.
 const SETUP_FILES: Record<string, string[]> = {
-    'code-tools': ['./vitest.setup.ts'],
     'obsidian-sync': ['./vitest.setup.ts'],
 };
 
@@ -28,7 +31,7 @@ const SETUP_FILES: Record<string, string[]> = {
 // environment mutations, DOM, filesystem and process tests isolated. New directories
 // stay isolated until reviewed; do not turn isolation off for an entire service.
 const REUSABLE_UTIL_TESTS = [
-    'src/types/**/*.{test,spec}.ts',
+    'src/types/**/*.test.ts',
     ...[
         'Array',
         'CircularBuffer',
@@ -52,7 +55,7 @@ const REUSABLE_UTIL_TESTS = [
         'binarySearchClosest',
         'getPrimeNumbersWithEratosthenesSieve',
         'random',
-    ].map((folder) => `src/utils/${folder}/**/*.{test,spec}.ts`),
+    ].map((folder) => `src/utils/${folder}/**/*.test.ts`),
 ];
 
 export default defineConfig({
@@ -65,6 +68,7 @@ export default defineConfig({
                     slowTestThreshold: 100,
                     root: `./${name}`,
                     environment: 'node',
+                    include: ['**/*.test.?(c|m)[jt]s?(x)'],
                     exclude: [
                         ...configDefaults.exclude,
                         '**/*.integration.test.ts',

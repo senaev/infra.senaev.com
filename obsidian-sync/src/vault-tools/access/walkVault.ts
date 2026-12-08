@@ -42,7 +42,9 @@ function childPath(folder: string, name: string): string {
  * are neither files nor folders here and are skipped: the tools never follow them.
  */
 async function readFolder(config: VaultToolsConfig, folder: string, execution: CommandExecution): Promise<FolderEntry[]> {
-    const entries = await readdir(join(config.root, folder), { withFileTypes: true });
+    const absoluteFolder = join(config.root, folder);
+
+    const entries = await readdir(absoluteFolder, { withFileTypes: true });
     const result: FolderEntry[] = [];
 
     for (const [

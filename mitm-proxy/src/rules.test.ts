@@ -16,7 +16,9 @@ describe('parseRules', () => {
             }
         );
 
-        expect(rules.get('api.github.com')).toEqual({
+        const githubHeaders = rules.get('api.github.com');
+
+        expect(githubHeaders).toEqual({
             authorization: 'token secret',
             'x-other': 'a-b',
         });
@@ -93,7 +95,9 @@ describe('parseAuthority', () => {
             },
         ],
     ])('reads %s', (authority, expected) => {
-        expect(parseAuthority(authority)).toEqual(expected);
+        const parsed = parseAuthority(authority);
+
+        expect(parsed).toEqual(expected);
     });
 
     it.each([
@@ -105,7 +109,9 @@ describe('parseAuthority', () => {
     ])(
         'rejects %s',
         (authority) => {
-            expect(parseAuthority(authority)).toBeUndefined();
+            const parsed = parseAuthority(authority);
+
+            expect(parsed).toBeUndefined();
         }
     );
 });

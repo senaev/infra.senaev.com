@@ -25,30 +25,44 @@ spec:
         vps: {{ .Values.nextjs.vps }}
       containers:
         - name: nextjs-app
-          image: ghcr.io/senaev/senaev.com:latest
+          image: ghcr.io/senaev/nextjs-app:latest
           imagePullPolicy: Always
           env:
             - name: NODE_ENV
               value: "production"
-            - name: NOTES_REMOTE_URL
-              value: "http://obsidian-sync:8080"
           ports:
-            - containerPort: 3000
+            # Traefik and vmagent, with their client certificates.
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            # Only `GET /api/health`, for the probes: the kubelet cannot present a client certificate.
+            - name: health
+              containerPort: 8080
+              protocol: TCP
           livenessProbe:
             httpGet:
               path: /api/health
-              port: 3000
+              port: health
             initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 10
           readinessProbe:
             httpGet:
               path: /api/health
-              port: 3000
+              port: health
             initialDelaySeconds: 10
             periodSeconds: 10
           resources:
 {{ toYaml .Values.nextjs.resources | indent 12 }}
+          volumeMounts:
+            # The whole directory, never subPath: only a directory mount follows renewals.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: nextjs-app-tls
 ---
 apiVersion: v1
 kind: Service
@@ -62,19 +76,60 @@ spec:
   selector:
     app: nextjs-app
   ports:
-    - port: 3000
-      targetPort: 3000
+    - name: https
+      port: 8443
+      targetPort: 8443
+      protocol: TCP
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: nextjs-app
-  namespace: {{ .Release.Namespace }}
+  namespace: telemetry
 spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace }}]
   selector:
     matchLabels:
       app: nextjs-app
   endpoints:
-    - path: /api/metrics
-      targetPort: 3000
+    - port: https
+      scheme: https
+      path: /api/metrics
+      tlsConfig:
+        caFile: /etc/vm/secrets/vmagent-tls/ca.crt
+        certFile: /etc/vm/secrets/vmagent-tls/tls.crt
+        keyFile: /etc/vm/secrets/vmagent-tls/tls.key
+        serverName: nextjs-app.{{ .Release.Namespace }}.svc.cluster.local
+---
+# Only Traefik (both instances) and vmagent reach the mTLS port; the health port is left to the
+# kubelet, which is not a pod. k3s enforces this with its built-in kube-router policy controller.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nextjs-app
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: nextjs-app
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: telemetry
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmagent
+      ports:
+        - protocol: TCP
+          port: 8443
 {{- end }}

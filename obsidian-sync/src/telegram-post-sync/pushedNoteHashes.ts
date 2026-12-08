@@ -3,7 +3,9 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from '../logger';
 import { TELEGRAM_SYNC_HASHES_FILE_PATH } from '../vaultPaths';
@@ -12,9 +14,11 @@ const pushedNoteHashes = new Map<string, string>();
 
 function save(): void {
     try {
+        const hashesByNote = Object.fromEntries(pushedNoteHashes);
+
         writeFileSync(
             TELEGRAM_SYNC_HASHES_FILE_PATH,
-            `${JSON.stringify(Object.fromEntries(pushedNoteHashes), undefined, 4)}\n`,
+            `${JSON.stringify(hashesByNote, undefined, 4)}\n`,
             'utf8'
         );
     } catch (error) {
@@ -26,7 +30,9 @@ function save(): void {
 }
 
 export function loadPushedNoteHashes(): void {
-    mkdirSync(dirname(TELEGRAM_SYNC_HASHES_FILE_PATH), { recursive: true });
+    const hashesDirectory = dirname(TELEGRAM_SYNC_HASHES_FILE_PATH);
+
+    mkdirSync(hashesDirectory, { recursive: true });
 
     let content: string;
 
@@ -64,7 +70,7 @@ export function loadPushedNoteHashes(): void {
         return;
     }
 
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    if (!isObject(parsed)) {
         logger.warn(
             { path: TELEGRAM_SYNC_HASHES_FILE_PATH },
             '⚠️ Pushed note hashes file is not an object, starting from an empty map'
@@ -77,7 +83,7 @@ export function loadPushedNoteHashes(): void {
         relativePath,
         hash,
     ] of Object.entries(parsed)) {
-        if (typeof hash === 'string') {
+        if (isString(hash)) {
             pushedNoteHashes.set(relativePath, hash);
         }
     }

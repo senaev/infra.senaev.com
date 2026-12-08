@@ -1,3 +1,11 @@
+# Restarts pods on reload annotations in this namespace only (a Role, no ClusterRole).
+reloader:
+  reloader:
+    watchGlobally: false
+    deployment:
+      nodeSelector:
+        vps: hetzner
+
 nextjs:
   enabled: true
   vps: hetzner
@@ -161,13 +169,15 @@ clusterHelper:
   # Public API host: the Telegram webhook and Alisa. The app registers this URL with
   # Telegram at startup, so it must keep matching the ingress.
   apiDomain: api.senaev.com
-  # OAuth authorization server for the MCP endpoints at https://<mcpDomain>/chat-gpt and
-  # https://<mcpDomain>/grafana. It is the token issuer, so changing it makes every issued token invalid.
+  # OAuth authorization server for the MCP endpoints at https://<mcpDomain>/obsidian,
+  # https://<mcpDomain>/code-tools, https://<mcpDomain>/grafana and
+  # https://<mcpDomain>/telegram. It is the token issuer, so changing it makes every issued token invalid.
   authDomain: auth.senaev.com
-  # Host of the OAuth-protected MCP endpoint. The tokens are issued for it, so changing it
+  # Host of the OAuth-protected MCP endpoints. The tokens are issued for it, so changing it
   # makes every issued token invalid too.
   mcpDomain: mcp.senaev.com
   torrentOutboxVolumePath: volumes/webhook-endpoint/torrent-outbox
+  persistentStateVolumePath: volumes/cluster-helper/persistent-state
 
 logGenerator:
   enabled: true
@@ -178,6 +188,10 @@ mediaServerHelper:
   vps: senaev-media
   percentTriggerToRemove: 98
   percentRemoveTarget: 95
+
+nodeShell:
+  enabled: true
+  vps: hetzner
 
 obsidianSync:
   enabled: true
@@ -203,13 +217,7 @@ llmWorkspaces:
     vps: senaev-madrid
     traefik: hetzner
     instructionsPath: config/senaev-llm-instructions-path
-    projectsStorageSize: 16Gi
-    codeStorageSize: 16Gi
     agent:
-      mcp:
-        datadog:
-          url: https://mcp.datadoghq.eu/v1/mcp?toolsets=core,software-delivery
-          oauth: {}
       defaultModel:
         provider: openrouter
         id: anthropic/claude-haiku-4.5
@@ -232,39 +240,64 @@ llmWorkspaces:
     opencode:
       enabled: true
       hostname: opencode.senaev.com
-      mcpOAuth:
-        hostname: opencode.senaev.com
-        # All remote MCPs share one callback; authorize one server at a time.
-        callbackPort: 4100
+      # OpenCode remote MCP servers, passed as they are; the template adds type and the OAuth
+      # callback https://<hostname>/auth/mcp/callback, shared by all: log in to one at a time.
+      mcp:
+        datadog:
+          url: https://mcp.datadoghq.eu/v1/mcp?toolsets=core,software-delivery
+        # cluster-helper, OAuth with the auth.senaev.com login. With its public callback OpenCode
+        # sends its own client id no more, so it needs the static client id that cluster-helper
+        # allows only with https://opencode.senaev.com/auth/mcp/callback.
+        grafana:
+          url: https://mcp.senaev.com/grafana
+          oauth:
+            client_id: opencode.senaev.com
       secrets:
         opencodePassword: OPENCODE_PASSWORD
     ompWeb:
       enabled: true
-      hostname: omp.senaev.com
-      storageSize: 8Gi
-      secrets:
-        ompHtpasswd: OMP_WEB_HTPASSWD_HASH_WITH_USERNAME
     codeTools:
       enabled: true
-      secrets:
-        codeToolsToken: INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS
     claudeCode:
       enabled: true
       model: sonnet
-      # @senaev_claude_helper_bot. The chat is the private chat of the user with the bot: its id is the user id.
-      telegram:
-        token: TG_TOKEN_CLAUDE_HELPER_BOT
-        user: TG_SENAEV_USER_ID
+      autoCompactPercent: 35
+      # HTTP MCP servers with OAuth; Claude Code logs in with its own client id.
+      mcp:
+        datadog:
+          url: https://mcp.datadoghq.eu/v1/mcp?toolsets=core,software-delivery
+        grafana:
+          url: https://mcp.senaev.com/grafana
+        node-shell:
+          url: https://mcp.senaev.com/node-shell
+        obsidian:
+          url: https://mcp.senaev.com/obsidian
+        telegram:
+          url: https://mcp.senaev.com/telegram
+        vas3k:
+          url: https://vas3k-mcp.rmbk.me/mcp
+    # Codex with the ChatGPT login. The LLM workspace Telegram login logs it in (/codex_auth)
+    # and sends a code for Pair manually in the ChatGPT app (/codex_pair). Remote control runs in
+    # the Codex daemon; its enrollment answered 403 "Multi-factor authentication required" on
+    # 2026-11-20 (without MFA on the account): /codex_pair shows the current error.
+    codex:
+      enabled: true
+      remoteControl: true
+      autoCompactTokenLimit: 175000
+      # The default of every Codex session, also of the job search round when Claude is out of quota.
+      reasoningEffort: high
+    # LLM workspace Telegram login: @senaev_claude_helper_bot logs in Claude Code, its MCP servers
+    # and Codex. The chat is the private chat of the user with the bot: its id is the user id.
+    telegramLogin:
+      token: TG_TOKEN_CLAUDE_HELPER_BOT
+      user: TG_SENAEV_USER_ID
   galkin:
     enabled: true
-    vps: galkin
+    vps: senaev-madrid
     # DNS for the hostnames points to hetzner; Traefik reaches the pods over the tailnet.
     traefik: hetzner
     instructionsPath: config/galkin-llm-instructions-path
-    projectsStorageSize: 8Gi
-    codeStorageSize: 8Gi
     agent:
-      mcp: {}
       defaultModel:
         provider: openrouter
         id: anthropic/claude-haiku-4.5
@@ -278,145 +311,3 @@ llmWorkspaces:
         secretKey: GROQ_API_KEY
     ompWeb:
       enabled: true
-      hostname: omp.galkin.senaev.com
-      storageSize: 8Gi
-      secrets:
-        ompHtpasswd: GALKIN_OMP_WEB_HTPASSWD_HASH_WITH_USERNAME
-
-# Local LLM with an OpenAI-compatible API, cluster-internal only.
-# See projects/2026-10-18-16-05-home-development-llm-server/README.md
-llmServer:
-  enabled: false
-  vps: senaev-media
-  modelsVolumePath: volumes/llm-server/models
-  port: 8080
-  # One of the 4 cores stays free for Jellyfin and the node.
-  threads: 3
-  # Run the model on the iGPU (llama.cpp Vulkan backend). The iGPU is shared with Jellyfin
-  # and Unmanic. With the defaults of b12098, the Intel N150 iGPU gives garbage output.
-  gpu: true
-  # ggml-vulkan switches, used only when gpu is true. The integer dot product shaders give
-  # garbage on Intel iGPUs: https://github.com/ggml-org/llama.cpp/issues/17056
-  vulkanEnv:
-    GGML_VK_DISABLE_INTEGER_DOT_PRODUCT: "1"
-  contextSize: 8192
-  # Chosen over Gemma-3-4B-it in step 9: the same quality, 3x faster with a shared prompt.
-  model:
-    file: Qwen3-4B-Instruct-2507-Q4_K_M.gguf
-    url: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
-    sha256: 3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597
-  # Model 2.3 GiB + f16 KV cache for 8k tokens ~1.1 GiB + compute buffers.
-  # request = limit, so the scheduler reserves the memory on the node.
-  resources:
-    requests:
-      cpu: 1
-      memory: 5Gi
-    limits:
-      cpu: 3
-      memory: 5Gi
-  # Pods (by "app" label) that may call the API.
-  allowedClients:
-    - n8n
-    - cluster-helper
-
-ingress:
-  entries:
-    - name: senaev-com-direct
-      className: traefik-hetzner
-      hosts:
-        - host: qbittorrent.senaev.com
-          service: qbittorrent
-          port: 9001
-        - host: filebrowser.senaev.com
-          service: filebrowser
-          port: 8080
-        - host: jellyfin.senaev.com
-          service: jellyfin
-          port: 8096
-        - host: api.senaev.com
-          service: cluster-helper
-          port: 3000
-        # Old name of api.senaev.com. Remove it when the Alisa skill URL points to api.senaev.com.
-        - host: webhook-endpoint.senaev.com
-          service: cluster-helper
-          port: 3000
-        - host: auth.senaev.com
-          service: cluster-helper
-          port: 3000
-        - host: mcp.senaev.com
-          service: cluster-helper
-          port: 3000
-        - host: n8n.senaev.com
-          service: n8n
-          port: 5678
-    - name: senaev-com-short-links
-      className: traefik-hetzner
-      middleware: short-links-path-prefix
-      hosts:
-        - host: s.senaev.com
-          service: cluster-helper
-          port: 3000
-    - name: senaev-com-public-static
-      className: traefik-hetzner
-      middleware: public-static-path-prefix
-      hosts:
-        - host: static.senaev.com
-          service: cluster-helper
-          port: 3000
-    - name: senaev-com-xray-fallback
-      className: traefik-hetzner
-      entrypoints: websecure-xray
-      hosts:
-        - host: senaev.com
-          service: nextjs-app
-          port: 3000
-    - name: senaev-ru-direct
-      className: traefik-firstvds
-      hosts:
-        - host: webdav.senaev.ru
-          service: webdav-senaev-ru
-          port: 80
-        - host: jellyfin.senaev.ru
-          service: jellyfin
-          port: 8096
-        - host: qbittorrent.senaev.ru
-          service: qbittorrent
-          port: 9001
-        - host: filebrowser.senaev.ru
-          service: filebrowser
-          port: 8080
-    - name: senaev-ru-xray-fallback
-      className: traefik-firstvds
-      entrypoints: websecure-xray
-      hosts:
-        - host: senaev.ru
-          service: nextjs-app
-          port: 3000
-    - name: senaev-com-unmanic
-      className: traefik-hetzner
-      middleware: unmanic-basicauth
-      hosts:
-        - host: unmanic.senaev.com
-          service: unmanic
-          port: 8888
-    - name: senaev-ru-unmanic
-      className: traefik-firstvds
-      middleware: unmanic-basicauth
-      hosts:
-        - host: unmanic.senaev.ru
-          service: unmanic
-          port: 8888
-    - name: senaev-com-prowlarr
-      className: traefik-hetzner
-      middleware: prowlarr-basicauth
-      hosts:
-        - host: prowlarr.senaev.com
-          service: prowlarr
-          port: 9696
-    - name: senaev-ru-prowlarr
-      className: traefik-firstvds
-      middleware: prowlarr-basicauth
-      hosts:
-        - host: prowlarr.senaev.ru
-          service: prowlarr
-          port: 9696

@@ -22,7 +22,9 @@ async function describeEntry(config: VaultToolsConfig, entry: FolderEntry, execu
         return entry;
     }
 
-    const stats = await stat(join(config.root, entry.path));
+    const absolutePath = join(config.root, entry.path);
+
+    const stats = await stat(absolutePath);
     const diaryDate = getDiaryDate(config, entry.path);
     const metadata: { hash?: string; hashUnavailable?: string } = {};
 
@@ -30,7 +32,10 @@ async function describeEntry(config: VaultToolsConfig, entry: FolderEntry, execu
         if (stats.size > MAX_FILE_BYTES) {
             metadata.hashUnavailable = 'File exceeds 25 MiB';
         } else {
-            metadata.hash = hashBytes(await readFileBytes(await resolveExistingFile(config, entry.path, execution), execution));
+            const resolvedPath = await resolveExistingFile(config, entry.path, execution);
+            const fileBytes = await readFileBytes(resolvedPath, execution);
+
+            metadata.hash = hashBytes(fileBytes);
         }
     }
 
@@ -89,7 +94,9 @@ export async function listCommand(config: VaultToolsConfig, input: ListCommandIn
 
     for (const entry of page) {
         try {
-            describedEntries.push(await describeEntry(config, entry, execution, input.includeAttachments));
+            const describedEntry = await describeEntry(config, entry, execution, input.includeAttachments);
+
+            describedEntries.push(describedEntry);
         } catch (error) {
             execution.throwIfAborted();
             entryErrors.push({

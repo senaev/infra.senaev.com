@@ -1,28 +1,51 @@
 {{- if .Values.vpnProbe.enabled }}
+{{- /* Home probes for every entry, plus remoteSources: the same entry from another node
+  (with its own link when the source needs its own credential). */ -}}
+{{- $probes := list -}}
 {{- range $entry := .Values.vpnSubscription.entries }}
+  {{- $probes = append $probes (dict "entry" $entry "vps" $.Values.vpnProbe.vps "source" "") -}}
+{{- end -}}
+{{- range $remote := .Values.vpnProbe.remoteSources }}
+  {{- range $entry := $.Values.vpnSubscription.entries }}
+    {{- if eq (int $entry.probeIndex) (int $remote.probeIndex) }}
+      {{- $probes = append $probes (dict "entry" $entry "vps" $remote.vps "source" $remote.vps "link" $remote.link) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $probe := $probes }}
+{{- $entry := $probe.entry }}
 {{- $index := int $entry.probeIndex }}
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: vpn-probe-{{ $index }}
+  name: vpn-probe-{{ $index }}{{ if $probe.source }}-{{ $probe.source }}{{ end }}
   namespace: {{ $.Release.Namespace }}
   labels:
     app: vpn-probe
     vpn-profile: {{ $index | quote }}
+    {{- if $probe.source }}
+    vpn-source: {{ $probe.source }}
+    {{- end }}
 spec:
-  replicas: {{ if and $.Values.vpnProbe.controlledExperiment (not (has $index (list 1 4))) }}0{{ else }}1{{ end }}
+  replicas: {{ if and $.Values.vpnProbe.controlledExperiment (not (has $index (list 1 2 3 4))) }}0{{ else }}1{{ end }}
   strategy:
     type: Recreate
   selector:
     matchLabels:
       app: vpn-probe
       vpn-profile: {{ $index | quote }}
+      {{- if $probe.source }}
+      vpn-source: {{ $probe.source }}
+      {{- end }}
   template:
     metadata:
       labels:
         app: vpn-probe
         vpn-profile: {{ $index | quote }}
+        {{- if $probe.source }}
+        vpn-source: {{ $probe.source }}
+        {{- end }}
         tags.datadoghq.com/service: vpn-probe
         tags.datadoghq.com/env: prod
       annotations:
@@ -30,9 +53,9 @@ spec:
         ad.datadoghq.com/probe.logs: '[{"source":"python","service":"vpn-probe"}]'
     spec:
       nodeSelector:
-        vps: {{ $.Values.vpnProbe.vps }}
+        vps: {{ $probe.vps }}
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: {{ if and $.Values.vpnXhttpExperiment.enabled $.Values.vpnXhttpExperiment.diagnostics $.Values.vpnProbe.controlledExperiment $.Values.ingress.enabled (eq $index 4) }}45{{ else }}30{{ end }}
+      terminationGracePeriodSeconds: {{ if and $.Values.vpnXhttpExperiment.enabled $.Values.vpnXhttpExperiment.diagnostics $.Values.vpnProbe.controlledExperiment (eq $index 4) }}45{{ else }}30{{ end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -52,11 +75,11 @@ spec:
             capabilities:
               drop: [ALL]
           env:
-            {{- if eq $index 1 }}
+            {{- if eq $index 2 }}
             - name: WEBSITE_CHECK
               value: "true"
             {{- end }}
-            {{- if and $.Values.vpnXhttpExperiment.enabled $.Values.vpnProbe.controlledExperiment $.Values.ingress.enabled (eq $index 4) }}
+            {{- if and $.Values.vpnXhttpExperiment.enabled $.Values.vpnProbe.controlledExperiment (eq $index 4) }}
             - name: XHTTP_DIAGNOSTICS
               value: {{ default false $.Values.vpnXhttpExperiment.diagnostics | quote }}
             - name: XHTTP_PROFILE_LINK
@@ -67,9 +90,9 @@ spec:
             - name: PROFILE_INDEX
               value: {{ $index | quote }}
             - name: PROFILE_NAME
-              value: {{ $entry.name | quote }}
+              value: {{ if $probe.source }}{{ printf "%s (from %s)" $entry.name $probe.source | quote }}{{ else }}{{ $entry.name | quote }}{{ end }}
             - name: PROFILE_LINK
-              value: {{ $entry.link | quote }}
+              value: {{ default $entry.link $probe.link | quote }}
             - name: EXPECTED_EXITS
               value: {{ toJson $.Values.vpnProbe.expectedExits | quote }}
             - name: XRAY_USER_UUID
@@ -143,6 +166,24 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+        # Hysteria2 is QUIC over UDP. Without this rule the probe's packets were dropped here,
+        # inside the cluster, and profile 6 looked blocked (2026-11-20).
+        {{- $udpPorts := list }}
+        {{- range $instance := .Values.xrayHysteria.instances }}
+        {{- if $instance.enabled }}
+        {{- range $inbound := $instance.inbounds }}
+        {{- $udpPorts = append $udpPorts (int $inbound.port) }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- range $port := uniq $udpPorts }}
+        - protocol: UDP
+          port: {{ $port }}
+        {{- end }}
+        {{- if .Values.xrayWireguard.enabled }}
+        - protocol: UDP
+          port: {{ .Values.xrayWireguard.port }}
+        {{- end }}
 {{- end }}
 
 {{- if .Values.vpnProbe.enabled }}
@@ -151,8 +192,10 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMPodScrape
 metadata:
   name: vpn-probe
-  namespace: {{ .Release.Namespace }}
+  namespace: telemetry
 spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace }}]
   selector:
     matchLabels:
       app: vpn-probe

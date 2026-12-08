@@ -1,10 +1,11 @@
-import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { isObject, isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import {
     Document, isMap, isScalar, parseDocument,
 } from 'yaml';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 
@@ -51,7 +52,7 @@ export function readAliases(frontmatter: Record<string, unknown> | null): string
     const value = frontmatter.aliases ?? frontmatter.alias;
     const list = Array.isArray(value) ? value : [value];
 
-    return list.filter((alias): alias is string => typeof alias === 'string' && alias.trim() !== '').map((alias) => alias.trim());
+    return list.filter((alias): alias is string => isString(alias) && alias.trim() !== '').map((alias) => alias.trim());
 }
 
 /**
@@ -117,7 +118,7 @@ export function setFrontmatterProperties(content: string, properties: Record<str
     // Empty contents are fine: `set` creates the map on first use.
     const existing: unknown = document.toJS();
 
-    if (existing !== null && (!isObject(existing) || Array.isArray(existing))) {
+    if (existing !== null && !isObject(existing)) {
         throw new CommandError('conflict', 'The frontmatter is not a set of properties');
     }
 
@@ -134,7 +135,7 @@ export function setFrontmatterProperties(content: string, properties: Record<str
 
     const updated: unknown = document.toJS();
     const hasComments = Boolean(document.comment) || Boolean(document.commentBefore);
-    const isEmpty = (!isObject(updated) || Object.keys(updated).length === 0) && !hasComments;
+    const isEmpty = (!isObjectOrArray(updated) || Object.keys(updated).length === 0) && !hasComments;
 
     return isEmpty ? body : `---\n${document.toString()}---\n${body}`;
 }

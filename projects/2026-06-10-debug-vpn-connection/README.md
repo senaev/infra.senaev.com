@@ -1,6 +1,133 @@
 # 2026-06-10 — Debug VPN connection (firstvds entry point)
 
-- [ ] Make the firstvds VPN entry point work from Russian ISPs
+- [ ] Restore reliable VPN access from the affected Russian ISPs: through every production
+  profile, the same public target and size succeed as often as directly from home.
+
+## Current status (updated every round)
+
+**2026-11-28 — VPN profile numbers now match the probe indexes and alert labels.**
+Use `🇫🇮 1. firstvds Hysteria2 Salamander → hetzner` from home, with
+`🇫🇮 2. firstvds TCP Reality → hetzner` as the fallback. The round results below use their
+original numbers (10 for FirstVDS Hysteria2, 1 for FirstVDS TCP Reality). See the current indexes
+in [the VPN chart guidance](../../provisioning/helm/vpn/AGENTS.md).
+
+**Round 10 — 2026-11-27, PR "Recommend VPN profile 10 and turn off profile 9".**
+
+**Use profile 10 (`🇫🇮⚡ 10. firstvds UDP obfs → hetzner`), first in the subscription; profile 1 is
+the TCP fallback.** Round 9 result, home probes 12:05–15:05 UTC (VPN route, all checks):
+
+| profile | VPN checks OK | Cloudflare 1 MiB (VPN / direct) | Cloudflare 4 MiB (VPN / direct) |
+|---|---|---|---|
+| 10. firstvds UDP obfs → hetzner | 247 of 247 | 0.80 / 0.89 s | 1.79 / 1.03 s |
+| 1. firstvds → hetzner | 247 of 247 | 1.38 / 0.73 s | 2.22 / 1.02 s |
+| 9. firstvds UDP → hetzner | 15 of 166 | — | — |
+
+Profile 9 works on mobile data (user), not from home. Round 10: profile 10 first in the
+subscription, profile 9 off (entry, probe, UDP 443 inbound), and the alert `vpn-profile-failing`
+covers profiles 10 and 1 (was `vpn-profile-1-failing`). The ufw rule `443/udp` on firstvds can go.
+
+**Round 9 — 2026-11-27, PR "Add profile 10: Hysteria2 with salamander to FirstVDS".**
+
+Round 8 result: on the host network the server answers each Initial with its handshake (3 × 1280 B
+from UDP 443, tcpdump on ens3), but the replies never arrive, at home or abroad; the 45-byte close
+does. Random UDP from FirstVDS (port 40000) of 100–1472 B, also with a QUIC long header, arrives.
+So the real QUIC handshake is recognized and dropped after FirstVDS, not cut by size. Round 9 adds
+profile 10 (`🇫🇮⚡ 10. firstvds UDP obfs → hetzner`): the same server and exit, with salamander on UDP
+47443, so no packet looks like QUIC. Profile 9 stays as the control. ufw on firstvds must allow
+`47443/udp`. Signal: profile 10's VPN checks succeed from home while profile 9's fail.
+
+**Round 8 — 2026-11-27, PR "Run the FirstVDS Hysteria2 server on the host network".**
+
+Profile 9 failed everywhere (home, mobile data): the server's QUIC handshake packets (1308 bytes on
+the wire) did not fit the pod MTU (~1280, flannel over Tailscale) and never left the pod. A test
+from outside Russia: wrong ALPN → 45-byte close at once; ALPN h3 → no answer. Round 8 runs
+`xray-hysteria-firstvds` with `hostNetwork` (MTU 1500); ufw on firstvds must allow `443/udp`.
+Signal: profile 9 probe checks succeed from home, and `node sources/quic-initial-probe.mjs 157.22.197.112` gets a ServerHello. See the worklog.
+
+**Round 7 — 2026-11-26, PR "Alert on VPN profile 1 failures and turn off the UDP experiments".**
+
+**Use profile 1 (`🇫🇮 1. firstvds → hetzner`).** With FirstVDS healthy it is at parity with direct
+traffic: Cloudflare 4 MiB 1.57–1.68 s through the VPN vs 1.72 s mean direct (last 6 h); only
+connection setup costs ~+150 ms (two extra hops). The ~30 Mbit/s ceiling of round 6 was FirstVDS
+swapping and stalling, not a fixed limit: the Tailscale link FirstVDS ↔ Hetzner carries 77–83 Mbit/s
+(iperf3, Hetzner → FirstVDS) with FirstVDS's single CPU at ~85–100 % during the test.
+
+Round 6 result: FirstVDS stalled at the provider on 2026-11-26 19:40–21:30 UTC. Tailscale ping to it
+from every node rose from 17–70 ms to 0.5–16 s; ping to its public IP from Hetzner 17 → 70–80 ms;
+CPU samples show whole minutes with no time accounted (a paused VM); Hetzner's other links stayed
+normal. Profile 1 failed 28 of ~50 checks in that window and nothing outside it. Steal fell from
+~15 % to ~1.5 % after 21:28 (likely moved to another host). The same pattern, shorter, on
+2026-11-23 (pings up to 3.6 s). Otherwise one stall in a week.
+
+Round 7 changes:
+
+- Alerts `vpn-profile-1-failing` and `vpn-firstvds-stalled` (Telegram). Checked against the
+  incident: both would have fired 19:50–21:30 only.
+- Profiles 6, 7 and 8 off (Hysteria2 and WireGuard servers, their probes and subscription entries):
+  the home ISP drops all of them. Templates kept.
+
+**Profile 9 (2026-11-27, user request, stacked on round 7):** `🇫🇮⚡ 9. firstvds UDP → hetzner`, profile
+1's chain with Hysteria2 (UDP 443, HTTP/3 look, senaev.ru certificate) instead of VLESS/Reality on
+the home → FirstVDS leg; FirstVDS → Hetzner stays the SOCKS hop over Tailscale. The UDP blocks seen so
+far were toward Hetzner (abroad); FirstVDS is inside Russia, so this leg may pass. Probed from home.
+
+Remaining risk: profile 1 depends on one small VPS (1 vCPU, 1 GB) at one provider, which stalls
+sometimes and whose path to Hetzner's public IP is filtered (Tailscale still passes). A second
+Russian entry VPS at another provider, as profile 2, would remove the single point of failure.
+That is the user's decision (cost); it is the proposed next step.
+
+Round 5 result (home): profiles 6, 7 and 8 fail every VPN check. The home ISP drops all three
+UDP shapes toward Hetzner: Hysteria2 with salamander (UDP 47443), Hysteria2 as plain HTTP/3
+(UDP 443) and WireGuard (UDP 41642). No packet of 7 or 8 reached Hetzner (no conntrack entry,
+DNAT counters flat). Only Tailscale's own traffic passes.
+
+**Since 2026-11-25 ~17:00 UTC FirstVDS cannot reach Hetzner's public IP over TCP or plain UDP**
+(from FirstVDS: TCP 22/80/443 to `77.42.120.71` 10 of 10 time out; ping works; Cloudflare works;
+the same site over Tailscale 10 of 10 OK). Hetzner → senaev.ru fails ~50 %. No rule on Hetzner
+blocks FirstVDS. Most likely a filter at FirstVDS's provider. Profile 1 is not affected: its
+FirstVDS → Hetzner leg runs over Tailscale (cluster network).
+
+Profile 1 speed, Cloudflare download, seconds (VPN vs direct); 3-hour means unless marked:
+
+| window | 1 MiB | 4 MiB |
+|---|---|---|
+| round 4 (2026-11-19/20), medians | — | 1.41–1.69 vs 0.93–1.20 |
+| 2026-11-24 12:00 – 11-25 21:00 (FirstVDS swapping) | 1.6–3.9 vs 0.74–0.96 | 2.4–6.9 vs 1.0–1.2 |
+| 2026-11-25 21:00 – 11-26 12:00 (after #324/#325) | 1.13–1.59 vs 0.77–0.89 | 1.76–2.12 vs 1.03–1.21 |
+
+From the 1 MiB and 4 MiB times, profile 1 tops out at ~30 Mbit/s against ~100 Mbit/s direct.
+
+Hypotheses for the ~30 Mbit/s limit, ranked:
+
+1. FirstVDS's single vCPU (with ~15 % steal): Tailscale's WireGuard runs in user space there and
+   carries every byte of profile 1. Signal: FirstVDS ↔ Hetzner iperf3 at 100 Mbit/s stays near
+   30, with FirstVDS CPU at 100 % during the test. Fix: a bigger FirstVDS plan, or another
+   Russian entry VPS (the user's decision).
+2. FirstVDS's network plan. Signal: the same plateau with CPU to spare.
+3. The home ↔ FirstVDS leg. Signal: the tunnel carries well over 30 Mbit/s.
+
+Round 6 changes only the iperf3 monitor: a test can set `bitrateMbps`, FirstVDS ↔ Hetzner run at
+100 Mbit/s (10 s each, about every 50 min), and the agent CPU limit is 0.5 core so iperf3 itself
+is not the cap.
+
+Older data (round 4): uncapped Cloudflare 4 MiB, median seconds (VPN vs direct):
+
+| profile | 2026-11-19 23:00 – 11-20 14:00 | 11-20 15:00 – 20:30 |
+|---|---|---|
+| 1. firstvds → hetzner | 1.41 vs 0.93 | 1.69 vs 1.20 |
+| 3. hetzner → senaev-media | 5.07 vs 0.98 (11 of 28 ok) | 4.77 vs 1.18 |
+| 4. hetzner → freedom | 1.47 vs 0.98 (10 of 28 ok) | 1.53 vs 1.20 |
+
+The freeze of profiles 3/4 (home → Hetzner over TCP) is not tied to the time of day: ~20 KB
+received, then nothing, for hours at a time.
+
+## Round workflow
+
+See [VPN-REPAIR-PLAYBOOK.md](VPN-REPAIR-PLAYBOOK.md). Status lives in this section and in
+[`project-worklog.md`](project-worklog.md).
+
+## Earlier history
+
 
 > **This file is the working log for the investigation.** All findings, command outputs, screenshots, hypotheses confirmed/refuted, and the eventual fix must be appended to this file as we go — so the whole debug session lives in one place and is searchable later.
 >
@@ -14,7 +141,7 @@
 
 ## Context (architecture refresher)
 
-From `AGENTS.VPN.md` + `provisioning/helm/senaev-com/`: each VPS pod runs Xray with a Reality inbound on :443 and a socks inbound on :1080. The :443 socket is shared with Traefik via SNI — if the connection is Reality (correct uTLS + UUID), Xray handles it; otherwise it's forwarded raw to Traefik. That's exactly why `senaev.ru` still works while VPN doesn't.
+From [VPN architecture](../../provisioning/helm/vpn/AGENTS.md#network-flow) + `provisioning/helm/senaev-com/`: each VPS pod runs Xray with a Reality inbound on :443 and a socks inbound on :1080. The :443 socket is shared with Traefik via SNI — if the connection is Reality (correct uTLS + UUID), Xray handles it; otherwise it's forwarded raw to Traefik. That's exactly why `senaev.ru` still works while VPN doesn't.
 
 firstvds (`values.yaml:26–38`) exposes **3 client profiles** to end users:
 
@@ -742,7 +869,7 @@ No debugging client or automated experiments are included in this step.
 
 Prepare six isolated clients on senaev-media, with lightweight checks every ~30s and
 bounded exit/download checks every ~300s.
-Deployed through PRs #135 and #137. Several rounds show repeatable transfer stalls on direct Hetzner entry, while FirstVDS → Hetzner downloads succeed. See [deployed baseline](BASELINE-EXPERIMENT.md) and [project status](project-status.md).
+Deployed through PRs #135 and #137. Several rounds show repeatable transfer stalls on direct Hetzner entry, while FirstVDS → Hetzner downloads succeed. See [deployed baseline](BASELINE-EXPERIMENT.md).
 
 
 ## Controlled recovery investigation
@@ -779,7 +906,7 @@ both passed on Hetzner. PR #151 then deployed [payload validation](H1-PAYLOAD-VA
 Its first ladder passed4/16/64KiB on Hetzner but failed all three from home; paired
 direct controls passed. H1 is not a working payload workaround yet.
 [Raw results](sources/2026-11-09-h1-payload-results.txt) and
-[current stage](project-status.md) record the limits. PR #152 deployed the fresh, exit-validated4KiB comparison without long post-exit
+the [worklog](project-worklog.md) record the limits. PR #152 deployed the fresh, exit-validated4KiB comparison without long post-exit
 idle. Its first cycle passed on home and Hetzner; home reused16/64KiB still failed.
 [Current evidence](sources/2026-11-09-h1-fresh-control.txt) also records the longer
 #151 baseline (home4KiB7/8,16/64KiB0/8). Fresh checks are logged but missing from
@@ -824,7 +951,7 @@ healthy selected exit -> exit stopped, origin untouched -> exit recovered.
 A second exit remains available during failure. This isolates routing with fake
 credentials and loopback plain VLESS, not production Reality/WAN transport.
 No routing change or extra blackhole is justified by this result; Hetzner and home
-remain intentional exits. See the manual command in `AGENTS.VPN.md`.
+remain intentional exits. See the [manual routing safety check](../../provisioning/helm/vpn/AGENTS.md#manual-routing-safety-check).
 
 Add only Happ's documented `socks-auth-mode: auto` and `http-auth-mode: auto`
 subscription headers. Official semantics: credentials generated and injected into

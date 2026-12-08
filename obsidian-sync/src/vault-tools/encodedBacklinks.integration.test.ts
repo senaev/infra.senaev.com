@@ -52,6 +52,9 @@ describe('encoded backlinks', () => {
         });
 
         expect(after.backlinks?.totalLinks).toBe(1);
-        expect(await readFile(vault.path('Backlink.md'), 'utf8')).toContain('Moved');
+        const backlinkPath = vault.path('Backlink.md');
+        const backlinkContents = await readFile(backlinkPath, 'utf8');
+
+        expect(backlinkContents).toContain('Moved');
     });
 });

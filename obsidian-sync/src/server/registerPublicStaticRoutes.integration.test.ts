@@ -6,16 +6,18 @@ import { dirname, join } from 'node:path';
 import {
     afterAll, beforeAll, describe, expect, it, vi,
 } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
 
 import { PUBLIC_STATIC_DIR } from '../vaultPaths';
+import { logger } from '../logger';
 
-import { createVaultServer, type VaultServer } from './createVaultServer';
 import { registerPublicStaticRoutes } from './registerPublicStaticRoutes';
 
 vi.mock('../vaultPaths', async () => {
     const fs = await import('node:fs');
     const os = await import('node:os');
-    const vault = fs.realpathSync(fs.mkdtempSync(`${os.tmpdir()}/public-static-test-`));
+    const mkdtempSyncResult = fs.mkdtempSync(`${os.tmpdir()}/public-static-test-`);
+    const vault = fs.realpathSync(mkdtempSyncResult);
 
     return { PUBLIC_STATIC_DIR: `${vault}/public-static` };
 });
@@ -25,23 +27,52 @@ const paths = {
     publicStatic: PUBLIC_STATIC_DIR,
 };
 
-let server: VaultServer;
+let server: FastifyInstance;
 
 beforeAll(async () => {
-    mkdirSync(join(paths.publicStatic, 'folder'), { recursive: true });
-    writeFileSync(join(paths.publicStatic, 'page.html'), 'public page');
-    mkdirSync(join(paths.vault, 'public-static-private'));
-    writeFileSync(join(paths.vault, 'public-static-private', 'secret.txt'), 'private secret');
-    writeFileSync(join(paths.vault, 'note.md'), 'private note');
-    symlinkSync(join(paths.vault, 'public-static-private', 'secret.txt'), join(paths.publicStatic, 'sibling.txt'));
-    symlinkSync(join(paths.vault, 'note.md'), join(paths.publicStatic, 'note.txt'));
-    symlinkSync(join(paths.publicStatic, 'page.html'), join(paths.publicStatic, 'folder', 'inside.html'));
+    const folderPath = join(paths.publicStatic, 'folder');
 
-    mkdirSync(join(paths.publicStatic, 'private-index'));
-    symlinkSync(join(paths.vault, 'note.md'), join(paths.publicStatic, 'private-index', 'index.html'));
-    symlinkSync(join(paths.publicStatic, 'page.html'), join(paths.publicStatic, 'folder', 'index.html'));
+    mkdirSync(folderPath, { recursive: true });
+    const pagePath = join(paths.publicStatic, 'page.html');
 
-    server = createVaultServer();
+    writeFileSync(pagePath, 'public page');
+    const publicStaticPrivatePath = join(paths.vault, 'public-static-private');
+
+    mkdirSync(publicStaticPrivatePath);
+    const secretPath = join(paths.vault, 'public-static-private', 'secret.txt');
+
+    writeFileSync(secretPath, 'private secret');
+    const notePath = join(paths.vault, 'note.md');
+
+    writeFileSync(notePath, 'private note');
+    const secretPath2 = join(paths.vault, 'public-static-private', 'secret.txt');
+    const siblingPath = join(paths.publicStatic, 'sibling.txt');
+
+    symlinkSync(secretPath2, siblingPath);
+    const notePath2 = join(paths.vault, 'note.md');
+    const notePath3 = join(paths.publicStatic, 'note.txt');
+
+    symlinkSync(notePath2, notePath3);
+    const pagePath2 = join(paths.publicStatic, 'page.html');
+    const insidePath = join(paths.publicStatic, 'folder', 'inside.html');
+
+    symlinkSync(pagePath2, insidePath);
+
+    const privateIndexPath = join(paths.publicStatic, 'private-index');
+
+    mkdirSync(privateIndexPath);
+    const notePath4 = join(paths.vault, 'note.md');
+    const indexPath = join(paths.publicStatic, 'private-index', 'index.html');
+
+    symlinkSync(notePath4, indexPath);
+    const pagePath3 = join(paths.publicStatic, 'page.html');
+    const indexPath2 = join(paths.publicStatic, 'folder', 'index.html');
+
+    symlinkSync(pagePath3, indexPath2);
+
+    server = Fastify({
+        loggerInstance: logger,
+    });
     registerPublicStaticRoutes(server);
     await server.ready();
 });

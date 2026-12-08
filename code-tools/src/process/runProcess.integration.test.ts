@@ -35,7 +35,9 @@ describe('runProcess', () => {
         const result = await bash('seq 1 10000', { maxOutputChars: 20 });
 
         expect(result.stdout).toHaveLength(20);
-        expect(result.stdout.endsWith('9999\n10000\n')).toBe(true);
+        const hasSuffix = result.stdout.endsWith('9999\n10000\n');
+
+        expect(hasSuffix).toBe(true);
         expect(result.outputTruncated).toBe(true);
     });
 
@@ -71,11 +73,13 @@ describe('runProcess', () => {
         const reason = new Error('cancelled');
 
         controller.abort(reason);
-        await expect(runProcess('missing-executable', [], {
+        const runProcessResult = runProcess('missing-executable', [], {
             cwd: tmpdir(),
             signal: controller.signal,
             maxOutputChars: 100,
-        })).rejects.toBe(reason);
+        });
+
+        await expect(runProcessResult).rejects.toBe(reason);
     });
 
     it('escalates cancellation for the whole process group and waits for stream cleanup', async () => {

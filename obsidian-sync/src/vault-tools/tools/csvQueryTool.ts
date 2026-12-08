@@ -4,6 +4,8 @@ import { join } from 'node:path/posix';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createCommandAdapter } from 'senaev-utils/src/toolServer/createCommandAdapter';
 import { readToolArguments, requiredNonEmptyString } from 'senaev-utils/src/toolServer/toolArguments';
+import { isString } from 'senaev-utils/src/utils/String/isString';
+import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import { normalizeVaultPath, resolveExistingFolder } from '../access/vaultAccess';
 import { readDownloadFile } from '../access/readDownloadBytes';
@@ -38,12 +40,13 @@ export function parseCsvQuery(input: unknown) {
             'expectedHash',
         ]);
         const name = requiredNonEmptyString(table, 'name');
+        const lowerName = name.toLowerCase();
 
-        if (!/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(name) || name.toLowerCase().startsWith('sqlite_') || names.has(name.toLowerCase())) {
+        if (!/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(name) || lowerName.startsWith('sqlite_') || names.has(lowerName)) {
             throw invalidArguments('Table names must be unique SQL identifiers, excluding sqlite_ names');
         }
 
-        names.add(name.toLowerCase());
+        names.add(lowerName);
         const { folder } = table;
         const hasFolder = folder !== undefined;
 
@@ -51,16 +54,20 @@ export function parseCsvQuery(input: unknown) {
             throw invalidArguments('Supply either folder or paths for each table, not both');
         }
 
-        if (hasFolder && (typeof folder !== 'string' || !folder.trim() || table.expectedHash !== undefined)) {
+        const invalidFolder = hasFolder && (!isString(folder) || !folder.trim());
+
+        if (invalidFolder || (hasFolder && table.expectedHash !== undefined)) {
             throw invalidArguments('folder must be a nonempty read-only directory without expectedHash');
         }
 
-        if (!hasFolder && (!Array.isArray(table.paths) || table.paths.length < 1 || table.paths.length > 16)) {
-            throw invalidArguments('Each table requires 1..16 CSV paths');
+        if (!hasFolder) {
+            if (!Array.isArray(table.paths) || table.paths.length < 1 || table.paths.length > 16) {
+                throw invalidArguments('Each table requires 1..16 CSV paths');
+            }
         }
 
         const paths = (hasFolder ? [] : table.paths as unknown[]).map((path: unknown) => {
-            if (typeof path !== 'string' || path.length > 1024) {
+            if (!isString(path) || path.length > 1024) {
                 throw invalidArguments('CSV paths must be strings up to 1024 characters');
             }
 
@@ -79,7 +86,10 @@ export function parseCsvQuery(input: unknown) {
 
         const { expectedHash } = table;
 
-        if (expectedHash !== undefined && (paths.length !== 1 || (expectedHash !== null && (typeof expectedHash !== 'string' || !/^[a-f0-9]{64}$/.test(expectedHash))))) {
+        const needsHashValidation = expectedHash !== undefined && paths.length === 1 && expectedHash !== null;
+        const invalidHash = needsHashValidation && (!isString(expectedHash) || !/^[a-f0-9]{64}$/.test(expectedHash));
+
+        if ((expectedHash !== undefined && paths.length !== 1) || invalidHash) {
             throw invalidArguments('expectedHash requires one CSV path and a lowercase SHA-256 digest, or null to create a missing file');
         }
 
@@ -106,15 +116,19 @@ export function parseCsvQuery(input: unknown) {
     const params = args.params === undefined ? [] : args.params;
     const maxRows = args.maxRows === undefined ? 200 : args.maxRows;
 
-    if (!Array.isArray(params) || params.length > 100 || params.some((value) => value !== null && (typeof value !== 'string' || value.length > 65536))) {
+    if (!Array.isArray(params) || params.length > 100 || params.some((value) => value !== null && (!isString(value) || value.length > 65536))) {
         throw invalidArguments('params must contain at most 100 strings (up to 65536 characters) or null values');
     }
 
-    if (Buffer.byteLength(JSON.stringify(params)) > 65536) {
+    const paramsJson = JSON.stringify(params);
+
+    if (Buffer.byteLength(paramsJson) > 65536) {
         throw invalidArguments('Serialized params must fit within 64 KiB total');
     }
 
-    if (typeof maxRows !== 'number' || !Number.isInteger(maxRows) || maxRows < 1 || maxRows > 1000) {
+    const isInteger = isNumber(maxRows) && Number.isInteger(maxRows);
+
+    if (!isInteger || maxRows < 1 || maxRows > 1000) {
         throw invalidArguments('maxRows must be 1..1000');
     }
 
@@ -156,7 +170,11 @@ const executeCsvQuery = createCommandAdapter(parseCsvQuery, async (config: Vault
                 const names = await readdir(absolute);
 
                 paths = names.filter((name) => name.toLowerCase().endsWith('.csv'))
-                    .map((name) => normalizeVaultPath(join(table.folder!, name), 'path'))
+                    .map((name) => {
+                        const csvPath = join(table.folder!, name);
+
+                        return normalizeVaultPath(csvPath, 'path');
+                    })
                     .sort();
             }
 
@@ -260,9 +278,11 @@ const executeCsvQuery = createCommandAdapter(parseCsvQuery, async (config: Vault
 
         if (mutation) {
             const table = expandedTables.find((candidate) => candidate.name === mutation.table);
+            const expectedHash = table?.expectedHash;
             const original = originals.get(mutation.path);
+            const hasMutationInputs = table !== undefined && expectedHash !== undefined && original !== undefined;
 
-            if (!table || table.expectedHash === undefined || original === undefined || table.paths.length !== 1 || table.paths[0] !== mutation.path) {
+            if (!hasMutationInputs || table.paths.length !== 1 || table.paths[0] !== mutation.path) {
                 throw new CommandError('command_failed', 'Invalid CSV mutation result');
             }
 
@@ -271,7 +291,7 @@ const executeCsvQuery = createCommandAdapter(parseCsvQuery, async (config: Vault
 
             publication = await publishCsv(config, {
                 path: mutation.path,
-                expectedHash: table.expectedHash,
+                expectedHash,
                 original,
                 csv,
                 paramsHash: paramsHashes.get(mutation.path)!,

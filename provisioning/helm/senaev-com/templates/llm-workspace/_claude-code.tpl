@@ -1,7 +1,25 @@
 {{- define "senaev-com.llmWorkspace.claudeCode" -}}
 {{- if .Values.claudeCode.enabled }}
-{{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey .Values.claudeCode.telegram.token .Values.claudeCode.telegram.user }}
+{{- $mcpServers := dict }}
+{{- range $name, $server := .Values.claudeCode.mcp }}
+{{- $_ := set $mcpServers $name (dict "type" "http" "url" $server.url) }}
+{{- end }}
+{{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-claude-code-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ printf "%s-claude-code-tls" .Values.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: {{ printf "%s-claude-code-tls" .Values.name }}
+  dnsNames:
+    - {{ printf "%s-claude-code.%s.svc.cluster.local" .Values.name .Release.Namespace }}
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -44,6 +62,20 @@ spec:
           imagePullPolicy: Always
           securityContext:
 {{ include "senaev-com.llmWorkspace.containerAccess" . | indent 12 }}
+          # The prompt API of start.sh: POST /run with { "prompt": "..." } runs `claude -p` without
+          # approvals and answers with the result when the run ends. Only cluster-helper can call it.
+          ports:
+            # Plain HTTP with only /health, for the kubelet, which cannot present a certificate.
+            - name: health
+              containerPort: 8081
+            # POST /run, behind mTLS.
+            - name: mtls
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 10
           resources:
             requests:
               memory: 512Mi
@@ -53,8 +85,13 @@ spec:
               value: "1"
             - name: CLAUDE_CODE_MODEL
               value: {{ .Values.claudeCode.model | quote }}
+            - name: CLAUDE_CODE_AUTO_COMPACT_PERCENT
+              value: {{ .Values.claudeCode.autoCompactPercent | quote }}
             - name: CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX
               value: {{ .Values.name | quote }}
+            # start.sh writes them into the user config; the LLM workspace Telegram login logs in to them.
+            - name: WORKSPACE_MCP_SERVERS
+              value: {{ $mcpServers | toJson | quote }}
             - name: GIT_AUTHOR_NAME
               value: {{ .Values.git.name | quote }}
             - name: GIT_AUTHOR_EMAIL
@@ -81,32 +118,17 @@ spec:
               mountPath: /CLAUDE.md
               subPath: CLAUDE.md
               readOnly: true
-        # Logs in from Telegram and warns before the login expires. It has the bot token, so it
-        # runs apart from Claude Code, which has no approvals; both share the login in HOME.
-        - name: telegram-login
-          image: ghcr.io/senaev/claude-code:latest
-          imagePullPolicy: Always
-          args: ["/app/claude-code/node_modules/.bin/tsx", "/app/claude-code/telegram-login/main.ts"]
-          securityContext:
-{{ include "senaev-com.llmWorkspace.containerAccess" . | indent 12 }}
-          resources:
-            requests:
-              memory: 128Mi
-          env:
-            - name: TELEGRAM_BOT_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: {{ printf "%s-claude-code-env" $.Values.name }}
-                  key: {{ .Values.claudeCode.telegram.token }}
-            - name: TELEGRAM_USER_ID
-              valueFrom:
-                secretKeyRef:
-                  name: {{ printf "%s-claude-code-env" $.Values.name }}
-                  key: {{ .Values.claudeCode.telegram.user }}
-          volumeMounts:
-            - name: data
-              mountPath: /home/claude
+            # The whole directory, never subPath or env: only a directory mount follows renewals.
+            # The path is MTLS_DIRECTORY in senaev-utils, which the prompt API reads. The agent runs
+            # in this container, so it can read the server key (accepted, as in Code Tools): the
+            # certificate is for server auth only, so it cannot call other services.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
       volumes:
+        - name: mtls
+          secret:
+            secretName: {{ printf "%s-claude-code-tls" .Values.name }}
         # The login, the trust answers and the session history.
         - name: data
           hostPath:
@@ -114,14 +136,28 @@ spec:
             type: DirectoryOrCreate
 {{ include "senaev-com.llmWorkspace.sshAgent.volumes" (dict "context" . "secretName" (printf "%s-claude-code-env" .Values.name)) | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
-        - name: code
-          persistentVolumeClaim:
-            claimName: {{ printf "%s-code" .Values.name }}
+{{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
         - name: instructions
           configMap:
             name: {{ printf "%s-instructions" .Values.name }}
 ---
-# Remote Control makes outbound connections only: no ingress, no Service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ printf "%s-claude-code" .Values.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: {{ printf "%s-claude-code" .Values.name }}
+  ports:
+    - name: mtls
+      port: 8443
+      targetPort: mtls
+      protocol: TCP
+---
+# Remote Control makes outbound connections only. The prompt API runs prompts without approvals:
+# the only ingress is cluster-helper, on the mTLS port, which also checks the name in its client
+# certificate. The health port 8081 has no rule: only the kubelet uses it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -133,5 +169,13 @@ spec:
       app: {{ printf "%s-claude-code" .Values.name }}
   policyTypes: [Ingress, Egress]
 {{ include "senaev-com.llmWorkspace.egress" . }}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cluster-helper
+      ports:
+        - protocol: TCP
+          port: 8443
 {{- end }}
 {{- end -}}

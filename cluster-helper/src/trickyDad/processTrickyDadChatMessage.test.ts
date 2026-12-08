@@ -51,6 +51,8 @@ const message = {
     },
 } as TelegramMessage;
 
+const obsidianSyncApi = { addObsidianReminders: vi.fn() };
+
 beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(parseTextOrAudioMessageFromTelegram).mockResolvedValue('Позвонить в банк');
@@ -71,13 +73,15 @@ describe('processTrickyDadChatMessage', () => {
     it('executes a command despite Telegram rejecting the acknowledgement reaction', async () => {
         vi.mocked(setTelegramMessageReaction).mockRejectedValue(new Error('reactions disabled'));
 
-        await processTrickyDadChatMessage(message, 'Tasks Telegram chat');
+        await processTrickyDadChatMessage(message, 'Tasks Telegram chat', obsidianSyncApi);
 
-        expect(runTrickyDadCommand).toHaveBeenCalledWith('Позвонить в банк', 'Tasks Telegram chat');
-        expect(sendTrickyDadReport).toHaveBeenCalledWith(expect.objectContaining({
+        expect(runTrickyDadCommand).toHaveBeenCalledWith('Позвонить в банк', 'Tasks Telegram chat', obsidianSyncApi);
+        const expectedObject = expect.objectContaining({
             command: 'Позвонить в банк',
             replyToMessageId: 42,
-        }));
+        });
+
+        expect(sendTrickyDadReport).toHaveBeenCalledWith(expectedObject);
         expect(sendTrickyDadErrorReport).not.toHaveBeenCalled();
     });
 });

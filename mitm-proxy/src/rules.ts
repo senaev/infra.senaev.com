@@ -59,6 +59,7 @@ export function parseRules(json: string, env: Readonly<Record<string, string | u
                 throw new Error(`MITM_RULES: ${host} cannot set the header "${name}"`);
             }
 
+            // eslint-disable-next-line no-restricted-syntax -- The image has no dependencies, so no senaev-utils.
             if (typeof template !== 'string') {
                 throw new Error(`MITM_RULES: ${host} header ${name} must be a string`);
             }

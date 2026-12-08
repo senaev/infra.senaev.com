@@ -6,7 +6,9 @@ export type ISODateString = ReturnType<Date['toISOString']>;
 export function isISODateString(date: string): boolean {
     const parsedDate = new Date(date);
 
-    return !isNaN(parsedDate.getTime()) && date === parsedDate.toISOString();
+    const time = parsedDate.getTime();
+
+    return !isNaN(time) && date === parsedDate.toISOString();
 }
 
 export function assertISODateString(date: string, errorMessage?: string): asserts date is ISODateString {

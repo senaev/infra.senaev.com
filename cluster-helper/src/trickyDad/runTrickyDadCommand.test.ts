@@ -3,7 +3,6 @@ import {
 } from 'vitest';
 
 import { callLlmJson } from '../llm/callLlmJson';
-import { addObsidianTasks } from '../obsidianSyncApi';
 
 import { addItemsToSupabaseGroceryList } from './actions/addItemsToSupabaseGroceryList';
 import { runTrickyDadCommand } from './runTrickyDadCommand';
@@ -12,7 +11,6 @@ vi.mock('../env', () => {
     return {
         OBSIDIAN_TASKS_CHAT_ID: 'tasks-chat',
         TRICKY_DAD_CHAT_ID: 'tricky-dad-chat',
-        LLM_SERVER_URL: null,
         OPENROUTER_API_KEY: 'key',
         API_DOMAIN: 'example.com',
     };
@@ -29,10 +27,6 @@ vi.mock('../logger', () => {
 
 vi.mock('../llm/callLlmJson', () => {
     return { callLlmJson: vi.fn() };
-});
-
-vi.mock('../obsidianSyncApi', () => {
-    return { addObsidianTasks: vi.fn() };
 });
 
 vi.mock('./actions/addItemsToSupabaseGroceryList', () => {
@@ -53,25 +47,29 @@ function answerWith(answer: unknown): void {
     }) as ReturnType<typeof callLlmJson>);
 }
 
+const obsidianSyncApi = { addObsidianReminders: vi.fn() };
+
 beforeEach(() => {
     vi.clearAllMocks();
 });
 
 describe('runTrickyDadCommand', () => {
-    it('adds the shopping items from Alisa to the shopping list, and never a task', async () => {
+    it('adds the shopping items from Alisa to the shopping list, and never a reminder', async () => {
         answerWith({ items: ['Арбуз'] });
 
-        const result = await runTrickyDadCommand('попроси умного папу купить арбуз', 'Alisa');
+        const result = await runTrickyDadCommand('попроси умного папу купить арбуз', 'Alisa', obsidianSyncApi);
 
         expect(addItemsToSupabaseGroceryList).toHaveBeenCalledWith(['Арбуз']);
-        expect(addObsidianTasks).not.toHaveBeenCalled();
+        expect(obsidianSyncApi.addObsidianReminders).not.toHaveBeenCalled();
         expect(result.llmProvider).toBe('openrouter');
-        expect(result.actionResults.map(({ error }) => error)).toEqual([null]);
+        const mappedItems = result.actionResults.map(({ error }) => error);
+
+        expect(mappedItems).toEqual([null]);
     });
 
-    it('adds the tasks from the Tasks chat with their source, and never a shopping item', async () => {
+    it('adds the reminders from the Tasks chat with their source, and never a shopping item', async () => {
         answerWith({
-            tasks: [
+            reminders: [
                 {
                     title: 'Позвонить в банк',
                     date: null,
@@ -79,9 +77,9 @@ describe('runTrickyDadCommand', () => {
             ],
         });
 
-        await runTrickyDadCommand('позвонить в банк', 'Tasks Telegram chat');
+        await runTrickyDadCommand('позвонить в банк', 'Tasks Telegram chat', obsidianSyncApi);
 
-        expect(addObsidianTasks).toHaveBeenCalledWith([
+        expect(obsidianSyncApi.addObsidianReminders).toHaveBeenCalledWith([
             {
                 title: 'Позвонить в банк',
                 date: null,
@@ -95,7 +93,7 @@ describe('runTrickyDadCommand', () => {
         answerWith({ items: ['Хлеб'] });
         vi.mocked(addItemsToSupabaseGroceryList).mockRejectedValue(new Error('Supabase is down'));
 
-        const result = await runTrickyDadCommand('купи хлеб', 'Tricky Dad Telegram chat');
+        const result = await runTrickyDadCommand('купи хлеб', 'Tricky Dad Telegram chat', obsidianSyncApi);
 
         expect(result.actionResults[0]?.error).toContain('❌ Failed to run add_shopping_items: ');
         expect(result.actionResults[0]?.error).toContain('Supabase is down');

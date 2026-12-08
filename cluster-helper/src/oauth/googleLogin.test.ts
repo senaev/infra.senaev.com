@@ -48,8 +48,10 @@ function googleParams(start: GoogleLoginStart): URLSearchParams {
 
 /** What Google sends back to the callback after a successful consent. */
 function callbackQuery(start: GoogleLoginStart, extra: Record<string, string> = {}): URLSearchParams {
+    const item = googleParams(start).get('state');
+
     return new URLSearchParams({
-        state: String(googleParams(start).get('state')),
+        state: String(item),
         code: 'google-code',
         ...extra,
     });
@@ -67,12 +69,17 @@ async function finishWithClaims(claims: Record<string, unknown>) {
         ...claims,
     });
 
-    return (await googleLogin.finish(callbackQuery(start), cookiesOf(start))).result;
+    const callbackQueryResult = callbackQuery(start);
+    const cookiesOfResult = cookiesOf(start);
+
+    return (await googleLogin.finish(callbackQueryResult, cookiesOfResult)).result;
 }
 
 describe('parseGoogleAdminEmails', () => {
     it('trims and lowercases every entry', () => {
-        expect(parseGoogleAdminEmails(' Admin@Gmail.com , other.name@gmail.com')).toEqual(new Set([
+        const parsedGoogleAdminEmails = parseGoogleAdminEmails(' Admin@Gmail.com , other.name@gmail.com');
+
+        expect(parsedGoogleAdminEmails).toEqual(new Set([
             'admin@gmail.com',
             'other.name@gmail.com',
         ]));
@@ -97,18 +104,28 @@ describe('start', () => {
         const url = new URL(start.authorizationUrl);
 
         expect(`${url.origin}${url.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
-        expect(Object.fromEntries(url.searchParams)).toMatchObject({
+        const record = Object.fromEntries(url.searchParams);
+
+        expect(record).toMatchObject({
             client_id: CLIENT_ID,
             redirect_uri: REDIRECT_URI,
             response_type: 'code',
             scope: 'openid email',
             code_challenge_method: 'S256',
         });
-        expect(url.searchParams.get('state')).toMatch(/^[\w-]{43}$/);
-        expect(url.searchParams.get('nonce')).toBeTruthy();
-        expect(url.searchParams.get('code_challenge')).toBeTruthy();
+        const item3 = url.searchParams.get('state');
+
+        expect(item3).toMatch(/^[\w-]{43}$/);
+        const item = url.searchParams.get('nonce');
+
+        expect(item).toBeTruthy();
+        const item2 = url.searchParams.get('code_challenge');
+
+        expect(item2).toBeTruthy();
         // Google's state is its own, never ChatGPT's.
-        expect(url.searchParams.get('state')).not.toBe(request.state);
+        const item4 = url.searchParams.get('state');
+
+        expect(item4).not.toBe(request.state);
     });
 
     it('keeps the transaction in a cookie named by the state, with unreadable content', async () => {
@@ -117,16 +134,20 @@ describe('start', () => {
         expect(start.cookie.name).toBe(`__Host-google-login-${googleParams(start).get('state')}`);
         expect(start.cookie.maxAgeSeconds).toBe(600);
         expect(start.cookie.value).not.toContain('chatgpt');
-        expect(Buffer.from(start.cookie.value.split('.')[3] ?? '', 'base64url').toString()).not.toContain('chatgpt');
+        const text = Buffer.from(start.cookie.value.split('.')[3] ?? '', 'base64url').toString();
+
+        expect(text).not.toContain('chatgpt');
     });
 });
 
 describe('finish', () => {
     it('allows a verified admin Gmail account and returns the original request', async () => {
-        expect(await finishWithClaims({
+        const finishWithClaimsResult = await finishWithClaims({
             email: 'Admin@Gmail.com',
             email_verified: true,
-        })).toEqual({
+        });
+
+        expect(finishWithClaimsResult).toEqual({
             kind: 'allowed',
             request,
             email: ADMIN_EMAIL,
@@ -134,9 +155,15 @@ describe('finish', () => {
 
         const [tokenRequest] = fakeGoogle.tokenRequests;
 
-        expect(tokenRequest?.get('code')).toBe('google-code');
-        expect(tokenRequest?.get('code_verifier')).toBeTruthy();
-        expect(tokenRequest?.get('redirect_uri')).toBe(REDIRECT_URI);
+        const item = tokenRequest?.get('code');
+
+        expect(item).toBe('google-code');
+        const item2 = tokenRequest?.get('code_verifier');
+
+        expect(item2).toBeTruthy();
+        const item3 = tokenRequest?.get('redirect_uri');
+
+        expect(item3).toBe(REDIRECT_URI);
     });
 
     it('denies an unverified, missing or non-admin email', async () => {
@@ -152,60 +179,89 @@ describe('finish', () => {
                 email_verified: true,
             },
         ]) {
-            expect(await finishWithClaims(claims)).toMatchObject({ kind: 'denied' });
+            const finishWithClaimsResult = await finishWithClaims(claims);
+
+            expect(finishWithClaimsResult).toMatchObject({ kind: 'denied' });
         }
     });
 
     it('fails on a wrong nonce or an ID token not signed by Google', async () => {
-        expect(await finishWithClaims({
+        const finishWithClaimsResult2 = await finishWithClaims({
             email: ADMIN_EMAIL,
             email_verified: true,
             nonce: 'other-nonce',
-        })).toMatchObject({ kind: 'failed' });
+        });
+
+        expect(finishWithClaimsResult2).toMatchObject({ kind: 'failed' });
 
         fakeGoogle.signWithUnknownKey();
 
-        expect(await finishWithClaims({
+        const finishWithClaimsResult = await finishWithClaims({
             email: ADMIN_EMAIL,
             email_verified: true,
-        })).toMatchObject({ kind: 'failed' });
+        });
+
+        expect(finishWithClaimsResult).toMatchObject({ kind: 'failed' });
     });
 
     it('reports cancelled consent and other Google errors', async () => {
         const start = await googleLogin.start(request);
-        const state = String(googleParams(start).get('state'));
+        const item = googleParams(start).get('state');
+        const state = String(item);
 
-        expect((await googleLogin.finish(new URLSearchParams({
+        const deniedQuery = new URLSearchParams({
             state,
             error: 'access_denied',
-        }), cookiesOf(start))).result).toEqual({
+        });
+        const deniedCookies = cookiesOf(start);
+        const deniedLogin = await googleLogin.finish(deniedQuery, deniedCookies);
+
+        expect(deniedLogin.result).toEqual({
             kind: 'cancelled',
             request,
         });
-        expect((await googleLogin.finish(new URLSearchParams({
+        const errorQuery = new URLSearchParams({
             state,
             error: 'server_error',
-        }), cookiesOf(start))).result).toMatchObject({ kind: 'failed' });
+        });
+        const errorCookies = cookiesOf(start);
+        const failedLogin = await googleLogin.finish(errorQuery, errorCookies);
+
+        expect(failedLogin.result).toMatchObject({ kind: 'failed' });
     });
 
     it('treats a missing, foreign, changed or expired transaction as expired', async () => {
         const start = await googleLogin.start(request);
         const other = await googleLogin.start(request);
 
-        expect(await googleLogin.finish(callbackQuery(start), {})).toEqual({
+        const callbackQueryResult4 = callbackQuery(start);
+        const finishResult = await googleLogin.finish(callbackQueryResult4, {});
+
+        expect(finishResult).toEqual({
             result: { kind: 'expired' },
             cookieName: start.cookie.name,
         });
-        expect((await googleLogin.finish(callbackQuery(start), { [start.cookie.name]: other.cookie.value })).result).toEqual({ kind: 'expired' });
-        expect((await googleLogin.finish(callbackQuery(start), { [start.cookie.name]: `${start.cookie.value}x` })).result).toEqual({ kind: 'expired' });
-        expect(await googleLogin.finish(new URLSearchParams({ code: 'google-code' }), cookiesOf(start))).toEqual({
+        const callbackQueryResult2 = callbackQuery(start);
+
+        expect((await googleLogin.finish(callbackQueryResult2, { [start.cookie.name]: other.cookie.value })).result).toEqual({ kind: 'expired' });
+        const callbackQueryResult3 = callbackQuery(start);
+
+        expect((await googleLogin.finish(callbackQueryResult3, { [start.cookie.name]: `${start.cookie.value}x` })).result).toEqual({ kind: 'expired' });
+        const missingStateQuery = new URLSearchParams({ code: 'google-code' });
+        const missingStateCookies = cookiesOf(start);
+        const missingStateLogin = await googleLogin.finish(missingStateQuery, missingStateCookies);
+
+        expect(missingStateLogin).toEqual({
             result: { kind: 'expired' },
             cookieName: undefined,
         });
 
         currentTime += 601_000;
 
-        expect((await googleLogin.finish(callbackQuery(start), cookiesOf(start))).result).toEqual({ kind: 'expired' });
+        const callbackQueryResult = callbackQuery(start);
+        const cookiesOfResult = cookiesOf(start);
+
+        expect((await googleLogin.finish(callbackQueryResult, cookiesOfResult)).result).toEqual({ kind: 'expired' });
         expect(fakeGoogle.tokenRequests).toHaveLength(0);
     });
 });

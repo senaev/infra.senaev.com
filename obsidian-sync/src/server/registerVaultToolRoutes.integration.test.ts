@@ -3,31 +3,24 @@ import { writeFile } from 'node:fs/promises';
 import {
     afterAll, beforeAll, describe, expect, it, vi,
 } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
 
 import * as downloadModule from '../vault-tools/tools/downloadTool';
 import { downloadTool } from '../vault-tools/tools/downloadTool';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault';
+import { logger } from '../logger';
 
-import { createVaultServer, type VaultServer } from './createVaultServer';
-import { registerInternalTokenCheck } from './registerInternalTokenCheck';
-import { registerPublicFileRoutes } from './registerPublicFileRoutes';
 import { registerVaultToolRoutes } from './registerVaultToolRoutes';
 
-const TOKEN = 'internal-token';
-const AUTHORIZED = { authorization: `Bearer ${TOKEN}` };
-
 let vault: TestVault;
-let server: VaultServer;
+let server: FastifyInstance;
 
 beforeAll(async () => {
     vault = await createTestVault({ 'Note.md': '# Note\n' });
-    server = createVaultServer();
-    registerInternalTokenCheck(server, TOKEN);
-    registerVaultToolRoutes(server, vault.config);
-    server.get('/milestones', () => {
-        return { status: 'ok' };
+    server = Fastify({
+        loggerInstance: logger,
     });
-    registerPublicFileRoutes(server);
+    registerVaultToolRoutes(server, vault.config);
     await server.ready();
 });
 
@@ -36,50 +29,22 @@ afterAll(async () => {
     await vault.remove();
 });
 
-function callTool(tool: string, body: unknown, headers: Record<string, string> = AUTHORIZED) {
+function callTool(tool: string, body: unknown) {
     return server.inject({
         method: 'POST',
         url: `/vault/${tool}`,
-        headers,
         payload: body as Record<string, unknown>,
     });
 }
-
-describe('internal token check', () => {
-    it('rejects vault tool calls without the token or with a wrong one', async () => {
-        expect((await callTool('list', {}, {})).statusCode).toBe(401);
-        expect((await callTool('list', {}, { authorization: 'Bearer wrong' })).statusCode).toBe(401);
-    });
-
-    it('protects the existing routes too', async () => {
-        expect((await server.inject({
-            method: 'GET',
-            url: '/milestones',
-        })).statusCode).toBe(401);
-        expect((await server.inject({
-            method: 'GET',
-            url: '/milestones',
-            headers: AUTHORIZED,
-        })).statusCode).toBe(200);
-    });
-
-    it('leaves the ?note= / ?file= routes open for nextjs-app', async () => {
-        const response = await server.inject({
-            method: 'GET',
-            url: '/',
-        });
-
-        expect(response.statusCode).toBe(400);
-        expect(response.body).toContain('Missing required query parameter');
-    });
-});
 
 describe('vault tool routes', () => {
     it('returns the tool result with status ok', async () => {
         const response = await callTool('list', {});
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toMatchObject({
+        const jsonResult = response.json();
+
+        expect(jsonResult).toMatchObject({
             status: 'ok',
             entries: [{ path: 'Note.md' }],
         });
@@ -89,7 +54,9 @@ describe('vault tool routes', () => {
         const response = await callTool('read', { paths: ['Missing.md'] });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toMatchObject({
+        const jsonResult = response.json();
+
+        expect(jsonResult).toMatchObject({
             operation: { state: 'failed' },
             status: 'error',
             code: 'not_found',
@@ -105,49 +72,49 @@ describe('vault tool routes', () => {
             const response = await callTool(tool, {});
 
             expect(response.statusCode).toBe(404);
-            expect(response.json()).toMatchObject({ code: 'unknown_tool' });
+            const jsonResult = response.json();
+
+            expect(jsonResult).toMatchObject({ code: 'unknown_tool' });
         }
     });
 });
 
-it('serves private resource bytes only with internal authentication', async () => {
+it('serves private resource bytes', async () => {
     const result = await downloadTool(vault.config, { path: 'Note.md' });
     const payload = { uri: result.resource.uri };
-
-    expect((await server.inject({
-        method: 'POST',
-        url: '/vault-file-resource',
-        payload,
-    })).statusCode).toBe(401);
     const response = await server.inject({
         method: 'POST',
         url: '/vault-file-resource',
-        headers: AUTHORIZED,
         payload,
     });
 
     expect(response.statusCode).toBe(200);
     const body = response.json<{ contents: { blob: string }[] }>();
 
-    expect(Buffer.from(body.contents[0]?.blob ?? '', 'base64').toString('utf8')).toBe('# Note\n');
+    const string = Buffer.from(body.contents[0]?.blob ?? '', 'base64').toString('utf8');
+
+    expect(string).toBe('# Note\n');
 });
 
 it('transfers a resource larger than the managed result quota without pagination', async () => {
     const text = 'x'.repeat(800_000);
 
-    await writeFile(vault.path('large.csv'), text);
+    const largePath = vault.path('large.csv');
+
+    await writeFile(largePath, text);
     const download = await downloadTool(vault.config, { path: 'large.csv' });
     const response = await server.inject({
         method: 'POST',
         url: '/vault-file-resource',
-        headers: AUTHORIZED,
         payload: { uri: download.resource.uri },
     });
 
     expect(response.statusCode).toBe(200);
     const body = response.json<{ contents: { blob: string }[] }>();
 
-    expect(Buffer.from(body.contents[0]?.blob ?? '', 'base64').toString('utf8')).toBe(text);
+    const string = Buffer.from(body.contents[0]?.blob ?? '', 'base64').toString('utf8');
+
+    expect(string).toBe(text);
 });
 
 it('refuses concurrent resource transfers and admits the next one after completion', async () => {
@@ -170,7 +137,6 @@ it('refuses concurrent resource transfers and admits the next one after completi
     const options = {
         method: 'POST' as const,
         url: '/vault-file-resource',
-        headers: AUTHORIZED,
         payload: { uri: download.resource.uri },
     };
     const first = server.inject(options).then((response) => response);
@@ -194,7 +160,9 @@ it('refuses concurrent resource transfers and admits the next one after completi
 it('delivers managed chunks with exact bytes and rejects stale versions', async () => {
     const bytes = Buffer.from('\ufeffcategory,amount\r\n"food, drinks",12.50\r\n');
 
-    await writeFile(vault.path('transactions.csv'), bytes);
+    const transactionsPath = vault.path('transactions.csv');
+
+    await writeFile(transactionsPath, bytes);
     const metadataResponse = await callTool('download', { path: 'transactions.csv' });
     const metadata = metadataResponse.json<{ hash: string; chunkCount: number }>();
     const args = {
@@ -204,11 +172,12 @@ it('delivers managed chunks with exact bytes and rejects stale versions', async 
     };
 
     expect(metadata.chunkCount).toBe(1);
-    expect((await callTool('download_chunk', args, {})).statusCode).toBe(401);
     const response = await callTool('download_chunk', args);
     const chunk = response.json<{ data: string }>();
 
-    expect(response.json()).toMatchObject({
+    const jsonResult2 = response.json();
+
+    expect(jsonResult2).toMatchObject({
         status: 'ok',
         operation: {
             tool: 'download_chunk',
@@ -216,9 +185,14 @@ it('delivers managed chunks with exact bytes and rejects stale versions', async 
         },
         isLast: true,
     });
-    expect(Buffer.from(chunk.data, 'base64')).toEqual(bytes);
-    await writeFile(vault.path('transactions.csv'), 'changed');
-    expect((await callTool('download_chunk', args)).json()).toMatchObject({
+    const buffer = Buffer.from(chunk.data, 'base64');
+
+    expect(buffer).toEqual(bytes);
+
+    await writeFile(transactionsPath, 'changed');
+    const jsonResult = (await callTool('download_chunk', args)).json();
+
+    expect(jsonResult).toMatchObject({
         status: 'error',
         code: 'conflict',
     });

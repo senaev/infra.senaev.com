@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 
-import type { ExtractedLink } from './extractLinks';
+import type { ExtractedLink } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
 export type LinkResolution =
     | { status: 'resolved'; path: string }
@@ -35,8 +35,12 @@ export function createLinkIndex(files: readonly string[], aliasesByNote: Readonl
     };
 
     for (const file of files) {
-        index.byLowerPath.set(file.toLowerCase(), file);
-        pushTo(index.byLowerName, posix.basename(file).toLowerCase(), file);
+        const lowerPath = file.toLowerCase();
+
+        index.byLowerPath.set(lowerPath, file);
+        const lowerFileName = posix.basename(file).toLowerCase();
+
+        pushTo(index.byLowerName, lowerFileName, file);
     }
 
     for (const [
@@ -44,7 +48,9 @@ export function createLinkIndex(files: readonly string[], aliasesByNote: Readonl
         aliases,
     ] of aliasesByNote) {
         for (const alias of aliases) {
-            pushTo(index.byLowerAlias, alias.toLowerCase(), note);
+            const lowerAlias = alias.toLowerCase();
+
+            pushTo(index.byLowerAlias, lowerAlias, note);
         }
     }
 
@@ -81,7 +87,10 @@ function fromCandidates(candidates: readonly string[] | undefined): LinkResoluti
 
 function resolveRelative(index: LinkIndex, sourcePath: string, target: string): LinkResolution | null {
     for (const form of fileNameForms(target)) {
-        const joined = posix.normalize(posix.join(posix.dirname(sourcePath), form));
+        const sourceFolder = posix.dirname(sourcePath);
+        const relativePath = posix.join(sourceFolder, form);
+
+        const joined = posix.normalize(relativePath);
         const path = joined.startsWith('../') ? undefined : index.byLowerPath.get(joined);
 
         if (path !== undefined) {
@@ -96,11 +105,15 @@ function resolveRelative(index: LinkIndex, sourcePath: string, target: string): 
 }
 
 function resolveLinkPath(index: LinkIndex, target: string): LinkResolution | null {
-    const forms = fileNameForms(target.replace(/^\/+/, ''));
+    const trimmedTarget = target.replace(/^\/+/, '');
+
+    const forms = fileNameForms(trimmedTarget);
 
     if (!target.includes('/')) {
         for (const form of forms) {
-            const resolution = fromCandidates(index.byLowerName.get(form));
+            const lowerNameMatches = index.byLowerName.get(form);
+
+            const resolution = fromCandidates(lowerNameMatches);
 
             if (resolution !== null) {
                 return resolution;
@@ -174,7 +187,9 @@ export function resolveLink(index: LinkIndex, sourcePath: string, link: Extracte
         return byPath;
     }
 
-    const aliasCandidates = index.byLowerAlias.get(link.target.toLowerCase());
+    const lowerTarget = link.target.toLowerCase();
+
+    const aliasCandidates = index.byLowerAlias.get(lowerTarget);
 
     return aliasCandidates === undefined
         ? { status: 'unresolved' }

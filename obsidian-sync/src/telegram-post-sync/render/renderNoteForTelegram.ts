@@ -1,5 +1,6 @@
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 import { TelegramRichMessageMedia } from 'senaev-utils/src/utils/TelegramApi/types';
+import { replaceWikiLinksWithHighlights } from 'senaev-utils/src/obsidianMarkdown/replaceWikiLinksWithHighlights';
 
 import { readFrontmatterList } from '../readFrontmatterList';
 
@@ -7,7 +8,7 @@ import { appendAliasesToTitle } from './appendAliasesToTitle';
 import { cutHistorySection } from './cutHistorySection';
 import { ensureEmptyLineAfterTables } from './ensureEmptyLineAfterTables';
 import { markTitleAsProvisioned } from './markTitleAsProvisioned';
-import { replaceWikiLinksWithHighlights } from './replaceWikiLinksWithHighlights';
+import { preserveParagraphLineBreaks } from './preserveParagraphLineBreaks';
 import { resolveImageEmbeds } from './resolveImageEmbeds';
 
 export type RenderedNote = {
@@ -19,9 +20,8 @@ export type RenderedNote = {
  * Turns raw note content into the `markdown` + `media` pair that Telegram's
  * `InputRichMessage` expects.
  *
- * Telegram's rich markdown is GFM-compatible, so this is mostly a stripper rather than a
- * translator — headings, lists, task items, quotes, code fences and tables all pass
- * through untouched.
+ * Telegram uses Rich Markdown. Explicit paragraph line breaks preserve the line layout
+ * of the Obsidian note.
  *
  * Step order matters in three places: embeds must be resolved before wikilinks, otherwise
  * the wikilink pass would match the `[[...]]` inside an `![[...]]` embed; the title must be
@@ -37,7 +37,10 @@ export function renderNoteForTelegram(rawContent: string): RenderedNote {
     const { markdown: withImages, media } = resolveImageEmbeds(withoutHistory);
     const withLinks = replaceWikiLinksWithHighlights(withImages);
     const spaced = ensureEmptyLineAfterTables(withLinks);
-    const marked = markTitleAsProvisioned(spaced.trim());
+    const trimmedMarkdown = spaced.trim();
+
+    const withLineBreaks = preserveParagraphLineBreaks(trimmedMarkdown);
+    const marked = markTitleAsProvisioned(withLineBreaks);
 
     return {
         markdown: appendAliasesToTitle(marked, aliases),

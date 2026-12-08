@@ -25,8 +25,15 @@ export type Certificates = {
  * - its key is deleted right after it signs the server certificate, so it never signs anything else.
  */
 export function createCertificates(hosts: readonly string[]): Certificates {
-    const folder = mkdtempSync(path.join(tmpdir(), 'mitm-proxy-'));
-    const file = (name: string) => path.join(folder, name);
+    const temporaryFolder = tmpdir();
+    const temporaryFolderPrefix = path.join(temporaryFolder, 'mitm-proxy-');
+    const folder = mkdtempSync(temporaryFolderPrefix);
+    const caKey = path.join(folder, 'ca.key');
+    const caCrt = path.join(folder, 'ca.crt');
+    const serverKey = path.join(folder, 'server.key');
+    const serverCsr = path.join(folder, 'server.csr');
+    const serverExt = path.join(folder, 'server.ext');
+    const serverCrt = path.join(folder, 'server.crt');
     const dnsNames = hosts.map((host) => `DNS:${host}`);
     const permitted = dnsNames.map((name) => `permitted;${name}`).join(',');
 
@@ -37,28 +44,32 @@ export function createCertificates(hosts: readonly string[]): Certificates {
             -addext basicConstraints=critical,CA:TRUE,pathlen:0
             -addext keyUsage=critical,keyCertSign
             -addext nameConstraints=critical,${permitted}
-            -keyout ${file('ca.key')} -out ${file('ca.crt')}`);
+            -keyout ${caKey} -out ${caCrt}`);
 
         // The server key and its signing request.
         openssl(`req -new -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1
             -subj /CN=mitm-proxy
-            -keyout ${file('server.key')} -out ${file('server.csr')}`);
+            -keyout ${serverKey} -out ${serverCsr}`);
 
         // The server certificate, signed by the authority, for all the hosts.
-        writeFileSync(file('server.ext'), [
+        const extensions = [
             `subjectAltName=${dnsNames.join(',')}`,
             'basicConstraints=critical,CA:FALSE',
             'keyUsage=critical,digitalSignature',
             'extendedKeyUsage=serverAuth',
-        ].join('\n'));
-        openssl(`x509 -req -days 3650 -set_serial 0x${randomBytes(16).toString('hex')}
-            -CA ${file('ca.crt')} -CAkey ${file('ca.key')}
-            -in ${file('server.csr')} -extfile ${file('server.ext')} -out ${file('server.crt')}`);
+        ].join('\n');
+
+        writeFileSync(serverExt, extensions);
+        const serial = randomBytes(16).toString('hex');
+
+        openssl(`x509 -req -days 3650 -set_serial 0x${serial}
+            -CA ${caCrt} -CAkey ${caKey}
+            -in ${serverCsr} -extfile ${serverExt} -out ${serverCrt}`);
 
         return {
-            caCertificate: readFileSync(file('ca.crt'), 'utf8'),
-            serverCertificate: readFileSync(file('server.crt'), 'utf8'),
-            serverKey: readFileSync(file('server.key'), 'utf8'),
+            caCertificate: readFileSync(caCrt, 'utf8'),
+            serverCertificate: readFileSync(serverCrt, 'utf8'),
+            serverKey: readFileSync(serverKey, 'utf8'),
         };
     } finally {
         // The CA key goes here, with everything else.
@@ -71,7 +82,9 @@ export function createCertificates(hosts: readonly string[]): Certificates {
 
 /** Runs openssl with the words of the command as arguments. No argument has a space in it. */
 function openssl(command: string): void {
-    execFileSync('openssl', command.trim().split(/\s+/), {
+    const words = command.trim().split(/\s+/);
+
+    execFileSync('openssl', words, {
         stdio: [
             'ignore',
             'ignore',

@@ -55,7 +55,9 @@ beforeAll(async () => {
                 };
 
                 received.push(echo);
-                response.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify(echo));
+                const echoJson = JSON.stringify(echo);
+
+                response.writeHead(201, { 'content-type': 'application/json' }).end(echoJson);
             });
         }
     );
@@ -130,10 +132,12 @@ describe('mitm proxy', () => {
         });
 
         expect(received.length).toBe(before);
-        expect(logs).toContainEqual(expect.objectContaining({
+        const upstreamErrorEntry = expect.objectContaining({
             event: 'upstream-error',
             host: HOST,
-        }));
+        });
+
+        expect(logs).toContainEqual(upstreamErrorEntry);
     });
 
     it('rejects an absolute URL inside the tunnel', async () => {
@@ -172,14 +176,19 @@ describe('mitm proxy', () => {
             });
         });
 
-        expect(logs).toContainEqual(expect.objectContaining({
+        const requestEntry = expect.objectContaining({
             event: 'request',
             host: HOST,
             path: '/user',
             status: 201,
-        }));
-        expect(JSON.stringify(logs)).not.toContain('real-secret');
-        expect(JSON.stringify(logs)).not.toContain('access_token');
+        });
+
+        expect(logs).toContainEqual(requestEntry);
+
+        const logsJson = JSON.stringify(logs);
+
+        expect(logsJson).not.toContain('real-secret');
+        expect(logsJson).not.toContain('access_token');
     });
 });
 
@@ -187,8 +196,9 @@ async function withProxy(
     { upstreamCa = upstreamCertificates.caCertificate, logs = [] }: { upstreamCa?: string; logs?: LogEntry[] },
     run: (proxyPort: number) => Promise<void>
 ): Promise<void> {
+    const rules = parseRules(`{"${HOST}": {"authorization": "token \${SECRET}"}}`, { SECRET: 'real-secret' });
     const proxy = createMitmProxy({
-        rules: parseRules(`{"${HOST}": {"authorization": "token \${SECRET}"}}`, { SECRET: 'real-secret' }),
+        rules,
         certificates: proxyCertificates,
         log: (entry) => logs.push(entry),
         upstream: {
@@ -199,7 +209,9 @@ async function withProxy(
     });
 
     try {
-        await run(await listen(proxy));
+        const proxyPort = await listen(proxy);
+
+        await run(proxyPort);
     } finally {
         proxy.closeAllConnections();
         proxy.close();

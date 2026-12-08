@@ -20,6 +20,8 @@ datadog:
     # --- Kubernetes insights / infra metrics ---
     kubeStateMetricsCore:
       enabled: true
+      # Otherwise the Cluster Agent can list Secrets in every namespace, including the CA key in pki.
+      collectSecretMetrics: false
     orchestratorExplorer:
       enabled: true
 
@@ -47,6 +49,9 @@ datadog:
       portEnabled: true
       instrumentation:
         enabled: true
+        # Otherwise the Cluster Agent can patch every Deployment, including those in pki.
+        language_detection:
+          enabled: false
         # Opt-in model (Datadog's recommended production pattern, vs.
         # `enabledNamespaces` which instruments everything by default and
         # requires opting *out* per pod). Only pods carrying the native
@@ -65,7 +70,26 @@ datadog:
         # selects only by pod labels, so instrumented pods also carry their
         # `vps` label. Keep this list equal to the `agents` node affinity below:
         # a tracer on a node without a node Agent has nowhere to send traces.
+        #
+        # ddTraceVersions names the tracer of each target. Without it, and with
+        # language_detection off, every pod gets the .NET, Java, Python, Ruby and
+        # JS init containers: nextjs-app took 3 minutes to start on 2026-12-04.
+        # The first matching target wins, so the Python one comes first.
         targets:
+          - name: apm-instrumented-python
+            podSelector:
+              matchLabels:
+                admission.datadoghq.com/enabled: "true"
+                app: log-generator
+              matchExpressions:
+                - key: vps
+                  operator: In
+                  values:
+                    - senaev-media
+                    - hetzner
+                    - senaev-madrid
+            ddTraceVersions:
+              python: "3"
           - name: apm-instrumented
             podSelector:
               matchLabels:
@@ -77,6 +101,8 @@ datadog:
                     - senaev-media
                     - hetzner
                     - senaev-madrid
+            ddTraceVersions:
+              js: "5"
 
     dogstatsd:
       useHostPort: true
@@ -87,10 +113,10 @@ datadog:
   # Cluster Agent: required for orchestratorExplorer, KSM core and cluster
   # checks. Pinned to the control plane, matching the existing operator-pinning
   # convention (vault, vm-operator).
+  # No reloader in this namespace: after an API key change in Vault, run
+  # k3s kubectl -n datadog rollout restart deploy/datadog-cluster-agent ds/datadog
   clusterAgent:
     enabled: true
-    podAnnotations:
-      secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
     nodeSelector:
       vps: hetzner
     env:
@@ -110,8 +136,6 @@ datadog:
   # everything defensively so future taints don't silently drop these nodes.
   agents:
     enabled: true
-    podAnnotations:
-      secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:

@@ -38,11 +38,15 @@ export function combineSignalsIntoNewOne<const S extends readonly SubscribableVa
 ): CombineSignalsIntoNewOneResult<T> {
     const getAllValues = () => sources.map((source) => source.getValue()) as CombineSourceValues<S>;
 
-    const combinedSignal = new Signal(combinator(...getAllValues()), checkToEqualFunction);
+    const initialValues = getAllValues();
+    const combinedSignal = new Signal(combinator(...initialValues), checkToEqualFunction);
 
     const unsubscribeFunctions: VoidFunction[] = sources.map((source) =>
         source.subscribe(() => {
-            combinedSignal.dispatch(combinator(...getAllValues()));
+            const allValues = getAllValues();
+            const combinedValue = combinator(...allValues);
+
+            combinedSignal.dispatch(combinedValue);
         }));
 
     return {

@@ -1,102 +1,79 @@
 # 2026-10-18 — Collect pod logs into ClickHouse in OTel format
 
-- [ ] Collect all container logs with OpenTelemetry Collectors, keep them in our own ClickHouse in the standard OTel format, and view them in the existing Grafana
+- [x] Collect container logs with OpenTelemetry and search them in Grafana alongside the existing Datadog collection.
 
 ## Goal
 
-Our own log storage in the cluster, next to Datadog (Datadog does not change). The UI
-(SigNoz, HyperDX) and the ChatGPT MCP tools are out of scope.
-
-Data path: OTel agent (DaemonSet) → OTLP → OTel gateway → ClickHouse `otel.otel_logs` → Grafana.
+A node-local Collector reads Kubernetes container stdout and stderr and adds Kubernetes metadata. It sends logs over OTLP to the gateway on Hetzner. The gateway writes to `otel.otel_logs` in ClickHouse on `senaev-madrid`. The existing Grafana reads the table through the **ClickHouse Logs** data source in Explore. The log table has a 450-day TTL.
 
 ## Context
 
-- Grafana: the `grafana` subchart of `victoria-metrics-k8s-stack` 0.72.2 in
-  `provisioning/helm/vm-stack/values.yaml`, `telemetry` namespace. Extra datasources go to
-  `defaultDatasources.extra` and are rendered into a ConfigMap. Do not put passwords there.
-- Chart pattern: a wrapper chart with a vendored `.tgz` in `charts/` (see `vm-operator`),
-  deployed by `upgrade-namespace.sh <chart> <namespace>` and by `update-helm-charts.yml`.
-- Secrets: Vault `senaev-com-kv` → External Secrets → `senaev-com-kv-secrets`.
-- Pods are pinned with `nodeSelector: vps: <node>`. On `senaev-media`, data lives on a
-  `hostPath` under `mediaServerStoragePath` (`/mnt/sdb1`, `provisioning/helm/common-values.yaml`),
-  for example `/mnt/sdb1/volumes/minio`.
-- `senaev-media` is a sensitive home node (see root `AGENTS.md`): no host network, roll out
-  to it last, and ask the user first.
+- The [Madrid migration](../2026-11-14-18-42-migrate-telemetry-to-madrid/README.md) established node-local storage under `/k3s-cluster/volumes`. The [logs chart](../../provisioning/helm/telemetry/clickhouse-logs/) uses that layout for ClickHouse, the gateway queue and the agent's queue and file offsets.
+- Hetzner hosts the gateway, and the agent runs on all seven Linux nodes. The gateway can accept logs while Madrid is unavailable and retry when ClickHouse returns. Its queue holds up to 512 MiB of serialized batches. The amount of outage time this covers depends on the incoming log rate. Retries can produce duplicates.
+- ClickHouse is a single instance. Its writer can insert and inspect column definitions. Grafana can read the logs table and set a query timeout up to 60 seconds.
+- The collectors start with new lines and resume at saved offsets after restarts. They skip the pipeline's own logs to prevent exporter errors from feeding the queue.
 
 ## Plan
 
-1. **Capacity check on `senaev-media`** (read-only): `kubectl top nodes`, `free -h`,
-   `df -h /mnt/sdb1`. Retention: 14 days.
-2. **ClickHouse on `senaev-media`**: 1 shard, 1 replica, `MergeTree`, no Keeper,
-   `nodeSelector: vps: senaev-media`, data on `hostPath` `/mnt/sdb1/volumes/clickhouse`,
-   in-cluster access only. Set memory limits, so ClickHouse cannot starve the media services.
-   Ask the user before the first deploy (sensitive node).
-   ❓ Install with the Altinity `clickhouse-operator` (vendored chart + `ClickHouseInstallation`)?
-   Users:
-   - `otel_writer`: `CREATE` and `INSERT` on the `otel` database only
-   - `reader`: `readonly=1`, with limits on query time and result rows, and
-     `max_execution_time CHANGEABLE_IN_READONLY` (the Grafana plugin sets it on every query)
-3. **OTel gateway**: chart `opentelemetry-collector` 0.176.0
-   (https://open-telemetry.github.io/opentelemetry-helm-charts), `mode: deployment`,
-   1 replica, image `otel/opentelemetry-collector-contrib`, pinned to `hetzner`.
-   - receiver `otlp` (gRPC), cluster-internal Service
-   - exporter `clickhouse`: `database: otel`, `ttl: 336h`, `create_schema: true`, user `otel_writer`
-   - `sending_queue.batch` (`min_size: 5000`, `flush_timeout: 5s`) instead of the `batch` processor
-   - `sending_queue.storage` with `file_storage` on a small PVC. The gateway stays on
-     `hetzner`, so it buffers logs while the home link to `senaev-media` is down. Size the
-     queue and `retry_on_failure.max_elapsed_time` for an outage of at least 1 hour.
-4. **OTel agent**: the same chart, a second release, `mode: daemonset`.
-   - `presets.logsCollection` and `presets.kubernetesAttributes`
-   - exporter `otlp` to the gateway
-   - no host network, no metrics; set resource requests/limits
-   - rollout: `hetzner` → `firstvds` → `senaev-media` (ask first)
-5. **Grafana**, in `provisioning/helm/vm-stack/values.yaml`:
-   - `grafana.plugins: [grafana-clickhouse-datasource]`
-   - `grafana.envValueFrom.CLICKHOUSE_READER_PASSWORD` from `senaev-com-kv-secrets`
-   - in `defaultDatasources.extra`:
-     ```yaml
-     - name: ClickHouse Logs
-       type: grafana-clickhouse-datasource
-       jsonData:
-         host: <clickhouse-service>.<namespace>.svc.cluster.local
-         port: 9000
-         protocol: native
-         username: reader
-         defaultDatabase: otel
-         logs:
-           defaultDatabase: otel
-           defaultTable: otel_logs
-           otelEnabled: true
-       secureJsonData:
-         password: $CLICKHOUSE_READER_PASSWORD
-     ```
-6. **Secrets**: put the `otel_writer` and `reader` passwords in Vault.
-7. **CI**: the new charts are in the `update-helm-charts.yml` matrix; `npm run check:helm` passes.
-8. **Optional**: `vmagent` scrapes the ClickHouse and collector metrics, and a vmalert rule
-   sends a Telegram alert on high ClickHouse disk usage or exporter send failures.
+1. Deploy the pilot on Hetzner and expand the agent to all Linux nodes.
+2. Roll out the smaller agent with a startup probe and set the node label as the agent reads each log.
+3. Verify delivery from all seven nodes and compare ClickHouse with Datadog on their shared nodes.
 
 ## Verification
 
-- Logs from every node with an agent arrive within one minute:
-  `SELECT ResourceAttributes['k8s.node.name'] AS node, count(), max(Timestamp) FROM otel.otel_logs WHERE Timestamp > now() - INTERVAL 5 MINUTE GROUP BY node`
-- Grafana: the datasource test passes. In Explore, logs show the level and the body, filter
-  by `k8s.namespace.name` and `k8s.pod.name`, and text search finds a known log line.
-- The log count for one pod and one hour is the same as in Datadog.
-- A restart of the agent or the gateway gives no gap and no duplicate log lines.
-- ClickHouse scaled to 0 for 10 minutes, then back: the gateway sends the queued logs, no gap.
-- `reader` cannot run `INSERT` or `CREATE`.
-- After 14 days, old logs are removed and disk usage stays flat.
-- `senaev-media` stays reachable (`tailscale status` shows `direct`, SSH works).
+- Confirm both ExternalSecrets are ready and the three workloads are running on their intended nodes. Run these in the personal-cluster terminal.
+  ```sh
+  kubectl -n telemetry wait --for=condition=Ready externalsecret/clickhouse-logs-writer externalsecret/clickhouse-logs-reader --timeout=60s
+  kubectl -n telemetry get pods -o wide -l 'app in (clickhouse-logs,otel-logs-gateway,otel-logs-agent)'
+  ```
+- Use the SQL query below to check for recent logs from each node. If a node is quiet, emit a distinctive line from a pod on that node and find it in Grafana Explore by filtering on the namespace and pod name.
+  ```sql
+  SELECT
+      ResourceAttributes['k8s.node.name'] AS node,
+      count() AS records,
+      max(Timestamp) AS latest
+  FROM otel.otel_logs
+  WHERE Timestamp > now() - INTERVAL 5 MINUTE
+  GROUP BY node
+  ```
+- Confirm Datadog still receives the Hetzner pod's logs and that Grafana's VictoriaMetrics data source still returns a fresh `up` sample.
 
-## Findings
+## Result
 
-### 2026-10-18 — Decisions
+The Hetzner pilot is deployed and serving logs. The first attempt waited for the reader
+credential and timed out. External Secrets synced the key after the Vault record was
+corrected, and [deployment attempt 2](https://github.com/senaev/infra.senaev.com/actions/runs/45048887994/attempts/2) succeeded.
 
-ClickHouse with the standard OTel `clickhouseexporter` schema, so the data does not depend
-on one UI. Logs only: metrics stay in VictoriaMetrics. Grafana is the first way to view
-the logs.
+ClickHouse and Grafana were ready on `senaev-madrid`. The agent and gateway were ready on
+Hetzner. Grafana queried a fresh cluster-helper log and returned 1,606 Hetzner records
+from a five-minute window. The live table has a 450-day TTL. All 62 scrape targets were
+up, Datadog received fresh cluster-helper logs, and five public smoke checks passed.
 
-### 2026-10-19 — ClickHouse on `senaev-media`
+### Cluster-wide rollout
 
-ClickHouse lives on `senaev-media`, with data on `/mnt/sdb1`. The gateway stays on
-`hetzner` with a persistent queue, because the home link is less reliable.
+PR #286 deployed the agent to all seven nodes. The first Helm attempt timed out during
+startup. The agents recovered, and [attempt 2](https://github.com/senaev/infra.senaev.com/actions/runs/45066157360/attempts/2) succeeded with seven agents
+ready.
+
+The first rollout left 664 records from `senaev-media` in Datadog only, from the period
+before its ClickHouse agent began collecting. The recovery samples then matched 90
+records from `senaev-media`, 1,199 Madrid log-generator records and 136 Hetzner
+`cluster-helper` records. See the [worklog](project-worklog.md).
+
+PR #287 switched the agents to OpenTelemetry Collector Kubernetes `0.165.0` and added
+a two-minute startup probe. The compressed Linux amd64 image went from about 110 MiB to
+49 MiB. The retry succeeded after the image pulls finished and all seven agents became
+ready. [Deployment](https://github.com/senaev/infra.senaev.com/actions/runs/45073349896/attempts/2)
+
+PR #291 set `k8s.node.name` from the node name Kubernetes supplies to each agent.
+Helm finished on the first attempt and all seven agents stayed ready with zero restarts.
+On `senaev-media`, 86 records during the rollout and 271 afterward matched Datadog, with
+a node label on every ClickHouse record. The earlier 529 replayed records remain searchable
+by pod. The five-minute comparison across the three shared nodes accounted for the count
+difference with 300 terminal-control-only records and timestamp boundaries.
+[Deployment](https://github.com/senaev/infra.senaev.com/actions/runs/45080662115)
+
+ClickHouse has received labeled logs from all seven nodes. On November 24 at 22:00 UTC,
+Grafana returned the test line from `telemetry/otel-log-probe-proxmox` with
+`k8s.node.name=proxmox`. Local testing verified persistent queue recovery, and the user
+skipped the production outage drill. See the [worklog](project-worklog.md).

@@ -50,7 +50,9 @@ describe('throttleWithPromiseFunction', () => {
         await promiseTimeout(0);
 
         expect(callCount).toBe(0);
-        expect(resolvers[0]!.isResolved()).toBe(false);
+        const isResolvedResult3 = resolvers[0]!.isResolved();
+
+        expect(isResolvedResult3).toBe(false);
 
         throttled();
         throttled();
@@ -62,13 +64,17 @@ describe('throttleWithPromiseFunction', () => {
         await resolvers[0]!.promise;
 
         expect(callCount).toBe(1);
-        expect(resolvers[0]!.isResolved()).toBe(true);
+        const isResolvedResult = resolvers[0]!.isResolved();
+
+        expect(isResolvedResult).toBe(true);
         expect(resolvers.length).toBe(1);
 
         throttled();
         expect(callCount).toBe(1);
         expect(resolvers.length).toBe(2);
-        expect(resolvers[1]!.isResolved()).toBe(false);
+        const isResolvedResult4 = resolvers[1]!.isResolved();
+
+        expect(isResolvedResult4).toBe(false);
 
         resolvers[1]!.resolve();
         throttled();
@@ -78,7 +84,9 @@ describe('throttleWithPromiseFunction', () => {
         await resolvers[1]!.promise;
 
         expect(callCount).toBe(2);
-        expect(resolvers[1]!.isResolved()).toBe(true);
+        const isResolvedResult2 = resolvers[1]!.isResolved();
+
+        expect(isResolvedResult2).toBe(true);
         expect(resolvers.length).toBe(2);
     });
 });

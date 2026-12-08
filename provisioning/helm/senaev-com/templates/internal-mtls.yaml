@@ -1,0 +1,113 @@
+{{- if .Values.obsidianSync.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: obsidian-sync-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: obsidian-sync-tls
+  dnsNames:
+    - obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
+{{- if .Values.nextjs.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nextjs-app-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: nextjs-app-tls
+  dnsNames:
+    - nextjs-app.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
+{{- if .Values.mediaServerHelper.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: media-server-helper-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: media-server-helper-tls
+  dnsNames:
+    - media-server-helper.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
+{{- if .Values.nodeShell.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: node-shell-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: node-shell-tls
+  dnsNames:
+    - node-shell.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
+{{- if .Values.qbittorrent.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: qbittorrent-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: qbittorrent-tls
+  dnsNames:
+    - qbittorrent.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
+{{- if .Values.n8n.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: n8n-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: n8n-tls
+  dnsNames:
+    - n8n.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
+{{- if .Values.clusterHelper.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cluster-helper-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: cluster-helper-tls
+  dnsNames:
+    - cluster-helper.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - client auth
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+{{- end }}

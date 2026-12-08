@@ -19,7 +19,9 @@ function finish(offsets: number[], length: number): number[] {
 
 /** Starts plus the end boundary; a trailing newline terminates the last line. */
 export function createLineOffsets(content: string): number[] {
-    return finish(createLineStarts(content), content.length);
+    const lineStarts = createLineStarts(content);
+
+    return finish(lineStarts, content.length);
 }
 
 export async function createLineOffsetsAsync(content: string, checkpoint: () => Promise<void>): Promise<number[]> {

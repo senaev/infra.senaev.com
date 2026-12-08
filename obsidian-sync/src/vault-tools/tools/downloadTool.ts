@@ -5,6 +5,7 @@ import { createCommandAdapter } from 'senaev-utils/src/toolServer/createCommandA
 import { readToolArguments, requiredNonEmptyString } from 'senaev-utils/src/toolServer/toolArguments';
 import { createCommandExecution, type CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { parseVaultFileResourceUri, vaultFileResourceUri } from 'senaev-utils/src/obsidianVaultTools/vaultFileResource';
+import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import {
     MAX_FILE_BYTES,
@@ -36,7 +37,9 @@ const MIME_TYPES: Record<string, string> = {
 function parse(input: unknown) {
     const args = readVaultToolArguments(input, 'download');
 
-    return { path: normalizeVaultPath(requiredNonEmptyString(args, 'path'), 'path') };
+    const requestedPath = requiredNonEmptyString(args, 'path');
+
+    return { path: normalizeVaultPath(requestedPath, 'path') };
 }
 
 /** Prepare a versioned resource link without storing binary data in managed operation results. */
@@ -48,6 +51,8 @@ async function download(config: VaultToolsConfig, { path }: ReturnType<typeof pa
 
     execution.throwIfAborted();
 
+    const estimatedChunks = Math.ceil(size / DOWNLOAD_CHUNK_BYTES);
+
     return {
         path,
         name: basename(path),
@@ -55,7 +60,7 @@ async function download(config: VaultToolsConfig, { path }: ReturnType<typeof pa
         size,
         hash,
         chunkSize: DOWNLOAD_CHUNK_BYTES,
-        chunkCount: Math.max(1, Math.ceil(size / DOWNLOAD_CHUNK_BYTES)),
+        chunkCount: Math.max(1, estimatedChunks),
         resource: {
             type: 'resource_link',
             uri: vaultFileResourceUri(path, hash),
@@ -102,7 +107,9 @@ function assertDownloadHash(currentHash: string, expectedHash: string): void {
 
 function parseChunk(input: unknown) {
     const args = readVaultToolArguments(input, 'download_chunk');
-    const path = normalizeVaultPath(requiredNonEmptyString(args, 'path'), 'path');
+    const requestedPath = requiredNonEmptyString(args, 'path');
+
+    const path = normalizeVaultPath(requestedPath, 'path');
     const expectedHash = requiredNonEmptyString(args, 'expectedHash');
     const { chunkIndex } = args;
 
@@ -110,7 +117,9 @@ function parseChunk(input: unknown) {
         throw invalidArguments('expectedHash must be a lowercase SHA-256 hex digest');
     }
 
-    if (typeof chunkIndex !== 'number' || !Number.isSafeInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= Math.ceil(MAX_FILE_BYTES / DOWNLOAD_CHUNK_BYTES)) {
+    const isInteger = isNumber(chunkIndex) && Number.isSafeInteger(chunkIndex);
+
+    if (!isInteger || chunkIndex < 0 || chunkIndex >= Math.ceil(MAX_FILE_BYTES / DOWNLOAD_CHUNK_BYTES)) {
         throw invalidArguments('chunkIndex must be a zero-based integer within the maximum file size');
     }
 
@@ -133,7 +142,9 @@ export const downloadChunkTool = createCommandAdapter(parseChunk, async (config:
     });
 
     assertDownloadHash(hash, expectedHash);
-    const chunkCount = Math.max(1, Math.ceil(size / DOWNLOAD_CHUNK_BYTES));
+    const estimatedChunks = Math.ceil(size / DOWNLOAD_CHUNK_BYTES);
+
+    const chunkCount = Math.max(1, estimatedChunks);
 
     if (chunkIndex >= chunkCount) {
         throw invalidArguments('chunkIndex is outside this file');

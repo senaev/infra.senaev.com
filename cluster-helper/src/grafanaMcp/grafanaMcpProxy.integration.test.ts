@@ -2,6 +2,7 @@ import Fastify, { FastifyInstance } from 'fastify';
 import {
     afterEach, beforeEach, describe, expect, it,
 } from 'vitest';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { AccessTokenCheck } from '../oauth/authorizationServer';
 
@@ -90,7 +91,7 @@ beforeEach(async () => {
             receivedRequests.push({
                 method: request.method,
                 headers: request.headers,
-                body: typeof request.body === 'string' ? request.body : '',
+                body: isString(request.body) ? request.body : '',
             });
 
             if (upstreamStatus !== 200) {
@@ -164,7 +165,9 @@ describe('grafanaMcpProxy', () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({ echoed: body });
+        const body2 = response.json();
+
+        expect(body2).toEqual({ echoed: body });
 
         const [received] = receivedRequests;
 
@@ -188,7 +191,9 @@ describe('grafanaMcpProxy', () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({
+        const body = response.json();
+
+        expect(body).toEqual({
             jsonrpc: '2.0',
             id: 7,
             error: {
@@ -255,7 +260,9 @@ describe('grafanaMcpProxy', () => {
         });
 
         expect(response.statusCode).toBe(502);
-        expect(response.json()).toMatchObject({
+        const body = response.json();
+
+        expect(body).toMatchObject({
             jsonrpc: '2.0',
             error: { code: -32603 },
         });

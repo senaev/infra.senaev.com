@@ -27,7 +27,9 @@ export type CreateCommandInput = {
 /** Creates a new note, with missing parent folders. Fails if anything already exists there. */
 export async function createCommand(config: VaultToolsConfig, input: CreateCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const path = withNoteExtension(config, normalizeVaultPath(input.path, 'path'));
+    const normalizedPath = normalizeVaultPath(input.path, 'path');
+
+    const path = withNoteExtension(config, normalizedPath);
     const { content, frontmatter } = input;
 
     if (frontmatter !== undefined && content.startsWith('---')) {
@@ -38,7 +40,9 @@ export async function createCommand(config: VaultToolsConfig, input: CreateComma
         ? content
         : `${formatFrontmatterBlock(frontmatter)}${content}`;
 
-    return await withFileMutation(join(config.root, path), async () => {
+    const lockPath = join(config.root, path);
+
+    return await withFileMutation(lockPath, async () => {
         assertNotePath(config, path);
         const diff = await createFileDiffAsync(path, '', fullContent, execution);
         const absolutePath = await prepareNewNote(config, path, execution);

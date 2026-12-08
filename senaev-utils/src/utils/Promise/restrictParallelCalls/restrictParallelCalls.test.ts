@@ -73,7 +73,9 @@ describe('restrictParallelCalls', () => {
         const errorFunction = vi.fn().mockRejectedValue(new Error('Test error'));
         const restrictedFunction = restrictParallelCalls(errorFunction);
 
-        await expect(restrictedFunction('test')).rejects.toThrow('Test error');
+        const restrictedFunctionResult = restrictedFunction('test');
+
+        await expect(restrictedFunctionResult).rejects.toThrow('Test error');
 
         // After error, function should be available for next call
         const normalFunction = vi.fn().mockResolvedValue('success');
@@ -113,7 +115,8 @@ describe('restrictParallelCalls', () => {
         }
 
         const instance = new TestClass();
-        const restrictedMethod = restrictParallelCalls(instance.method.bind(instance));
+        const bindResult = instance.method.bind(instance);
+        const restrictedMethod = restrictParallelCalls(bindResult);
 
         const result = await restrictedMethod('param');
 

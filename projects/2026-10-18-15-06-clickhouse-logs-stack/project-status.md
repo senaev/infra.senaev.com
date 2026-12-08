@@ -1,9 +1,16 @@
-- [ ] Collect container logs through OpenTelemetry into ClickHouse and visualize them in Grafana.
+- [x] Deploy OpenTelemetry container log collection across all seven Linux nodes.
+- [x] Deploy the smaller agent, startup probe and node label on replayed logs.
+- [x] Compare ClickHouse and Datadog on their three shared nodes.
+- [x] Verify delivery of a test log from `proxmox`.
 
 ## Stage
 
-Open; the original document describes a design and desired deployment but does not provide completed end-to-end rollout evidence.
+Completed on 2026-11-24. The DaemonSet has seven ready agents and all seven nodes have
+delivered labeled logs. ClickHouse on `senaev-madrid` retains logs for 450 days and
+Grafana reads the data through **ClickHouse Logs**. The user skipped the production
+recovery drill after local testing verified queue recovery.
 
-## Next steps
+## Evidence
 
-Implement the OTel collector-to-ClickHouse pipeline and verify ingestion and Grafana queries.
+The [worklog](project-worklog.md) records the `proxmox` probe, rollout checks and the
+Datadog comparison.

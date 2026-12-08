@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit reads AGENTS.md by default, but not the files it links to.
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - CODING_GUIDELINES.md

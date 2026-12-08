@@ -28,7 +28,9 @@ describe('isoDateStringToUnixTimeMs', () => {
         ];
 
         testCases.forEach(({ isoDate, expectedMs }) => {
-            expect(isoDateStringToUnixTimeMs(isoDate)).toBe(expectedMs);
+            const isoDateStringToUnixTimeMsResult = isoDateStringToUnixTimeMs(isoDate);
+
+            expect(isoDateStringToUnixTimeMsResult).toBe(expectedMs);
         });
     });
 
@@ -37,6 +39,8 @@ describe('isoDateStringToUnixTimeMs', () => {
         const isoString = now.toISOString();
         const expectedMs = now.getTime();
 
-        expect(isoDateStringToUnixTimeMs(isoString)).toBe(expectedMs);
+        const isoDateStringToUnixTimeMsResult = isoDateStringToUnixTimeMs(isoString);
+
+        expect(isoDateStringToUnixTimeMsResult).toBe(expectedMs);
     });
 });

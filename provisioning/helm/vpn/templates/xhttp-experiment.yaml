@@ -1,4 +1,4 @@
-{{- if and .Values.vpnXhttpExperiment.enabled .Values.vpnProbe.enabled .Values.vpnProbe.controlledExperiment .Values.ingress.enabled }}
+{{- if and .Values.vpnXhttpExperiment.enabled .Values.vpnProbe.enabled .Values.vpnProbe.controlledExperiment }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -76,8 +76,6 @@ kind: Service
 metadata:
   name: vpn-xhttp-experiment
   namespace: {{ .Release.Namespace }}
-  annotations:
-    traefik.ingress.kubernetes.io/service.serversscheme: h2c
 spec:
   selector:
     app: vpn-xhttp-experiment
@@ -85,31 +83,6 @@ spec:
     - name: xhttp
       port: 8081
       targetPort: 8081
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: vpn-xhttp-experiment
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure-xray
-    traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
-spec:
-  ingressClassName: traefik-hetzner
-  tls:
-    - hosts: [senaev.com]
-  rules:
-    - host: senaev.com
-      http:
-        paths:
-          - path: {{ .Values.vpnXhttpExperiment.path | quote }}
-            pathType: Prefix
-            backend:
-              service:
-                name: vpn-xhttp-experiment
-                port:
-                  number: 8081
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

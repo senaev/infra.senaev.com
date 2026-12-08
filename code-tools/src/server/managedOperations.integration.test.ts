@@ -2,7 +2,6 @@ import { completeOperation } from 'senaev-utils/src/operations/testing/completeO
 import type { OperationLaunchReply, OperationObservation } from 'senaev-utils/src/operations/operationTypes';
 import { OperationManager } from 'senaev-utils/src/operations/OperationManager';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
-import { createBearerAuthorizationHeader } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -10,10 +9,7 @@ import {
 import { CODE_TOOLS } from '../tools/codeTools';
 import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
 
-import { createCodeToolsServer, type CodeToolsServer } from './createCodeToolsServer';
-
-const TOKEN = 'managed-operations-test';
-const HEADERS = { authorization: createBearerAuthorizationHeader(TOKEN) };
+import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
 
 type Reply = {
     status: string;
@@ -42,11 +38,11 @@ function deferred() {
 
 describe('managed execution HTTP contract', () => {
     let repos: TestRepositories;
-    let server: CodeToolsServer;
+    let server: TestCodeToolsServer;
 
     beforeEach(async () => {
         repos = await createTestRepositories({ demo: { 'README.md': 'hello\n' } });
-        server = createCodeToolsServer(TOKEN, repos.config);
+        server = createTestCodeToolsServer(repos.config);
     });
 
     afterEach(async () => {
@@ -60,14 +56,15 @@ describe('managed execution HTTP contract', () => {
         return server.inject({
             method: 'POST',
             url: `/code/${tool}`,
-            headers: HEADERS,
             payload,
         });
     }
 
     async function completed(tool: string, payload: Record<string, unknown>) {
+        const body = (await call(tool, payload)).json<OperationLaunchReply>();
+
         return await completeOperation(
-            (await call(tool, payload)).json<OperationLaunchReply>(),
+            body,
             async (args) => (await call('operation_result', args)).json<OperationObservation>()
         ) as unknown as Reply;
     }
@@ -96,7 +93,7 @@ describe('managed execution HTTP contract', () => {
         };
     }
 
-    it('returns a fast real result and exposes the same result through authenticated controls', async () => {
+    it('returns a fast real result and exposes the same result through the controls', async () => {
         const response = await list();
         const body = response.json<Reply>();
 
@@ -116,29 +113,19 @@ describe('managed execution HTTP contract', () => {
         });
         const { id } = body.operation;
 
-        expect((await call('operation_result', { id })).json<Reply>()).toMatchObject({
+        const body2 = (await call('operation_result', { id })).json<Reply>();
+
+        expect(body2).toMatchObject({
             result: { entries: body.entries },
             operation: {
                 id,
                 state: 'completed',
             },
         });
-        expect((await call('operations')).json<Reply>().operations).toContainEqual(expect.objectContaining({ id }));
-        for (const tool of [
-            'list',
-            'operations',
-            'operation_status',
-            'operation_result',
-            'operation_cancel',
-        ]) {
-            const unauthorized = await server.inject({
-                method: 'POST',
-                url: `/code/${tool}`,
-                payload: { id },
-            });
+        const { operations } = (await call('operations')).json<Reply>();
+        const expectedOperation = expect.objectContaining({ id });
 
-            expect(unauthorized.statusCode).toBe(401);
-        }
+        expect(operations).toContainEqual(expectedOperation);
     });
 
     it('does not abort execution when the observation client disconnects', async () => {
@@ -160,10 +147,7 @@ describe('managed execution HTTP contract', () => {
         const client = new AbortController();
         const response = fetch(`${address}/code/list`, {
             method: 'POST',
-            headers: {
-                ...HEADERS,
-                'content-type': 'application/json',
-            },
+            headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ folder: repos.root }),
             signal: client.signal,
         }).catch((error: unknown) => error);
@@ -185,7 +169,7 @@ describe('managed execution HTTP contract', () => {
         const reply = (await list()).json<Reply>();
 
         await server.close();
-        server = createCodeToolsServer(TOKEN, repos.config);
+        server = createTestCodeToolsServer(repos.config);
         expect((await call('operation_status', { id: reply.operation.id })).statusCode).toBe(404);
         expect((await call('operations')).json<Reply>().operations).toEqual([]);
     });
@@ -214,7 +198,9 @@ describe('managed execution HTTP contract', () => {
             expect.objectContaining({ text: 'started\n' }),
             expect.objectContaining({ text: 'diagnostic\n' }),
         ]);
-        expect((await call('operation_status', { id })).json<Reply>()).toEqual(status);
+        const body2 = (await call('operation_status', { id })).json<Reply>();
+
+        expect(body2).toEqual(status);
         expect((await list({
             timeoutSeconds: 10800,
             requestId: 'slow',
@@ -222,7 +208,9 @@ describe('managed execution HTTP contract', () => {
         expect(run).toHaveBeenCalledTimes(1);
         await call('operation_cancel', { id });
         await vi.waitFor(async () => {
-            expect((await call('operation_result', { id })).json<Reply>()).toMatchObject({
+            const cancelledResult = (await call('operation_result', { id })).json<Reply>();
+
+            expect(cancelledResult).toMatchObject({
                 operation: { state: 'cancelled' },
                 result: { code: 'cancelled' },
             });
@@ -313,7 +301,9 @@ describe('managed execution HTTP contract', () => {
         await vi.advanceTimersByTimeAsync(1000);
         const response = await pending;
 
-        expect(response.json<Reply>()).toMatchObject({
+        const body = response.json<Reply>();
+
+        expect(body).toMatchObject({
             status: 'error',
             code: 'timed_out',
             operation: {

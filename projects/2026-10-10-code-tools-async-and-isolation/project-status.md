@@ -1,10 +1,8 @@
-- [ ] Complete all aspects of asynchronous Code Tools and vault filesystem isolation.
+- [x] ~~Complete all aspects of asynchronous Code Tools and vault filesystem isolation. **Canceled on 2026-11-29.**~~
 
 ## Stage
 
-Partially completed and superseded by newer projects; the isolated Code Tools pod and async operation API are deployed.
+Closed. The isolated Code Tools pod and async operation API are deployed.
 
-## Remaining
-
-- The original plan also required moving Obsidian Sync's vault data off hostPath to a single-pod PVC. `provisioning/helm/senaev-com/templates/obsidian-sync.yaml` still uses hostPath.
-- Do not mark this original combined project done until the remaining storage decision is completed or expressly cancelled.
+The owner canceled the remaining move from hostPath to a dedicated PVC because there is no
+current need for it and it is unclear whether it will be needed in the future.

@@ -126,7 +126,9 @@ describe('parallelsLimitQueue', () => {
         const promises = [];
 
         for (let i = 0; i < 100; i++) {
-            promises.push(queueFn(i));
+            const queueFnResult = queueFn(i);
+
+            promises.push(queueFnResult);
         }
 
         expect(resolvers.length).toBe(30);
@@ -200,18 +202,24 @@ describe('parallelsLimitQueue', () => {
             queueFn(3),
         ]);
 
-        expect(results[0]).toEqual(expect.objectContaining({
+        const expectedObject2 = expect.objectContaining({
             status: 'fulfilled',
             value: 2,
-        }));
-        expect(results[1]).toEqual(expect.objectContaining({
+        });
+
+        expect(results[0]).toEqual(expectedObject2);
+        const expectedObject3 = expect.objectContaining({
             status: 'rejected',
             reason: expect.any(Error),
-        }));
-        expect(results[2]).toEqual(expect.objectContaining({
+        });
+
+        expect(results[1]).toEqual(expectedObject3);
+        const expectedObject = expect.objectContaining({
             status: 'fulfilled',
             value: 6,
-        }));
+        });
+
+        expect(results[2]).toEqual(expectedObject);
     });
 
     it('should handle empty queue gracefully', async () => {

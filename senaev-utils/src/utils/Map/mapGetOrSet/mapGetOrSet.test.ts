@@ -11,8 +11,12 @@ describe('mapGetOrSet', () => {
         const map = new Map<string, number>();
         const value = mapGetOrSet(map, 'test', 42);
 
-        expect(map.has('test')).toBe(true);
-        expect(map.get('test')).toBe(42);
+        const hasItem = map.has('test');
+
+        expect(hasItem).toBe(true);
+        const item = map.get('test');
+
+        expect(item).toBe(42);
         expect(value).toBe(42);
     });
 
@@ -23,7 +27,9 @@ describe('mapGetOrSet', () => {
 
         const value = mapGetOrSet(map, 'test', 100);
 
-        expect(map.get('test')).toBe(42);
+        const item = map.get('test');
+
+        expect(item).toBe(42);
         expect(value).toBe(42);
     });
 
@@ -31,8 +37,12 @@ describe('mapGetOrSet', () => {
         const map = new Map<number, string>();
         const value = mapGetOrSet(map, 1, 'hello');
 
-        expect(map.has(1)).toBe(true);
-        expect(map.get(1)).toBe('hello');
+        const hasItem = map.has(1);
+
+        expect(hasItem).toBe(true);
+        const item = map.get(1);
+
+        expect(item).toBe('hello');
         expect(value).toBe('hello');
     });
 
@@ -41,8 +51,12 @@ describe('mapGetOrSet', () => {
         const key = { id: 1 };
         const value = mapGetOrSet(map, key, 'object value');
 
-        expect(map.has(key)).toBe(true);
-        expect(map.get(key)).toBe('object value');
+        const hasItem = map.has(key);
+
+        expect(hasItem).toBe(true);
+        const item = map.get(key);
+
+        expect(item).toBe('object value');
         expect(value).toBe('object value');
     });
 });

@@ -47,7 +47,10 @@ describe('standalone typed code commands', () => {
             limit: 10,
         }, execution);
 
-        expect(listed.entries.map((entry) => entry.path)).toContain(repos.path('demo', 'sample.md'));
+        const mappedItems = listed.entries.map((entry) => entry.path);
+        const pathResult = repos.path('demo', 'sample.md');
+
+        expect(mappedItems).toContain(pathResult);
         const read = await readCommand(repos.config, {
             paths: [repos.path('demo', 'sample.md')],
             startLine: 1,
@@ -98,8 +101,10 @@ describe('standalone typed code commands', () => {
             ],
         }, execution);
 
-        expect(patched.hash).toBe(hashContent('changed\n'));
-        await expect(patchCommand(repos.config, {
+        const hashContentResult = hashContent('changed\n');
+
+        expect(patched.hash).toBe(hashContentResult);
+        const patchCommandResult = patchCommand(repos.config, {
             path: created,
             expectedHash: written.hash,
             operations: [
@@ -108,8 +113,10 @@ describe('standalone typed code commands', () => {
                     replace: 'stale',
                 },
             ],
-        }, execution)).rejects.toMatchObject({ code: 'conflict' });
-        await expect(patchCommand(repos.config, {
+        }, execution);
+
+        await expect(patchCommandResult).rejects.toMatchObject({ code: 'conflict' });
+        const patchCommandResult2 = patchCommand(repos.config, {
             path: created,
             expectedHash: patched.hash,
             operations: [
@@ -122,8 +129,12 @@ describe('standalone typed code commands', () => {
                     replace: 'bad',
                 },
             ],
-        }, execution)).rejects.toMatchObject({ code: 'not_found' });
-        expect(await readFile(created, 'utf8')).toBe('changed\n');
+        }, execution);
+
+        await expect(patchCommandResult2).rejects.toMatchObject({ code: 'not_found' });
+        const contents = await readFile(created, 'utf8');
+
+        expect(contents).toBe('changed\n');
         expect(ownChanges).toEqual([
             created,
             created,
@@ -196,51 +207,76 @@ describe('standalone typed code commands', () => {
                 command: 'touch never-run',
             }, execution),
         ];
-        const results = await Promise.allSettled(commands.map((run) => run()));
+        const mappedItems = commands.map((run) => run());
+        const results = await Promise.allSettled(mappedItems);
 
-        expect(results.every((result) => result.status === 'rejected' && result.reason === reason)).toBe(true);
+        const allMatch = results.every((result) => result.status === 'rejected' && result.reason === reason);
+
+        expect(allMatch).toBe(true);
         expect(changedPath).not.toHaveBeenCalled();
         expect(log).not.toHaveBeenCalled();
-        expect((await readdir(repos.root)).sort()).toEqual([
+        const sortedItems = (await readdir(repos.root)).sort();
+
+        expect(sortedItems).toEqual([
             'demo',
             'source',
         ]);
-        expect((await readdir(repos.path('demo'))).sort()).toEqual([
+        const pathResult2 = repos.path('demo');
+        const sortedItems2 = (await readdir(pathResult2)).sort();
+
+        expect(sortedItems2).toEqual([
             '.git',
             'AGENTS.md',
             'sample.md',
         ]);
-        expect(await readFile(repos.path('demo', 'sample.md'), 'utf8')).toBe('alpha\nbeta\n');
+        const pathResult = repos.path('demo', 'sample.md');
+        const contents = await readFile(pathResult, 'utf8');
+
+        expect(contents).toBe('alpha\nbeta\n');
     });
 
     it('validates paths when typed commands are called without the input adapter', async () => {
         const execution = createCommandExecution();
 
-        await expect(writeCommand(repos.config, {
+        const writeCommandResult = writeCommand(repos.config, {
             path: 'demo/relative.md',
             content: 'bad',
             expectedHash: undefined,
-        }, execution)).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(readCommand(repos.config, {
+        }, execution);
+
+        await expect(writeCommandResult).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const command = readCommand(repos.config, {
             paths: [`${repos.path('demo')}\0/sample.md`],
             startLine: 1,
             lineCount: 10,
-        }, execution)).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(listCommand(repos.config, {
+        }, execution);
+
+        await expect(command).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const listCommandResult = listCommand(repos.config, {
             folder: 'demo',
             glob: undefined,
             recursive: false,
             offset: 0,
             limit: 10,
-        }, execution)).rejects.toMatchObject({ code: 'invalid_arguments' });
-        await expect(runCommand(repos.config, {
+        }, execution);
+
+        await expect(listCommandResult).rejects.toMatchObject({ code: 'invalid_arguments' });
+        const runCommandResult = runCommand(repos.config, {
             cwd: repos.path('missing'),
             command: 'true',
-        }, execution)).rejects.toMatchObject({ code: 'not_found' });
-        expect((await readdir(repos.root)).sort()).toEqual([
+        }, execution);
+
+        await expect(runCommandResult).rejects.toMatchObject({ code: 'not_found' });
+        const sortedItems = (await readdir(repos.root)).sort();
+
+        expect(sortedItems).toEqual([
             'demo',
             'source',
         ]);
-        expect(existsSync(join(process.cwd(), 'demo/relative.md'))).toBe(false);
+        const cwd = process.cwd();
+        const joined = join(cwd, 'demo/relative.md');
+        const exists = existsSync(joined);
+
+        expect(exists).toBe(false);
     });
 });

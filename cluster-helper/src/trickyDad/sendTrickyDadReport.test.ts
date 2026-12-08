@@ -30,10 +30,6 @@ vi.mock('../logger', () => {
     };
 });
 
-vi.mock('../obsidianSyncApi', () => {
-    return { addObsidianTasks: vi.fn() };
-});
-
 vi.mock('./actions/addItemsToSupabaseGroceryList', () => {
     return { addItemsToSupabaseGroceryList: vi.fn() };
 });
@@ -49,16 +45,16 @@ function buildAction(type: string, emoji: string, reportChatId: string, entries:
 }
 
 const SHOPPING = buildAction('add_shopping_items', '🛒', 'tricky-dad-chat', ['Хлеб']);
-const TASKS = buildAction('add_tasks', '👉', 'tasks-chat', ['Позвонить в банк']);
+const REMINDERS = buildAction('add_reminders', '👉', 'tasks-chat', ['Позвонить в банк']);
 
 function buildResult(overrides: Partial<TrickyDadCommandResult> = {}): TrickyDadCommandResult {
     return {
         isCommandFallback: false,
         error: null,
-        llmProvider: 'llm-server',
+        llmProvider: 'other-provider',
         llmAttempts: [
             {
-                provider: 'llm-server',
+                provider: 'other-provider',
                 durationMs: 8500,
                 error: null,
             },
@@ -78,14 +74,17 @@ function buildResult(overrides: Partial<TrickyDadCommandResult> = {}): TrickyDad
 
 describe('getTrickyDadReportChatIds', () => {
     it('sends a shopping result from the Tricky Dad chat only there', () => {
-        expect(getTrickyDadReportChatIds(buildResult(), 'Tricky Dad Telegram chat')).toEqual(['tricky-dad-chat']);
+        const result = buildResult();
+        const trickyDadReportChatIds = getTrickyDadReportChatIds(result, 'Tricky Dad Telegram chat');
+
+        expect(trickyDadReportChatIds).toEqual(['tricky-dad-chat']);
     });
 
-    it('sends a task from the Tricky Dad chat to the tasks chat and back to the source chat', () => {
+    it('sends a reminder from the Tricky Dad chat to the tasks chat and back to the source chat', () => {
         const result = buildResult({
             actionResults: [
                 {
-                    action: TASKS,
+                    action: REMINDERS,
                     output: [],
                     durationMs: 1,
                     error: null,
@@ -93,14 +92,19 @@ describe('getTrickyDadReportChatIds', () => {
             ],
         });
 
-        expect(getTrickyDadReportChatIds(result, 'Tricky Dad Telegram chat')).toEqual([
+        const trickyDadReportChatIds = getTrickyDadReportChatIds(result, 'Tricky Dad Telegram chat');
+
+        expect(trickyDadReportChatIds).toEqual([
             'tasks-chat',
             'tricky-dad-chat',
         ]);
     });
 
     it('sends a command fallback to the tasks chat, where failures are watched', () => {
-        expect(getTrickyDadReportChatIds(buildResult({ isCommandFallback: true }), 'Alisa')).toEqual(['tasks-chat']);
+        const result = buildResult({ isCommandFallback: true });
+        const trickyDadReportChatIds = getTrickyDadReportChatIds(result, 'Alisa');
+
+        expect(trickyDadReportChatIds).toEqual(['tasks-chat']);
     });
 });
 
@@ -110,7 +114,7 @@ describe('isTrickyDadCommandFailed', () => {
             llmProvider: 'openrouter',
             llmAttempts: [
                 {
-                    provider: 'llm-server',
+                    provider: 'other-provider',
                     durationMs: 90000,
                     error: 'timed out',
                 },
@@ -122,7 +126,9 @@ describe('isTrickyDadCommandFailed', () => {
             ],
         });
 
-        expect(isTrickyDadCommandFailed(result)).toBe(false);
+        const isTrickyDadCommandFailedResult = isTrickyDadCommandFailed(result);
+
+        expect(isTrickyDadCommandFailedResult).toBe(false);
     });
 
     it('counts a failed action as a failure', () => {
@@ -137,7 +143,9 @@ describe('isTrickyDadCommandFailed', () => {
             ],
         });
 
-        expect(isTrickyDadCommandFailed(result)).toBe(true);
+        const isTrickyDadCommandFailedResult = isTrickyDadCommandFailed(result);
+
+        expect(isTrickyDadCommandFailedResult).toBe(true);
     });
 });
 
@@ -175,9 +183,9 @@ describe('formatTrickyDadReport', () => {
                 llmProvider: 'openrouter',
                 llmAttempts: [
                     {
-                        provider: 'llm-server',
+                        provider: 'other-provider',
                         durationMs: 90000,
-                        error: 'llm-server request timed out after 90000ms',
+                        error: 'other-provider request timed out after 90000ms',
                     },
                     {
                         provider: 'openrouter',
@@ -193,7 +201,7 @@ describe('formatTrickyDadReport', () => {
                         error: null,
                     },
                     {
-                        action: TASKS,
+                        action: REMINDERS,
                         output: ['<found> 1'],
                         durationMs: 300,
                         error: null,
@@ -204,10 +212,10 @@ describe('formatTrickyDadReport', () => {
 
         expect(text).toContain('🛒 **Хлеб**');
         expect(text).toContain('- 👉 **Позвонить в банк**\n\n\\<found\\> 1');
-        expect(text).toContain('📍 Куда: 🛒 add\\_shopping\\_items, 👉 add\\_tasks');
-        expect(text).toContain('🤖 LLM: llm\\-server 90000ms ❌ → openrouter 900ms ✅');
-        expect(text).toContain('❌ llm\\-server: llm\\-server request timed out after 90000ms');
-        expect(text).toContain('🗄️ add\\_tasks: 300ms');
+        expect(text).toContain('📍 Куда: 🛒 add\\_shopping\\_items, 👉 add\\_reminders');
+        expect(text).toContain('🤖 LLM: other\\-provider 90000ms ❌ → openrouter 900ms ✅');
+        expect(text).toContain('❌ other\\-provider: other\\-provider request timed out after 90000ms');
+        expect(text).toContain('🗄️ add\\_reminders: 300ms');
     });
 
     it('marks command fallback entries with ❌', () => {
@@ -240,7 +248,7 @@ describe('sendTrickyDadReport', () => {
         result: buildResult({
             actionResults: [
                 {
-                    action: TASKS,
+                    action: REMINDERS,
                     output: [],
                     durationMs: 2,
                     error: null,
@@ -255,8 +263,12 @@ describe('sendTrickyDadReport', () => {
             ? Promise.reject(new Error('chat blocked'))
             : Promise.resolve(1));
 
-        await expect(sendTrickyDadReport(params)).rejects.toThrow('one or more chats');
-        expect(vi.mocked(createTelegramRichMessage).mock.calls.map(([{ chatId }]) => chatId)).toEqual([
+        const sendTrickyDadReportResult = sendTrickyDadReport(params);
+
+        await expect(sendTrickyDadReportResult).rejects.toThrow('one or more chats');
+        const mappedItems = vi.mocked(createTelegramRichMessage).mock.calls.map(([{ chatId }]) => chatId);
+
+        expect(mappedItems).toEqual([
             'tasks-chat',
             'tricky-dad-chat',
         ]);
@@ -284,8 +296,12 @@ describe('sendTrickyDadReport', () => {
 
         const markdown = vi.mocked(createTelegramRichMessage).mock.calls[0]?.[0].markdown;
 
-        expect(markdown).toBe(formatTrickyDadReport(args));
-        expect(markdown).toContain('🎬'.repeat(17000));
+        const formattedTrickyDadReport = formatTrickyDadReport(args);
+
+        expect(markdown).toBe(formattedTrickyDadReport);
+        const repeatResult = '🎬'.repeat(17000);
+
+        expect(markdown).toContain(repeatResult);
     });
 
     it('passes complete generic errors to the shared sender', async () => {
@@ -296,6 +312,8 @@ describe('sendTrickyDadReport', () => {
 
         const markdown = vi.mocked(createTelegramRichMessage).mock.calls[0]?.[0].markdown;
 
-        expect(markdown).toContain('A'.repeat(9000));
+        const repeatResult = 'A'.repeat(9000);
+
+        expect(markdown).toContain(repeatResult);
     });
 });

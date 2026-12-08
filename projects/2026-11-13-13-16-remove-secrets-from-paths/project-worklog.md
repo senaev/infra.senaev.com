@@ -1,5 +1,12 @@
 # Project worklog
 
+## 2026-11-29 18:46 UTC — Owner closed the project as done
+
+Post-deployment Datadog check from 2026-11-13 16:55 UTC returned 216 indexed
+`vpn-subscription` logs and zero populated `req.url` fields. Vault access was unavailable
+for an exact-value check. One Grafana connection returned no Loki data source and the
+other required reauthentication. The owner directed closure with those checks outstanding.
+
 ## 2026-11-13 16:55 UTC — cluster-helper body logs deployed; all plan steps done
 
 PR #176 (`facaee59`) deployed (run `43465773465`): pod `cluster-helper-6668b754c7-62cbn` ready at 16:47:41 UTC, no errors or warnings, `npm run test:smoke` passes. No Telegram update or torrent event arrived yet to see the new log fields. All plan steps are ✅; only the verification section (search for the new secret values in Datadog and Loki) is left.

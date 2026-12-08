@@ -6,7 +6,8 @@ import { sanitizeFileName } from 'senaev-utils/src/utils/String/sanitizeFileName
 export const TORRENT_FILES_DIR = '/watch-torrent-files';
 
 export function writeTorrentFile(buffer: Buffer, fileName: string): string {
-    const targetPath = join(TORRENT_FILES_DIR, sanitizeFileName(fileName));
+    const fileName2 = sanitizeFileName(fileName);
+    const targetPath = join(TORRENT_FILES_DIR, fileName2);
     const tempPath = `${targetPath}.part`;
 
     writeFileSync(tempPath, buffer);

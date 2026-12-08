@@ -2,17 +2,9 @@ import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { callCodeTool } from './codeToolsApi';
-
-vi.mock('./env', () => {
-    return {
-        CODE_TOOLS_URL: 'http://code-tools:8080',
-        INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS: 'internal-test',
-    };
-});
+import { createCodeToolsApi } from './codeToolsApi';
 
 afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
 
@@ -27,8 +19,8 @@ describe('code operation proxy', () => {
             },
         };
         const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body))));
+        const { callCodeTool } = createCodeToolsApi({ fetch: fetchMock });
 
-        vi.stubGlobal('fetch', fetchMock);
         for (const name of [
             'run',
             'list',
@@ -59,16 +51,20 @@ describe('code operation proxy', () => {
                 };
             }
 
-            expect(await callCodeTool(name, args)).toEqual({
+            const callCodeToolResult = await callCodeTool(name, args);
+
+            expect(callCodeToolResult).toEqual({
                 isError: false,
                 body,
             });
             expect(timeout).toHaveBeenLastCalledWith(15000);
-            expect(fetchMock).toHaveBeenLastCalledWith(`http://code-tools:8080/code/${name}`, expect.objectContaining({
+            const expectedObject = expect.objectContaining({
                 method: 'POST',
                 body: JSON.stringify(args),
-                headers: expect.objectContaining({ authorization: 'Bearer internal-test' }),
-            }));
+                headers: { 'Content-Type': 'application/json' },
+            });
+
+            expect(fetchMock).toHaveBeenLastCalledWith(`/code/${name}`, expectedObject);
         }
     });
 
@@ -79,8 +75,11 @@ describe('code operation proxy', () => {
             message: 'Queue full',
         };
 
-        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status: 429 }))));
-        expect(await callCodeTool('list', { folder: '/' })).toEqual({
+        const { callCodeTool } = createCodeToolsApi({ fetch: () => Promise.resolve(new Response(JSON.stringify(body), { status: 429 })) });
+
+        const callCodeToolResult = await callCodeTool('list', { folder: '/' });
+
+        expect(callCodeToolResult).toEqual({
             isError: true,
             body,
         });

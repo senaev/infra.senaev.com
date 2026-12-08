@@ -1,3 +1,11 @@
+# Restarts pods on reload annotations in this namespace only (a Role, no ClusterRole).
+reloader:
+  reloader:
+    watchGlobally: false
+    deployment:
+      nodeSelector:
+        vps: hetzner
+
 xrayVpn:
   enabled: true
   instances:
@@ -23,45 +31,126 @@ xrayVpn:
       vps: senaev-media
       profiles: []
 
+# Hysteria2 (QUIC over UDP) servers. One Deployment per enabled instance (xray-hysteria-<name>),
+# one inbound per port. The TLS certificate is the Let's Encrypt one that Traefik keeps on the
+# same node for serverName. `exit` is the node where traffic leaves: the instance's own node
+# (freedom) or another xray-vpn instance's SOCKS inbound over the cluster network (Tailscale).
+# See projects/2026-06-10-debug-vpn-connection/README.md
+xrayHysteria:
+  # Hysteria errors are logged only at info.
+  logLevel: info
+  # Same as acmeStoragePath of the traefik chart, on every Traefik node; mounted read-only.
+  acmeStoragePath: /k3s-cluster/volumes/traefik/acme
+  instances:
+    # Off since 2026-11-26 (round 7): the home ISP drops Hysteria2 to Hetzner on UDP 47443
+    # (salamander) and on UDP 443 (plain HTTP/3); profile 6 worked only from outside Russia.
+    - name: hetzner
+      enabled: false
+      vps: hetzner
+      serverName: senaev.com
+      exit: hetzner
+      inbounds:
+        - port: 47443
+          obfsPasswordMacro: "{XRAY_USER_UUID:6-obfs}"
+          profiles:
+            - user: user-hysteria
+              authMacro: "{XRAY_USER_UUID:6}"
+        - port: 443
+          profiles:
+            - user: user-hysteria-443
+              authMacro: "{XRAY_USER_UUID:7}"
+    # Profile 1 uses profile 2's chain with a UDP first leg. Home -> FirstVDS (inside Russia) over
+    # Hysteria2 with salamander on UDP 47443 (senaev.ru certificate), then the SOCKS inbound of
+    # xray-vpn-hetzner over Tailscale, exit at Hetzner.
+    # hostNetwork (round 8): in the pod network (MTU ~1280) the server's QUIC handshake packets
+    # (1308 B on the wire) were dropped. On the host network the port goes through the node's
+    # INPUT chain: ufw on firstvds must allow 47443/udp.
+    - name: firstvds
+      enabled: true
+      hostNetwork: true
+      vps: firstvds
+      serverName: senaev.ru
+      exit: hetzner
+      inbounds:
+        # Salamander (round 9): plain QUIC on UDP 443 (profile 9, off since round 10) got its
+        # handshake replies dropped after FirstVDS on the way home and abroad (mobile data passed
+        # them); random-looking UDP passes.
+        - port: 47443
+          obfsPasswordMacro: "{XRAY_USER_UUID:10-obfs}"
+          profiles:
+            - user: user-hysteria-firstvds-obfs
+              authMacro: "{XRAY_USER_UUID:10}"
+
+# WireGuard from the client straight to hetzner, exit there: the protocol that Tailscale uses
+# from home to hetzner at full speed. A diagnostic for now: Happ cannot import WireGuard, so
+# profile 8 is only probed, not in the subscription. Added 2026-11-25.
+# Off since 2026-11-26 (round 7): no packet of profile 8 reached Hetzner from home.
+xrayWireguard:
+  enabled: false
+  vps: hetzner
+  # Not 51820 (the well-known WireGuard port) and not Tailscale's 41641 (used on the node).
+  port: 41642
+  # Tailscale's MTU: fits the home path with room for the WireGuard overhead.
+  mtu: 1280
+  # Keys: {XRAY_WIREGUARD_PRIVATE_KEY:<seed>} / {XRAY_WIREGUARD_PUBLIC_KEY:<seed>} are derived
+  # from XRAY_USER_UUID (render script and vpn-probe), like {XRAY_USER_UUID:<seed>}.
+  serverKeySeed: 8-server
+  # One peer per probe source: two clients with one key would take over each other's endpoint
+  # (WireGuard roaming) and fail for no network reason.
+  peers:
+    - user: user-wireguard
+      keySeed: "8"
+      address: 10.0.0.2/32
+
 vpnSubscription:
   enabled: true
   vps: hetzner
-  # Stable checker IDs keep deployment selectors and experiments unchanged on removal.
+  # The displayed number matches probeIndex. Link macros use the UUID seeds assigned to each route.
   entries:
+    # Recommended from home since round 10 (2026-11-27). Profile 2 is the TCP fallback.
     - probeIndex: 1
-      name: "🇫🇮 1. firstvds → hetzner"
+      name: "🇫🇮 1. firstvds Hysteria2 Salamander → hetzner"
+      link: "hysteria2://{XRAY_USER_UUID:10}@senaev.ru:47443?sni=senaev.ru&obfs=salamander&obfs-password={XRAY_USER_UUID:10-obfs}"
+    - probeIndex: 2
+      name: "🇫🇮 2. firstvds TCP Reality → hetzner"
       link: "vless://{XRAY_USER_UUID:1}@senaev.ru:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.ru&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     - probeIndex: 3
-      name: "🇷🇺 3. hetzner → senaev-media"
+      name: "🇷🇺 3. hetzner TCP Reality → senaev-media"
       link: "vless://{XRAY_USER_UUID:3}@senaev.com:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     - probeIndex: 4
-      name: "💄 4. hetzner → freedom"
+      name: "🇫🇮 4. hetzner TCP Reality → freedom"
       link: "vless://{XRAY_USER_UUID:5}@senaev.com:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
     # IPv6 literal of hetzner (there are no AAAA records). It changes only if the server is
     # recreated. See projects/2026-10-04-k3s-dual-stack-ipv6/README.md
     - probeIndex: 5
-      name: "🌐 5. hetzner IPv6 → freedom"
+      name: "🇫🇮 5. hetzner IPv6 TCP Reality → freedom"
       link: "vless://{XRAY_USER_UUID:5}@[2a01:4f9:c013:5425::1]:443?flow=xtls-rprx-vision&type=tcp&headerType=none&security=reality&fp=chrome&sni=senaev.com&pbk={XRAY_REALITY_PUBLIC_KEY}&sid="
-
-# Disable only while preparing the namespace before the cutover; see the project runbook.
-ingress:
-  enabled: true
 
 vpnProbe:
   enabled: true
-  # Temporary controlled experiment; false restores all four routine profiles.
+  # Profiles 1–4 run production parity checks in the controlled experiment. Set false
+  # to run routine checks for all profiles.
   controlledExperiment: true
   vps: senaev-media
-  # UUID seeds identify subscription routes, including the IPv6 entry using seed 5.
+  # The same profile probed from another node, outside the home ISP: tells an ISP block from a
+  # server-side problem. Logs from firstvds are not in Datadog (no agent there); metrics are.
+  # Remote probes run on another node (vps) besides home, e.g. {probeIndex: 2, vps: firstvds};
+  # none now: firstvds has no memory to spare (2026-11-25).
+  remoteSources: []
+  # Expected exits are keyed by the credential seed in each link. Profiles 4 and 5 share seed 5.
   # "direct" compares the home exit to the probe's own public home IP.
   expectedExits:
     "1": senaev.com
     "3": direct
     "5": senaev.com
+    "10": senaev.com
 
 # Diagnostic only: never included in the user-facing subscription.
 vpnXhttpExperiment:
   enabled: true
   diagnostics: true
   sourceControl: true
+  # Nodes of the source-control probe. Not firstvds (1 vCPU, 1 GB): each probe there costs
+  # ~40-65 MB, and the node was swapping (2026-11-25). The hetzner one also checks senaev.ru.
+  sourceControlNodes: [hetzner]
   path: /_vpn-xhttp-test/

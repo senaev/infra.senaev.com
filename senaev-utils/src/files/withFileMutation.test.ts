@@ -16,6 +16,7 @@ describe('mutation write sets', () => {
         const gate = new Promise<void>((resolve) => {
             release = resolve;
         });
+        const commandExecution4 = createCommandExecution();
         const running = withFileMutations([
             'a',
             'b',
@@ -24,21 +25,30 @@ describe('mutation write sets', () => {
             started();
             await gate;
             throw new Error('write failed');
-        }, createCommandExecution());
+        }, commandExecution4);
 
         await ready;
-        await expect(withFileMutations([
+        const commandExecution3 = createCommandExecution();
+        const withFileMutationsResult2 = withFileMutations([
             'c',
             'b',
-        ], () => Promise.resolve('overlap'), createCommandExecution())).rejects.toMatchObject({ code: 'conflict' });
-        expect(await withFileMutation('c', () => Promise.resolve('independent'), createCommandExecution())).toBe('independent');
+        ], () => Promise.resolve('overlap'), commandExecution3);
+
+        await expect(withFileMutationsResult2).rejects.toMatchObject({ code: 'conflict' });
+        const commandExecution = createCommandExecution();
+        const withFileMutationResult = await withFileMutation('c', () => Promise.resolve('independent'), commandExecution);
+
+        expect(withFileMutationResult).toBe('independent');
         const failure = expect(running).rejects.toThrow('write failed');
 
         release();
         await failure;
-        expect(await withFileMutations([
+        const commandExecution2 = createCommandExecution();
+        const withFileMutationsResult = await withFileMutations([
             'a',
             'b',
-        ], () => Promise.resolve('released'), createCommandExecution())).toBe('released');
+        ], () => Promise.resolve('released'), commandExecution2);
+
+        expect(withFileMutationsResult).toBe('released');
     });
 });

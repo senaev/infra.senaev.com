@@ -1,0 +1,46 @@
+# AGENTS
+
+Obsidian plugin **Senaev Personal Tools** (`id: senaev-personal-tools`) for the personal vault,
+on desktop and mobile (`isDesktopOnly: false`: no Node or Electron APIs). Entry point `src/main.ts`;
+keep it to the plugin lifecycle and put each feature in its own folder under `src/`.
+
+## Features
+
+- `src/dailyNote/`: header and footer widgets (date, navigation, milestones) in `periodic/day/YYYY-MM-DD.md` notes.
+- `registerDailyNoteCreation.ts`: fills a new daily note from the template in senaev-utils (`src/obsidianDailyNotes/`), which obsidian-sync uses too. It writes only into an empty or frontmatter-only note, through `Vault.process`. Never change a note with content.
+- `src/milestones/`: birthdays and holidays from note properties. The rules are data in `senaev-utils/src/obsidianMilestones/milestones.json` (bundled at build time); calculated dates are RRULEs, tested against `rule-test-vectors.json`.
+- `src/noteCalendar/`: heatmap calendars for notes with `reminders-calendar: true` or `mentions-calendar: true`. The logic is in `senaev-utils/src/obsidianCalendar/`. `tasksPluginAdapter.ts` is the only file that reads the Tasks plugin (`getTasks()` is not a documented API).
+- `src/headingSync/`: renames a note after its first H1 and adds a missing H1. It never overwrites a file and never changes an existing H1.
+- `src/commands/`: editor and link commands.
+
+Flags in frontmatter (`milestones-hidden`, the calendar flags) count only as the YAML boolean `true`.
+
+## Global API `window.senaevPersonalTools`
+
+The Tasks queries of about 750 daily notes call `filterRemindersForDaily` and `sortKeyForDaily`
+by name. Renaming them is a breaking change; `filterTasksForDaily` stays as an alias. The rules
+are in `senaev-utils/src/obsidianReminders/dailyReminderList.ts`, shared with the Obsidian MCP tools.
+
+## Rules
+
+- Never change the plugin `id`, command IDs or the global API names.
+- Register every listener with the `this.register*` helpers, so unload leaves nothing behind.
+- No network calls and no telemetry.
+- senaev-utils is linked by path (`file:../senaev-utils`): a change there is in the next build.
+
+## Checks
+
+From `obsidian-personal-tools/`: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`,
+`npm run build` (output in `dist/`). Tests are `src/**/*.test.ts` on `node:test`; a module that
+imports a value from `obsidian` cannot run in tests, so pass stubs of `App` instead.
+
+## Versioning and release
+
+- Every change to the plugin bumps the patch version in the same PR: `npm version patch --no-git-tag-version` (updates `manifest.json`, `package.json`, `package-lock.json` and `versions.json`).
+- Never create a release or a tag by hand. `.github/workflows/obsidian-personal-tools.yml` makes all of them.
+- The user tests every change before the merge, from a pre-release of the PR:
+    1. Open the PR from a branch of this repository (not a fork), with the version bump.
+    2. Each push publishes the pre-release `0.0.0-pr<PR>.<run>.<attempt>` and posts it to Telegram. BRAT **Latest version** installs the highest semver release, pre-releases included, so the `0.0.0` keeps PR builds below every stable release. It deletes the older pre-releases of the PR; the last one stays after the PR closes. No pre-release is made when a stable release of `<version>` exists (bump the version).
+    3. When the job is done, give the user the tag (`gh release list --repo senaev/infra.senaev.com --limit 10`) and these steps: in the BRAT settings, edit **Senaev Personal Tools**, select the tag, and update. After the test, select **Latest version** again.
+    4. After each new push, give the user the new tag.
+- Merge only with the user's approval, after the test. The merge publishes the stable `<version>` release.
