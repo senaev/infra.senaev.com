@@ -1,7 +1,7 @@
 {{- define "senaev-com.llmWorkspace.opencode" -}}
 {{- $agent := .Values.agent }}
 {{- if .Values.opencode.enabled }}
-{{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey .Values.telegram.token .Values.telegram.allowedUser $agent.speechToText.secretKey }}
+{{- $keys := list .Values.git.githubApp.privateKey .Values.git.sshPrivateKey .Values.telegram.token .Values.telegram.allowedUser $agent.speechToText.secretKey }}
 {{- range $connector := $agent.connectors }}
 {{- $keys = append $keys $connector.secretKey }}
 {{- end }}

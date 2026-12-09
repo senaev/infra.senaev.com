@@ -6,7 +6,7 @@ import { parseAuthority } from './proxy';
 import { parseRules } from './rules';
 
 describe('parseRules', () => {
-    it('fills in environment variables', () => {
+    it('fills in environment variables', async () => {
         const rules = parseRules(
             '{"api.github.com": {"authorization": "token ${GH_TOKEN}", "x-other": "${A}-${B}"}}',
             {
@@ -16,12 +16,39 @@ describe('parseRules', () => {
             }
         );
 
-        const githubHeaders = rules.get('api.github.com');
+        const authorization = await rules.get('api.github.com')?.authorization?.();
+        const other = await rules.get('api.github.com')?.['x-other']?.();
 
-        expect(githubHeaders).toEqual({
-            authorization: 'token secret',
-            'x-other': 'a-b',
+        expect(authorization).toBe('token secret');
+        expect(other).toBe('a-b');
+    });
+
+    it('asks a variable source on each call, and does not fill in variables from its value', async () => {
+        const values = [
+            'first',
+            'second ${A}',
+        ];
+        const rules = parseRules('{"api.github.com": {"authorization": "token ${APP_TOKEN} ${A}"}}', {
+            APP_TOKEN: () => Promise.resolve(values.shift() ?? ''),
+            A: 'a',
         });
+        const authorization = rules.get('api.github.com')?.authorization;
+
+        const first = await authorization?.();
+        const second = await authorization?.();
+
+        expect(first).toBe('token first a');
+        expect(second).toBe('token second ${A} a');
+    });
+
+    it('rejects an invalid value from a variable source, and does not show it', async () => {
+        const rules = parseRules('{"api.github.com": {"authorization": "token ${APP_TOKEN}"}}', {
+            APP_TOKEN: () => Promise.resolve('secret\n'),
+        });
+        const result = rules.get('api.github.com')?.authorization?.();
+
+        await expect(result).rejects.toThrow('MITM_RULES: api.github.com header authorization has an invalid value');
+        await expect(result).rejects.not.toThrow(/secret/);
     });
 
     it('fails without the variable, and does not show other values', () => {

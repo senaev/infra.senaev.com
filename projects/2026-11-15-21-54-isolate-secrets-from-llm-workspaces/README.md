@@ -162,8 +162,10 @@ and `omp-web` (deployments `senaev-codex`, `senaev-claude-code`, `senaev-opencod
 `senaev-code-tools`, `senaev-omp-web`):
 
 - All five pods are Ready, with the `ssh-agent` and `mitm-proxy` sidecars running and no restarts.
-- `which gh` is `/usr/local/bin/gh`; `gh api user -q .login` answers `senaev`; `gh pr list` works.
-- `echo $GH_TOKEN` shows only the placeholder; `/usr/bin/gh api user` gets "Bad credentials".
+- `which gh` is `/usr/local/bin/gh`; `gh pr list` works; `gh api installation/repositories -q
+  '.repositories[].full_name'` answers only `senaev/infra.senaev.com` (the GitHub App token;
+  `gh api user` is refused for an app).
+- `echo $GH_TOKEN` shows only the placeholder; `/usr/bin/gh pr list` gets "Bad credentials".
 - `env | grep -c ghp_` is `0`, and the real token is in no file:
   `grep -rl 'ghp_' / --exclude-dir={proc,sys,code} 2>/dev/null` finds nothing.
 - `kubectl -n senaev-com logs deploy/<deployment> -c mitm-proxy` shows `listening` and

@@ -7,7 +7,9 @@ import tls from 'node:tls';
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 
 import type { Certificates } from './certificates';
-import { HOP_BY_HOP_HEADERS, type HeaderRules } from './rules';
+import {
+    HOP_BY_HOP_HEADERS, type HeaderRules, type HeaderValue,
+} from './rules';
 
 export type LogEntry = Record<string, string | number>;
 
@@ -73,7 +75,7 @@ function intercept(client: Duplex, head: Buffer, secureContext: tls.SecureContex
     forwarder.emit('connection', tlsSocket);
 }
 
-function createForwarder(host: string, ruleHeaders: Readonly<Record<string, string>>, options: ProxyOptions): http.Server {
+function createForwarder(host: string, ruleHeaders: Readonly<Record<string, HeaderValue>>, options: ProxyOptions): http.Server {
     const agent = new https.Agent({ keepAlive: true });
 
     return http.createServer((request, response) => {
@@ -83,61 +85,107 @@ function createForwarder(host: string, ruleHeaders: Readonly<Record<string, stri
             return;
         }
 
-        const startedAt = Date.now();
-        const upstreamRequest = https.request({
-            host,
-            port: 443,
-            servername: host,
-            agent,
-            method: request.method,
-            path: request.url,
-            headers: {
-                ...withoutHopByHop(request.headers),
-                host,
-                ...ruleHeaders,
-            },
-        }, (upstreamResponse) => {
-            const responseHeaders = withoutHopByHop(upstreamResponse.headers);
-
-            response.writeHead(upstreamResponse.statusCode ?? 502, responseHeaders);
-            upstreamResponse.on('error', () => response.destroy());
-            upstreamResponse.on('close', () => {
-                if (!upstreamResponse.complete) {
-                    response.destroy();
-                }
-            });
-            upstreamResponse.pipe(response);
-            options.log({
-                event: 'request',
-                host,
-                method: request.method ?? '',
-                path: request.url?.split('?')[0] ?? '',
-                status: upstreamResponse.statusCode ?? 0,
-                ms: Date.now() - startedAt,
-            });
-        });
-
-        upstreamRequest.on('error', (error) => {
-            options.log({
-                event: 'upstream-error',
-                host,
-                error: error.message,
-            });
-
-            if (response.headersSent) {
-                response.destroy();
-            } else {
-                response.writeHead(502).end();
+        resolveHeaders(ruleHeaders).then((headers) => {
+            if (!response.destroyed) {
+                forward({
+                    host,
+                    ruleHeaders: headers,
+                    agent,
+                    request,
+                    response,
+                    options,
+                });
             }
+        }, (error: unknown) => {
+            options.log({
+                event: 'header-error',
+                host,
+                error: error instanceof Error ? error.message : 'unknown error',
+            });
+            response.writeHead(502).end();
         });
-
-        response.on('close', () => {
-            if (!response.writableFinished) {
-                upstreamRequest.destroy();
-            }
-        });
-        request.pipe(upstreamRequest);
     });
+}
+
+async function resolveHeaders(ruleHeaders: Readonly<Record<string, HeaderValue>>): Promise<Record<string, string>> {
+    const pending = Object.entries(ruleHeaders).map(async ([
+        name,
+        value,
+    ]) => [
+        name,
+        await value(),
+    ] as const);
+    const entries = await Promise.all(pending);
+
+    return Object.fromEntries(entries);
+}
+
+type Forward = {
+    host: string;
+    ruleHeaders: Readonly<Record<string, string>>;
+    agent: https.Agent;
+    request: http.IncomingMessage;
+    response: http.ServerResponse;
+    options: ProxyOptions;
+};
+
+function forward({
+    host, ruleHeaders, agent, request, response, options,
+}: Forward): void {
+    const startedAt = Date.now();
+    const upstreamRequest = https.request({
+        host,
+        port: 443,
+        servername: host,
+        agent,
+        method: request.method,
+        path: request.url,
+        headers: {
+            ...withoutHopByHop(request.headers),
+            host,
+            ...ruleHeaders,
+        },
+    }, (upstreamResponse) => {
+        const responseHeaders = withoutHopByHop(upstreamResponse.headers);
+
+        response.writeHead(upstreamResponse.statusCode ?? 502, responseHeaders);
+        upstreamResponse.on('error', () => response.destroy());
+        upstreamResponse.on('close', () => {
+            if (!upstreamResponse.complete) {
+                response.destroy();
+            }
+        });
+        upstreamResponse.pipe(response);
+        options.log({
+            event: 'request',
+            host,
+            method: request.method ?? '',
+            path: request.url?.split('?')[0] ?? '',
+            status: upstreamResponse.statusCode ?? 0,
+            ms: Date.now() - startedAt,
+        });
+    });
+
+    upstreamRequest.on('error', (error) => {
+        options.log({
+            event: 'upstream-error',
+            host,
+            error: error.message,
+        });
+
+        if (response.headersSent) {
+            response.destroy();
+        } else {
+            response.writeHead(502).end();
+        }
+    });
+
+    response.on('close', () => {
+        if (!response.writableFinished) {
+            upstreamRequest.destroy();
+        }
+    });
+    request.pipe(upstreamRequest);
 }
 
 function tunnel(client: Duplex, head: Buffer, target: Authority, log: ProxyOptions['log']): void {

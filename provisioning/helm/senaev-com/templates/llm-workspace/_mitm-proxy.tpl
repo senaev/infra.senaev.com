@@ -8,11 +8,15 @@
       value: {{ .context.Values.mitmProxy.port | quote }}
     - name: MITM_RULES
       value: {{ .context.Values.mitmProxy.rules | toJson | quote }}
-    - name: GH_TOKEN
+    - name: GITHUB_APP_CLIENT_ID
+      value: {{ .context.Values.git.githubApp.clientId | quote }}
+    - name: GITHUB_APP_INSTALLATION_ID
+      value: {{ .context.Values.git.githubApp.installationId | quote }}
+    - name: GITHUB_APP_PRIVATE_KEY
       valueFrom:
         secretKeyRef:
           name: {{ .secretName }}
-          key: {{ .context.Values.git.githubToken }}
+          key: {{ .context.Values.git.githubApp.privateKey }}
   startupProbe:
     exec:
       command:

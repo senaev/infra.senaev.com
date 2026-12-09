@@ -170,7 +170,7 @@
             "required": [
               "name",
               "email",
-              "githubToken",
+              "githubApp",
               "sshPrivateKey"
             ],
             "properties": {
@@ -182,9 +182,28 @@
                 "type": "string",
                 "minLength": 1
               },
-              "githubToken": {
-                "type": "string",
-                "minLength": 1
+              "githubApp": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "clientId",
+                  "installationId",
+                  "privateKey"
+                ],
+                "properties": {
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "installationId": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "privateKey": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
               },
               "sshPrivateKey": {
                 "type": "string",

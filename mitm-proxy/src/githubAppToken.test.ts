@@ -1,0 +1,180 @@
+import {
+    generateKeyPairSync, type KeyObject, verify,
+} from 'node:crypto';
+
+import {
+    beforeAll, describe, expect, it, vi,
+} from 'vitest';
+
+import { createGitHubAppTokenSource } from './githubAppToken';
+
+const NOW = Date.parse('2026-12-08T12:00:00Z');
+const HOUR = 3_600_000;
+
+let privateKey: string;
+let publicKey: KeyObject;
+
+beforeAll(() => {
+    const pair = generateKeyPairSync('rsa', { modulusLength: 1024 });
+    const pem = pair.privateKey.export({
+        type: 'pkcs8',
+        format: 'pem',
+    });
+
+    privateKey = pem.toString();
+    publicKey = pair.publicKey;
+});
+
+function tokenResponse(token: string, expiresAt: number): Response {
+    const expiry = new Date(expiresAt);
+    const body = JSON.stringify({
+        token,
+        expires_at: expiry.toISOString(),
+    });
+
+    return new Response(body, { status: 201 });
+}
+
+function fetchReturning(...responses: Response[]) {
+    const fetchMock = vi.fn<typeof fetch>();
+
+    for (const response of responses) {
+        fetchMock.mockResolvedValueOnce(response);
+    }
+
+    return fetchMock;
+}
+
+function createSource(fetchMock: typeof fetch, now: () => number = () => NOW) {
+    return createGitHubAppTokenSource({
+        clientId: 'Iv23-client',
+        installationId: '42',
+        privateKey,
+        now,
+        fetch: fetchMock,
+    });
+}
+
+function decode(part: string): unknown {
+    const json = Buffer.from(part, 'base64url').toString();
+
+    return JSON.parse(json);
+}
+
+describe('createGitHubAppTokenSource', () => {
+    it('asks for an installation token with a JWT signed by the app key', async () => {
+        const response = tokenResponse('ghs_one', NOW + HOUR);
+        const fetchMock = fetchReturning(response);
+        const source = createSource(fetchMock);
+
+        const token = await source();
+
+        expect(token).toBe('ghs_one');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        const [
+            url,
+            init,
+        ] = fetchMock.mock.calls[0] ?? [];
+        const headers = new Headers(init?.headers);
+        const jwt = headers.get('authorization')?.replace('Bearer ', '') ?? '';
+        const [
+            header = '',
+            payload = '',
+            signature = '',
+        ] = jwt.split('.');
+        const claims = decode(payload);
+        const data = Buffer.from(`${header}.${payload}`);
+        const signatureBytes = Buffer.from(signature, 'base64url');
+        const valid = verify('sha256', data, publicKey, signatureBytes);
+
+        expect(url).toBe('https://api.github.com/app/installations/42/access_tokens');
+        expect(init?.method).toBe('POST');
+        expect(valid).toBe(true);
+        expect(claims).toEqual({
+            iat: NOW / 1000 - 60,
+            exp: NOW / 1000 + 540,
+            iss: 'Iv23-client',
+        });
+    });
+
+    it('reuses the token until five minutes before it expires', async () => {
+        let now = NOW;
+        const first = tokenResponse('ghs_one', NOW + HOUR);
+        const second = tokenResponse('ghs_two', NOW + 2 * HOUR);
+        const fetchMock = fetchReturning(first, second);
+        const source = createSource(fetchMock, () => now);
+
+        const initial = await source();
+
+        now = NOW + HOUR - 300_001;
+        const cached = await source();
+
+        now = NOW + HOUR - 300_000;
+        const renewed = await source();
+
+        expect([
+            initial,
+            cached,
+            renewed,
+        ]).toEqual([
+            'ghs_one',
+            'ghs_one',
+            'ghs_two',
+        ]);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('makes one request for calls that come while it is pending', async () => {
+        const response = tokenResponse('ghs_one', NOW + HOUR);
+        const fetchMock = fetchReturning(response);
+        const source = createSource(fetchMock);
+
+        const tokens = await Promise.all([
+            source(),
+            source(),
+        ]);
+
+        expect(tokens).toEqual([
+            'ghs_one',
+            'ghs_one',
+        ]);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails on an error status without the answer, and tries again on the next call', async () => {
+        const denied = new Response('{"message":"secret detail"}', { status: 401 });
+        const response = tokenResponse('ghs_one', NOW + HOUR);
+        const fetchMock = fetchReturning(denied, response);
+        const source = createSource(fetchMock);
+
+        const failed = source();
+
+        await expect(failed).rejects.toThrow('GitHub App token request failed with status 401');
+        await expect(failed).rejects.not.toThrow(/secret/);
+
+        const retried = source();
+
+        await expect(retried).resolves.toBe('ghs_one');
+    });
+
+    it('fails on an answer without a token', async () => {
+        const empty = new Response('{}', { status: 201 });
+        const fetchMock = fetchReturning(empty);
+        const source = createSource(fetchMock);
+
+        const result = source();
+
+        await expect(result).rejects.toThrow('GitHub App token response has no token');
+    });
+
+    it('rejects an installation id that is not a number', () => {
+        const create = () => createGitHubAppTokenSource({
+            clientId: 'Iv23-client',
+            installationId: '42/../x',
+            privateKey,
+        });
+
+        expect(create).toThrow('installation id must be a number');
+    });
+});

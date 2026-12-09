@@ -5,7 +5,7 @@
 {{- $keys = append $keys $connector.secretKey }}
 {{- end }}
 {{- if .Values.git }}
-{{- $keys = append $keys .Values.git.githubToken }}
+{{- $keys = append $keys .Values.git.githubApp.privateKey }}
 {{- $keys = append $keys .Values.git.sshPrivateKey }}
 {{- end }}
 {{- $keys | uniq | sortAlpha | toJson }}

@@ -1,6 +1,6 @@
 {{- define "senaev-com.llmWorkspace.codex" -}}
 {{- if .Values.codex.enabled }}
-{{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey }}
+{{- $keys := list .Values.git.githubApp.privateKey .Values.git.sshPrivateKey }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-codex-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
 ---
 apiVersion: cert-manager.io/v1
