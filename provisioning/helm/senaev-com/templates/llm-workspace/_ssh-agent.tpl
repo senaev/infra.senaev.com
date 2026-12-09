@@ -54,14 +54,14 @@ workspace containers run as root.
   readOnly: true
 {{- end -}}
 
-{{/* Pod volumes. .secretName is the component Secret that holds .Values.git.sshPrivateKey. */}}
+{{/* Pod volumes. .secretName is the component Secret that holds .Values.git.sshPrivateKeyVaultKey. */}}
 {{- define "senaev-com.llmWorkspace.sshAgent.volumes" -}}
 - name: ssh-key
   secret:
     secretName: {{ .secretName }}
     defaultMode: 0600
     items:
-      - key: {{ .context.Values.git.sshPrivateKey }}
+      - key: {{ .context.Values.git.sshPrivateKeyVaultKey }}
         path: id_rsa
 - name: ssh-agent
   emptyDir:

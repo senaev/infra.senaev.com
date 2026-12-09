@@ -5,7 +5,7 @@ folders through the workspace node selector. One process reads the updates of th
 {{- define "senaev-com.llmWorkspace.telegramLogin" -}}
 {{- if or .Values.claudeCode.enabled .Values.codex.enabled }}
 {{- $secretName := printf "%s-llm-workspace-telegram-login-env" .Values.name }}
-{{- $keys := list .Values.telegramLogin.token .Values.telegramLogin.user }}
+{{- $keys := list .Values.telegramLogin.tokenVaultKey .Values.telegramLogin.userVaultKey }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
 ---
 apiVersion: apps/v1
@@ -49,12 +49,12 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ $secretName }}
-                  key: {{ .Values.telegramLogin.token }}
+                  key: {{ .Values.telegramLogin.tokenVaultKey }}
             - name: TELEGRAM_USER_ID
               valueFrom:
                 secretKeyRef:
                   name: {{ $secretName }}
-                  key: {{ .Values.telegramLogin.user }}
+                  key: {{ .Values.telegramLogin.userVaultKey }}
             # /claude_auth and /claude_mcp, with the HOME of the claude-code container.
             - name: CLAUDE_CODE_ENABLED
               value: {{ .Values.claudeCode.enabled | quote }}

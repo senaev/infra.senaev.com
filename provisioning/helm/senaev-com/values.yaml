@@ -73,9 +73,9 @@ prowlarr:
     requestTimeoutSeconds: 180
   secretEnv:
     - name: PROWLARR_KINOZAL_PASSWORD
-      secretKey: PROWLARR_KINOZAL_PASSWORD
+      valueVaultKey: PROWLARR_KINOZAL_PASSWORD
     - name: PROWLARR_RUTRACKER_PASSWORD
-      secretKey: PROWLARR_RUTRACKER_PASSWORD
+      valueVaultKey: PROWLARR_RUTRACKER_PASSWORD
   # Use this script to import indexers
   # kubectl -n senaev-com exec deploy/prowlarr -c qbittorrent-download-client-configurer -- python /scripts/export-indexers.py
   indexers:
@@ -233,19 +233,19 @@ llmWorkspaces:
       connectors:
         openrouter:
           baseUrl: https://openrouter.ai/api/v1
-          secretKey: OPENROUTER_API_KEY
+          apiKeyVaultKey: OPENROUTER_API_KEY
       speechToText:
         baseUrl: https://api.groq.com/openai/v1
         model: whisper-large-v3-turbo
-        secretKey: GROQ_API_KEY
+        apiKeyVaultKey: GROQ_API_KEY
     git:
       name: Andrei Senaev
       email: andrei.senaev@gmail.com
-      githubToken: GH_TOKEN
-      sshPrivateKey: TELEGRAM_OPENCODE_SSH_PRIVATE_KEY
+      githubTokenVaultKey: GH_TOKEN
+      sshPrivateKeyVaultKey: TELEGRAM_OPENCODE_SSH_PRIVATE_KEY
     telegram:
-      token: TG_TOKEN_OPENCODE_SENAEV_BOT
-      allowedUser: TG_SENAEV_USER_ID
+      tokenVaultKey: TG_TOKEN_OPENCODE_SENAEV_BOT
+      allowedUserVaultKey: TG_SENAEV_USER_ID
     opencode:
       enabled: true
       hostname: opencode.senaev.com
@@ -262,7 +262,7 @@ llmWorkspaces:
           oauth:
             client_id: opencode.senaev.com
       secrets:
-        opencodePassword: OPENCODE_PASSWORD
+        opencodePasswordVaultKey: OPENCODE_PASSWORD
     ompWeb:
       enabled: true
     codeTools:
@@ -298,8 +298,8 @@ llmWorkspaces:
     # LLM workspace Telegram login: @senaev_claude_helper_bot logs in Claude Code, its MCP servers
     # and Codex. The chat is the private chat of the user with the bot: its id is the user id.
     telegramLogin:
-      token: TG_TOKEN_CLAUDE_HELPER_BOT
-      user: TG_SENAEV_USER_ID
+      tokenVaultKey: TG_TOKEN_CLAUDE_HELPER_BOT
+      userVaultKey: TG_SENAEV_USER_ID
   galkin:
     enabled: true
     vps: senaev-madrid
@@ -313,10 +313,10 @@ llmWorkspaces:
       connectors:
         openrouter:
           baseUrl: https://openrouter.ai/api/v1
-          secretKey: OPENROUTER_API_KEY
+          apiKeyVaultKey: OPENROUTER_API_KEY
       speechToText:
         baseUrl: https://api.groq.com/openai/v1
         model: whisper-large-v3-turbo
-        secretKey: GROQ_API_KEY
+        apiKeyVaultKey: GROQ_API_KEY
     ompWeb:
       enabled: true

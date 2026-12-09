@@ -12,7 +12,7 @@
       valueFrom:
         secretKeyRef:
           name: {{ .secretName }}
-          key: {{ .context.Values.git.githubToken }}
+          key: {{ .context.Values.git.githubTokenVaultKey }}
   startupProbe:
     exec:
       command:
