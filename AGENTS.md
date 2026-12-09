@@ -94,6 +94,11 @@ in the chat. Then, without waiting for an answer, run the Code Review Loop in th
 
 When you open a pull request, and when the user asks for a Codex review, comment `@codex review`.
 
+#### Claude code review
+
+Claude reviews every pull request and each new push to it (`.github/workflows/claude-review.yml`).
+Its comments are part of the Code Review Loop.
+
 #### Code Review Loop
 
 **Code Review Loop** is the cycle: request a code review, wait for the result, read and analyze the
@@ -422,7 +427,8 @@ Secrets are managed using HashiCorp Vault and the External Secrets Operator.
 3.  **Kubernetes Secrets:** The applications running in the cluster can then mount these Kubernetes secrets as environment variables or files.
 
 GitHub Actions secrets are in the environment `production`, which only `main` can use. A job that
-needs a secret must name `environment: production` and run only on `main`.
+needs a secret must name `environment: production` and run only on `main`. The one exception is
+`claude-review`, also `main` only, used by the `pull_request_target` review workflow.
 
 ## Supabase Integration
 
