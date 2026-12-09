@@ -1,3 +1,4 @@
+import { PROMPT_API_RUN_PATH, type PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -23,7 +24,7 @@ export type PromptApiResult = {
     limitReached: boolean;
 };
 
-export type PromptApi = (prompt: string, signal: AbortSignal) => Promise<PromptApiResult>;
+export type PromptApi = (request: PromptApiRequest, signal: AbortSignal) => Promise<PromptApiResult>;
 
 /**
  * `POST /run` of the prompt API of Claude Code or Codex. It answers when the run ends: 200 with
@@ -31,13 +32,16 @@ export type PromptApi = (prompt: string, signal: AbortSignal) => Promise<PromptA
  * run is going on. A failed request (the pod is down, a timeout) is thrown.
  */
 export function createPromptApi(client: Pick<MtlsClient, 'fetch'>): PromptApi {
-    return async (prompt, signal) => {
-        const response = await client.fetch('/run', {
+    return async ({ prompt, jsonSchema }, signal) => {
+        const response = await client.fetch(PROMPT_API_RUN_PATH, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ prompt }),
+            body: JSON.stringify({
+                prompt,
+                jsonSchema,
+            }),
             signal,
         });
         const text = await response.text();

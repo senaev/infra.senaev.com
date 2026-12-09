@@ -5,7 +5,7 @@ import { logger } from '../logger';
 import {
     createJobSearchRoundMessage, deliverJobSearchRoundReport, type JobSearchRoundReportTargets,
 } from './deliverJobSearchRoundReport';
-import { JOB_SEARCH_ROUND_ANSWER_FORMAT } from './jobSearchRoundAnswer';
+import { JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA } from './jobSearchRoundAnswer';
 import type { PromptApi } from './promptApi';
 
 export type JobSearchRound = {
@@ -42,7 +42,11 @@ export function createJobSearchRound({
     let current: { controller: AbortController; done: Promise<void> } | undefined;
 
     async function runPrompt(prompt: string, signal: AbortSignal): Promise<string> {
-        const claudeResult = await claude(prompt, signal);
+        const request = {
+            prompt,
+            jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
+        };
+        const claudeResult = await claude(request, signal);
 
         if (claudeResult.ok) {
             return claudeResult.result;
@@ -54,7 +58,7 @@ export function createJobSearchRound({
 
         logger.warn({ message: claudeResult.message }, '⚠️ The Claude limit is used up, running the job search round in Codex');
 
-        const codexResult = await codex(prompt, signal);
+        const codexResult = await codex(request, signal);
 
         if (codexResult.ok) {
             return codexResult.result;

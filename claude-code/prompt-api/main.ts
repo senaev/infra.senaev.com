@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerPromptApiRoutes } from 'senaev-utils/src/promptApi/registerPromptApiRoutes';
 import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
@@ -10,7 +11,6 @@ import { createShutdownController } from 'senaev-utils/src/utils/process/createS
 
 import { logger } from './logger';
 import { createPromptRunner, spawnClaude } from './runPrompt';
-import { registerPromptApiRoutes } from './server';
 
 const HOST = '0.0.0.0';
 // `/run`, behind mTLS: only cluster-helper may call it.
@@ -52,7 +52,11 @@ async function main(): Promise<void> {
     });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
-    registerPromptApiRoutes(mtlsServer as unknown as FastifyInstance, promptRunner);
+    registerPromptApiRoutes({
+        server: mtlsServer as unknown as FastifyInstance,
+        runPrompt: promptRunner,
+        logger,
+    });
 
     const healthServer = createHealthServer({
         Fastify,

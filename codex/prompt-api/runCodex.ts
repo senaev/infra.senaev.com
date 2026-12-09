@@ -1,24 +1,19 @@
 import { spawn } from 'node:child_process';
+import {
+    mkdtempSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import type { PromptRunner, PromptRunResult } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isString } from 'senaev-utils/src/utils/String/isString';
-
-export type PromptResult = {
-    /** The last message of Codex: the answer. */
-    result: string;
-    isError: boolean;
-    durationMs: number;
-    numTurns: number;
-};
-
-/** The `signal` stops the run: the process is killed and the promise rejects once it closes. */
-export type PromptRunner = (prompt: string, signal: AbortSignal) => Promise<PromptResult>;
 
 /**
  * The JSONL events that `codex exec --json` prints: the answer is the text of the last
  * `agent_message` item; a `turn.failed` event, a non-zero exit code or a run without an answer
- * is an error.
+ * is an error. With a JSON Schema, the answer is the JSON text of the answer.
  */
-export function parseCodexEvents(stdout: string, exitCode: number | null, durationMs: number): PromptResult {
+export function parseCodexEvents(stdout: string, exitCode: number | null, durationMs: number): PromptRunResult {
     let answer: string | undefined;
     let failure: string | undefined;
     let numTurns = 0;
@@ -66,6 +61,7 @@ export function parseCodexEvents(stdout: string, exitCode: number | null, durati
         isError: exitCode !== 0 || failure !== undefined || answer === undefined,
         durationMs,
         numTurns,
+        costUsd: undefined,
     };
 }
 
@@ -122,11 +118,43 @@ export const spawnCodex: CodexSpawner = (args) => {
     };
 };
 
+/** Writes the JSON Schema into a new temporary folder, for `--output-schema`. */
+function writeSchemaFile(jsonSchema: Record<string, unknown>): { folder: string; file: string } {
+    const temporaryFolder = tmpdir();
+    const prefix = join(temporaryFolder, 'prompt-api-');
+    const folder = mkdtempSync(prefix);
+    const file = join(folder, 'schema.json');
+    const text = JSON.stringify(jsonSchema);
+
+    writeFileSync(file, text);
+
+    return {
+        folder,
+        file,
+    };
+}
+
+/**
+ * Removes the folder of the schema file. It runs in a child process callback, where a throw would
+ * crash the server and leave the request open; a leftover temporary file is harmless.
+ */
+function removeSchemaFolder(folder: string): void {
+    try {
+        rmSync(folder, {
+            recursive: true,
+            force: true,
+        });
+    } catch {
+        // Ignored: see above.
+    }
+}
+
 /**
  * Runs one prompt with `codex exec`, without approvals or a sandbox (the container is the
  * sandbox), and returns the final answer. The prompt goes through stdin (`-`), so its length is
  * not limited by the command line. The model and the reasoning effort come from config.toml,
  * which start.sh writes. The run folder is not a git repository, hence --skip-git-repo-check.
+ * `--output-schema` reads the JSON Schema from a file, which lives only while the run goes on.
  */
 export function createPromptRunner({
     spawnCodex: spawnProcess,
@@ -135,12 +163,20 @@ export function createPromptRunner({
     spawnCodex: CodexSpawner;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt, signal) => new Promise((resolve, reject) => {
+    return ({ prompt, jsonSchema }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
 
             return;
         }
+
+        const schemaFile = jsonSchema === undefined ? undefined : writeSchemaFile(jsonSchema);
+        const schemaArgs = schemaFile === undefined
+            ? []
+            : [
+                '--output-schema',
+                schemaFile.file,
+            ];
 
         const startedAt = Date.now();
         const child = spawnProcess([
@@ -148,6 +184,7 @@ export function createPromptRunner({
             '--json',
             '--skip-git-repo-check',
             '--dangerously-bypass-approvals-and-sandbox',
+            ...schemaArgs,
             '-',
         ]);
         let settled = false;
@@ -158,6 +195,11 @@ export function createPromptRunner({
                 settled = true;
                 clearTimeout(timer);
                 signal.removeEventListener('abort', onAbort);
+
+                if (schemaFile !== undefined) {
+                    removeSchemaFolder(schemaFile.folder);
+                }
+
                 finish();
             }
         };

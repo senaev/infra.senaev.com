@@ -1,4 +1,5 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 /**
@@ -31,37 +32,68 @@ export type JobSearchRoundAnswer = {
     broken: string | undefined;
 };
 
-/** The format of `JobSearchRoundAnswer` for the prompt: the LLM learns it only from here. */
-export const JOB_SEARCH_ROUND_ANSWER_FORMAT = `Answer with one JSON object and nothing around it. I turn it into the message: I add the headings with the kinds, the first and last lines, and the \`>\` quotes of the drafts.
-
-{
-  "apply": {
-    "title": "the company and the role, or what to say when nothing is worth applying",
-    "text": "what to do and why, at most 135 words and one link",
-    "link": "the link to the posting, or null",
-    "coverLetter": "the draft cover letter, or null"
-  },
-  "followUps": [
-    {
-      "title": "the company file link and the subject",
-      "text": "what to do and why, in one sentence",
-      "message": "the draft message, or null"
-    }
-  ],
-  "followUpNote": "one line about the companies that wait and need no move from me, or null",
-  "improveFramework": {
-    "title": "the change in short",
-    "text": "what to change and why",
-    "proposedText": "the text to add to a note, or null"
-  },
-  "improveChances": {
-    "title": "the change in short",
-    "text": "what to change, why, and the first concrete step"
-  },
-  "broken": "the What's broken paragraph, or null"
+function stringSchema(description: string) {
+    return {
+        type: 'string',
+        description,
+    };
 }
 
-Every "title" and "text" is required. "followUps" is an empty list when nothing needs my move. "title" and "text" are Markdown with Obsidian links such as [[Career opportunities in Company A]]. Drafts and "proposedText" are plain text with newlines, without \`>\`.`;
+function nullableStringSchema(description: string) {
+    return {
+        type: [
+            'string',
+            'null',
+        ],
+        description,
+    };
+}
+
+/** An object whose properties are all required, as the strict schemas of Codex need. */
+function objectSchema(properties: Record<string, Record<string, unknown>>) {
+    return {
+        type: 'object',
+        properties,
+        required: Object.keys(properties),
+        additionalProperties: false,
+    };
+}
+
+/**
+ * The JSON Schema of `JobSearchRoundAnswer`, given to the CLI, which makes the answer match it.
+ * Its descriptions are how the LLM learns what goes where.
+ */
+export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: Record<string, unknown> = objectSchema({
+    apply: objectSchema({
+        title: stringSchema('the company and the role, or what to say when nothing is worth applying'),
+        text: stringSchema('what to do and why, at most 135 words and one link'),
+        link: nullableStringSchema('the link to the posting, or null'),
+        coverLetter: nullableStringSchema('the draft cover letter, or null'),
+    }),
+    followUps: {
+        type: 'array',
+        description: 'an empty list when nothing needs my move',
+        items: objectSchema({
+            title: stringSchema('the company file link and the subject'),
+            text: stringSchema('what to do and why, in one sentence'),
+            message: nullableStringSchema('the draft message, or null'),
+        }),
+    },
+    followUpNote: nullableStringSchema('one line about the companies that wait and need no move from me, or null'),
+    improveFramework: objectSchema({
+        title: stringSchema('the change in short'),
+        text: stringSchema('what to change and why'),
+        proposedText: nullableStringSchema('the text to add to a note, or null'),
+    }),
+    improveChances: objectSchema({
+        title: stringSchema('the change in short'),
+        text: stringSchema('what to change, why, and the first concrete step'),
+    }),
+    broken: nullableStringSchema('the What\'s broken paragraph, or null'),
+});
+
+/** The rules of the answer for the prompt; its fields are in `JOB_SEARCH_ROUND_ANSWER_SCHEMA`. */
+export const JOB_SEARCH_ROUND_ANSWER_FORMAT = 'Answer with the JSON object of the schema that this run gives. I turn it into the message: I add the headings with the kinds, the first and last lines, and the `>` quotes of the drafts. "title" and "text" are Markdown with Obsidian links such as [[Career opportunities in Company A]]. Drafts and "proposedText" are plain text with newlines, without `>`.';
 
 class InvalidAnswerError extends Error {}
 
@@ -165,6 +197,17 @@ function toAnswer(json: unknown): JobSearchRoundAnswer {
     };
 }
 
+/**
+ * Where `JSON.parse` failed, e.g. "at position 27 (line 2 column 3)". Only this part of its message:
+ * the rest can quote the answer, and the reason is logged.
+ */
+function jsonErrorPosition(error: unknown): string | undefined {
+    const message = stringifyUnknownError(error);
+    const start = message.indexOf('at position ');
+
+    return start === -1 ? undefined : message.slice(start);
+}
+
 /** The structured answer, or the reason why the text is not one. */
 export function parseJobSearchRoundAnswer(text: string): { answer: JobSearchRoundAnswer } | { error: string } {
     let json: unknown;
@@ -173,8 +216,10 @@ export function parseJobSearchRoundAnswer(text: string): { answer: JobSearchRoun
         const extractJsonResult = extractJson(text);
 
         json = JSON.parse(extractJsonResult);
-    } catch {
-        return { error: 'the answer is not JSON' };
+    } catch (error) {
+        const position = jsonErrorPosition(error);
+
+        return { error: position === undefined ? 'the answer is not JSON' : `the answer is not JSON ${position}` };
     }
 
     try {

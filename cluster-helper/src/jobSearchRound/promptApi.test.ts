@@ -1,9 +1,15 @@
+import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import {
     describe, expect, it, vi,
 } from 'vitest';
 
 import { createPromptApi } from './promptApi';
+
+const X_REQUEST: PromptApiRequest = {
+    prompt: 'x',
+    jsonSchema: undefined,
+};
 
 /** A client whose `/run` answers with `status` and `body`, as JSON unless it is a string. */
 function createClient(status: number, body: unknown) {
@@ -19,13 +25,16 @@ function createClient(status: number, body: unknown) {
 const { signal } = new AbortController();
 
 describe('createPromptApi', () => {
-    it('posts the prompt to /run and returns the result', async () => {
+    it('posts the prompt and the JSON Schema to /run and returns the result', async () => {
         const { fetch, run } = createClient(200, {
             status: 'ok',
             result: '{"apply":{}}',
         });
 
-        const result = await run('Do a round', signal);
+        const result = await run({
+            prompt: 'Do a round',
+            jsonSchema: { type: 'object' },
+        }, signal);
 
         expect(result).toEqual({
             ok: true,
@@ -36,7 +45,7 @@ describe('createPromptApi', () => {
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ prompt: 'Do a round' }),
+            body: '{"prompt":"Do a round","jsonSchema":{"type":"object"}}',
             signal,
         });
     });
@@ -48,7 +57,7 @@ describe('createPromptApi', () => {
             isError: true,
         });
 
-        const result = await run('x', signal);
+        const result = await run(X_REQUEST, signal);
 
         expect(result).toEqual({
             ok: false,
@@ -63,7 +72,7 @@ describe('createPromptApi', () => {
             message: 'claude -p printed no result: not logged in',
         });
 
-        const result = await run('x', signal);
+        const result = await run(X_REQUEST, signal);
 
         expect(result).toEqual({
             ok: false,
@@ -75,7 +84,7 @@ describe('createPromptApi', () => {
     it('reports a body that is not JSON with the status', async () => {
         const { run } = createClient(409, 'busy');
 
-        const result = await run('x', signal);
+        const result = await run(X_REQUEST, signal);
 
         expect(result).toEqual({
             ok: false,
