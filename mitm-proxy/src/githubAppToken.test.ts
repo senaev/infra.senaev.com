@@ -3,7 +3,7 @@ import {
 } from 'node:crypto';
 
 import {
-    beforeAll, describe, expect, it, vi,
+    afterEach, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
 import { createGitHubAppTokenSource } from './githubAppToken';
@@ -25,6 +25,16 @@ beforeAll(() => {
     publicKey = pair.publicKey;
 });
 
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
+
 function tokenResponse(token: string, expiresAt: number): Response {
     const expiry = new Date(expiresAt);
     const body = JSON.stringify({
@@ -42,16 +52,16 @@ function fetchReturning(...responses: Response[]) {
         fetchMock.mockResolvedValueOnce(response);
     }
 
+    vi.stubGlobal('fetch', fetchMock);
+
     return fetchMock;
 }
 
-function createSource(fetchMock: typeof fetch, now: () => number = () => NOW) {
+function createSource() {
     return createGitHubAppTokenSource({
         clientId: 'Iv23-client',
         installationId: '42',
         privateKey,
-        now,
-        fetch: fetchMock,
     });
 }
 
@@ -65,7 +75,7 @@ describe('createGitHubAppTokenSource', () => {
     it('asks for an installation token with a JWT signed by the app key', async () => {
         const response = tokenResponse('ghs_one', NOW + HOUR);
         const fetchMock = fetchReturning(response);
-        const source = createSource(fetchMock);
+        const source = createSource();
 
         const token = await source();
 
@@ -99,18 +109,17 @@ describe('createGitHubAppTokenSource', () => {
     });
 
     it('reuses the token until five minutes before it expires', async () => {
-        let now = NOW;
         const first = tokenResponse('ghs_one', NOW + HOUR);
         const second = tokenResponse('ghs_two', NOW + 2 * HOUR);
         const fetchMock = fetchReturning(first, second);
-        const source = createSource(fetchMock, () => now);
+        const source = createSource();
 
         const initial = await source();
 
-        now = NOW + HOUR - 300_001;
+        vi.setSystemTime(NOW + HOUR - 300_001);
         const cached = await source();
 
-        now = NOW + HOUR - 300_000;
+        vi.setSystemTime(NOW + HOUR - 300_000);
         const renewed = await source();
 
         expect([
@@ -128,7 +137,7 @@ describe('createGitHubAppTokenSource', () => {
     it('makes one request for calls that come while it is pending', async () => {
         const response = tokenResponse('ghs_one', NOW + HOUR);
         const fetchMock = fetchReturning(response);
-        const source = createSource(fetchMock);
+        const source = createSource();
 
         const tokens = await Promise.all([
             source(),
@@ -145,8 +154,9 @@ describe('createGitHubAppTokenSource', () => {
     it('fails on an error status without the answer, and tries again on the next call', async () => {
         const denied = new Response('{"message":"secret detail"}', { status: 401 });
         const response = tokenResponse('ghs_one', NOW + HOUR);
-        const fetchMock = fetchReturning(denied, response);
-        const source = createSource(fetchMock);
+
+        fetchReturning(denied, response);
+        const source = createSource();
 
         const failed = source();
 
@@ -160,8 +170,9 @@ describe('createGitHubAppTokenSource', () => {
 
     it('fails on an answer without a token', async () => {
         const empty = new Response('{}', { status: 201 });
-        const fetchMock = fetchReturning(empty);
-        const source = createSource(fetchMock);
+
+        fetchReturning(empty);
+        const source = createSource();
 
         const result = source();
 

@@ -9,8 +9,6 @@ export type GitHubAppTokenOptions = {
     clientId: string;
     installationId: string;
     privateKey: string;
-    now?: () => number;
-    fetch?: typeof fetch;
 };
 
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60_000;
@@ -22,13 +20,11 @@ export function createGitHubAppTokenSource(options: GitHubAppTokenOptions): Vari
     }
 
     const key = createPrivateKey(options.privateKey);
-    const now = options.now ?? Date.now;
-    const fetchToken = options.fetch ?? fetch;
     let cached: { token: string; expiresAt: number } | undefined;
     let pending: Promise<string> | undefined;
 
     const createJwt = (): string => {
-        const milliseconds = now();
+        const milliseconds = Date.now();
         const seconds = Math.floor(milliseconds / 1000);
         const header = toBase64Url({
             alg: 'RS256',
@@ -46,7 +42,7 @@ export function createGitHubAppTokenSource(options: GitHubAppTokenOptions): Vari
     };
 
     const requestToken = async (): Promise<string> => {
-        const response = await fetchToken(`https://api.github.com/app/installations/${options.installationId}/access_tokens`, {
+        const response = await fetch(`https://api.github.com/app/installations/${options.installationId}/access_tokens`, {
             method: 'POST',
             headers: {
                 accept: 'application/vnd.github+json',
@@ -82,7 +78,7 @@ export function createGitHubAppTokenSource(options: GitHubAppTokenOptions): Vari
     };
 
     return () => {
-        const time = now();
+        const time = Date.now();
 
         if (cached && cached.expiresAt - REFRESH_BEFORE_EXPIRY_MS > time) {
             return Promise.resolve(cached.token);
