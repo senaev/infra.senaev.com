@@ -23,7 +23,13 @@ export type PromptApiResult = {
     limitReached: boolean;
 };
 
-export type PromptApi = (prompt: string, signal: AbortSignal) => Promise<PromptApiResult>;
+export type PromptApiRequest = {
+    prompt: string;
+    /** The JSON Schema of the answer: the CLI makes the answer match it, and `result` is its JSON. */
+    jsonSchema: Record<string, unknown> | undefined;
+};
+
+export type PromptApi = (request: PromptApiRequest, signal: AbortSignal) => Promise<PromptApiResult>;
 
 /**
  * `POST /run` of the prompt API of Claude Code or Codex. It answers when the run ends: 200 with
@@ -31,13 +37,16 @@ export type PromptApi = (prompt: string, signal: AbortSignal) => Promise<PromptA
  * run is going on. A failed request (the pod is down, a timeout) is thrown.
  */
 export function createPromptApi(client: Pick<MtlsClient, 'fetch'>): PromptApi {
-    return async (prompt, signal) => {
+    return async ({ prompt, jsonSchema }, signal) => {
         const response = await client.fetch('/run', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ prompt }),
+            body: JSON.stringify({
+                prompt,
+                jsonSchema,
+            }),
             signal,
         });
         const text = await response.text();

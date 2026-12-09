@@ -3,7 +3,9 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { PromptResult, PromptRunner } from './runPrompt';
+import {
+    PromptRequest, PromptResult, PromptRunner,
+} from './runPrompt';
 import { registerPromptApiRoutes } from './server';
 
 const RESULT: PromptResult = {
@@ -24,9 +26,9 @@ function createPromptApiServer(runPrompt: PromptRunner) {
 
 describe('registerPromptApiRoutes', () => {
     it('runs the prompt and returns its result', async () => {
-        const prompts: string[] = [];
-        const server = createPromptApiServer((prompt) => {
-            prompts.push(prompt);
+        const requests: PromptRequest[] = [];
+        const server = createPromptApiServer((request) => {
+            requests.push(request);
 
             return Promise.resolve(RESULT);
         });
@@ -43,18 +45,57 @@ describe('registerPromptApiRoutes', () => {
             status: 'ok',
             ...RESULT,
         });
-        expect(prompts).toEqual(['Weather in Madrid?']);
+        expect(requests).toEqual([
+            {
+                prompt: 'Weather in Madrid?',
+                jsonSchema: undefined,
+            },
+        ]);
     });
 
-    it('rejects a request without a prompt', async () => {
-        const server = createPromptApiServer(() => Promise.resolve(RESULT));
+    it('passes the JSON Schema of the answer', async () => {
+        const requests: PromptRequest[] = [];
+        const server = createPromptApiServer((request) => {
+            requests.push(request);
+
+            return Promise.resolve(RESULT);
+        });
         const response = await server.inject({
+            method: 'POST',
+            url: '/run',
+            payload: {
+                prompt: 'x',
+                jsonSchema: { type: 'object' },
+            },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(requests).toEqual([
+            {
+                prompt: 'x',
+                jsonSchema: { type: 'object' },
+            },
+        ]);
+    });
+
+    it('rejects a request without a prompt or with a schema that is not an object', async () => {
+        const server = createPromptApiServer(() => Promise.resolve(RESULT));
+        const withoutPrompt = await server.inject({
             method: 'POST',
             url: '/run',
             payload: { text: 'x' },
         });
+        const withBadSchema = await server.inject({
+            method: 'POST',
+            url: '/run',
+            payload: {
+                prompt: 'x',
+                jsonSchema: 'object',
+            },
+        });
 
-        expect(response.statusCode).toBe(400);
+        expect(withoutPrompt.statusCode).toBe(400);
+        expect(withBadSchema.statusCode).toBe(400);
     });
 
     it('runs one prompt at a time', async () => {

@@ -3,8 +3,17 @@ import {
 } from 'vitest';
 
 import {
-    ClaudeSpawner, createPromptRunner, parsePromptResult,
+    ClaudeSpawner, createPromptRunner, parsePromptResult, PromptRequest,
 } from './runPrompt';
+
+const WEATHER_REQUEST: PromptRequest = {
+    prompt: 'Weather in Madrid?',
+    jsonSchema: undefined,
+};
+const X_REQUEST: PromptRequest = {
+    prompt: 'x',
+    jsonSchema: undefined,
+};
 
 describe('parsePromptResult', () => {
     it('reads the answer and the run details', () => {
@@ -29,6 +38,12 @@ describe('parsePromptResult', () => {
             numTurns: 0,
             costUsd: null,
         });
+    });
+
+    it('returns the structured output of a run with a JSON Schema as its JSON text', () => {
+        const parsedPromptResult = parsePromptResult('{"is_error":false,"result":"Done.","structured_output":{"answer":4}}');
+
+        expect(parsedPromptResult.result).toBe('{"answer":4}');
     });
 
     it('rejects output that is not a result', () => {
@@ -87,7 +102,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('Weather in Madrid?', signal);
+        })(WEATHER_REQUEST, signal);
 
         fake.close('{"is_error":false,"result":"🌧️ Rain"}', '');
 
@@ -104,13 +119,35 @@ describe('createPromptRunner', () => {
         expect(fake.stdin).toBe('Weather in Madrid?');
     });
 
+    it('passes the JSON Schema of the answer', async () => {
+        const { fake, spawn } = createFakeClaude();
+        const run = createPromptRunner({
+            spawnClaude: spawn,
+            model: 'sonnet',
+            timeoutMs: 1000,
+        })({
+            prompt: 'x',
+            jsonSchema: { type: 'object' },
+        }, signal);
+
+        fake.close('{"is_error":false,"result":"","structured_output":{}}', '');
+
+        await expect(run).resolves.toMatchObject({ result: '{}' });
+        const schemaArgs = fake.args.slice(-2);
+
+        expect(schemaArgs).toEqual([
+            '--json-schema',
+            '{"type":"object"}',
+        ]);
+    });
+
     it('reports the end of stderr when there is no result', async () => {
         const { fake, spawn } = createFakeClaude();
         const run = createPromptRunner({
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x', signal);
+        })(X_REQUEST, signal);
 
         fake.close('', 'Invalid API key · Please run /login\n');
 
@@ -123,7 +160,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x', signal);
+        })(X_REQUEST, signal);
         let settled = false;
 
         run.then(() => {
@@ -152,7 +189,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x', controller.signal);
+        })(X_REQUEST, controller.signal);
 
         controller.abort();
         expect(fake.killed).toBe(true);
@@ -170,7 +207,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x', controller.signal);
+        })(X_REQUEST, controller.signal);
 
         await expect(run).rejects.toThrow('The caller cancelled the run');
         expect(fake.args).toEqual([]);
@@ -182,7 +219,7 @@ describe('createPromptRunner', () => {
             spawnClaude: spawn,
             model: 'sonnet',
             timeoutMs: 1000,
-        })('x', signal);
+        })(X_REQUEST, signal);
 
         fake.fail(new Error('spawn claude ENOENT'));
 

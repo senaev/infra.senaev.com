@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from './logger';
@@ -7,21 +8,26 @@ import { PromptRunner } from './runPrompt';
 const MAX_PROMPT_LENGTH = 100_000;
 
 /**
- * `POST /run` with `{ "prompt": "..." }` runs the prompt and answers with the result when the
- * run ends. One run at a time: another request during a run gets 409.
+ * `POST /run` with `{ "prompt": "...", "jsonSchema": { ... } }` runs the prompt and answers with
+ * the result when the run ends; `jsonSchema`, the schema of the answer, is optional. One run at a
+ * time: another request during a run gets 409.
  * The server is the mTLS one (`main.ts`), so only the services in `ALLOWED_CALLERS` reach it.
  */
 export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, runPrompt: PromptRunner): void {
     let running = false;
 
     server.post<{ Body: unknown }>('/run', async (request, reply) => {
-        const body = request.body as { prompt?: unknown } | null;
+        const body = request.body as { prompt?: unknown; jsonSchema?: unknown } | null;
         const prompt = body?.prompt;
+        const jsonSchema = body?.jsonSchema;
 
-        if (!isString(prompt) || prompt.trim() === '' || prompt.length > MAX_PROMPT_LENGTH) {
+        const isPromptValid = isString(prompt) && prompt.trim() !== '' && prompt.length <= MAX_PROMPT_LENGTH;
+        const isSchemaValid = jsonSchema === undefined || isObject(jsonSchema);
+
+        if (!isPromptValid || !isSchemaValid) {
             return reply.code(400).send({
                 status: 'error',
-                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>" }`,
+                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>", "jsonSchema": <an optional JSON Schema object> }`,
             });
         }
 
@@ -33,7 +39,10 @@ export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, r
         }
 
         running = true;
-        logger.info({ promptLength: prompt.length }, '🆕 Running a prompt');
+        logger.info({
+            promptLength: prompt.length,
+            withJsonSchema: jsonSchema !== undefined,
+        }, '🆕 Running a prompt');
 
         // The caller dropped the request, for example on its restart: nobody would read the
         // answer, so the run stops and the next request does not get 409.
@@ -46,7 +55,10 @@ export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, r
         });
 
         try {
-            const result = await runPrompt(prompt, controller.signal);
+            const result = await runPrompt({
+                prompt,
+                jsonSchema,
+            }, controller.signal);
 
             logger.info({
                 isError: result.isError,

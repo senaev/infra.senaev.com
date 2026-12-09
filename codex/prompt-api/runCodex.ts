@@ -1,9 +1,20 @@
 import { spawn } from 'node:child_process';
+import {
+    mkdtempSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+export type PromptRequest = {
+    prompt: string;
+    /** The JSON Schema of the answer: the CLI makes the answer match it. */
+    jsonSchema: Record<string, unknown> | undefined;
+};
+
 export type PromptResult = {
-    /** The last message of Codex: the answer. */
+    /** The last message of Codex: the answer; with a JSON Schema, the JSON text of the answer. */
     result: string;
     isError: boolean;
     durationMs: number;
@@ -11,7 +22,7 @@ export type PromptResult = {
 };
 
 /** The `signal` stops the run: the process is killed and the promise rejects once it closes. */
-export type PromptRunner = (prompt: string, signal: AbortSignal) => Promise<PromptResult>;
+export type PromptRunner = (request: PromptRequest, signal: AbortSignal) => Promise<PromptResult>;
 
 /**
  * The JSONL events that `codex exec --json` prints: the answer is the text of the last
@@ -122,11 +133,28 @@ export const spawnCodex: CodexSpawner = (args) => {
     };
 };
 
+/** Writes the JSON Schema into a new temporary folder, for `--output-schema`. */
+function writeSchemaFile(jsonSchema: Record<string, unknown>): { folder: string; file: string } {
+    const temporaryFolder = tmpdir();
+    const prefix = join(temporaryFolder, 'prompt-api-');
+    const folder = mkdtempSync(prefix);
+    const file = join(folder, 'schema.json');
+    const text = JSON.stringify(jsonSchema);
+
+    writeFileSync(file, text);
+
+    return {
+        folder,
+        file,
+    };
+}
+
 /**
  * Runs one prompt with `codex exec`, without approvals or a sandbox (the container is the
  * sandbox), and returns the final answer. The prompt goes through stdin (`-`), so its length is
  * not limited by the command line. The model and the reasoning effort come from config.toml,
  * which start.sh writes. The run folder is not a git repository, hence --skip-git-repo-check.
+ * `--output-schema` reads the JSON Schema from a file, which lives only while the run goes on.
  */
 export function createPromptRunner({
     spawnCodex: spawnProcess,
@@ -135,12 +163,20 @@ export function createPromptRunner({
     spawnCodex: CodexSpawner;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt, signal) => new Promise((resolve, reject) => {
+    return ({ prompt, jsonSchema }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
 
             return;
         }
+
+        const schemaFile = jsonSchema === undefined ? undefined : writeSchemaFile(jsonSchema);
+        const schemaArgs = schemaFile === undefined
+            ? []
+            : [
+                '--output-schema',
+                schemaFile.file,
+            ];
 
         const startedAt = Date.now();
         const child = spawnProcess([
@@ -148,6 +184,7 @@ export function createPromptRunner({
             '--json',
             '--skip-git-repo-check',
             '--dangerously-bypass-approvals-and-sandbox',
+            ...schemaArgs,
             '-',
         ]);
         let settled = false;
@@ -158,6 +195,14 @@ export function createPromptRunner({
                 settled = true;
                 clearTimeout(timer);
                 signal.removeEventListener('abort', onAbort);
+
+                if (schemaFile !== undefined) {
+                    rmSync(schemaFile.folder, {
+                        recursive: true,
+                        force: true,
+                    });
+                }
+
                 finish();
             }
         };

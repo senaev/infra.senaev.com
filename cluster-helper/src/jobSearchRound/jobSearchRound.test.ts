@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 
 import { createJobSearchRound, createJobSearchRoundPrompt } from './jobSearchRound';
-import { JOB_SEARCH_ROUND_ANSWER_FORMAT } from './jobSearchRoundAnswer';
+import { JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA } from './jobSearchRoundAnswer';
 import type { PromptApi, PromptApiResult } from './promptApi';
 
 vi.mock('../logger', () => {
@@ -45,6 +45,10 @@ const MESSAGE = [
 ].join('\n\n');
 
 const PROMPT = createJobSearchRoundPrompt('2026-12-04', '04:00');
+const REQUEST = {
+    prompt: PROMPT,
+    jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
+};
 
 const claude = vi.fn<PromptApi>();
 const codex = vi.fn<PromptApi>();
@@ -99,10 +103,10 @@ describe('createJobSearchRoundPrompt', () => {
 });
 
 describe('createJobSearchRound', () => {
-    it('runs the prompt in Claude Code and delivers the formatted answer', async () => {
+    it('runs the prompt with the answer schema in Claude Code and delivers the formatted answer', async () => {
         await runRound();
 
-        expect(claude).toHaveBeenCalledExactlyOnceWith(PROMPT, ANY_SIGNAL);
+        expect(claude).toHaveBeenCalledExactlyOnceWith(REQUEST, ANY_SIGNAL);
         expect(codex).not.toHaveBeenCalled();
         expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(MESSAGE);
         expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith({
@@ -122,7 +126,7 @@ describe('createJobSearchRound', () => {
 
         await runRound();
 
-        expect(codex).toHaveBeenCalledExactlyOnceWith(PROMPT, ANY_SIGNAL);
+        expect(codex).toHaveBeenCalledExactlyOnceWith(REQUEST, ANY_SIGNAL);
         expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(MESSAGE);
     });
 
