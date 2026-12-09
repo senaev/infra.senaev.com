@@ -1,5 +1,21 @@
 # Worklog
 
+## 2026-12-09 17:30 UTC — Actions secrets on `production` deployed; a deploy key of its own
+
+PR #429 was merged (`3d533d35`). The user created `production`: deployment branches only `main`,
+administrators' bypass off, secrets `REMOTE_SSH_KEY` and `TG_BOT_TOKEN`. The first Deploy run
+built and notified, but `sync-provisioning` failed: the key put into `production` was another one.
+
+```
+Identity added: (stdin) (opencode-telegram)
+root@senaev.com: Permission denied (publickey,password).
+```
+
+The repository secret it replaced was the user's own key (`senaev@personal-mac`). Decided: CI
+gets a key of its own, `github-actions-bot`, so it can be cut off without touching the user's
+login. The user made it, added it to `authorized_keys` on hetzner and to `production`; the
+re-run passed `sync-provisioning`. PR #434 adds its public half to `terraform/server.tf`.
+
 ## 2026-12-08 17:57 UTC — Actions secrets to `production`; GitHub App chosen as the bot
 
 PR #428 was deployed (Deploy run 48119621937 succeeded) and checked from hetzner in all five
