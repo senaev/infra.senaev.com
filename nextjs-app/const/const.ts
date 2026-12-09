@@ -160,7 +160,7 @@ export const SENAEV_SKILLS: Record<string, string[]> = {
         'A/B Testing, Availability, Incident Response',
     ],
     Infrastructure: [
-        'Kubernetes / Docker / Terraform',
+        'AWS / Kubernetes / Docker / Terraform',
         'ClickHouse / YTsaurus',
     ],
 };
