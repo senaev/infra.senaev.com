@@ -489,6 +489,7 @@ there; `values.yaml` lists the current ones.
 
 - Claude Code and Codex each serve a prompt API, `POST https://<name>-<component>:8443/run` with
   `{ "prompt": "..." }` and an optional `jsonSchema` (`claude-code/prompt-api/`, `codex/prompt-api/`).
+  The contract and the route are shared, in `senaev-utils/src/promptApi/`.
   - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
   - With `jsonSchema`, the CLI makes the answer match the schema (`--json-schema`,

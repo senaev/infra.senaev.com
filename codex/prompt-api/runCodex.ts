@@ -5,31 +5,15 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { PromptRunner, PromptRunResult } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isString } from 'senaev-utils/src/utils/String/isString';
-
-export type PromptRequest = {
-    prompt: string;
-    /** The JSON Schema of the answer: the CLI makes the answer match it. */
-    jsonSchema: Record<string, unknown> | undefined;
-};
-
-export type PromptResult = {
-    /** The last message of Codex: the answer; with a JSON Schema, the JSON text of the answer. */
-    result: string;
-    isError: boolean;
-    durationMs: number;
-    numTurns: number;
-};
-
-/** The `signal` stops the run: the process is killed and the promise rejects once it closes. */
-export type PromptRunner = (request: PromptRequest, signal: AbortSignal) => Promise<PromptResult>;
 
 /**
  * The JSONL events that `codex exec --json` prints: the answer is the text of the last
  * `agent_message` item; a `turn.failed` event, a non-zero exit code or a run without an answer
- * is an error.
+ * is an error. With a JSON Schema, the answer is the JSON text of the answer.
  */
-export function parseCodexEvents(stdout: string, exitCode: number | null, durationMs: number): PromptResult {
+export function parseCodexEvents(stdout: string, exitCode: number | null, durationMs: number): PromptRunResult {
     let answer: string | undefined;
     let failure: string | undefined;
     let numTurns = 0;
@@ -77,6 +61,7 @@ export function parseCodexEvents(stdout: string, exitCode: number | null, durati
         isError: exitCode !== 0 || failure !== undefined || answer === undefined,
         durationMs,
         numTurns,
+        costUsd: undefined,
     };
 }
 

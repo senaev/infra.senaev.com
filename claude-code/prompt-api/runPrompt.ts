@@ -1,30 +1,13 @@
 import { spawn } from 'node:child_process';
 
+import type { PromptRunner, PromptRunResult } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
-export type PromptRequest = {
-    prompt: string;
-    /** The JSON Schema of the answer: the CLI makes the answer match it. */
-    jsonSchema: Record<string, unknown> | undefined;
-};
-
-export type PromptResult = {
-    /** The last message of Claude: the answer; with a JSON Schema, the JSON text of the answer. */
-    result: string;
-    isError: boolean;
-    durationMs: number;
-    numTurns: number;
-    costUsd: number | null;
-};
-
-/** The `signal` stops the run: the process is killed and the promise rejects. */
-export type PromptRunner = (request: PromptRequest, signal: AbortSignal) => Promise<PromptResult>;
-
 /** The `--output-format json` line that `claude -p` prints at the end of a run. */
-export function parsePromptResult(stdout: string): PromptResult {
+export function parsePromptResult(stdout: string): PromptRunResult {
     const parsed: unknown = JSON.parse(stdout);
 
     if (typeof parsed !== 'object' || parsed === null) {
@@ -48,7 +31,7 @@ export function parsePromptResult(stdout: string): PromptResult {
         isError,
         durationMs: isNumber(durationMs) ? durationMs : 0,
         numTurns: isNumber(numTurns) ? numTurns : 0,
-        costUsd: isNumber(costUsd) ? costUsd : null,
+        costUsd: isNumber(costUsd) ? costUsd : undefined,
     };
 }
 

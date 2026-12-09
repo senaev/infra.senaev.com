@@ -1,3 +1,4 @@
+import { PROMPT_API_RUN_PATH, type PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -23,12 +24,6 @@ export type PromptApiResult = {
     limitReached: boolean;
 };
 
-export type PromptApiRequest = {
-    prompt: string;
-    /** The JSON Schema of the answer: the CLI makes the answer match it, and `result` is its JSON. */
-    jsonSchema: Record<string, unknown> | undefined;
-};
-
 export type PromptApi = (request: PromptApiRequest, signal: AbortSignal) => Promise<PromptApiResult>;
 
 /**
@@ -38,7 +33,7 @@ export type PromptApi = (request: PromptApiRequest, signal: AbortSignal) => Prom
  */
 export function createPromptApi(client: Pick<MtlsClient, 'fetch'>): PromptApi {
     return async ({ prompt, jsonSchema }, signal) => {
-        const response = await client.fetch('/run', {
+        const response = await client.fetch(PROMPT_API_RUN_PATH, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

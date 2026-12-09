@@ -1,16 +1,17 @@
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 
 import {
-    ClaudeSpawner, createPromptRunner, parsePromptResult, PromptRequest,
+    ClaudeSpawner, createPromptRunner, parsePromptResult,
 } from './runPrompt';
 
-const WEATHER_REQUEST: PromptRequest = {
+const WEATHER_REQUEST: PromptApiRequest = {
     prompt: 'Weather in Madrid?',
     jsonSchema: undefined,
 };
-const X_REQUEST: PromptRequest = {
+const X_REQUEST: PromptApiRequest = {
     prompt: 'x',
     jsonSchema: undefined,
 };
@@ -36,7 +37,7 @@ describe('parsePromptResult', () => {
             isError: true,
             durationMs: 0,
             numTurns: 0,
-            costUsd: null,
+            costUsd: undefined,
         });
     });
 

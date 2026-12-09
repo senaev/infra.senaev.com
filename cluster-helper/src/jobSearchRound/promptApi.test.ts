@@ -1,9 +1,10 @@
+import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import {
     describe, expect, it, vi,
 } from 'vitest';
 
-import { createPromptApi, PromptApiRequest } from './promptApi';
+import { createPromptApi } from './promptApi';
 
 const X_REQUEST: PromptApiRequest = {
     prompt: 'x',

@@ -3,16 +3,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 
 import {
-    CodexSpawner, createPromptRunner, parseCodexEvents, PromptRequest,
+    CodexSpawner, createPromptRunner, parseCodexEvents,
 } from './runCodex';
 
-const WEATHER_REQUEST: PromptRequest = {
+const WEATHER_REQUEST: PromptApiRequest = {
     prompt: 'Weather in Madrid?',
     jsonSchema: undefined,
 };
-const X_REQUEST: PromptRequest = {
+const X_REQUEST: PromptApiRequest = {
     prompt: 'x',
     jsonSchema: undefined,
 };
