@@ -57,7 +57,13 @@ export function createGitHubAppTokenSource(options: GitHubAppTokenOptions): Vari
             throw new Error(`GitHub App token request failed with status ${response.status}`);
         }
 
-        const body: unknown = await response.json();
+        let body: unknown;
+
+        try {
+            body = await response.json();
+        } catch {
+            throw new Error(`GitHub App token response with status ${response.status} is not JSON`);
+        }
 
         if (!isObject(body) || !isString(body.token) || !isString(body.expires_at)) {
             throw new Error('GitHub App token response has no token');

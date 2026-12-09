@@ -166,7 +166,9 @@ and `omp-web` (deployments `senaev-codex`, `senaev-claude-code`, `senaev-opencod
   '.repositories[].full_name'` answers only `senaev/infra.senaev.com` (the GitHub App token;
   `gh api user` is refused for an app).
 - `echo $GH_TOKEN` shows only the placeholder; `/usr/bin/gh pr list` gets "Bad credentials".
-- `env | grep -c ghp_` is `0`, and the real token is in no file:
-  `grep -rl 'ghp_' / --exclude-dir={proc,sys,code} 2>/dev/null` finds nothing.
+- `env | grep -cE 'ghp_|ghs_|PRIVATE KEY'` is `0`: neither the classic token, an app
+  installation token nor the app's private key is in the env. No file has them either:
+  `grep -rlE 'ghp_|ghs_|BEGIN (RSA )?PRIVATE KEY' / --exclude-dir={proc,sys,code} 2>/dev/null`
+  finds nothing (apart from the old Codex shell snapshot, until the classic token is revoked).
 - `kubectl -n senaev-com logs deploy/<deployment> -c mitm-proxy` shows `listening` and
   `request` lines with host, method, path and status only.

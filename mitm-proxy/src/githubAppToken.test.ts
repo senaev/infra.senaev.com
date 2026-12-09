@@ -168,6 +168,18 @@ describe('createGitHubAppTokenSource', () => {
         await expect(retried).resolves.toBe('ghs_one');
     });
 
+    it('fails on an answer that is not JSON, without its text', async () => {
+        const html = new Response('<html>secret detail</html>', { status: 200 });
+
+        fetchReturning(html);
+        const source = createSource();
+
+        const result = source();
+
+        await expect(result).rejects.toThrow('GitHub App token response with status 200 is not JSON');
+        await expect(result).rejects.not.toThrow(/secret/);
+    });
+
     it('fails on an answer without a token', async () => {
         const empty = new Response('{}', { status: 201 });
 
