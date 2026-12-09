@@ -14,7 +14,7 @@ import {
 
 import { createCertificates, type Certificates } from './certificates';
 import { createMitmProxy, type LogEntry } from './proxy';
-import { parseRules } from './rules';
+import { parseRules, type ValueSource } from './rules';
 
 const HOST = 'api.test';
 const realHttpsRequest = https.request;
@@ -276,11 +276,59 @@ describe('mitm proxy', () => {
     });
 });
 
-async function withProxy(
-    { upstreamCa = upstreamCertificates.caCertificate, logs = [] }: { upstreamCa?: string; logs?: LogEntry[] },
+describe('mitm proxy with a variable source', () => {
+    it('answers 502 and sends nothing upstream when the source fails', async () => {
+        const logs: LogEntry[] = [];
+        const before = received.length;
+
+        const failing = () => Promise.reject(new Error('GitHub App token request failed with status 401'));
+
+        await withSecretProxy(failing, { logs }, async (proxyPort) => {
+            const response = await requestThroughProxy(proxyPort, `${HOST}:443`, {
+                ca: proxyCertificates.caCertificate,
+                path: '/user',
+                headers: {},
+            });
+
+            expect(response.status).toBe(502);
+        });
+
+        expect(received).toHaveLength(before);
+        expect(logs).toContainEqual({
+            event: 'header-error',
+            host: HOST,
+            error: 'GitHub App token request failed with status 401',
+        });
+    });
+
+    it('adds the value of the source', async () => {
+        const source = () => Promise.resolve('ghs_app');
+
+        await withSecretProxy(source, {}, async (proxyPort) => {
+            const response = await requestThroughProxy(proxyPort, `${HOST}:443`, {
+                ca: proxyCertificates.caCertificate,
+                path: '/',
+                headers: { authorization: 'token placeholder' },
+            });
+            const echo = JSON.parse(response.body) as Echo;
+
+            expect(echo.headers.authorization).toBe('token ghs_app');
+        });
+    });
+});
+
+type ProxyTestOptions = { upstreamCa?: string; logs?: LogEntry[] };
+
+function withProxy(options: ProxyTestOptions, run: (proxyPort: number) => Promise<void>): Promise<void> {
+    return withSecretProxy('real-secret', options, run);
+}
+
+async function withSecretProxy(
+    secret: ValueSource | string,
+    { upstreamCa = upstreamCertificates.caCertificate, logs = [] }: ProxyTestOptions,
     run: (proxyPort: number) => Promise<void>
 ): Promise<void> {
-    const rules = parseRules(`{"${HOST}": {"authorization": "token \${SECRET}"}}`, { SECRET: 'real-secret' });
+    const rules = parseRules(`{"${HOST}": {"authorization": "token \${SECRET}"}}`, { SECRET: secret });
     const proxy = createMitmProxy({
         rules,
         certificates: proxyCertificates,

@@ -7,8 +7,9 @@ import { convertAndAssertPositiveInteger } from 'senaev-utils/src/types/Number/P
 import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 
 import { createCertificates } from './certificates';
+import { createGitHubAppTokenSource } from './githubAppToken';
 import { createMitmProxy, type LogEntry } from './proxy';
-import { parseRules } from './rules';
+import { parseRules, type Variables } from './rules';
 
 const portEnv = requireEnv('MITM_PORT');
 const PORT = convertAndAssertPositiveInteger(portEnv);
@@ -22,8 +23,17 @@ function log(entry: LogEntry): void {
     })}\n`);
 }
 
+const variables: Variables = {
+    ...process.env,
+    GITHUB_APP_TOKEN: createGitHubAppTokenSource({
+        clientId: requireEnv('GITHUB_APP_CLIENT_ID'),
+        installationId: requireEnv('GITHUB_APP_INSTALLATION_ID'),
+        privateKey: requireEnv('GITHUB_APP_PRIVATE_KEY'),
+    }),
+};
+
 const rulesJson = requireEnv('MITM_RULES');
-const rules = parseRules(rulesJson, process.env);
+const rules = parseRules(rulesJson, variables);
 const certificates = createCertificates([...rules.keys()]);
 
 const bundle = path.join(SHARED_FOLDER, 'ca-bundle.crt');

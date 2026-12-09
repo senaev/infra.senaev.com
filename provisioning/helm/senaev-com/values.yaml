@@ -211,12 +211,13 @@ n8n:
 
 mitmProxy:
   port: 3128
-  # host → { header → value }. ${NAME} is an env var of the sidecar, filled in at its start.
+  # host → { header → value }. ${NAME} is an env var of the sidecar, filled in at its start;
+  # ${GITHUB_APP_TOKEN} is an installation token of the GitHub App, made by the sidecar.
   rules:
     api.github.com:
-      authorization: token ${GH_TOKEN}
+      authorization: token ${GITHUB_APP_TOKEN}
     uploads.github.com:
-      authorization: token ${GH_TOKEN}
+      authorization: token ${GITHUB_APP_TOKEN}
 
 # Each entry owns its resources, data, credentials and ingress independently.
 # The entry name is the prefix of its resource names: renaming an entry replaces its PVCs.
@@ -241,7 +242,10 @@ llmWorkspaces:
     git:
       name: Andrei Senaev
       email: andrei.senaev@gmail.com
-      githubTokenVaultKey: GH_TOKEN
+      githubApp:
+        clientId: Iv23liMyCKKilV6hB1fw
+        installationId: "190843443"
+        privateKeyVaultKey: GITHUB_APP_PRIVATE_KEY
       sshPrivateKeyVaultKey: TELEGRAM_OPENCODE_SSH_PRIVATE_KEY
     telegram:
       tokenVaultKey: TG_TOKEN_OPENCODE_SENAEV_BOT

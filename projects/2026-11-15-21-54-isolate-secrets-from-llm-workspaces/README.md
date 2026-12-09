@@ -41,7 +41,7 @@ fine-grained tokens and repository rules.
 |---|---|---|---|---|---|
 | `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web` | file in `/root/.ssh` (`git-init` copies it for OpenCode and Code Tools) | git over SSH | **Done:** ssh-agent sidecar (PR #210). Future task: replace by the GitHub App, remove the key |
 | `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web`, `codex` | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Done for the env:** mitm-proxy sidecar in all five (PR #212, #428). **Still exposed:** an old Codex shell snapshot in `~/.codex/shell_snapshots/`, readable by the Codex agent, holds the token. Future task: revoke it |
-| GitHub Actions secrets `REMOTE_SSH_KEY`, `TG_BOT_TOKEN` | — | none, but an agent could push a branch with a workflow that reads them | repository secrets | deploy over SSH, Telegram notifications | **Now:** environment `production`, `main` only |
+| GitHub Actions secrets `REMOTE_SSH_KEY`, `TG_BOT_TOKEN` | — | none, but an agent could push a branch with a workflow that reads them | repository secrets | deploy over SSH, Telegram notifications | **Done:** environment `production`, `main` only (PR #429); `REMOTE_SSH_KEY` is a new deploy key |
 | `OPENROUTER_API_KEY` (connector) | senaev, galkin | `opencode-serve`, `omp-web` | env; OMP `models.yml` names the env var | the harness, for the model calls | Future task: local proxy that adds the key |
 | `GROQ_API_KEY` (speech to text) | senaev, galkin | `omp-web` (`OMP_WEB_STT_KEY`) | env | OMP voice input | Future task: same proxy |
 | `GROQ_API_KEY` (speech to text) | senaev | — (`opencode-telegram-bot`, no agent) | env | bot voice input | Keep. Future task: check the shared `opencode-data` folder |
@@ -118,7 +118,7 @@ Rejected: running `gh` itself in a sidecar behind a socket. `gh auth token`, `!`
 extensions, file arguments (`--body-file /proc/self/environ`) and the git hooks and config
 of the agent's repository would all give the token back, or run the agent's code next to it.
 
-### Now: GitHub Actions secrets only on `main`
+### Done: GitHub Actions secrets only on `main` (PR #429, #434)
 
 A `pull_request` run of a branch in this repository uses the workflow files of that branch,
 with the repository secrets. The agents push over SSH, which can change `.github/workflows/`,
@@ -143,6 +143,28 @@ so an agent could push a branch whose workflow sends `REMOTE_SSH_KEY` out, with 
   queued or running from before it: `gh run list --status queued` and `--status in_progress`.
   Until then any branch run could read the secrets; if one may have, rotate them
   (`REMOTE_SSH_KEY` first).
+- `REMOTE_SSH_KEY` of `production` is a deploy key of its own, `github-actions-bot`, not the
+  user's key: its public half is in `/root/.ssh/authorized_keys` on hetzner (added by hand) and
+  in `terraform/server.tf` (PR #434), so a rebuilt server trusts it too. To cut CI off, delete
+  that line on hetzner.
+
+### Now: GitHub App tokens in the mitm-proxy (PR #432)
+
+The app is created and installed only on `senaev/infra.senaev.com` (Client ID and installation
+ID in `values.yaml`, `git.githubApp`); its private key is Vault `GITHUB_APP_PRIVATE_KEY`.
+
+- The mitm-proxy sidecar holds the private key instead of `GH_TOKEN`. It signs a JWT, gets an
+  installation token (1 hour) from `POST /app/installations/<id>/access_tokens`, caches it until
+  5 minutes before expiry, and sets it in the `api.github.com` and `uploads.github.com` rules
+  (`${GITHUB_APP_TOKEN}`). Code: `mitm-proxy/src/githubAppToken.ts`.
+- When the token cannot be made, the proxy answers 502 and logs `header-error`; nothing is sent
+  upstream.
+- `GH_TOKEN` leaves the `senaev-com-kv-secrets` ExternalSecret and the sidecar env; it stays in
+  Vault until it is revoked.
+- git still pushes over SSH with the user's key, so pushes show the user as the pusher; only
+  `gh` and API calls act as the app's bot.
+- After deploy: the checks in [Verification](#verification), and that Codex and CodeRabbit
+  answer `@codex review` from the bot.
 
 ### Future tasks
 
@@ -151,14 +173,11 @@ collaborator always has write access, and fine-grained tokens do not reach repos
 only collaborates on. A GitHub App does: free, installed only on this repository, with its own
 permissions and tokens that live one hour. Planned setup:
 
-- [ ] **Ruleset on `main`:** pull request with 1 approval, dismiss stale approvals, approval of
-  the most recent push, the `check` status, no force push or deletion. Bypass: only the
-  repository admin, for pull requests only if offered. An author cannot approve their own pull
-  request, so a pull request of the app needs the user's approval.
-- [ ] **GitHub App:** Contents and Pull requests read and write, Metadata read; no Workflows
-  (GitHub then refuses its pushes that change `.github/workflows/`), no Administration, no
-  Secrets, no Actions. Its private key in Vault, only in the mitm-proxy, which makes and caches
-  the installation token. Check that Codex and CodeRabbit answer `@codex review` from a bot.
+- [ ] **Ruleset on `main`:** pull request with 1 approval, dismiss stale approvals, the `check`
+  status, no force push or deletion. Bypass: only the repository admin, for pull requests only
+  if offered. An author cannot approve their own pull request, so a pull request of the app
+  needs the user's approval. "Approval of the most recent push" only after git goes over HTTPS:
+  while agents push with the user's SSH key, the user is the pusher and could not approve.
 - [ ] **git over HTTPS through the mitm-proxy:** `url.https://github.com/.insteadOf
   git@github.com:` in the system git config, a rule for `github.com`. Then remove the
   `ssh-agent` sidecar and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY`.
@@ -200,10 +219,14 @@ and `omp-web` (deployments `senaev-codex`, `senaev-claude-code`, `senaev-opencod
 `senaev-code-tools`, `senaev-omp-web`):
 
 - All five pods are Ready, with the `ssh-agent` and `mitm-proxy` sidecars running and no restarts.
-- `which gh` is `/usr/local/bin/gh`; `gh api user -q .login` answers `senaev`; `gh pr list` works.
-- `echo $GH_TOKEN` shows only the placeholder; `/usr/bin/gh api user` gets "Bad credentials".
-- `env | grep -c ghp_` is `0`, and the real token is in no file:
-  `grep -rl 'ghp_' / --exclude-dir={proc,sys,code} 2>/dev/null` finds nothing.
+- `which gh` is `/usr/local/bin/gh`; `gh pr list` works; `gh api installation/repositories -q
+  '.repositories[].full_name'` answers only `senaev/infra.senaev.com` (the GitHub App token;
+  `gh api user` is refused for an app).
+- `echo $GH_TOKEN` shows only the placeholder; `/usr/bin/gh pr list` gets "Bad credentials".
+- `env | grep -cE 'ghp_|ghs_|PRIVATE KEY'` is `0`: neither the classic token, an app
+  installation token nor the app's private key is in the env. No file has them either:
+  `grep -rlE 'ghp_|ghs_|BEGIN (RSA )?PRIVATE KEY' / --exclude-dir={proc,sys,code} 2>/dev/null`
+  finds nothing (apart from the old Codex shell snapshot, until the classic token is revoked).
 - `kubectl -n senaev-com logs deploy/<deployment> -c mitm-proxy` shows `listening` and
   `request` lines with host, method, path and status only.
 
@@ -228,6 +251,9 @@ GitHub Actions secrets, after the merge:
 - `GH_TOKEN` in files: still exposed until it is revoked. An old shell snapshot in the Codex HOME
   (`~/.codex/shell_snapshots/`, mounted in the agent container) holds it.
 - The internal token between cluster-helper and Code Tools: replaced by mTLS.
-- GitHub Actions secrets: environment `production`, `main` only (this PR).
-- Open: the GitHub App, git over HTTPS, the ruleset, revoking the old token and SSH key, the
+- GitHub Actions secrets: environment `production`, `main` only (PR #429), with a deploy key of
+  its own (PR #434). The first deploy failed with a wrong key in `production`; with the new key
+  the re-run passed `sync-provisioning`, on 2026-12-09.
+- `gh` acts as the GitHub App, with tokens made by the mitm-proxy (PR #432).
+- Open: deleting the old repository secrets, git over HTTPS, the ruleset, revoking the old token and SSH key, the
   LLM and speech-to-text keys, `OPENCODE_PASSWORD`, the shared `opencode-data` folder.

@@ -174,7 +174,7 @@
             "required": [
               "name",
               "email",
-              "githubTokenVaultKey",
+              "githubApp",
               "sshPrivateKeyVaultKey"
             ],
             "properties": {
@@ -186,8 +186,27 @@
                 "type": "string",
                 "minLength": 1
               },
-              "githubTokenVaultKey": {
-                "$ref": "#/definitions/vaultKey"
+              "githubApp": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "clientId",
+                  "installationId",
+                  "privateKeyVaultKey"
+                ],
+                "properties": {
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "installationId": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "privateKeyVaultKey": {
+                    "$ref": "#/definitions/vaultKey"
+                  }
+                }
               },
               "sshPrivateKeyVaultKey": {
                 "$ref": "#/definitions/vaultKey"
