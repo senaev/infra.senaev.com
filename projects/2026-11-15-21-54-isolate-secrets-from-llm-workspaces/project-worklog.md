@@ -1,5 +1,51 @@
 # Worklog
 
+## 2026-12-09 19:45 UTC — Ruleset on `main` created
+
+`main` was "protected" only by a classic rule with every option off (it blocked force pushes and
+deletions) and a disabled ruleset, so the app could merge anything with green checks. The user
+deleted both and created the ruleset `main`, which I checked from screenshots before saving:
+
+```
+$ gh api repos/senaev/infra.senaev.com/rules/branches/main --jq '.[].type'
+deletion
+non_fast_forward
+required_linear_history
+pull_request
+required_status_checks
+```
+
+Decided: the admin bypass is "for pull requests only", so no one pushes to `main` directly,
+including agents that push with the user's SSH key; "approval of the most recent push" stays off
+for the same reason. The required check is taken only from GitHub Actions.
+
+## 2026-12-09 18:15 UTC — GitHub App tokens deployed and checked; ruleset next
+
+PR #432 was merged (`32f4a2fd`) and deployed (run 48368379640). Checked from hetzner in all five
+agent containers:
+
+```
+=== senaev-claude-code / claude-code
+which gh: /usr/local/bin/gh
+GH_TOKEN: placeholder-mitm-proxy-adds-the-real-token
+secrets in env: 0
+pr list: 421,416,395
+app repos: senaev/senaev.com,senaev/infra.senaev.com
+direct: HTTP 401: Bad credentials (https://api.github.com/graphql)
+sidecar key sha256: b11e71c2d991355c
+sidecar GH_TOKEN set: no
+{"time":"2026-12-09T18:06:42.040Z","event":"listening","port":3128,"hosts":"api.github.com,uploads.github.com"}
+...
+```
+
+The other four print the same; all pods are Running with 0 restarts. The app is also installed
+on the deprecated `senaev/senaev.com`; the user keeps it. Reading repository secrets with the app
+token is refused (`Resource not accessible by integration`), as its permissions intend.
+
+Before this, PR #435 renamed every values field that names a Vault property to end in
+`VaultKey`; the rendered manifests stayed byte-for-byte the same. On `main` the only ruleset is
+disabled, so nothing requires an approval before a merge: that is the next stage.
+
 ## 2026-12-09 17:30 UTC — Actions secrets on `production` deployed; a deploy key of its own
 
 PR #429 was merged (`3d533d35`). The user created `production`: deployment branches only `main`,
