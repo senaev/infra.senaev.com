@@ -408,8 +408,10 @@ for this repository.
 ## Shared Package: senaev-utils
 
 - Reuse shared TypeScript helpers from [`senaev-utils/`](senaev-utils/).
-- Services using `file:../senaev-utils` rebuild when the library changes. For services that pin
-  an npm release, update their manifests and lockfiles to upgrade.
+- Services using `file:../senaev-utils` rebuild when the library changes.
+- Services that pin a published version need two pull requests: first the senaev-utils change
+  (published on merge), then `npm install --save-exact senaev-utils@<version>` in the service,
+  with the version from `npm view senaev-utils dist-tags.ci`.
 
 ## Secrets Management
 
