@@ -86,7 +86,8 @@ the workspace has `git`; galkin has none).
 `gh`. A new general sidecar, `mitm-proxy/` (image `ghcr.io/senaev/mitm-proxy`), holds it, in
 all five agent containers: `codex` (PR #212), then `claude-code`, `opencode-serve`,
 `code-tools` and `omp-web` (PR #428; OMP only when the workspace has `git`). No agent container
-has the real token. The `<name>-mitm-proxy` ConfigMap is rendered once per workspace with `git`
+has the real token in its env; an old Codex shell snapshot still holds it in a file, until the
+token is revoked. The `<name>-mitm-proxy` ConfigMap is rendered once per workspace with `git`
 (`_workspace.tpl`).
 
 ```
@@ -163,7 +164,9 @@ permissions and tokens that live one hour. Planned setup:
   `ssh-agent` sidecar and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY`.
 - [ ] **Revoke the old credentials:** the classic `GH_TOKEN` (readable by agents until PR #428;
   an old Codex shell snapshot in `~/.codex/shell_snapshots/` still holds it, and a Codex session
-  log of 2026-11-22 holds another token) and the SSH key, in the user's GitHub account.
+  log of 2026-11-22 holds another token) and the SSH key, in the user's GitHub account. First
+  check that `gh` works with the GitHub App token in every agent container; no new classic
+  token replaces the old one. Then revoke it and delete `GH_TOKEN` from Vault.
 - [ ] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
   and OMP: rules in the mitm-proxy for `openrouter.ai` and `api.groq.com`, placeholders in the
   agent container. The harness must use `HTTPS_PROXY` and trust the bundle (Node:
