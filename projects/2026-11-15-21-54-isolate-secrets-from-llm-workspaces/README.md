@@ -132,8 +132,8 @@ so an agent could push a branch whose workflow sends `REMOTE_SSH_KEY` out, with 
 - The Telegram message of an Obsidian PR pre-release (`publish-pr`) is removed: it runs for
   branches, so it cannot get the token.
 - The host and user of the control plane are not secrets (`senaev.com` resolves publicly, and
-  the scripts use `root@`): they are in `deploy.yml` as `CONTROL_PLANE_HOST` and
-  `CONTROL_PLANE_USER`, not `REMOTE_HOST` and `REMOTE_USER`.
+  the scripts use `root@`): `deploy.yml` has `root` and `senaev.com` written in its steps,
+  instead of the secrets `REMOTE_HOST` and `REMOTE_USER`.
 - The user, in GitHub (Settings → Environments): create `production`, deployment branches
   "Selected branches" = `main`, administrators' bypass off, and add the secrets
   `REMOTE_SSH_KEY` and `TG_BOT_TOKEN`, before the merge. After the first deploy from `main`

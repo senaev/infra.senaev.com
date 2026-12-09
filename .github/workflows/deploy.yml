@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  CONTROL_PLANE_HOST: senaev.com
-  CONTROL_PLANE_USER: root
-
 # Keep image publication and Helm writes ordered across the whole pipeline.
 # GitHub can replace a pending run; the planner compares with the last successful
 # deployment instead of event.before, so the replacement includes skipped changes.
@@ -101,8 +97,8 @@ jobs:
           switches: -avzr --delete
           path: provisioning/
           remote_path: /k3s-cluster/provisioning/
-          remote_host: ${{ env.CONTROL_PLANE_HOST }}
-          remote_user: ${{ env.CONTROL_PLANE_USER }}
+          remote_host: senaev.com
+          remote_user: root
           remote_key: ${{ secrets.REMOTE_SSH_KEY }}
 
   deploy:
@@ -123,8 +119,8 @@ jobs:
           BUILT_IMAGES: ${{ needs.plan.outputs.builds }}
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ env.CONTROL_PLANE_HOST }}
-          username: ${{ env.CONTROL_PLANE_USER }}
+          host: senaev.com
+          username: root
           key: ${{ secrets.REMOTE_SSH_KEY }}
           envs: BUILT_IMAGES
           script: |
