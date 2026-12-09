@@ -32,6 +32,11 @@ runs:
         LINK_TEXT: ${{ inputs.link_text }}
         CHAT_ID: ${{ inputs.chat_id }}
       run: |
+        if [ -z "$BOT_TOKEN" ]; then
+          echo "::error::bot_token is empty: the job must run in the production environment"
+          exit 1
+        fi
+
         if [ "$STATUS" = "success" ]; then
           STATUS_ICON="✅"
           STATUS_TEXT="success"
