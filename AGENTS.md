@@ -421,6 +421,9 @@ Secrets are managed using HashiCorp Vault and the External Secrets Operator.
 2.  **External Secrets Operator:** The External Secrets Operator is configured to read secrets from Vault and create corresponding Kubernetes secrets.
 3.  **Kubernetes Secrets:** The applications running in the cluster can then mount these Kubernetes secrets as environment variables or files.
 
+GitHub Actions secrets are in the environment `production`, which only `main` can use. A job that
+needs a secret must name `environment: production` and run only on `main`.
+
 ## Supabase Integration
 
 Supabase is used as a managed Postgres backend.

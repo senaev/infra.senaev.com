@@ -1,5 +1,32 @@
 # Worklog
 
+## 2026-12-08 17:57 UTC — Actions secrets to `production`; GitHub App chosen as the bot
+
+PR #428 was deployed (Deploy run 48119621937 succeeded) and checked from hetzner in all five
+agent containers:
+
+```
+=== senaev-claude-code / claude-code
+GH_TOKEN: placeholder
+ghp_ in env: 0
+gh: /usr/local/bin/gh
+login: senaev
+direct: Bad credentials
+sidecar token sha256: 84244d79d1a76e6b
+listening lines: 1
+...
+```
+
+The other four print the same, and all pods are Running with 0 restarts.
+
+The user asked how to make a restricted bot on a free account. Decided: a GitHub App (free,
+fine-grained permissions, 1-hour tokens) rather than a machine user, which on a personal
+repository is a collaborator with write access and needs a classic token. While checking the
+workflows, a gap was found: `deploy.yml` runs on `pull_request`, and a same-repository branch
+gets the repository secrets with its own workflow files, which an agent can push over SSH. First
+fix, this PR: all Actions secrets move to the environment `production`, `main` only; the Obsidian
+PR pre-release loses its Telegram message.
+
 ## 2026-12-08 17:13 UTC — mitm-proxy in all agent containers
 
 PR #212 (Codex only) was merged as `2ad35a7a`; Deploy run 48079257592 succeeded. The user asked

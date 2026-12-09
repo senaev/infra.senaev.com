@@ -72,6 +72,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && needs.check.outputs.built == 'true'
     needs: check
     runs-on: ubuntu-latest
+    environment: production
     permissions:
       contents: write
     concurrency:
@@ -135,10 +136,6 @@ jobs:
       group: obsidian-personal-tools-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
-        with:
-          sparse-checkout: .github/actions/notify-telegram
-          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: obsidian-personal-tools
@@ -185,11 +182,3 @@ jobs:
           for old_version in $older_pr_releases; do
             gh release delete "$old_version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           done
-
-      - name: Notify Telegram
-        if: always() && steps.release.outputs.version != ''
-        uses: ./.github/actions/notify-telegram
-        with:
-          bot_token: ${{ secrets.TG_BOT_TOKEN }}
-          status: ${{ job.status }}
-          title: <b>Obsidian Personal Tools</b> pre-release <code>${{ steps.release.outputs.version }}</code>

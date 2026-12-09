@@ -80,6 +80,7 @@ jobs:
       - publish
     runs-on: ubuntu-latest
     if: always() && github.ref == 'refs/heads/main'
+    environment: production
     permissions:
       contents: read
     steps:

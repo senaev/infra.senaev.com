@@ -66,7 +66,9 @@ jobs:
       dockerfile: ${{ matrix.dockerfile }}
       registry_image: ${{ matrix.repository }}
       publish_image: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    secrets: inherit
+    # Declares the name only: the notify job reads the value from the production environment.
+    secrets:
+      TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
 
   sync-provisioning:
     needs: [check, plan, build]
@@ -77,6 +79,7 @@ jobs:
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
       needs.plan.outputs.charts != '[]'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v5
       - name: Reject superseded revisions before changing the server
@@ -94,14 +97,15 @@ jobs:
           switches: -avzr --delete
           path: provisioning/
           remote_path: /k3s-cluster/provisioning/
-          remote_host: ${{ secrets.REMOTE_HOST }}
-          remote_user: ${{ secrets.REMOTE_USER }}
+          remote_host: senaev.com
+          remote_user: root
           remote_key: ${{ secrets.REMOTE_SSH_KEY }}
 
   deploy:
     needs: [plan, sync-provisioning]
     if: always() && needs.sync-provisioning.result == 'success'
     runs-on: ubuntu-latest
+    environment: production
     strategy:
       fail-fast: false
       # Controllers/webhooks must finish upgrading before dependent charts apply.
@@ -115,8 +119,8 @@ jobs:
           BUILT_IMAGES: ${{ needs.plan.outputs.builds }}
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.REMOTE_HOST }}
-          username: ${{ secrets.REMOTE_USER }}
+          host: senaev.com
+          username: root
           key: ${{ secrets.REMOTE_SSH_KEY }}
           envs: BUILT_IMAGES
           script: |
