@@ -115,7 +115,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: senaev-com-kv-secrets
-                  key: {{ .secretKey }}
+                  key: {{ .valueVaultKey }}
                   optional: false
             {{- end }}
           volumeMounts:

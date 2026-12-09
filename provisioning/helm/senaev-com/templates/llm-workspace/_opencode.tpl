@@ -1,9 +1,9 @@
 {{- define "senaev-com.llmWorkspace.opencode" -}}
 {{- $agent := .Values.agent }}
 {{- if .Values.opencode.enabled }}
-{{- $keys := list .Values.git.githubApp.privateKey .Values.git.sshPrivateKey .Values.telegram.token .Values.telegram.allowedUser $agent.speechToText.secretKey }}
+{{- $keys := list .Values.git.githubApp.privateKeyVaultKey .Values.git.sshPrivateKeyVaultKey .Values.telegram.tokenVaultKey .Values.telegram.allowedUserVaultKey $agent.speechToText.apiKeyVaultKey }}
 {{- range $connector := $agent.connectors }}
-{{- $keys = append $keys $connector.secretKey }}
+{{- $keys = append $keys $connector.apiKeyVaultKey }}
 {{- end }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-opencode-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
 ---
@@ -90,11 +90,11 @@ spec:
             - name: OPENCODE_WORKDIR
               value: /code
 {{- range $connector := $agent.connectors }}
-            - name: {{ $connector.secretKey | quote }}
+            - name: {{ $connector.apiKeyVaultKey | quote }}
               valueFrom:
                 secretKeyRef:
                   name: {{ printf "%s-opencode-env" $.Values.name }}
-                  key: {{ $connector.secretKey | quote }}
+                  key: {{ $connector.apiKeyVaultKey | quote }}
 {{- end }}
             - name: OPENCODE_CONFIG_CONTENT
 {{- $servers := dict }}
@@ -106,7 +106,7 @@ spec:
 {{- end }}
 {{- $providers := dict }}
 {{- range $name, $connector := $agent.connectors }}
-{{- $_ := set $providers $name (dict "npm" "@ai-sdk/openai-compatible" "name" $name "options" (dict "baseURL" $connector.baseUrl "apiKey" (printf "{env:%s}" $connector.secretKey))) }}
+{{- $_ := set $providers $name (dict "npm" "@ai-sdk/openai-compatible" "name" $name "options" (dict "baseURL" $connector.baseUrl "apiKey" (printf "{env:%s}" $connector.apiKeyVaultKey))) }}
 {{- end }}
               value: {{ dict "mcp" (dict "servers" $servers) "model" (printf "%s/%s" $agent.defaultModel.provider $agent.defaultModel.id) "provider" $providers "permissions" (list (dict "action" "external_directory" "resource" "*" "effect" "ask")) | toJson | quote }}
           volumeMounts:
@@ -186,12 +186,12 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ printf "%s-opencode-env" $.Values.name }}
-                  key: {{ .Values.telegram.token }}
+                  key: {{ .Values.telegram.tokenVaultKey }}
             - name: TELEGRAM_ALLOWED_USER_ID
               valueFrom:
                 secretKeyRef:
                   name: {{ printf "%s-opencode-env" $.Values.name }}
-                  key: {{ .Values.telegram.allowedUser }}
+                  key: {{ .Values.telegram.allowedUserVaultKey }}
             - name: OPENCODE_API_URL
               value: "http://localhost:4096"
             - name: OPENCODE_MODEL_PROVIDER
@@ -206,7 +206,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ printf "%s-opencode-env" $.Values.name }}
-                  key: {{ $agent.speechToText.secretKey | quote }}
+                  key: {{ $agent.speechToText.apiKeyVaultKey | quote }}
             - name: STT_MODEL
               value: {{ $agent.speechToText.model | quote }}
 
@@ -288,7 +288,7 @@ spec:
     - secretKey: password
       remoteRef:
         key: senaev-com-kv
-        property: {{ .Values.opencode.secrets.opencodePassword }}
+        property: {{ .Values.opencode.secrets.opencodePasswordVaultKey }}
 ---
 apiVersion: v1
 kind: ConfigMap
