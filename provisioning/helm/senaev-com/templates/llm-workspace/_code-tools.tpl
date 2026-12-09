@@ -1,6 +1,6 @@
 {{- define "senaev-com.llmWorkspace.codeTools" -}}
 {{- if .Values.codeTools.enabled }}
-{{- $keys := list .Values.git.githubToken .Values.git.sshPrivateKey }}
+{{- $keys := list .Values.git.githubTokenVaultKey .Values.git.sshPrivateKeyVaultKey }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-code-tools-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
 ---
 apiVersion: cert-manager.io/v1

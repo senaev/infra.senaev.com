@@ -1,5 +1,12 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "vaultKey": {
+      "description": "The name of a property in Vault senaev-com-kv, not the secret itself",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    }
+  },
   "type": "object",
   "required": [
     "llmWorkspaces",
@@ -123,17 +130,16 @@
                   "additionalProperties": false,
                   "required": [
                     "baseUrl",
-                    "secretKey"
+                    "apiKeyVaultKey"
                   ],
                   "properties": {
                     "baseUrl": {
                       "type": "string",
                       "minLength": 1
                     },
-                    "secretKey": {
-                      "description": "The Vault key name. The pod gets it as an env variable with the same name",
-                      "type": "string",
-                      "minLength": 1
+                    "apiKeyVaultKey": {
+                      "description": "The pod gets the key as an env variable with the same name",
+                      "$ref": "#/definitions/vaultKey"
                     }
                   }
                 }
@@ -144,7 +150,7 @@
                 "required": [
                   "baseUrl",
                   "model",
-                  "secretKey"
+                  "apiKeyVaultKey"
                 ],
                 "properties": {
                   "baseUrl": {
@@ -155,10 +161,8 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "secretKey": {
-                    "description": "The Vault key name",
-                    "type": "string",
-                    "minLength": 1
+                  "apiKeyVaultKey": {
+                    "$ref": "#/definitions/vaultKey"
                   }
                 }
               }
@@ -170,8 +174,8 @@
             "required": [
               "name",
               "email",
-              "githubToken",
-              "sshPrivateKey"
+              "githubTokenVaultKey",
+              "sshPrivateKeyVaultKey"
             ],
             "properties": {
               "name": {
@@ -182,13 +186,11 @@
                 "type": "string",
                 "minLength": 1
               },
-              "githubToken": {
-                "type": "string",
-                "minLength": 1
+              "githubTokenVaultKey": {
+                "$ref": "#/definitions/vaultKey"
               },
-              "sshPrivateKey": {
-                "type": "string",
-                "minLength": 1
+              "sshPrivateKeyVaultKey": {
+                "$ref": "#/definitions/vaultKey"
               }
             }
           },
@@ -196,17 +198,15 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "token",
-              "allowedUser"
+              "tokenVaultKey",
+              "allowedUserVaultKey"
             ],
             "properties": {
-              "token": {
-                "type": "string",
-                "minLength": 1
+              "tokenVaultKey": {
+                "$ref": "#/definitions/vaultKey"
               },
-              "allowedUser": {
-                "type": "string",
-                "minLength": 1
+              "allowedUserVaultKey": {
+                "$ref": "#/definitions/vaultKey"
               }
             }
           },
@@ -251,12 +251,11 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "opencodePassword"
+                  "opencodePasswordVaultKey"
                 ],
                 "properties": {
-                  "opencodePassword": {
-                    "type": "string",
-                    "minLength": 1
+                  "opencodePasswordVaultKey": {
+                    "$ref": "#/definitions/vaultKey"
                   }
                 }
               }
@@ -340,19 +339,17 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "token",
-              "user"
+              "tokenVaultKey",
+              "userVaultKey"
             ],
             "properties": {
-              "token": {
-                "description": "The Vault key of the bot token",
-                "type": "string",
-                "minLength": 1
+              "tokenVaultKey": {
+                "description": "The bot token",
+                "$ref": "#/definitions/vaultKey"
               },
-              "user": {
-                "description": "The Vault key of the Telegram user id. It is also the id of the private chat, the only chat the bot answers in",
-                "type": "string",
-                "minLength": 1
+              "userVaultKey": {
+                "description": "The Telegram user id. It is also the id of the private chat, the only chat the bot answers in",
+                "$ref": "#/definitions/vaultKey"
               }
             }
           },

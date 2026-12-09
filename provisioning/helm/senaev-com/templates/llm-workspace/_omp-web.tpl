@@ -1,12 +1,12 @@
 {{- define "senaev-com.llmWorkspace.ompWebSecretKeys" -}}
 {{- $agent := .Values.agent }}
-{{- $keys := list $agent.speechToText.secretKey }}
+{{- $keys := list $agent.speechToText.apiKeyVaultKey }}
 {{- range $connector := $agent.connectors }}
-{{- $keys = append $keys $connector.secretKey }}
+{{- $keys = append $keys $connector.apiKeyVaultKey }}
 {{- end }}
 {{- if .Values.git }}
-{{- $keys = append $keys .Values.git.githubToken }}
-{{- $keys = append $keys .Values.git.sshPrivateKey }}
+{{- $keys = append $keys .Values.git.githubTokenVaultKey }}
+{{- $keys = append $keys .Values.git.sshPrivateKeyVaultKey }}
 {{- end }}
 {{- $keys | uniq | sortAlpha | toJson }}
 {{- end -}}
@@ -27,7 +27,7 @@ data:
 {{- range $name, $connector := $agent.connectors }}
       {{ $name | quote }}:
         baseUrl: {{ $connector.baseUrl | quote }}
-        apiKey: {{ $connector.secretKey | quote }}
+        apiKey: {{ $connector.apiKeyVaultKey | quote }}
 {{- end }}
   # OMP has no MCP servers; start.sh still installs this file and replaces any older list.
   mcp.json: |
@@ -108,7 +108,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ printf "%s-omp-web-env" $.Values.name }}
-                  key: {{ $agent.speechToText.secretKey | quote }}
+                  key: {{ $agent.speechToText.apiKeyVaultKey | quote }}
             - name: OMP_DEFAULT_MODEL
               value: {{ printf "%s/%s" $agent.defaultModel.provider $agent.defaultModel.id | quote }}
 {{- if .Values.git }}
@@ -124,11 +124,11 @@ spec:
 {{ include "senaev-com.llmWorkspace.sshAgent.env" . | indent 12 }}
 {{- end }}
 {{- range $connector := $agent.connectors }}
-            - name: {{ $connector.secretKey | quote }}
+            - name: {{ $connector.apiKeyVaultKey | quote }}
               valueFrom:
                 secretKeyRef:
                   name: {{ printf "%s-omp-web-env" $.Values.name }}
-                  key: {{ $connector.secretKey | quote }}
+                  key: {{ $connector.apiKeyVaultKey | quote }}
 {{- end }}
           startupProbe:
             exec:
