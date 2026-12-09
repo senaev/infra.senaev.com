@@ -41,7 +41,7 @@ fine-grained tokens and repository rules.
 |---|---|---|---|---|---|
 | `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web` | file in `/root/.ssh` (`git-init` copies it for OpenCode and Code Tools) | git over SSH | **Done:** ssh-agent sidecar (PR #210). Future task: replace by the GitHub App, remove the key |
 | `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web`, `codex` | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Done for the env:** mitm-proxy sidecar in all five (PR #212, #428). **Still exposed:** an old Codex shell snapshot in `~/.codex/shell_snapshots/`, readable by the Codex agent, holds the token. Future task: revoke it |
-| GitHub Actions secrets `REMOTE_HOST`, `REMOTE_USER`, `REMOTE_SSH_KEY`, `TG_BOT_TOKEN` | — | none, but an agent could push a branch with a workflow that reads them | repository secrets | deploy over SSH, Telegram notifications | **Now:** environment `production`, `main` only |
+| GitHub Actions secrets `REMOTE_SSH_KEY`, `TG_BOT_TOKEN` | — | none, but an agent could push a branch with a workflow that reads them | repository secrets | deploy over SSH, Telegram notifications | **Now:** environment `production`, `main` only |
 | `OPENROUTER_API_KEY` (connector) | senaev, galkin | `opencode-serve`, `omp-web` | env; OMP `models.yml` names the env var | the harness, for the model calls | Future task: local proxy that adds the key |
 | `GROQ_API_KEY` (speech to text) | senaev, galkin | `omp-web` (`OMP_WEB_STT_KEY`) | env | OMP voice input | Future task: same proxy |
 | `GROQ_API_KEY` (speech to text) | senaev | — (`opencode-telegram-bot`, no agent) | env | bot voice input | Keep. Future task: check the shared `opencode-data` folder |
@@ -130,10 +130,14 @@ so an agent could push a branch whose workflow sends `REMOTE_SSH_KEY` out, with 
   (`obsidian-personal-tools.yml`) and `notify` (`publish-senaev-utils.yml`).
 - The Telegram message of an Obsidian PR pre-release (`publish-pr`) is removed: it runs for
   branches, so it cannot get the token.
+- The host and user of the control plane are not secrets (`senaev.com` resolves publicly, and
+  the scripts use `root@`): they are in `deploy.yml` as `CONTROL_PLANE_HOST` and
+  `CONTROL_PLANE_USER`, not `REMOTE_HOST` and `REMOTE_USER`.
 - The user, in GitHub (Settings → Environments): create `production`, deployment branches
-  "Selected branches" = `main`, and add the four secrets, before the merge. After the first
-  deploy from `main` works: delete the four repository secrets, and `TG_CLUSTER_CHAT_ID`,
-  which no workflow uses.
+  "Selected branches" = `main`, administrators' bypass off, and add the secrets
+  `REMOTE_SSH_KEY` and `TG_BOT_TOKEN`, before the merge. After the first deploy from `main`
+  works: delete the repository secrets `REMOTE_HOST`, `REMOTE_USER`, `REMOTE_SSH_KEY`,
+  `TG_BOT_TOKEN` and `TG_CLUSTER_CHAT_ID`, which no workflow uses any more.
 - A run gets the repository secrets when it is queued, so after the deletion cancel the runs
   queued or running from before it: `gh run list --status queued` and `--status in_progress`.
   Until then any branch run could read the secrets; if one may have, rotate them
