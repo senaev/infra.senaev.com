@@ -281,10 +281,9 @@ describe('mitm proxy with a variable source', () => {
         const logs: LogEntry[] = [];
         const before = received.length;
 
-        await withProxy({
-            logs,
-            secret: () => Promise.reject(new Error('GitHub App token request failed with status 401')),
-        }, async (proxyPort) => {
+        const failing = () => Promise.reject(new Error('GitHub App token request failed with status 401'));
+
+        await withSecretProxy(failing, { logs }, async (proxyPort) => {
             const response = await requestThroughProxy(proxyPort, `${HOST}:443`, {
                 ca: proxyCertificates.caCertificate,
                 path: '/user',
@@ -303,7 +302,9 @@ describe('mitm proxy with a variable source', () => {
     });
 
     it('adds the value of the source', async () => {
-        await withProxy({ secret: () => Promise.resolve('ghs_app') }, async (proxyPort) => {
+        const source = () => Promise.resolve('ghs_app');
+
+        await withSecretProxy(source, {}, async (proxyPort) => {
             const response = await requestThroughProxy(proxyPort, `${HOST}:443`, {
                 ca: proxyCertificates.caCertificate,
                 path: '/',
@@ -316,12 +317,15 @@ describe('mitm proxy with a variable source', () => {
     });
 });
 
-async function withProxy(
-    {
-        upstreamCa = upstreamCertificates.caCertificate,
-        logs = [],
-        secret = 'real-secret',
-    }: { upstreamCa?: string; logs?: LogEntry[]; secret?: VariableSource | string },
+type ProxyTestOptions = { upstreamCa?: string; logs?: LogEntry[] };
+
+function withProxy(options: ProxyTestOptions, run: (proxyPort: number) => Promise<void>): Promise<void> {
+    return withSecretProxy('real-secret', options, run);
+}
+
+async function withSecretProxy(
+    secret: VariableSource | string,
+    { upstreamCa = upstreamCertificates.caCertificate, logs = [] }: ProxyTestOptions,
     run: (proxyPort: number) => Promise<void>
 ): Promise<void> {
     const rules = parseRules(`{"${HOST}": {"authorization": "token \${SECRET}"}}`, { SECRET: secret });
