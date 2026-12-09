@@ -4,10 +4,9 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isEmptyObject } from 'senaev-utils/src/utils/Object/isEmptyObject';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-export type HeaderValue = () => Promise<string>;
-export type HeaderRules = ReadonlyMap<string, Readonly<Record<string, HeaderValue>>>;
-export type VariableSource = () => Promise<string>;
-export type Variables = Readonly<Record<string, string | VariableSource | undefined>>;
+export type ValueSource = () => Promise<string>;
+export type HeaderRules = ReadonlyMap<string, Readonly<Record<string, ValueSource>>>;
+export type Variables = Readonly<Record<string, string | ValueSource | undefined>>;
 
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const HEADER_NAME = /^[a-z0-9-]+$/;
@@ -32,7 +31,7 @@ export function parseRules(json: string, variables: Variables): HeaderRules {
         throw new Error('MITM_RULES must be a JSON object with at least one host');
     }
 
-    const rules = new Map<string, Record<string, HeaderValue>>();
+    const rules = new Map<string, Record<string, ValueSource>>();
 
     for (const [
         host,
@@ -46,7 +45,7 @@ export function parseRules(json: string, variables: Variables): HeaderRules {
             throw new Error(`MITM_RULES: ${host} must have an object with at least one header`);
         }
 
-        const resolved: Record<string, HeaderValue> = {};
+        const resolved: Record<string, ValueSource> = {};
 
         for (const [
             name,
@@ -69,8 +68,8 @@ export function parseRules(json: string, variables: Variables): HeaderRules {
     return rules;
 }
 
-function createHeaderValue(label: string, name: string, template: string, variables: Variables): HeaderValue {
-    const parts: Array<string | VariableSource> = [];
+function createHeaderValue(label: string, name: string, template: string, variables: Variables): ValueSource {
+    const parts: Array<string | ValueSource> = [];
     let end = 0;
 
     for (const match of template.matchAll(VARIABLE)) {

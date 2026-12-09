@@ -23,17 +23,14 @@ function log(entry: LogEntry): void {
     })}\n`);
 }
 
-const githubAppClientId = process.env.GITHUB_APP_CLIENT_ID;
-const variables: Variables = githubAppClientId
-    ? {
-        ...process.env,
-        GITHUB_APP_TOKEN: createGitHubAppTokenSource({
-            clientId: githubAppClientId,
-            installationId: requireEnv('GITHUB_APP_INSTALLATION_ID'),
-            privateKey: requireEnv('GITHUB_APP_PRIVATE_KEY'),
-        }),
-    }
-    : process.env;
+const variables: Variables = {
+    ...process.env,
+    GITHUB_APP_TOKEN: createGitHubAppTokenSource({
+        clientId: requireEnv('GITHUB_APP_CLIENT_ID'),
+        installationId: requireEnv('GITHUB_APP_INSTALLATION_ID'),
+        privateKey: requireEnv('GITHUB_APP_PRIVATE_KEY'),
+    }),
+};
 
 const rulesJson = requireEnv('MITM_RULES');
 const rules = parseRules(rulesJson, variables);

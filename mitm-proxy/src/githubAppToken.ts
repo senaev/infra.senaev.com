@@ -3,7 +3,7 @@ import { createPrivateKey, sign } from 'node:crypto';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import type { VariableSource } from './rules';
+import type { ValueSource } from './rules';
 
 export type GitHubAppTokenOptions = {
     clientId: string;
@@ -14,7 +14,7 @@ export type GitHubAppTokenOptions = {
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-export function createGitHubAppTokenSource(options: GitHubAppTokenOptions): VariableSource {
+export function createGitHubAppTokenSource(options: GitHubAppTokenOptions): ValueSource {
     if (!/^\d+$/.test(options.installationId)) {
         throw new Error('GitHub App installation id must be a number');
     }

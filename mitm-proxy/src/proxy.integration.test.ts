@@ -14,7 +14,7 @@ import {
 
 import { createCertificates, type Certificates } from './certificates';
 import { createMitmProxy, type LogEntry } from './proxy';
-import { parseRules, type VariableSource } from './rules';
+import { parseRules, type ValueSource } from './rules';
 
 const HOST = 'api.test';
 const realHttpsRequest = https.request;
@@ -324,7 +324,7 @@ function withProxy(options: ProxyTestOptions, run: (proxyPort: number) => Promis
 }
 
 async function withSecretProxy(
-    secret: VariableSource | string,
+    secret: ValueSource | string,
     { upstreamCa = upstreamCertificates.caCertificate, logs = [] }: ProxyTestOptions,
     run: (proxyPort: number) => Promise<void>
 ): Promise<void> {

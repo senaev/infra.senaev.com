@@ -8,7 +8,7 @@ import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger
 
 import type { Certificates } from './certificates';
 import {
-    HOP_BY_HOP_HEADERS, type HeaderRules, type HeaderValue,
+    HOP_BY_HOP_HEADERS, type HeaderRules, type ValueSource,
 } from './rules';
 
 export type LogEntry = Record<string, string | number>;
@@ -75,7 +75,7 @@ function intercept(client: Duplex, head: Buffer, secureContext: tls.SecureContex
     forwarder.emit('connection', tlsSocket);
 }
 
-function createForwarder(host: string, ruleHeaders: Readonly<Record<string, HeaderValue>>, options: ProxyOptions): http.Server {
+function createForwarder(host: string, ruleHeaders: Readonly<Record<string, ValueSource>>, options: ProxyOptions): http.Server {
     const agent = new https.Agent({ keepAlive: true });
 
     return http.createServer((request, response) => {
@@ -107,7 +107,7 @@ function createForwarder(host: string, ruleHeaders: Readonly<Record<string, Head
     });
 }
 
-async function resolveHeaders(ruleHeaders: Readonly<Record<string, HeaderValue>>): Promise<Record<string, string>> {
+async function resolveHeaders(ruleHeaders: Readonly<Record<string, ValueSource>>): Promise<Record<string, string>> {
     const pending = Object.entries(ruleHeaders).map(async ([
         name,
         value,
