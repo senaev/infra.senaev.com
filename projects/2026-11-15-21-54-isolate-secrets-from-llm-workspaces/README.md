@@ -40,7 +40,7 @@ fine-grained tokens and repository rules.
 | Vault property | Workspace | Agent containers that hold it | How | Used by | Plan |
 |---|---|---|---|---|---|
 | `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web` | file in `/root/.ssh` (`git-init` copies it for OpenCode and Code Tools) | git over SSH | **Done:** ssh-agent sidecar (PR #210). Future task: replace by the GitHub App, remove the key |
-| `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web`, `codex` | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Done:** mitm-proxy sidecar in all five (PR #212, #428). Future task: GitHub App, then revoke |
+| `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web`, `codex` | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Done for the env:** mitm-proxy sidecar in all five (PR #212, #428). **Still exposed:** an old Codex shell snapshot in `~/.codex/shell_snapshots/`, readable by the Codex agent, holds the token. Future task: revoke it |
 | GitHub Actions secrets `REMOTE_HOST`, `REMOTE_USER`, `REMOTE_SSH_KEY`, `TG_BOT_TOKEN` | — | none, but an agent could push a branch with a workflow that reads them | repository secrets | deploy over SSH, Telegram notifications | **Now:** environment `production`, `main` only |
 | `OPENROUTER_API_KEY` (connector) | senaev, galkin | `opencode-serve`, `omp-web` | env; OMP `models.yml` names the env var | the harness, for the model calls | Future task: local proxy that adds the key |
 | `GROQ_API_KEY` (speech to text) | senaev, galkin | `omp-web` (`OMP_WEB_STT_KEY`) | env | OMP voice input | Future task: same proxy |
@@ -134,6 +134,10 @@ so an agent could push a branch whose workflow sends `REMOTE_SSH_KEY` out, with 
   "Selected branches" = `main`, and add the four secrets, before the merge. After the first
   deploy from `main` works: delete the four repository secrets, and `TG_CLUSTER_CHAT_ID`,
   which no workflow uses.
+- A run gets the repository secrets when it is queued, so after the deletion cancel the runs
+  queued or running from before it: `gh run list --status queued` and `--status in_progress`.
+  Until then any branch run could read the secrets; if one may have, rotate them
+  (`REMOTE_SSH_KEY` first).
 
 ### Future tasks
 
@@ -210,10 +214,12 @@ GitHub Actions secrets, after the merge:
 
 - SSH key: only in the `ssh-agent` sidecar of each agent pod (PR #210), checked in
   `claude-code` on 2026-11-16.
-- `GH_TOKEN`: only in the `mitm-proxy` sidecar of the five agent pods (PR #212, #428). Checked
-  on 2026-12-08 from hetzner in all five: the placeholder in the agent container, no `ghp_` in
-  its env, `gh` works through the proxy, `/usr/bin/gh` gets "Bad credentials", and the sidecar
-  holds the real token (sha256 prefix `84244d79d1a76e6b`).
+- `GH_TOKEN` env: only in the `mitm-proxy` sidecar of the five agent pods (PR #212, #428).
+  Checked on 2026-12-08 from hetzner in all five: the placeholder in the agent container, no
+  `ghp_` in its env, `gh` works through the proxy, `/usr/bin/gh` gets "Bad credentials", and the
+  sidecar holds the real token (sha256 prefix `84244d79d1a76e6b`).
+- `GH_TOKEN` in files: still exposed until it is revoked. An old shell snapshot in the Codex HOME
+  (`~/.codex/shell_snapshots/`, mounted in the agent container) holds it.
 - The internal token between cluster-helper and Code Tools: replaced by mTLS.
 - GitHub Actions secrets: environment `production`, `main` only (this PR).
 - Open: the GitHub App, git over HTTPS, the ruleset, revoking the old token and SSH key, the

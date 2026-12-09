@@ -66,6 +66,9 @@ jobs:
       dockerfile: ${{ matrix.dockerfile }}
       registry_image: ${{ matrix.repository }}
       publish_image: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    # Declares the name only: the notify job reads the value from the production environment.
+    secrets:
+      TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
 
   sync-provisioning:
     needs: [check, plan, build]

@@ -18,6 +18,9 @@ on:
       publish_image:
         required: true
         type: boolean
+    secrets:
+      TG_BOT_TOKEN:
+        required: false
 
 jobs:
   build:
