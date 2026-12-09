@@ -69,7 +69,7 @@ describe('createJobSearchRoundMessage', () => {
     it('keeps an answer that is not the JSON, after a warning', () => {
         const message = createJobSearchRoundMessage('**Job search round, 2026-11-25**', '2026-11-25', '04:00');
 
-        expect(message).toMatch(/^⚠️ The round didn't answer with the structured JSON \(the answer is not JSON: .+\), so this is its answer as it came\.\n\n\*\*Job search round, 2026-11-25\*\*$/);
+        expect(message).toBe('⚠️ The round didn\'t answer with the structured JSON (the answer is not JSON), so this is its answer as it came.\n\n**Job search round, 2026-11-25**');
     });
 });
 

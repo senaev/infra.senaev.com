@@ -150,6 +150,21 @@ function writeSchemaFile(jsonSchema: Record<string, unknown>): { folder: string;
 }
 
 /**
+ * Removes the folder of the schema file. It runs in a child process callback, where a throw would
+ * crash the server and leave the request open; a leftover temporary file is harmless.
+ */
+function removeSchemaFolder(folder: string): void {
+    try {
+        rmSync(folder, {
+            recursive: true,
+            force: true,
+        });
+    } catch {
+        // Ignored: see above.
+    }
+}
+
+/**
  * Runs one prompt with `codex exec`, without approvals or a sandbox (the container is the
  * sandbox), and returns the final answer. The prompt goes through stdin (`-`), so its length is
  * not limited by the command line. The model and the reasoning effort come from config.toml,
@@ -197,10 +212,7 @@ export function createPromptRunner({
                 signal.removeEventListener('abort', onAbort);
 
                 if (schemaFile !== undefined) {
-                    rmSync(schemaFile.folder, {
-                        recursive: true,
-                        force: true,
-                    });
+                    removeSchemaFolder(schemaFile.folder);
                 }
 
                 finish();

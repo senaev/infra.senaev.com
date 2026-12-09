@@ -112,12 +112,12 @@ describe('parseJobSearchRoundAnswer', () => {
         expect(result).toEqual({ answer: fullAnswer });
     });
 
-    it('refuses text that is not JSON, with the reason', () => {
-        const markdown = parseJobSearchRoundAnswer('**Job search round, 2026-12-04**');
-        const trailingComma = parseJobSearchRoundAnswer('{"apply": {"title": "x",\n  },\n}');
+    it('refuses text that is not JSON, with the position but without the text', () => {
+        const markdown = parseJobSearchRoundAnswer('Company A: apply');
+        const trailingComma = parseJobSearchRoundAnswer('{"apply": {"title": "Company A",\n  },\n}');
 
-        expect(markdown).toEqual({ error: expect.stringMatching(/^the answer is not JSON: \S/) });
-        expect(trailingComma).toEqual({ error: expect.stringContaining('line 2') });
+        expect(markdown).toEqual({ error: 'the answer is not JSON' });
+        expect(trailingComma).toEqual({ error: 'the answer is not JSON at position 35 (line 2 column 3)' });
     });
 
     it('gives the CLI a strict schema with every field of the answer', () => {

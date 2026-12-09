@@ -197,6 +197,17 @@ function toAnswer(json: unknown): JobSearchRoundAnswer {
     };
 }
 
+/**
+ * Where `JSON.parse` failed, e.g. "at position 27 (line 2 column 3)". Only this part of its message:
+ * the rest can quote the answer, and the reason is logged.
+ */
+function jsonErrorPosition(error: unknown): string | undefined {
+    const message = stringifyUnknownError(error);
+    const start = message.indexOf('at position ');
+
+    return start === -1 ? undefined : message.slice(start);
+}
+
 /** The structured answer, or the reason why the text is not one. */
 export function parseJobSearchRoundAnswer(text: string): { answer: JobSearchRoundAnswer } | { error: string } {
     let json: unknown;
@@ -206,7 +217,9 @@ export function parseJobSearchRoundAnswer(text: string): { answer: JobSearchRoun
 
         json = JSON.parse(extractJsonResult);
     } catch (error) {
-        return { error: `the answer is not JSON: ${stringifyUnknownError(error)}` };
+        const position = jsonErrorPosition(error);
+
+        return { error: position === undefined ? 'the answer is not JSON' : `the answer is not JSON ${position}` };
     }
 
     try {
