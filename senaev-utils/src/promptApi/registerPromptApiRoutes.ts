@@ -1,27 +1,32 @@
 import type { FastifyInstance } from 'fastify';
-import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { Logger } from 'pino';
 
-import { logger } from './logger';
-import { PromptRunner } from './runPrompt';
-
-const MAX_PROMPT_LENGTH = 100_000;
+import {
+    MAX_PROMPT_LENGTH, parsePromptApiRequest, PROMPT_API_RUN_PATH, type PromptRunner,
+} from './promptApiContract';
 
 /**
- * `POST /run` with `{ "prompt": "..." }` runs the prompt and answers with the result when the
- * run ends. One run at a time: another request during a run gets 409.
- * The server is the mTLS one (`main.ts`), so only the services in `ALLOWED_CALLERS` reach it.
+ * `POST /run` with `{ "prompt": "...", "jsonSchema": { ... } }` runs the prompt and answers with
+ * the result when the run ends; `jsonSchema`, the schema of the answer, is optional. One run at a
+ * time: another request during a run gets 409. Register it on the mTLS server of the service, so
+ * only its allowed callers reach it.
  */
-export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, runPrompt: PromptRunner): void {
+export function registerPromptApiRoutes({
+    server, runPrompt, logger,
+}: {
+    server: Pick<FastifyInstance, 'post'>;
+    runPrompt: PromptRunner;
+    logger: Pick<Logger, 'info' | 'warn' | 'error'>;
+}): void {
     let running = false;
 
-    server.post<{ Body: unknown }>('/run', async (request, reply) => {
-        const body = request.body as { prompt?: unknown } | null;
-        const prompt = body?.prompt;
+    server.post<{ Body: unknown }>(PROMPT_API_RUN_PATH, async (request, reply) => {
+        const promptRequest = parsePromptApiRequest(request.body);
 
-        if (!isString(prompt) || prompt.trim() === '' || prompt.length > MAX_PROMPT_LENGTH) {
+        if (promptRequest === undefined) {
             return reply.code(400).send({
                 status: 'error',
-                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>" }`,
+                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>", "jsonSchema": <an optional JSON Schema object> }`,
             });
         }
 
@@ -33,7 +38,10 @@ export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, r
         }
 
         running = true;
-        logger.info({ promptLength: prompt.length }, '🆕 Running a prompt');
+        logger.info({
+            promptLength: promptRequest.prompt.length,
+            withJsonSchema: promptRequest.jsonSchema !== undefined,
+        }, '🆕 Running a prompt');
 
         // The caller dropped the request, for example on its restart: nobody would read the
         // answer, so the run stops and the next request does not get 409.
@@ -46,7 +54,7 @@ export function registerPromptApiRoutes(server: Pick<FastifyInstance, 'post'>, r
         });
 
         try {
-            const result = await runPrompt(prompt, controller.signal);
+            const result = await runPrompt(promptRequest, controller.signal);
 
             logger.info({
                 isError: result.isError,

@@ -1,23 +1,13 @@
 import { spawn } from 'node:child_process';
 
+import type { PromptRunner, PromptRunResult } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isBoolean } from 'senaev-utils/src/types/Boolean';
+import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
-export type PromptResult = {
-    /** The last message of Claude: the answer. */
-    result: string;
-    isError: boolean;
-    durationMs: number;
-    numTurns: number;
-    costUsd: number | null;
-};
-
-/** The `signal` stops the run: the process is killed and the promise rejects. */
-export type PromptRunner = (prompt: string, signal: AbortSignal) => Promise<PromptResult>;
-
 /** The `--output-format json` line that `claude -p` prints at the end of a run. */
-export function parsePromptResult(stdout: string): PromptResult {
+export function parsePromptResult(stdout: string): PromptRunResult {
     const parsed: unknown = JSON.parse(stdout);
 
     if (typeof parsed !== 'object' || parsed === null) {
@@ -25,20 +15,23 @@ export function parsePromptResult(stdout: string): PromptResult {
     }
 
     const {
-        result, is_error: isError, duration_ms: durationMs, num_turns: numTurns, total_cost_usd: costUsd,
+        result, structured_output: structuredOutput, is_error: isError, duration_ms: durationMs, num_turns: numTurns, total_cost_usd: costUsd,
     } = parsed as Record<string, unknown>;
 
     if (!isBoolean(isError)) {
         throw new Error('claude -p did not print the is_error field');
     }
 
+    // A run that fails before the answer, for example on the turn limit, has no result.
+    const text = isString(result) ? result : '';
+
     return {
-        // A run that fails before the answer, for example on the turn limit, has no result.
-        result: isString(result) ? result : '',
+        // `--json-schema` puts the checked answer in `structured_output`.
+        result: isObject(structuredOutput) ? JSON.stringify(structuredOutput) : text,
         isError,
         durationMs: isNumber(durationMs) ? durationMs : 0,
         numTurns: isNumber(numTurns) ? numTurns : 0,
-        costUsd: isNumber(costUsd) ? costUsd : null,
+        costUsd: isNumber(costUsd) ? costUsd : undefined,
     };
 }
 
@@ -107,13 +100,19 @@ export function createPromptRunner({
     model: string;
     timeoutMs: number;
 }): PromptRunner {
-    return (prompt, signal) => new Promise((resolve, reject) => {
+    return ({ prompt, jsonSchema }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
 
             return;
         }
 
+        const schemaArgs = jsonSchema === undefined
+            ? []
+            : [
+                '--json-schema',
+                JSON.stringify(jsonSchema),
+            ];
         const child = spawnProcess([
             '--print',
             '--output-format',
@@ -122,6 +121,7 @@ export function createPromptRunner({
             'bypassPermissions',
             '--model',
             model,
+            ...schemaArgs,
         ]);
         let settled = false;
         // Why the run was stopped, when it was.

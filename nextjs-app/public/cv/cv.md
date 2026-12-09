@@ -19,10 +19,10 @@ Over ten years at Yandex, I conducted more than 250 job interviews, hired more t
 
 #### Head of International Advertising Interfaces <time>Dec 2022 - Apr 2026</time>
 
-In Belgrade, Serbia, I built the team and the interfaces of Yandex's new international advertising network, leading both Frontend and Backend teams and owning recruitment and architectural decisions.
+In Belgrade, Serbia, I built the team and the interfaces of Yandex's new international advertising network, leading both Frontend and Backend teams and owning recruitment, architectural decisions and, until we hired an infrastructure lead, the AWS infrastructure (Kubernetes, Terraform, Docker).
 
 - Grew the team from zero to 25 people: a working proof of concept of the advertiser accounts in four months, and an MVP by fall 2023.
-- Decoupled our banner rendering infrastructure from Yandex's integrated tools within nine months, then built our own rendering, telemetry and A/B experiments, and moved banner serving closer to users across several regions.
+- Decoupled our banner rendering infrastructure from Yandex's integrated tools within nine months, then built our own rendering, telemetry and A/B experiments, and moved banner serving closer to users across AWS regions in Singapore, São Paulo and North Virginia, at up to 100,000 RPS.
 - Shipped self-service for advertisers and agencies: role-based access, CRM integration, automated billing with card payments, and self-registration.
 - Optimized our Prebid product, halving traffic acquisition costs without losing a single publisher, and contributed [User ID](https://docs.prebid.org/dev-docs/modules/userid-submodules/yandex.html) and [Analytics](https://docs.prebid.org/dev-docs/analytics/yandex.html) modules to the Prebid ecosystem.
 - Launched Retail Media – a complete advertising network that large retailers embed into their own web, app and customer data platforms – and rebranded Yandex Ads into [Yango Ads](https://yango-ads.com/), a project that involved every team from legal to runtime.

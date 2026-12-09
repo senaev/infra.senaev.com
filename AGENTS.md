@@ -408,8 +408,10 @@ for this repository.
 ## Shared Package: senaev-utils
 
 - Reuse shared TypeScript helpers from [`senaev-utils/`](senaev-utils/).
-- Services using `file:../senaev-utils` rebuild when the library changes. For services that pin
-  an npm release, update their manifests and lockfiles to upgrade.
+- Services using `file:../senaev-utils` rebuild when the library changes.
+- Services that pin a published version need two pull requests: first the senaev-utils change
+  (published on merge), then `npm install --save-exact senaev-utils@<version>` in the service,
+  with the version from `npm view senaev-utils dist-tags.ci`.
 
 ## Secrets Management
 
@@ -418,6 +420,9 @@ Secrets are managed using HashiCorp Vault and the External Secrets Operator.
 1.  **Vault:** Secrets are stored in Vault under the `senaev-com-kv` path.
 2.  **External Secrets Operator:** The External Secrets Operator is configured to read secrets from Vault and create corresponding Kubernetes secrets.
 3.  **Kubernetes Secrets:** The applications running in the cluster can then mount these Kubernetes secrets as environment variables or files.
+
+GitHub Actions secrets are in the environment `production`, which only `main` can use. A job that
+needs a secret must name `environment: production` and run only on `main`.
 
 ## Supabase Integration
 
@@ -486,15 +491,18 @@ there; `values.yaml` lists the current ones.
 ### Prompt API
 
 - Claude Code and Codex each serve a prompt API, `POST https://<name>-<component>:8443/run` with
-  `{ "prompt": "..." }` (`claude-code/prompt-api/`, `codex/prompt-api/`).
+  `{ "prompt": "..." }` and an optional `jsonSchema` (`claude-code/prompt-api/`, `codex/prompt-api/`).
+  The contract and the route are shared, in `senaev-utils/src/promptApi/`.
   - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
+  - With `jsonSchema`, the CLI makes the answer match the schema (`--json-schema`,
+    `--output-schema`), and `result` is its JSON text.
   - 502 when the run fails, 409 while another run is going on, 60 minutes at most. When the
     caller drops the request, the run stops.
   - Behind mTLS, and only cluster-helper may call it; `/health` is on plain HTTP 8081. It starts
     before the login check, so the readiness probe does not wait for a login.
 - The job search round uses it: n8n calls `POST /job-search/round` of cluster-helper on schedule,
-  and cluster-helper runs the round with the answer format in the prompt
+  and cluster-helper runs the round with the JSON Schema of the answer
   (`cluster-helper/src/jobSearchRound/`).
 
 ## Datadog APM whitelist

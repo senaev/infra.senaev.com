@@ -1,10 +1,22 @@
+import { existsSync, readFileSync } from 'node:fs';
+
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 
 import {
     CodexSpawner, createPromptRunner, parseCodexEvents,
 } from './runCodex';
+
+const WEATHER_REQUEST: PromptApiRequest = {
+    prompt: 'Weather in Madrid?',
+    jsonSchema: undefined,
+};
+const X_REQUEST: PromptApiRequest = {
+    prompt: 'x',
+    jsonSchema: undefined,
+};
 
 // The events of `codex exec --json` 0.170.0, shortened.
 const SUCCESS = [
@@ -107,7 +119,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('Weather in Madrid?', signal);
+        })(WEATHER_REQUEST, signal);
 
         await vi.advanceTimersByTimeAsync(300);
         fake.close(SUCCESS, '', 0);
@@ -128,12 +140,41 @@ describe('createPromptRunner', () => {
         expect(fake.stdin).toBe('Weather in Madrid?');
     });
 
+    it('passes the JSON Schema of the answer in a file that lives while the run goes on', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const run = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })({
+            prompt: 'x',
+            jsonSchema: { type: 'object' },
+        }, signal);
+        const [
+            flag,
+            schemaFileArg,
+            stdinArg,
+        ] = fake.args.slice(-3);
+        const schemaFile = schemaFileArg ?? '';
+        const schema = readFileSync(schemaFile, 'utf8');
+
+        expect(flag).toBe('--output-schema');
+        expect(stdinArg).toBe('-');
+        expect(schema).toBe('{"type":"object"}');
+
+        fake.close(SUCCESS, '', 0);
+
+        await expect(run).resolves.toMatchObject({ isError: false });
+        const schemaFileExists = existsSync(schemaFile);
+
+        expect(schemaFileExists).toBe(false);
+    });
+
     it('reports the end of stderr when the run fails without events', async () => {
         const { fake, spawn } = createFakeCodex();
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x', signal);
+        })(X_REQUEST, signal);
 
         fake.close('', 'Error loading config.toml: unknown variant\n', 1);
 
@@ -148,7 +189,7 @@ describe('createPromptRunner', () => {
         const answered = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x', signal);
+        })(X_REQUEST, signal);
 
         fake.close(SUCCESS, 'warning: something\n', 0);
         await expect(answered).resolves.toMatchObject({ result: '## Report' });
@@ -156,7 +197,7 @@ describe('createPromptRunner', () => {
         const failed = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x', signal);
+        })(X_REQUEST, signal);
 
         fake.close(FAILURE, 'warning: something\n', 1);
         await expect(failed).resolves.toMatchObject({ result: '401 Unauthorized' });
@@ -167,7 +208,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x', signal);
+        })(X_REQUEST, signal);
         let settled = false;
 
         run.then(() => {
@@ -195,7 +236,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x', controller.signal);
+        })(X_REQUEST, controller.signal);
 
         controller.abort();
         expect(fake.killed).toBe(true);
@@ -212,7 +253,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x', controller.signal);
+        })(X_REQUEST, controller.signal);
 
         await expect(run).rejects.toThrow('The caller cancelled the run');
         expect(fake.args).toEqual([]);
@@ -223,7 +264,7 @@ describe('createPromptRunner', () => {
         const run = createPromptRunner({
             spawnCodex: spawn,
             timeoutMs: 1000,
-        })('x', signal);
+        })(X_REQUEST, signal);
 
         fake.fail(new Error('spawn codex ENOENT'));
 

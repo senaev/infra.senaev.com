@@ -2,7 +2,9 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { formatJobSearchRoundAnswer, parseJobSearchRoundAnswer } from './jobSearchRoundAnswer';
+import {
+    formatJobSearchRoundAnswer, JOB_SEARCH_ROUND_ANSWER_SCHEMA, parseJobSearchRoundAnswer,
+} from './jobSearchRoundAnswer';
 
 const fullAnswer = {
     apply: {
@@ -110,10 +112,20 @@ describe('parseJobSearchRoundAnswer', () => {
         expect(result).toEqual({ answer: fullAnswer });
     });
 
-    it('refuses text that is not JSON', () => {
-        const result = parseJobSearchRoundAnswer('**Job search round, 2026-12-04**');
+    it('refuses text that is not JSON, with the position but without the text', () => {
+        const markdown = parseJobSearchRoundAnswer('Company A: apply');
+        const trailingComma = parseJobSearchRoundAnswer('{"apply": {"title": "Company A",\n  },\n}');
 
-        expect(result).toEqual({ error: 'the answer is not JSON' });
+        expect(markdown).toEqual({ error: 'the answer is not JSON' });
+        expect(trailingComma).toEqual({ error: 'the answer is not JSON at position 35 (line 2 column 3)' });
+    });
+
+    it('gives the CLI a strict schema with every field of the answer', () => {
+        expect(JOB_SEARCH_ROUND_ANSWER_SCHEMA).toMatchObject({
+            type: 'object',
+            required: Object.keys(fullAnswer),
+            additionalProperties: false,
+        });
     });
 
     it('names the missing field', () => {

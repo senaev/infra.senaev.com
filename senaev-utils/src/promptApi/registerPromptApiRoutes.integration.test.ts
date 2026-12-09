@@ -1,10 +1,11 @@
 import Fastify from 'fastify';
+import pino from 'pino';
 import {
     afterEach, describe, expect, it,
 } from 'vitest';
 
-import { PromptRunner } from './runPrompt';
-import { registerPromptApiRoutes } from './server';
+import type { PromptRunner } from './promptApiContract';
+import { registerPromptApiRoutes } from './registerPromptApiRoutes';
 
 // A real connection: only a closed socket shows that the caller dropped the request.
 describe('registerPromptApiRoutes over HTTP', () => {
@@ -23,7 +24,7 @@ describe('registerPromptApiRoutes over HTTP', () => {
         const runCancelled = new Promise<void>((resolve) => {
             cancelled = resolve;
         });
-        const runPrompt: PromptRunner = (_prompt, signal) => new Promise((_resolve, reject) => {
+        const runPrompt: PromptRunner = (_request, signal) => new Promise((_resolve, reject) => {
             signal.addEventListener('abort', () => {
                 cancelled();
                 reject(new Error('The caller cancelled the run'));
@@ -31,7 +32,11 @@ describe('registerPromptApiRoutes over HTTP', () => {
             started();
         });
 
-        registerPromptApiRoutes(server, runPrompt);
+        registerPromptApiRoutes({
+            server,
+            runPrompt,
+            logger: pino({ enabled: false }),
+        });
         const address = await server.listen({
             host: '127.0.0.1',
             port: 0,
