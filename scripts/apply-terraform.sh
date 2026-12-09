@@ -87,14 +87,18 @@ if ! terraform apply -auto-approve 2>&1; then
   SSH_KEYS=$(curl -s -H "$AUTH" "$API/ssh_keys")
   echo "✅ [apply-terraform] SSH keys retrieved from Hetzner API"
 
-  ED25519_ID=$(echo "$SSH_KEYS" | jq -r '.ssh_keys[] | select(.name=="senaev@personal-mac") | .id')
-  if [ -n "$ED25519_ID" ]; then
-    echo "👉 [apply-terraform] Importing Ed25519 SSH key (ID: $ED25519_ID)"
-    terraform import hcloud_ssh_key.ed25519 "$ED25519_ID" || true
-    echo "✅ [apply-terraform] Ed25519 SSH key imported"
-  else
-    echo "⚠️  [apply-terraform] Ed25519 SSH key not found in Hetzner API — it will be recreated"
-  fi
+  for KEY in "hcloud_ssh_key.ed25519=senaev@personal-mac" "hcloud_ssh_key.github_actions=github-actions-bot"; do
+    KEY_ADDRESS="${KEY%%=*}"
+    KEY_NAME="${KEY#*=}"
+    KEY_ID=$(echo "$SSH_KEYS" | jq -r --arg name "$KEY_NAME" '.ssh_keys[] | select(.name==$name) | .id')
+    if [ -n "$KEY_ID" ]; then
+      echo "👉 [apply-terraform] Importing SSH key $KEY_NAME (ID: $KEY_ID)"
+      terraform import "$KEY_ADDRESS" "$KEY_ID" || true
+      echo "✅ [apply-terraform] SSH key $KEY_NAME imported"
+    else
+      echo "⚠️  [apply-terraform] SSH key $KEY_NAME not found in Hetzner API — it will be recreated"
+    fi
+  done
 
   echo "👉 [apply-terraform] Retrying apply after import"
   terraform apply -auto-approve
