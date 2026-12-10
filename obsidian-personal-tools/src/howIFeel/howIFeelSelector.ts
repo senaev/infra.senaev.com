@@ -2,7 +2,7 @@ import { App, Notice, TFile } from 'obsidian';
 import { attachInternalLink } from '../dailyNote/internalLink';
 import { HOW_I_FEEL_NOTE, HOW_I_FEEL_PROPERTY, HOW_I_FEEL_SCORES } from './howIFeelScore';
 
-export const HOW_I_FEEL_CLASS = 'senaev-how-i-feel';
+const HOW_I_FEEL_CLASS = 'senaev-how-i-feel';
 const SELECTED_CLASS = 'is-selected';
 
 function markSelected(buttons: readonly HTMLButtonElement[], score: number | undefined): void {
