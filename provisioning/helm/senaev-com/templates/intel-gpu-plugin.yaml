@@ -1,0 +1,93 @@
+{{- if .Values.intelGpuPlugin.enabled }}
+# Intel's GPU device plugin: it registers the Intel GPU of each node in intelGpuPlugin.vpsList
+# as the resource gpu.intel.com/<driver>. A pod that requests this resource gets only the
+# /dev/dri nodes of the GPU, so it needs neither privileged mode nor a hostPath of /dev/dri.
+# Based on the upstream manifest deployments/gpu_plugin/base/intel-gpu-plugin.yaml of the
+# same image version (github.com/intel/intel-device-plugins-for-kubernetes).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: intel-gpu-plugin
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: intel-gpu-plugin
+spec:
+  selector:
+    matchLabels:
+      app: intel-gpu-plugin
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: intel-gpu-plugin
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: vps
+                    operator: In
+                    values:
+{{ toYaml .Values.intelGpuPlugin.vpsList | indent 22 }}
+      containers:
+        - name: intel-gpu-plugin
+          image: intel/intel-gpu-plugin:{{ .Values.intelGpuPlugin.imageTag }}
+          args:
+            # The host /dev is mounted at /host/dev.
+            - -prefix=/host
+            - -shared-dev-num={{ .Values.intelGpuPlugin.sharedDevNum }}
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: HOST_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              memory: 45Mi
+              cpu: 40m
+            limits:
+              memory: 115Mi
+              cpu: 100m
+          volumeMounts:
+            # Read-only, to find the GPUs: the device cgroup still blocks opening them here.
+            - name: devfs
+              mountPath: /host/dev
+              readOnly: true
+              recursiveReadOnly: IfPossible
+            # The kubelet registration socket.
+            - name: kubeletsockets
+              mountPath: /var/lib/kubelet/device-plugins
+            - name: cdipath
+              mountPath: /var/run/cdi
+      volumes:
+        - name: devfs
+          hostPath:
+            path: /dev
+            type: Directory
+        - name: kubeletsockets
+          hostPath:
+            path: /var/lib/kubelet/device-plugins
+            type: Directory
+        - name: cdipath
+          hostPath:
+            path: /var/run/cdi
+            type: DirectoryOrCreate
+{{- end }}
