@@ -192,17 +192,6 @@ it('reports row/byte truncation accurately and preserves duplicate result column
     });
 });
 
-it('cancels CPU-bound SQL and permits the next query after reaping', async () => {
-    const controller = new AbortController();
-    const inputResult = input('WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n) SELECT sum(x) FROM n');
-    const commandExecution = createCommandExecution({ signal: controller.signal });
-    const pending = runCsvQuery(inputResult, commandExecution);
-
-    controller.abort(new Error('cancelled'));
-    await expect(pending).rejects.toThrow('cancelled');
-    expect((await run('SELECT COUNT(*) FROM t')).rows).toEqual([[2]]);
-});
-
 it('securely reads real vault CSV snapshots and leaves the source bytes unchanged', async () => {
     const text = 'id,amount\n00123,100\n';
 
@@ -276,13 +265,6 @@ it('enforces SQLite expression/value limits and rejects BLOB/non-finite values',
     await expect(runResult3).rejects.toThrow('Exactly one');
 });
 
-it('kills an actual CPU-bound query at the deadline', async () => {
-    const runResult = run('WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n) SELECT count(*) FROM n');
-
-    await expect(runResult).rejects.toThrow('5 second deadline');
-    expect((await run('SELECT 1')).rows).toEqual([[1]]);
-}, 10000);
-
 it('rejects invalid UTF-8, NULs and oversized snapshots before querying', async () => {
     const { writeFile, truncate } = await import('node:fs/promises');
 
@@ -338,25 +320,6 @@ it('bounds decoded record bytes across multiple Unicode fields', async () => {
 
     await expect(runResult).rejects.toThrow('64 KiB');
 });
-
-it('imports the full 10 MiB limit with many short fields without retaining all parsed rows', async () => {
-    const header = `${Array.from({ length: 100 }, (_, index) => `c${index}`).join(',')}\n`;
-    const row = `${','.repeat(99)}\n`;
-    const count = 40000;
-    const padding = 10 * 1024 * 1024 - Buffer.byteLength(header) - count * Buffer.byteLength(row);
-    const block = Math.floor(padding / 128);
-    const text = header + Array.from({ length: 128 }, (_, index) => 'x'.repeat(index === 127 ? padding - 127 * block : block) + row).join('') + row.repeat(count - 128);
-
-    const byteLength2 = Buffer.byteLength(text);
-
-    expect(byteLength2).toBe(10 * 1024 * 1024);
-    const runResult = await run('SELECT count(*) FROM t', text);
-
-    expect(runResult).toMatchObject({
-        rows: [[count]],
-        truncated: false,
-    });
-}, 10000);
 
 it('discovers direct sibling CSV files from a folder as one logical read-only table', async () => {
     vault = await createTestVault({

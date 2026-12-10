@@ -11,6 +11,8 @@ const { spawn } = vi.hoisted(() => {
     return { spawn: vi.fn() };
 });
 
+vi.unmock('./runCsvQuery');
+
 vi.mock('node:child_process', () => {
     return { spawn };
 });

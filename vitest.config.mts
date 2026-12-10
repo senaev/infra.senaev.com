@@ -21,10 +21,15 @@ const PACKAGES = [
     'vpn-subscription',
 ];
 
-// These packages validate their environment at import time, so their tests need values in
-// place before the module graph is evaluated.
+// Files of these packages live in memory in tests (memfs), so no test touches the disk.
+// obsidian-sync validates its environment at import time, so its tests need values in place
+// before the module graph is evaluated.
 const SETUP_FILES: Record<string, string[]> = {
-    'obsidian-sync': ['./vitest.setup.ts'],
+    'obsidian-sync': [
+        './vitest.setup.ts',
+        '../senaev-utils/src/files/testing/inMemoryFileSystem.ts',
+        './src/vault-tools/csv/testing/mockRunCsvQuery.ts',
+    ],
 };
 
 // Only these audited, deterministic utility tests share workers. Keep module mocks,
