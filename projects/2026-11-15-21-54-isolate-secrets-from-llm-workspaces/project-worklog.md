@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-10 UTC — Classic `GH_TOKEN` revoked
+
+The user revoked the classic `GH_TOKEN` and deleted it from Vault. On `main` no chart reads it:
+the only `GH_TOKEN` left is the agents' placeholder.
+
+```
+$ git grep -n GH_TOKEN origin/main -- provisioning
+provisioning/helm/senaev-com/templates/llm-workspace/_mitm-proxy.tpl:42:- name: GH_TOKEN
+```
+
 ## 2026-12-10 UTC — Old repository secrets deleted; reviews of app pull requests
 
 The user deleted the five repository secrets. Their screenshot of Settings → Secrets and

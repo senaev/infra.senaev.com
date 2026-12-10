@@ -197,11 +197,10 @@ permissions and tokens that live one hour. Planned setup:
 - [ ] **git over HTTPS through the mitm-proxy:** `url.https://github.com/.insteadOf
   git@github.com:` in the system git config, a rule for `github.com`. Then remove the
   `ssh-agent` sidecar and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY`.
-- [ ] **Revoke the old credentials:** the classic `GH_TOKEN` (readable by agents until PR #428;
-  an old Codex shell snapshot in `~/.codex/shell_snapshots/` still holds it, and a Codex session
-  log of 2026-11-22 holds another token) and the SSH key, in the user's GitHub account. First
-  check that `gh` works with the GitHub App token in every agent container; no new classic
-  token replaces the old one. Then revoke it and delete `GH_TOKEN` from Vault.
+- [x] **Revoke the classic `GH_TOKEN`:** the user revoked it and deleted `GH_TOKEN` from Vault on
+  2026-12-10. No chart reads it any more; agents use the GitHub App token.
+- [ ] **Revoke the other old credentials:** the token in a Codex session log of 2026-11-22 (not
+  `GH_TOKEN`), and the SSH key once git goes over HTTPS.
 - [ ] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
   and OMP: rules in the mitm-proxy for `openrouter.ai` and `api.groq.com`, placeholders in the
   agent container. The harness must use `HTTPS_PROXY` and trust the bundle (Node:
@@ -264,8 +263,8 @@ GitHub Actions secrets, after the merge:
   Checked on 2026-12-08 from hetzner in all five: the placeholder in the agent container, no
   `ghp_` in its env, `gh` works through the proxy, `/usr/bin/gh` gets "Bad credentials", and the
   sidecar holds the real token (sha256 prefix `84244d79d1a76e6b`).
-- `GH_TOKEN` in files: still exposed until it is revoked. An old shell snapshot in the Codex HOME
-  (`~/.codex/shell_snapshots/`, mounted in the agent container) holds it.
+- `GH_TOKEN`: revoked and deleted from Vault on 2026-12-10, so the copy in an old Codex shell
+  snapshot is useless.
 - The internal token between cluster-helper and Code Tools: replaced by mTLS.
 - GitHub Actions secrets: environment `production`, `main` only (PR #429), with a deploy key of
   its own (PR #434). The first deploy failed with a wrong key in `production`; with the new key
@@ -280,6 +279,6 @@ GitHub Actions secrets, after the merge:
 - Pull requests opened by the app get no CodeRabbit review (a bot needs a paid seat) and no
   automatic Codex review (Codex ignores bots; `@codex review` from the user works). Another
   review approach is being prepared; a Claude review workflow (PR #437) was closed.
-- Open: reviews of the app's pull requests, revoking the old token and SSH key,
+- Open: reviews of the app's pull requests, the token in the Codex session log, the SSH key,
   git over HTTPS, the LLM and speech-to-text keys, `OPENCODE_PASSWORD`, the shared
   `opencode-data` folder.
