@@ -10,6 +10,7 @@ import { registerCommands } from './commands';
 import { registerDailyNoteWidgets } from './dailyNote/dailyNoteWidgetsManager';
 import { registerRemindersGlobals } from './reminders/registerRemindersGlobals';
 import { registerNoteCalendars } from './noteCalendar/registerNoteCalendars';
+import { registerHowIFeel } from './howIFeel/registerHowIFeel';
 
 export default class SenaevPersonalTools extends Plugin {
 	settings!: SenaevPluginSettings;
@@ -24,6 +25,7 @@ export default class SenaevPersonalTools extends Plugin {
 		registerDailyNoteWidgets(this);
 		registerRemindersGlobals(this);
 		registerNoteCalendars(this);
+		registerHowIFeel(this);
 	}
 
 	async loadSettings() {
