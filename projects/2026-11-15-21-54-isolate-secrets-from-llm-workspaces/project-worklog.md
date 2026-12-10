@@ -1,5 +1,74 @@
 # Worklog
 
+## 2026-12-10 UTC — Classic `GH_TOKEN` revoked
+
+The user revoked the classic `GH_TOKEN` and deleted it from Vault. On `main` no chart reads it:
+the only `GH_TOKEN` left is the agents' placeholder.
+
+```
+$ git grep -n GH_TOKEN origin/main -- provisioning
+provisioning/helm/senaev-com/templates/llm-workspace/_mitm-proxy.tpl:42:- name: GH_TOKEN
+```
+
+## 2026-12-10 UTC — Old repository secrets deleted; reviews of app pull requests
+
+The user deleted the five repository secrets. Their screenshot of Settings → Secrets and
+variables → Actions shows only `REMOTE_SSH_KEY` and `TG_BOT_TOKEN` in `production` and "This
+repository has no secrets." The app token cannot list secrets (403), by design. No run was
+queued or in progress (`gh run list --status queued|in_progress|waiting|pending` empty).
+
+Test PR #436, opened by the app: the merge was refused with `REVIEW_REQUIRED`, also after
+`check` passed. Reviews: CodeRabbit skips it ("authored by a bot without an assigned CodeRabbit
+review seat"; seats need a paid plan, the user is on Free), and Codex answers the app's
+`@codex review` with "create a Codex account"; the user's own comment works. A Claude review
+workflow on `pull_request_target` (PR #437) was closed: the user is preparing another approach.
+
+## 2026-12-09 19:45 UTC — Ruleset on `main` created
+
+`main` was "protected" only by a classic rule with every option off (it blocked force pushes and
+deletions) and a disabled ruleset, so the app could merge anything with green checks. The user
+deleted both and created the ruleset `main`, which I checked from screenshots before saving:
+
+```
+$ gh api repos/senaev/infra.senaev.com/rules/branches/main --jq '.[].type'
+deletion
+non_fast_forward
+required_linear_history
+pull_request
+required_status_checks
+```
+
+Decided: the admin bypass is "for pull requests only", so no one pushes to `main` directly,
+including agents that push with the user's SSH key; "approval of the most recent push" stays off
+for the same reason. The required check is taken only from GitHub Actions.
+
+## 2026-12-09 18:15 UTC — GitHub App tokens deployed and checked; ruleset next
+
+PR #432 was merged (`32f4a2fd`) and deployed (run 48368379640). Checked from hetzner in all five
+agent containers:
+
+```
+=== senaev-claude-code / claude-code
+which gh: /usr/local/bin/gh
+GH_TOKEN: placeholder-mitm-proxy-adds-the-real-token
+secrets in env: 0
+pr list: 421,416,395
+app repos: senaev/senaev.com,senaev/infra.senaev.com
+direct: HTTP 401: Bad credentials (https://api.github.com/graphql)
+sidecar key sha256: b11e71c2d991355c
+sidecar GH_TOKEN set: no
+{"time":"2026-12-09T18:06:42.040Z","event":"listening","port":3128,"hosts":"api.github.com,uploads.github.com"}
+...
+```
+
+The other four print the same; all pods are Running with 0 restarts. The app is also installed
+on the deprecated `senaev/senaev.com`; the user keeps it. Reading repository secrets with the app
+token is refused (`Resource not accessible by integration`), as its permissions intend.
+
+Before this, PR #435 renamed every values field that names a Vault property to end in
+`VaultKey`; the rendered manifests stayed byte-for-byte the same. On `main` the only ruleset is
+disabled, so nothing requires an approval before a merge: that is the next stage.
+
 ## 2026-12-09 17:30 UTC — Actions secrets on `production` deployed; a deploy key of its own
 
 PR #429 was merged (`3d533d35`). The user created `production`: deployment branches only `main`,
