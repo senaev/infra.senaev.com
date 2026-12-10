@@ -13,11 +13,8 @@ export type JobSearchRoundAnswer = {
         link: string | undefined;
         coverLetter: string | undefined;
     };
-    followUps: {
-        title: string;
-        text: string;
-        message: string | undefined;
-    }[];
+    /** One short message for each thing due today, tomorrow or the day after tomorrow. */
+    followUps: string[];
     improveFramework: {
         title: string;
         text: string;
@@ -66,16 +63,12 @@ export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: Record<string, unknown> = objectSch
         title: stringSchema('the company and the role, or what to say when nothing is worth applying'),
         text: stringSchema('what to do and why, at most 135 words and one link'),
         link: nullableStringSchema('the link to the posting, or null'),
-        coverLetter: nullableStringSchema('the draft cover letter, or null'),
+        coverLetter: nullableStringSchema('the draft cover letter, complete and ready to send, at most 180 words before "You can find more information about me here", or null'),
     }),
     followUps: {
         type: 'array',
-        description: 'what is due today, tomorrow or the day after tomorrow, one item each; an empty list when nothing is due',
-        items: objectSchema({
-            title: stringSchema('the company file link and the subject'),
-            text: stringSchema('what to do and why, in one sentence'),
-            message: nullableStringSchema('the draft message, or null'),
-        }),
+        description: 'one message for each thing due today, tomorrow or the day after tomorrow; an empty list when nothing is due',
+        items: stringSchema('the company file link, what is due and when, and what to do, under 35 words'),
     },
     improveFramework: objectSchema({
         title: stringSchema('the change in short'),
@@ -170,15 +163,11 @@ function toAnswer(json: unknown): JobSearchRoundAnswer {
             coverLetter: readOptionalString(apply, 'coverLetter'),
         },
         followUps: followUps.map((item: unknown) => {
-            if (!isObject(item)) {
-                throw new InvalidAnswerError('each item of "followUps" must be an object');
+            if (!isString(item) || item.trim() === '') {
+                throw new InvalidAnswerError('each item of "followUps" must be a non-empty string');
             }
 
-            return {
-                title: readString(item, 'title'),
-                text: readString(item, 'text'),
-                message: readOptionalString(item, 'message'),
-            };
+            return item;
         }),
         improveFramework: {
             title: readString(improveFramework, 'title'),
@@ -272,21 +261,16 @@ export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, date: s
             heading('What\'s broken'),
             broken.trim(),
         ];
-    const followUpParagraphs = followUps.length === 0
-        ? [
-            heading('Follow up'),
-            'Nothing is due in the next three days.',
-        ]
-        : followUps.flatMap((followUp) => [
-            ...recommendation('Follow up', followUp),
-            quote(followUp.message),
-        ]);
+    const followUpList = followUps.length === 0
+        ? 'Nothing is due in the next three days.'
+        : followUps.map((followUp) => `- ${followUp.trim()}`).join('\n');
     const paragraphs = [
         `**Job search round, ${date}**`,
         ...recommendation('Apply', apply),
         apply.link?.trim(),
         quote(apply.coverLetter),
-        ...followUpParagraphs,
+        heading('Follow up'),
+        followUpList,
         ...recommendation('Improve the framework', improveFramework),
         quote(improveFramework.proposedText),
         ...recommendation('Improve my chances', improveChances),

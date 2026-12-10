@@ -14,11 +14,8 @@ const fullAnswer = {
         coverLetter: 'Dear Company A team,\n\nMy name is […].',
     },
     followUps: [
-        {
-            title: '[[Career opportunities in Company B]], the coding invite',
-            text: 'Check your email.',
-            message: 'Hi […], when should I expect the invite?',
-        },
+        '[[Career opportunities in Company B]]: the first call is tomorrow at 10:00 CET; read the questions in the file.',
+        '[[Career opportunities in Company C]]: send the take-home task by the day after tomorrow.',
     ],
     improveFramework: {
         title: 'add a source to [[Job Search Sources]]',
@@ -95,6 +92,20 @@ describe('parseJobSearchRoundAnswer', () => {
         });
     });
 
+    it('refuses a follow-up in the old object format', () => {
+        const result = parse({
+            ...fullAnswer,
+            followUps: [
+                {
+                    title: '[[Career opportunities in Company B]], the coding invite',
+                    text: 'Check your email.',
+                },
+            ],
+        });
+
+        expect(result).toEqual({ error: 'each item of "followUps" must be a non-empty string' });
+    });
+
     it('ignores a referral and a follow-up note from an answer in the old format', () => {
         const result = parse({
             ...fullAnswer,
@@ -147,7 +158,7 @@ describe('parseJobSearchRoundAnswer', () => {
 });
 
 describe('formatJobSearchRoundAnswer', () => {
-    it('renders every part in order, with drafts in quotes', () => {
+    it('renders every part in order, with drafts in quotes and follow-ups as a list', () => {
         const parsed = parseJobSearchRoundAnswer(fullAnswerJson);
 
         if (!('answer' in parsed)) {
@@ -163,9 +174,8 @@ describe('formatJobSearchRoundAnswer', () => {
             'A Staff role. See [[Job Requirements]].',
             'https://example.com/jobs/1',
             '> Dear Company A team,\n>\n> My name is […].',
-            '### Follow up: [[Career opportunities in Company B]], the coding invite',
-            'Check your email.',
-            '> Hi […], when should I expect the invite?',
+            '### Follow up',
+            '- [[Career opportunities in Company B]]: the first call is tomorrow at 10:00 CET; read the questions in the file.\n- [[Career opportunities in Company C]]: send the take-home task by the day after tomorrow.',
             '### Improve the framework: add a source to [[Job Search Sources]]',
             'Two companies were found only there. Proposed text:',
             '> ## Source\n>\n> - **How:** read `/jobs.rss`.',
