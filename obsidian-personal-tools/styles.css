@@ -202,3 +202,30 @@ If your plugin does not need CSS, delete this file.
 a.senaev-calendar-cell:hover {
 	filter: brightness(1.15);
 }
+
+/* Daily notes: the `🩺 How I feel` score selector above the evening reminders. */
+
+.senaev-how-i-feel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+	margin-block: var(--size-4-3);
+}
+
+.senaev-how-i-feel-scores {
+	display: grid;
+	grid-template-columns: repeat(11, minmax(0, 1fr));
+	gap: var(--size-2-2);
+}
+
+.senaev-how-i-feel-scores button {
+	padding: 0;
+	min-width: 0;
+	height: 2em;
+	font-variant-numeric: tabular-nums;
+}
+
+.senaev-how-i-feel-scores button.is-selected {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}

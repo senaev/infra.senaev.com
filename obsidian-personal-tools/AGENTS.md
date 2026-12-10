@@ -11,6 +11,7 @@ keep it to the plugin lifecycle and put each feature in its own folder under `sr
 - `src/milestones/`: birthdays and holidays from note properties. The rules are data in `senaev-utils/src/obsidianMilestones/milestones.json` (bundled at build time); calculated dates are RRULEs, tested against `rule-test-vectors.json`.
 - `src/noteCalendar/`: heatmap calendars for notes with `reminders-calendar: true` or `mentions-calendar: true`. The logic is in `senaev-utils/src/obsidianCalendar/`. `tasksPluginAdapter.ts` is the only file that reads the Tasks plugin (`getTasks()` is not a documented API).
 - `src/headingSync/`: renames a note after its first H1 and adds a missing H1. It never overwrites a file and never changes an existing H1.
+- `src/howIFeel/`: the 0–10 `🩺 How I feel` selector in daily notes, under the `---` that follows the diary marker. It writes the `how-i-feel` frontmatter property.
 - `src/commands/`: editor and link commands.
 
 Flags in frontmatter (`milestones-hidden`, the calendar flags) count only as the YAML boolean `true`.
