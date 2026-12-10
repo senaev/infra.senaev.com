@@ -13,7 +13,7 @@ export type JobSearchRoundAnswer = {
         link: string | undefined;
         coverLetter: string | undefined;
     };
-    /** One short message for each thing due today, tomorrow or the day after tomorrow. */
+    /** One message for each thing due today, tomorrow or the day after tomorrow. */
     followUps: string[];
     improveFramework: {
         title: string;
@@ -61,21 +61,21 @@ function objectSchema(properties: Record<string, Record<string, unknown>>) {
 export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: Record<string, unknown> = objectSchema({
     apply: objectSchema({
         title: stringSchema('the company and the role, or what to say when nothing is worth applying'),
-        text: stringSchema('what to do and why, at most 135 words and one link'),
+        text: stringSchema('what to do and why'),
         link: nullableStringSchema('the link to the posting, or null'),
-        coverLetter: nullableStringSchema('the draft cover letter, complete and ready to send, at most 180 words before "You can find more information about me here", or null'),
+        coverLetter: nullableStringSchema('the draft cover letter, complete and ready to send, or null'),
     }),
     followUps: {
         type: 'array',
         items: { type: 'string' },
     },
     improveFramework: objectSchema({
-        title: stringSchema('the change in short'),
+        title: stringSchema('the change'),
         text: stringSchema('what to change and why'),
         proposedText: nullableStringSchema('the text to add to a note, or null'),
     }),
     improveChances: objectSchema({
-        title: stringSchema('the change in short'),
+        title: stringSchema('the change'),
         text: stringSchema('what to change, why, and the first concrete step'),
     }),
     broken: nullableStringSchema('the What\'s broken paragraph, or null'),
