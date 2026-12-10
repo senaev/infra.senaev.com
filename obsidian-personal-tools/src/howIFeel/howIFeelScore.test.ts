@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { renderDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
-import { findHowIFeelLine, parseHowIFeelScore } from './howIFeelScore';
+import { extractFrontmatterYaml, parseHowIFeelScore } from './howIFeelScore';
 
 void test('reads only whole scores from 0 to 10', () => {
 	assert.equal(parseHowIFeelScore(0), 0);
@@ -12,17 +11,9 @@ void test('reads only whole scores from 0 to 10', () => {
 	}
 });
 
-void test('puts the selector under the separator before the evening reminders', () => {
-	const lines = renderDailyNote('2026-12-10').split('\n');
-	const index = findHowIFeelLine(lines);
-
-	assert.ok(index !== undefined);
-	assert.equal(lines[index], '---');
-	assert.equal(lines[index - 2], '⬆️ Daily Note ⬆️');
-});
-
-void test('falls back to the diary marker and skips notes without it', () => {
-	assert.equal(findHowIFeelLine(['text', '⬆️ Daily Note ⬆️']), 1);
-	assert.equal(findHowIFeelLine(['⬆️ Daily Note ⬆️', '', '- [ ] [[Journal]]']), 0);
-	assert.equal(findHowIFeelLine(['just a note', '---']), undefined);
+void test('extracts the frontmatter of the editor text', () => {
+	assert.equal(extractFrontmatterYaml('---\nhow-i-feel: 7\ntags: [a]\n---\n\ntext'), 'how-i-feel: 7\ntags: [a]');
+	assert.equal(extractFrontmatterYaml('---\n---\n'), '');
+	assert.equal(extractFrontmatterYaml('text\n---\nhow-i-feel: 7\n---'), undefined);
+	assert.equal(extractFrontmatterYaml('---\nhow-i-feel: 7'), undefined);
 });

@@ -2,6 +2,7 @@ import { MarkdownView, Plugin } from 'obsidian';
 import { getDailyNoteDate } from './dailyNotePath';
 import { renderDailyNoteFooterContent, renderDailyNoteHeaderContent } from './dailyNoteContent';
 import { createDailyNoteEditorExtension } from './dailyNoteEditorExtension';
+import { HOW_I_FEEL_PROPERTY, parseHowIFeelScore } from '../howIFeel/howIFeelScore';
 
 const HEADER_CLASS = 'senaev-daily-note-header';
 const FOOTER_CLASS = 'senaev-daily-note-footer';
@@ -38,7 +39,11 @@ function updateReadingViewWidgets(view: MarkdownView): void {
 
 	const footer = existingFooter ?? containerEl.createDiv({ cls: FOOTER_CLASS });
 	containerEl.appendChild(footer);
-	renderDailyNoteFooterContent(view.app, footer, noteDate);
+	const file = view.file;
+	if (file) {
+		const frontmatter = view.app.metadataCache.getFileCache(file)?.frontmatter;
+		renderDailyNoteFooterContent(view.app, footer, noteDate, file, parseHowIFeelScore(frontmatter?.[HOW_I_FEEL_PROPERTY]));
+	}
 }
 
 /** Runs `updateReadingViewWidgets` for every currently open Markdown view. */

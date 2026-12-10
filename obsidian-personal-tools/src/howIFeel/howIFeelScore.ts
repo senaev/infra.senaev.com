@@ -1,5 +1,3 @@
-import { DIARY_RECORD_MARKER } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
-
 /** The daily note property that keeps the score of the day. */
 export const HOW_I_FEEL_PROPERTY = 'how-i-feel';
 
@@ -15,28 +13,15 @@ export function parseHowIFeelScore(value: unknown): number | undefined {
 	return typeof score === 'number' && Number.isInteger(score) && score >= 0 && score <= 10 ? score : undefined;
 }
 
-/**
- * The index of the line that the selector goes under: the `---` line that separates the diary from the
- * evening reminders, or the diary marker itself when there is no such line. `undefined` without a marker.
- */
-export function findHowIFeelLine(lines: readonly string[]): number | undefined {
-	const marker = lines.findIndex((line) => line.trim() === DIARY_RECORD_MARKER);
+/** The YAML between the opening and closing `---` lines of `text`, or `undefined` without frontmatter. */
+export function extractFrontmatterYaml(text: string): string | undefined {
+	const lines = text.split('\n');
 
-	if (marker === -1) {
+	if (lines[0]?.trimEnd() !== '---') {
 		return undefined;
 	}
 
-	for (let index = marker + 1; index < lines.length; index++) {
-		const line = lines[index]?.trim();
+	const end = lines.findIndex((line, index) => index > 0 && line.trimEnd() === '---');
 
-		if (line === '---') {
-			return index;
-		}
-
-		if (line !== '') {
-			return marker;
-		}
-	}
-
-	return marker;
+	return end === -1 ? undefined : lines.slice(1, end).join('\n');
 }

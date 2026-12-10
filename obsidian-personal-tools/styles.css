@@ -203,26 +203,30 @@ a.senaev-calendar-cell:hover {
 	filter: brightness(1.15);
 }
 
-/* Daily notes: the `🩺 How I feel` score selector above the evening reminders. */
+/* Daily notes: the `🩺 How I feel` score selector, first in the footer. The link and the scores share
+   one line; on a narrow screen the scores wrap under the link. */
 
 .senaev-how-i-feel {
 	display: flex;
-	flex-direction: column;
-	gap: var(--size-4-2);
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-2-2) var(--size-4-2);
 	margin-block: var(--size-4-3);
 }
 
 .senaev-how-i-feel-scores {
-	display: grid;
-	grid-template-columns: repeat(11, minmax(0, 1fr));
-	gap: var(--size-2-2);
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-2-1);
 }
 
 .senaev-how-i-feel-scores button {
+	width: 1.9em;
+	height: 1.7em;
 	padding: 0;
-	min-width: 0;
-	height: 2em;
+	font-size: var(--font-ui-small);
 	font-variant-numeric: tabular-nums;
+	cursor: pointer;
 }
 
 .senaev-how-i-feel-scores button.is-selected {
