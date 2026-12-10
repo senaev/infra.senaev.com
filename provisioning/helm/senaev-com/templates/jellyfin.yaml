@@ -39,7 +39,7 @@ spec:
               add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"]
           resources:
             limits:
-              {{ .Values.jellyfin.gpuResource }}: 1
+              gpu.intel.com/i915: 1
           env:
             - name: PUID
               value: "1000"

@@ -162,19 +162,6 @@ jellyfin:
   volumePath: volumes/jellyfin
   vps: senaev-media
   webuiPort: 8096
-  # The GPU for Quick Sync transcoding, from intelGpuPlugin.
-  gpuResource: gpu.intel.com/i915
-
-# Registers the Intel GPU of each listed node as gpu.intel.com/<driver>, so pods get /dev/dri
-# without privileged mode (templates/intel-gpu-plugin.yaml).
-intelGpuPlugin:
-  enabled: true
-  imageTag: 0.37.3
-  vpsList:
-    - senaev-media
-  # How many containers can use one GPU at once: Jellyfin, and Unmanic and llm-server when they
-  # move to the plugin.
-  sharedDevNum: 3
 
 clusterHelper:
   enabled: true
