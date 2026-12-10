@@ -36,7 +36,7 @@ const MESSAGE = [
     '### Apply: nothing this round',
     'No new position fits.',
     '### Follow up',
-    'Nothing needs your move now.',
+    'Nothing is due in the next three days.',
     '### Improve the framework: nothing',
     'No change.',
     '### Improve my chances: practice live coding',
