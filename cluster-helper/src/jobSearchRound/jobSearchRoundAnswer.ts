@@ -18,8 +18,6 @@ export type JobSearchRoundAnswer = {
         text: string;
         message: string | undefined;
     }[];
-    /** The companies that wait for an answer and need no move from me. */
-    followUpNote: string | undefined;
     improveFramework: {
         title: string;
         text: string;
@@ -72,14 +70,13 @@ export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: Record<string, unknown> = objectSch
     }),
     followUps: {
         type: 'array',
-        description: 'an empty list when nothing needs my move',
+        description: 'what is due today, tomorrow or the day after tomorrow, one item each; an empty list when nothing is due',
         items: objectSchema({
             title: stringSchema('the company file link and the subject'),
             text: stringSchema('what to do and why, in one sentence'),
             message: nullableStringSchema('the draft message, or null'),
         }),
     },
-    followUpNote: nullableStringSchema('one line about the companies that wait and need no move from me, or null'),
     improveFramework: objectSchema({
         title: stringSchema('the change in short'),
         text: stringSchema('what to change and why'),
@@ -183,7 +180,6 @@ function toAnswer(json: unknown): JobSearchRoundAnswer {
                 message: readOptionalString(item, 'message'),
             };
         }),
-        followUpNote: readOptionalString(json, 'followUpNote'),
         improveFramework: {
             title: readString(improveFramework, 'title'),
             text: readString(improveFramework, 'text'),
@@ -268,7 +264,7 @@ function recommendation(kind: string, { title, text }: { title: string; text: st
 /** The answer as one Markdown message: the same text goes to Telegram and to the LLM Recommendations Log. */
 export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, date: string, time: string): string {
     const {
-        apply, followUps, followUpNote, improveFramework, improveChances, broken,
+        apply, followUps, improveFramework, improveChances, broken,
     } = answer;
     const brokenParagraphs = broken === undefined
         ? []
@@ -279,7 +275,7 @@ export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, date: s
     const followUpParagraphs = followUps.length === 0
         ? [
             heading('Follow up'),
-            'Nothing needs your move now.',
+            'Nothing is due in the next three days.',
         ]
         : followUps.flatMap((followUp) => [
             ...recommendation('Follow up', followUp),
@@ -291,7 +287,6 @@ export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, date: s
         apply.link?.trim(),
         quote(apply.coverLetter),
         ...followUpParagraphs,
-        followUpNote?.trim(),
         ...recommendation('Improve the framework', improveFramework),
         quote(improveFramework.proposedText),
         ...recommendation('Improve my chances', improveChances),

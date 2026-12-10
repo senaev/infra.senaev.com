@@ -20,7 +20,6 @@ const fullAnswer = {
             message: 'Hi […], when should I expect the invite?',
         },
     ],
-    followUpNote: '[[Career opportunities in Company C]] waits for the company.',
     improveFramework: {
         title: 'add a source to [[Job Search Sources]]',
         text: 'Two companies were found only there. Proposed text:',
@@ -82,7 +81,6 @@ describe('parseJobSearchRoundAnswer', () => {
                     coverLetter: undefined,
                 },
                 followUps: [],
-                followUpNote: undefined,
                 improveFramework: {
                     title: 'nothing',
                     text: 'No change.',
@@ -97,9 +95,10 @@ describe('parseJobSearchRoundAnswer', () => {
         });
     });
 
-    it('ignores a referral from an answer in the old format', () => {
+    it('ignores a referral and a follow-up note from an answer in the old format', () => {
         const result = parse({
             ...fullAnswer,
+            followUpNote: '[[Career opportunities in Company C]] waits for the company.',
             apply: {
                 ...fullAnswer.apply,
                 referral: {
@@ -167,7 +166,6 @@ describe('formatJobSearchRoundAnswer', () => {
             '### Follow up: [[Career opportunities in Company B]], the coding invite',
             'Check your email.',
             '> Hi […], when should I expect the invite?',
-            '[[Career opportunities in Company C]] waits for the company.',
             '### Improve the framework: add a source to [[Job Search Sources]]',
             'Two companies were found only there. Proposed text:',
             '> ## Source\n>\n> - **How:** read `/jobs.rss`.',
@@ -188,7 +186,6 @@ describe('formatJobSearchRoundAnswer', () => {
                 coverLetter: undefined,
             },
             followUps: [],
-            followUpNote: undefined,
             improveFramework: {
                 title: 'nothing',
                 text: 'No change.',
@@ -207,7 +204,7 @@ describe('formatJobSearchRoundAnswer', () => {
             '### Apply: nothing this round',
             'No new position fits.',
             '### Follow up',
-            'Nothing needs your move now.',
+            'Nothing is due in the next three days.',
             '### Improve the framework: nothing',
             'No change.',
             '### Improve my chances: practice live coding',
