@@ -67,8 +67,7 @@ export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: Record<string, unknown> = objectSch
     }),
     followUps: {
         type: 'array',
-        description: 'one message for each thing due today, tomorrow or the day after tomorrow; an empty list when nothing is due',
-        items: stringSchema('the company file link, what is due and when, and what to do, under 35 words'),
+        items: { type: 'string' },
     },
     improveFramework: objectSchema({
         title: stringSchema('the change in short'),
