@@ -269,13 +269,17 @@ GitHub Actions secrets, after the merge:
 - The internal token between cluster-helper and Code Tools: replaced by mTLS.
 - GitHub Actions secrets: environment `production`, `main` only (PR #429), with a deploy key of
   its own (PR #434). The first deploy failed with a wrong key in `production`; with the new key
-  the re-run passed `sync-provisioning`, on 2026-12-09.
+  the re-run passed `sync-provisioning`, on 2026-12-09. The old repository secrets were deleted
+  on 2026-12-10: no repository secrets remain, and no run was queued or running.
 - `gh` acts as the GitHub App, with tokens made by the mitm-proxy (PR #432). Checked on
   2026-12-09 from hetzner in all five agent containers: `gh pr list` works, `/usr/bin/gh` gets
   "Bad credentials", no `ghp_`, `ghs_` or private key in the agent's env, and the sidecar has the
   app key (sha256 prefix `b11e71c2d991355c`) and no `GH_TOKEN`.
 - `main`: ruleset with 1 required approval, stale approvals dismissed, the `check` status from
   GitHub Actions; the admin bypasses only through pull requests (2026-12-09).
-- Open: deleting the old repository secrets, revoking the old token and SSH key,
+- Pull requests opened by the app get no CodeRabbit review (a bot needs a paid seat) and no
+  automatic Codex review (Codex ignores bots; `@codex review` from the user works). Another
+  review approach is being prepared; a Claude review workflow (PR #437) was closed.
+- Open: reviews of the app's pull requests, revoking the old token and SSH key,
   git over HTTPS, the LLM and speech-to-text keys, `OPENCODE_PASSWORD`, the shared
   `opencode-data` folder.

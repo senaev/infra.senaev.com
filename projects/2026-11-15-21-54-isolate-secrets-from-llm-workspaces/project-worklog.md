@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-10 UTC — Old repository secrets deleted; reviews of app pull requests
+
+The user deleted the five repository secrets. Their screenshot of Settings → Secrets and
+variables → Actions shows only `REMOTE_SSH_KEY` and `TG_BOT_TOKEN` in `production` and "This
+repository has no secrets." The app token cannot list secrets (403), by design. No run was
+queued or in progress (`gh run list --status queued|in_progress|waiting|pending` empty).
+
+Test PR #436, opened by the app: the merge was refused with `REVIEW_REQUIRED`, also after
+`check` passed. Reviews: CodeRabbit skips it ("authored by a bot without an assigned CodeRabbit
+review seat"; seats need a paid plan, the user is on Free), and Codex answers the app's
+`@codex review` with "create a Codex account"; the user's own comment works. A Claude review
+workflow on `pull_request_target` (PR #437) was closed: the user is preparing another approach.
+
 ## 2026-12-09 19:45 UTC — Ruleset on `main` created
 
 `main` was "protected" only by a classic rule with every option off (it blocked force pushes and
