@@ -4,7 +4,7 @@
 {{- range $name, $server := .Values.claudeCode.mcp }}
 {{- $_ := set $mcpServers $name (dict "type" "http" "url" $server.url) }}
 {{- end }}
-{{- $keys := list .Values.git.githubApp.privateKeyVaultKey .Values.git.githubAdminCommentTokenVaultKey .Values.git.sshPrivateKeyVaultKey }}
+{{- $keys := include "senaev-com.llmWorkspace.vaultKeys" .Values.git | fromJsonArray }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-claude-code-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
 ---
 apiVersion: cert-manager.io/v1
