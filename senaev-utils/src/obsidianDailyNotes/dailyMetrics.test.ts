@@ -2,12 +2,14 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { readDailyMetrics, readDailyMetricValue } from './dailyMetrics';
+import {
+    dailyMetricValueQuality, readDailyMetrics, readDailyMetricValue,
+} from './dailyMetrics';
 
 const scale = {
-    'evening-metric': 'mood',
-    'evening-metric-min': 0,
-    'evening-metric-max': 10,
+    'daily-metric': 'mood',
+    'daily-metric-min': 0,
+    'daily-metric-max': 10,
 };
 
 describe('readDailyMetrics', () => {
@@ -17,9 +19,9 @@ describe('readDailyMetrics', () => {
             {
                 path: 'habits/Sleep.md',
                 frontmatter: {
-                    'evening-metric': 'sleep',
-                    'evening-metric-min': 1,
-                    'evening-metric-max': 5,
+                    'daily-metric': 'sleep',
+                    'daily-metric-min': 1,
+                    'daily-metric-max': 5,
                 },
             },
             {
@@ -41,44 +43,103 @@ describe('readDailyMetrics', () => {
                 property: 'mood',
                 min: 0,
                 max: 10,
+                higherIsBetter: true,
             },
             {
                 notePath: 'habits/Sleep.md',
                 property: 'sleep',
                 min: 1,
                 max: 5,
+                higherIsBetter: true,
             },
         ]);
         expect(invalid).toEqual([]);
     });
 
+    it('sorts by order, then by path, and reads the direction of the scale', () => {
+        const notes = [
+            {
+                path: 'A.md',
+                frontmatter: {
+                    ...scale,
+                    'daily-metric': 'a',
+                },
+            },
+            {
+                path: 'B.md',
+                frontmatter: {
+                    ...scale,
+                    'daily-metric': 'b',
+                    'daily-metric-order': 20,
+                    'daily-metric-higher-is-better': false,
+                },
+            },
+            {
+                path: 'C.md',
+                frontmatter: {
+                    ...scale,
+                    'daily-metric': 'c',
+                    'daily-metric-order': 10,
+                    'daily-metric-higher-is-better': true,
+                },
+            },
+            {
+                path: 'D.md',
+                frontmatter: {
+                    ...scale,
+                    'daily-metric': 'd',
+                    'daily-metric-order': null,
+                },
+            },
+        ];
+        const metrics = readDailyMetrics(notes, () => {
+            throw new Error('Unexpected invalid metric');
+        });
+        const summary = metrics.map(({ property, higherIsBetter }) => `${property}:${String(higherIsBetter)}`);
+
+        expect(summary).toEqual([
+            'c:true',
+            'b:false',
+            'a:true',
+            'd:true',
+        ]);
+    });
+
     it('reports invalid definitions and a property used twice', () => {
         const invalid: string[][] = [];
         const notes = [
-            { 'evening-metric': 'has space' },
-            { 'evening-metric': 42 },
-            { 'evening-metric': '' },
+            { 'daily-metric': 'has space' },
+            { 'daily-metric': 42 },
+            { 'daily-metric': '' },
             {
                 ...scale,
-                'evening-metric-min': '0',
+                'daily-metric-min': '0',
             },
             {
                 ...scale,
-                'evening-metric-max': 0,
+                'daily-metric-max': 0,
             },
             {
                 ...scale,
-                'evening-metric-max': 2.5,
+                'daily-metric-max': 2.5,
             },
             {
                 ...scale,
-                'evening-metric-max': 100,
+                'daily-metric-max': 100,
+            },
+            {
+                ...scale,
+                'daily-metric-order': 'first',
+            },
+            {
+                ...scale,
+                'daily-metric-higher-is-better': 'no',
             },
             scale,
             scale,
         ].map((frontmatter, index) => {
             return {
-                path: `Note ${index}.md`,
+                path: `Note ${String(index).padStart(2, '0')}.md`,
                 frontmatter,
             };
         });
@@ -89,39 +150,47 @@ describe('readDailyMetrics', () => {
 
         const notePaths = metrics.map(({ notePath }) => notePath);
 
-        expect(notePaths).toEqual(['Note 7.md']);
+        expect(notePaths).toEqual(['Note 09.md']);
         expect(invalid).toEqual([
             [
-                'Note 0.md',
-                'evening-metric',
+                'Note 00.md',
+                'daily-metric',
             ],
             [
-                'Note 1.md',
-                'evening-metric',
+                'Note 01.md',
+                'daily-metric',
             ],
             [
-                'Note 2.md',
-                'evening-metric',
+                'Note 02.md',
+                'daily-metric',
             ],
             [
-                'Note 3.md',
-                'evening-metric-min',
+                'Note 03.md',
+                'daily-metric-min',
             ],
             [
-                'Note 4.md',
-                'evening-metric-max',
+                'Note 04.md',
+                'daily-metric-max',
             ],
             [
-                'Note 5.md',
-                'evening-metric-max',
+                'Note 05.md',
+                'daily-metric-max',
             ],
             [
-                'Note 6.md',
-                'evening-metric-max',
+                'Note 06.md',
+                'daily-metric-max',
             ],
             [
-                'Note 8.md',
-                'evening-metric',
+                'Note 07.md',
+                'daily-metric-order',
+            ],
+            [
+                'Note 08.md',
+                'daily-metric-higher-is-better',
+            ],
+            [
+                'Note 10.md',
+                'daily-metric',
             ],
         ]);
     });
@@ -133,6 +202,7 @@ describe('readDailyMetricValue', () => {
         property: 'mood',
         min: 1,
         max: 5,
+        higherIsBetter: true,
     };
 
     it('reads whole numbers in the range, also written as text', () => {
@@ -165,5 +235,45 @@ describe('readDailyMetricValue', () => {
         const withoutFrontmatter = readDailyMetricValue(metric, undefined);
 
         expect(withoutFrontmatter).toBeUndefined();
+    });
+});
+
+describe('dailyMetricValueQuality', () => {
+    const better = {
+        notePath: 'Mood.md',
+        property: 'mood',
+        min: 0,
+        max: 10,
+        higherIsBetter: true,
+    };
+    const worse = {
+        ...better,
+        higherIsBetter: false,
+    };
+
+    it('goes from 0 for the worst value to 1 for the best', () => {
+        const qualities = [
+            0,
+            5,
+            10,
+        ].map((value) => [
+            dailyMetricValueQuality(better, value),
+            dailyMetricValueQuality(worse, value),
+        ]);
+
+        expect(qualities).toEqual([
+            [
+                0,
+                1,
+            ],
+            [
+                0.5,
+                0.5,
+            ],
+            [
+                1,
+                0,
+            ],
+        ]);
     });
 });
