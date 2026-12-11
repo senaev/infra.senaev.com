@@ -6,6 +6,7 @@
 {{- end }}
 {{- if .Values.git }}
 {{- $keys = append $keys .Values.git.githubApp.privateKeyVaultKey }}
+{{- $keys = append $keys .Values.git.githubAdminCommentTokenVaultKey }}
 {{- $keys = append $keys .Values.git.sshPrivateKeyVaultKey }}
 {{- end }}
 {{- $keys | uniq | sortAlpha | toJson }}

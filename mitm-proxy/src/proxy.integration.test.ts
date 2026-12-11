@@ -249,6 +249,26 @@ describe('mitm proxy', () => {
         });
     });
 
+    it('answers a request to the proxy itself from its local route', async () => {
+        await withProxy({}, async (proxyPort) => {
+            const local = await send({
+                host: '127.0.0.1',
+                port: proxyPort,
+                path: '/local/1',
+                headers: {},
+            });
+            const other = await send({
+                host: '127.0.0.1',
+                port: proxyPort,
+                path: '/other',
+                headers: {},
+            });
+
+            expect(local.status).toBe(201);
+            expect(other.status).toBe(405);
+        });
+    });
+
     it('logs requests without headers or query', async () => {
         const logs: LogEntry[] = [];
 
@@ -333,6 +353,12 @@ async function withSecretProxy(
         rules,
         certificates: proxyCertificates,
         log: (entry) => logs.push(entry),
+        localRoutes: new Map([
+            [
+                '/local/',
+                (_request, response) => response.writeHead(201).end('local'),
+            ],
+        ]),
     });
     const request = vi.spyOn(https, 'request').mockImplementation(((
         options: https.RequestOptions,

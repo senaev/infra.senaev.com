@@ -17,6 +17,13 @@
         secretKeyRef:
           name: {{ .secretName }}
           key: {{ .context.Values.git.githubApp.privateKeyVaultKey }}
+    - name: CODEX_REVIEW_REPOSITORY
+      value: {{ .context.Values.mitmProxy.codexReviewRepository | quote }}
+    - name: GITHUB_ADMIN_COMMENT_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: {{ .secretName }}
+          key: {{ .context.Values.git.githubAdminCommentTokenVaultKey }}
   startupProbe:
     exec:
       command:
@@ -51,6 +58,10 @@
   mountPath: /usr/local/bin/gh
   subPath: gh
   readOnly: true
+- name: mitm-proxy-gh
+  mountPath: /usr/local/bin/request-codex-review
+  subPath: request-codex-review
+  readOnly: true
 {{- end -}}
 
 {{- define "senaev-com.llmWorkspace.mitmProxy.volumes" -}}
@@ -77,4 +88,13 @@ data:
     export SSL_CERT_FILE=/mitm-proxy/ca-bundle.crt
     unset NO_PROXY no_proxy
     exec /usr/bin/gh "$@"
+  request-codex-review: |
+    #!/bin/sh
+    case "${1-}" in
+      ''|*[!0-9]*)
+        echo "Usage: request-codex-review <pull request number> (in {{ .Values.mitmProxy.codexReviewRepository }})" >&2
+        exit 2 ;;
+    esac
+    exec curl --silent --show-error --fail-with-body --noproxy '*' -X POST \
+      "http://127.0.0.1:{{ .Values.mitmProxy.port }}/codex-review/$1"
 {{- end -}}

@@ -7,6 +7,7 @@ import { convertAndAssertPositiveInteger } from 'senaev-utils/src/types/Number/P
 import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 
 import { createCertificates } from './certificates';
+import { CODEX_REVIEW_PATH, createCodexReviewListener } from './codexReview';
 import { createGitHubAppTokenSource } from './githubAppToken';
 import { createMitmProxy, type LogEntry } from './proxy';
 import { parseRules, type Variables } from './rules';
@@ -23,13 +24,15 @@ function log(entry: LogEntry): void {
     })}\n`);
 }
 
+const githubAppToken = createGitHubAppTokenSource({
+    clientId: requireEnv('GITHUB_APP_CLIENT_ID'),
+    installationId: requireEnv('GITHUB_APP_INSTALLATION_ID'),
+    privateKey: requireEnv('GITHUB_APP_PRIVATE_KEY'),
+});
+
 const variables: Variables = {
     ...process.env,
-    GITHUB_APP_TOKEN: createGitHubAppTokenSource({
-        clientId: requireEnv('GITHUB_APP_CLIENT_ID'),
-        installationId: requireEnv('GITHUB_APP_INSTALLATION_ID'),
-        privateKey: requireEnv('GITHUB_APP_PRIVATE_KEY'),
-    }),
+    GITHUB_APP_TOKEN: githubAppToken,
 };
 
 const rulesJson = requireEnv('MITM_RULES');
@@ -45,6 +48,17 @@ createMitmProxy({
     rules,
     certificates,
     log,
+    localRoutes: new Map([
+        [
+            CODEX_REVIEW_PATH,
+            createCodexReviewListener({
+                repository: requireEnv('CODEX_REVIEW_REPOSITORY'),
+                appToken: githubAppToken,
+                adminCommentToken: requireEnv('GITHUB_ADMIN_COMMENT_TOKEN'),
+                log,
+            }),
+        ],
+    ]),
 }).listen(PORT, '127.0.0.1', () => {
     log({
         event: 'listening',
