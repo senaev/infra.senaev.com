@@ -18,6 +18,13 @@ import { prepareNewFilePath } from './rootRelativePath';
 import { replaceExactlyOnceAsync } from './textEdits';
 import { withFileMutation } from './withFileMutation';
 
+// The diff runs in this thread: createFileDiffAsync.integration.test.ts tests the real worker.
+vi.mock(import('./createFileDiffAsync'), async () => {
+    const { createFileDiffInThread } = await import('./testing/createFileDiffInThread');
+
+    return { createFileDiffAsync: vi.fn(createFileDiffInThread) };
+});
+
 let root: string;
 
 beforeEach(async () => {
@@ -34,7 +41,7 @@ afterEach(async () => {
 });
 
 describe('explicit file execution capabilities', () => {
-    it('reads, edits, computes a worker diff and publishes using only explicit capabilities', async () => {
+    it('reads, edits, computes a diff and publishes using only explicit capabilities', async () => {
         const file = join(root, 'sample.md');
         const ownChanges = new Set<string>();
         const execution = createCommandExecution({ changedPath: (path) => ownChanges.add(path) });

@@ -5,7 +5,8 @@ import {
 import {
     addDays, type CalendarDay, formatIsoCalendarDay,
 } from './calendarDay';
-import { readFixture } from './fixtures/readFixture';
+// Copied from `obsidian-personal-tools/src/milestones/`; keep both copies in sync.
+import ruleTestVectors from './fixtures/rule-test-vectors.json';
 import { ruleOccursOn } from './ruleOccursOn';
 
 interface RuleTestVector {
@@ -15,7 +16,7 @@ interface RuleTestVector {
     dates: string[];
 }
 
-const { vectors } = readFixture('rule-test-vectors.json') as { vectors: RuleTestVector[] };
+const { vectors }: { vectors: RuleTestVector[] } = ruleTestVectors;
 
 function daysOfYear(year: number): CalendarDay[] {
     const days: CalendarDay[] = [];
@@ -52,8 +53,9 @@ describe('rule-test-vectors.json', () => {
 });
 
 describe('last Sunday of November', () => {
-    it('matches exactly one November Sunday in the last week, 1990-2060', () => {
-        for (let year = 1990; year <= 2060; year += 1) {
+    // In 2020-2030, 30 November falls on each day of the week, in leap and common years.
+    it('matches exactly one November Sunday in the last week, 2020-2030', () => {
+        for (let year = 2020; year <= 2030; year += 1) {
             const matches = daysOfYear(year).filter((day) => ruleOccursOn('FREQ=YEARLY;BYMONTH=11;BYDAY=-1SU', day));
 
             expect(matches).toHaveLength(1);

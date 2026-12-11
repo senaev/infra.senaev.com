@@ -8,8 +8,8 @@ import { createTestVault, type TestVault } from '../createTestVault';
 
 import { searchTool } from './searchTool';
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-    const original = await importOriginal<typeof import('node:fs/promises')>();
+vi.mock('node:fs/promises', async () => {
+    const { memoryFsPromises: original } = await import('senaev-utils/src/files/testing/memoryFs.js');
 
     return {
         ...original,
@@ -255,7 +255,7 @@ describe('searchTool', () => {
             'locked.md': 'word',
         });
 
-        const original = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+        const { memoryFsPromises: original } = await import('senaev-utils/src/files/testing/memoryFs.js');
         const deniedPath = path('locked.md');
         const readError = Object.assign(new Error(`EACCES: permission denied, open '${deniedPath}'`), {
             code: 'EACCES',

@@ -234,7 +234,7 @@ describe('all managed file tools', { timeout: 60000 }, () => {
                     result: { code: 'cancelled' },
                 });
         });
-    }, 10000);
+    });
 
     it.each([
         'queued',
@@ -275,7 +275,7 @@ describe('all managed file tools', { timeout: 60000 }, () => {
                     operation: { state: 'timed_out' },
                 });
         }
-    }, 10000);
+    });
 
     it('retains stale-hash conflicts and failed patches without publishing a partial file', async () => {
         for (const tool of [

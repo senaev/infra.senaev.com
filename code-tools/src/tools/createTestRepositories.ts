@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
     mkdir, mkdtemp, realpath, rm, writeFile,
 } from 'node:fs/promises';
@@ -13,77 +12,45 @@ export type TestRepositories = {
     root: string;
     /** The absolute path of a file in a test repository. */
     path: (repository: string, relativePath?: string) => string;
-    git: (repository: string, args: readonly string[]) => string;
     remove: () => Promise<void>;
 };
 
-const TEST_GIT_ENV = {
-    // The machine's own git config, hooks included, must not change or slow down the tests.
-    GIT_CONFIG_GLOBAL: '/dev/null',
-    GIT_CONFIG_NOSYSTEM: '1',
-    GIT_AUTHOR_NAME: 'Test',
-    GIT_AUTHOR_EMAIL: 'test@example.com',
-    GIT_COMMITTER_NAME: 'Test',
-    GIT_COMMITTER_EMAIL: 'test@example.com',
-};
-
-/** A temporary folder with one committed git repository per entry, for tests only. */
+/**
+ * A temporary folder with one folder per repository, for tests only. Tests keep files in
+ * memory, so each repository gets a `.git/HEAD` marker instead of a real `git init`.
+ */
 export async function createTestRepositories(repos: Record<string, Record<string, string>>): Promise<TestRepositories> {
     const tempDirectory = tmpdir();
     const tempDirectoryPrefix = join(tempDirectory, 'code-tools-test-');
     const createdDirectory = await mkdtemp(tempDirectoryPrefix);
     const root = await realpath(createdDirectory);
-    const config = createCodeToolsConfig({
-        ...process.env,
-        ...TEST_GIT_ENV,
-    });
-    const git = (repository: string, args: readonly string[]) => execFileSync('git', args, {
-        cwd: join(root, repository),
-        env: config.commandEnv,
-        encoding: 'utf8',
-    });
+    const config = createCodeToolsConfig(process.env);
 
     for (const [
         repository,
         files,
     ] of Object.entries(repos)) {
-        const repositoryPath = join(root, repository);
-
-        await mkdir(repositoryPath);
+        const repositoryFiles = {
+            '.git/HEAD': 'ref: refs/heads/main\n',
+            ...files,
+        };
 
         for (const [
             relativePath,
             content,
-        ] of Object.entries(files)) {
-            const filePath = join(repositoryPath, relativePath);
+        ] of Object.entries(repositoryFiles)) {
+            const filePath = join(root, repository, relativePath);
             const directory = dirname(filePath);
 
             await mkdir(directory, { recursive: true });
             await writeFile(filePath, content, 'utf8');
         }
-
-        git(repository, [
-            'init',
-            '--quiet',
-            '--initial-branch=main',
-        ]);
-        git(repository, [
-            'add',
-            '--all',
-        ]);
-        git(repository, [
-            'commit',
-            '--quiet',
-            '--allow-empty',
-            '--message=init',
-        ]);
     }
 
     return {
         config,
         root,
         path: (repository, relativePath = '') => join(root, repository, relativePath),
-        git,
         remove: () => rm(root, {
             recursive: true,
             force: true,

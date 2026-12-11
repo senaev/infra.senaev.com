@@ -23,8 +23,8 @@ const hooks = vi.hoisted(() => {
     };
 });
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-    const original = await importOriginal<typeof import('node:fs/promises')>();
+vi.mock('node:fs/promises', async () => {
+    const { memoryFsPromises: original } = await import('senaev-utils/src/files/testing/memoryFs.js');
 
     return {
         ...original,

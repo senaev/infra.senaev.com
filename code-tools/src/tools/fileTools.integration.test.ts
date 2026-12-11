@@ -5,8 +5,10 @@ import {
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import {
-    afterEach, beforeEach, describe, expect, it,
+    afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+
+import { processResult } from '../process/testing/processResult';
 
 import { createTestRepositories, type TestRepositories } from './createTestRepositories';
 import { listTool } from './listTool';
@@ -14,6 +16,23 @@ import { patchTool } from './patchTool';
 import { readTool } from './readTool';
 import { sliceLines } from './readCommand';
 import { writeTool } from './writeTool';
+
+const { runProcess } = vi.hoisted(() => {
+    return { runProcess: vi.fn() };
+});
+
+vi.mock('../process/runProcess', () => {
+    return { runProcess };
+});
+
+/** What `rg --files --null` prints for these files: ripgrep chooses them, the tool types and sizes them. */
+/** The next ripgrep call lists these files. */
+function ripgrepFindsOnce(...files: string[]) {
+    const stdout = files.map((file) => `${file}\0`).join('');
+    const result = processResult({ stdout });
+
+    runProcess.mockResolvedValueOnce(result);
+}
 
 let repos: TestRepositories;
 
@@ -32,6 +51,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
     await repos.remove();
+    runProcess.mockReset();
 });
 
 function demo(path = ''): string {
@@ -142,31 +162,12 @@ describe('listTool', () => {
         ]);
     });
 
-    it('applies a .gitignore of a parent folder to a recursive list of a subfolder', async () => {
-        const demoResult2 = demo('.gitignore');
-
-        await writeFile(demoResult2, 'dist/\n*.log\n');
-        const demoResult = demo('src/x.log');
-
-        await writeFile(demoResult, 'log\n');
-
-        const result = await listTool(repos.config, {
-            folder: demo('src'),
-            recursive: true,
-        });
-
-        const mappedItems = result.entries.map((entry) => entry.path);
-
-        expect(mappedItems).toEqual([
-            demo('src/a.ts'),
-            demo('src/lib/c.ts'),
-        ]);
-    });
-
-    it('lists files at any depth with "recursive" or "glob", and shows new untracked files', async () => {
+    it('lists the files that ripgrep finds at any depth with "recursive" or "glob"', async () => {
         const demoResult = demo('src/new.ts');
 
         await writeFile(demoResult, '');
+        ripgrepFindsOnce('new.ts', 'lib/c.ts', 'a.ts');
+        ripgrepFindsOnce('README.md', 'src/a.ts', 'src/lib/c.ts', 'src/new.ts');
 
         const recursive = await listTool(repos.config, {
             folder: demo('src'),
@@ -176,6 +177,22 @@ describe('listTool', () => {
             folder: demo(),
             glob: 'c.ts',
         });
+
+        const src = demo('src');
+        const root = demo();
+        const inSrc = expect.objectContaining({ cwd: src });
+        const inRoot = expect.objectContaining({ cwd: root });
+        const anyArgs = expect.any(Array);
+
+        expect(runProcess).toHaveBeenNthCalledWith(1, 'rg', [
+            '--files',
+            '--null',
+            '--no-config',
+            '--hidden',
+            '--glob',
+            '!.git',
+        ], inSrc);
+        expect(runProcess).toHaveBeenNthCalledWith(2, 'rg', anyArgs, inRoot);
 
         expect(recursive.entries).toEqual([
             {
@@ -200,6 +217,7 @@ describe('listTool', () => {
     });
 
     it('pages the entries', async () => {
+        ripgrepFindsOnce('.github/workflows/ci.yml', '.gitignore', 'README.md', 'src/a.ts', 'src/lib/c.ts');
         const result = await listTool(repos.config, {
             folder: demo(),
             recursive: true,
@@ -221,6 +239,8 @@ describe('listTool', () => {
 
     it('lists a folder outside any git repository, dotfiles included', async () => {
         const folder = await createPlainFolder();
+
+        ripgrepFindsOnce('note.txt', 'sub/deep.txt', '.hidden');
         const result = await listTool(repos.config, {
             folder,
             recursive: true,

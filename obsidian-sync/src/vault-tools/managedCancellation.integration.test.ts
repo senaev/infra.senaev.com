@@ -31,8 +31,8 @@ vi.mock('senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite', async (orig
     };
 });
 
-vi.mock('node:fs/promises', async (original) => {
-    const actual = await original<typeof import('node:fs/promises')>();
+vi.mock('node:fs/promises', async () => {
+    const { memoryFsPromises: actual } = await import('senaev-utils/src/files/testing/memoryFs.js');
 
     return {
         ...actual,

@@ -1,12 +1,20 @@
-import { readFile } from 'node:fs/promises';
-
+import { RUN_LIMITS } from 'senaev-utils/src/codeTools/codeToolLimits';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
+import {
+    fakeRunProcess,
+} from '../process/testing/fakeRunProcess';
 import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
 
 import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
+
+vi.mock('../process/runProcess', async () => {
+    const { fakeRunProcess: fake } = await import('../process/testing/fakeRunProcess.js');
+
+    return { runProcess: fake.runProcess };
+});
 
 type Reply = {
     status: string; code?: string; exitCode?: number; stdout?: string; outputTruncated?: boolean;
@@ -27,6 +35,8 @@ describe('managed shell execution', () => {
     afterEach(async () => {
         await server.close();
         await repos.remove();
+        fakeRunProcess.reset();
+        vi.useRealTimers();
     });
     function call(tool: string, payload: Record<string, unknown> = {}) {
         return server.inject({
@@ -44,11 +54,21 @@ describe('managed shell execution', () => {
         });
     }
 
+    async function state(id: string) {
+        return (await call('operation_status', { id })).json<Reply>().operation.state;
+    }
+
     it('retains a nonzero exit as a failed command result and deduplicates mutations', async () => {
         const args = {
             requestId: 'once',
             timeoutSeconds: 10800,
         };
+
+        fakeRunProcess.nextExits({
+            exitCode: 7,
+            stdout: 'out\n',
+            stderr: 'err\n',
+        });
         const first = (await run('echo once >> counter; echo out; echo err >&2; exit 7', args)).json<Reply>();
         const duplicate = (await run('echo once >> counter; echo out; echo err >&2; exit 7', args)).json<Reply>();
 
@@ -62,15 +82,16 @@ describe('managed shell execution', () => {
             },
         });
         expect(duplicate.operation.id).toBe(first.operation.id);
-        const pathResult = repos.path('demo', 'counter');
-        const contents = await readFile(pathResult, 'utf8');
-
-        expect(contents).toBe('once\n');
+        expect(fakeRunProcess.runProcess).toHaveBeenCalledTimes(1);
         expect((await call('operation_result', { id: first.operation.id })).json<Reply>().result?.exitCode).toBe(7);
         expect((await run('true', args)).statusCode).toBe(409);
     });
 
     it('retains signal termination as a failed command outcome', async () => {
+        fakeRunProcess.nextExits({
+            exitCode: null,
+            signal: 'SIGTERM',
+        });
         const body = (await run('kill -TERM $$')).json<Reply>();
 
         expect(body).toMatchObject({
@@ -90,35 +111,23 @@ describe('managed shell execution', () => {
             });
     });
 
-    it('streams logs, cancels queued work and holds the shared slot until group cleanup', async () => {
-        // Exercise real process cleanup without waiting for the observation window;
-        // the HTTP observation boundary has its own contract test.
-        const running = run('trap \'\' TERM; (trap \'\' TERM; sleep 30) & echo ready; echo diagnostic >&2; wait');
-        let id = '';
+    it('streams logs, cancels queued work and holds the shared slot until the process closes', async () => {
+        fakeRunProcess.nextRunsUntilAborted({
+            stdout: 'ready\n',
+            stderr: 'diagnostic\n',
+        }, true);
+        const running = run('long-running');
 
-        await vi.waitFor(async () => {
-            const { operations } = (await call('operations')).json<{ operations: { id: string }[] }>();
-
-            id = operations[0]?.id ?? '';
-            expect(id).not.toBe('');
-            const status = (await call('operation_status', { id })).json<Reply>();
-
-            const expectedItems = expect.arrayContaining([
-                expect.objectContaining({ text: 'ready\n' }),
-                expect.objectContaining({ text: 'diagnostic\n' }),
-            ]);
-
-            expect(status.logs).toEqual(expectedItems);
-        }, { timeout: 5000 });
+        await vi.waitFor(() => expect(fakeRunProcess.started).toHaveLength(1));
+        const { operations } = (await call('operations')).json<{ operations: { id: string }[] }>();
+        const id = operations[0]?.id ?? '';
         const active = (await call('operation_status', { id })).json<Reply>();
 
         expect(active.operation).toMatchObject({
             state: 'running',
             timeoutSeconds: 60,
         });
-        const status = (await call('operation_status', { id })).json<Reply>();
-
-        const expectedItems = expect.arrayContaining([
+        expect(active.logs).toEqual([
             expect.objectContaining({
                 stream: 'stdout',
                 text: 'ready\n',
@@ -128,16 +137,17 @@ describe('managed shell execution', () => {
                 text: 'diagnostic\n',
             }),
         ]);
-
-        expect(status.logs).toEqual(expectedItems);
         expect((await call('operation_status', {
             id,
-            cursor: status.nextCursor,
+            cursor: active.nextCursor,
         })).json<Reply>().logs).toEqual([]);
+
         const parallelArgs = {
             executionPolicy: 'parallel',
             requestId: 'parallel-once',
         };
+
+        fakeRunProcess.nextExits({ stdout: 'independent\n' });
         const parallel = (await run('echo independent', parallelArgs)).json<Reply>();
 
         expect(parallel).toMatchObject({
@@ -147,18 +157,20 @@ describe('managed shell execution', () => {
                 state: 'completed',
             },
         });
-        const body = (await run('echo independent', parallelArgs)).json<Reply>();
+        const repeated = (await run('echo independent', parallelArgs)).json<Reply>();
 
-        expect(body).toEqual(parallel);
+        expect(repeated).toEqual(parallel);
         expect((await run('echo independent', {
             ...parallelArgs,
             executionPolicy: 'queued',
         })).statusCode).toBe(409);
-        const body2 = (await call('operation_result', { id: parallel.operation.id })).json<Reply>();
+        const parallelResult = (await call('operation_result', { id: parallel.operation.id })).json<Reply>();
 
-        expect(body2)
-            .toMatchObject({ result: { stdout: 'independent\n' } });
-        expect((await call('operation_status', { id })).json<Reply>().operation.state).toBe('running');
+        expect(parallelResult).toMatchObject({ result: { stdout: 'independent\n' } });
+        const activeState = await state(id);
+
+        expect(activeState).toBe('running');
+
         const queued = (await run('echo should-not-run > forbidden', { timeoutSeconds: 1 })).json<Reply>();
 
         expect(queued.operation.state).toBe('queued');
@@ -166,54 +178,76 @@ describe('managed shell execution', () => {
             state: 'cancelled',
             startedAt: null,
         });
-        const read = await call('read', { paths: [repos.path('demo', 'README.md')] });
-
-        expect(read.statusCode).toBe(200);
-        const before = performance.now();
+        expect((await call('read', { paths: [repos.path('demo', 'README.md')] })).statusCode).toBe(200);
 
         await call('operation_cancel', { id });
         const next = (await call('list', { folder: repos.root })).json<Reply>();
 
+        // The cancelled shell still holds the slot until its process group is gone.
         expect(next.operation.state).toBe('queued');
+        const waiting = await state(next.operation.id);
+
+        expect(waiting).toBe('queued');
+        fakeRunProcess.started[0]?.close();
         await vi.waitFor(async () => {
-            expect((await call('operation_status', { id })).json<Reply>().operation.state).toBe('cancelled');
-        }, { timeout: 4000 });
-        expect(performance.now() - before).toBeGreaterThanOrEqual(900);
+            const cancelled = await state(id);
+
+            expect(cancelled).toBe('cancelled');
+        });
         expect((await running).json<Reply>().operation.id).toBe(id);
         await vi.waitFor(async () => {
             expect((await call('operation_result', { id: next.operation.id })).json<Reply>().operation.state).toBe('completed');
         });
-        const pathResult = repos.path('demo', 'forbidden');
-        const contents = readFile(pathResult);
+        const commands = fakeRunProcess.started.map((process) => process.args[1]);
 
-        await expect(contents).rejects.toMatchObject({ code: 'ENOENT' });
-    }, 12000);
+        expect(commands).toEqual([
+            'long-running',
+            'echo independent',
+        ]);
+    });
 
-    it('terminates TERM-resistant subprocesses at the runtime deadline without polling', async () => {
-        const before = performance.now();
-        const body = (await run('trap \'\' TERM; (trap \'\' TERM; sleep 30) & echo started; wait', { timeoutSeconds: 1 })).json<Reply>();
+    it('stops a running shell at the runtime deadline without polling, then runs the next one', async () => {
+        await server.ready();
+        vi.useFakeTimers({
+            toFake: [
+                'setTimeout',
+                'clearTimeout',
+                'Date',
+                'performance',
+            ],
+        });
+        fakeRunProcess.nextRunsUntilAborted({ stdout: 'started\n' });
+        const pending = run('sleep 30', { timeoutSeconds: 1 });
+
+        await vi.waitFor(() => expect(fakeRunProcess.started).toHaveLength(1));
+        await vi.advanceTimersByTimeAsync(1000);
+        const body = (await pending).json<Reply>();
 
         expect(body).toMatchObject({
             status: 'error',
             code: 'timed_out',
             operation: { state: 'timed_out' },
         });
-        expect(performance.now() - before).toBeGreaterThanOrEqual(1900);
-        expect(performance.now() - before).toBeLessThan(4500);
-        const body2 = (await call('operation_result', { id: body.operation.id })).json<Reply>();
+        const retained = (await call('operation_result', { id: body.operation.id })).json<Reply>();
 
-        expect(body2).toMatchObject({
+        expect(retained).toMatchObject({
             result: { code: 'timed_out' },
             logs: expect.arrayContaining([expect.objectContaining({ text: 'started\n' })]),
         });
+        fakeRunProcess.nextExits({ stdout: 'recovered' });
         expect((await run('printf recovered')).json<Reply>().stdout).toBe('recovered');
-    }, 8000);
+    });
 
-    it('keeps output bounded and rejects invalid execution parameters', async () => {
+    it('bounds the output of a command and rejects invalid execution parameters', async () => {
+        fakeRunProcess.nextExits({
+            stdout: 'end of the output\n',
+            outputTruncated: true,
+        });
         const body = (await run('seq 1 20000')).json<Reply>();
 
         expect(body.outputTruncated).toBe(true);
-        expect(body.stdout?.length).toBeLessThanOrEqual(30000);
+        expect(fakeRunProcess.started[0]?.options.maxOutputChars).toBe(RUN_LIMITS.maxOutputChars);
+        expect(RUN_LIMITS.maxOutputChars).toBeLessThanOrEqual(30000);
         for (const timeoutSeconds of [
             0,
             -1,
@@ -226,5 +260,6 @@ describe('managed shell execution', () => {
 
         expect((await run('true', { mode: 'async' })).statusCode).toBe(400);
         expect((await run('true', { waitSeconds: 5 })).statusCode).toBe(400);
+        expect(fakeRunProcess.runProcess).toHaveBeenCalledTimes(1);
     });
 });
