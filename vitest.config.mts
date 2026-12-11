@@ -17,6 +17,7 @@ const PACKAGES = [
     'nextjs-app',
     'node-shell',
     'obsidian-sync',
+    'scripts',
     'senaev-utils',
     'vpn-subscription',
 ];
@@ -72,6 +73,7 @@ export default defineConfig({
                     exclude: [
                         ...configDefaults.exclude,
                         '**/*.integration.test.ts',
+                        ...(name === 'scripts' ? ['smoke-test-websites.test.ts'] : []),
                     ],
                     ...name === 'senaev-utils'
                         ? {
