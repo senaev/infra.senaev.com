@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import type { ProcessResult, RunProcessOptions } from '../runProcess';
 
-import { processResult } from './processResult';
+import { processResult } from './processResult.test-util';
 
 /** One started process of a fake runProcess; the test decides how it ends. */
 export type FakeProcess = {

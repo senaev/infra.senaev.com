@@ -6,7 +6,7 @@ import type {
     OperationLaunchReply, OperationObservation, OperationView,
 } from '../operationTypes';
 
-import { completeOperation } from './completeOperation';
+import { completeOperation } from './completeOperation.test-util';
 
 const operation: OperationView = {
     id: 'test-id',

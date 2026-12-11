@@ -5,7 +5,7 @@ import {
 import { renderMcpPanel } from './mcpPanel';
 import {
     DATADOG_CONNECTED, GRAFANA_NEEDS_LOGIN, plain,
-} from './testing/assistantFixtures';
+} from './test-utils/assistantFixtures.test-util';
 
 describe('renderMcpPanel', () => {
     it('shows only the title, and one button for each server with the action that its status needs', () => {

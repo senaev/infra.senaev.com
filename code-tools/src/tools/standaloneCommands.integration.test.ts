@@ -8,10 +8,10 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { fakeRunProcess } from '../process/testing/fakeRunProcess';
-import { ripgrepJson } from '../process/testing/processResult';
+import { fakeRunProcess } from '../process/test-utils/fakeRunProcess.test-util';
+import { ripgrepJson } from '../process/test-utils/processResult.test-util';
 
-import { createTestRepositories, type TestRepositories } from './createTestRepositories';
+import { createTestRepositories, type TestRepositories } from './createTestRepositories.test-util';
 import { listCommand } from './listCommand';
 import { patchCommand } from './patchCommand';
 import { readCommand } from './readCommand';
@@ -20,7 +20,7 @@ import { searchCommand } from './searchCommand';
 import { writeCommand } from './writeCommand';
 
 vi.mock('../process/runProcess', async () => {
-    const { fakeRunProcess: fake } = await import('../process/testing/fakeRunProcess.js');
+    const { fakeRunProcess: fake } = await import('../process/test-utils/fakeRunProcess.test-util.js');
 
     return { runProcess: fake.runProcess };
 });

@@ -5,13 +5,13 @@ import {
 
 import {
     fakeRunProcess,
-} from '../process/testing/fakeRunProcess';
-import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
+} from '../process/test-utils/fakeRunProcess.test-util';
+import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories.test-util';
 
-import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
+import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer.test-util';
 
 vi.mock('../process/runProcess', async () => {
-    const { fakeRunProcess: fake } = await import('../process/testing/fakeRunProcess.js');
+    const { fakeRunProcess: fake } = await import('../process/test-utils/fakeRunProcess.test-util.js');
 
     return { runProcess: fake.runProcess };
 });

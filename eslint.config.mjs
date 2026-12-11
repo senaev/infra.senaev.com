@@ -28,6 +28,16 @@ const callArgumentWrappers = `:matches(${[
     'TSTypeAssertion',
 ].join(', ')})`;
 
+// Only tests and other test utilities may import a test utility (`*.test-util.ts`).
+const TEST_FILES = [
+    '**/*.test.*',
+    '**/*.test-util.*',
+];
+const TEST_UTIL_IMPORT_PATTERN = {
+    regex: String.raw`\.test-util(\.[a-z]+)?$`,
+    message: 'Only *.test.* and *.test-util.* files may import a test utility.',
+};
+
 /** @type {import('eslint').Linter.Config[]} */
 export default [
     includeIgnoreFile(gitIgnorePath),
@@ -633,7 +643,19 @@ export default [
         },
     },
     {
+        files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+        ignores: TEST_FILES,
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                { patterns: [TEST_UTIL_IMPORT_PATTERN] },
+            ],
+        },
+    },
+    {
         // Business code may use neutral capabilities/helpers, never a transport or queue.
+        // A later block replaces the whole no-restricted-imports option, so it repeats the
+        // test utility pattern.
         files: [
             'senaev-utils/src/commands/**/*.ts',
             'senaev-utils/src/files/**/*.ts',
@@ -644,15 +666,13 @@ export default [
             'obsidian-sync/src/vault-tools/markdown/**/*.ts',
             'obsidian-sync/src/vault-tools/noteScope.ts',
         ],
-        ignores: [
-            '**/*.test.ts',
-            '**/testing/**',
-        ],
+        ignores: TEST_FILES,
         rules: {
             'no-restricted-imports': [
                 'error',
                 {
                     patterns: [
+                        TEST_UTIL_IMPORT_PATTERN,
                         {
                             group: [
                                 '**/toolServer/**',

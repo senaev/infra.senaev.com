@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises';
 
-import { completeOperation, awaitOperation } from 'senaev-utils/src/operations/testing/completeOperation';
+import { completeOperation, awaitOperation } from 'senaev-utils/src/operations/test-utils/completeOperation.test-util';
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 
-import { createTestVault, type TestVault } from '../vault-tools/createTestVault';
+import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 import { VAULT_TOOLS } from '../vault-tools/vaultTools';
 import { logger } from '../logger';
 

@@ -1,10 +1,10 @@
 import {
     afterEach, expect, it,
 } from 'vitest';
-import { completeOperation } from 'senaev-utils/src/operations/testing/completeOperation';
+import { completeOperation } from 'senaev-utils/src/operations/test-utils/completeOperation.test-util';
 import Fastify, { type FastifyInstance } from 'fastify';
 
-import { createTestVault, type TestVault } from '../vault-tools/createTestVault';
+import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 import { logger } from '../logger';
 
 import { registerVaultToolRoutes } from './registerVaultToolRoutes';

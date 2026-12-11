@@ -6,7 +6,7 @@ import {
     addDays, type CalendarDay, formatIsoCalendarDay,
 } from './calendarDay';
 // Copied from `obsidian-personal-tools/src/milestones/`; keep both copies in sync.
-import ruleTestVectors from './fixtures/rule-test-vectors.json';
+import ruleTestVectors from './test-utils/rule-test-vectors.test-util.json';
 import { ruleOccursOn } from './ruleOccursOn';
 
 interface RuleTestVector {
@@ -38,7 +38,7 @@ function datesOfRuleIn(rule: string, year: number): string[] {
         .map(formatIsoCalendarDay);
 }
 
-describe('rule-test-vectors.json', () => {
+describe('rule-test-vectors.test-util.json', () => {
     it('has vectors', () => {
         expect(vectors.length).toBeGreaterThan(0);
     });
