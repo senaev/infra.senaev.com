@@ -1,3 +1,4 @@
+import { findMonthMilestone } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import {
@@ -19,8 +20,10 @@ export interface Milestone {
     path: string;
     /** The frontmatter property of the milestone type, e.g. `birthday`. */
     type: string;
-    /** Years since the date; `null` for a placeholder year or a calculated date. */
+    /** Years since the date; `null` for a placeholder year, a calculated date or a month milestone. */
     age: number | null;
+    /** Months since the date for a month milestone (`monthMilestones` in the config), else `null`. */
+    ageMonths: number | null;
     emoji: string;
 }
 
@@ -81,11 +84,25 @@ function matchMilestone(
     {
         config, day, onInvalidRule,
     }: DayScan
-): { age: number | undefined } | null {
+): { age: number | undefined; ageMonths: number | undefined } | null {
     const date = parseFrontmatterDate(note.frontmatter[type.property]);
 
     if (date && date.date === day.date && date.month === day.month) {
-        return { age: computeAge(date.year, day.year, config.minKnownYear) };
+        return {
+            age: computeAge(date.year, day.year, config.minKnownYear),
+            ageMonths: undefined,
+        };
+    }
+
+    if (date && date.year >= config.minKnownYear && type.monthMilestones !== undefined) {
+        const ageMonths = findMonthMilestone(date, type.monthMilestones, day);
+
+        if (ageMonths !== undefined) {
+            return {
+                age: undefined,
+                ageMonths,
+            };
+        }
     }
 
     const rule = type.ruleProperty === undefined ? undefined : note.frontmatter[type.ruleProperty];
@@ -95,7 +112,12 @@ function matchMilestone(
     }
 
     try {
-        return ruleOccursOn(rule, day) ? { age: undefined } : null;
+        return ruleOccursOn(rule, day)
+            ? {
+                age: undefined,
+                ageMonths: undefined,
+            }
+            : null;
     } catch (error) {
         onInvalidRule(note, rule, error);
 
@@ -124,6 +146,7 @@ function collectDayMilestones(notes: readonly VaultNote[], scan: DayScan): DayMi
                 path: note.path,
                 type: type.property,
                 age: match.age ?? null,
+                ageMonths: match.ageMonths ?? null,
                 emoji: type.emoji,
             });
         }

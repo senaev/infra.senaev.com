@@ -1,4 +1,8 @@
 import { App } from 'obsidian';
+import {
+	findMonthMilestone,
+	formatMonthsAge,
+} from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { CalendarDay, toCalendarDay } from './calendarDay';
 import { ruleOccursOn } from './milestoneRule';
 import {
@@ -56,9 +60,9 @@ function parseFrontmatterDate(value: unknown): CalendarDay | null {
 }
 
 /** Computes `age` for a milestone, or `undefined` if the year is a placeholder. */
-function computeAge(startYear: number, requestedYear: number): number | undefined {
+function computeAge(startYear: number, requestedYear: number): string | undefined {
 	if (startYear >= MIN_KNOWN_YEAR && startYear <= requestedYear) {
-		return requestedYear - startYear;
+		return String(requestedYear - startYear);
 	}
 
 	return undefined;
@@ -66,16 +70,24 @@ function computeAge(startYear: number, requestedYear: number): number | undefine
 
 /**
  * Whether the note's `type` milestone falls on `day`, and with which age. A
- * fixed date gives an age from its year; a calculated rule gives none.
+ * fixed date gives an age from its year, or in months for `monthMilestones`;
+ * a calculated rule gives none.
  */
 function matchMilestone(
 	frontmatter: Frontmatter,
 	type: MilestoneType,
 	day: CalendarDay,
-): { age: number | undefined } | null {
+): { age: string | undefined } | null {
 	const date = parseFrontmatterDate(frontmatter[type.property]);
 	if (date && date.date === day.date && date.month === day.month) {
 		return { age: computeAge(date.year, day.year) };
+	}
+
+	if (date && date.year >= MIN_KNOWN_YEAR && type.monthMilestones !== undefined) {
+		const months = findMonthMilestone(date, type.monthMilestones, day);
+		if (months !== undefined) {
+			return { age: formatMonthsAge(months) };
+		}
 	}
 
 	const rule = type.ruleProperty === undefined ? undefined : frontmatter[type.ruleProperty];

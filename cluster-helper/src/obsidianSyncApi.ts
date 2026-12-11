@@ -19,6 +19,8 @@ export type Milestone = {
     /** The frontmatter property that matched, e.g. `birthday`, `holiday`, `death`. */
     type: string;
     age: number | null;
+    /** Set instead of `age` for the month milestones of a young child, e.g. `18`. */
+    ageMonths: number | null;
     emoji: string;
 };
 
