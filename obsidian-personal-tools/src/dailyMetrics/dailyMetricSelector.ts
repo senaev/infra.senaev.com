@@ -28,7 +28,7 @@ export function renderDailyMetricSelector(
 	const values = Array.from({ length: metric.max - metric.min + 1 }, (_, index) => metric.min + index);
 	const buttons = values.map((option) => {
 		const button = valuesEl.createEl('button', { text: String(option) });
-		// Dark red for the worst value, through yellow and green, to violet for the best; the CSS shows it on hover and selection.
+		// Dark red for the worst value, through yellow, to dark green for the best; the CSS shows it on hover and selection.
 		const color = dailyMetricQualityColor(dailyMetricValueQuality(metric, option));
 		button.style.setProperty('--senaev-daily-metric-color', color.background);
 		button.style.setProperty('--senaev-daily-metric-text', color.darkText ? 'black' : 'white');

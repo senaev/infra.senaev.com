@@ -13,17 +13,17 @@ describe('dailyMetricQualityColor', () => {
         ].map((quality) => dailyMetricQualityColor(quality).background);
 
         expect(colors).toEqual([
-            '#9e0142',
+            '#a50026',
             '#ffffbf',
-            '#5e4fa2',
+            '#006837',
         ]);
     });
 
     it('blends between two palette colors', () => {
         const color = dailyMetricQualityColor(0.05).background;
 
-        expect(color).not.toBe('#9e0142');
-        expect(color).not.toBe('#d53e4f');
+        expect(color).not.toBe('#a50026');
+        expect(color).not.toBe('#d73027');
         expect(color).toMatch(/^#[0-9a-f]{6}$/);
     });
 
@@ -34,8 +34,8 @@ describe('dailyMetricQualityColor', () => {
         ].map((quality) => dailyMetricQualityColor(quality).background);
 
         expect(colors).toEqual([
-            '#9e0142',
-            '#5e4fa2',
+            '#a50026',
+            '#006837',
         ]);
     });
 

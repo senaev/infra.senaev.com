@@ -207,7 +207,7 @@ a.senaev-calendar-cell:hover {
    share one line; on a narrow screen the values wrap under the link. The values form one segmented
    bar: sections split by thin dividers, rounded only at the outer corners. A section has no color
    at rest; on hover and when selected it takes the color of its value, set by the plugin
-   (`--senaev-daily-metric-color`, dark red for the worst through yellow and green to violet for the best,
+   (`--senaev-daily-metric-color`, dark red for the worst through yellow to dark green for the best,
    with `--senaev-daily-metric-text` dark or white to stay readable on it). */
 
 .senaev-daily-metric {
