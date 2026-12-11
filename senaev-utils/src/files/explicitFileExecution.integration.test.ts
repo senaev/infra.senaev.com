@@ -8,7 +8,7 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createCommandExecution, type CommandExecution } from '../commands/CommandExecution';
+import { createCommandExecution } from '../commands/CommandExecution';
 import { walkDirectory } from '../utils/fs/walkDirectory/walkDirectory';
 import { createFileExclusively, replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
@@ -20,16 +20,9 @@ import { withFileMutation } from './withFileMutation';
 
 // The diff runs in this thread: createFileDiffAsync.integration.test.ts tests the real worker.
 vi.mock(import('./createFileDiffAsync'), async () => {
-    const { createFileDiff } = await import('./createFileDiff');
+    const { createFileDiffInThread } = await import('./testing/createFileDiffInThread');
 
-    return {
-        createFileDiffAsync: vi.fn(async (path: string, before: string, after: string, execution: CommandExecution) => {
-            execution.throwIfAborted();
-            await execution.checkpoint();
-
-            return createFileDiff(path, before, after);
-        }),
-    };
+    return { createFileDiffAsync: vi.fn(createFileDiffInThread) };
 });
 
 let root: string;
