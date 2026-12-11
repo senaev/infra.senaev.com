@@ -8,7 +8,7 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createCommandExecution } from '../commands/CommandExecution';
+import { createCommandExecution, type CommandExecution } from '../commands/CommandExecution';
 import { walkDirectory } from '../utils/fs/walkDirectory/walkDirectory';
 import { createFileExclusively, replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
@@ -17,6 +17,20 @@ import { readTextFile } from './readTextFile';
 import { prepareNewFilePath } from './rootRelativePath';
 import { replaceExactlyOnceAsync } from './textEdits';
 import { withFileMutation } from './withFileMutation';
+
+// The diff runs in this thread: createFileDiffAsync.integration.test.ts tests the real worker.
+vi.mock(import('./createFileDiffAsync'), async () => {
+    const { createFileDiff } = await import('./createFileDiff');
+
+    return {
+        createFileDiffAsync: vi.fn(async (path: string, before: string, after: string, execution: CommandExecution) => {
+            execution.throwIfAborted();
+            await execution.checkpoint();
+
+            return createFileDiff(path, before, after);
+        }),
+    };
+});
 
 let root: string;
 
@@ -34,7 +48,7 @@ afterEach(async () => {
 });
 
 describe('explicit file execution capabilities', () => {
-    it('reads, edits, computes a worker diff and publishes using only explicit capabilities', async () => {
+    it('reads, edits, computes a diff and publishes using only explicit capabilities', async () => {
         const file = join(root, 'sample.md');
         const ownChanges = new Set<string>();
         const execution = createCommandExecution({ changedPath: (path) => ownChanges.add(path) });

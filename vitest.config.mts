@@ -21,17 +21,35 @@ const PACKAGES = [
     'vpn-subscription',
 ];
 
-// Files of these packages live in memory in tests (memfs), so no test touches the disk.
+// In every package, node:fs and node:fs/promises are memfs in tests, so no test touches the disk.
+const IN_MEMORY_FILE_SYSTEM = '../senaev-utils/src/files/testing/inMemoryFileSystem.ts';
+
 // obsidian-sync validates its environment at import time, so its tests need values in place
-// before the module graph is evaluated.
+// before the module graph is evaluated. Its CSV engine runs in the test thread.
 const SETUP_FILES: Record<string, string[]> = {
-    'code-tools': ['../senaev-utils/src/files/testing/inMemoryFileSystem.ts'],
     'obsidian-sync': [
         './vitest.setup.ts',
-        '../senaev-utils/src/files/testing/inMemoryFileSystem.ts',
+        IN_MEMORY_FILE_SYSTEM,
         './src/vault-tools/csv/testing/mockRunCsvQuery.ts',
     ],
 };
+
+// The only packages whose tests see the real disk, and why.
+const REAL_FILE_SYSTEM: Record<string, string> = {
+    // The tests make their certificates with the production createCertificates: openssl
+    // writes them to a temporary folder, which is removed at once.
+    'mitm-proxy': 'openssl',
+    // The page template is read from the package; nothing is written.
+    'vpn-subscription': 'reads its template',
+};
+
+function setupFiles(name: string): string[] {
+    if (name in REAL_FILE_SYSTEM) {
+        return SETUP_FILES[name] ?? [];
+    }
+
+    return SETUP_FILES[name] ?? [IN_MEMORY_FILE_SYSTEM];
+}
 
 // Only these audited, deterministic utility tests share workers. Keep module mocks,
 // environment mutations, DOM, filesystem and process tests isolated. New directories
@@ -88,15 +106,7 @@ export default defineConfig({
                             ],
                         }
                         : {},
-                    // Native subprocess/worker startup and 5-second observation need
-                    // a runner budget distinct from the backend's operation deadline.
-                    ...[
-                        'code-tools',
-                        'obsidian-sync',
-                    ].includes(name)
-                        ? { testTimeout: 15000 }
-                        : {},
-                    setupFiles: SETUP_FILES[name] ?? [],
+                    setupFiles: setupFiles(name),
                 },
             };
 
@@ -106,9 +116,8 @@ export default defineConfig({
                     root: `./${name}`,
                     environment: 'node',
                     include: ['**/*.integration.test.ts'],
-                    testTimeout: 15000,
                     setupFiles: [
-                        ...SETUP_FILES[name] ?? [],
+                        ...setupFiles(name),
                         ...[
                             'code-tools',
                             'obsidian-sync',

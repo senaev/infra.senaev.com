@@ -311,7 +311,7 @@ npm run simple-checks   # all checks below at once, concurrently -- what the pre
 npm run lint            # eslint, one root eslint.config.mjs for all packages
 npm run typecheck       # tsc --noEmit for every top-level package without its own typecheck script, at once (scripts/typecheck.mts)
 npm test                # fast unit suite (100 ms per-case target, not a hard timeout)
-npm run test:integration # real filesystem/process/worker and dependency integration coverage
+npm run test:integration # tests across several modules: servers, mTLS, workers, managed operations
 npm run test:all         # both suites; this is the CI/pre-push test gate
 npm run check:python    # syntax of every *.py file (ast.parse, writes no __pycache__)
 npm run check:shell     # syntax of every *.sh file (sh -n for #!/bin/sh scripts, else bash -n)
@@ -347,11 +347,23 @@ Review isolation requirements before adding tests to an allowlisted directory.
 Use `npm run test:all -- --project='senaev-utils*'` to run all library projects.
 
 Test files end in `.test.ts`. Use `.integration.test.ts` for the integration suite.
-Keep real filesystem security, atomicity, process signals and worker cancellation in
-the integration suite. Higher-level code/vault file tests use the synchronous diff
-core as a double for native workers, keeping actual diff output and cooperative
-cancellation checkpoints; the library integration suite still tests real workers.
-Do not mock the behavior being asserted. CI and pre-push always run `test:all`.
+Higher-level code/vault file tests use the synchronous diff core as a double for native
+workers, keeping actual diff output and cooperative cancellation checkpoints; the library
+integration suite still tests real workers. Do not mock the behavior being asserted. CI and
+pre-push always run `test:all`.
+
+No test touches the disk or starts a program:
+
+- In tests, `node:fs` and `node:fs/promises` are memfs
+  (`senaev-utils/src/files/testing/inMemoryFileSystem.ts`, a setup file in `vitest.config.mts`).
+  Write the files a test needs there, with the usual `node:fs` calls. A test that wraps fs in its
+  own `vi.mock` wraps `memoryFs` or `memoryFsPromises`, never `importOriginal`, which is the real
+  disk. Only the packages in `REAL_FILE_SYSTEM` of `vitest.config.mts` see the real disk.
+- Mock the module that starts a program: `spawn`, or a wrapper such as code-tools `runProcess`
+  (`code-tools/src/process/testing/fakeRunProcess.ts`). Test what our code does with the result,
+  not what the program does.
+- A test whose subject is the disk, the OS or another program (permissions, symlinks on a real
+  disk, signals, `rg` or `git` behavior) is not written: it cannot be fast.
 
 ### Test design and runtime
 
@@ -365,16 +377,11 @@ standalone Vitest duration reports before considering the work complete.
   explicit boundaries; use controlled promises for synchronization instead of sleeps.
 - Use the smallest representative fixtures that cover the relevant boundaries.
   Reuse immutable expensive fixtures, but keep mutable test state independent.
-- A test that checks file permissions must not expect a fixed mode: the umask of the
-  runner trims the mode given at creation (the Claude Code and OMP containers use
-  `umask 077`). Compare with the file's own mode before the action, or set the mode with
-  `chmod`, which ignores the umask.
 - Never mock the function or behavior under test, remove assertions, skip coverage,
   or increase timeouts merely to meet the budget.
-- When real cryptography, filesystem safety, process behavior or large stress inputs
-  are essential and cannot fit the budget, keep that coverage in an explicitly
-  documented integration test and retain fast unit coverage of the surrounding logic.
-  Moving a test is not a runtime optimization: report integration durations too.
+- The budget is the same for integration tests: moving a test is not a runtime optimization.
+  When real cryptography (mTLS) or a real worker is essential, keep it to the few cases that
+  need it.
 
 The 100 ms budget is a test-design requirement, not a brittle wall-clock timeout:
 shared CI load can affect measurements. Measure slow cases in isolation to distinguish
