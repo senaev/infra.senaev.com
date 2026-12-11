@@ -6,7 +6,7 @@ import {
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import { createTestVault, type TestVault } from '../createTestVault';
+import { createTestVault, type TestVault } from '../createTestVault.test-util';
 import { csvQueryTool } from '../tools/csvQueryTool';
 
 import { publishCsv } from './publishCsv';

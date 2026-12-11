@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
-import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient';
+import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient.test-util';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { createTestCa, issueTestCertificate } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';

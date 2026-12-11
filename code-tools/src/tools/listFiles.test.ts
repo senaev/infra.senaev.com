@@ -2,13 +2,13 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { fakeRunProcess } from '../process/testing/fakeRunProcess';
+import { fakeRunProcess } from '../process/test-utils/fakeRunProcess.test-util';
 
-import { createTestRepositories, type TestRepositories } from './createTestRepositories';
+import { createTestRepositories, type TestRepositories } from './createTestRepositories.test-util';
 import { listTool } from './listTool';
 
 vi.mock('../process/runProcess', async () => {
-    const { fakeRunProcess: fake } = await import('../process/testing/fakeRunProcess.js');
+    const { fakeRunProcess: fake } = await import('../process/test-utils/fakeRunProcess.test-util.js');
 
     return { runProcess: fake.runProcess };
 });

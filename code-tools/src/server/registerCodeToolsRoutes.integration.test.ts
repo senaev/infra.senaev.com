@@ -6,9 +6,9 @@ import {
     it,
 } from 'vitest';
 
-import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
+import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories.test-util';
 
-import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
+import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer.test-util';
 
 describe('registerCodeToolsRoutes', () => {
     let repos: TestRepositories;

@@ -22,15 +22,15 @@ const PACKAGES = [
 ];
 
 // In every package, node:fs and node:fs/promises are memfs in tests, so no test touches the disk.
-const IN_MEMORY_FILE_SYSTEM = '../senaev-utils/src/files/testing/inMemoryFileSystem.ts';
+const IN_MEMORY_FILE_SYSTEM = '../senaev-utils/src/files/test-utils/inMemoryFileSystem.test-util.ts';
 
 // obsidian-sync validates its environment at import time, so its tests need values in place
 // before the module graph is evaluated. Its CSV engine runs in the test thread.
 const SETUP_FILES: Record<string, string[]> = {
     'obsidian-sync': [
-        './vitest.setup.ts',
+        './vitest.setup.test-util.ts',
         IN_MEMORY_FILE_SYSTEM,
-        './src/vault-tools/csv/testing/mockRunCsvQuery.ts',
+        './src/vault-tools/csv/test-utils/mockRunCsvQuery.test-util.ts',
     ],
 };
 
@@ -122,7 +122,7 @@ export default defineConfig({
                             'code-tools',
                             'obsidian-sync',
                         ].includes(name)
-                            ? ['../senaev-utils/src/files/testing/mockFileDiff.ts']
+                            ? ['../senaev-utils/src/files/test-utils/mockFileDiff.test-util.ts']
                             : [],
                     ],
                 },

@@ -1,33 +1,33 @@
 import { createCommandExecution, type CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withCommandExecution } from 'senaev-utils/src/commands/testing/withCommandExecution';
+import { withCommandExecution } from 'senaev-utils/src/commands/test-utils/withCommandExecution.test-util';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
 import {
     fakeRunProcess,
-} from '../process/testing/fakeRunProcess';
-import { ripgrepJson } from '../process/testing/processResult';
+} from '../process/test-utils/fakeRunProcess.test-util';
+import { ripgrepJson } from '../process/test-utils/processResult.test-util';
 import { CODE_TOOLS } from '../tools/codeTools';
-import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
+import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories.test-util';
 import { listTool } from '../tools/listTool';
 import { searchTool } from '../tools/searchTool';
 import { parseRipgrepJson } from '../tools/searchCommand';
 
-import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
+import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer.test-util';
 
 const metadata = vi.hoisted(() => {
     return { beforeStat: (_path: unknown) => undefined as void };
 });
 
 vi.mock('../process/runProcess', async () => {
-    const { fakeRunProcess: fake } = await import('../process/testing/fakeRunProcess.js');
+    const { fakeRunProcess: fake } = await import('../process/test-utils/fakeRunProcess.test-util.js');
 
     return { runProcess: fake.runProcess };
 });
 
 vi.mock('node:fs/promises', async () => {
-    const { memoryFsPromises: original } = await import('senaev-utils/src/files/testing/memoryFs.js');
+    const { memoryFsPromises: original } = await import('senaev-utils/src/files/test-utils/memoryFs.test-util.js');
 
     return {
         ...original,

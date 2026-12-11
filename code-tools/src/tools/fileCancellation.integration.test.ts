@@ -3,13 +3,13 @@ import {
 } from 'node:fs/promises';
 
 import { type CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withCommandExecution } from 'senaev-utils/src/commands/testing/withCommandExecution';
+import { withCommandExecution } from 'senaev-utils/src/commands/test-utils/withCommandExecution.test-util';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createTestRepositories, type TestRepositories } from './createTestRepositories';
+import { createTestRepositories, type TestRepositories } from './createTestRepositories.test-util';
 import { patchTool } from './patchTool';
 import { readTool } from './readTool';
 import { writeTool } from './writeTool';
@@ -24,7 +24,7 @@ const hooks = vi.hoisted(() => {
 });
 
 vi.mock('node:fs/promises', async () => {
-    const { memoryFsPromises: original } = await import('senaev-utils/src/files/testing/memoryFs.js');
+    const { memoryFsPromises: original } = await import('senaev-utils/src/files/test-utils/memoryFs.test-util.js');
 
     return {
         ...original,

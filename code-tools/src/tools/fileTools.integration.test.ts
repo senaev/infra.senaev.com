@@ -8,9 +8,9 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { processResult } from '../process/testing/processResult';
+import { processResult } from '../process/test-utils/processResult.test-util';
 
-import { createTestRepositories, type TestRepositories } from './createTestRepositories';
+import { createTestRepositories, type TestRepositories } from './createTestRepositories.test-util';
 import { listTool } from './listTool';
 import { patchTool } from './patchTool';
 import { readTool } from './readTool';

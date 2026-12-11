@@ -5,15 +5,15 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { fakeRunProcess } from '../process/testing/fakeRunProcess';
-import { ripgrepJson } from '../process/testing/processResult';
+import { fakeRunProcess } from '../process/test-utils/fakeRunProcess.test-util';
+import { ripgrepJson } from '../process/test-utils/processResult.test-util';
 
-import { createTestRepositories, type TestRepositories } from './createTestRepositories';
+import { createTestRepositories, type TestRepositories } from './createTestRepositories.test-util';
 import { searchTool } from './searchTool';
 import { formatSnippet } from './searchCommand';
 
 vi.mock('../process/runProcess', async () => {
-    const { fakeRunProcess: fake } = await import('../process/testing/fakeRunProcess.js');
+    const { fakeRunProcess: fake } = await import('../process/test-utils/fakeRunProcess.test-util.js');
 
     return { runProcess: fake.runProcess };
 });

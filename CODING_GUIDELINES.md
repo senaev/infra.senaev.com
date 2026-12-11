@@ -21,6 +21,11 @@
 
 - Keep exports with their definitions. Import symbols directly from the files that define them.
 
+## Test utilities
+
+- A file used only by tests (helper, fake, mock, fixture, setup file) ends in `.test-util.ts`
+  (`.test-util.json` for data), and a folder of them is named `test-utils/`.
+
 ## Early exits
 
 - Prefer early exits that simplify control flow, such as guard clauses that reduce nesting.

@@ -20,7 +20,7 @@ import { withFileMutation } from './withFileMutation';
 
 // The diff runs in this thread: createFileDiffAsync.integration.test.ts tests the real worker.
 vi.mock(import('./createFileDiffAsync'), async () => {
-    const { createFileDiffInThread } = await import('./testing/createFileDiffInThread');
+    const { createFileDiffInThread } = await import('./test-utils/createFileDiffInThread.test-util');
 
     return { createFileDiffAsync: vi.fn(createFileDiffInThread) };
 });

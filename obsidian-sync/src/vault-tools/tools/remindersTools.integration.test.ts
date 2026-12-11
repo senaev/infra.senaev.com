@@ -5,7 +5,7 @@ import {
     afterEach, describe, expect, it,
 } from 'vitest';
 
-import { createTestVault, type TestVault } from '../createTestVault';
+import { createTestVault, type TestVault } from '../createTestVault.test-util';
 
 import { readTool } from './readTool';
 import { remindersCreateTool } from './remindersCreateTool';

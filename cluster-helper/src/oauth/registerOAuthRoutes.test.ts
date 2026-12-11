@@ -9,7 +9,7 @@ import {
 import { createAuthorizationServer, LoginAttempt } from './authorizationServer';
 import { createGoogleLogin } from './googleLogin';
 import { oauthRoutes } from './registerOAuthRoutes';
-import { createFakeGoogle, FakeGoogle } from './testing/fakeGoogle';
+import { createFakeGoogle, FakeGoogle } from './test-utils/fakeGoogle.test-util';
 
 // HTTP policy is covered with the real plugin in senaev-utils. Route tests only
 // need a few requests to check application-level error rendering and key isolation.
