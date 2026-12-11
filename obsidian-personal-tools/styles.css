@@ -258,8 +258,9 @@ a.senaev-calendar-cell:hover {
 }
 
 /* Daily notes: the morning habits at the end of the header and the evening habits at the start of the
-   footer (`daily-habit`). The checkbox marks a habit done and ✕ marks it skipped; the item gets the
-   task status of Markdown (`data-task` x, - or space), so a theme's task styles can apply too. */
+   footer (`daily-habit`). The box marks a habit done (✓, filled) and the ✕ button marks it skipped
+   (✕ in the box, the name struck through); the item has the Markdown task status in `data-task`
+   (x, - or space). The box is drawn here, because themes style task checkboxes only in the note text. */
 
 .senaev-daily-habits {
 	margin-block: var(--size-4-3);
@@ -267,25 +268,48 @@ a.senaev-calendar-cell:hover {
 	list-style: none;
 }
 
-.senaev-daily-habits .task-list-item {
+.senaev-daily-habits-item {
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-2);
-	margin: 0;
+	margin: 0 0 var(--size-2-1);
 	padding: 0;
 }
 
-.senaev-daily-habits .task-list-item-checkbox {
+.senaev-daily-habits-box {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--checkbox-size, 1.1em);
+	height: var(--checkbox-size, 1.1em);
 	margin: 0;
+	padding: 0;
+	border: 1px solid var(--checkbox-border-color, var(--text-muted));
+	border-radius: var(--checkbox-radius, var(--radius-s));
+	box-shadow: none;
+	background-color: transparent;
+	color: var(--text-on-accent);
+	font-size: var(--font-ui-smaller);
+	line-height: 1;
 	cursor: pointer;
 }
 
-.senaev-daily-habits .task-list-item[data-task="x"] > a,
-.senaev-daily-habits .task-list-item[data-task="-"] > a {
+.senaev-daily-habits-item[data-task="x"] .senaev-daily-habits-box {
+	border-color: var(--checkbox-color, var(--interactive-accent));
+	background-color: var(--checkbox-color, var(--interactive-accent));
+}
+
+.senaev-daily-habits-item[data-task="-"] .senaev-daily-habits-box {
 	color: var(--text-muted);
 }
 
-.senaev-daily-habits .task-list-item[data-task="-"] > a {
+.senaev-daily-habits-item[data-task="x"] > a,
+.senaev-daily-habits-item[data-task="-"] > a {
+	color: var(--text-muted);
+}
+
+.senaev-daily-habits-item[data-task="-"] > a {
 	text-decoration: line-through;
 }
 
@@ -298,7 +322,7 @@ a.senaev-calendar-cell:hover {
 	opacity: 0;
 }
 
-.senaev-daily-habits .task-list-item:hover .senaev-daily-habits-skip,
+.senaev-daily-habits-item:hover .senaev-daily-habits-skip,
 .senaev-daily-habits-skip.is-active {
 	opacity: 1;
 }

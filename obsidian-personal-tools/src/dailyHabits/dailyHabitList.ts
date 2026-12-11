@@ -11,8 +11,15 @@ function taskStatus(value: DailyHabitValue): string {
 	return ' ';
 }
 
+/** What the box shows: ✓ done, ✕ skipped, nothing while not marked. */
+function boxMark(value: DailyHabitValue): string {
+	if (value === true) return '✓';
+	if (value === false) return '✕';
+	return '';
+}
+
 /**
- * Renders `habits` of `dailyNote` as a task list. The checkbox marks a habit done, the ✕ button marks it
+ * Renders `habits` of `dailyNote` as a task list. The box marks a habit done, the ✕ button marks it
  * skipped, and a click on the current state clears it. The value is written to the property of the habit
  * in the frontmatter of `dailyNote`; a cleared habit keeps its property with an empty value.
  */
@@ -24,13 +31,15 @@ export function renderDailyHabitList(
 	frontmatter: Readonly<Record<string, unknown>> | undefined,
 ): void {
 	containerEl.empty();
-	const listEl = containerEl.createEl('ul', { cls: `contains-task-list ${LIST_CLASS}` });
+	const listEl = containerEl.createEl('ul', { cls: LIST_CLASS });
 
 	for (const habit of habits) {
 		let value = readDailyHabitValue(habit, frontmatter) ?? null;
 
-		const itemEl = listEl.createEl('li', { cls: 'task-list-item' });
-		const checkbox = itemEl.createEl('input', { cls: 'task-list-item-checkbox', type: 'checkbox' });
+		const itemEl = listEl.createEl('li', { cls: `${LIST_CLASS}-item` });
+		// A box of our own: the theme styles task checkboxes only inside the note text, not in the widgets.
+		const box = itemEl.createEl('button', { cls: `${LIST_CLASS}-box` });
+		box.setAttribute('role', 'checkbox');
 
 		const target = habit.notePath.replace(/\.md$/i, '');
 		const link = itemEl.createEl('a', { cls: 'internal-link', text: target.slice(target.lastIndexOf('/') + 1) });
@@ -40,10 +49,9 @@ export function renderDailyHabitList(
 		skip.setAttribute('aria-label', 'Skipped');
 
 		const show = (): void => {
-			const status = taskStatus(value);
-			itemEl.dataset.task = status;
-			itemEl.toggleClass('is-checked', value !== null);
-			checkbox.checked = value !== null;
+			itemEl.dataset.task = taskStatus(value);
+			box.setText(boxMark(value));
+			box.setAttribute('aria-checked', value === true ? 'true' : 'false');
 			skip.toggleClass('is-active', value === false);
 		};
 		show();
@@ -63,11 +71,11 @@ export function renderDailyHabitList(
 			});
 		};
 
-		for (const element of [checkbox, skip]) {
+		for (const element of [box, skip]) {
 			element.addEventListener('mousedown', (evt) => evt.preventDefault());
 		}
-		// No preventDefault here: on a checkbox it would undo the `checked` that `show` sets.
-		checkbox.addEventListener('click', (evt) => {
+		box.addEventListener('click', (evt) => {
+			evt.preventDefault();
 			evt.stopPropagation();
 			save(value === true ? null : true);
 		});
