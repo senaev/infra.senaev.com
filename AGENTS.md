@@ -299,118 +299,14 @@ a running command without another approval.
 
 ## Shared Toolchain
 
-The root `package.json` is not a workspace root. It is a private manifest that owns the
-shared toolchain — eslint, vitest, typescript, `@types/node`, lefthook — while every package
-keeps its own dependencies and its own lockfile. Packages are still built and deployed one
-by one, and Docker build contexts stay per-package.
+The root `package.json` owns the shared toolchain (lint, typecheck, tests, git hooks); each package
+keeps its own dependencies and lockfile. Run every check from the root: `npm run simple-checks` runs
+them all, as the pre-push hook and CI do. A fresh clone needs `npm run ci:all`.
 
-Run all checks from the repository root; the packages have no check scripts of their own:
-
-```
-npm run simple-checks   # all checks below at once, concurrently -- what the pre-push hook runs
-npm run lint            # eslint, one root eslint.config.mjs for all packages
-npm run typecheck       # tsc --noEmit for every top-level package without its own typecheck script, at once (scripts/typecheck.mts)
-npm test                # fast unit suite (100 ms per-case target, not a hard timeout)
-npm run test:integration # tests across several modules: servers, mTLS, workers, managed operations
-npm run test:all         # both suites; this is the CI/pre-push test gate
-npm run check:python    # syntax of every *.py file (ast.parse, writes no __pycache__)
-npm run check:shell     # syntax of every *.sh file (sh -n for #!/bin/sh scripts, else bash -n)
-npm run check:helm      # helm lint of every chart, with global-values.yaml + its values.yaml
-```
-
-The three `check:*` scripts are in `scripts/check-syntax.sh`. They find files with `git ls-files`,
-so a new file is checked without a config change, also before it is first committed. They need
-`python3`, `bash` and `helm` on the `PATH`; the GitHub `ubuntu-latest` runner has all three.
-
-`simple-checks` runs the other scripts with `concurrently`, so it takes about as long as the
-slowest one instead of their sum. Output is streamed live behind a coloured `[lint]`,
-`[typecheck]`, `[test]` or `[check:*]` prefix, and a timings table is printed at the end. Every
-check runs to completion even when another fails, so one push reports every problem at once;
-the exit code is non-zero if any of them failed.
-
-The concurrent check limits Vitest to half the available CPUs so native worker and
-child-process tests can make progress alongside lint and typecheck. Standalone
-`npm test` and `npm run test:all` continue to use all available CPUs when run alone.
-
-Because there is no workspace hoisting, typed linting, `tsc` and the tests each need the
-package's own `node_modules`. A fresh clone therefore needs `npm ci` at the root **and** in
-every package. `npm run ci:all` (`scripts/ci-all.sh`) does both, for every folder with a
-committed `package-lock.json`; `.github/workflows/check.yml` runs it too.
-
-Config lives at the root: `eslint.config.mjs` (React rules scoped to nextjs-app and senaev-utils),
-`tsconfig.base.json` and `vitest.config.mts`.
-
-`vitest.config.mts` reuses thread workers only for an explicit allowlist of pure
-`senaev-utils` tests in the `senaev-utils-pure` project. Keep tests with module mocks,
-environment mutations, DOM, filesystem or process behavior in the isolated project.
-Review isolation requirements before adding tests to an allowlisted directory.
-Use `npm run test:all -- --project='senaev-utils*'` to run all library projects.
-
-Test files end in `.test.ts`. Use `.integration.test.ts` for the integration suite.
-Higher-level code/vault file tests use the synchronous diff core as a double for native
-workers, keeping actual diff output and cooperative cancellation checkpoints; the library
-integration suite still tests real workers. Do not mock the behavior being asserted. CI and
-pre-push always run `test:all`.
-
-No test touches the disk or starts a program:
-
-- In tests, `node:fs` and `node:fs/promises` are memfs
-  (`senaev-utils/src/files/testing/inMemoryFileSystem.ts`, a setup file in `vitest.config.mts`).
-  Write the files a test needs there, with the usual `node:fs` calls. A test that wraps fs in its
-  own `vi.mock` wraps `memoryFs` or `memoryFsPromises`, never `importOriginal`, which is the real
-  disk. Only the packages in `REAL_FILE_SYSTEM` of `vitest.config.mts` see the real disk.
-- Mock the module that starts a program: `spawn`, or a wrapper such as code-tools `runProcess`
-  (`code-tools/src/process/testing/fakeRunProcess.ts`). Test what our code does with the result,
-  not what the program does.
-- A test whose subject is the disk, the OS or another program (permissions, symlinks on a real
-  disk, signals, `rg` or `git` behavior) is not written: it cannot be fast.
-
-### Test design and runtime
-
-Every new or modified unit test must be designed to pass in **less than 100 ms**,
-including its per-test setup and cleanup. Investigate cases above that budget with
-standalone Vitest duration reports before considering the work complete.
-
-- Mock external services, network calls, subprocesses, workers and other expensive
-  collaborators when their real implementation is not the behavior being asserted.
-- Use fake timers for delays, retries, timeouts and polling. Advance the clock to
-  explicit boundaries; use controlled promises for synchronization instead of sleeps.
-- Use the smallest representative fixtures that cover the relevant boundaries.
-  Reuse immutable expensive fixtures, but keep mutable test state independent.
-- Never mock the function or behavior under test, remove assertions, skip coverage,
-  or increase timeouts merely to meet the budget.
-- The budget is the same for integration tests: moving a test is not a runtime optimization.
-  When real cryptography (mTLS) or a real worker is essential, keep it to the few cases that
-  need it.
-
-The 100 ms budget is a test-design requirement, not a brittle wall-clock timeout:
-shared CI load can affect measurements. Measure slow cases in isolation to distinguish
-unnecessary work from scheduling contention, then fix the cause.
-
-Every package extends `tsconfig.base.json`, so the library is held to the same strictness as
-the services — including `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
-senaev-utils overrides only `module`, `moduleResolution`, `esModuleInterop` and `lib`,
-because browser bundlers compile it too.
-
-`.github/workflows/check.yml` gates the coordinated deployment workflow and npm
-publishing. Deploy checks every push and pull request; PRs build affected images
-without publishing or accessing the cluster.
-
-### Git hooks
-
-`core.hooksPath` on this machine points at Datadog's managed global hooks, so plain
-`lefthook install` fails with a permission error. The global `pre-push` scans for secrets and
-then chains into the repo-level hook, so both can coexist — install lefthook into
-`.git/hooks` without taking the global path over:
-
-```
-git config --local core.hooksPath .git/hooks
-npx lefthook install
-git config --local --unset core.hooksPath
-```
-
-Never leave `core.hooksPath` overridden: that silently disables the managed secret scanner
-for this repository.
+Tests must be fast: each one well under 100 ms. No test touches the disk, starts a program or waits
+for real time: use the in-memory file system, fakes of external processes and services, and fake
+timers. Test our own logic, never the OS or a third-party program, and never mock the behavior under
+test. Never override `core.hooksPath` permanently: it disables the managed secret scanner.
 
 ## Shared Package: senaev-utils
 
