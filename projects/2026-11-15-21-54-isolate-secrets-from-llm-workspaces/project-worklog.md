@@ -1,5 +1,20 @@
 # Worklog
 
+## 2026-12-11 UTC — `request-codex-review` deployed
+
+CodeRabbit was removed (PR #452). PR #453 (with #454) added `request-codex-review` and the
+mitm-proxy route that posts `@codex review` with `GITHUB_ADMIN_COMMENT_TOKEN`; it was merged as
+`e2d7aede` and the Deploy run 48841441253 passed (build mitm-proxy, sync-provisioning, deploy
+senaev-com). In the restarted `claude-code` container the command is there and the env has no
+GitHub token:
+
+```
+$ ls -l /usr/local/bin/request-codex-review
+-r-xr-xr-x 1 root root 246 Dec 11 17:59 /usr/local/bin/request-codex-review
+$ env | grep -cE 'GITHUB_ADMIN|ghs_|github_pat_'
+0
+```
+
 ## 2026-12-10 UTC — Classic `GH_TOKEN` revoked
 
 The user revoked the classic `GH_TOKEN` and deleted it from Vault. On `main` no chart reads it:
