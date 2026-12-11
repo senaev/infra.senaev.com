@@ -23,23 +23,42 @@ type StaticOptions = {
 const vault = dirname(PUBLIC_STATIC_DIR);
 let options: StaticOptions;
 
-function writeFile(path: string, content: string) {
-    mkdirSync(dirname(path), { recursive: true });
+/** Writes a file at this path of the vault. */
+function writeFile(name: string, content: string) {
+    const path = join(vault, name);
+    const folder = dirname(path);
+
+    mkdirSync(folder, { recursive: true });
     writeFileSync(path, content);
 }
 
+/** Creates a folder at this path of the public-static folder. */
+function createFolder(name: string) {
+    const path = join(PUBLIC_STATIC_DIR, name);
+
+    mkdirSync(path, { recursive: true });
+}
+
+/** Creates a link at this path of the public-static folder to a path of the vault. */
+function link(name: string, target: string) {
+    const path = join(PUBLIC_STATIC_DIR, name);
+    const targetPath = join(vault, target);
+
+    symlinkSync(targetPath, path);
+}
+
 beforeAll(() => {
-    writeFile(join(PUBLIC_STATIC_DIR, 'page.html'), 'public page');
-    writeFile(join(vault, 'public-static-private', 'secret.txt'), 'private secret');
-    writeFile(join(vault, 'note.md'), 'private note');
-    mkdirSync(join(PUBLIC_STATIC_DIR, 'folder'), { recursive: true });
-    mkdirSync(join(PUBLIC_STATIC_DIR, 'private-index'), { recursive: true });
-    mkdirSync(join(PUBLIC_STATIC_DIR, 'no-index'), { recursive: true });
-    symlinkSync(join(vault, 'public-static-private', 'secret.txt'), join(PUBLIC_STATIC_DIR, 'sibling.txt'));
-    symlinkSync(join(vault, 'note.md'), join(PUBLIC_STATIC_DIR, 'note.txt'));
-    symlinkSync(join(PUBLIC_STATIC_DIR, 'page.html'), join(PUBLIC_STATIC_DIR, 'folder', 'inside.html'));
-    symlinkSync(join(PUBLIC_STATIC_DIR, 'page.html'), join(PUBLIC_STATIC_DIR, 'folder', 'index.html'));
-    symlinkSync(join(vault, 'note.md'), join(PUBLIC_STATIC_DIR, 'private-index', 'index.html'));
+    writeFile('public-static/page.html', 'public page');
+    writeFile('public-static-private/secret.txt', 'private secret');
+    writeFile('note.md', 'private note');
+    createFolder('folder');
+    createFolder('private-index');
+    createFolder('no-index');
+    link('sibling.txt', 'public-static-private/secret.txt');
+    link('note.txt', 'note.md');
+    link('folder/inside.html', 'public-static/page.html');
+    link('folder/index.html', 'public-static/page.html');
+    link('private-index/index.html', 'note.md');
 
     const register = vi.fn();
 
@@ -64,7 +83,9 @@ describe('public static routes', () => {
         '/folder',
         '/folder/',
     ])('allows %s, which stays inside the root', (path) => {
-        expect(options.allowedPath(path)).toBe(true);
+        const allowed = options.allowedPath(path);
+
+        expect(allowed).toBe(true);
     });
 
     it.each([
@@ -76,6 +97,8 @@ describe('public static routes', () => {
         '/no-index',
         '/missing.html',
     ])('refuses %s, which escapes the root or does not exist', (path) => {
-        expect(options.allowedPath(path)).toBe(false);
+        const allowed = options.allowedPath(path);
+
+        expect(allowed).toBe(false);
     });
 });

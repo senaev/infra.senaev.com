@@ -16,7 +16,7 @@ interface RuleTestVector {
     dates: string[];
 }
 
-const vectors: RuleTestVector[] = ruleTestVectors.vectors;
+const { vectors }: { vectors: RuleTestVector[] } = ruleTestVectors;
 
 function daysOfYear(year: number): CalendarDay[] {
     const days: CalendarDay[] = [];

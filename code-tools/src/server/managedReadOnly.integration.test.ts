@@ -1,14 +1,13 @@
-import {
-    chmod, mkdir, writeFile,
-} from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { createCommandExecution, type CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { withCommandExecution } from 'senaev-utils/src/commands/testing/withCommandExecution';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
+import {
+    fakeRunProcess,
+} from '../process/testing/fakeRunProcess';
+import { ripgrepJson } from '../process/testing/processResult';
 import { CODE_TOOLS } from '../tools/codeTools';
 import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
 import { listTool } from '../tools/listTool';
@@ -21,8 +20,14 @@ const metadata = vi.hoisted(() => {
     return { beforeStat: (_path: unknown) => undefined as void };
 });
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-    const original = await importOriginal<typeof import('node:fs/promises')>();
+vi.mock('../process/runProcess', async () => {
+    const { fakeRunProcess: fake } = await import('../process/testing/fakeRunProcess.js');
+
+    return { runProcess: fake.runProcess };
+});
+
+vi.mock('node:fs/promises', async () => {
+    const { memoryFsPromises: original } = await import('senaev-utils/src/files/testing/memoryFs.js');
 
     return {
         ...original,
@@ -59,6 +64,7 @@ describe('managed search and list', () => {
         await repos.remove();
         vi.restoreAllMocks();
         vi.useRealTimers();
+        fakeRunProcess.reset();
         metadata.beforeStat = () => undefined;
     });
     function call(tool: string, payload: Record<string, unknown> = {}) {
@@ -69,20 +75,33 @@ describe('managed search and list', () => {
         });
     }
 
-    async function fakeExecutable(name: string, content: string) {
-        const bin = repos.path('demo', '.test-bin');
-
-        await mkdir(bin, { recursive: true });
-        const joined2 = join(bin, name);
-
-        await writeFile(joined2, content);
-        const joined = join(bin, name);
-
-        await chmod(joined, 0o755);
-        repos.config.commandEnv.PATH = `${bin}:${process.env.PATH ?? ''}`;
+    async function state(id: string) {
+        return (await call('operation_status', { id })).json<Reply>().operation.state;
     }
 
-    it('preserves real results, no matches and search errors with shared execution arguments', async () => {
+    it('preserves results, no matches and search errors with shared execution arguments', async () => {
+        const matches = ripgrepJson([
+            {
+                path: 'README.md',
+                line: 1,
+                text: 'needle',
+            },
+            {
+                path: 'src/a.ts',
+                line: 1,
+                text: 'needle',
+            },
+        ]);
+
+        fakeRunProcess.nextExits(
+            { stdout: 'README.md\0src/a.ts\0' },
+            { stdout: matches },
+            { exitCode: 1 },
+            {
+                exitCode: 2,
+                stderr: 'regex parse error: unclosed group\n',
+            }
+        );
         for (const tool of [
             'list',
             'search',
@@ -208,13 +227,30 @@ describe('managed search and list', () => {
         expect(search).not.toHaveBeenCalled();
     });
 
+    function useFakeTimers() {
+        vi.useFakeTimers({
+            toFake: [
+                'setTimeout',
+                'clearTimeout',
+                'Date',
+                'performance',
+            ],
+        });
+    }
+
     it('aborts ripgrep on the common deadline and never returns a partial success', async () => {
-        await fakeExecutable('rg', '#!/bin/bash\ntrap \'\' TERM\nprintf \'partial-json-output\\n\'\nsleep 30 &\nwait\n');
-        const body = (await call('search', {
+        await server.ready();
+        useFakeTimers();
+        fakeRunProcess.nextRunsUntilAborted({ stdout: 'partial-json-output\n' });
+        const pending = call('search', {
             folder: repos.path('demo'),
             queries: ['needle'],
             timeoutSeconds: 1,
-        })).json<Reply>();
+        });
+
+        await vi.waitFor(() => expect(fakeRunProcess.started).toHaveLength(1));
+        await vi.advanceTimersByTimeAsync(1000);
+        const body = (await pending).json<Reply>();
 
         expect(body).toMatchObject({
             status: 'error',
@@ -228,30 +264,47 @@ describe('managed search and list', () => {
         const expectedObject = expect.objectContaining({ text: 'partial-json-output\n' });
 
         expect(retained.logs).toContainEqual(expectedObject);
-    }, 8000);
+    });
 
     it('waits for ripgrep cleanup before list releases its slot', async () => {
-        await fakeExecutable('rg', '#!/bin/bash\ntrap \'\' TERM\nprintf \'list-started\\n\'\nsleep 30 &\nwait\n');
-        const before = performance.now();
-        const body = (await call('list', {
+        await server.ready();
+        useFakeTimers();
+        fakeRunProcess.nextRunsUntilAborted({ stdout: 'list-started\n' }, true);
+        const pending = call('list', {
             folder: repos.path('demo'),
             recursive: true,
             timeoutSeconds: 1,
-        })).json<Reply>();
+        });
 
-        expect(body.operation.state).toBe('timed_out');
-        expect(performance.now() - before).toBeGreaterThanOrEqual(1900);
+        await vi.waitFor(() => expect(fakeRunProcess.started).toHaveLength(1));
+        await vi.advanceTimersByTimeAsync(1000);
+        const next = (await call('list', { folder: repos.path('demo') })).json<Reply>();
+
+        expect(next.operation.state).toBe('queued');
         expect((await call('read', {
             executionPolicy: 'parallel',
             paths: [repos.path('demo', 'README.md')],
         })).statusCode).toBe(200);
-    }, 8000);
+        const waiting = await state(next.operation.id);
+
+        expect(waiting).toBe('queued');
+        fakeRunProcess.started[0]?.close();
+        const body = (await pending).json<Reply>();
+
+        expect(body.operation.state).toBe('timed_out');
+        await vi.waitFor(async () => {
+            const finished = await state(next.operation.id);
+
+            expect(finished).toBe('completed');
+        });
+    });
 
     it('stops scheduling metadata reads and does not swallow their abort', async () => {
         const controller = new AbortController();
         const reason = new Error('metadata stopped');
         const readPaths: string[] = [];
 
+        fakeRunProcess.nextExits({ stdout: 'README.md\0src/a.ts\0' });
         metadata.beforeStat = (path) => {
             const value = String(path);
 

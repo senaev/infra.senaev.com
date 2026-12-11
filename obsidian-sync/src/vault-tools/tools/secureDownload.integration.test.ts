@@ -11,7 +11,7 @@ import { createTestVault, type TestVault } from '../createTestVault';
 import { downloadTool } from './downloadTool';
 
 vi.mock('node:fs/promises', async () => {
-    const { memoryFsPromises: fs } = await import('senaev-utils/src/files/testing/memoryFs');
+    const { memoryFsPromises: fs } = await import('senaev-utils/src/files/testing/memoryFs.js');
 
     return {
         ...fs,
@@ -26,7 +26,7 @@ afterEach(async () => {
 
 it('rejects an in-place same-size change detected after hashing', async () => {
     vault = await createTestVault({ 'a.pdf': 'ordinary' });
-    const { memoryFsPromises: actual } = await import('senaev-utils/src/files/testing/memoryFs');
+    const { memoryFsPromises: actual } = await import('senaev-utils/src/files/testing/memoryFs.js');
 
     vi.mocked(open).mockImplementationOnce(async (...args) => {
         const handle = await actual.open(...args);

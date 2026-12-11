@@ -25,6 +25,7 @@ const PACKAGES = [
 // obsidian-sync validates its environment at import time, so its tests need values in place
 // before the module graph is evaluated.
 const SETUP_FILES: Record<string, string[]> = {
+    'code-tools': ['../senaev-utils/src/files/testing/inMemoryFileSystem.ts'],
     'obsidian-sync': [
         './vitest.setup.ts',
         '../senaev-utils/src/files/testing/inMemoryFileSystem.ts',

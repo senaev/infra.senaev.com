@@ -26,4 +26,6 @@ vi.mock('node:fs/promises', async () => {
     };
 });
 
-memoryFs.mkdirSync(tmpdir(), { recursive: true });
+const temporaryFolder = tmpdir();
+
+memoryFs.mkdirSync(temporaryFolder, { recursive: true });
