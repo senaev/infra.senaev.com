@@ -52,7 +52,7 @@ createMitmProxy({
         [
             CODEX_REVIEW_PATH,
             createCodexReviewListener({
-                repository: requireEnv('CODEX_REVIEW_REPOSITORY'),
+                repositories: new Set(requireEnv('CODEX_REVIEW_REPOSITORIES').split(',')),
                 appToken: githubAppToken,
                 adminCommentToken: requireEnv('GITHUB_ADMIN_COMMENT_TOKEN'),
                 log,

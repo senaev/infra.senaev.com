@@ -10,11 +10,14 @@ import type { ValueSource } from './rules';
 export const CODEX_REVIEW_PATH = '/codex-review/';
 
 export type CodexReviewOptions = {
-    repository: string;
+    /** `owner/name` of the repositories the admin's token may comment on. */
+    repositories: ReadonlySet<string>;
     appToken: ValueSource;
     adminCommentToken: string;
     log: (entry: LogEntry) => void;
 };
+
+export type CodexReviewRequest = { repository: string; pullRequest: string };
 
 export type CodexReviewResult = { status: number; message: string };
 
@@ -22,15 +25,16 @@ const REQUEST_TIMEOUT_MS = 10_000;
 
 /**
  * Posts `@codex review` with the admin's token, because Codex ignores comments of bots. Only on
- * an open pull request of the repository from one of its own branches, once per head commit.
+ * an open pull request of an allowed repository from one of its own branches, once per head
+ * commit.
  */
-export function createCodexReview(options: CodexReviewOptions): (pullRequest: string) => Promise<CodexReviewResult> {
+export function createCodexReview(options: CodexReviewOptions): (request: CodexReviewRequest) => Promise<CodexReviewResult> {
     const requested = new Set<string>();
 
-    const github = (path: string, token: string, init: RequestInit = {}): Promise<Response> => {
+    const github = (url: string, token: string, init: RequestInit = {}): Promise<Response> => {
         const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 
-        return fetch(`https://api.github.com/repos/${options.repository}${path}`, {
+        return fetch(url, {
             ...init,
             headers: {
                 accept: 'application/vnd.github+json',
@@ -42,7 +46,14 @@ export function createCodexReview(options: CodexReviewOptions): (pullRequest: st
         });
     };
 
-    return async (pullRequest) => {
+    return async ({ repository, pullRequest }) => {
+        if (!options.repositories.has(repository)) {
+            return {
+                status: 403,
+                message: `Codex reviews can be requested only in ${[...options.repositories].join(', ')}.`,
+            };
+        }
+
         if (!isUnsignedIntegerInString(pullRequest) || pullRequest === '0') {
             return {
                 status: 400,
@@ -50,13 +61,15 @@ export function createCodexReview(options: CodexReviewOptions): (pullRequest: st
             };
         }
 
+        const name = `${repository}#${pullRequest}`;
+        const api = `https://api.github.com/repos/${repository}`;
         const appToken = await options.appToken();
-        const pullResponse = await github(`/pulls/${pullRequest}`, appToken);
+        const pullResponse = await github(`${api}/pulls/${pullRequest}`, appToken);
 
         if (pullResponse.status === 404) {
             return {
                 status: 404,
-                message: `There is no pull request #${pullRequest} in ${options.repository}.`,
+                message: `There is no pull request ${name}.`,
             };
         }
 
@@ -74,36 +87,37 @@ export function createCodexReview(options: CodexReviewOptions): (pullRequest: st
         if (head.state !== 'open') {
             return {
                 status: 409,
-                message: `Pull request #${pullRequest} is not open.`,
+                message: `Pull request ${name} is not open.`,
             };
         }
 
-        if (head.repository !== options.repository) {
+        if (head.repository !== repository) {
             return {
                 status: 403,
-                message: `Pull request #${pullRequest} comes from a fork.`,
+                message: `Pull request ${name} comes from a fork.`,
             };
         }
 
         const commit = head.sha;
-        const key = `${pullRequest}@${commit}`;
+        const key = `${name}@${commit}`;
 
         if (requested.has(key)) {
             return {
                 status: 409,
-                message: `A Codex review of #${pullRequest} at ${commit.slice(0, 8)} was already requested. Push a new commit to request another.`,
+                message: `A Codex review of ${name} at ${commit.slice(0, 8)} was already requested. Push a new commit to request another.`,
             };
         }
 
         requested.add(key);
 
-        const commentResponse = await github(`/issues/${pullRequest}/comments`, options.adminCommentToken, {
+        const commentResponse = await github(`${api}/issues/${pullRequest}/comments`, options.adminCommentToken, {
             method: 'POST',
             body: JSON.stringify({ body: '@codex review' }),
         });
 
         options.log({
             event: 'codex-review',
+            repository,
             pullRequest,
             commit,
             status: commentResponse.status,
@@ -116,7 +130,7 @@ export function createCodexReview(options: CodexReviewOptions): (pullRequest: st
 
         return {
             status: 201,
-            message: `Requested a Codex review of #${pullRequest} at ${commit.slice(0, 8)}.`,
+            message: `Requested a Codex review of ${name} at ${commit.slice(0, 8)}.`,
         };
     };
 }
@@ -141,6 +155,7 @@ function readHead(pull: unknown): Head | undefined {
     };
 }
 
+/** `POST /codex-review/<owner>/<name>/<pull request number>` */
 export function createCodexReviewListener(options: CodexReviewOptions): http.RequestListener {
     const codexReview = createCodexReview(options);
 
@@ -158,12 +173,17 @@ export function createCodexReviewListener(options: CodexReviewOptions): http.Req
             return;
         }
 
-        const pullRequest = request.url?.slice(CODEX_REVIEW_PATH.length) ?? '';
+        const path = request.url?.slice(CODEX_REVIEW_PATH.length) ?? '';
+        const separator = path.lastIndexOf('/');
+        const review = {
+            repository: path.slice(0, separator),
+            pullRequest: path.slice(separator + 1),
+        };
 
-        codexReview(pullRequest).then(reply, (error: unknown) => {
+        codexReview(review).then(reply, (error: unknown) => {
             options.log({
                 event: 'codex-review-error',
-                pullRequest,
+                ...review,
                 error: error instanceof Error ? error.message : 'unknown error',
             });
             reply({

@@ -17,8 +17,8 @@
         secretKeyRef:
           name: {{ .secretName }}
           key: {{ .context.Values.git.githubApp.privateKeyVaultKey }}
-    - name: CODEX_REVIEW_REPOSITORY
-      value: {{ .context.Values.mitmProxy.codexReviewRepository | quote }}
+    - name: CODEX_REVIEW_REPOSITORIES
+      value: {{ .context.Values.mitmProxy.codexReviewRepositories | join "," | quote }}
     - name: GITHUB_ADMIN_COMMENT_TOKEN
       valueFrom:
         secretKeyRef:
@@ -90,11 +90,10 @@ data:
     exec /usr/bin/gh "$@"
   request-codex-review: |
     #!/bin/sh
-    case "${1-}" in
-      ''|*[!0-9]*)
-        echo "Usage: request-codex-review <pull request number> (in {{ .Values.mitmProxy.codexReviewRepository }})" >&2
-        exit 2 ;;
-    esac
+    if [ "$#" -ne 2 ]; then
+      echo "Usage: request-codex-review <owner/repository> <pull request number>" >&2
+      exit 2
+    fi
     exec curl --silent --show-error --fail-with-body --noproxy '*' -X POST \
-      "http://127.0.0.1:{{ .Values.mitmProxy.port }}/codex-review/$1"
+      "http://127.0.0.1:{{ .Values.mitmProxy.port }}/codex-review/$1/$2"
 {{- end -}}

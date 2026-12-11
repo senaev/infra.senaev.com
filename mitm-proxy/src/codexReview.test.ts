@@ -42,11 +42,19 @@ function fetchReturning(...responses: Response[]) {
 }
 
 function createReview(logs: LogEntry[] = []) {
-    return createCodexReview({
-        repository: REPOSITORY,
+    const codexReview = createCodexReview({
+        repositories: new Set([
+            REPOSITORY,
+            'owner/other',
+        ]),
         appToken: () => Promise.resolve('app-token'),
         adminCommentToken: 'admin-token',
         log: (entry) => logs.push(entry),
+    });
+
+    return (pullRequest: string, repository = REPOSITORY) => codexReview({
+        repository,
+        pullRequest,
     });
 }
 
@@ -77,7 +85,7 @@ describe('createCodexReview', () => {
 
         expect(result).toEqual({
             status: 201,
-            message: 'Requested a Codex review of #7 at 01234567.',
+            message: 'Requested a Codex review of owner/repo#7 at 01234567.',
         });
 
         const read = call(fetchMock, 0);
@@ -98,11 +106,51 @@ describe('createCodexReview', () => {
         expect(logs).toEqual([
             {
                 event: 'codex-review',
+                repository: REPOSITORY,
                 pullRequest: '7',
                 commit: COMMIT,
                 status: 201,
             },
         ]);
+    });
+
+    it('refuses a repository that is not allowed, without calling GitHub', async () => {
+        const fetchMock = fetchReturning();
+        const review = createReview();
+
+        for (const repository of [
+            'someone/repo',
+            'owner/repo/extra',
+            'owner',
+            '',
+        ]) {
+            const result = await review('7', repository);
+
+            expect(result).toEqual({
+                status: 403,
+                message: 'Codex reviews can be requested only in owner/repo, owner/other.',
+            });
+        }
+
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('uses the repository of the request', async () => {
+        const otherPull = pull({
+            head: {
+                sha: COMMIT,
+                repo: { full_name: 'owner/other' },
+            },
+        });
+        const created = status(201);
+        const fetchMock = fetchReturning(otherPull, created);
+        const review = createReview();
+
+        const result = await review('7', 'owner/other');
+        const comment = call(fetchMock, 1);
+
+        expect(result.status).toBe(201);
+        expect(comment.url).toBe('https://api.github.com/repos/owner/other/issues/7/comments');
     });
 
     it('refuses anything but a pull request number, without calling GitHub', async () => {

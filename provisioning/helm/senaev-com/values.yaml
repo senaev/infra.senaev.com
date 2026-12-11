@@ -211,7 +211,10 @@ n8n:
 
 mitmProxy:
   port: 3128
-  codexReviewRepository: senaev/infra.senaev.com
+  # The repositories where request-codex-review may comment; GITHUB_ADMIN_COMMENT_TOKEN must
+  # have access to each of them.
+  codexReviewRepositories:
+    - senaev/infra.senaev.com
   # host → { header → value }. ${NAME} is an env var of the sidecar, filled in at its start;
   # ${GITHUB_APP_TOKEN} is an installation token of the GitHub App, made by the sidecar.
   rules:
@@ -247,7 +250,7 @@ llmWorkspaces:
         clientId: Iv23liMyCKKilV6hB1fw
         installationId: "190843443"
         privateKeyVaultKey: GITHUB_APP_PRIVATE_KEY
-      # The owner's fine-grained token, only Issues: write on mitmProxy.codexReviewRepository:
+      # The owner's fine-grained token, only Issues: write on mitmProxy.codexReviewRepositories:
       # request-codex-review posts `@codex review` with it, because Codex ignores bots.
       githubAdminCommentTokenVaultKey: GITHUB_ADMIN_COMMENT_TOKEN
       sshPrivateKeyVaultKey: TELEGRAM_OPENCODE_SSH_PRIVATE_KEY
