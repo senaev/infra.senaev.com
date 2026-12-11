@@ -256,3 +256,60 @@ a.senaev-calendar-cell:hover {
 	background-color: var(--senaev-daily-metric-color);
 	color: var(--senaev-daily-metric-text);
 }
+
+/* Daily notes: the morning habits at the end of the header and the evening habits at the start of the
+   footer (`daily-habit`). The checkbox marks a habit done and ✕ marks it skipped; the item gets the
+   task status of Markdown (`data-task` x, - or space), so a theme's task styles can apply too. */
+
+.senaev-daily-habits {
+	margin-block: var(--size-4-3);
+	padding-inline-start: 0;
+	list-style: none;
+}
+
+.senaev-daily-habits .task-list-item {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin: 0;
+	padding: 0;
+}
+
+.senaev-daily-habits .task-list-item-checkbox {
+	margin: 0;
+	cursor: pointer;
+}
+
+.senaev-daily-habits .task-list-item[data-task="x"] > a,
+.senaev-daily-habits .task-list-item[data-task="-"] > a {
+	color: var(--text-muted);
+}
+
+.senaev-daily-habits .task-list-item[data-task="-"] > a {
+	text-decoration: line-through;
+}
+
+.senaev-daily-habits-skip {
+	padding: 0 var(--size-2-2);
+	height: auto;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	cursor: pointer;
+	opacity: 0;
+}
+
+.senaev-daily-habits .task-list-item:hover .senaev-daily-habits-skip,
+.senaev-daily-habits-skip.is-active {
+	opacity: 1;
+}
+
+.senaev-daily-habits-skip.is-active {
+	color: var(--text-error);
+}
+
+/* A touch screen has no hover, so the button is always there. */
+@media (hover: none) {
+	.senaev-daily-habits-skip {
+		opacity: 1;
+	}
+}
