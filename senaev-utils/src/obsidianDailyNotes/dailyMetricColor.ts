@@ -1,7 +1,7 @@
 /**
- * Colors of daily metric values: a gradient through the 11 colors of the ColorBrewer RdYlGn palette,
- * from dark red for the worst value, through yellow, to dark green for the best. Between two colors
- * of the palette, the gradient blends in OKLab, so the steps look even and the middle is not muddy.
+ * Colors of daily metric values: a gradient through the 11 colors of the ColorBrewer Spectral palette,
+ * from dark red for the worst value, through yellow and green, to violet for the best. Between two
+ * colors of the palette, the gradient blends in OKLab, so the steps look even and the middle is not muddy.
  */
 
 type Rgb = [number, number, number];
@@ -9,17 +9,17 @@ type Rgb = [number, number, number];
 type Lab = [number, number, number];
 
 const PALETTE = [
-    '#a50026',
-    '#d73027',
+    '#9e0142',
+    '#d53e4f',
     '#f46d43',
     '#fdae61',
     '#fee08b',
     '#ffffbf',
-    '#d9ef8b',
-    '#a6d96a',
-    '#66bd63',
-    '#1a9850',
-    '#006837',
+    '#e6f598',
+    '#abdda4',
+    '#66c2a5',
+    '#3288bd',
+    '#5e4fa2',
 ];
 
 const GRADIENT: Lab[] = PALETTE.map((hex) => {
