@@ -3,26 +3,26 @@ import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/v
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { getDailyNoteDate } from './dailyNotePath';
 import { renderDailyNoteFooterContent, renderDailyNoteHeaderContent } from './dailyNoteContent';
-import { extractFrontmatterYaml, HOW_I_FEEL_PROPERTY, parseHowIFeelScore } from '../howIFeel/howIFeelScore';
+import { readDailyMetricValue } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
+import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
+import type { DailyMetricsStore } from '../dailyMetrics/dailyMetricsStore';
 
 const WIDGET_CLASS = 'senaev-daily-note-widget';
 
 type WidgetPosition = 'header' | 'footer';
 
-/** The score in the frontmatter of the editor text, which is newer than the metadata cache while typing. */
-function readHowIFeelScore(text: string): number | undefined {
-	const yaml = extractFrontmatterYaml(text);
+/** The frontmatter of the editor text, which is newer than the metadata cache while typing. */
+function readFrontmatter(text: string): Readonly<Record<string, unknown>> | undefined {
+	const { frontmatter } = stripFrontmatter(text);
 
-	if (yaml === undefined) {
+	if (frontmatter === '') {
 		return undefined;
 	}
 
 	try {
-		const frontmatter: unknown = parseYaml(yaml);
+		const parsed: unknown = parseYaml(frontmatter);
 
-		return frontmatter && typeof frontmatter === 'object'
-			? parseHowIFeelScore((frontmatter as Record<string, unknown>)[HOW_I_FEEL_PROPERTY])
-			: undefined;
+		return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : undefined;
 	} catch {
 		return undefined;
 	}
@@ -30,21 +30,28 @@ function readHowIFeelScore(text: string): number | undefined {
 
 /** Block widget rendering the header or footer content for a given daily note date. */
 class DailyNoteWidget extends WidgetType {
+	private readonly metricsRevision: number;
+	private readonly metricValues: string;
+
 	constructor(
 		private readonly app: App,
 		private readonly file: TFile,
 		private readonly noteDate: Date,
 		private readonly position: WidgetPosition,
-		private readonly howIFeelScore: number | undefined,
+		private readonly metrics: DailyMetricsStore,
+		private readonly frontmatter: Readonly<Record<string, unknown>> | undefined,
 	) {
 		super();
+		this.metricsRevision = metrics.revision;
+		this.metricValues = metrics.metrics.map((metric) => readDailyMetricValue(metric, frontmatter) ?? '').join();
 	}
 
 	override eq(other: DailyNoteWidget): boolean {
 		return other.file.path === this.file.path &&
 			other.noteDate.getTime() === this.noteDate.getTime() &&
 			other.position === this.position &&
-			other.howIFeelScore === this.howIFeelScore;
+			other.metricsRevision === this.metricsRevision &&
+			other.metricValues === this.metricValues;
 	}
 
 	override toDOM(): HTMLElement {
@@ -54,7 +61,7 @@ class DailyNoteWidget extends WidgetType {
 		if (this.position === 'header') {
 			renderDailyNoteHeaderContent(this.app, el, this.noteDate);
 		} else {
-			renderDailyNoteFooterContent(this.app, el, this.noteDate, this.file, this.howIFeelScore);
+			renderDailyNoteFooterContent(this.app, el, this.noteDate, this.file, this.metrics.metrics, this.frontmatter);
 		}
 
 		return el;
@@ -66,7 +73,7 @@ class DailyNoteWidget extends WidgetType {
 }
 
 /** Builds the (at most two) block decorations for the top/bottom widgets. */
-function buildDecorations(state: EditorState, app: App): DecorationSet {
+function buildDecorations(state: EditorState, app: App, metrics: DailyMetricsStore): DecorationSet {
 	const file = state.field(editorInfoField, false)?.file ?? null;
 	const noteDate = getDailyNoteDate(file);
 
@@ -76,17 +83,17 @@ function buildDecorations(state: EditorState, app: App): DecorationSet {
 
 	const builder = new RangeSetBuilder<Decoration>();
 	const docLength = state.doc.length;
-	const score = readHowIFeelScore(state.doc.toString());
+	const frontmatter = metrics.metrics.length === 0 ? undefined : readFrontmatter(state.doc.toString());
 
 	builder.add(
 		0,
 		0,
-		Decoration.widget({ widget: new DailyNoteWidget(app, file, noteDate, 'header', undefined), side: -1, block: true }),
+		Decoration.widget({ widget: new DailyNoteWidget(app, file, noteDate, 'header', metrics, undefined), side: -1, block: true }),
 	);
 	builder.add(
 		docLength,
 		docLength,
-		Decoration.widget({ widget: new DailyNoteWidget(app, file, noteDate, 'footer', score), side: 1, block: true }),
+		Decoration.widget({ widget: new DailyNoteWidget(app, file, noteDate, 'footer', metrics, frontmatter), side: 1, block: true }),
 	);
 
 	return builder.finish();
@@ -101,10 +108,10 @@ function buildDecorations(state: EditorState, app: App): DecorationSet {
  * "Block decorations may not be specified via plugins" if provided by a
  * `ViewPlugin`), so the decoration set is recomputed on every state update.
  */
-export function createDailyNoteEditorExtension(app: App): Extension {
+export function createDailyNoteEditorExtension(app: App, metrics: DailyMetricsStore): Extension {
 	const field = StateField.define<DecorationSet>({
-		create: (state) => buildDecorations(state, app),
-		update: (_value, tr) => buildDecorations(tr.state, app),
+		create: (state) => buildDecorations(state, app, metrics),
+		update: (_value, tr) => buildDecorations(tr.state, app, metrics),
 		provide: (f) => EditorView.decorations.from(f),
 	});
 

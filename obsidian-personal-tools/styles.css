@@ -203,10 +203,10 @@ a.senaev-calendar-cell:hover {
 	filter: brightness(1.15);
 }
 
-/* Daily notes: the `🩺 How I feel` score selector, first in the footer. The link and the scores share
-   one line; on a narrow screen the scores wrap under the link. */
+/* Daily notes: a selector per daily metric (`evening-metric`), first in the footer. The link and the values
+   share one line; on a narrow screen the values wrap under the link. */
 
-.senaev-how-i-feel {
+.senaev-daily-metric {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -214,13 +214,13 @@ a.senaev-calendar-cell:hover {
 	margin-block: var(--size-4-3);
 }
 
-.senaev-how-i-feel-scores {
+.senaev-daily-metric-values {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--size-2-1);
 }
 
-.senaev-how-i-feel-scores button {
+.senaev-daily-metric-values button {
 	width: 1.9em;
 	height: 1.7em;
 	padding: 0;
@@ -229,7 +229,7 @@ a.senaev-calendar-cell:hover {
 	cursor: pointer;
 }
 
-.senaev-how-i-feel-scores button.is-selected {
+.senaev-daily-metric-values button.is-selected {
 	background-color: var(--interactive-accent);
 	color: var(--text-on-accent);
 }

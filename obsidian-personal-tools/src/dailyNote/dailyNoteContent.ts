@@ -1,8 +1,9 @@
 import { App, TFile } from 'obsidian';
+import { readDailyMetricValue, type DailyMetric } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
 import { renderDailyHeaderWidget } from './dailyHeaderWidget';
 import { renderDailyNoteDateHeading } from './dailyNoteDateHeading';
 import { renderMilestonesWidget } from './milestonesWidget';
-import { renderHowIFeelSelector } from '../howIFeel/howIFeelSelector';
+import { renderDailyMetricSelector } from '../dailyMetrics/dailyMetricSelector';
 
 /** Renders the top-of-note content: date heading, nav row, then milestones. */
 export function renderDailyNoteHeaderContent(app: App, containerEl: HTMLElement, noteDate: Date): void {
@@ -12,16 +13,19 @@ export function renderDailyNoteHeaderContent(app: App, containerEl: HTMLElement,
 	renderMilestonesWidget(app, containerEl.createDiv(), noteDate);
 }
 
-/** Renders the bottom-of-note content: the how-I-feel selector, milestones, then nav row. */
+/** Renders the bottom-of-note content: the daily metric selectors, milestones, then nav row. */
 export function renderDailyNoteFooterContent(
 	app: App,
 	containerEl: HTMLElement,
 	noteDate: Date,
 	file: TFile,
-	howIFeelScore: number | undefined,
+	metrics: readonly DailyMetric[],
+	frontmatter: Readonly<Record<string, unknown>> | undefined,
 ): void {
 	containerEl.empty();
-	renderHowIFeelSelector(app, containerEl.createDiv(), file, howIFeelScore);
+	for (const metric of metrics) {
+		renderDailyMetricSelector(app, containerEl.createDiv(), file, metric, readDailyMetricValue(metric, frontmatter));
+	}
 	renderMilestonesWidget(app, containerEl.createDiv(), noteDate);
 	renderDailyHeaderWidget(app, containerEl.createDiv(), noteDate);
 }
