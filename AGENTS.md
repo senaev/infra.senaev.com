@@ -92,7 +92,9 @@ in the chat. Then, without waiting for an answer, run the Code Review Loop in th
 
 #### Codex code review
 
-When you open a pull request, and when the user asks for a Codex review, comment `@codex review`.
+When you open a pull request, after each push to it, and when the user asks for a Codex review, run
+`request-codex-review <owner/repository> <number>`; a comment of your own does not start a review.
+It works once per commit.
 
 #### Code Review Loop
 

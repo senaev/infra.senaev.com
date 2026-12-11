@@ -5,8 +5,7 @@
 {{- $keys = append $keys $connector.apiKeyVaultKey }}
 {{- end }}
 {{- if .Values.git }}
-{{- $keys = append $keys .Values.git.githubApp.privateKeyVaultKey }}
-{{- $keys = append $keys .Values.git.sshPrivateKeyVaultKey }}
+{{- $keys = concat $keys (include "senaev-com.llmWorkspace.vaultKeys" .Values.git | fromJsonArray) }}
 {{- end }}
 {{- $keys | uniq | sortAlpha | toJson }}
 {{- end -}}
