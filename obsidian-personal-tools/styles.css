@@ -206,8 +206,9 @@ a.senaev-calendar-cell:hover {
 /* Daily notes: a selector per daily metric (`daily-metric`), first in the footer. The link and the values
    share one line; on a narrow screen the values wrap under the link. The values form one segmented
    bar: sections split by thin dividers, rounded only at the outer corners. A section has no color
-   at rest; it takes the hue of its value (`--senaev-daily-metric-hue`: 0 red for the worst,
-   120 green for the best) on hover and when selected. */
+   at rest; on hover and when selected it takes the color of its value, set by the plugin
+   (`--senaev-daily-metric-color`, dark red for the worst through yellow to dark green for the best,
+   with `--senaev-daily-metric-text` dark or white to stay readable on it). */
 
 .senaev-daily-metric {
 	display: flex;
@@ -225,8 +226,6 @@ a.senaev-calendar-cell:hover {
 }
 
 .senaev-daily-metric-values button {
-	--senaev-daily-metric-color: hsl(var(--senaev-daily-metric-hue, 0) 70% 45%);
-
 	width: 1.9em;
 	height: 1.7em;
 	margin: 0;
@@ -249,11 +248,11 @@ a.senaev-calendar-cell:hover {
 @media (hover: hover) {
 	.senaev-daily-metric-values button:hover {
 		background-color: var(--senaev-daily-metric-color);
-		color: white;
+		color: var(--senaev-daily-metric-text);
 	}
 }
 
 .senaev-daily-metric-values button.is-selected {
 	background-color: var(--senaev-daily-metric-color);
-	color: white;
+	color: var(--senaev-daily-metric-text);
 }

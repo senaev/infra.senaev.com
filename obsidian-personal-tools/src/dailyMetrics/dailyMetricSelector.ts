@@ -1,5 +1,6 @@
 import { App, Notice, TFile } from 'obsidian';
 import { dailyMetricValueQuality, type DailyMetric } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
+import { dailyMetricQualityColor } from 'senaev-utils/src/obsidianDailyNotes/dailyMetricColor';
 import { attachInternalLink } from '../dailyNote/internalLink';
 
 const SELECTOR_CLASS = 'senaev-daily-metric';
@@ -27,8 +28,10 @@ export function renderDailyMetricSelector(
 	const values = Array.from({ length: metric.max - metric.min + 1 }, (_, index) => metric.min + index);
 	const buttons = values.map((option) => {
 		const button = valuesEl.createEl('button', { text: String(option) });
-		// Red for the worst value, through yellow, to green for the best; the CSS fades it until hover or selection.
-		button.style.setProperty('--senaev-daily-metric-hue', String(Math.round(dailyMetricValueQuality(metric, option) * 120)));
+		// Dark red for the worst value, through yellow, to dark green for the best; the CSS shows it on hover and selection.
+		const color = dailyMetricQualityColor(dailyMetricValueQuality(metric, option));
+		button.style.setProperty('--senaev-daily-metric-color', color.background);
+		button.style.setProperty('--senaev-daily-metric-text', color.darkText ? 'black' : 'white');
 		return button;
 	});
 	let selected = value;
