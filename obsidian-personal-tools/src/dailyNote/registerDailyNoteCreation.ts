@@ -1,7 +1,8 @@
 import { Notice, TFile } from 'obsidian';
 import type { App, Plugin } from 'obsidian';
 import { createDailyNoteInitializer } from './dailyNoteInitializer';
-import { hasReminder, type ReminderNote, type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
+import { hasReminder, type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
+import { readDefinitionNotes } from './definitionNotes';
 import { dailyDateFromPath, dailyNotePathForRootNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { DAILY_NOTE_FOLDER, getDailyNotePath } from './dailyNotePath';
 
@@ -27,20 +28,9 @@ async function moveRootDailyNote(app: App, file: TFile): Promise<void> {
 }
 
 function readReminders(app: App): ReminderSource {
-	const files = app.vault.getMarkdownFiles();
-	const notes: ReminderNote[] = [];
-	for (const file of files) {
-		if (file.path.startsWith(DAILY_NOTE_FOLDER) || file.path.startsWith('plugins/') ||
-			file.path.endsWith('.excalidraw.md') ||
-			file.path.split('/').slice(0, -1).some(segment => segment.startsWith('.') || segment === 'node_modules')) {
-			continue;
-		}
-		const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
-		if (frontmatter && hasReminder(frontmatter)) notes.push({ path: file.path, frontmatter });
-	}
 	return {
-		notes,
-		notePaths: files.map(file => file.path),
+		notes: readDefinitionNotes(app, hasReminder),
+		notePaths: app.vault.getMarkdownFiles().map(file => file.path),
 		onInvalidReminder: (path, property) => { console.warn('Invalid daily reminder', path, property); },
 	};
 }
