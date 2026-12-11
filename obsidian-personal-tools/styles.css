@@ -204,9 +204,10 @@ a.senaev-calendar-cell:hover {
 }
 
 /* Daily notes: a selector per daily metric (`daily-metric`), first in the footer. The link and the values
-   share one line; on a narrow screen the values wrap under the link. Each button gets the hue of its
-   value (`--senaev-daily-metric-hue`: 0 red for the worst, 120 green for the best): faded at rest,
-   in full on hover and when selected. */
+   share one line; on a narrow screen the values wrap under the link. The values form one segmented
+   bar: sections split by thin dividers, rounded only at the outer corners. A section has no color
+   at rest; it takes the hue of its value (`--senaev-daily-metric-hue`: 0 red for the worst,
+   120 green for the best) on hover and when selected. */
 
 .senaev-daily-metric {
 	display: flex;
@@ -218,8 +219,9 @@ a.senaev-calendar-cell:hover {
 
 .senaev-daily-metric-values {
 	display: flex;
-	flex-wrap: wrap;
-	gap: var(--size-2-1);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: hidden;
 }
 
 .senaev-daily-metric-values button {
@@ -227,16 +229,30 @@ a.senaev-calendar-cell:hover {
 
 	width: 1.9em;
 	height: 1.7em;
+	margin: 0;
 	padding: 0;
+	border: 0;
+	border-radius: 0;
 	font-size: var(--font-ui-small);
 	font-variant-numeric: tabular-nums;
 	cursor: pointer;
 	box-shadow: none;
-	background-color: hsl(var(--senaev-daily-metric-hue, 0) 70% 45% / 0.2);
+	background-color: transparent;
 	color: var(--text-normal);
 }
 
-.senaev-daily-metric-values button:hover,
+.senaev-daily-metric-values button + button {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+/* Only on devices that hover: on a touch screen, :hover sticks to the last tapped section. */
+@media (hover: hover) {
+	.senaev-daily-metric-values button:hover {
+		background-color: var(--senaev-daily-metric-color);
+		color: white;
+	}
+}
+
 .senaev-daily-metric-values button.is-selected {
 	background-color: var(--senaev-daily-metric-color);
 	color: white;
