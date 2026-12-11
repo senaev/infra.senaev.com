@@ -48,6 +48,16 @@
 					"type": "string",
 					"minLength": 1
 				},
+				"monthMilestones": {
+					"description": "Optional ages in months, besides the yearly date, on which the date of `property` is a milestone too, e.g. `[1, 2, 3, 6, 18]` for a newborn. Counted only from a known year; a day past the end of a month moves to its last day. Whole years are left out: the yearly date covers them. `{{AGE}}` reads `(3 months)` or `(1.5 years)`.",
+					"type": "array",
+					"uniqueItems": true,
+					"items": {
+						"type": "integer",
+						"minimum": 1,
+						"not": { "multipleOf": 12 }
+					}
+				},
 				"emoji": {
 					"description": "Fills `{{EMOJI}}` when the milestone falls on the requested date.",
 					"type": "string",

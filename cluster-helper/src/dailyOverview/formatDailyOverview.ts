@@ -1,3 +1,6 @@
+import { formatMonthsAge } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
+import { isNumber } from 'senaev-utils/src/types/Number/Number';
+
 import type { Milestone, MilestonesOverview } from '../obsidianSyncApi';
 
 /**
@@ -28,9 +31,19 @@ function preventMentionLinks(text: string): string {
     return text.replaceAll('@', `@${WORD_JOINER}`);
 }
 
-function formatMilestone({
-    fileName, type, age, emoji,
-}: Milestone): string {
+function formatAge({ age, ageMonths }: Pick<Milestone, 'age' | 'ageMonths'>): string | null {
+    if (age !== null) {
+        return `(${age})`;
+    }
+
+    // `undefined` too: an obsidian-sync deployed before `ageMonths` does not send it.
+    return isNumber(ageMonths) ? `(${formatMonthsAge(ageMonths)})` : null;
+}
+
+function formatMilestone(milestone: Milestone): string {
+    const {
+        fileName, type, emoji,
+    } = milestone;
     const label = TYPE_LABELS[type] ?? type;
 
     const preventMentionLinksResult = preventMentionLinks(fileName);
@@ -38,7 +51,7 @@ function formatMilestone({
     return [
         markdownHighlight(preventMentionLinksResult),
         label === '' ? null : label,
-        age === null ? null : `(${age})`,
+        formatAge(milestone),
         emoji,
     ].filter((part) => part !== null).join(' ');
 }

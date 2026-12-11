@@ -146,6 +146,26 @@ void describe('frontmatter milestones', () => {
 		assert.deepEqual(textsOn(app, day(2026, 4, 14)), ['@mom birthday (62) 🥳']);
 	});
 
+	void it('renders the month milestones of a young child, and tomorrow\'s', () => {
+		const app = stubApp([{ path: '_people/@baby.md', frontmatter: { birthday: '2026-05-10' } }]);
+
+		assert.deepEqual(textsOn(app, day(2026, 6, 10)), ['@baby birthday (1 month) 🥳']);
+		assert.deepEqual(textsOn(app, day(2026, 8, 9)), ['@baby birthday (3 months) 🔜']);
+		assert.deepEqual(textsOn(app, day(2026, 11, 10)), ['@baby birthday (6 months) 🥳']);
+		assert.deepEqual(textsOn(app, day(2027, 5, 10)), ['@baby birthday (1) 🥳']);
+		assert.deepEqual(textsOn(app, day(2027, 11, 10)), ['@baby birthday (1.5 years) 🥳']);
+		assert.deepEqual(textsOn(app, day(2026, 9, 10)), []);
+	});
+
+	void it('gives no month milestones to a death date or a placeholder year', () => {
+		const app = stubApp([
+			{ path: '_people/@x.md', frontmatter: { death: '2026-05-10' } },
+			{ path: '_people/@y.md', frontmatter: { birthday: '0001-05-10' } },
+		]);
+
+		assert.deepEqual(textsOn(app, day(2026, 6, 10)), []);
+	});
+
 	void it('omits the age for a placeholder year', () => {
 		const app = stubApp([
 			{ path: '_wiki/milestones/New Year 🎄.md', frontmatter: { holiday: '0001-12-31' } },

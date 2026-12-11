@@ -12,6 +12,7 @@ function milestone(overrides: Partial<Milestone>): Milestone {
         path: '_people/@x.md',
         type: 'birthday',
         age: null,
+        ageMonths: null,
         emoji: '🥳',
         ...overrides,
     };
@@ -90,6 +91,17 @@ describe('formatDailyOverview', () => {
         const text = formatDailyOverview(overviewResult);
 
         expect(text).toContain('- ==@\u2060x== death anniversary (31) ⚰️\n- ==@\u2060x== wedding 💍');
+    });
+
+    it('words the age of a month milestone in months or years', () => {
+        const overviewResult = overview(
+            [milestone({ ageMonths: 3 })],
+            [milestone({ ageMonths: 18 })]
+        );
+        const text = formatDailyOverview(overviewResult);
+
+        expect(text).toContain('- ==@⁠x== birthday (3 months) 🥳');
+        expect(text).toContain('- ==@⁠x== birthday (1.5 years) 🔜');
     });
 
     it('leaves out an empty day', () => {

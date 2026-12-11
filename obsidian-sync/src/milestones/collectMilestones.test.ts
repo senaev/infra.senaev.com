@@ -61,6 +61,7 @@ describe('collectMilestones', () => {
                         path: '_people/@mom.md',
                         type: 'birthday',
                         age: 62,
+                        ageMonths: null,
                         emoji: '🥳',
                     },
                 ],
@@ -73,6 +74,7 @@ describe('collectMilestones', () => {
                         path: '_wiki/milestones/Day.md',
                         type: 'holiday',
                         age: null,
+                        ageMonths: null,
                         emoji: '💃',
                     },
                 ],
@@ -260,6 +262,38 @@ describe('frontmatter milestones', () => {
         expect(summaryOn([note('@x.md', { birthday: '0001-01-01' })], '2026-12-31').tomorrow).toEqual(['@x birthday null']);
     });
 
+    it('lists the month milestones of a young child, with the age in months', () => {
+        const notes = [note('_people/@baby.md', { birthday: '2026-05-10' })];
+        const isoDays = [
+            '2026-06-10',
+            '2026-11-10',
+            '2027-05-10',
+            '2027-11-10',
+            '2026-09-10',
+        ];
+        const ages = isoDays.map((isoDay) => milestonesOn(notes, isoDay).today.milestones.map(({
+            type, age, ageMonths,
+        }) => `${type} ${String(age)} ${String(ageMonths)}`));
+
+        expect(ages).toEqual([
+            ['birthday null 1'],
+            ['birthday null 6'],
+            ['birthday 1 null'],
+            ['birthday null 18'],
+            [],
+        ]);
+        expect(summaryOn(notes, '2026-08-09').tomorrow).toEqual(['@baby birthday null']);
+    });
+
+    it('gives no month milestones to a death date or a placeholder year', () => {
+        const notes = [
+            note('_people/@x.md', { death: '2026-05-10' }),
+            note('_people/@y.md', { birthday: '0001-05-10' }),
+        ];
+
+        expect(summaryOn(notes, '2026-06-10').today).toEqual([]);
+    });
+
     it('matches 29 February in a leap year', () => {
         expect(summaryOn([note('@x.md', { birthday: '2000-02-29' })], '2028-02-29').today).toEqual(['@x birthday 28']);
     });
@@ -280,5 +314,23 @@ describe('parseMilestonesConfig', () => {
             minKnownYear: 1901,
             types: [{ property: 'birthday' }],
         })).toThrow(/emoji/);
+    });
+
+    it('rejects month milestones that are not positive integers', () => {
+        expect(() => parseMilestonesConfig({
+            version: 1,
+            hiddenProperty: 'h',
+            minKnownYear: 1901,
+            types: [
+                {
+                    property: 'birthday',
+                    emoji: '🥳',
+                    monthMilestones: [
+                        1,
+                        0,
+                    ],
+                },
+            ],
+        })).toThrow(/monthMilestones/);
     });
 });

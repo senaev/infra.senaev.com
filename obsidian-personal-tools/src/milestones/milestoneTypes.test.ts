@@ -7,7 +7,7 @@ const TEMPLATE = '{{FILENAME}} birthday {{AGE}} {{EMOJI}}';
 function render(overrides: {
 	template?: string;
 	fileName?: string;
-	age?: number | undefined;
+	age?: string | undefined;
 	emoji?: string;
 }): string {
 	return renderMilestoneTemplate({
@@ -20,7 +20,8 @@ function render(overrides: {
 
 void describe('renderMilestoneTemplate', () => {
 	void it('fills every placeholder', () => {
-		assert.equal(render({ age: 62 }), '@mom birthday (62) 🎉');
+		assert.equal(render({ age: '62' }), '@mom birthday (62) 🎉');
+		assert.equal(render({ age: '1.5 years' }), '@mom birthday (1.5 years) 🎉');
 	});
 
 	void it('leaves no double space when the age is unknown', () => {
@@ -29,7 +30,7 @@ void describe('renderMilestoneTemplate', () => {
 
 	void it('collapses whitespace and trims', () => {
 		assert.equal(
-			render({ template: '  {{FILENAME}}   birthday\t{{AGE}} {{EMOJI}}  ', age: 1 }),
+			render({ template: '  {{FILENAME}}   birthday\t{{AGE}} {{EMOJI}}  ', age: '1' }),
 			'@mom birthday (1) 🎉',
 		);
 	});
@@ -61,7 +62,7 @@ void describe('renderMilestoneTemplate', () => {
 	});
 
 	void it('renders age zero, the day a milestone starts', () => {
-		assert.equal(render({ age: 0 }), '@mom birthday (0) 🎉');
+		assert.equal(render({ age: '0' }), '@mom birthday (0) 🎉');
 	});
 });
 
@@ -77,6 +78,16 @@ void describe('milestones.json', () => {
 		assert.deepEqual(
 			MILESTONE_TYPES.filter((type) => type.ruleProperty !== undefined).map((type) => type.ruleProperty),
 			['holiday-rule'],
+		);
+	});
+
+	void it('gives birthdays month milestones up to 1.5 years', () => {
+		assert.deepEqual(
+			MILESTONE_TYPES.filter((type) => type.monthMilestones !== undefined).map((type) => [
+				type.property,
+				type.monthMilestones,
+			]),
+			[['birthday', [1, 2, 3, 6, 18]]],
 		);
 	});
 
