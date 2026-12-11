@@ -25,7 +25,6 @@
 
 - A file used only by tests (helper, fake, mock, fixture, setup file) ends in `.test-util.ts`
   (`.test-util.json` for data), and a folder of them is named `test-utils/`.
-- Only `*.test.*` and `*.test-util.*` files may import a `*.test-util` file. ESLint enforces it.
 
 ## Early exits
 
