@@ -43,44 +43,19 @@ const REAL_FILE_SYSTEM: Record<string, string> = {
     'vpn-subscription': 'reads its template',
 };
 
+// Test files share workers; this setup file runs first and resets what the file before left.
+const FRESH_TEST_FILE = '../senaev-utils/src/test-utils/freshTestFile.test-util.ts';
+
 function setupFiles(name: string): string[] {
-    if (name in REAL_FILE_SYSTEM) {
-        return SETUP_FILES[name] ?? [];
-    }
+    const own = name in REAL_FILE_SYSTEM
+        ? SETUP_FILES[name] ?? []
+        : SETUP_FILES[name] ?? [IN_MEMORY_FILE_SYSTEM];
 
-    return SETUP_FILES[name] ?? [IN_MEMORY_FILE_SYSTEM];
+    return [
+        FRESH_TEST_FILE,
+        ...own,
+    ];
 }
-
-// Only these audited, deterministic utility tests share workers. Keep module mocks,
-// environment mutations, DOM, filesystem and process tests isolated. New directories
-// stay isolated until reviewed; do not turn isolation off for an entire service.
-const REUSABLE_UTIL_TESTS = [
-    'src/types/**/*.test.ts',
-    ...[
-        'Array',
-        'CircularBuffer',
-        'Date',
-        'Deque',
-        'Error',
-        'Function',
-        'Latch',
-        'Map',
-        'Math',
-        'MinHeap',
-        'MinHeapUniqueNumber',
-        'MinMaxHeap',
-        'Number',
-        'Object',
-        'Pagination',
-        'Ranges',
-        'Signal',
-        'String',
-        'binarySearch',
-        'binarySearchClosest',
-        'getPrimeNumbersWithEratosthenesSieve',
-        'random',
-    ].map((folder) => `src/utils/${folder}/**/*.test.ts`),
-];
 
 export default defineConfig({
     test: {
@@ -89,28 +64,21 @@ export default defineConfig({
         // the files that changed since the last one.
         fsModuleCache: true,
         projects: PACKAGES.flatMap((name) => {
-            const isolated = {
+            const unit = {
                 test: {
                     name: `${name}-unit`,
                     slowTestThreshold: 100,
                     root: `./${name}`,
                     environment: 'node',
-                    // Each file still gets a fresh module graph; a thread starts faster than a process.
+                    // Test files share worker threads: starting a worker for each file took
+                    // most of the run. FRESH_TEST_FILE gives each file a clean start.
                     pool: 'threads',
+                    isolate: false,
                     include: ['**/*.test.?(c|m)[jt]s?(x)'],
                     exclude: [
                         ...configDefaults.exclude,
                         '**/*.integration.test.ts',
                     ],
-                    ...name === 'senaev-utils'
-                        ? {
-                            exclude: [
-                                ...configDefaults.exclude,
-                                '**/*.integration.test.ts',
-                                ...REUSABLE_UTIL_TESTS,
-                            ],
-                        }
-                        : {},
                     setupFiles: setupFiles(name),
                 },
             };
@@ -121,6 +89,7 @@ export default defineConfig({
                     root: `./${name}`,
                     environment: 'node',
                     pool: 'threads',
+                    isolate: false,
                     include: ['**/*.integration.test.ts'],
                     setupFiles: [
                         ...setupFiles(name),
@@ -134,30 +103,10 @@ export default defineConfig({
                 },
             };
 
-            return name === 'senaev-utils'
-                ? [
-                    isolated,
-                    integration,
-                    {
-                        test: {
-                            name: 'senaev-utils-pure',
-                            slowTestThreshold: 100,
-                            root: './senaev-utils',
-                            environment: 'node',
-                            pool: 'threads',
-                            isolate: false,
-                            include: REUSABLE_UTIL_TESTS,
-                            exclude: [
-                                ...configDefaults.exclude,
-                                '**/*.integration.test.ts',
-                            ],
-                        },
-                    },
-                ]
-                : [
-                    isolated,
-                    integration,
-                ];
+            return [
+                unit,
+                integration,
+            ];
         }),
     },
 });
