@@ -173,7 +173,8 @@ describe('buildCalendarModel', () => {
                 name: 'A',
                 path: 'A.md',
             },
-            () => 'A.md'
+            () => 'A.md',
+            []
         );
 
         expect(model.counts).toEqual({

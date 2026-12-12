@@ -340,4 +340,10 @@ describe('daily habits in a new daily note', () => {
 
         expect(initialized).toMatch(/^---\ntags: \[daily\]\nshower: true\njournal:\n---\n\n\n```tasks\n/u);
     });
+
+    it('recognizes a quoted habit property in existing frontmatter', () => {
+        const initialized = initializeDailyNote(path, '---\n"shower": true\n\'journal\': false\n---\n', { notes });
+
+        expect(initialized).toMatch(/^---\n"shower": true\n'journal': false\n---\n\n\n```tasks\n/u);
+    });
 });

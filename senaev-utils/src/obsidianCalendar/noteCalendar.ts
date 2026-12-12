@@ -162,7 +162,7 @@ export function buildReminderCalendar(
     reminders: readonly CalendarReminder[],
     note: CalendarNote,
     resolveLink: ResolveLink,
-    habitEntries: readonly CalendarEntry<ReminderStatus>[] = []
+    habitEntries: readonly CalendarEntry<ReminderStatus>[]
 ) {
     const habitDays = new Set(habitEntries.map(({ day }) => day));
     const reminderEntries = reminderCalendarEntries(reminders, note, resolveLink).filter(({ day }) => !habitDays.has(day));

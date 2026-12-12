@@ -119,7 +119,8 @@ ${eveningSection}`;
  * (`---` … `---`) does not have yet, right before its closing line.
  */
 function addEmptyProperties(frontmatter: string, properties: readonly string[]): string {
-    const missing = properties.filter((property) => !new RegExp(`^${property}[ \\t]*:`, 'mu').test(frontmatter));
+    // A key can be quoted in YAML: `shower:`, `"shower":` and `'shower':` are the same property.
+    const missing = properties.filter((property) => !new RegExp(`^(?:${property}|"${property}"|'${property}')[ \\t]*:`, 'mu').test(frontmatter));
 
     if (missing.length === 0) {
         return frontmatter;
