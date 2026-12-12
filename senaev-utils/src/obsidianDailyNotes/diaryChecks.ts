@@ -1,0 +1,258 @@
+import { isNumber } from '../types/Number/Number';
+import { isBoolean } from '../types/Boolean';
+import { isString } from '../utils/String/isString';
+import { isoDayToUtcDate } from '../obsidianReminders/isoDay';
+
+import { isDiaryName } from './diaryScores';
+import {
+    type ReminderNote, expandReminderHeading, noteName,
+} from './dailyReminders';
+import { ruleOccursOn } from './ruleOccursOn';
+
+export type DiaryCheckSection = 'morning' | 'day' | 'evening';
+
+/**
+ * A diary check: a check that each daily note keeps in its frontmatter, defined by a note with
+ *
+ * ```yaml
+ * diary_check: cold_shower         # the name: the daily note keeps it in `diary_check-cold_shower`
+ * diary_check-section: morning     # morning, day or evening: where the daily note shows it
+ * diary_check-order: 10            # optional: lower first, then the habits without an order
+ * diary_check-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
+ * diary_check-label: Call Mom      # optional: the text shown; the name of the note without it
+ * diary_check-heading: "{{day}}"   # optional: the link opens this heading of the note
+ * ```
+ *
+ * To stop a habit, end its schedule with `UNTIL` (`FREQ=DAILY;UNTIL=20270101`): new daily notes no
+ * longer get it, and the daily notes that have it still show it.
+ *
+ * The name follows the rules of `isDiaryName`: words joined with `_`, and none of the settings.
+ * In a daily note the property is `true` when the habit was done, `false` when it was skipped, and
+ * empty while it is not marked yet. A new daily note gets the property only on the days of the
+ * schedule. A daily note shows only the habits that its frontmatter has, so it keeps the habits that
+ * were expected that day.
+ */
+export type DiaryCheck = {
+    /** The vault path of the note that defines the habit. */
+    notePath: string;
+    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_check-cold_shower`. */
+    property: string;
+    section: DiaryCheckSection;
+    /** What the daily note shows: `diary_check-label`, or the name of the defining note. */
+    label: string;
+    /** A recurrence rule, as `day-reminder-schedule`, or `null` for every day. */
+    schedule: string | null;
+    /** A heading template with `{{day}}`, as `day-reminder-heading`, or `null` to open the note. */
+    heading: string | null;
+};
+
+/** `true` done, `false` skipped, `null` expected but not marked yet. */
+export type DiaryCheckValue = boolean | null;
+
+const HABIT_PROPERTY = 'diary_check';
+const SECTION_PROPERTY = 'diary_check-section';
+const ORDER_PROPERTY = 'diary_check-order';
+const SCHEDULE_PROPERTY = 'diary_check-schedule';
+const LABEL_PROPERTY = 'diary_check-label';
+const HEADING_PROPERTY = 'diary_check-heading';
+
+/** The settings of a check, which no check name may repeat: `diary_check-order` must stay a setting. */
+const SETTINGS: readonly string[] = [
+    SECTION_PROPERTY,
+    ORDER_PROPERTY,
+    SCHEDULE_PROPERTY,
+    LABEL_PROPERTY,
+    HEADING_PROPERTY,
+];
+
+/** In the order of a day: the order in which a new daily note lists the properties. */
+export const DIARY_CHECK_SECTIONS: readonly DiaryCheckSection[] = [
+    'morning',
+    'day',
+    'evening',
+];
+
+function isSection(value: unknown): value is DiaryCheckSection {
+    return DIARY_CHECK_SECTIONS.includes(value as DiaryCheckSection);
+}
+
+function isMissing(value: unknown): boolean {
+    return value === undefined || value === null;
+}
+
+function isValidSchedule(value: unknown): value is string {
+    if (!isString(value)) {
+        return false;
+    }
+
+    try {
+        ruleOccursOn(value, {
+            year: 2000,
+            month: 1,
+            date: 1,
+        });
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function isValidLabel(value: unknown): value is string {
+    return isString(value) && value.trim() !== '' && !/[\r\n]/u.test(value);
+}
+
+function isValidHeading(value: unknown): value is string {
+    return isString(value) && expandReminderHeading(value, '2000-01-01') !== undefined;
+}
+
+/** Whether a new daily note of `day` (`YYYY-MM-DD`) expects `habit`, by its schedule. */
+export function diaryCheckOccursOn(habit: DiaryCheck, day: string): boolean {
+    if (habit.schedule === null) {
+        return true;
+    }
+
+    const date = isoDayToUtcDate(day);
+
+    return ruleOccursOn(habit.schedule, {
+        year: date.getUTCFullYear(),
+        month: date.getUTCMonth() + 1,
+        date: date.getUTCDate(),
+    });
+}
+
+/** The link path that the daily note of `day` opens for `habit`: the note, or its heading of that day. */
+export function diaryCheckLinkPath(habit: DiaryCheck, day: string): string {
+    const target = habit.notePath.replace(/\.md$/iu, '');
+    const heading = habit.heading === null ? undefined : expandReminderHeading(habit.heading, day);
+
+    return heading === undefined ? target : `${target}#${heading}`;
+}
+
+/** Two missing orders are both Infinity, and Infinity - Infinity is NaN, so equal orders compare first. */
+function compareOrder(left: { order: number }, right: { order: number }): number {
+    return left.order === right.order ? 0 : left.order - right.order;
+}
+
+/** The frontmatter property of the daily note for the check `name`: `call_mom` gives `diary_check-call_mom`. */
+export function diaryCheckProperty(name: string): string {
+    return `${HABIT_PROPERTY}-${name}`;
+}
+
+export function hasDiaryCheck(frontmatter: ReminderNote['frontmatter']): boolean {
+    return frontmatter[HABIT_PROPERTY] !== undefined;
+}
+
+/**
+ * The habits defined by `notes`, sorted by order, then by note path. A note with an invalid
+ * definition, and a note whose property an earlier note already uses, is skipped and reported with
+ * the property at fault.
+ */
+export function readDiaryChecks(
+    notes: readonly ReminderNote[],
+    onInvalidHabit: (path: string, property: string) => void
+): DiaryCheck[] {
+    const habits: { habit: DiaryCheck; order: number }[] = [];
+    const properties = new Set<string>();
+    const sorted = [...notes].sort((left, right) => left.path.localeCompare(right.path));
+
+    for (const { path, frontmatter } of sorted) {
+        if (!hasDiaryCheck(frontmatter)) {
+            continue;
+        }
+
+        const name = frontmatter[HABIT_PROPERTY];
+
+        if (!isDiaryName(name, HABIT_PROPERTY, SETTINGS)) {
+            onInvalidHabit(path, HABIT_PROPERTY);
+            continue;
+        }
+
+        const property = diaryCheckProperty(name);
+
+        if (properties.has(property)) {
+            onInvalidHabit(path, HABIT_PROPERTY);
+            continue;
+        }
+
+        const section = frontmatter[SECTION_PROPERTY];
+
+        if (!isSection(section)) {
+            onInvalidHabit(path, SECTION_PROPERTY);
+            continue;
+        }
+
+        const order = frontmatter[ORDER_PROPERTY];
+
+        if (!isMissing(order) && !(isNumber(order) && Number.isFinite(order))) {
+            onInvalidHabit(path, ORDER_PROPERTY);
+            continue;
+        }
+
+        const schedule = frontmatter[SCHEDULE_PROPERTY];
+
+        if (!isMissing(schedule) && !isValidSchedule(schedule)) {
+            onInvalidHabit(path, SCHEDULE_PROPERTY);
+            continue;
+        }
+
+        const label = frontmatter[LABEL_PROPERTY];
+
+        if (!isMissing(label) && !isValidLabel(label)) {
+            onInvalidHabit(path, LABEL_PROPERTY);
+            continue;
+        }
+
+        const heading = frontmatter[HEADING_PROPERTY];
+
+        if (!isMissing(heading) && !isValidHeading(heading)) {
+            onInvalidHabit(path, HEADING_PROPERTY);
+            continue;
+        }
+
+        properties.add(property);
+        habits.push({
+            habit: {
+                notePath: path,
+                property,
+                section,
+                label: isValidLabel(label) ? label.trim() : noteName(path),
+                schedule: isValidSchedule(schedule) ? schedule : null,
+                heading: isValidHeading(heading) ? heading : null,
+            },
+            order: isNumber(order) ? order : Infinity,
+        });
+    }
+
+    // A stable sort keeps the path order among habits with the same order.
+    return habits
+        .sort(compareOrder)
+        .map(({ habit }) => habit);
+}
+
+/**
+ * The value of `habit` in a daily note's frontmatter, or `undefined` when the note does not have the
+ * property, so the habit was not expected that day. Any value other than a boolean counts as not marked.
+ */
+export function readDiaryCheckValue(
+    habit: DiaryCheck,
+    frontmatter: Readonly<Record<string, unknown>> | undefined
+): DiaryCheckValue | undefined {
+    // Object.hasOwn needs ES2022, newer than the plugin's target.
+    if (frontmatter === undefined || !Object.prototype.hasOwnProperty.call(frontmatter, habit.property)) {
+        return undefined;
+    }
+
+    const value = frontmatter[habit.property];
+
+    return isBoolean(value) ? value : null;
+}
+
+/** The habits of `section` that a daily note with `frontmatter` has, in their order. */
+export function diaryChecksOfNote(
+    habits: readonly DiaryCheck[],
+    section: DiaryCheckSection,
+    frontmatter: Readonly<Record<string, unknown>> | undefined
+): DiaryCheck[] {
+    return habits.filter((habit) => habit.section === section && readDiaryCheckValue(habit, frontmatter) !== undefined);
+}

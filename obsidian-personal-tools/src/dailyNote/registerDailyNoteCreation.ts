@@ -1,9 +1,13 @@
 import { Notice, TFile } from 'obsidian';
 import type { App, Plugin } from 'obsidian';
 import { createDailyNoteInitializer } from './dailyNoteInitializer';
-import { hasReminder, type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
+import type { ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { readDefinitionNotes } from './definitionNotes';
-import { dailyDateFromPath, dailyNotePathForRootNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import {
+	dailyDateFromPath,
+	dailyNotePathForRootNote,
+	definesDailyNoteContent,
+} from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { DAILY_NOTE_FOLDER, getDailyNotePath } from './dailyNotePath';
 
 async function ensureDailyFolder(app: App): Promise<void> {
@@ -29,9 +33,9 @@ async function moveRootDailyNote(app: App, file: TFile): Promise<void> {
 
 function readReminders(app: App): ReminderSource {
 	return {
-		notes: readDefinitionNotes(app, hasReminder),
+		notes: readDefinitionNotes(app, definesDailyNoteContent),
 		notePaths: app.vault.getMarkdownFiles().map(file => file.path),
-		onInvalidReminder: (path, property) => { console.warn('Invalid daily reminder', path, property); },
+		onInvalidReminder: (path, property) => { console.warn('Invalid daily reminder or habit', path, property); },
 	};
 }
 

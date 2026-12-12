@@ -52,7 +52,7 @@ describe('insertDiaryRecords', () => {
         const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️'], PATH);
         const result = insertDiaryRecords(insertDiaryRecordsResult, ['B ✍️'], PATH);
 
-        expect(result).toContain(`\n---\n\nA ✍️\n\nB ✍️\n\n${DIARY_RECORD_MARKER}\n\n---\n`);
+        expect(result).toContain(`\n---\n\nA ✍️\n\nB ✍️\n\n${DIARY_RECORD_MARKER}\n`);
         const updatedText = result.replace('\nA ✍️\n\nB ✍️\n', '');
 
         expect(updatedText).toBe(note);

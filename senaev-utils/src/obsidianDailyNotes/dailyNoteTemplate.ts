@@ -1,6 +1,11 @@
 import { isIsoDay } from '../obsidianReminders/isoDay';
 
-import { type ReminderSource, renderReminders } from './dailyReminders';
+import {
+    type ReminderNote, type ReminderSource, hasReminder, renderReminders,
+} from './dailyReminders';
+import {
+    DIARY_CHECK_SECTIONS, diaryCheckOccursOn, hasDiaryCheck, readDiaryChecks,
+} from './diaryChecks';
 
 /**
  * The daily note template of the owner's vault. Shared by the senaev-personal-tools Obsidian
@@ -55,26 +60,84 @@ export function dailyNotePathForRootNote(path: string): string | null {
     return match?.[1] !== undefined && isDailyNoteDate(match[1]) ? `${DAILY_NOTE_FOLDER}${match[1]}.md` : null;
 }
 
-/** The complete editable daily note; headers and footers remain plugin widgets. */
-export function renderDailyNote(day: string, reminders: ReminderSource = { notes: [] }): string {
+/** Whether a note's frontmatter adds something to a new daily note: a reminder or a diary check. */
+export function definesDailyNoteContent(frontmatter: ReminderNote['frontmatter']): boolean {
+    return hasReminder(frontmatter) || hasDiaryCheck(frontmatter);
+}
+
+/**
+ * The properties of the habits that a new daily note of `day` starts with, empty: the habits that
+ * their schedule expects that day, morning first, then day, then evening. The paths of all habit
+ * notes, with an ended schedule too, so their reminders, which the habits replace, are not written
+ * as checkboxes.
+ */
+function readTemplateHabits(day: string, source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
+    const habits = readDiaryChecks(source.notes, (path, property) => source.onInvalidReminder?.(path, property));
+    const properties = habits
+        .filter((habit) => diaryCheckOccursOn(habit, day))
+        .sort((left, right) => DIARY_CHECK_SECTIONS.indexOf(left.section) - DIARY_CHECK_SECTIONS.indexOf(right.section))
+        .map(({ property }) => property);
+    const paths = habits.map(({ notePath }) => notePath);
+
+    return {
+        properties,
+        habitPaths: new Set(paths),
+    };
+}
+
+/** The body of a new daily note, without frontmatter. */
+function renderDailyNoteBody(day: string, source: ReminderSource, habitPaths: ReadonlySet<string>): string {
     const path = dailyNotePath(day);
+    const withoutHabits: ReminderSource = {
+        ...source,
+        notes: source.notes.filter((note) => !habitPaths.has(note.path)),
+    };
+    const evening = renderReminders(day, 'evening', withoutHabits, path);
+    const eveningSection = evening === '' ? '' : `\n---\n\n${evening}`;
 
     return `
-${renderReminders(day, 'morning', reminders, path)}\`\`\`tasks
+${renderReminders(day, 'morning', withoutHabits, path)}\`\`\`tasks
 filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})
 sort by function window.senaevPersonalTools.sortKeyForDaily({task})
 \`\`\`
 
 ---
 
-${renderReminders(day, 'day', reminders, path)}
+${renderReminders(day, 'day', withoutHabits, path)}
 ---
 
 ${DIARY_RECORD_MARKER}
+${eveningSection}`;
+}
 
----
+/**
+ * Adds `property:` lines, with empty values, for each of `properties` that the frontmatter block
+ * (`---` … `---`) does not have yet, right before its closing line.
+ */
+function addEmptyProperties(frontmatter: string, properties: readonly string[]): string {
+    // A key can be quoted in YAML: `shower:`, `"shower":` and `'shower':` are the same property.
+    const missing = properties.filter((property) => !new RegExp(`^(?:${property}|"${property}"|'${property}')[ \\t]*:`, 'mu').test(frontmatter));
 
-${renderReminders(day, 'evening', reminders, path)}`;
+    if (missing.length === 0) {
+        return frontmatter;
+    }
+
+    const closing = frontmatter.lastIndexOf('---');
+    const lines = missing.map((property) => `${property}:\n`).join('');
+
+    return `${frontmatter.slice(0, closing)}${lines}${frontmatter.slice(closing)}`;
+}
+
+/**
+ * The complete editable daily note; headers and footers remain plugin widgets. The morning and evening
+ * habits are empty frontmatter properties, which the plugin shows as switches; the other reminders
+ * are checkboxes.
+ */
+export function renderDailyNote(day: string, reminders: ReminderSource = { notes: [] }): string {
+    const { properties, habitPaths } = readTemplateHabits(day, reminders);
+    const body = renderDailyNoteBody(day, reminders, habitPaths);
+
+    return properties.length === 0 ? body : `${addEmptyProperties('---\n---\n', properties)}${body}`;
 }
 
 const FRONTMATTER = /^(---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$))([\s\S]*)$/;
@@ -98,8 +161,56 @@ export function initializeDailyNote(path: string, content: string, reminders?: R
     const frontmatter = FRONTMATTER.exec(content);
 
     if (frontmatter?.[1] !== undefined && frontmatter[2]?.trim() === '') {
-        return `${frontmatter[1]}\n${renderDailyNote(day, reminders)}`;
+        const source = reminders ?? { notes: [] };
+        const { properties, habitPaths } = readTemplateHabits(day, source);
+
+        return `${addEmptyProperties(frontmatter[1], properties)}\n${renderDailyNoteBody(day, source, habitPaths)}`;
     }
 
     return content;
+}
+
+const DASH_LINE = /^---[ \t]*$/u;
+const CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/u;
+
+/**
+ * The line (0-based) that the day habits of a daily note are shown below: the first thematic break
+ * (`---` after an empty line) of the body, which the template puts after the reminders query, where
+ * the day reminders were. `null` when the note has none, e.g. an old note or one edited by hand.
+ */
+export function dailyNoteDayChecksLine(content: string): number | null {
+    const lines = content.split(/\r?\n/u);
+    let start = 0;
+
+    if (DASH_LINE.test(lines[0] ?? '')) {
+        const closing = lines.findIndex((line, index) => index > 0 && DASH_LINE.test(line));
+
+        start = closing === -1 ? lines.length : closing + 1;
+    }
+
+    // A `---` inside a fenced code block is code, not a break: track the open fence (``` or ~~~).
+    let fence: string | null = null;
+
+    for (let index = start; index < lines.length; index++) {
+        const line = lines[index] ?? '';
+        const marker = CODE_FENCE.exec(line)?.[1];
+
+        if (marker !== undefined) {
+            if (fence === null) {
+                fence = marker;
+            } else if (marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) {
+                fence = null;
+            }
+
+            continue;
+        }
+
+        const previous = index === start ? '' : lines[index - 1] ?? '';
+
+        if (fence === null && DASH_LINE.test(line) && previous.trim() === '') {
+            return index;
+        }
+    }
+
+    return null;
 }

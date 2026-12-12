@@ -6,46 +6,67 @@ import { isBoolean } from '../types/Boolean';
 import type { ReminderNote } from './dailyReminders';
 
 /**
- * A daily metric: a number that each daily note gets in its frontmatter, defined by a note with
+ * A diary score: a number that each daily note gets in its frontmatter, defined by a note with
  *
  * ```yaml
- * daily-metric: how-i-feel   # the property of the daily note
- * daily-metric-min: 0
- * daily-metric-max: 10
- * daily-metric-order: 10     # optional: lower first, then the metrics without an order
- * daily-metric-higher-is-better: false   # optional, true by default
+ * diary_score: how_i_feel   # the name: the daily note keeps it in `diary_score-how_i_feel`
+ * diary_score-min: 0
+ * diary_score-max: 10
+ * diary_score-order: 10     # optional: lower first, then the metrics without an order
+ * diary_score-higher_is_better: false   # optional, true by default
  * ```
  *
+ * Property names join the words of a part with `_` and the parts with `-`, as the MCP tool names do.
  * The defining note is the label of the metric and describes its scale.
  */
-export type DailyMetric = {
+export type DiaryScore = {
     /** The vault path of the note that defines the metric. */
     notePath: string;
-    /** The frontmatter property of the daily note that keeps the value. */
+    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_score-how_i_feel`. */
     property: string;
     min: number;
     max: number;
     higherIsBetter: boolean;
 };
 
-const METRIC_PROPERTY = 'daily-metric';
-const MIN_PROPERTY = 'daily-metric-min';
-const MAX_PROPERTY = 'daily-metric-max';
-const ORDER_PROPERTY = 'daily-metric-order';
-const HIGHER_IS_BETTER_PROPERTY = 'daily-metric-higher-is-better';
+const METRIC_PROPERTY = 'diary_score';
+const MIN_PROPERTY = 'diary_score-min';
+const MAX_PROPERTY = 'diary_score-max';
+const ORDER_PROPERTY = 'diary_score-order';
+const HIGHER_IS_BETTER_PROPERTY = 'diary_score-higher_is_better';
+
+/** The settings of a score, which no score name may repeat: `diary_score-order` must stay a setting. */
+const SETTINGS: readonly string[] = [
+    MIN_PROPERTY,
+    MAX_PROPERTY,
+    ORDER_PROPERTY,
+    HIGHER_IS_BETTER_PROPERTY,
+];
 
 /** More values than this do not fit on one line of buttons. */
 const MAX_VALUES = 21;
 
-/** A YAML key that needs no quoting, so the property reads the same in YAML and in the Properties view. */
-const PROPERTY_NAME = /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u;
+/**
+ * A name of a check or a score: words joined with `_`, no `-`, so the `-` after the prefix is the only
+ * one in the property. A YAML key that needs no quoting, so it reads the same in YAML and in the
+ * Properties view.
+ */
+const DIARY_NAME = /^[\p{L}\p{N}][\p{L}\p{N}_]*$/u;
 
-/** Whether `value` can name a property that daily notes keep, see `PROPERTY_NAME`. */
-export function isDailyPropertyName(value: unknown): value is string {
-    return isString(value) && PROPERTY_NAME.test(value);
+/**
+ * Whether `value` can be the name of a check or a score whose daily note property is
+ * `<prefix>-<value>`: see `DIARY_NAME`, and not one of the `settings` (`<prefix>-<setting>`).
+ */
+export function isDiaryName(value: unknown, prefix: string, settings: readonly string[]): value is string {
+    return isString(value) && DIARY_NAME.test(value) && !settings.includes(`${prefix}-${value}`);
 }
 
-export function hasDailyMetric(frontmatter: ReminderNote['frontmatter']): boolean {
+/** The frontmatter property of the daily note for the score `name`: `how_i_feel` gives `diary_score-how_i_feel`. */
+export function diaryScoreProperty(name: string): string {
+    return `${METRIC_PROPERTY}-${name}`;
+}
+
+export function hasDiaryScore(frontmatter: ReminderNote['frontmatter']): boolean {
     return frontmatter[METRIC_PROPERTY] !== undefined;
 }
 
@@ -63,22 +84,29 @@ function isMissing(value: unknown): boolean {
  * definition, and a note whose property an earlier note already uses, is skipped and reported with
  * the property at fault.
  */
-export function readDailyMetrics(
+export function readDiaryScores(
     notes: readonly ReminderNote[],
     onInvalidMetric: (path: string, property: string) => void
-): DailyMetric[] {
-    const metrics: { metric: DailyMetric; order: number }[] = [];
+): DiaryScore[] {
+    const metrics: { metric: DiaryScore; order: number }[] = [];
     const properties = new Set<string>();
     const sorted = [...notes].sort((left, right) => left.path.localeCompare(right.path));
 
     for (const { path, frontmatter } of sorted) {
-        if (!hasDailyMetric(frontmatter)) {
+        if (!hasDiaryScore(frontmatter)) {
             continue;
         }
 
-        const property = frontmatter[METRIC_PROPERTY];
+        const name = frontmatter[METRIC_PROPERTY];
 
-        if (!isDailyPropertyName(property) || properties.has(property)) {
+        if (!isDiaryName(name, METRIC_PROPERTY, SETTINGS)) {
+            onInvalidMetric(path, METRIC_PROPERTY);
+            continue;
+        }
+
+        const property = diaryScoreProperty(name);
+
+        if (properties.has(property)) {
             onInvalidMetric(path, METRIC_PROPERTY);
             continue;
         }
@@ -130,7 +158,7 @@ export function readDailyMetrics(
 }
 
 /** The value of `metric` in a daily note's frontmatter, or `undefined` when it is missing or out of range. */
-export function readDailyMetricValue(metric: DailyMetric, frontmatter: Readonly<Record<string, unknown>> | undefined): number | undefined {
+export function readDiaryScoreValue(metric: DiaryScore, frontmatter: Readonly<Record<string, unknown>> | undefined): number | undefined {
     const raw = frontmatter?.[metric.property];
     const value = isString(raw) && raw.trim() !== '' ? Number(raw) : raw;
 
@@ -138,7 +166,7 @@ export function readDailyMetricValue(metric: DailyMetric, frontmatter: Readonly<
 }
 
 /** How good `value` is on the scale of `metric`: 0 for the worst value, 1 for the best. */
-export function dailyMetricValueQuality(metric: DailyMetric, value: number): number {
+export function diaryScoreValueQuality(metric: DiaryScore, value: number): number {
     const position = (value - metric.min) / (metric.max - metric.min);
 
     return metric.higherIsBetter ? position : 1 - position;

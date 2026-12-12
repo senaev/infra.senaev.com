@@ -1,20 +1,25 @@
 import { App, Notice, TFile, setIcon } from 'obsidian';
-import { readDailyHabitValue, type DailyHabit, type DailyHabitValue } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
-import { dailyMetricQualityColor } from 'senaev-utils/src/obsidianDailyNotes/dailyMetricColor';
+import {
+	diaryCheckLinkPath,
+	readDiaryCheckValue,
+	type DiaryCheck,
+	type DiaryCheckValue,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import { diaryScoreQualityColor } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreColor';
 import { attachInternalLink } from '../dailyNote/internalLink';
 
-const LIST_CLASS = 'senaev-daily-habits';
+const LIST_CLASS = 'senaev-diary-checks';
 const SELECTED_CLASS = 'is-selected';
 
-/** The green and the red of the daily metric gradient, near its ends. */
-const DONE_COLOR = dailyMetricQualityColor(0.9);
-const SKIPPED_COLOR = dailyMetricQualityColor(0.1);
+/** The green and the red of the diary score gradient, near its ends. */
+const DONE_COLOR = diaryScoreQualityColor(0.9);
+const SKIPPED_COLOR = diaryScoreQualityColor(0.1);
 
 /**
  * The state for the CSS. Not `data-task`: themes strike through a whole cancelled task item, and here
  * that would strike through the switch too.
  */
-function habitState(value: DailyHabitValue): string {
+function habitState(value: DiaryCheckValue): string {
 	if (value === true) return 'done';
 	if (value === false) return 'skipped';
 	return 'open';
@@ -24,20 +29,21 @@ function habitState(value: DailyHabitValue): string {
  * Renders `habits` of `dailyNote` as a list. In front of each habit, a two-part bar like the metric
  * selector: ✓ marks it done, ✕ marks it skipped, and a click on the selected part clears it. The value
  * is written to the property of the habit in the frontmatter of `dailyNote`: `true`, `false`, or empty
- * (a cleared habit keeps its property).
+ * (a cleared habit keeps its property). `day` is the `YYYY-MM-DD` of the daily note, for heading links.
  */
-export function renderDailyHabitList(
+export function renderDiaryCheckList(
 	app: App,
 	containerEl: HTMLElement,
 	dailyNote: TFile,
-	habits: readonly DailyHabit[],
+	day: string,
+	habits: readonly DiaryCheck[],
 	frontmatter: Readonly<Record<string, unknown>> | undefined,
 ): void {
 	containerEl.empty();
 	const listEl = containerEl.createEl('ul', { cls: LIST_CLASS });
 
 	for (const habit of habits) {
-		let value = readDailyHabitValue(habit, frontmatter) ?? null;
+		let value = readDiaryCheckValue(habit, frontmatter) ?? null;
 
 		const itemEl = listEl.createEl('li', { cls: `${LIST_CLASS}-item` });
 		const switchEl = itemEl.createDiv({ cls: `${LIST_CLASS}-switch` });
@@ -48,18 +54,17 @@ export function renderDailyHabitList(
 		const buttons = options.map(({ label, text, color }) => {
 			const button = switchEl.createEl('button', { text });
 			button.setAttribute('aria-label', label);
-			button.style.setProperty('--senaev-daily-habit-color', color);
+			button.style.setProperty('--senaev-diary-check-color', color);
 			return button;
 		});
 
-		// The name is plain text, the same in every state; a link icon after it opens the note, so no
-		// visited-link style changes how the name looks.
-		const target = habit.notePath.replace(/\.md$/i, '');
-		itemEl.createSpan({ cls: `${LIST_CLASS}-name`, text: target.slice(target.lastIndexOf('/') + 1) });
+		// The label is plain text, the same in every state; a link icon after it opens the note (or its
+		// heading of the day), so no visited-link style changes how the label looks.
+		itemEl.createSpan({ cls: `${LIST_CLASS}-name`, text: habit.label });
 		const link = itemEl.createEl('a', { cls: `${LIST_CLASS}-link clickable-icon` });
 		link.setAttribute('aria-label', 'Open note');
 		setIcon(link, 'link');
-		attachInternalLink(app, link, target);
+		attachInternalLink(app, link, diaryCheckLinkPath(habit, day));
 
 		const show = (): void => {
 			itemEl.dataset.habit = habitState(value);
@@ -67,7 +72,7 @@ export function renderDailyHabitList(
 		};
 		show();
 
-		const save = (next: DailyHabitValue): void => {
+		const save = (next: DiaryCheckValue): void => {
 			const previous = value;
 			value = next;
 			show();
@@ -75,7 +80,7 @@ export function renderDailyHabitList(
 			void app.fileManager.processFrontMatter(dailyNote, (data: Record<string, unknown>) => {
 				data[habit.property] = next;
 			}).catch((error: unknown) => {
-				console.error('Could not save daily habit', habit.property, error);
+				console.error('Could not save diary check', habit.property, error);
 				value = previous;
 				show();
 				new Notice(`Could not save ${habit.property}. See console for details.`);

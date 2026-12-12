@@ -1,5 +1,6 @@
 import { DAILY_NOTE_FOLDER, dailyDateFromPath } from '../obsidianDailyNotes/dailyNoteTemplate';
 import { type ReminderStatus } from '../obsidianReminders/reminderLine';
+import { type DiaryCheck, readDiaryCheckValue } from '../obsidianDailyNotes/diaryChecks';
 
 import { type CalendarEntry, buildCalendarModel } from './calendarModel';
 
@@ -115,14 +116,61 @@ export function mentionCalendarEntries(
     return entries;
 }
 
+/** A daily note with its frontmatter, as the metadata cache has it. */
+export type CalendarDailyNote = {
+    path: string;
+    frontmatter: Readonly<Record<string, unknown>> | undefined;
+};
+
+const HABIT_STATUSES = {
+    true: 'done',
+    false: 'cancelled',
+    null: 'open',
+} as const satisfies Record<string, ReminderStatus>;
+
+/**
+ * One entry per daily note that has the property of `habit`: done for `true`, cancelled for `false`,
+ * open while it is empty. A note without the property did not expect the habit, so it has no entry.
+ */
+export function checkCalendarEntries(
+    dailyNotes: readonly CalendarDailyNote[],
+    habit: DiaryCheck
+): CalendarEntry<ReminderStatus>[] {
+    const entries: CalendarEntry<ReminderStatus>[] = [];
+
+    for (const { path, frontmatter } of dailyNotes) {
+        const day = dailyDateFromPath(path);
+        const value = readDiaryCheckValue(habit, frontmatter);
+
+        if (day !== null && value !== undefined) {
+            entries.push({
+                day,
+                kind: HABIT_STATUSES[String(value) as keyof typeof HABIT_STATUSES],
+            });
+        }
+    }
+
+    return entries;
+}
+
+/**
+ * The calendar of the reminders that link to the note, and of `habitEntries` when the note defines a
+ * diary check. A day with a habit entry ignores the reminders of that day: during the move from
+ * checkboxes to frontmatter, a daily note can have both, and the frontmatter is the newer one.
+ */
 export function buildReminderCalendar(
     reminders: readonly CalendarReminder[],
     note: CalendarNote,
-    resolveLink: ResolveLink
+    resolveLink: ResolveLink,
+    habitEntries: readonly CalendarEntry<ReminderStatus>[]
 ) {
-    const reminderCalendarEntriesResult = reminderCalendarEntries(reminders, note, resolveLink);
+    const habitDays = new Set(habitEntries.map(({ day }) => day));
+    const reminderEntries = reminderCalendarEntries(reminders, note, resolveLink).filter(({ day }) => !habitDays.has(day));
 
-    return buildCalendarModel(REMINDER_CALENDAR_KINDS, reminderCalendarEntriesResult);
+    return buildCalendarModel(REMINDER_CALENDAR_KINDS, [
+        ...reminderEntries,
+        ...habitEntries,
+    ]);
 }
 
 export function buildMentionCalendar(

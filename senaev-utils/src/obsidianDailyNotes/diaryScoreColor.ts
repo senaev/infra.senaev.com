@@ -1,5 +1,5 @@
 /**
- * Colors of daily metric values: a gradient through the 11 colors of the ColorBrewer RdYlGn palette,
+ * Colors of diary score values: a gradient through the 11 colors of the ColorBrewer RdYlGn palette,
  * from dark red for the worst value, through yellow, to dark green for the best. Between two colors
  * of the palette, the gradient blends in OKLab, so the steps look even and the middle is not muddy.
  */
@@ -31,7 +31,7 @@ const GRADIENT: Lab[] = PALETTE.map((hex) => {
 /** Relative luminance where black and white text have the same contrast (WCAG). */
 const EQUAL_CONTRAST_LUMINANCE = 0.179;
 
-export type DailyMetricColor = {
+export type DiaryScoreColor = {
     /** `#rrggbb` */
     background: string;
     /** Whether the text on `background` should be dark rather than white. */
@@ -39,9 +39,9 @@ export type DailyMetricColor = {
 };
 
 /**
- * Returns the color of a value of `quality` from 0 (worst) to 1 (best), see `dailyMetricValueQuality`.
+ * Returns the color of a value of `quality` from 0 (worst) to 1 (best), see `diaryScoreValueQuality`.
  */
-export function dailyMetricQualityColor(quality: number): DailyMetricColor {
+export function diaryScoreQualityColor(quality: number): DiaryScoreColor {
     const position = clamp(quality) * (GRADIENT.length - 1);
     const floor = Math.floor(position);
     const index = Math.min(floor, GRADIENT.length - 2);

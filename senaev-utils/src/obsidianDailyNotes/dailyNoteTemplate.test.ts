@@ -5,6 +5,7 @@ import {
 import {
     dailyDateFromPath,
     dailyNotePath,
+    dailyNoteDayChecksLine,
     dailyNotePathForRootNote,
     initializeDailyNote,
     isDailyNoteDate,
@@ -273,5 +274,137 @@ describe('initializeDailyNote', () => {
         const initializeDailyNoteResult3 = initializeDailyNote(path, `${yaml}Existing entry`);
 
         expect(initializeDailyNoteResult3).toBe(`${yaml}Existing entry`);
+    });
+});
+
+describe('diary checks in a new daily note', () => {
+    const path = 'periodic/day/2026-12-13.md';
+    const notes = [
+        {
+            path: 'habits/Journal.md',
+            frontmatter: {
+                'evening-reminder': 'Journal',
+                diary_check: 'journal',
+                'diary_check-section': 'evening',
+            },
+        },
+        {
+            path: 'habits/Shower.md',
+            frontmatter: {
+                'morning-reminder': 'Shower',
+                diary_check: 'shower',
+                'diary_check-section': 'morning',
+            },
+        },
+        {
+            path: 'habits/Old.md',
+            frontmatter: {
+                'evening-reminder': 'Old',
+                diary_check: 'old',
+                'diary_check-section': 'evening',
+                'diary_check-schedule': 'FREQ=DAILY;UNTIL=20261212',
+            },
+        },
+        {
+            path: 'Calendar.md',
+            frontmatter: { 'day-reminder': 'Check the calendar' },
+        },
+    ];
+
+    it('starts with empty properties of the active habits, morning first, instead of their checkboxes', () => {
+        const daily = renderDailyNote('2026-12-13', { notes });
+
+        expect(daily).toMatch(/^---\ndiary_check-shower:\ndiary_check-journal:\n---\n\n```tasks\n/u);
+        expect(daily).toContain('- [ ] [[Calendar|Check the calendar]]\n');
+        expect(daily).not.toContain('Shower');
+        expect(daily).not.toContain('Journal');
+        expect(daily).not.toContain('Old');
+        expect(daily).toMatch(/⬆️ Daily Note ⬆️\n$/u);
+    });
+
+    it('keeps an evening section for evening reminders that are not habits', () => {
+        const daily = renderDailyNote('2026-12-13', {
+            notes: [
+                ...notes,
+                {
+                    path: 'Lights.md',
+                    frontmatter: { 'evening-reminder': 'Lights off' },
+                },
+            ],
+        });
+
+        expect(daily).toMatch(/⬆️ Daily Note ⬆️\n\n---\n\n- \[ \] \[\[Lights\|Lights off\]\]\n$/u);
+    });
+
+    it('adds the missing habit properties to existing frontmatter', () => {
+        const initialized = initializeDailyNote(path, '---\ntags: [daily]\ndiary_check-shower: true\n---\n', { notes });
+
+        expect(initialized).toMatch(/^---\ntags: \[daily\]\ndiary_check-shower: true\ndiary_check-journal:\n---\n\n\n```tasks\n/u);
+    });
+
+    it('adds a day habit only on the days of its schedule, between morning and evening, instead of its checkbox', () => {
+        const withDayHabit = [
+            ...notes,
+            {
+                path: 'Breakfast.md',
+                frontmatter: {
+                    'day-reminder': 'Sunday Breakfast',
+                    'day-reminder-schedule': 'FREQ=WEEKLY;BYDAY=SU',
+                    diary_check: 'sunday_breakfast',
+                    'diary_check-section': 'day',
+                    'diary_check-schedule': 'FREQ=WEEKLY;BYDAY=SU',
+                },
+            },
+        ];
+        // 2026-12-13 is a Sunday, 2026-12-14 a Monday.
+        const sunday = renderDailyNote('2026-12-13', { notes: withDayHabit });
+        const monday = renderDailyNote('2026-12-14', { notes: withDayHabit });
+
+        expect(sunday).toMatch(/^---\ndiary_check-shower:\ndiary_check-sunday_breakfast:\ndiary_check-journal:\n---\n/u);
+        expect(sunday).not.toContain('Sunday Breakfast');
+        expect(monday).toMatch(/^---\ndiary_check-shower:\ndiary_check-journal:\n---\n/u);
+        const dayLine = dailyNoteDayChecksLine(sunday);
+        const lines = sunday.split('\n');
+        const around = lines.slice(dayLine! - 2, dayLine! + 1);
+
+        // Right after the reminders query, where the day reminders were.
+        expect(around).toEqual([
+            '```',
+            '',
+            '---',
+        ]);
+    });
+
+    it('recognizes a quoted habit property in existing frontmatter', () => {
+        const initialized = initializeDailyNote(path, '---\n"diary_check-shower": true\n\'diary_check-journal\': false\n---\n', { notes });
+
+        expect(initialized).toMatch(/^---\n"diary_check-shower": true\n'diary_check-journal': false\n---\n\n\n```tasks\n/u);
+    });
+});
+
+describe('dailyNoteDayChecksLine', () => {
+    it('finds the first thematic break of the body, not the frontmatter fences, a heading underline or code', () => {
+        const cases = [
+            '---\nshower:\n---\n\nText\n\n---\n\nMore\n\n---\n',
+            'Text\n\n---\n',
+            '---\n---\n---\n',
+            'Title\n---\n',
+            '---\nshower:\n---\n\nText\n',
+            '',
+            '```yaml\n\n---\n```\n\n---\n',
+            '~~~~\n\n---\n```\n\n---\n~~~~\n',
+        ];
+        const lines = cases.map((content) => dailyNoteDayChecksLine(content));
+
+        expect(lines).toEqual([
+            6,
+            2,
+            2,
+            null,
+            null,
+            null,
+            5,
+            null,
+        ]);
     });
 });

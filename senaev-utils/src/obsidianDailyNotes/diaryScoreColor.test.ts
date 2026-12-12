@@ -2,15 +2,15 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { dailyMetricQualityColor } from './dailyMetricColor';
+import { diaryScoreQualityColor } from './diaryScoreColor';
 
-describe('dailyMetricQualityColor', () => {
+describe('diaryScoreQualityColor', () => {
     it('hits the palette colors at its 11 points', () => {
         const colors = [
             0,
             0.5,
             1,
-        ].map((quality) => dailyMetricQualityColor(quality).background);
+        ].map((quality) => diaryScoreQualityColor(quality).background);
 
         expect(colors).toEqual([
             '#a50026',
@@ -20,7 +20,7 @@ describe('dailyMetricQualityColor', () => {
     });
 
     it('blends between two palette colors', () => {
-        const color = dailyMetricQualityColor(0.05).background;
+        const color = diaryScoreQualityColor(0.05).background;
 
         expect(color).not.toBe('#a50026');
         expect(color).not.toBe('#d73027');
@@ -31,7 +31,7 @@ describe('dailyMetricQualityColor', () => {
         const colors = [
             -1,
             2,
-        ].map((quality) => dailyMetricQualityColor(quality).background);
+        ].map((quality) => diaryScoreQualityColor(quality).background);
 
         expect(colors).toEqual([
             '#a50026',
@@ -44,7 +44,7 @@ describe('dailyMetricQualityColor', () => {
             0,
             0.5,
             1,
-        ].map((quality) => dailyMetricQualityColor(quality).darkText);
+        ].map((quality) => diaryScoreQualityColor(quality).darkText);
 
         expect(darkText).toEqual([
             false,
