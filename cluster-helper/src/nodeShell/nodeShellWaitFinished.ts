@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { FastifyPluginCallback } from 'fastify';
 import { isNodeShellExecutionId } from 'senaev-utils/src/nodeShell/nodeShellContract';
+import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
@@ -19,19 +20,6 @@ export type NodeShellWaitFinishedOptions = {
     requests: Pick<NodeCommandRequests, 'status'>;
     mcpDomain: string;
 };
-
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-    return new Promise((resolve) => {
-        const finish = () => {
-            clearTimeout(timer);
-            signal.removeEventListener('abort', finish);
-            resolve();
-        };
-        const timer = setTimeout(finish, ms);
-
-        signal.addEventListener('abort', finish, { once: true });
-    });
-}
 
 /**
  * `true` once the request has completed. `false` when time runs out, the caller goes away, or the
@@ -62,7 +50,7 @@ async function isFinishedWithin(
         }
 
         if (status.type === 'not_found') {
-            await sleep(deadline - Date.now(), signal);
+            await abortableTimeout(deadline - Date.now(), signal);
 
             return false;
         }
