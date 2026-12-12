@@ -5,14 +5,13 @@ import {
 	type DiaryCheck,
 	type DiaryCheckValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
-import { diaryScoreQualityColor } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreColor';
 import { attachInternalLink } from '../dailyNote/internalLink';
 
 const LIST_CLASS = 'senaev-diary-checks';
 const SELECTED_CLASS = 'is-selected';
 
-/** Done: the green of the diary score gradient, near its end. Skipped: a dark yellow, not a failure. */
-const DONE_COLOR = diaryScoreQualityColor(0.9);
+/** Done: green. Skipped: a dark yellow, not a failure. */
+const DONE_COLOR = '#1a9850';
 const SKIPPED_COLOR = '#7d6429';
 
 /**
@@ -48,7 +47,7 @@ export function renderDiaryCheckList(
 		const itemEl = listEl.createEl('li', { cls: `${LIST_CLASS}-item` });
 		const switchEl = itemEl.createDiv({ cls: `${LIST_CLASS}-switch` });
 		const options: { option: boolean; label: string; text: string; color: string }[] = [
-			{ option: true, label: 'Done', text: '✓', color: DONE_COLOR.background },
+			{ option: true, label: 'Done', text: '✓', color: DONE_COLOR },
 			{ option: false, label: 'Skipped', text: '✕', color: SKIPPED_COLOR },
 		];
 		const buttons = options.map(({ label, text, color }) => {
