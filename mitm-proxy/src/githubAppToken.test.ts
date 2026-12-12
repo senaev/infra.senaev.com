@@ -6,7 +6,7 @@ import {
     afterEach, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createGitHubAppTokenSource } from './githubAppToken';
+import { createGitCredentialsSource, createGitHubAppTokenSource } from './githubAppToken';
 
 const NOW = Date.parse('2026-12-08T12:00:00Z');
 const HOUR = 3_600_000;
@@ -199,5 +199,16 @@ describe('createGitHubAppTokenSource', () => {
         });
 
         expect(create).toThrow('installation id must be a number');
+    });
+});
+
+describe('createGitCredentialsSource', () => {
+    it('makes Basic credentials of the app token for git', async () => {
+        const source = createGitCredentialsSource(() => Promise.resolve('ghs_example'));
+
+        const credentials = await source();
+        const decoded = Buffer.from(credentials, 'base64').toString();
+
+        expect(decoded).toBe('x-access-token:ghs_example');
     });
 });
