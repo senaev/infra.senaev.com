@@ -3,7 +3,7 @@
 # resource gpu.intel.com/i915. A pod that requests this resource gets only the /dev/dri nodes
 # of the GPU, so it needs neither privileged mode nor a hostPath of /dev/dri.
 # Based on the upstream manifest deployments/gpu_plugin/base/intel-gpu-plugin.yaml of the
-# same image version (github.com/intel/intel-device-plugins-for-kubernetes).
+# image version in intel-gpu-plugin/Dockerfile (github.com/intel/intel-device-plugins-for-kubernetes).
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -31,7 +31,9 @@ spec:
         vps: {{ .Values.jellyfin.vps }}
       containers:
         - name: intel-gpu-plugin
-          image: intel/intel-gpu-plugin:0.37.3
+          # intel/intel-gpu-plugin republished to ghcr.io: see intel-gpu-plugin/Dockerfile.
+          image: ghcr.io/senaev/intel-gpu-plugin:latest
+          imagePullPolicy: Always
           args:
             # The host /dev is mounted at /host/dev.
             - -prefix=/host
