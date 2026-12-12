@@ -47,6 +47,11 @@ https://webdav.senaev.ru/
 
 https://filebrowser.senaev.com/
 
+WebDAV and Filebrowser show the same three folders of the qBittorrent volume: `downloads`,
+`never_remove` and `converted-for-mobile` (also inside `downloads`). They do not see the rest of
+the media disk, which holds the config of the other services
+(`provisioning/helm/senaev-com/templates/_shared-media-folders.tpl`).
+
 ### Unmanic
 
 https://unmanic.senaev.com/

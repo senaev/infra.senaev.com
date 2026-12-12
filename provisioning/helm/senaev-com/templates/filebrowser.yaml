@@ -25,6 +25,7 @@ spec:
       nodeSelector:
         vps: {{ .Values.filebrowser.vps }}
       initContainers:
+        # Only its own config: qBittorrent already owns the media folders as 1000.
         - name: fix-permissions
           image: busybox:1.37.0-uclibc
           securityContext:
@@ -33,12 +34,10 @@ spec:
             - sh
             - -c
             - |
-              chown -R 1000:1000 /config /data
+              chown -R 1000:1000 /config
           volumeMounts:
             - name: config
               mountPath: /config
-            - name: data
-              mountPath: /data
       containers:
         - name: filebrowser
           image: docker.io/hurlenko/filebrowser:v2.61.2
@@ -64,17 +63,13 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
-            - name: data
-              mountPath: /data
+{{ include "senaev-com.sharedMediaFolders.volumeMounts" . | indent 12 }}
       volumes:
         - name: config
           hostPath:
             path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.filebrowser.volumePath }}
             type: DirectoryOrCreate
-        - name: data
-          hostPath:
-            path: {{ .Values.global.mediaServerStoragePath }}
-            type: DirectoryOrCreate
+{{ include "senaev-com.sharedMediaFolders.volumes" . | indent 8 }}
 ---
 apiVersion: v1
 kind: Service
