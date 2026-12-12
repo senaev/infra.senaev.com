@@ -308,7 +308,8 @@ them all, as the pre-push hook and CI do. A fresh clone needs `npm run ci:all`.
 Tests must be fast: each one well under 100 ms. No test touches the disk, starts a program or waits
 for real time: use the in-memory file system, fakes of external processes and services, and fake
 timers. Test our own logic, never the OS or a third-party program, and never mock the behavior under
-test. Never override `core.hooksPath` permanently: it disables the managed secret scanner.
+test. Test files share workers, so a test leaves no global state behind: change env and globals
+with `vi.stubEnv` and `vi.stubGlobal`. Never override `core.hooksPath` permanently: it disables the managed secret scanner.
 
 ## Shared Package: senaev-utils
 
