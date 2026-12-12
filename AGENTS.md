@@ -299,11 +299,6 @@ check `request.status.type` until it is `completed`. Read the completion reason 
 code or output under `request.status`. Call `node-shell-stop` with the same `requestId` to stop
 a running command without another approval.
 
-A background shell cannot call MCP tools. To wait for a command in the background, loop on
-`POST https://mcp.senaev.com/node-shell/wait-finished` with `{"requestId": "<id>"}`: it needs no
-sign-in, holds the call for up to two minutes and answers only `{"finished": boolean}`. When it
-says `true`, read the real status with `node-shell-status`. Code: `cluster-helper/src/nodeShell/nodeShellWaitFinished.ts`.
-
 ## Shared Toolchain
 
 The root `package.json` owns the shared toolchain (lint, typecheck, tests, git hooks); each package
