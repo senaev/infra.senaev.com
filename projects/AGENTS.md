@@ -24,6 +24,11 @@ YYYY-MM-DD-HH-mm-<slug>/
 
 Link other files from `README.md` by relative path. Give the files names without spaces.
 
+Keep sources as text whenever possible: paste logs, command output and config into the
+documents or into text files in `sources/`, and transcribe what a screenshot shows instead of
+adding the image. Add an image or another binary file only when its content cannot be written
+as text, such as a diagram.
+
 ## `README.md`
 
 The main document of the project. Keep it current: when the plan or the facts change,
