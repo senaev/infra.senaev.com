@@ -85,6 +85,9 @@ const REUSABLE_UTIL_TESTS = [
 export default defineConfig({
     test: {
         maxWorkers: '100%',
+        // Keeps the transformed modules in node_modules/.vitest-cache, so a run transforms only
+        // the files that changed since the last one.
+        fsModuleCache: true,
         projects: PACKAGES.flatMap((name) => {
             const isolated = {
                 test: {
@@ -92,6 +95,8 @@ export default defineConfig({
                     slowTestThreshold: 100,
                     root: `./${name}`,
                     environment: 'node',
+                    // Each file still gets a fresh module graph; a thread starts faster than a process.
+                    pool: 'threads',
                     include: ['**/*.test.?(c|m)[jt]s?(x)'],
                     exclude: [
                         ...configDefaults.exclude,
@@ -115,6 +120,7 @@ export default defineConfig({
                     name: `${name}-integration`,
                     root: `./${name}`,
                     environment: 'node',
+                    pool: 'threads',
                     include: ['**/*.integration.test.ts'],
                     setupFiles: [
                         ...setupFiles(name),
