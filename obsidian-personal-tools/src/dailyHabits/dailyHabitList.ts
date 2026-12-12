@@ -10,11 +10,14 @@ const SELECTED_CLASS = 'is-selected';
 const DONE_COLOR = dailyMetricQualityColor(0.9);
 const SKIPPED_COLOR = dailyMetricQualityColor(0.1);
 
-/** The task status character of Markdown: done, cancelled, open. */
-function taskStatus(value: DailyHabitValue): string {
-	if (value === true) return 'x';
-	if (value === false) return '-';
-	return ' ';
+/**
+ * The state for the CSS. Not `data-task`: themes strike through a whole cancelled task item, and here
+ * that would strike through the switch too.
+ */
+function habitState(value: DailyHabitValue): string {
+	if (value === true) return 'done';
+	if (value === false) return 'skipped';
+	return 'open';
 }
 
 /**
@@ -54,7 +57,7 @@ export function renderDailyHabitList(
 		attachInternalLink(app, link, target);
 
 		const show = (): void => {
-			itemEl.dataset.task = taskStatus(value);
+			itemEl.dataset.habit = habitState(value);
 			buttons.forEach((button, index) => button.toggleClass(SELECTED_CLASS, options[index]?.option === value));
 		};
 		show();

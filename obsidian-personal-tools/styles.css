@@ -260,8 +260,8 @@ a.senaev-calendar-cell:hover {
 /* Daily notes: the morning habits at the end of the header and the evening habits at the start of the
    footer (`daily-habit`). In front of each name, a two-part bar like the metric selector: ✓ done and
    ✕ skipped, dark until hovered or selected, then in the color the plugin sets
-   (`--senaev-daily-habit-color`: the green and the red of the metric gradient). The item has the
-   Markdown task status in `data-task` (x, - or space); a skipped name is struck through. */
+   (`--senaev-daily-habit-color`: the green and the red of the metric gradient). The item has its state
+   in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. */
 
 .senaev-daily-habits {
 	margin-block: var(--size-4-3);
@@ -293,6 +293,7 @@ a.senaev-calendar-cell:hover {
 	border: 0;
 	border-radius: 0;
 	font-size: var(--font-ui-small);
+	text-decoration: none;
 	cursor: pointer;
 	box-shadow: none;
 	background-color: transparent;
@@ -316,11 +317,11 @@ a.senaev-calendar-cell:hover {
 	color: white;
 }
 
-.senaev-daily-habits-item[data-task="x"] > a,
-.senaev-daily-habits-item[data-task="-"] > a {
+.senaev-daily-habits-item[data-habit="done"] > a,
+.senaev-daily-habits-item[data-habit="skipped"] > a {
 	color: var(--text-muted);
 }
 
-.senaev-daily-habits-item[data-task="-"] > a {
+.senaev-daily-habits-item[data-habit="skipped"] > a {
 	text-decoration: line-through;
 }
