@@ -21,6 +21,11 @@ Login https://jellyfin.senaev.com/
 
 Dashboard → Playback → Transcoding → Hardware Acceleration → Intel Quicksync (QSV)
 
+Jellyfin is not privileged: it gets the GPU as the resource `gpu.intel.com/i915` from the Intel
+GPU device plugin (`provisioning/helm/senaev-com/templates/intel-gpu-plugin.yaml`). If the pod is
+`Pending` with `Insufficient gpu.intel.com/i915`, check that the plugin pod runs on the node and
+that the node's GPU driver is `i915` (with `xe`, the resource is `gpu.intel.com/xe`).
+
 Add two libraries as "Home Videos and Photos" (to preserve folder structure):
 
 - /media/downloads/completed

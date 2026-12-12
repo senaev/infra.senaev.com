@@ -16,17 +16,30 @@ spec:
       labels:
         app: jellyfin
     spec:
+      automountServiceAccountToken: false
       securityContext:
+        # The video (44) and render (991) groups own /dev/dri on the node.
         supplementalGroups:
           - 44
           - 991
+        seccompProfile:
+          type: RuntimeDefault
       nodeSelector:
         vps: {{ .Values.jellyfin.vps }}
       containers:
         - name: jellyfin
           image: lscr.io/linuxserver/jellyfin:10.11.6
+          # Not privileged: the GPU comes from the Intel GPU device plugin (intel-gpu-plugin.yaml).
+          # The linuxserver image starts as root, takes ownership of /config, then runs Jellyfin
+          # as PUID through s6. Only the capabilities for that are kept.
           securityContext:
-            privileged: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"]
+          resources:
+            limits:
+              gpu.intel.com/i915: 1
           env:
             - name: PUID
               value: "1000"
@@ -44,8 +57,6 @@ spec:
               mountPath: /media/downloads/completed
             - name: never-remove
               mountPath: /media/never_remove
-            - name: dri
-              mountPath: /dev/dri
       volumes:
         - name: config
           hostPath:
@@ -59,10 +70,6 @@ spec:
           hostPath:
             path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.qbittorrent.volumePath }}{{ .Values.qbittorrent.paths.neverRemove }}
             type: DirectoryOrCreate
-        - name: dri
-          hostPath:
-            path: /dev/dri
-            type: Directory
 ---
 apiVersion: v1
 kind: Service
