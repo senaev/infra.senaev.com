@@ -33,6 +33,7 @@ import { logger } from './logger';
 import { mcpEndpoints, mcpResources } from './mcpEndpoints';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createNodeShellToolFamily } from './nodeShell/nodeShellToolFamily';
+import { nodeShellWaitFinished } from './nodeShell/nodeShellWaitFinished';
 import {
     createAuthorizationServer, LoginAttempt, MCP_SCOPE,
 } from './oauth/authorizationServer';
@@ -364,6 +365,12 @@ export function createPublicRoutes({
             replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
             replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
             grafanaUpstreamUrl: MCP_GRAFANA_URL,
+        });
+
+        // Public on purpose: the request ID in the body is the secret and the answer is one boolean.
+        await server.register(nodeShellWaitFinished, {
+            requests: nodeCommandRequests,
+            mcpDomain: MCP_DOMAIN,
         });
 
         await server.register(telegramPublicApi, {
