@@ -2,8 +2,20 @@
 
 ## 2026-12-12 13:10 UTC — Jellyfin transcodes with QSV without privileged mode
 
-A forced transcode on the phone (player info: [sources/jellyfin-qsv-transcode-player-info.png](sources/jellyfin-qsv-transcode-player-info.png))
-started ffmpeg with the Intel GPU from the device plugin:
+A forced transcode on the phone started ffmpeg with the Intel GPU from the device plugin. The
+player info showed:
+
+```
+Play method: Transcode
+Video streams:
+- 404p MPEG4 SDR (1.60 Mbps)
+Audio streams:
+- Russian - Dolby Digital - Mono
+- English - Dolby Digital - Mono
+- Japanese - Dolby Digital - Mono
+```
+
+Jellyfin logged:
 
 ```
 [13:10:15] [INF] [21] MediaBrowser.MediaEncoding.Transcoding.TranscodeManager: /usr/lib/jellyfin-ffmpeg/ffmpeg -analyzeduration 200M -probesize 1G -f avi -init_hw_device vaapi=va:,vendor_id=0x8086,driver=iHD -init_hw_device qsv=qs@va -filter_hw_device qs -i file:"/media/downloads/completed/.../Kaze Tachinu ....avi" ... -codec:v:0 h264_qsv -preset veryfast ...
