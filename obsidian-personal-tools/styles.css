@@ -265,17 +265,22 @@ a.senaev-calendar-cell:hover {
    name is plain text and a small link icon after it opens the habit note. */
 
 .senaev-daily-habits {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-1);
 	margin-block: var(--size-4-3);
 	padding-inline-start: 0;
 	list-style: none;
 }
 
+/* Explicit margins and line height: the theme's list item spacing would make the rows tall. */
 .senaev-daily-habits-item {
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-2);
-	margin: 0 0 var(--size-2-2);
+	margin: 0;
 	padding: 0;
+	line-height: 1.3;
 }
 
 .senaev-daily-habits-switch {
