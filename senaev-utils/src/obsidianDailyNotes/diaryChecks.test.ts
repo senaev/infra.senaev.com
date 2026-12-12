@@ -18,25 +18,25 @@ describe('readDiaryChecks', () => {
             {
                 path: 'B.md',
                 frontmatter: {
-                    'diary-check': 'b',
-                    'diary-check-section': 'evening',
+                    diary_check: 'b',
+                    'diary_check-section': 'evening',
                 },
             },
             {
                 path: 'C.md',
                 frontmatter: {
-                    'diary-check': 'c',
-                    'diary-check-section': 'morning',
-                    'diary-check-order': 10,
-                    'diary-check-retired': true,
+                    diary_check: 'c',
+                    'diary_check-section': 'morning',
+                    'diary_check-order': 10,
+                    'diary_check-retired': true,
                 },
             },
             {
                 path: 'A.md',
                 frontmatter: {
-                    'diary-check': 'a',
-                    'diary-check-section': 'morning',
-                    'diary-check-order': null,
+                    diary_check: 'a',
+                    'diary_check-section': 'morning',
+                    'diary_check-order': null,
                 },
             },
             {
@@ -48,7 +48,7 @@ describe('readDiaryChecks', () => {
         expect(habits).toEqual([
             {
                 notePath: 'C.md',
-                property: 'diary-check__c',
+                property: 'diary_check-c',
                 section: 'morning',
                 label: 'C',
                 schedule: null,
@@ -57,7 +57,7 @@ describe('readDiaryChecks', () => {
             },
             {
                 notePath: 'A.md',
-                property: 'diary-check__a',
+                property: 'diary_check-a',
                 section: 'morning',
                 label: 'A',
                 schedule: null,
@@ -66,7 +66,7 @@ describe('readDiaryChecks', () => {
             },
             {
                 notePath: 'B.md',
-                property: 'diary-check__b',
+                property: 'diary_check-b',
                 section: 'evening',
                 label: 'B',
                 schedule: null,
@@ -81,18 +81,18 @@ describe('readDiaryChecks', () => {
             {
                 path: 'work/Work achievements.md',
                 frontmatter: {
-                    'diary-check': 'work-achievements',
-                    'diary-check-section': 'day',
-                    'diary-check-schedule': 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
-                    'diary-check-label': '  Write work achievements ',
-                    'diary-check-heading': '{{day}}',
+                    diary_check: 'work_achievements',
+                    'diary_check-section': 'day',
+                    'diary_check-schedule': 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+                    'diary_check-label': '  Write work achievements ',
+                    'diary_check-heading': '{{day}}',
                 },
             },
         ]);
 
         expect(habit).toEqual({
             notePath: 'work/Work achievements.md',
-            property: 'diary-check__work-achievements',
+            property: 'diary_check-work_achievements',
             section: 'day',
             label: 'Write work achievements',
             schedule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
@@ -114,8 +114,8 @@ describe('readDiaryChecks', () => {
             {
                 path: 'Shower.md',
                 frontmatter: {
-                    'diary-check': 'shower',
-                    'diary-check-section': 'morning',
+                    diary_check: 'shower',
+                    'diary_check-section': 'morning',
                 },
             },
         ]);
@@ -130,8 +130,8 @@ describe('readDiaryChecks', () => {
     it('reports and skips invalid definitions and duplicate properties', () => {
         const invalid: string[] = [];
         const valid = {
-            'diary-check': 'shower',
-            'diary-check-section': 'morning',
+            diary_check: 'shower',
+            'diary_check-section': 'morning',
         };
         const habits = readDiaryChecks([
             {
@@ -146,70 +146,86 @@ describe('readDiaryChecks', () => {
                 path: 'Note 2.md',
                 frontmatter: {
                     ...valid,
-                    'diary-check': 'with space',
+                    diary_check: 'with space',
                 },
             },
             {
                 path: 'Note 3.md',
                 frontmatter: {
                     ...valid,
-                    'diary-check': 'noon-habit',
-                    'diary-check-section': 'noon',
+                    diary_check: 'noon_habit',
+                    'diary_check-section': 'noon',
                 },
             },
             {
                 path: 'Note 4.md',
                 frontmatter: {
                     ...valid,
-                    'diary-check': 'ordered',
-                    'diary-check-order': 'first',
+                    diary_check: 'ordered',
+                    'diary_check-order': 'first',
                 },
             },
             {
                 path: 'Note 5.md',
                 frontmatter: {
                     ...valid,
-                    'diary-check': 'retired',
-                    'diary-check-retired': 'yes',
+                    diary_check: 'old_habit',
+                    'diary_check-retired': 'yes',
                 },
             },
             {
                 path: 'Note 6.md',
                 frontmatter: {
                     ...valid,
-                    'diary-check': 'scheduled',
-                    'diary-check-schedule': 'every sunday',
+                    diary_check: 'scheduled',
+                    'diary_check-schedule': 'every sunday',
                 },
             },
             {
                 path: 'Note 7.md',
                 frontmatter: {
                     ...valid,
-                    'diary-check': 'labelled',
-                    'diary-check-label': ' ',
+                    diary_check: 'labelled',
+                    'diary_check-label': ' ',
                 },
             },
             {
                 path: 'Note 8.md',
                 frontmatter: {
                     ...valid,
-                    'diary-check': 'headed',
-                    'diary-check-heading': '{{week}}',
+                    diary_check: 'headed',
+                    'diary_check-heading': '{{week}}',
+                },
+            },
+            {
+                path: 'Note 9.md',
+                frontmatter: {
+                    ...valid,
+                    diary_check: 'call-mom',
+                },
+            },
+            {
+                path: 'Note 9b.md',
+                frontmatter: {
+                    ...valid,
+                    diary_check: 'order',
                 },
             },
         ], (path, property) => invalid.push(`${path} ${property}`));
         const properties = habits.map(({ property }) => property);
 
-        expect(properties).toEqual(['diary-check__shower']);
+        expect(properties).toEqual(['diary_check-shower']);
         expect(invalid).toEqual([
-            'Note 1.md diary-check',
-            'Note 2.md diary-check',
-            'Note 3.md diary-check-section',
-            'Note 4.md diary-check-order',
-            'Note 5.md diary-check-retired',
-            'Note 6.md diary-check-schedule',
-            'Note 7.md diary-check-label',
-            'Note 8.md diary-check-heading',
+            'Note 1.md diary_check',
+            'Note 2.md diary_check',
+            'Note 3.md diary_check-section',
+            'Note 4.md diary_check-order',
+            'Note 5.md diary_check-retired',
+            'Note 6.md diary_check-schedule',
+            'Note 7.md diary_check-label',
+            'Note 8.md diary_check-heading',
+            'Note 9.md diary_check',
+            'Note 9b.md diary_check',
         ]);
     });
 });
@@ -219,33 +235,33 @@ describe('readDiaryCheckValue and diaryChecksOfNote', () => {
         {
             path: 'Shower.md',
             frontmatter: {
-                'diary-check': 'shower',
-                'diary-check-section': 'morning',
+                diary_check: 'shower',
+                'diary_check-section': 'morning',
             },
         },
         {
             path: 'Wake up.md',
             frontmatter: {
-                'diary-check': 'wake-up',
-                'diary-check-section': 'morning',
+                diary_check: 'wake_up',
+                'diary_check-section': 'morning',
             },
         },
         {
             path: 'Journal.md',
             frontmatter: {
-                'diary-check': 'journal',
-                'diary-check-section': 'evening',
+                diary_check: 'journal',
+                'diary_check-section': 'evening',
             },
         },
     ]);
 
     it('reads done, skipped, not marked and not expected', () => {
-        const shower = habits.find(({ property }) => property === 'diary-check__shower')!;
+        const shower = habits.find(({ property }) => property === 'diary_check-shower')!;
         const values = [
-            { 'diary-check__shower': true },
-            { 'diary-check__shower': false },
-            { 'diary-check__shower': null },
-            { 'diary-check__shower': 'maybe' },
+            { 'diary_check-shower': true },
+            { 'diary_check-shower': false },
+            { 'diary_check-shower': null },
+            { 'diary_check-shower': 'maybe' },
             {},
             undefined,
         ].map((frontmatter) => readDiaryCheckValue(shower, frontmatter));
@@ -262,13 +278,13 @@ describe('readDiaryCheckValue and diaryChecksOfNote', () => {
 
     it('lists the habits of a section that the note has', () => {
         const frontmatter = {
-            'diary-check__wake-up': null,
-            'diary-check__journal': true,
+            'diary_check-wake_up': null,
+            'diary_check-journal': true,
         };
         const morning = diaryChecksOfNote(habits, 'morning', frontmatter).map(({ property }) => property);
         const evening = diaryChecksOfNote(habits, 'evening', frontmatter).map(({ property }) => property);
 
-        expect(morning).toEqual(['diary-check__wake-up']);
-        expect(evening).toEqual(['diary-check__journal']);
+        expect(morning).toEqual(['diary_check-wake_up']);
+        expect(evening).toEqual(['diary_check-journal']);
     });
 });

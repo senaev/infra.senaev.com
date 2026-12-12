@@ -7,9 +7,9 @@ import {
 } from './diaryScores';
 
 const scale = {
-    'diary-score': 'mood',
-    'diary-score-min': 0,
-    'diary-score-max': 10,
+    diary_score: 'mood',
+    'diary_score-min': 0,
+    'diary_score-max': 10,
 };
 
 describe('readDiaryScores', () => {
@@ -19,9 +19,9 @@ describe('readDiaryScores', () => {
             {
                 path: 'habits/Sleep.md',
                 frontmatter: {
-                    'diary-score': 'sleep',
-                    'diary-score-min': 1,
-                    'diary-score-max': 5,
+                    diary_score: 'sleep',
+                    'diary_score-min': 1,
+                    'diary_score-max': 5,
                 },
             },
             {
@@ -40,14 +40,14 @@ describe('readDiaryScores', () => {
         expect(metrics).toEqual([
             {
                 notePath: 'habits/Mood.md',
-                property: 'diary-score__mood',
+                property: 'diary_score-mood',
                 min: 0,
                 max: 10,
                 higherIsBetter: true,
             },
             {
                 notePath: 'habits/Sleep.md',
-                property: 'diary-score__sleep',
+                property: 'diary_score-sleep',
                 min: 1,
                 max: 5,
                 higherIsBetter: true,
@@ -62,33 +62,33 @@ describe('readDiaryScores', () => {
                 path: 'A.md',
                 frontmatter: {
                     ...scale,
-                    'diary-score': 'a',
+                    diary_score: 'a',
                 },
             },
             {
                 path: 'B.md',
                 frontmatter: {
                     ...scale,
-                    'diary-score': 'b',
-                    'diary-score-order': 20,
-                    'diary-score-higher-is-better': false,
+                    diary_score: 'b',
+                    'diary_score-order': 20,
+                    'diary_score-higher_is_better': false,
                 },
             },
             {
                 path: 'C.md',
                 frontmatter: {
                     ...scale,
-                    'diary-score': 'c',
-                    'diary-score-order': 10,
-                    'diary-score-higher-is-better': true,
+                    diary_score: 'c',
+                    'diary_score-order': 10,
+                    'diary_score-higher_is_better': true,
                 },
             },
             {
                 path: 'D.md',
                 frontmatter: {
                     ...scale,
-                    'diary-score': 'd',
-                    'diary-score-order': null,
+                    diary_score: 'd',
+                    'diary_score-order': null,
                 },
             },
         ];
@@ -98,42 +98,42 @@ describe('readDiaryScores', () => {
         const summary = metrics.map(({ property, higherIsBetter }) => `${property}:${String(higherIsBetter)}`);
 
         expect(summary).toEqual([
-            'diary-score__c:true',
-            'diary-score__b:false',
-            'diary-score__a:true',
-            'diary-score__d:true',
+            'diary_score-c:true',
+            'diary_score-b:false',
+            'diary_score-a:true',
+            'diary_score-d:true',
         ]);
     });
 
     it('reports invalid definitions and a property used twice', () => {
         const invalid: string[][] = [];
         const notes = [
-            { 'diary-score': 'has space' },
-            { 'diary-score': 42 },
-            { 'diary-score': '' },
+            { diary_score: 'has space' },
+            { diary_score: 42 },
+            { diary_score: '' },
             {
                 ...scale,
-                'diary-score-min': '0',
+                'diary_score-min': '0',
             },
             {
                 ...scale,
-                'diary-score-max': 0,
+                'diary_score-max': 0,
             },
             {
                 ...scale,
-                'diary-score-max': 2.5,
+                'diary_score-max': 2.5,
             },
             {
                 ...scale,
-                'diary-score-max': 100,
+                'diary_score-max': 100,
             },
             {
                 ...scale,
-                'diary-score-order': 'first',
+                'diary_score-order': 'first',
             },
             {
                 ...scale,
-                'diary-score-higher-is-better': 'no',
+                'diary_score-higher_is_better': 'no',
             },
             scale,
             scale,
@@ -154,43 +154,43 @@ describe('readDiaryScores', () => {
         expect(invalid).toEqual([
             [
                 'Note 00.md',
-                'diary-score',
+                'diary_score',
             ],
             [
                 'Note 01.md',
-                'diary-score',
+                'diary_score',
             ],
             [
                 'Note 02.md',
-                'diary-score',
+                'diary_score',
             ],
             [
                 'Note 03.md',
-                'diary-score-min',
+                'diary_score-min',
             ],
             [
                 'Note 04.md',
-                'diary-score-max',
+                'diary_score-max',
             ],
             [
                 'Note 05.md',
-                'diary-score-max',
+                'diary_score-max',
             ],
             [
                 'Note 06.md',
-                'diary-score-max',
+                'diary_score-max',
             ],
             [
                 'Note 07.md',
-                'diary-score-order',
+                'diary_score-order',
             ],
             [
                 'Note 08.md',
-                'diary-score-higher-is-better',
+                'diary_score-higher_is_better',
             ],
             [
                 'Note 10.md',
-                'diary-score',
+                'diary_score',
             ],
         ]);
     });

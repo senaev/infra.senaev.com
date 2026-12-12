@@ -3,7 +3,7 @@ import { isBoolean } from '../types/Boolean';
 import { isString } from '../utils/String/isString';
 import { isoDayToUtcDate } from '../obsidianReminders/isoDay';
 
-import { isDailyPropertyName } from './diaryScores';
+import { isDiaryName } from './diaryScores';
 import {
     type ReminderNote, expandReminderHeading, noteName,
 } from './dailyReminders';
@@ -15,15 +15,16 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
  * A diary check: a check that each daily note keeps in its frontmatter, defined by a note with
  *
  * ```yaml
- * diary-check: cold-shower         # the name: the daily note keeps it in `diary-check__cold-shower`
- * diary-check-section: morning     # morning, day or evening: where the daily note shows it
- * diary-check-order: 10            # optional: lower first, then the habits without an order
- * diary-check-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
- * diary-check-label: Call Mom      # optional: the text shown; the name of the note without it
- * diary-check-heading: "{{day}}"   # optional: the link opens this heading of the note
- * diary-check-retired: true        # optional: no longer added to new daily notes
+ * diary_check: cold_shower         # the name: the daily note keeps it in `diary_check-cold_shower`
+ * diary_check-section: morning     # morning, day or evening: where the daily note shows it
+ * diary_check-order: 10            # optional: lower first, then the habits without an order
+ * diary_check-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
+ * diary_check-label: Call Mom      # optional: the text shown; the name of the note without it
+ * diary_check-heading: "{{day}}"   # optional: the link opens this heading of the note
+ * diary_check-retired: true        # optional: no longer added to new daily notes
  * ```
  *
+ * The name follows the rules of `isDiaryName`: words joined with `_`, and none of the settings.
  * In a daily note the property is `true` when the habit was done, `false` when it was skipped, and
  * empty while it is not marked yet. A new daily note gets the property only on the days of the
  * schedule. A daily note shows only the habits that its frontmatter has, so it keeps the habits that
@@ -32,10 +33,10 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
 export type DiaryCheck = {
     /** The vault path of the note that defines the habit. */
     notePath: string;
-    /** The frontmatter property of the daily note that keeps the value, e.g. `diary-check__cold-shower`. */
+    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_check-cold_shower`. */
     property: string;
     section: DiaryCheckSection;
-    /** What the daily note shows: `diary-check-label`, or the name of the defining note. */
+    /** What the daily note shows: `diary_check-label`, or the name of the defining note. */
     label: string;
     /** A recurrence rule, as `day-reminder-schedule`, or `null` for every day. */
     schedule: string | null;
@@ -47,13 +48,23 @@ export type DiaryCheck = {
 /** `true` done, `false` skipped, `null` expected but not marked yet. */
 export type DiaryCheckValue = boolean | null;
 
-const HABIT_PROPERTY = 'diary-check';
-const SECTION_PROPERTY = 'diary-check-section';
-const ORDER_PROPERTY = 'diary-check-order';
-const RETIRED_PROPERTY = 'diary-check-retired';
-const SCHEDULE_PROPERTY = 'diary-check-schedule';
-const LABEL_PROPERTY = 'diary-check-label';
-const HEADING_PROPERTY = 'diary-check-heading';
+const HABIT_PROPERTY = 'diary_check';
+const SECTION_PROPERTY = 'diary_check-section';
+const ORDER_PROPERTY = 'diary_check-order';
+const RETIRED_PROPERTY = 'diary_check-retired';
+const SCHEDULE_PROPERTY = 'diary_check-schedule';
+const LABEL_PROPERTY = 'diary_check-label';
+const HEADING_PROPERTY = 'diary_check-heading';
+
+/** The settings of a check, which no check name may repeat: `diary_check-order` must stay a setting. */
+const SETTINGS: readonly string[] = [
+    SECTION_PROPERTY,
+    ORDER_PROPERTY,
+    RETIRED_PROPERTY,
+    SCHEDULE_PROPERTY,
+    LABEL_PROPERTY,
+    HEADING_PROPERTY,
+];
 
 /** In the order of a day: the order in which a new daily note lists the properties. */
 export const DIARY_CHECK_SECTIONS: readonly DiaryCheckSection[] = [
@@ -124,12 +135,9 @@ function compareOrder(left: { order: number }, right: { order: number }): number
     return left.order === right.order ? 0 : left.order - right.order;
 }
 
-/**
- * The frontmatter property of the daily note for the habit `name`: `call-mom` gives
- * `diary-check__call-mom`, so habit values stand apart from every other property.
- */
+/** The frontmatter property of the daily note for the check `name`: `call_mom` gives `diary_check-call_mom`. */
 export function diaryCheckProperty(name: string): string {
-    return `${HABIT_PROPERTY}__${name}`;
+    return `${HABIT_PROPERTY}-${name}`;
 }
 
 export function hasDiaryCheck(frontmatter: ReminderNote['frontmatter']): boolean {
@@ -156,7 +164,7 @@ export function readDiaryChecks(
 
         const name = frontmatter[HABIT_PROPERTY];
 
-        if (!isDailyPropertyName(name)) {
+        if (!isDiaryName(name, HABIT_PROPERTY, SETTINGS)) {
             onInvalidHabit(path, HABIT_PROPERTY);
             continue;
         }

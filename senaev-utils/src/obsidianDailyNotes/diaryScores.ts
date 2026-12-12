@@ -9,48 +9,61 @@ import type { ReminderNote } from './dailyReminders';
  * A diary score: a number that each daily note gets in its frontmatter, defined by a note with
  *
  * ```yaml
- * diary-score: how-i-feel   # the name: the daily note keeps it in `diary-score__how-i-feel`
- * diary-score-min: 0
- * diary-score-max: 10
- * diary-score-order: 10     # optional: lower first, then the metrics without an order
- * diary-score-higher-is-better: false   # optional, true by default
+ * diary_score: how_i_feel   # the name: the daily note keeps it in `diary_score-how_i_feel`
+ * diary_score-min: 0
+ * diary_score-max: 10
+ * diary_score-order: 10     # optional: lower first, then the metrics without an order
+ * diary_score-higher_is_better: false   # optional, true by default
  * ```
  *
+ * Property names join the words of a part with `_` and the parts with `-`, as the MCP tool names do.
  * The defining note is the label of the metric and describes its scale.
  */
 export type DiaryScore = {
     /** The vault path of the note that defines the metric. */
     notePath: string;
-    /** The frontmatter property of the daily note that keeps the value, e.g. `diary-score__how-i-feel`. */
+    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_score-how_i_feel`. */
     property: string;
     min: number;
     max: number;
     higherIsBetter: boolean;
 };
 
-const METRIC_PROPERTY = 'diary-score';
-const MIN_PROPERTY = 'diary-score-min';
-const MAX_PROPERTY = 'diary-score-max';
-const ORDER_PROPERTY = 'diary-score-order';
-const HIGHER_IS_BETTER_PROPERTY = 'diary-score-higher-is-better';
+const METRIC_PROPERTY = 'diary_score';
+const MIN_PROPERTY = 'diary_score-min';
+const MAX_PROPERTY = 'diary_score-max';
+const ORDER_PROPERTY = 'diary_score-order';
+const HIGHER_IS_BETTER_PROPERTY = 'diary_score-higher_is_better';
+
+/** The settings of a score, which no score name may repeat: `diary_score-order` must stay a setting. */
+const SETTINGS: readonly string[] = [
+    MIN_PROPERTY,
+    MAX_PROPERTY,
+    ORDER_PROPERTY,
+    HIGHER_IS_BETTER_PROPERTY,
+];
 
 /** More values than this do not fit on one line of buttons. */
 const MAX_VALUES = 21;
 
-/** A YAML key that needs no quoting, so the property reads the same in YAML and in the Properties view. */
-const PROPERTY_NAME = /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u;
-
-/** Whether `value` can name a property that daily notes keep, see `PROPERTY_NAME`. */
-export function isDailyPropertyName(value: unknown): value is string {
-    return isString(value) && PROPERTY_NAME.test(value);
-}
+/**
+ * A name of a check or a score: words joined with `_`, no `-`, so the `-` after the prefix is the only
+ * one in the property. A YAML key that needs no quoting, so it reads the same in YAML and in the
+ * Properties view.
+ */
+const DIARY_NAME = /^[\p{L}\p{N}][\p{L}\p{N}_]*$/u;
 
 /**
- * The frontmatter property of the daily note for the score `name`: `how-i-feel` gives
- * `diary-score__how-i-feel`, so score values stand apart from every other property.
+ * Whether `value` can be the name of a check or a score whose daily note property is
+ * `<prefix>-<value>`: see `DIARY_NAME`, and not one of the `settings` (`<prefix>-<setting>`).
  */
+export function isDiaryName(value: unknown, prefix: string, settings: readonly string[]): value is string {
+    return isString(value) && DIARY_NAME.test(value) && !settings.includes(`${prefix}-${value}`);
+}
+
+/** The frontmatter property of the daily note for the score `name`: `how_i_feel` gives `diary_score-how_i_feel`. */
 export function diaryScoreProperty(name: string): string {
-    return `${METRIC_PROPERTY}__${name}`;
+    return `${METRIC_PROPERTY}-${name}`;
 }
 
 export function hasDiaryScore(frontmatter: ReminderNote['frontmatter']): boolean {
@@ -86,7 +99,7 @@ export function readDiaryScores(
 
         const name = frontmatter[METRIC_PROPERTY];
 
-        if (!isDailyPropertyName(name)) {
+        if (!isDiaryName(name, METRIC_PROPERTY, SETTINGS)) {
             onInvalidMetric(path, METRIC_PROPERTY);
             continue;
         }

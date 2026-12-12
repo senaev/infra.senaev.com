@@ -84,7 +84,7 @@ describe('diaryAppendTool', () => {
             'habits/Reminder.md': '---\nday-reminder: Check the calendar\nday-reminder-schedule: FREQ=WEEKLY;BYDAY=WE\n---\n',
             'archive/Reminder.md': 'Archive copy\n',
             'habits/Read.md': '---\nmorning-reminder: Read\n---\n',
-            'habits/Shower.md': '---\ndiary-check: shower\ndiary-check-section: morning\n---\n',
+            'habits/Shower.md': '---\ndiary_check: shower\ndiary_check-section: morning\n---\n',
         });
 
         const result = await diaryAppendTool(config, {
@@ -118,8 +118,8 @@ describe('diaryAppendTool', () => {
                 {
                     path: 'habits/Shower.md',
                     frontmatter: {
-                        'diary-check': 'shower',
-                        'diary-check-section': 'morning',
+                        diary_check: 'shower',
+                        'diary_check-section': 'morning',
                     },
                 },
                 {
@@ -133,7 +133,7 @@ describe('diaryAppendTool', () => {
         });
 
         expect(replaceResult).toBe(dailyNote);
-        expect(content).toMatch(/^---\ndiary-check__shower:\n---\n/);
+        expect(content).toMatch(/^---\ndiary_check-shower:\n---\n/);
         expect(content).toContain('- [ ] [[Read]]');
         expect(content).toContain('- [ ] [[habits/Reminder|Check the calendar]]');
         expect(content).toMatch(new RegExp(`---\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n\\n${MARKER}\\n$`));
