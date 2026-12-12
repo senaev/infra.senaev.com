@@ -2,7 +2,10 @@ import { TFile, type Plugin } from 'obsidian';
 import type { ReminderNote } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { readDefinitionNotes } from './definitionNotes';
 
-/** Definitions that notes of the vault make, e.g. diary scores. `revision` changes whenever `items` does. */
+/**
+ * Definitions that notes of the vault make, e.g. diary scores. `revision` changes whenever `items` does,
+ * and whenever one of their notes is edited.
+ */
 export interface DefinitionStore<T> {
 	readonly items: readonly T[];
 	readonly revision: number;
@@ -29,13 +32,19 @@ export function registerDefinitionStore<T extends { notePath: string }>(
 ): RegisteredDefinitionStore<T> {
 	const { app } = plugin;
 	const store = { items: [] as readonly T[], revision: 0 };
-	let key = '[]';
+	let key = JSON.stringify([[], []]);
 
 	const recompute = (): void => {
 		const items = read(readDefinitionNotes(app, has), (path, property) => {
 			console.warn(`Invalid ${name}`, path, property);
 		});
-		const nextKey = JSON.stringify(items);
+		// The modification times too: widgets also show the text of a definition note (the descriptions of
+		// a score), and an edit of that text leaves the frontmatter, and so the items, as they were.
+		const modified = items.map(({ notePath }) => {
+			const file = app.vault.getAbstractFileByPath(notePath);
+			return file instanceof TFile ? file.stat.mtime : null;
+		});
+		const nextKey = JSON.stringify([items, modified]);
 		if (nextKey === key) return;
 		key = nextKey;
 		store.items = items;

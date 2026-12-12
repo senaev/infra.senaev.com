@@ -15,8 +15,8 @@ const SELECTED_CLASS = 'is-selected';
  * tooltip (`aria-label`, as the diary checks have "Done" and "Skipped"). A value without a row gets none.
  */
 function showDescriptions(app: App, metric: DiaryScore, values: readonly number[], buttons: readonly HTMLButtonElement[]): void {
-	const file = app.vault.getFileByPath(metric.notePath);
-	if (!file) return;
+	const file = app.vault.getAbstractFileByPath(metric.notePath);
+	if (!(file instanceof TFile)) return;
 
 	void app.vault.cachedRead(file).then((text) => {
 		const descriptions = readDiaryScoreDescriptions(text);
