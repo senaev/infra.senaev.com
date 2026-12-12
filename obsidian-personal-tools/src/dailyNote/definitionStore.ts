@@ -8,9 +8,17 @@ export interface DefinitionStore<T> {
 	readonly revision: number;
 }
 
+/** A store with `recompute`, which reads the definitions again and calls `onChange` if they changed. */
+export interface RegisteredDefinitionStore<T> extends DefinitionStore<T> {
+	recompute(): void;
+}
+
 /**
  * Keeps the definitions of the vault up to date and calls `onChange` when they change.
  * `has` tells whether a note's frontmatter defines one; `read` validates them and reports the invalid ones.
+ * The store starts empty and reads nothing by itself: the caller runs `recompute` once the layout is
+ * ready. Running it here would call `onChange` right away when the plugin is enabled after the layout,
+ * e.g. after an update, before the caller has stored this store.
  */
 export function registerDefinitionStore<T extends { notePath: string }>(
 	plugin: Plugin,
@@ -18,7 +26,7 @@ export function registerDefinitionStore<T extends { notePath: string }>(
 	has: (frontmatter: ReminderNote['frontmatter']) => boolean,
 	read: (notes: readonly ReminderNote[], onInvalid: (path: string, property: string) => void) => T[],
 	onChange: () => void,
-): DefinitionStore<T> {
+): RegisteredDefinitionStore<T> {
 	const { app } = plugin;
 	const store = { items: [] as readonly T[], revision: 0 };
 	let key = '[]';
@@ -35,7 +43,6 @@ export function registerDefinitionStore<T extends { notePath: string }>(
 		onChange();
 	};
 
-	app.workspace.onLayoutReady(recompute);
 	plugin.registerEvent(app.metadataCache.on('resolved', recompute));
 	plugin.registerEvent(app.metadataCache.on('changed', (file, _data, cache) => {
 		const defined = cache.frontmatter !== undefined && has(cache.frontmatter);
@@ -44,5 +51,5 @@ export function registerDefinitionStore<T extends { notePath: string }>(
 	plugin.registerEvent(app.vault.on('delete', (file) => { if (file instanceof TFile) recompute(); }));
 	plugin.registerEvent(app.vault.on('rename', (file) => { if (file instanceof TFile) recompute(); }));
 
-	return store;
+	return Object.assign(store, { recompute });
 }
