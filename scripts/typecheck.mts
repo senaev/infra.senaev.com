@@ -1,4 +1,4 @@
-// Runs `tsc --noEmit` for every package at once. A package is a top-level folder with a
+// Runs `tsc --noEmit --incremental` for every package at once. A package is a top-level folder with a
 // tsconfig.json, so a new package is checked without editing this script. A package with its
 // own `typecheck` script (obsidian-personal-tools) checks itself and is skipped; a package
 // with a `typegen` script (nextjs-app) generates its types before tsc.
@@ -34,8 +34,12 @@ function isPackageDirectory(directory: string): boolean {
     return existsSync(tsconfigPath);
 }
 
+// tsc keeps what it checked in a build info file per package, and the next run checks only what
+// changed. The files are in node_modules, which git ignores; a fresh clone checks everything.
+const BUILD_INFO_FOLDER = 'node_modules/.cache/typecheck';
+
 function createTypecheckCommand(directory: string, scripts: PackageScripts): { name: string; command: string } {
-    const tsc = `tsc -p ${directory} --noEmit`;
+    const tsc = `tsc -p ${directory} --noEmit --incremental --tsBuildInfoFile ${BUILD_INFO_FOLDER}/${directory}.tsbuildinfo`;
     const command = scripts.typegen === undefined
         ? tsc
         : `npm run typegen --prefix ${directory} && ${tsc}`;
