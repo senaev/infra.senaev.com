@@ -120,17 +120,22 @@ export function registerDailyNoteWidgets(plugin: Plugin): void {
 			if (leaf.view instanceof MarkdownView) getEditorView(leaf.view)?.dispatch({});
 		}
 	};
-	const definitions: DailyDefinitions = {
-		scores: registerDefinitionStore(plugin, 'diary score', hasDiaryScore, readDiaryScores, onDefinitionsChange),
-		checks: registerDefinitionStore(plugin, 'diary check', hasDiaryCheck, readDiaryChecks, onDefinitionsChange),
-	};
+	const scores = registerDefinitionStore(plugin, 'diary score', hasDiaryScore, readDiaryScores, onDefinitionsChange);
+	const checks = registerDefinitionStore(plugin, 'diary check', hasDiaryCheck, readDiaryChecks, onDefinitionsChange);
+	const definitions: DailyDefinitions = { scores, checks };
 
 	// Live Preview / Source mode: rendered via CodeMirror block widgets.
 	plugin.registerEditorExtension(createDailyNoteEditorExtension(plugin.app, definitions));
 
 	// Reading mode: rendered as DOM siblings of the rendered note content, and the day habits inside it.
 	registerReadingViewDayHabits(plugin, definitions, dayBlocks);
-	plugin.app.workspace.onLayoutReady(refresh);
+	// Only now, with `definitions` set: when the plugin is enabled after the layout, as after an update,
+	// onLayoutReady runs the callback at once, and a change of the definitions calls `refresh`.
+	plugin.app.workspace.onLayoutReady(() => {
+		scores.recompute();
+		checks.recompute();
+		refresh();
+	});
 
 	plugin.registerEvent(plugin.app.workspace.on('file-open', refresh));
 	plugin.registerEvent(plugin.app.workspace.on('active-leaf-change', refresh));
