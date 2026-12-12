@@ -4,10 +4,11 @@ import {
 } from 'vitest';
 
 import type { NodeCommandRequests } from './nodeCommandRequests';
-import { NODE_SHELL_WAIT_FINISHED_PATH, nodeShellWaitFinished } from './nodeShellWaitFinished';
+import {
+    NODE_SHELL_WAIT_FINISHED_PATH, nodeShellWaitFinished, WAIT_FINISHED_TIMEOUT_MS,
+} from './nodeShellWaitFinished';
 
 const MCP_DOMAIN = 'mcp.example.com';
-const TIMEOUT_MS = 200;
 const REQUEST_ID = '3f2b8c1e-5a47-4d0e-9b6a-1c2d3e4f5a6b';
 
 type Status = Awaited<ReturnType<NodeCommandRequests['status']>>['status'];
@@ -53,7 +54,6 @@ beforeEach(async () => {
     await server.register(nodeShellWaitFinished, {
         requests: { status },
         mcpDomain: MCP_DOMAIN,
-        timeoutMs: TIMEOUT_MS,
     });
 });
 
@@ -109,7 +109,7 @@ describe('nodeShellWaitFinished', () => {
         const pendingResponse = waitFinished({ requestId: REQUEST_ID });
 
         await untilStatusCalled();
-        await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 50);
+        await vi.advanceTimersByTimeAsync(WAIT_FINISHED_TIMEOUT_MS + 50);
 
         const response = await pendingResponse;
         const body = response.json();
@@ -130,7 +130,7 @@ describe('nodeShellWaitFinished', () => {
         });
 
         await untilStatusCalled();
-        await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1);
+        await vi.advanceTimersByTimeAsync(WAIT_FINISHED_TIMEOUT_MS - 1);
         expect(settled).toBe(false);
 
         await vi.advanceTimersByTimeAsync(1);

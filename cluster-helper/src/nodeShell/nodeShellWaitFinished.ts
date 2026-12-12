@@ -18,7 +18,6 @@ const LOGGED_ID_HASH_LENGTH = 12;
 export type NodeShellWaitFinishedOptions = {
     requests: Pick<NodeCommandRequests, 'status'>;
     mcpDomain: string;
-    timeoutMs?: number;
 };
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -94,7 +93,7 @@ function parseRequestId(body: unknown): string | undefined {
  * ID reveals nothing about the command: the caller reads the real status over MCP.
  */
 export const nodeShellWaitFinished: FastifyPluginCallback<NodeShellWaitFinishedOptions> = (instance, {
-    requests, mcpDomain, timeoutMs = WAIT_FINISHED_TIMEOUT_MS,
+    requests, mcpDomain,
 }, done) => {
     instance.post<{ Body: unknown }>(NODE_SHELL_WAIT_FINISHED_PATH, {
         constraints: { host: mcpDomain },
@@ -116,7 +115,7 @@ export const nodeShellWaitFinished: FastifyPluginCallback<NodeShellWaitFinishedO
             requestIdHash: createHash('sha256').update(requestId).digest('hex').slice(0, LOGGED_ID_HASH_LENGTH),
         }, '⏳ Waiting for a node command to finish');
 
-        const finished = await isFinishedWithin(requests, requestId, timeoutMs, abortController.signal);
+        const finished = await isFinishedWithin(requests, requestId, WAIT_FINISHED_TIMEOUT_MS, abortController.signal);
 
         return reply.header('Cache-Control', 'no-store').send({ finished });
     });
