@@ -1,5 +1,46 @@
 # Worklog
 
+## 2026-12-12 09:41 UTC — `request-codex-review` works
+
+The first tries on PR #456 and #455 got 502: GitHub refused the comment with 403. The token had
+Issues: write only; a comment on a pull request also needed Pull requests: write, which the user
+added to the same token. Then, in `claude-code`:
+
+```
+$ request-codex-review senaev/infra.senaev.com 456
+Requested a Codex review of senaev/infra.senaev.com#456 at 7e321412.
+$ request-codex-review senaev/infra.senaev.com 456
+curl: (22) The requested URL returned error: 409
+A Codex review of senaev/infra.senaev.com#456 at 7e321412 was already requested. Push a new commit to request another.
+$ request-codex-review octocat/hello-world 1
+curl: (22) The requested URL returned error: 403
+Codex reviews can be requested only in senaev/infra.senaev.com.
+$ gh api repos/senaev/infra.senaev.com/issues/456/comments --jq '...'
+senaev 2026-12-12T09:41:15Z @codex review
+```
+
+The comment is the user's; the mitm-proxy log of the failed tries (status only, no token):
+
+```
+{"event":"codex-review","repository":"senaev/infra.senaev.com","pullRequest":"456","commit":"7e32141263229d7ede02904452474f3b3abc8a8f","status":403}
+{"event":"codex-review-error","repository":"senaev/infra.senaev.com","pullRequest":"456","error":"Posting the comment failed with status 403"}
+```
+
+## 2026-12-11 UTC — `request-codex-review` deployed
+
+CodeRabbit was removed (PR #452). PR #453 (with #454) added `request-codex-review` and the
+mitm-proxy route that posts `@codex review` with `GITHUB_ADMIN_COMMENT_TOKEN`; it was merged as
+`e2d7aede` and the Deploy run 48841441253 passed (build mitm-proxy, sync-provisioning, deploy
+senaev-com). In the restarted `claude-code` container the command is there and the env has no
+GitHub token:
+
+```
+$ ls -l /usr/local/bin/request-codex-review
+-r-xr-xr-x 1 root root 246 Dec 11 17:59 /usr/local/bin/request-codex-review
+$ env | grep -cE 'GITHUB_ADMIN|ghs_|github_pat_'
+0
+```
+
 ## 2026-12-10 UTC — Classic `GH_TOKEN` revoked
 
 The user revoked the classic `GH_TOKEN` and deleted it from Vault. On `main` no chart reads it:

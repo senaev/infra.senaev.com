@@ -11,6 +11,7 @@ import { isNumber } from 'senaev-utils/src/types/Number/Number';
 export interface MilestoneType {
     property: string;
     ruleProperty?: string;
+    monthMilestones?: number[];
     emoji: string;
 }
 
@@ -44,6 +45,16 @@ function parseMilestoneType(value: unknown, index: number): MilestoneType {
 
     if (value.ruleProperty !== undefined) {
         type.ruleProperty = requireNonEmptyString(value, 'ruleProperty');
+    }
+
+    const { monthMilestones } = value;
+
+    if (monthMilestones !== undefined) {
+        if (!Array.isArray(monthMilestones) || !monthMilestones.every((months) => Number.isInteger(months) && months > 0)) {
+            throw new Error(`Milestones config: types[${index}].monthMilestones must be an array of positive integers`);
+        }
+
+        type.monthMilestones = monthMilestones;
     }
 
     return type;

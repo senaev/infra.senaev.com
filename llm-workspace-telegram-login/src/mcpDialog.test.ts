@@ -6,7 +6,7 @@ import { createLoginAssistant } from './loginAssistant';
 import {
     createSession, DATADOG_CONNECTED, DATADOG_NEEDS_LOGIN, dependenciesWith, GRAFANA_NEEDS_LOGIN, loggedInUntil,
     MCP_LINK_MESSAGE, panel, PANEL_ID, plain, REDIRECT_URL, setup,
-} from './testing/assistantFixtures';
+} from './test-utils/assistantFixtures.test-util';
 
 vi.mock('./logger', () => {
     return {

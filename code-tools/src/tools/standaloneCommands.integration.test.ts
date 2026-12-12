@@ -8,13 +8,24 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createTestRepositories, type TestRepositories } from './createTestRepositories';
+import { fakeRunProcess } from '../process/test-utils/fakeRunProcess.test-util';
+import { ripgrepJson } from '../process/test-utils/processResult.test-util';
+
+import { createTestRepositories, type TestRepositories } from './createTestRepositories.test-util';
 import { listCommand } from './listCommand';
 import { patchCommand } from './patchCommand';
 import { readCommand } from './readCommand';
 import { runCommand } from './runCommand';
 import { searchCommand } from './searchCommand';
 import { writeCommand } from './writeCommand';
+
+vi.mock('../process/runProcess', async () => {
+    const { fakeRunProcess: fake } = await import('../process/test-utils/fakeRunProcess.test-util.js');
+
+    return { runProcess: fake.runProcess };
+});
+
+const { runProcess } = fakeRunProcess;
 
 let repos: TestRepositories;
 
@@ -29,6 +40,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     await repos.remove();
+    fakeRunProcess.reset();
 });
 
 describe('standalone typed code commands', () => {
@@ -61,6 +73,15 @@ describe('standalone typed code commands', () => {
             content: 'alpha\n',
             hash: hashContent('alpha\nbeta\n'),
             nextStartLine: 2,
+        });
+        fakeRunProcess.nextExits({
+            stdout: ripgrepJson([
+                {
+                    path: 'sample.md',
+                    line: 1,
+                    text: 'alpha',
+                },
+            ]),
         });
         const search = await searchCommand(repos.config, {
             folder: repos.path('demo'),
@@ -139,6 +160,8 @@ describe('standalone typed code commands', () => {
             created,
             created,
         ]);
+        // The fake passes the output to onOutput, as a running process would.
+        fakeRunProcess.nextExits({ stdout: 'direct' });
         const command = await runCommand(repos.config, {
             cwd: repos.path('demo'),
             command: 'printf direct',
@@ -149,7 +172,7 @@ describe('standalone typed code commands', () => {
             stdout: 'direct',
         });
         expect(ownLog).toHaveBeenCalledWith('stdout', 'direct');
-    }, 30000);
+    });
 
     it('pre-aborted execution starts none of the six business commands', async () => {
         const controller = new AbortController();
@@ -213,6 +236,7 @@ describe('standalone typed code commands', () => {
         const allMatch = results.every((result) => result.status === 'rejected' && result.reason === reason);
 
         expect(allMatch).toBe(true);
+        expect(runProcess).not.toHaveBeenCalled();
         expect(changedPath).not.toHaveBeenCalled();
         expect(log).not.toHaveBeenCalled();
         const sortedItems = (await readdir(repos.root)).sort();

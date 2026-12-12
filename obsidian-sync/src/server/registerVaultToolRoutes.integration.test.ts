@@ -7,7 +7,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import * as downloadModule from '../vault-tools/tools/downloadTool';
 import { downloadTool } from '../vault-tools/tools/downloadTool';
-import { createTestVault, type TestVault } from '../vault-tools/createTestVault';
+import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 import { logger } from '../logger';
 
 import { registerVaultToolRoutes } from './registerVaultToolRoutes';

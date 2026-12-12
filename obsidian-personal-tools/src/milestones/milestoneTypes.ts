@@ -6,6 +6,8 @@ export interface MilestoneType {
 	property: string;
 	/** Optional frontmatter property holding an RRULE; see `ruleOccursOn`. */
 	ruleProperty?: string;
+	/** Ages in months that are milestones too; see `milestones.schema.json`. */
+	monthMilestones?: readonly number[];
 	/** Fills `{{EMOJI}}` when the milestone falls on the note's own date. */
 	emoji: string;
 	/** Message wording; see `renderMilestoneTemplate` for the placeholders. */
@@ -30,9 +32,9 @@ export const TOMORROW_EMOJI = milestonesConfig.tomorrowEmoji;
  * Fills a milestone template. Placeholders:
  *
  * - `{{FILENAME}}` — note name without the extension, e.g. `@mom`.
- * - `{{AGE}}` — years since the date in parentheses, e.g. `(62)`. Empty when
- *   the year is a placeholder such as `0001-12-31`, which the vault uses for
- *   dates that recur without a known start.
+ * - `{{AGE}}` — `age` in parentheses, e.g. `(62)` or `(3 months)`. Empty when
+ *   `age` is `undefined`: the year is a placeholder such as `0001-12-31`, which
+ *   the vault uses for dates that recur without a known start.
  * - `{{EMOJI}}` — the type's emoji, or `🔜` when the milestone is tomorrow's.
  *
  * Whitespace runs are collapsed and the result trimmed afterwards, so an empty
@@ -47,7 +49,7 @@ export function renderMilestoneTemplate({
 }: {
 	template: string;
 	fileName: string;
-	age: number | undefined;
+	age: string | undefined;
 	emoji: string;
 }): string {
 	// Replacements are functions so that `$&` and friends inside a note name

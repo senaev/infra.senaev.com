@@ -1,4 +1,4 @@
-import { completeOperation } from 'senaev-utils/src/operations/testing/completeOperation';
+import { completeOperation } from 'senaev-utils/src/operations/test-utils/completeOperation.test-util';
 import type { OperationLaunchReply, OperationObservation } from 'senaev-utils/src/operations/operationTypes';
 import { OperationManager } from 'senaev-utils/src/operations/OperationManager';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
@@ -7,9 +7,9 @@ import {
 } from 'vitest';
 
 import { CODE_TOOLS } from '../tools/codeTools';
-import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
+import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories.test-util';
 
-import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
+import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer.test-util';
 
 type Reply = {
     status: string;
@@ -175,16 +175,33 @@ describe('managed execution HTTP contract', () => {
     });
 
     it('returns a running handle after five seconds, with replayable logs and cancellation', async () => {
-        const { run } = holdList();
-        const started = performance.now();
-        const response = await list({
+        await server.ready();
+        vi.useFakeTimers({
+            toFake: [
+                'setTimeout',
+                'clearTimeout',
+                'Date',
+                'performance',
+            ],
+        });
+        const { started, run } = holdList();
+        let answered = false;
+        const pending = list({
             timeoutSeconds: 10800,
             requestId: 'slow',
+        }).then((response) => {
+            answered = true;
+
+            return response;
         });
-        const body = response.json<Reply>();
+
+        await started;
+        await vi.advanceTimersByTimeAsync(4999);
+        expect(answered).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        const body = (await pending).json<Reply>();
         const { id } = body.operation;
 
-        expect(performance.now() - started).toBeGreaterThanOrEqual(4900);
         expect(body).toMatchObject({
             status: 'ok',
             operation: {
@@ -214,8 +231,8 @@ describe('managed execution HTTP contract', () => {
                 operation: { state: 'cancelled' },
                 result: { code: 'cancelled' },
             });
-        }, { timeout: 3000 });
-    }, 10000);
+        });
+    });
 
     it('immediately queues five, rejects overflow and allows parallel file commands', async () => {
         const { started, run } = holdList();

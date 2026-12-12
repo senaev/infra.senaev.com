@@ -28,6 +28,16 @@ const callArgumentWrappers = `:matches(${[
     'TSTypeAssertion',
 ].join(', ')})`;
 
+// Only tests and test utilities may import a test (`*.test.ts`) or a test utility (`*.test-util.ts`).
+const TEST_FILES = [
+    '**/*.test.*',
+    '**/*.test-util.*',
+];
+const TEST_CODE_IMPORT_PATTERN = {
+    regex: String.raw`\.test(-util)?(\.[a-z]+)?$`,
+    message: 'Only *.test.* and *.test-util.* files may import a test or a test utility.',
+};
+
 /** @type {import('eslint').Linter.Config[]} */
 export default [
     includeIgnoreFile(gitIgnorePath),
@@ -50,24 +60,9 @@ export default [
         },
     },
     pluginJs.configs.recommended,
+    // No type-aware rules: they need a TypeScript program for every package, which took half of
+    // the lint time. Type errors are the job of `npm run typecheck`.
     ...tseslint.configs.recommended,
-    {
-        files: ['**/*.{ts,tsx}'],
-        languageOptions: {
-            parserOptions: {
-                // projectService resolves the nearest tsconfig.json per file, which is how one
-                // root config type-checks six packages that each own their compiler options.
-                // allowDefaultProject covers root config files no package includes.
-                projectService: {
-                    allowDefaultProject: ['*.ts'],
-                },
-                tsconfigRootDir: import.meta.dirname,
-            },
-        },
-        rules: {
-            '@typescript-eslint/await-thenable': 'error',
-        },
-    },
     {
         files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
         languageOptions: reactRecommended.languageOptions,
@@ -633,7 +628,19 @@ export default [
         },
     },
     {
+        files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+        ignores: TEST_FILES,
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                { patterns: [TEST_CODE_IMPORT_PATTERN] },
+            ],
+        },
+    },
+    {
         // Business code may use neutral capabilities/helpers, never a transport or queue.
+        // A later block replaces the whole no-restricted-imports option, so it repeats the
+        // test code pattern.
         files: [
             'senaev-utils/src/commands/**/*.ts',
             'senaev-utils/src/files/**/*.ts',
@@ -644,15 +651,13 @@ export default [
             'obsidian-sync/src/vault-tools/markdown/**/*.ts',
             'obsidian-sync/src/vault-tools/noteScope.ts',
         ],
-        ignores: [
-            '**/*.test.ts',
-            '**/testing/**',
-        ],
+        ignores: TEST_FILES,
         rules: {
             'no-restricted-imports': [
                 'error',
                 {
                     patterns: [
+                        TEST_CODE_IMPORT_PATTERN,
                         {
                             group: [
                                 '**/toolServer/**',

@@ -6,7 +6,7 @@ import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createTestVault, type TestVault } from './createTestVault';
+import { createTestVault, type TestVault } from './createTestVault.test-util';
 import { createCommand } from './tools/createCommand';
 import { diaryAppendCommand } from './tools/diaryAppendCommand';
 import { linksCommand } from './tools/linksCommand';

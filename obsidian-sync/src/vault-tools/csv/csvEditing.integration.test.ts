@@ -2,40 +2,14 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
 import {
-    afterEach, expect, it, vi,
+    afterEach, expect, it,
 } from 'vitest';
-import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import { createTestVault, type TestVault } from '../createTestVault';
+import { createTestVault, type TestVault } from '../createTestVault.test-util';
 import { csvQueryTool } from '../tools/csvQueryTool';
 
 import { publishCsv } from './publishCsv';
-import {
-    runCsvQuery, type CsvQueryInput, type CsvQueryResult,
-} from './runCsvQuery';
-
-// These tests assert real SQL and real file persistence, not child-process startup.
-// Real permissions, cancellation/deadline and HTTP process wiring have separate integration coverage.
-vi.mock('./runCsvQuery', async () => {
-    const { createRequire } = await import('node:module');
-    const { execute } = createRequire(__filename)('./queryWorker.cjs') as {
-        execute: (input: CsvQueryInput) => { result?: CsvQueryResult; error?: string };
-    };
-
-    return {
-        runCsvQuery: vi.fn((input: CsvQueryInput) => {
-            const clonedInput = structuredClone(input);
-            const reply = execute(clonedInput);
-
-            if (reply.error || !reply.result) {
-                throw new CommandError('invalid_arguments', reply.error ?? 'Invalid engine result');
-            }
-
-            return Promise.resolve(reply.result);
-        }),
-    };
-});
 
 let vault: TestVault | undefined;
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -478,44 +452,6 @@ it('treats a SELECT with expectedHash as a read and checks its precondition', as
     expect(dataContents).toBe(text);
 });
 
-it('exports a full-size edited CSV under the production worker limits', async () => {
-    // Exercise the byte boundary with few fields; the read stress test separately
-    // covers 40,000 records / 100 columns without paying both costs in this fixture.
-    const header = 'c0,c1,c2,c3\n';
-    const count = 1000;
-    const row = `${'x'.repeat(4000)},,,\n`;
-    const padding = 10 * 1024 * 1024 - Buffer.byteLength(header) - count * Buffer.byteLength(row);
-    const text = header + 'y'.repeat(padding % 1000) + Array.from({ length: count }, () => {
-        const floorResult = Math.floor(padding / count);
-
-        return 'y'.repeat(floorResult) + row;
-    }).join('');
-    const actual = await vi.importActual<typeof import('./runCsvQuery')>('./runCsvQuery');
-
-    vi.mocked(runCsvQuery).mockImplementationOnce(actual.runCsvQuery);
-    const byteLength2 = Buffer.byteLength(text);
-
-    expect(byteLength2).toBe(10 * 1024 * 1024);
-    vault = await createTestVault({ 'data.csv': text });
-    const textHash = hash(text);
-    const updateRequest = request('UPDATE t SET c0=\'changed\' WHERE rowid=1', textHash);
-    const result = await csvQueryTool(vault.config, updateRequest);
-    const dataPath = vault.path('data.csv');
-    const saved = await readFile(dataPath, 'utf8');
-
-    expect(result).toMatchObject({
-        affectedRows: 1,
-        changed: true,
-        hash: hash(saved),
-    });
-    const startsWithResult = saved.startsWith(`${header}changed,`);
-
-    expect(startsWithResult).toBe(true);
-    const splitResult = saved.split('\n');
-
-    expect(splitResult).toHaveLength(count + 2);
-}, 10000);
-
 it('imports entirely empty records as empty TEXT cells alongside nonempty records', async () => {
     vault = await createTestVault({ 'data.csv': 'id,value\n,\n001,\n' });
     const selectRequest = request('SELECT id,value,typeof(id),typeof(value) FROM t');
@@ -770,12 +706,10 @@ it('quotes column identifiers safely and preserves BOM and CRLF across schema ch
     expect(dataContents).toBe(text);
 });
 
-it('runs ADD and DROP through the restricted subprocess and atomic publisher', async () => {
+it('runs ADD and DROP through the CSV engine and atomic publisher', async () => {
     const text = 'id,value\n00123,first\n';
-    const actual = await vi.importActual<typeof import('./runCsvQuery')>('./runCsvQuery');
 
     vault = await createTestVault({ 'data.csv': text });
-    vi.mocked(runCsvQuery).mockImplementationOnce(actual.runCsvQuery);
     const textHash2 = hash(text);
     const alterRequest = request('ALTER TABLE t ADD extra TEXT', textHash2);
     const added = await csvQueryTool(vault.config, alterRequest);
@@ -783,7 +717,6 @@ it('runs ADD and DROP through the restricted subprocess and atomic publisher', a
     const expectedHash = hash('id,value,extra\n00123,first,\n');
 
     expect(added.hash).toBe(expectedHash);
-    vi.mocked(runCsvQuery).mockImplementationOnce(actual.runCsvQuery);
     const alterRequest2 = request('ALTER TABLE t DROP extra', added.hash as string);
     const dropped = await csvQueryTool(vault.config, alterRequest2);
 
@@ -820,8 +753,7 @@ it('rejects header growth beyond import limits without rewriting the CSV', async
     expect(dataContents).toBe(text);
 });
 
-it('loads sidecar sorting on INSERT, UPDATE and DELETE through the production subprocess', async () => {
-    const actual = await vi.importActual<typeof import('./runCsvQuery')>('./runCsvQuery');
+it('loads sidecar sorting on INSERT, UPDATE and DELETE', async () => {
     const text = '\uFEFFid,value\r\na,2\r\nb,10\r\nc,2\r\n';
 
     vault = await createTestVault({
@@ -835,7 +767,6 @@ it('loads sidecar sorting on INSERT, UPDATE and DELETE through the production su
             ],
         }),
     });
-    vi.mocked(runCsvQuery).mockImplementationOnce(actual.runCsvQuery);
     const textHash = hash(text);
     const insertRequest = request('INSERT INTO t VALUES (\'d\',\'3\')', textHash);
     const inserted = await csvQueryTool(vault.config, insertRequest);

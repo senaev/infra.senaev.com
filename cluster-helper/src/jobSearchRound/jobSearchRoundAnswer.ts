@@ -63,7 +63,7 @@ export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: Record<string, unknown> = objectSch
         title: stringSchema('the company and the role, or what to say when nothing is worth applying'),
         text: stringSchema('what to do and why'),
         link: nullableStringSchema('the link to the posting, or null'),
-        coverLetter: nullableStringSchema('the draft cover letter, complete and ready to send, or null'),
+        coverLetter: nullableStringSchema('the draft cover letter, or null'),
     }),
     followUps: {
         type: 'array',
@@ -82,7 +82,7 @@ export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: Record<string, unknown> = objectSch
 });
 
 /** The rules of the answer for the prompt; its fields are in `JOB_SEARCH_ROUND_ANSWER_SCHEMA`. */
-export const JOB_SEARCH_ROUND_ANSWER_FORMAT = 'Answer with the JSON object of the schema that this run gives. I turn it into the message: I add the headings with the kinds, the first and last lines, and the `>` quotes of the drafts. "title" and "text" are Markdown with Obsidian links such as [[Career opportunities in Company A]]. Drafts and "proposedText" are plain text with newlines, without `>`.';
+export const JOB_SEARCH_ROUND_ANSWER_FORMAT = 'Answer with the JSON object of the schema that this run gives. I turn it into the message: I add the headings with the kinds, the first and last lines, and the `>` quotes of the drafts. All text fields are GitHub Markdown with Obsidian links such as [[Career opportunities in Company A]], except "coverLetter", which goes to the company: plain text without Obsidian links. Write drafts without `>`.';
 
 class InvalidAnswerError extends Error {}
 

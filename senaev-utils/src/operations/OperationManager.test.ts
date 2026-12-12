@@ -513,7 +513,7 @@ describe('OperationManager', () => {
         gate.resolve({ value: 'finished' });
         await manager.close();
         expect(queuedRun).not.toHaveBeenCalled();
-    }, 10000);
+    });
 
     it('executes FIFO across tool types and holds the slot while abort cleanup is pending', async () => {
         const { manager } = createManager();

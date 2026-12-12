@@ -203,29 +203,149 @@ a.senaev-calendar-cell:hover {
 	filter: brightness(1.15);
 }
 
-/* Daily notes: the `🩺 How I feel` score selector above the evening reminders. */
+/* Daily notes: a selector per daily metric (`daily-metric`), first in the footer. The link and the values
+   share one line; on a narrow screen the values wrap under the link. The values form one segmented
+   bar: sections split by thin dividers, rounded only at the outer corners. A section has no color
+   at rest; on hover and when selected it takes the color of its value, set by the plugin
+   (`--senaev-daily-metric-color`, dark red for the worst through yellow to dark green for the best,
+   with `--senaev-daily-metric-text` dark or white to stay readable on it). */
 
-.senaev-how-i-feel {
+.senaev-daily-metric {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-2-2) var(--size-4-2);
+	/* Tight rows, the same as the daily habits. */
+	margin-block: var(--size-2-1);
+	line-height: 1.3;
+}
+
+.senaev-daily-metric-values {
+	display: flex;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: hidden;
+}
+
+.senaev-daily-metric-values button {
+	width: 1.9em;
+	height: 1.7em;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	box-shadow: none;
+	background-color: transparent;
+	color: var(--text-normal);
+}
+
+.senaev-daily-metric-values button + button {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+/* Only on devices that hover: on a touch screen, :hover sticks to the last tapped section. */
+@media (hover: hover) {
+	.senaev-daily-metric-values button:hover {
+		background-color: var(--senaev-daily-metric-color);
+		color: var(--senaev-daily-metric-text);
+	}
+}
+
+.senaev-daily-metric-values button.is-selected {
+	background-color: var(--senaev-daily-metric-color);
+	color: var(--senaev-daily-metric-text);
+}
+
+/* Daily notes: the morning habits at the end of the header and the evening habits at the start of the
+   footer (`daily-habit`). In front of each name, a two-part bar like the metric selector: ✓ done and
+   ✕ skipped, dark until hovered or selected, then in the color the plugin sets
+   (`--senaev-daily-habit-color`: the green and the red of the metric gradient). The item has its state
+   in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. The
+   name is plain text and a small link icon after it opens the habit note. */
+
+.senaev-daily-habits {
 	display: flex;
 	flex-direction: column;
-	gap: var(--size-4-2);
+	gap: var(--size-2-1);
 	margin-block: var(--size-4-3);
+	padding-inline-start: 0;
+	list-style: none;
 }
 
-.senaev-how-i-feel-scores {
-	display: grid;
-	grid-template-columns: repeat(11, minmax(0, 1fr));
-	gap: var(--size-2-2);
-}
-
-.senaev-how-i-feel-scores button {
+/* Explicit margins and line height: the theme's list item spacing would make the rows tall. */
+.senaev-daily-habits-item {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin: 0;
 	padding: 0;
-	min-width: 0;
-	height: 2em;
-	font-variant-numeric: tabular-nums;
+	line-height: 1.3;
 }
 
-.senaev-how-i-feel-scores button.is-selected {
-	background-color: var(--interactive-accent);
-	color: var(--text-on-accent);
+.senaev-daily-habits-switch {
+	display: flex;
+	flex: none;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: hidden;
+}
+
+.senaev-daily-habits-switch button {
+	width: 1.9em;
+	height: 1.7em;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	font-size: var(--font-ui-small);
+	text-decoration: none;
+	cursor: pointer;
+	box-shadow: none;
+	background-color: transparent;
+	color: var(--text-muted);
+}
+
+.senaev-daily-habits-switch button + button {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+/* Only on devices that hover: on a touch screen, :hover sticks to the last tapped part. */
+@media (hover: hover) {
+	.senaev-daily-habits-switch button:hover {
+		background-color: var(--senaev-daily-habit-color);
+		color: white;
+	}
+}
+
+.senaev-daily-habits-switch button.is-selected {
+	background-color: var(--senaev-daily-habit-color);
+	color: white;
+}
+
+.senaev-daily-habits-name {
+	color: var(--text-normal);
+}
+
+.senaev-daily-habits-item[data-habit="skipped"] .senaev-daily-habits-name {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+
+/* The same color visited or not, so the link never changes how the habit looks. */
+.senaev-daily-habits-link,
+.senaev-daily-habits-link:visited {
+	display: inline-flex;
+	align-items: center;
+	margin-inline-start: calc(-1 * var(--size-2-2));
+	padding: var(--size-2-1);
+	color: var(--text-faint);
+	text-decoration: none;
+}
+
+.senaev-daily-habits-link svg {
+	width: var(--icon-xs, 14px);
+	height: var(--icon-xs, 14px);
 }

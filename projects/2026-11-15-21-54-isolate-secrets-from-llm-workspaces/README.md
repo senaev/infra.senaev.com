@@ -187,6 +187,27 @@ disabled ruleset, and created the ruleset `main` on the default branch:
 "Approval of the most recent push" stays off while agents push with the user's SSH key: the user
 is the pusher then and could not approve.
 
+### Done: Codex reviews of the app's pull requests (PR #452, #453)
+
+Codex does not review a pull request opened by the app and ignores the app's `@codex review`;
+it answers the user's comment. CodeRabbit needs a paid seat for a bot, so it was removed
+(`.coderabbit.yaml`, PR #452); the user uninstalls its GitHub App. A Claude review workflow
+(PR #437) was closed.
+
+- `request-codex-review <owner/repository> <number>` in each agent container calls
+  `POST /codex-review/<owner>/<repository>/<number>` on the mitm-proxy sidecar
+  (`mitm-proxy/src/codexReview.ts`).
+- The sidecar accepts only repositories of `mitmProxy.codexReviewRepositories`. It reads the
+  pull request with the app token: it must be open and not from a fork. Then it posts exactly
+  `@codex review` with `GITHUB_ADMIN_COMMENT_TOKEN`, a fine-grained token of the user with
+  Issues and Pull requests: write on `senaev/infra.senaev.com` only (with Issues alone, GitHub
+  refuses a comment on a pull request with 403) (Vault, `git.githubAdminCommentTokenVaultKey`).
+- One request per head commit: the next one for the same commit gets 409 until a new push.
+- The token is only in the sidecar's env; the agent container cannot read it.
+- PR #454 (merged into #453): each component's ExternalSecret takes every `*VaultKey` of
+  `.Values.git` through the helper `senaev-com.llmWorkspace.vaultKeys`, so a new key needs no
+  edit of each template.
+
 ### Future tasks
 
 The free plan allows one machine user, but on a repository of a personal account a
@@ -276,9 +297,10 @@ GitHub Actions secrets, after the merge:
   app key (sha256 prefix `b11e71c2d991355c`) and no `GH_TOKEN`.
 - `main`: ruleset with 1 required approval, stale approvals dismissed, the `check` status from
   GitHub Actions; the admin bypasses only through pull requests (2026-12-09).
-- Pull requests opened by the app get no CodeRabbit review (a bot needs a paid seat) and no
-  automatic Codex review (Codex ignores bots; `@codex review` from the user works). Another
-  review approach is being prepared; a Claude review workflow (PR #437) was closed.
-- Open: reviews of the app's pull requests, the token in the Codex session log, the SSH key,
+- Reviews of the app's pull requests: CodeRabbit removed (PR #452); agents request a Codex review
+  with `request-codex-review`, which posts `@codex review` as the user from the mitm-proxy
+  (PR #453, deployed on 2026-12-10). Checked on PR #456 on 2026-12-12: the comment is the user's,
+  a second request for the same commit gets 409, another repository 403.
+- Open: the token in the Codex session log, the SSH key,
   git over HTTPS, the LLM and speech-to-text keys, `OPENCODE_PASSWORD`, the shared
   `opencode-data` folder.

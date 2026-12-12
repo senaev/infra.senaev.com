@@ -6,7 +6,7 @@ import type { AuthorizeRequest } from './authorizationServer';
 import {
     createGoogleLogin, GoogleLogin, GoogleLoginStart, parseGoogleAdminEmails,
 } from './googleLogin';
-import { createFakeGoogle, FakeGoogle } from './testing/fakeGoogle';
+import { createFakeGoogle, FakeGoogle } from './test-utils/fakeGoogle.test-util';
 
 const CLIENT_ID = 'google-client-id';
 const REDIRECT_URI = 'https://auth.example.com/google/callback';

@@ -4,6 +4,7 @@ import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror
 import { getNoteCalendarKinds } from './calendarProperties';
 import { renderNoteCalendars } from './noteCalendarWidget';
 import { onTasksCacheUpdate } from './tasksPluginAdapter';
+import { getEditorView } from '../utils/editorView';
 
 const WIDGET_CLASS = 'senaev-note-calendars';
 
@@ -57,11 +58,6 @@ function createEditorExtension(app: App): Extension {
 		update: (_value, tr) => buildDecorations(tr.state, app),
 		provide: (field) => EditorView.decorations.from(field),
 	});
-}
-
-/** The CodeMirror view behind an editor; Obsidian does not type it. */
-function getEditorView(view: MarkdownView): EditorView | null {
-	return (view.editor as unknown as { cm?: EditorView } | undefined)?.cm ?? null;
 }
 
 /** Reading view: the calendars are a sibling of the rendered note, so re-rendering the note keeps them. */

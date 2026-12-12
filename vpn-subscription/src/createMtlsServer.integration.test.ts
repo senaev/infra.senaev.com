@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 
 import type { FastifyPluginAsync } from 'fastify';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
-import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient';
+import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient.test-util';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
     CONNECTION_CLOSED_BY_SERVER, createTestCa, fetchWithoutClientCertificate, issueTestCertificate, type TestCa,

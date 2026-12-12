@@ -8,7 +8,7 @@ import {
 import { renderDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import { createTestVault, type TestVault } from '../createTestVault';
+import { createTestVault, type TestVault } from '../createTestVault.test-util';
 
 import { diaryAppendTool } from './diaryAppendTool';
 

@@ -11,7 +11,7 @@ import {
 } from 'vitest';
 import { CLUSTER_HELPER } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 
-import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
+import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories.test-util';
 
 import { BODY_LIMIT_BYTES, createCodeToolsMtlsServer } from './createCodeToolsMtlsServer';
 

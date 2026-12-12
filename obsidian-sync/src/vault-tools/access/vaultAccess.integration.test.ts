@@ -4,7 +4,7 @@ import {
     afterEach, beforeEach, describe, expect, it,
 } from 'vitest';
 
-import { createTestVault, type TestVault } from '../createTestVault';
+import { createTestVault, type TestVault } from '../createTestVault.test-util';
 import { listTool } from '../tools/listTool';
 import { readTool } from '../tools/readTool';
 import { searchTool } from '../tools/searchTool';

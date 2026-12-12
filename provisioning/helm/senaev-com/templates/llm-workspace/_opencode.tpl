@@ -1,7 +1,7 @@
 {{- define "senaev-com.llmWorkspace.opencode" -}}
 {{- $agent := .Values.agent }}
 {{- if .Values.opencode.enabled }}
-{{- $keys := list .Values.git.githubApp.privateKeyVaultKey .Values.git.sshPrivateKeyVaultKey .Values.telegram.tokenVaultKey .Values.telegram.allowedUserVaultKey $agent.speechToText.apiKeyVaultKey }}
+{{- $keys := concat (include "senaev-com.llmWorkspace.vaultKeys" .Values.git | fromJsonArray) (list .Values.telegram.tokenVaultKey .Values.telegram.allowedUserVaultKey $agent.speechToText.apiKeyVaultKey) }}
 {{- range $connector := $agent.connectors }}
 {{- $keys = append $keys $connector.apiKeyVaultKey }}
 {{- end }}

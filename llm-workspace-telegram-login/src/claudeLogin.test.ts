@@ -8,7 +8,7 @@ import {
 import { createLoginAssistant } from './loginAssistant';
 import {
     createSession, DAY_MS, dependenciesWith, LINK_MESSAGE, LOGGED_OUT, loggedInUntil, NOW, plain, setup,
-} from './testing/assistantFixtures';
+} from './test-utils/assistantFixtures.test-util';
 
 vi.mock('./logger', () => {
     return {

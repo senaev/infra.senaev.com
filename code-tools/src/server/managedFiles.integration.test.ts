@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { completeOperation } from 'senaev-utils/src/operations/testing/completeOperation';
+import { completeOperation } from 'senaev-utils/src/operations/test-utils/completeOperation.test-util';
 import type { OperationLaunchReply, OperationObservation } from 'senaev-utils/src/operations/operationTypes';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import {
@@ -8,9 +8,9 @@ import {
 } from 'vitest';
 
 import { CODE_TOOLS } from '../tools/codeTools';
-import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories';
+import { createTestRepositories, type TestRepositories } from '../tools/createTestRepositories.test-util';
 
-import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer';
+import { createTestCodeToolsServer, type TestCodeToolsServer } from './createTestCodeToolsServer.test-util';
 
 type Reply = {
     status: string; code?: string;
@@ -234,7 +234,7 @@ describe('all managed file tools', { timeout: 60000 }, () => {
                     result: { code: 'cancelled' },
                 });
         });
-    }, 10000);
+    });
 
     it.each([
         'queued',
@@ -275,7 +275,7 @@ describe('all managed file tools', { timeout: 60000 }, () => {
                     operation: { state: 'timed_out' },
                 });
         }
-    }, 10000);
+    });
 
     it('retains stale-hash conflicts and failed patches without publishing a partial file', async () => {
         for (const tool of [

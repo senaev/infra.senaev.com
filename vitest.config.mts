@@ -21,76 +21,65 @@ const PACKAGES = [
     'vpn-subscription',
 ];
 
-// These packages validate their environment at import time, so their tests need values in
-// place before the module graph is evaluated.
+// In every package, node:fs and node:fs/promises are memfs in tests, so no test touches the disk.
+const IN_MEMORY_FILE_SYSTEM = '../senaev-utils/src/files/test-utils/inMemoryFileSystem.test-util.ts';
+
+// obsidian-sync validates its environment at import time, so its tests need values in place
+// before the module graph is evaluated. Its CSV engine runs in the test thread.
 const SETUP_FILES: Record<string, string[]> = {
-    'obsidian-sync': ['./vitest.setup.ts'],
+    'obsidian-sync': [
+        './vitest.setup.test-util.ts',
+        IN_MEMORY_FILE_SYSTEM,
+        './src/vault-tools/csv/test-utils/mockRunCsvQuery.test-util.ts',
+    ],
 };
 
-// Only these audited, deterministic utility tests share workers. Keep module mocks,
-// environment mutations, DOM, filesystem and process tests isolated. New directories
-// stay isolated until reviewed; do not turn isolation off for an entire service.
-const REUSABLE_UTIL_TESTS = [
-    'src/types/**/*.test.ts',
-    ...[
-        'Array',
-        'CircularBuffer',
-        'Date',
-        'Deque',
-        'Error',
-        'Function',
-        'Latch',
-        'Map',
-        'Math',
-        'MinHeap',
-        'MinHeapUniqueNumber',
-        'MinMaxHeap',
-        'Number',
-        'Object',
-        'Pagination',
-        'Ranges',
-        'Signal',
-        'String',
-        'binarySearch',
-        'binarySearchClosest',
-        'getPrimeNumbersWithEratosthenesSieve',
-        'random',
-    ].map((folder) => `src/utils/${folder}/**/*.test.ts`),
-];
+// The only packages whose tests see the real disk, and why.
+const REAL_FILE_SYSTEM: Record<string, string> = {
+    // The tests make their certificates with the production createCertificates: openssl
+    // writes them to a temporary folder, which is removed at once.
+    'mitm-proxy': 'openssl',
+    // The page template is read from the package; nothing is written.
+    'vpn-subscription': 'reads its template',
+};
+
+// Test files share workers; this setup file runs first and resets what the file before left.
+const FRESH_TEST_FILE = '../senaev-utils/src/test-utils/freshTestFile.test-util.ts';
+
+function setupFiles(name: string): string[] {
+    const own = name in REAL_FILE_SYSTEM
+        ? SETUP_FILES[name] ?? []
+        : SETUP_FILES[name] ?? [IN_MEMORY_FILE_SYSTEM];
+
+    return [
+        FRESH_TEST_FILE,
+        ...own,
+    ];
+}
 
 export default defineConfig({
     test: {
         maxWorkers: '100%',
+        // Keeps the transformed modules in node_modules/.vitest-cache, so a run transforms only
+        // the files that changed since the last one.
+        fsModuleCache: true,
         projects: PACKAGES.flatMap((name) => {
-            const isolated = {
+            const unit = {
                 test: {
                     name: `${name}-unit`,
                     slowTestThreshold: 100,
                     root: `./${name}`,
                     environment: 'node',
+                    // Test files share worker threads: starting a worker for each file took
+                    // most of the run. FRESH_TEST_FILE gives each file a clean start.
+                    pool: 'threads',
+                    isolate: false,
                     include: ['**/*.test.?(c|m)[jt]s?(x)'],
                     exclude: [
                         ...configDefaults.exclude,
                         '**/*.integration.test.ts',
                     ],
-                    ...name === 'senaev-utils'
-                        ? {
-                            exclude: [
-                                ...configDefaults.exclude,
-                                '**/*.integration.test.ts',
-                                ...REUSABLE_UTIL_TESTS,
-                            ],
-                        }
-                        : {},
-                    // Native subprocess/worker startup and 5-second observation need
-                    // a runner budget distinct from the backend's operation deadline.
-                    ...[
-                        'code-tools',
-                        'obsidian-sync',
-                    ].includes(name)
-                        ? { testTimeout: 15000 }
-                        : {},
-                    setupFiles: SETUP_FILES[name] ?? [],
+                    setupFiles: setupFiles(name),
                 },
             };
 
@@ -99,44 +88,25 @@ export default defineConfig({
                     name: `${name}-integration`,
                     root: `./${name}`,
                     environment: 'node',
+                    pool: 'threads',
+                    isolate: false,
                     include: ['**/*.integration.test.ts'],
-                    testTimeout: 15000,
                     setupFiles: [
-                        ...SETUP_FILES[name] ?? [],
+                        ...setupFiles(name),
                         ...[
                             'code-tools',
                             'obsidian-sync',
                         ].includes(name)
-                            ? ['../senaev-utils/src/files/testing/mockFileDiff.ts']
+                            ? ['../senaev-utils/src/files/test-utils/mockFileDiff.test-util.ts']
                             : [],
                     ],
                 },
             };
 
-            return name === 'senaev-utils'
-                ? [
-                    isolated,
-                    integration,
-                    {
-                        test: {
-                            name: 'senaev-utils-pure',
-                            slowTestThreshold: 100,
-                            root: './senaev-utils',
-                            environment: 'node',
-                            pool: 'threads',
-                            isolate: false,
-                            include: REUSABLE_UTIL_TESTS,
-                            exclude: [
-                                ...configDefaults.exclude,
-                                '**/*.integration.test.ts',
-                            ],
-                        },
-                    },
-                ]
-                : [
-                    isolated,
-                    integration,
-                ];
+            return [
+                unit,
+                integration,
+            ];
         }),
     },
 });

@@ -17,6 +17,8 @@ export type ProxyOptions = {
     rules: HeaderRules;
     certificates: Certificates;
     log: (entry: LogEntry) => void;
+    /** Path prefix → handler of a request sent to the proxy itself, not through it. */
+    localRoutes: ReadonlyMap<string, http.RequestListener>;
 };
 
 const ESTABLISHED = 'HTTP/1.1 200 Connection Established\r\n\r\n';
@@ -34,7 +36,16 @@ export function createMitmProxy(options: ProxyOptions): http.Server {
         createForwarder(host, headers, options),
     ]));
 
-    const proxy = http.createServer((_request, response) => {
+    const proxy = http.createServer((request, response) => {
+        const url = request.url ?? '';
+        const route = [...options.localRoutes].find(([prefix]) => url.startsWith(prefix));
+
+        if (route) {
+            route[1](request, response);
+
+            return;
+        }
+
         response.writeHead(405, { 'content-type': 'text/plain' }).end('Use this proxy as HTTPS_PROXY (CONNECT).\n');
     });
 
