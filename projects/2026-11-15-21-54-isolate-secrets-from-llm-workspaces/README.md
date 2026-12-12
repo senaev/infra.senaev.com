@@ -200,7 +200,8 @@ it answers the user's comment. CodeRabbit needs a paid seat for a bot, so it was
 - The sidecar accepts only repositories of `mitmProxy.codexReviewRepositories`. It reads the
   pull request with the app token: it must be open and not from a fork. Then it posts exactly
   `@codex review` with `GITHUB_ADMIN_COMMENT_TOKEN`, a fine-grained token of the user with
-  Issues: write on `senaev/infra.senaev.com` only (Vault, `git.githubAdminCommentTokenVaultKey`).
+  Issues and Pull requests: write on `senaev/infra.senaev.com` only (with Issues alone, GitHub
+  refuses a comment on a pull request with 403) (Vault, `git.githubAdminCommentTokenVaultKey`).
 - One request per head commit: the next one for the same commit gets 409 until a new push.
 - The token is only in the sidecar's env; the agent container cannot read it.
 - PR #454 (merged into #453): each component's ExternalSecret takes every `*VaultKey` of
@@ -298,7 +299,8 @@ GitHub Actions secrets, after the merge:
   GitHub Actions; the admin bypasses only through pull requests (2026-12-09).
 - Reviews of the app's pull requests: CodeRabbit removed (PR #452); agents request a Codex review
   with `request-codex-review`, which posts `@codex review` as the user from the mitm-proxy
-  (PR #453, deployed on 2026-12-10).
+  (PR #453, deployed on 2026-12-10). Checked on PR #456 on 2026-12-12: the comment is the user's,
+  a second request for the same commit gets 409, another repository 403.
 - Open: the token in the Codex session log, the SSH key,
   git over HTTPS, the LLM and speech-to-text keys, `OPENCODE_PASSWORD`, the shared
   `opencode-data` folder.
