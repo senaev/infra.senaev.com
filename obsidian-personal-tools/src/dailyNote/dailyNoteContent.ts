@@ -56,7 +56,7 @@ export function renderDailyNoteHeaderContent(
 ): void {
 	containerEl.empty();
 	renderDailyNoteDateHeading(containerEl, note.noteDate);
-	renderDailyHeaderWidget(app, containerEl.createDiv(), note.noteDate);
+	renderDailyHeaderWidget(app, containerEl.createDiv(), note.noteDate, definitions.checks.items);
 	renderMilestonesWidget(app, containerEl.createDiv(), note.noteDate);
 	renderChecks(app, containerEl, note, definitions, 'morning');
 	if (dayChecksInHeader) renderChecks(app, containerEl, note, definitions, 'day');
@@ -86,5 +86,5 @@ export function renderDailyNoteFooterContent(
 		renderDiaryScoreSelector(app, containerEl.createDiv(), note.file, metric, readDiaryScoreValue(metric, note.frontmatter));
 	}
 	renderMilestonesWidget(app, containerEl.createDiv(), note.noteDate);
-	renderDailyHeaderWidget(app, containerEl.createDiv(), note.noteDate);
+	renderDailyHeaderWidget(app, containerEl.createDiv(), note.noteDate, definitions.checks.items);
 }
