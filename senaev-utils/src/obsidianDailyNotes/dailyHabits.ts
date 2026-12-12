@@ -15,7 +15,7 @@ export type DailyHabitSection = 'morning' | 'day' | 'evening';
  * A daily habit: a check that each daily note keeps in its frontmatter, defined by a note with
  *
  * ```yaml
- * daily-habit: cold-shower         # the property of the daily note
+ * daily-habit: cold-shower         # the name: the daily note keeps it in `daily-habit__cold-shower`
  * daily-habit-section: morning     # morning, day or evening: where the daily note shows it
  * daily-habit-order: 10            # optional: lower first, then the habits without an order
  * daily-habit-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
@@ -32,7 +32,7 @@ export type DailyHabitSection = 'morning' | 'day' | 'evening';
 export type DailyHabit = {
     /** The vault path of the note that defines the habit. */
     notePath: string;
-    /** The frontmatter property of the daily note that keeps the value. */
+    /** The frontmatter property of the daily note that keeps the value, e.g. `daily-habit__cold-shower`. */
     property: string;
     section: DailyHabitSection;
     /** What the daily note shows: `daily-habit-label`, or the name of the defining note. */
@@ -124,6 +124,14 @@ function compareOrder(left: { order: number }, right: { order: number }): number
     return left.order === right.order ? 0 : left.order - right.order;
 }
 
+/**
+ * The frontmatter property of the daily note for the habit `name`: `call-mom` gives
+ * `daily-habit__call-mom`, so habit values stand apart from every other property.
+ */
+export function dailyHabitProperty(name: string): string {
+    return `${HABIT_PROPERTY}__${name}`;
+}
+
 export function hasDailyHabit(frontmatter: ReminderNote['frontmatter']): boolean {
     return frontmatter[HABIT_PROPERTY] !== undefined;
 }
@@ -146,9 +154,16 @@ export function readDailyHabits(
             continue;
         }
 
-        const property = frontmatter[HABIT_PROPERTY];
+        const name = frontmatter[HABIT_PROPERTY];
 
-        if (!isDailyPropertyName(property) || properties.has(property)) {
+        if (!isDailyPropertyName(name)) {
+            onInvalidHabit(path, HABIT_PROPERTY);
+            continue;
+        }
+
+        const property = dailyHabitProperty(name);
+
+        if (properties.has(property)) {
             onInvalidHabit(path, HABIT_PROPERTY);
             continue;
         }

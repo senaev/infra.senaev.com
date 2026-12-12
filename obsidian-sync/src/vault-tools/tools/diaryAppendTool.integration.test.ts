@@ -133,7 +133,7 @@ describe('diaryAppendTool', () => {
         });
 
         expect(replaceResult).toBe(dailyNote);
-        expect(content).toMatch(/^---\nshower:\n---\n/);
+        expect(content).toMatch(/^---\ndaily-habit__shower:\n---\n/);
         expect(content).toContain('- [ ] [[Read]]');
         expect(content).toContain('- [ ] [[habits/Reminder|Check the calendar]]');
         expect(content).toMatch(new RegExp(`---\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n\\n${MARKER}\\n$`));

@@ -48,7 +48,7 @@ describe('readDailyHabits', () => {
         expect(habits).toEqual([
             {
                 notePath: 'C.md',
-                property: 'c',
+                property: 'daily-habit__c',
                 section: 'morning',
                 label: 'C',
                 schedule: null,
@@ -57,7 +57,7 @@ describe('readDailyHabits', () => {
             },
             {
                 notePath: 'A.md',
-                property: 'a',
+                property: 'daily-habit__a',
                 section: 'morning',
                 label: 'A',
                 schedule: null,
@@ -66,7 +66,7 @@ describe('readDailyHabits', () => {
             },
             {
                 notePath: 'B.md',
-                property: 'b',
+                property: 'daily-habit__b',
                 section: 'evening',
                 label: 'B',
                 schedule: null,
@@ -92,7 +92,7 @@ describe('readDailyHabits', () => {
 
         expect(habit).toEqual({
             notePath: 'work/Work achievements.md',
-            property: 'work-achievements',
+            property: 'daily-habit__work-achievements',
             section: 'day',
             label: 'Write work achievements',
             schedule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
@@ -200,7 +200,7 @@ describe('readDailyHabits', () => {
         ], (path, property) => invalid.push(`${path} ${property}`));
         const properties = habits.map(({ property }) => property);
 
-        expect(properties).toEqual(['shower']);
+        expect(properties).toEqual(['daily-habit__shower']);
         expect(invalid).toEqual([
             'Note 1.md daily-habit',
             'Note 2.md daily-habit',
@@ -240,12 +240,12 @@ describe('readDailyHabitValue and dailyHabitsOfNote', () => {
     ]);
 
     it('reads done, skipped, not marked and not expected', () => {
-        const shower = habits.find(({ property }) => property === 'shower')!;
+        const shower = habits.find(({ property }) => property === 'daily-habit__shower')!;
         const values = [
-            { shower: true },
-            { shower: false },
-            { shower: null },
-            { shower: 'maybe' },
+            { 'daily-habit__shower': true },
+            { 'daily-habit__shower': false },
+            { 'daily-habit__shower': null },
+            { 'daily-habit__shower': 'maybe' },
             {},
             undefined,
         ].map((frontmatter) => readDailyHabitValue(shower, frontmatter));
@@ -262,13 +262,13 @@ describe('readDailyHabitValue and dailyHabitsOfNote', () => {
 
     it('lists the habits of a section that the note has', () => {
         const frontmatter = {
-            'wake-up': null,
-            journal: true,
+            'daily-habit__wake-up': null,
+            'daily-habit__journal': true,
         };
         const morning = dailyHabitsOfNote(habits, 'morning', frontmatter).map(({ property }) => property);
         const evening = dailyHabitsOfNote(habits, 'evening', frontmatter).map(({ property }) => property);
 
-        expect(morning).toEqual(['wake-up']);
-        expect(evening).toEqual(['journal']);
+        expect(morning).toEqual(['daily-habit__wake-up']);
+        expect(evening).toEqual(['daily-habit__journal']);
     });
 });
