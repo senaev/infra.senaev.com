@@ -66,14 +66,15 @@ export function definesDailyNoteContent(frontmatter: ReminderNote['frontmatter']
 }
 
 /**
- * The properties of the habits that a new daily note of `day` starts with, empty: the active habits
- * that its schedule expects that day, morning first, then day, then evening. The paths of all habit
- * notes, retired ones too, so their reminders, which the habits replace, are not written as checkboxes.
+ * The properties of the habits that a new daily note of `day` starts with, empty: the habits that
+ * their schedule expects that day, morning first, then day, then evening. The paths of all habit
+ * notes, with an ended schedule too, so their reminders, which the habits replace, are not written
+ * as checkboxes.
  */
 function readTemplateHabits(day: string, source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
     const habits = readDiaryChecks(source.notes, (path, property) => source.onInvalidReminder?.(path, property));
     const properties = habits
-        .filter((habit) => !habit.retired && diaryCheckOccursOn(habit, day))
+        .filter((habit) => diaryCheckOccursOn(habit, day))
         .sort((left, right) => DIARY_CHECK_SECTIONS.indexOf(left.section) - DIARY_CHECK_SECTIONS.indexOf(right.section))
         .map(({ property }) => property);
     const paths = habits.map(({ notePath }) => notePath);

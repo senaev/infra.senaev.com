@@ -28,7 +28,6 @@ describe('readDiaryChecks', () => {
                     diary_check: 'c',
                     'diary_check-section': 'morning',
                     'diary_check-order': 10,
-                    'diary_check-retired': true,
                 },
             },
             {
@@ -53,7 +52,6 @@ describe('readDiaryChecks', () => {
                 label: 'C',
                 schedule: null,
                 heading: null,
-                retired: true,
             },
             {
                 notePath: 'A.md',
@@ -62,7 +60,6 @@ describe('readDiaryChecks', () => {
                 label: 'A',
                 schedule: null,
                 heading: null,
-                retired: false,
             },
             {
                 notePath: 'B.md',
@@ -71,7 +68,6 @@ describe('readDiaryChecks', () => {
                 label: 'B',
                 schedule: null,
                 heading: null,
-                retired: false,
             },
         ]);
     });
@@ -97,7 +93,6 @@ describe('readDiaryChecks', () => {
             label: 'Write work achievements',
             schedule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
             heading: '{{day}}',
-            retired: false,
         });
         // 2026-12-11 is a Friday, 2026-12-12 a Saturday.
         const onFriday = diaryCheckOccursOn(habit!, '2026-12-11');
@@ -125,6 +120,31 @@ describe('readDiaryChecks', () => {
 
         expect(occurs).toBe(true);
         expect(link).toBe('Shower');
+    });
+
+    it('stops expecting a habit after the UNTIL day of its schedule', () => {
+        const [habit] = readValid([
+            {
+                path: 'Smoke.md',
+                frontmatter: {
+                    diary_check: 'do_not_smoke',
+                    'diary_check-section': 'evening',
+                    'diary_check-schedule': 'FREQ=DAILY;UNTIL=20261212',
+                },
+            },
+        ]);
+
+        const days = [
+            '2026-12-12',
+            '2026-12-13',
+            '2027-01-01',
+        ].map((day) => diaryCheckOccursOn(habit!, day));
+
+        expect(days).toEqual([
+            true,
+            false,
+            false,
+        ]);
     });
 
     it('reports and skips invalid definitions and duplicate properties', () => {
@@ -163,14 +183,6 @@ describe('readDiaryChecks', () => {
                     ...valid,
                     diary_check: 'ordered',
                     'diary_check-order': 'first',
-                },
-            },
-            {
-                path: 'Note 5.md',
-                frontmatter: {
-                    ...valid,
-                    diary_check: 'old_habit',
-                    'diary_check-retired': 'yes',
                 },
             },
             {
@@ -220,7 +232,6 @@ describe('readDiaryChecks', () => {
             'Note 2.md diary_check',
             'Note 3.md diary_check-section',
             'Note 4.md diary_check-order',
-            'Note 5.md diary_check-retired',
             'Note 6.md diary_check-schedule',
             'Note 7.md diary_check-label',
             'Note 8.md diary_check-heading',

@@ -364,7 +364,6 @@ describe('checkCalendarEntries and buildReminderCalendar with habits', () => {
         label: 'Gym',
         schedule: null,
         heading: null,
-        retired: false,
     };
 
     it('reads done, cancelled and open from the frontmatter of daily notes', () => {

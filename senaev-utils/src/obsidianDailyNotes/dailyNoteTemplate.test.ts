@@ -302,7 +302,7 @@ describe('diary checks in a new daily note', () => {
                 'evening-reminder': 'Old',
                 diary_check: 'old',
                 'diary_check-section': 'evening',
-                'diary_check-retired': true,
+                'diary_check-schedule': 'FREQ=DAILY;UNTIL=20261212',
             },
         },
         {

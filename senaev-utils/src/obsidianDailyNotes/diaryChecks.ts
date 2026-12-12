@@ -21,8 +21,10 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
  * diary_check-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
  * diary_check-label: Call Mom      # optional: the text shown; the name of the note without it
  * diary_check-heading: "{{day}}"   # optional: the link opens this heading of the note
- * diary_check-retired: true        # optional: no longer added to new daily notes
  * ```
+ *
+ * To stop a habit, end its schedule with `UNTIL` (`FREQ=DAILY;UNTIL=20270101`): new daily notes no
+ * longer get it, and the daily notes that have it still show it.
  *
  * The name follows the rules of `isDiaryName`: words joined with `_`, and none of the settings.
  * In a daily note the property is `true` when the habit was done, `false` when it was skipped, and
@@ -42,7 +44,6 @@ export type DiaryCheck = {
     schedule: string | null;
     /** A heading template with `{{day}}`, as `day-reminder-heading`, or `null` to open the note. */
     heading: string | null;
-    retired: boolean;
 };
 
 /** `true` done, `false` skipped, `null` expected but not marked yet. */
@@ -51,7 +52,6 @@ export type DiaryCheckValue = boolean | null;
 const HABIT_PROPERTY = 'diary_check';
 const SECTION_PROPERTY = 'diary_check-section';
 const ORDER_PROPERTY = 'diary_check-order';
-const RETIRED_PROPERTY = 'diary_check-retired';
 const SCHEDULE_PROPERTY = 'diary_check-schedule';
 const LABEL_PROPERTY = 'diary_check-label';
 const HEADING_PROPERTY = 'diary_check-heading';
@@ -60,7 +60,6 @@ const HEADING_PROPERTY = 'diary_check-heading';
 const SETTINGS: readonly string[] = [
     SECTION_PROPERTY,
     ORDER_PROPERTY,
-    RETIRED_PROPERTY,
     SCHEDULE_PROPERTY,
     LABEL_PROPERTY,
     HEADING_PROPERTY,
@@ -190,13 +189,6 @@ export function readDiaryChecks(
             continue;
         }
 
-        const retired = frontmatter[RETIRED_PROPERTY];
-
-        if (!isMissing(retired) && !isBoolean(retired)) {
-            onInvalidHabit(path, RETIRED_PROPERTY);
-            continue;
-        }
-
         const schedule = frontmatter[SCHEDULE_PROPERTY];
 
         if (!isMissing(schedule) && !isValidSchedule(schedule)) {
@@ -227,7 +219,6 @@ export function readDiaryChecks(
                 label: isValidLabel(label) ? label.trim() : noteName(path),
                 schedule: isValidSchedule(schedule) ? schedule : null,
                 heading: isValidHeading(heading) ? heading : null,
-                retired: retired === true,
             },
             order: isNumber(order) ? order : Infinity,
         });
