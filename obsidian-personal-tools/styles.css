@@ -206,7 +206,7 @@ a.senaev-calendar-cell:hover {
 /* Daily notes: a selector per diary score (`diary-score`), first in the footer. The link and the values
    share one line; on a narrow screen the values wrap under the link. The values form one segmented
    bar: sections split by thin dividers, rounded only at the outer corners. A section has no color
-   at rest, a light tint and an inner ring of the color of its value on hover, and that color solid
+   at rest, a light tint of the color of its value on hover, and that color solid
    when selected. The plugin sets the color
    (`--senaev-diary-score-color`, dark red for the worst through yellow to dark green for the best,
    with `--senaev-diary-score-text` dark or white to stay readable on it). */
@@ -248,12 +248,11 @@ a.senaev-calendar-cell:hover {
 }
 
 /* Only on devices that hover: on a touch screen, :hover sticks to the last tapped section. A hovered
-   section that is not selected gets only a light tint and an inner ring of its color, so it never
+   section that is not selected gets only a light tint of its color, so it never
    looks selected; a hovered selected section stays solid. */
 @media (hover: hover) {
 	.senaev-diary-score-values button:not(.is-selected):hover {
 		background-color: color-mix(in srgb, var(--senaev-diary-score-color) 22%, transparent);
-		box-shadow: inset 0 0 0 2px var(--senaev-diary-score-color);
 	}
 }
 
@@ -316,11 +315,10 @@ a.senaev-calendar-cell:hover {
 }
 
 /* Only on devices that hover: on a touch screen, :hover sticks to the last tapped part. As in the
-   metric selector, a hovered part that is not selected gets only a light tint and an inner ring. */
+   metric selector, a hovered part that is not selected gets only a light tint. */
 @media (hover: hover) {
 	.senaev-diary-checks-switch button:not(.is-selected):hover {
 		background-color: color-mix(in srgb, var(--senaev-diary-check-color) 22%, transparent);
-		box-shadow: inset 0 0 0 2px var(--senaev-diary-check-color);
 		color: var(--text-normal);
 	}
 }
