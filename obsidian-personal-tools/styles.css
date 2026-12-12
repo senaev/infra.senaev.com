@@ -264,7 +264,7 @@ a.senaev-calendar-cell:hover {
 /* Daily notes: the morning habits at the end of the header and the evening habits at the start of the
    footer (`diary-check`). In front of each name, a two-part bar like the metric selector: ✓ done and
    ✕ skipped, dark until hovered or selected, then in the color the plugin sets
-   (`--senaev-diary-check-color`: the green and the red of the metric gradient). The item has its state
+   (`--senaev-diary-check-color`: the green of the metric gradient, and a dark yellow for skipped). The item has its state
    in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. The
    name is plain text and a small link icon after it opens the habit note. */
 

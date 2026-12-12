@@ -11,9 +11,9 @@ import { attachInternalLink } from '../dailyNote/internalLink';
 const LIST_CLASS = 'senaev-diary-checks';
 const SELECTED_CLASS = 'is-selected';
 
-/** The green and the red of the diary score gradient, near its ends. */
+/** Done: the green of the diary score gradient, near its end. Skipped: a dark yellow, not a failure. */
 const DONE_COLOR = diaryScoreQualityColor(0.9);
-const SKIPPED_COLOR = diaryScoreQualityColor(0.1);
+const SKIPPED_COLOR = '#7d6429';
 
 /**
  * The state for the CSS. Not `data-task`: themes strike through a whole cancelled task item, and here
@@ -49,7 +49,7 @@ export function renderDiaryCheckList(
 		const switchEl = itemEl.createDiv({ cls: `${LIST_CLASS}-switch` });
 		const options: { option: boolean; label: string; text: string; color: string }[] = [
 			{ option: true, label: 'Done', text: '✓', color: DONE_COLOR.background },
-			{ option: false, label: 'Skipped', text: '✕', color: SKIPPED_COLOR.background },
+			{ option: false, label: 'Skipped', text: '✕', color: SKIPPED_COLOR },
 		];
 		const buttons = options.map(({ label, text, color }) => {
 			const button = switchEl.createEl('button', { text });
