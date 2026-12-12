@@ -215,7 +215,9 @@ a.senaev-calendar-cell:hover {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--size-2-2) var(--size-4-2);
-	margin-block: var(--size-4-3);
+	/* Tight rows, the same as the daily habits. */
+	margin-block: var(--size-2-1);
+	line-height: 1.3;
 }
 
 .senaev-daily-metric-values {
@@ -255,4 +257,95 @@ a.senaev-calendar-cell:hover {
 .senaev-daily-metric-values button.is-selected {
 	background-color: var(--senaev-daily-metric-color);
 	color: var(--senaev-daily-metric-text);
+}
+
+/* Daily notes: the morning habits at the end of the header and the evening habits at the start of the
+   footer (`daily-habit`). In front of each name, a two-part bar like the metric selector: ✓ done and
+   ✕ skipped, dark until hovered or selected, then in the color the plugin sets
+   (`--senaev-daily-habit-color`: the green and the red of the metric gradient). The item has its state
+   in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. The
+   name is plain text and a small link icon after it opens the habit note. */
+
+.senaev-daily-habits {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-1);
+	margin-block: var(--size-4-3);
+	padding-inline-start: 0;
+	list-style: none;
+}
+
+/* Explicit margins and line height: the theme's list item spacing would make the rows tall. */
+.senaev-daily-habits-item {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin: 0;
+	padding: 0;
+	line-height: 1.3;
+}
+
+.senaev-daily-habits-switch {
+	display: flex;
+	flex: none;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: hidden;
+}
+
+.senaev-daily-habits-switch button {
+	width: 1.9em;
+	height: 1.7em;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	font-size: var(--font-ui-small);
+	text-decoration: none;
+	cursor: pointer;
+	box-shadow: none;
+	background-color: transparent;
+	color: var(--text-muted);
+}
+
+.senaev-daily-habits-switch button + button {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+/* Only on devices that hover: on a touch screen, :hover sticks to the last tapped part. */
+@media (hover: hover) {
+	.senaev-daily-habits-switch button:hover {
+		background-color: var(--senaev-daily-habit-color);
+		color: white;
+	}
+}
+
+.senaev-daily-habits-switch button.is-selected {
+	background-color: var(--senaev-daily-habit-color);
+	color: white;
+}
+
+.senaev-daily-habits-name {
+	color: var(--text-normal);
+}
+
+.senaev-daily-habits-item[data-habit="skipped"] .senaev-daily-habits-name {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+
+/* The same color visited or not, so the link never changes how the habit looks. */
+.senaev-daily-habits-link,
+.senaev-daily-habits-link:visited {
+	display: inline-flex;
+	align-items: center;
+	margin-inline-start: calc(-1 * var(--size-2-2));
+	padding: var(--size-2-1);
+	color: var(--text-faint);
+	text-decoration: none;
+}
+
+.senaev-daily-habits-link svg {
+	width: var(--icon-xs, 14px);
+	height: var(--icon-xs, 14px);
 }

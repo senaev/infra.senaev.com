@@ -40,6 +40,11 @@ const MAX_VALUES = 21;
 /** A YAML key that needs no quoting, so the property reads the same in YAML and in the Properties view. */
 const PROPERTY_NAME = /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u;
 
+/** Whether `value` can name a property that daily notes keep, see `PROPERTY_NAME`. */
+export function isDailyPropertyName(value: unknown): value is string {
+    return isString(value) && PROPERTY_NAME.test(value);
+}
+
 export function hasDailyMetric(frontmatter: ReminderNote['frontmatter']): boolean {
     return frontmatter[METRIC_PROPERTY] !== undefined;
 }
@@ -73,7 +78,7 @@ export function readDailyMetrics(
 
         const property = frontmatter[METRIC_PROPERTY];
 
-        if (!isString(property) || !PROPERTY_NAME.test(property) || properties.has(property)) {
+        if (!isDailyPropertyName(property) || properties.has(property)) {
             onInvalidMetric(path, METRIC_PROPERTY);
             continue;
         }

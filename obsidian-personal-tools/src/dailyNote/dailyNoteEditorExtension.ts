@@ -2,10 +2,15 @@ import { App, TFile, editorInfoField, parseYaml } from 'obsidian';
 import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { getDailyNoteDate } from './dailyNotePath';
-import { renderDailyNoteFooterContent, renderDailyNoteHeaderContent } from './dailyNoteContent';
+import {
+	renderDailyNoteFooterContent,
+	renderDailyNoteHeaderContent,
+	type DailyDefinitions,
+	type DailyNoteData,
+} from './dailyNoteContent';
 import { readDailyMetricValue } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
+import { readDailyHabitValue } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
-import type { DailyMetricsStore } from '../dailyMetrics/dailyMetricsStore';
 
 const WIDGET_CLASS = 'senaev-daily-note-widget';
 
@@ -28,30 +33,40 @@ function readFrontmatter(text: string): Readonly<Record<string, unknown>> | unde
 	}
 }
 
+/** What the widgets show of the definitions and the note, so a widget redraws only when it changes. */
+function widgetKey(definitions: DailyDefinitions, frontmatter: Readonly<Record<string, unknown>> | undefined): string {
+	return JSON.stringify([
+		definitions.metrics.revision,
+		definitions.habits.revision,
+		definitions.metrics.items.map((metric) => readDailyMetricValue(metric, frontmatter) ?? ''),
+		// `null` (not marked) and `undefined` (not in the note) draw differently, so keep them apart.
+		definitions.habits.items.map((habit) => {
+			const value = readDailyHabitValue(habit, frontmatter);
+
+			return value === undefined ? 'absent' : value;
+		}),
+	]);
+}
+
 /** Block widget rendering the header or footer content for a given daily note date. */
 class DailyNoteWidget extends WidgetType {
-	private readonly metricsRevision: number;
-	private readonly metricValues: string;
+	private readonly key: string;
 
 	constructor(
 		private readonly app: App,
-		private readonly file: TFile,
-		private readonly noteDate: Date,
+		private readonly note: DailyNoteData,
 		private readonly position: WidgetPosition,
-		private readonly metrics: DailyMetricsStore,
-		private readonly frontmatter: Readonly<Record<string, unknown>> | undefined,
+		private readonly definitions: DailyDefinitions,
 	) {
 		super();
-		this.metricsRevision = metrics.revision;
-		this.metricValues = metrics.metrics.map((metric) => readDailyMetricValue(metric, frontmatter) ?? '').join();
+		this.key = widgetKey(definitions, note.frontmatter);
 	}
 
 	override eq(other: DailyNoteWidget): boolean {
-		return other.file.path === this.file.path &&
-			other.noteDate.getTime() === this.noteDate.getTime() &&
+		return other.note.file.path === this.note.file.path &&
+			other.note.noteDate.getTime() === this.note.noteDate.getTime() &&
 			other.position === this.position &&
-			other.metricsRevision === this.metricsRevision &&
-			other.metricValues === this.metricValues;
+			other.key === this.key;
 	}
 
 	override toDOM(): HTMLElement {
@@ -59,9 +74,9 @@ class DailyNoteWidget extends WidgetType {
 		el.classList.add(WIDGET_CLASS);
 
 		if (this.position === 'header') {
-			renderDailyNoteHeaderContent(this.app, el, this.noteDate);
+			renderDailyNoteHeaderContent(this.app, el, this.note, this.definitions);
 		} else {
-			renderDailyNoteFooterContent(this.app, el, this.noteDate, this.file, this.metrics.metrics, this.frontmatter);
+			renderDailyNoteFooterContent(this.app, el, this.note, this.definitions);
 		}
 
 		return el;
@@ -73,8 +88,8 @@ class DailyNoteWidget extends WidgetType {
 }
 
 /** Builds the (at most two) block decorations for the top/bottom widgets. */
-function buildDecorations(state: EditorState, app: App, metrics: DailyMetricsStore): DecorationSet {
-	const file = state.field(editorInfoField, false)?.file ?? null;
+function buildDecorations(state: EditorState, app: App, definitions: DailyDefinitions): DecorationSet {
+	const file: TFile | null = state.field(editorInfoField, false)?.file ?? null;
 	const noteDate = getDailyNoteDate(file);
 
 	if (!file || !noteDate) {
@@ -83,17 +98,22 @@ function buildDecorations(state: EditorState, app: App, metrics: DailyMetricsSto
 
 	const builder = new RangeSetBuilder<Decoration>();
 	const docLength = state.doc.length;
-	const frontmatter = metrics.metrics.length === 0 ? undefined : readFrontmatter(state.doc.toString());
+	const needsFrontmatter = definitions.metrics.items.length > 0 || definitions.habits.items.length > 0;
+	const note: DailyNoteData = {
+		file,
+		noteDate,
+		frontmatter: needsFrontmatter ? readFrontmatter(state.doc.toString()) : undefined,
+	};
 
 	builder.add(
 		0,
 		0,
-		Decoration.widget({ widget: new DailyNoteWidget(app, file, noteDate, 'header', metrics, undefined), side: -1, block: true }),
+		Decoration.widget({ widget: new DailyNoteWidget(app, note, 'header', definitions), side: -1, block: true }),
 	);
 	builder.add(
 		docLength,
 		docLength,
-		Decoration.widget({ widget: new DailyNoteWidget(app, file, noteDate, 'footer', metrics, frontmatter), side: 1, block: true }),
+		Decoration.widget({ widget: new DailyNoteWidget(app, note, 'footer', definitions), side: 1, block: true }),
 	);
 
 	return builder.finish();
@@ -108,10 +128,10 @@ function buildDecorations(state: EditorState, app: App, metrics: DailyMetricsSto
  * "Block decorations may not be specified via plugins" if provided by a
  * `ViewPlugin`), so the decoration set is recomputed on every state update.
  */
-export function createDailyNoteEditorExtension(app: App, metrics: DailyMetricsStore): Extension {
+export function createDailyNoteEditorExtension(app: App, definitions: DailyDefinitions): Extension {
 	const field = StateField.define<DecorationSet>({
-		create: (state) => buildDecorations(state, app, metrics),
-		update: (_value, tr) => buildDecorations(tr.state, app, metrics),
+		create: (state) => buildDecorations(state, app, definitions),
+		update: (_value, tr) => buildDecorations(tr.state, app, definitions),
 		provide: (f) => EditorView.decorations.from(f),
 	});
 

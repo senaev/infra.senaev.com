@@ -1,8 +1,14 @@
 import { MarkdownView, Plugin } from 'obsidian';
 import { getDailyNoteDate } from './dailyNotePath';
-import { renderDailyNoteFooterContent, renderDailyNoteHeaderContent } from './dailyNoteContent';
+import {
+	renderDailyNoteFooterContent,
+	renderDailyNoteHeaderContent,
+	type DailyDefinitions,
+} from './dailyNoteContent';
 import { createDailyNoteEditorExtension } from './dailyNoteEditorExtension';
-import { registerDailyMetricsStore, type DailyMetricsStore } from '../dailyMetrics/dailyMetricsStore';
+import { registerDefinitionStore } from './definitionStore';
+import { hasDailyMetric, readDailyMetrics } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
+import { hasDailyHabit, readDailyHabits } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
 import { getEditorView } from '../utils/editorView';
 
 const HEADER_CLASS = 'senaev-daily-note-header';
@@ -17,63 +23,66 @@ const FOOTER_CLASS = 'senaev-daily-note-footer';
  * siblings of the rendered note content and survive Obsidian re-rendering
  * that content whenever the file changes.
  */
-function updateReadingViewWidgets(view: MarkdownView, metrics: DailyMetricsStore): void {
+function updateReadingViewWidgets(view: MarkdownView, definitions: DailyDefinitions): void {
 	const containerEl = view.previewMode?.containerEl;
 	if (!containerEl) {
 		return;
 	}
 
-	const noteDate = getDailyNoteDate(view.file);
+	const file = view.file;
+	const noteDate = getDailyNoteDate(file);
 
 	const existingHeader = containerEl.querySelector<HTMLElement>(`:scope > .${HEADER_CLASS}`);
 	const existingFooter = containerEl.querySelector<HTMLElement>(`:scope > .${FOOTER_CLASS}`);
 
-	if (!noteDate) {
+	if (!file || !noteDate) {
 		existingHeader?.remove();
 		existingFooter?.remove();
 		return;
 	}
 
+	const note = { file, noteDate, frontmatter: view.app.metadataCache.getFileCache(file)?.frontmatter };
+
 	const header = existingHeader ?? containerEl.createDiv({ cls: HEADER_CLASS });
 	containerEl.prepend(header);
-	renderDailyNoteHeaderContent(view.app, header, noteDate);
+	renderDailyNoteHeaderContent(view.app, header, note, definitions);
 
 	const footer = existingFooter ?? containerEl.createDiv({ cls: FOOTER_CLASS });
 	containerEl.appendChild(footer);
-	const file = view.file;
-	if (file) {
-		const frontmatter = view.app.metadataCache.getFileCache(file)?.frontmatter;
-		renderDailyNoteFooterContent(view.app, footer, noteDate, file, metrics.metrics, frontmatter);
-	}
+	renderDailyNoteFooterContent(view.app, footer, note, definitions);
 }
 
 /** Runs `updateReadingViewWidgets` for every currently open Markdown view. */
-function refreshAllReadingViews(plugin: Plugin, metrics: DailyMetricsStore): void {
+function refreshAllReadingViews(plugin: Plugin, definitions: DailyDefinitions): void {
 	for (const leaf of plugin.app.workspace.getLeavesOfType('markdown')) {
 		if (leaf.view instanceof MarkdownView) {
-			updateReadingViewWidgets(leaf.view, metrics);
+			updateReadingViewWidgets(leaf.view, definitions);
 		}
 	}
 }
 
 /**
- * Registers everything needed to show the daily-note header (nav row +
- * milestones) and footer (metrics + milestones + nav row) at the top and bottom of
+ * Registers everything needed to show the daily-note header (nav row + milestones +
+ * morning habits) and footer (evening habits + metrics + milestones + nav row) at the top and bottom of
  * daily notes, in both Reading view and Live Preview/Source mode, without
  * requiring any content to be present in the note itself.
  */
 export function registerDailyNoteWidgets(plugin: Plugin): void {
-	const refresh = (): void => refreshAllReadingViews(plugin, metrics);
-	const metrics = registerDailyMetricsStore(plugin, () => {
+	const refresh = (): void => refreshAllReadingViews(plugin, definitions);
+	const onDefinitionsChange = (): void => {
 		refresh();
 		for (const leaf of plugin.app.workspace.getLeavesOfType('markdown')) {
 			// An empty transaction recomputes the editor widgets.
 			if (leaf.view instanceof MarkdownView) getEditorView(leaf.view)?.dispatch({});
 		}
-	});
+	};
+	const definitions: DailyDefinitions = {
+		metrics: registerDefinitionStore(plugin, 'daily metric', hasDailyMetric, readDailyMetrics, onDefinitionsChange),
+		habits: registerDefinitionStore(plugin, 'daily habit', hasDailyHabit, readDailyHabits, onDefinitionsChange),
+	};
 
 	// Live Preview / Source mode: rendered via CodeMirror block widgets.
-	plugin.registerEditorExtension(createDailyNoteEditorExtension(plugin.app, metrics));
+	plugin.registerEditorExtension(createDailyNoteEditorExtension(plugin.app, definitions));
 
 	// Reading mode: rendered as DOM siblings of the rendered note content.
 	plugin.app.workspace.onLayoutReady(refresh);
