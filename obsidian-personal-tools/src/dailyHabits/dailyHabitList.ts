@@ -1,27 +1,27 @@
 import { App, Notice, TFile } from 'obsidian';
 import { readDailyHabitValue, type DailyHabit, type DailyHabitValue } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
+import { dailyMetricQualityColor } from 'senaev-utils/src/obsidianDailyNotes/dailyMetricColor';
 import { attachInternalLink } from '../dailyNote/internalLink';
 
 const LIST_CLASS = 'senaev-daily-habits';
+const SELECTED_CLASS = 'is-selected';
 
-/** The task status character that themes style: done, cancelled, open. */
+/** The green and the red of the daily metric gradient, near its ends. */
+const DONE_COLOR = dailyMetricQualityColor(0.9);
+const SKIPPED_COLOR = dailyMetricQualityColor(0.1);
+
+/** The task status character of Markdown: done, cancelled, open. */
 function taskStatus(value: DailyHabitValue): string {
 	if (value === true) return 'x';
 	if (value === false) return '-';
 	return ' ';
 }
 
-/** What the box shows: ✓ done, ✕ skipped, nothing while not marked. */
-function boxMark(value: DailyHabitValue): string {
-	if (value === true) return '✓';
-	if (value === false) return '✕';
-	return '';
-}
-
 /**
- * Renders `habits` of `dailyNote` as a task list. The box marks a habit done, the ✕ button marks it
- * skipped, and a click on the current state clears it. The value is written to the property of the habit
- * in the frontmatter of `dailyNote`; a cleared habit keeps its property with an empty value.
+ * Renders `habits` of `dailyNote` as a list. In front of each habit, a two-part bar like the metric
+ * selector: ✓ marks it done, ✕ marks it skipped, and a click on the selected part clears it. The value
+ * is written to the property of the habit in the frontmatter of `dailyNote`: `true`, `false`, or empty
+ * (a cleared habit keeps its property).
  */
 export function renderDailyHabitList(
 	app: App,
@@ -37,22 +37,25 @@ export function renderDailyHabitList(
 		let value = readDailyHabitValue(habit, frontmatter) ?? null;
 
 		const itemEl = listEl.createEl('li', { cls: `${LIST_CLASS}-item` });
-		// A box of our own: the theme styles task checkboxes only inside the note text, not in the widgets.
-		const box = itemEl.createEl('button', { cls: `${LIST_CLASS}-box` });
-		box.setAttribute('role', 'checkbox');
+		const switchEl = itemEl.createDiv({ cls: `${LIST_CLASS}-switch` });
+		const options: { option: boolean; label: string; text: string; color: string }[] = [
+			{ option: true, label: 'Done', text: '✓', color: DONE_COLOR.background },
+			{ option: false, label: 'Skipped', text: '✕', color: SKIPPED_COLOR.background },
+		];
+		const buttons = options.map(({ label, text, color }) => {
+			const button = switchEl.createEl('button', { text });
+			button.setAttribute('aria-label', label);
+			button.style.setProperty('--senaev-daily-habit-color', color);
+			return button;
+		});
 
 		const target = habit.notePath.replace(/\.md$/i, '');
 		const link = itemEl.createEl('a', { cls: 'internal-link', text: target.slice(target.lastIndexOf('/') + 1) });
 		attachInternalLink(app, link, target);
 
-		const skip = itemEl.createEl('button', { cls: `${LIST_CLASS}-skip clickable-icon`, text: '✕' });
-		skip.setAttribute('aria-label', 'Skipped');
-
 		const show = (): void => {
 			itemEl.dataset.task = taskStatus(value);
-			box.setText(boxMark(value));
-			box.setAttribute('aria-checked', value === true ? 'true' : 'false');
-			skip.toggleClass('is-active', value === false);
+			buttons.forEach((button, index) => button.toggleClass(SELECTED_CLASS, options[index]?.option === value));
 		};
 		show();
 
@@ -71,18 +74,14 @@ export function renderDailyHabitList(
 			});
 		};
 
-		for (const element of [box, skip]) {
-			element.addEventListener('mousedown', (evt) => evt.preventDefault());
-		}
-		box.addEventListener('click', (evt) => {
-			evt.preventDefault();
-			evt.stopPropagation();
-			save(value === true ? null : true);
-		});
-		skip.addEventListener('click', (evt) => {
-			evt.preventDefault();
-			evt.stopPropagation();
-			save(value === false ? null : false);
+		buttons.forEach((button, index) => {
+			const option = options[index]?.option ?? null;
+			button.addEventListener('mousedown', (evt) => evt.preventDefault());
+			button.addEventListener('click', (evt) => {
+				evt.preventDefault();
+				evt.stopPropagation();
+				save(value === option ? null : option);
+			});
 		});
 	}
 }

@@ -258,9 +258,10 @@ a.senaev-calendar-cell:hover {
 }
 
 /* Daily notes: the morning habits at the end of the header and the evening habits at the start of the
-   footer (`daily-habit`). The box marks a habit done (✓, filled) and the ✕ button marks it skipped
-   (✕ in the box, the name struck through); the item has the Markdown task status in `data-task`
-   (x, - or space). The box is drawn here, because themes style task checkboxes only in the note text. */
+   footer (`daily-habit`). In front of each name, a two-part bar like the metric selector: ✓ done and
+   ✕ skipped, dark until hovered or selected, then in the color the plugin sets
+   (`--senaev-daily-habit-color`: the green and the red of the metric gradient). The item has the
+   Markdown task status in `data-task` (x, - or space); a skipped name is struck through. */
 
 .senaev-daily-habits {
 	margin-block: var(--size-4-3);
@@ -272,36 +273,47 @@ a.senaev-calendar-cell:hover {
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-2);
-	margin: 0 0 var(--size-2-1);
+	margin: 0 0 var(--size-2-2);
 	padding: 0;
 }
 
-.senaev-daily-habits-box {
-	display: inline-flex;
+.senaev-daily-habits-switch {
+	display: flex;
 	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: var(--checkbox-size, 1.1em);
-	height: var(--checkbox-size, 1.1em);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: hidden;
+}
+
+.senaev-daily-habits-switch button {
+	width: 1.9em;
+	height: 1.7em;
 	margin: 0;
 	padding: 0;
-	border: 1px solid var(--checkbox-border-color, var(--text-muted));
-	border-radius: var(--checkbox-radius, var(--radius-s));
+	border: 0;
+	border-radius: 0;
+	font-size: var(--font-ui-small);
+	cursor: pointer;
 	box-shadow: none;
 	background-color: transparent;
-	color: var(--text-on-accent);
-	font-size: var(--font-ui-smaller);
-	line-height: 1;
-	cursor: pointer;
-}
-
-.senaev-daily-habits-item[data-task="x"] .senaev-daily-habits-box {
-	border-color: var(--checkbox-color, var(--interactive-accent));
-	background-color: var(--checkbox-color, var(--interactive-accent));
-}
-
-.senaev-daily-habits-item[data-task="-"] .senaev-daily-habits-box {
 	color: var(--text-muted);
+}
+
+.senaev-daily-habits-switch button + button {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+/* Only on devices that hover: on a touch screen, :hover sticks to the last tapped part. */
+@media (hover: hover) {
+	.senaev-daily-habits-switch button:hover {
+		background-color: var(--senaev-daily-habit-color);
+		color: white;
+	}
+}
+
+.senaev-daily-habits-switch button.is-selected {
+	background-color: var(--senaev-daily-habit-color);
+	color: white;
 }
 
 .senaev-daily-habits-item[data-task="x"] > a,
@@ -311,29 +323,4 @@ a.senaev-calendar-cell:hover {
 
 .senaev-daily-habits-item[data-task="-"] > a {
 	text-decoration: line-through;
-}
-
-.senaev-daily-habits-skip {
-	padding: 0 var(--size-2-2);
-	height: auto;
-	font-size: var(--font-ui-smaller);
-	color: var(--text-faint);
-	cursor: pointer;
-	opacity: 0;
-}
-
-.senaev-daily-habits-item:hover .senaev-daily-habits-skip,
-.senaev-daily-habits-skip.is-active {
-	opacity: 1;
-}
-
-.senaev-daily-habits-skip.is-active {
-	color: var(--text-error);
-}
-
-/* A touch screen has no hover, so the button is always there. */
-@media (hover: none) {
-	.senaev-daily-habits-skip {
-		opacity: 1;
-	}
 }
