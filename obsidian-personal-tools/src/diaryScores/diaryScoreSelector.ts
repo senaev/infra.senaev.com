@@ -8,7 +8,7 @@ const SELECTED_CLASS = 'is-selected';
 
 /**
  * Renders the link to the note that defines `metric` and a button for each of its values. A click
- * writes the value to the metric property of `dailyNote`; a click on the selected value removes it.
+ * writes the value to the metric property of `dailyNote`; a click on the selected value empties it.
  */
 export function renderDiaryScoreSelector(
 	app: App,
@@ -51,12 +51,9 @@ export function renderDiaryScoreSelector(
 			selected = next;
 			markSelected();
 
+			// Cleared, the property stays empty: the note shows a selector only for the scores it has.
 			void app.fileManager.processFrontMatter(dailyNote, (frontmatter: Record<string, unknown>) => {
-				if (next === undefined) {
-					delete frontmatter[metric.property];
-				} else {
-					frontmatter[metric.property] = next;
-				}
+				frontmatter[metric.property] = next ?? null;
 			}).catch((error: unknown) => {
 				console.error('Could not save diary score', metric.property, error);
 				selected = previous;

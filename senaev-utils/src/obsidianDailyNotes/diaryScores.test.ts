@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 
 import {
-    diaryScoreValueQuality, readDiaryScores, readDiaryScoreValue,
+    diaryScoresOfNote, diaryScoreValueQuality, readDiaryScores, readDiaryScoreValue,
 } from './diaryScores';
 
 const scale = {
@@ -193,6 +193,55 @@ describe('readDiaryScores', () => {
                 'diary_score',
             ],
         ]);
+    });
+});
+
+describe('diaryScoresOfNote', () => {
+    const feel = {
+        notePath: 'Feel.md',
+        property: 'diary_score-how_i_feel',
+        min: 0,
+        max: 10,
+        higherIsBetter: true,
+    };
+    const stress = {
+        ...feel,
+        notePath: 'Stress.md',
+        property: 'diary_score-stress',
+    };
+
+    it('keeps the metrics whose property the note has, set or empty, in their order', () => {
+        const both = diaryScoresOfNote([
+            feel,
+            stress,
+        ], {
+            'diary_score-stress': 3,
+            'diary_score-how_i_feel': null,
+        });
+        const one = diaryScoresOfNote([
+            feel,
+            stress,
+        ], { 'diary_score-stress': 3 });
+
+        expect(both).toEqual([
+            feel,
+            stress,
+        ]);
+        expect(one).toEqual([stress]);
+    });
+
+    it('shows no metric in a note without their properties, such as an old note', () => {
+        const old = diaryScoresOfNote([
+            feel,
+            stress,
+        ], { 'diary_check-call_mom': true });
+        const withoutFrontmatter = diaryScoresOfNote([
+            feel,
+            stress,
+        ], undefined);
+
+        expect(old).toEqual([]);
+        expect(withoutFrontmatter).toEqual([]);
     });
 });
 

@@ -1,5 +1,5 @@
 import { App, TFile } from 'obsidian';
-import { readDiaryScoreValue, type DiaryScore } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import { diaryScoresOfNote, readDiaryScoreValue, type DiaryScore } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import {
 	diaryChecksOfNote,
 	type DiaryCheck,
@@ -82,7 +82,7 @@ export function renderDailyNoteFooterContent(
 ): void {
 	containerEl.empty();
 	renderChecks(app, containerEl, note, definitions, 'evening');
-	for (const metric of definitions.scores.items) {
+	for (const metric of diaryScoresOfNote(definitions.scores.items, note.frontmatter)) {
 		renderDiaryScoreSelector(app, containerEl.createDiv(), note.file, metric, readDiaryScoreValue(metric, note.frontmatter));
 	}
 	renderMilestonesWidget(app, containerEl.createDiv(), note.noteDate);

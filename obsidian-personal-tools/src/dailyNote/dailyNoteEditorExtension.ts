@@ -10,7 +10,7 @@ import {
 	type DailyDefinitions,
 	type DailyNoteData,
 } from './dailyNoteContent';
-import { readDiaryScoreValue } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import { diaryScoresOfNote, readDiaryScoreValue } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { dailyNoteDayChecksLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { readDiaryCheckValue } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
@@ -42,8 +42,13 @@ function widgetKey(definitions: DailyDefinitions, frontmatter: Readonly<Record<s
 	return JSON.stringify([
 		definitions.scores.revision,
 		definitions.checks.revision,
-		definitions.scores.items.map((metric) => readDiaryScoreValue(metric, frontmatter) ?? ''),
-		// `null` (not marked) and `undefined` (not in the note) draw differently, so keep them apart.
+		// A score or a habit draws only when the note has its property, so an empty value and a missing
+		// one draw differently: keep them apart. `null` is not marked, `undefined` not in the note.
+		definitions.scores.items.map((metric) => {
+			const shown = diaryScoresOfNote([metric], frontmatter).length > 0;
+
+			return shown ? readDiaryScoreValue(metric, frontmatter) ?? null : 'absent';
+		}),
 		definitions.checks.items.map((habit) => {
 			const value = readDiaryCheckValue(habit, frontmatter);
 

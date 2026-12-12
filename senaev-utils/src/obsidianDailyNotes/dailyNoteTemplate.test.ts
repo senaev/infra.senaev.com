@@ -7,6 +7,7 @@ import {
     dailyNotePath,
     dailyNoteDayChecksLine,
     dailyNotePathForRootNote,
+    definesDailyNoteContent,
     initializeDailyNote,
     isDailyNoteDate,
     renderDailyNote,
@@ -340,6 +341,38 @@ describe('diary checks in a new daily note', () => {
         const initialized = initializeDailyNote(path, '---\ntags: [daily]\ndiary_check-shower: true\n---\n', { notes });
 
         expect(initialized).toMatch(/^---\ntags: \[daily\]\ndiary_check-shower: true\ndiary_check-journal:\n---\n\n\n```tasks\n/u);
+    });
+
+    it('adds an empty property for each diary score after the habits, in the order of the scores', () => {
+        const withScores = [
+            ...notes,
+            {
+                path: 'scores/Stress.md',
+                frontmatter: {
+                    diary_score: 'stress',
+                    'diary_score-min': 0,
+                    'diary_score-max': 10,
+                    'diary_score-order': 2,
+                },
+            },
+            {
+                path: 'scores/Feel.md',
+                frontmatter: {
+                    diary_score: 'how_i_feel',
+                    'diary_score-min': 0,
+                    'diary_score-max': 10,
+                    'diary_score-order': 1,
+                },
+            },
+        ];
+        const daily = renderDailyNote('2026-12-13', { notes: withScores });
+        const scoresOnly = renderDailyNote('2026-12-13', { notes: withScores.slice(notes.length) });
+
+        expect(daily).toMatch(/^---\ndiary_check-shower:\ndiary_check-journal:\ndiary_score-how_i_feel:\ndiary_score-stress:\n---\n/u);
+        expect(scoresOnly).toMatch(/^---\ndiary_score-how_i_feel:\ndiary_score-stress:\n---\n/u);
+        const definesContent = definesDailyNoteContent(withScores[withScores.length - 1]!.frontmatter);
+
+        expect(definesContent).toBe(true);
     });
 
     it('adds a day habit only on the days of its schedule, between morning and evening, instead of its checkbox', () => {
