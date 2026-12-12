@@ -78,7 +78,7 @@ async function readReminderSource(config: VaultToolsConfig, execution: CommandEx
             const content = await readTextFile(absolutePath, execution);
             const frontmatter = parseNoteFrontmatter(content);
 
-            // Reminders and daily habits: the template writes both into a new daily note.
+            // Reminders and diary checks: the template writes both into a new daily note.
             if (frontmatter && definesDailyNoteContent(frontmatter)) {
                 notes.push({
                     path,

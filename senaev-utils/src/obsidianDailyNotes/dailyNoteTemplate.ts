@@ -4,8 +4,8 @@ import {
     type ReminderNote, type ReminderSource, hasReminder, renderReminders,
 } from './dailyReminders';
 import {
-    DAILY_HABIT_SECTIONS, dailyHabitOccursOn, hasDailyHabit, readDailyHabits,
-} from './dailyHabits';
+    DIARY_CHECK_SECTIONS, diaryCheckOccursOn, hasDiaryCheck, readDiaryChecks,
+} from './diaryChecks';
 
 /**
  * The daily note template of the owner's vault. Shared by the senaev-personal-tools Obsidian
@@ -60,9 +60,9 @@ export function dailyNotePathForRootNote(path: string): string | null {
     return match?.[1] !== undefined && isDailyNoteDate(match[1]) ? `${DAILY_NOTE_FOLDER}${match[1]}.md` : null;
 }
 
-/** Whether a note's frontmatter adds something to a new daily note: a reminder or a daily habit. */
+/** Whether a note's frontmatter adds something to a new daily note: a reminder or a diary check. */
 export function definesDailyNoteContent(frontmatter: ReminderNote['frontmatter']): boolean {
-    return hasReminder(frontmatter) || hasDailyHabit(frontmatter);
+    return hasReminder(frontmatter) || hasDiaryCheck(frontmatter);
 }
 
 /**
@@ -71,10 +71,10 @@ export function definesDailyNoteContent(frontmatter: ReminderNote['frontmatter']
  * notes, retired ones too, so their reminders, which the habits replace, are not written as checkboxes.
  */
 function readTemplateHabits(day: string, source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
-    const habits = readDailyHabits(source.notes, (path, property) => source.onInvalidReminder?.(path, property));
+    const habits = readDiaryChecks(source.notes, (path, property) => source.onInvalidReminder?.(path, property));
     const properties = habits
-        .filter((habit) => !habit.retired && dailyHabitOccursOn(habit, day))
-        .sort((left, right) => DAILY_HABIT_SECTIONS.indexOf(left.section) - DAILY_HABIT_SECTIONS.indexOf(right.section))
+        .filter((habit) => !habit.retired && diaryCheckOccursOn(habit, day))
+        .sort((left, right) => DIARY_CHECK_SECTIONS.indexOf(left.section) - DIARY_CHECK_SECTIONS.indexOf(right.section))
         .map(({ property }) => property);
     const paths = habits.map(({ notePath }) => notePath);
 
@@ -177,7 +177,7 @@ const CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/u;
  * (`---` after an empty line) of the body, which the template puts after the reminders query, where
  * the day reminders were. `null` when the note has none, e.g. an old note or one edited by hand.
  */
-export function dailyNoteDayHabitsLine(content: string): number | null {
+export function dailyNoteDayChecksLine(content: string): number | null {
     const lines = content.split(/\r?\n/u);
     let start = 0;
 

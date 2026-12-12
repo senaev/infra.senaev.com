@@ -3,25 +3,25 @@ import {
 } from 'vitest';
 
 import {
-    dailyMetricValueQuality, readDailyMetrics, readDailyMetricValue,
-} from './dailyMetrics';
+    diaryScoreValueQuality, readDiaryScores, readDiaryScoreValue,
+} from './diaryScores';
 
 const scale = {
-    'daily-metric': 'mood',
-    'daily-metric-min': 0,
-    'daily-metric-max': 10,
+    'diary-score': 'mood',
+    'diary-score-min': 0,
+    'diary-score-max': 10,
 };
 
-describe('readDailyMetrics', () => {
+describe('readDiaryScores', () => {
     it('reads metrics sorted by note path and skips notes without one', () => {
         const invalid: string[][] = [];
-        const metrics = readDailyMetrics([
+        const metrics = readDiaryScores([
             {
                 path: 'habits/Sleep.md',
                 frontmatter: {
-                    'daily-metric': 'sleep',
-                    'daily-metric-min': 1,
-                    'daily-metric-max': 5,
+                    'diary-score': 'sleep',
+                    'diary-score-min': 1,
+                    'diary-score-max': 5,
                 },
             },
             {
@@ -40,14 +40,14 @@ describe('readDailyMetrics', () => {
         expect(metrics).toEqual([
             {
                 notePath: 'habits/Mood.md',
-                property: 'mood',
+                property: 'diary-score__mood',
                 min: 0,
                 max: 10,
                 higherIsBetter: true,
             },
             {
                 notePath: 'habits/Sleep.md',
-                property: 'sleep',
+                property: 'diary-score__sleep',
                 min: 1,
                 max: 5,
                 higherIsBetter: true,
@@ -62,78 +62,78 @@ describe('readDailyMetrics', () => {
                 path: 'A.md',
                 frontmatter: {
                     ...scale,
-                    'daily-metric': 'a',
+                    'diary-score': 'a',
                 },
             },
             {
                 path: 'B.md',
                 frontmatter: {
                     ...scale,
-                    'daily-metric': 'b',
-                    'daily-metric-order': 20,
-                    'daily-metric-higher-is-better': false,
+                    'diary-score': 'b',
+                    'diary-score-order': 20,
+                    'diary-score-higher-is-better': false,
                 },
             },
             {
                 path: 'C.md',
                 frontmatter: {
                     ...scale,
-                    'daily-metric': 'c',
-                    'daily-metric-order': 10,
-                    'daily-metric-higher-is-better': true,
+                    'diary-score': 'c',
+                    'diary-score-order': 10,
+                    'diary-score-higher-is-better': true,
                 },
             },
             {
                 path: 'D.md',
                 frontmatter: {
                     ...scale,
-                    'daily-metric': 'd',
-                    'daily-metric-order': null,
+                    'diary-score': 'd',
+                    'diary-score-order': null,
                 },
             },
         ];
-        const metrics = readDailyMetrics(notes, () => {
+        const metrics = readDiaryScores(notes, () => {
             throw new Error('Unexpected invalid metric');
         });
         const summary = metrics.map(({ property, higherIsBetter }) => `${property}:${String(higherIsBetter)}`);
 
         expect(summary).toEqual([
-            'c:true',
-            'b:false',
-            'a:true',
-            'd:true',
+            'diary-score__c:true',
+            'diary-score__b:false',
+            'diary-score__a:true',
+            'diary-score__d:true',
         ]);
     });
 
     it('reports invalid definitions and a property used twice', () => {
         const invalid: string[][] = [];
         const notes = [
-            { 'daily-metric': 'has space' },
-            { 'daily-metric': 42 },
-            { 'daily-metric': '' },
+            { 'diary-score': 'has space' },
+            { 'diary-score': 42 },
+            { 'diary-score': '' },
             {
                 ...scale,
-                'daily-metric-min': '0',
+                'diary-score-min': '0',
             },
             {
                 ...scale,
-                'daily-metric-max': 0,
+                'diary-score-max': 0,
             },
             {
                 ...scale,
-                'daily-metric-max': 2.5,
+                'diary-score-max': 2.5,
             },
             {
                 ...scale,
-                'daily-metric-max': 100,
+                'diary-score-max': 100,
             },
             {
                 ...scale,
-                'daily-metric-order': 'first',
+                'diary-score-order': 'first',
             },
             {
                 ...scale,
-                'daily-metric-higher-is-better': 'no',
+                'diary-score-higher-is-better': 'no',
             },
             scale,
             scale,
@@ -143,7 +143,7 @@ describe('readDailyMetrics', () => {
                 frontmatter,
             };
         });
-        const metrics = readDailyMetrics(notes, (path, property) => invalid.push([
+        const metrics = readDiaryScores(notes, (path, property) => invalid.push([
             path,
             property,
         ]));
@@ -154,49 +154,49 @@ describe('readDailyMetrics', () => {
         expect(invalid).toEqual([
             [
                 'Note 00.md',
-                'daily-metric',
+                'diary-score',
             ],
             [
                 'Note 01.md',
-                'daily-metric',
+                'diary-score',
             ],
             [
                 'Note 02.md',
-                'daily-metric',
+                'diary-score',
             ],
             [
                 'Note 03.md',
-                'daily-metric-min',
+                'diary-score-min',
             ],
             [
                 'Note 04.md',
-                'daily-metric-max',
+                'diary-score-max',
             ],
             [
                 'Note 05.md',
-                'daily-metric-max',
+                'diary-score-max',
             ],
             [
                 'Note 06.md',
-                'daily-metric-max',
+                'diary-score-max',
             ],
             [
                 'Note 07.md',
-                'daily-metric-order',
+                'diary-score-order',
             ],
             [
                 'Note 08.md',
-                'daily-metric-higher-is-better',
+                'diary-score-higher-is-better',
             ],
             [
                 'Note 10.md',
-                'daily-metric',
+                'diary-score',
             ],
         ]);
     });
 });
 
-describe('readDailyMetricValue', () => {
+describe('readDiaryScoreValue', () => {
     const metric = {
         notePath: 'Mood.md',
         property: 'mood',
@@ -206,9 +206,9 @@ describe('readDailyMetricValue', () => {
     };
 
     it('reads whole numbers in the range, also written as text', () => {
-        const lowest = readDailyMetricValue(metric, { mood: 1 });
-        const highest = readDailyMetricValue(metric, { mood: 5 });
-        const text = readDailyMetricValue(metric, { mood: '3' });
+        const lowest = readDiaryScoreValue(metric, { mood: 1 });
+        const highest = readDiaryScoreValue(metric, { mood: 5 });
+        const text = readDiaryScoreValue(metric, { mood: '3' });
 
         expect(lowest).toBe(1);
         expect(highest).toBe(5);
@@ -226,19 +226,19 @@ describe('readDailyMetricValue', () => {
             'three',
             true,
         ]) {
-            const value = readDailyMetricValue(metric, { mood });
+            const value = readDiaryScoreValue(metric, { mood });
             const label = String(mood);
 
             expect(value, label).toBeUndefined();
         }
 
-        const withoutFrontmatter = readDailyMetricValue(metric, undefined);
+        const withoutFrontmatter = readDiaryScoreValue(metric, undefined);
 
         expect(withoutFrontmatter).toBeUndefined();
     });
 });
 
-describe('dailyMetricValueQuality', () => {
+describe('diaryScoreValueQuality', () => {
     const better = {
         notePath: 'Mood.md',
         property: 'mood',
@@ -257,8 +257,8 @@ describe('dailyMetricValueQuality', () => {
             5,
             10,
         ].map((value) => [
-            dailyMetricValueQuality(better, value),
-            dailyMetricValueQuality(worse, value),
+            diaryScoreValueQuality(better, value),
+            diaryScoreValueQuality(worse, value),
         ]);
 
         expect(qualities).toEqual([

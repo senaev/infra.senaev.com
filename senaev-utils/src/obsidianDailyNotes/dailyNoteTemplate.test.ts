@@ -5,7 +5,7 @@ import {
 import {
     dailyDateFromPath,
     dailyNotePath,
-    dailyNoteDayHabitsLine,
+    dailyNoteDayChecksLine,
     dailyNotePathForRootNote,
     initializeDailyNote,
     isDailyNoteDate,
@@ -277,32 +277,32 @@ describe('initializeDailyNote', () => {
     });
 });
 
-describe('daily habits in a new daily note', () => {
+describe('diary checks in a new daily note', () => {
     const path = 'periodic/day/2026-12-13.md';
     const notes = [
         {
             path: 'habits/Journal.md',
             frontmatter: {
                 'evening-reminder': 'Journal',
-                'daily-habit': 'journal',
-                'daily-habit-section': 'evening',
+                'diary-check': 'journal',
+                'diary-check-section': 'evening',
             },
         },
         {
             path: 'habits/Shower.md',
             frontmatter: {
                 'morning-reminder': 'Shower',
-                'daily-habit': 'shower',
-                'daily-habit-section': 'morning',
+                'diary-check': 'shower',
+                'diary-check-section': 'morning',
             },
         },
         {
             path: 'habits/Old.md',
             frontmatter: {
                 'evening-reminder': 'Old',
-                'daily-habit': 'old',
-                'daily-habit-section': 'evening',
-                'daily-habit-retired': true,
+                'diary-check': 'old',
+                'diary-check-section': 'evening',
+                'diary-check-retired': true,
             },
         },
         {
@@ -314,7 +314,7 @@ describe('daily habits in a new daily note', () => {
     it('starts with empty properties of the active habits, morning first, instead of their checkboxes', () => {
         const daily = renderDailyNote('2026-12-13', { notes });
 
-        expect(daily).toMatch(/^---\ndaily-habit__shower:\ndaily-habit__journal:\n---\n\n```tasks\n/u);
+        expect(daily).toMatch(/^---\ndiary-check__shower:\ndiary-check__journal:\n---\n\n```tasks\n/u);
         expect(daily).toContain('- [ ] [[Calendar|Check the calendar]]\n');
         expect(daily).not.toContain('Shower');
         expect(daily).not.toContain('Journal');
@@ -337,9 +337,9 @@ describe('daily habits in a new daily note', () => {
     });
 
     it('adds the missing habit properties to existing frontmatter', () => {
-        const initialized = initializeDailyNote(path, '---\ntags: [daily]\ndaily-habit__shower: true\n---\n', { notes });
+        const initialized = initializeDailyNote(path, '---\ntags: [daily]\ndiary-check__shower: true\n---\n', { notes });
 
-        expect(initialized).toMatch(/^---\ntags: \[daily\]\ndaily-habit__shower: true\ndaily-habit__journal:\n---\n\n\n```tasks\n/u);
+        expect(initialized).toMatch(/^---\ntags: \[daily\]\ndiary-check__shower: true\ndiary-check__journal:\n---\n\n\n```tasks\n/u);
     });
 
     it('adds a day habit only on the days of its schedule, between morning and evening, instead of its checkbox', () => {
@@ -350,9 +350,9 @@ describe('daily habits in a new daily note', () => {
                 frontmatter: {
                     'day-reminder': 'Sunday Breakfast',
                     'day-reminder-schedule': 'FREQ=WEEKLY;BYDAY=SU',
-                    'daily-habit': 'sunday-breakfast',
-                    'daily-habit-section': 'day',
-                    'daily-habit-schedule': 'FREQ=WEEKLY;BYDAY=SU',
+                    'diary-check': 'sunday-breakfast',
+                    'diary-check-section': 'day',
+                    'diary-check-schedule': 'FREQ=WEEKLY;BYDAY=SU',
                 },
             },
         ];
@@ -360,10 +360,10 @@ describe('daily habits in a new daily note', () => {
         const sunday = renderDailyNote('2026-12-13', { notes: withDayHabit });
         const monday = renderDailyNote('2026-12-14', { notes: withDayHabit });
 
-        expect(sunday).toMatch(/^---\ndaily-habit__shower:\ndaily-habit__sunday-breakfast:\ndaily-habit__journal:\n---\n/u);
+        expect(sunday).toMatch(/^---\ndiary-check__shower:\ndiary-check__sunday-breakfast:\ndiary-check__journal:\n---\n/u);
         expect(sunday).not.toContain('Sunday Breakfast');
-        expect(monday).toMatch(/^---\ndaily-habit__shower:\ndaily-habit__journal:\n---\n/u);
-        const dayLine = dailyNoteDayHabitsLine(sunday);
+        expect(monday).toMatch(/^---\ndiary-check__shower:\ndiary-check__journal:\n---\n/u);
+        const dayLine = dailyNoteDayChecksLine(sunday);
         const lines = sunday.split('\n');
         const around = lines.slice(dayLine! - 2, dayLine! + 1);
 
@@ -376,13 +376,13 @@ describe('daily habits in a new daily note', () => {
     });
 
     it('recognizes a quoted habit property in existing frontmatter', () => {
-        const initialized = initializeDailyNote(path, '---\n"daily-habit__shower": true\n\'daily-habit__journal\': false\n---\n', { notes });
+        const initialized = initializeDailyNote(path, '---\n"diary-check__shower": true\n\'diary-check__journal\': false\n---\n', { notes });
 
-        expect(initialized).toMatch(/^---\n"daily-habit__shower": true\n'daily-habit__journal': false\n---\n\n\n```tasks\n/u);
+        expect(initialized).toMatch(/^---\n"diary-check__shower": true\n'diary-check__journal': false\n---\n\n\n```tasks\n/u);
     });
 });
 
-describe('dailyNoteDayHabitsLine', () => {
+describe('dailyNoteDayChecksLine', () => {
     it('finds the first thematic break of the body, not the frontmatter fences, a heading underline or code', () => {
         const cases = [
             '---\nshower:\n---\n\nText\n\n---\n\nMore\n\n---\n',
@@ -394,7 +394,7 @@ describe('dailyNoteDayHabitsLine', () => {
             '```yaml\n\n---\n```\n\n---\n',
             '~~~~\n\n---\n```\n\n---\n~~~~\n',
         ];
-        const lines = cases.map((content) => dailyNoteDayHabitsLine(content));
+        const lines = cases.map((content) => dailyNoteDayChecksLine(content));
 
         expect(lines).toEqual([
             6,

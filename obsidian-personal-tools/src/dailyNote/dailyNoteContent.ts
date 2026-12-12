@@ -1,22 +1,22 @@
 import { App, TFile } from 'obsidian';
-import { readDailyMetricValue, type DailyMetric } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
+import { readDiaryScoreValue, type DiaryScore } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import {
-	dailyHabitsOfNote,
-	type DailyHabit,
-	type DailyHabitSection,
-} from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
+	diaryChecksOfNote,
+	type DiaryCheck,
+	type DiaryCheckSection,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { renderDailyHeaderWidget } from './dailyHeaderWidget';
 import { renderDailyNoteDateHeading } from './dailyNoteDateHeading';
 import { formatDailyNoteBasename } from './dailyNotePath';
 import { renderMilestonesWidget } from './milestonesWidget';
-import { renderDailyMetricSelector } from '../dailyMetrics/dailyMetricSelector';
-import { renderDailyHabitList } from '../dailyHabits/dailyHabitList';
+import { renderDiaryScoreSelector } from '../diaryScores/diaryScoreSelector';
+import { renderDiaryCheckList } from '../diaryChecks/diaryCheckList';
 import type { DefinitionStore } from './definitionStore';
 
 /** The definitions that the daily note widgets show. */
 export interface DailyDefinitions {
-	readonly metrics: DefinitionStore<DailyMetric>;
-	readonly habits: DefinitionStore<DailyHabit>;
+	readonly scores: DefinitionStore<DiaryScore>;
+	readonly checks: DefinitionStore<DiaryCheck>;
 }
 
 /** The daily note that the widgets are drawn for. */
@@ -27,39 +27,39 @@ export interface DailyNoteData {
 }
 
 /** Whether the note has habits of `section`. */
-export function hasDailyHabitsOf(note: DailyNoteData, definitions: DailyDefinitions, section: DailyHabitSection): boolean {
-	return dailyHabitsOfNote(definitions.habits.items, section, note.frontmatter).length > 0;
+export function hasDiaryChecksOf(note: DailyNoteData, definitions: DailyDefinitions, section: DiaryCheckSection): boolean {
+	return diaryChecksOfNote(definitions.checks.items, section, note.frontmatter).length > 0;
 }
 
-function renderHabits(
+function renderChecks(
 	app: App,
 	containerEl: HTMLElement,
 	note: DailyNoteData,
 	definitions: DailyDefinitions,
-	section: DailyHabitSection,
+	section: DiaryCheckSection,
 ): void {
-	const habits = dailyHabitsOfNote(definitions.habits.items, section, note.frontmatter);
+	const habits = diaryChecksOfNote(definitions.checks.items, section, note.frontmatter);
 	if (habits.length === 0) return;
-	renderDailyHabitList(app, containerEl.createDiv(), note.file, formatDailyNoteBasename(note.noteDate), habits, note.frontmatter);
+	renderDiaryCheckList(app, containerEl.createDiv(), note.file, formatDailyNoteBasename(note.noteDate), habits, note.frontmatter);
 }
 
 /**
  * Renders the top-of-note content: date heading, nav row, milestones, then the morning habits.
- * The day habits follow them when the note has no place for them in its body (`dayHabitsInHeader`).
+ * The day habits follow them when the note has no place for them in its body (`dayChecksInHeader`).
  */
 export function renderDailyNoteHeaderContent(
 	app: App,
 	containerEl: HTMLElement,
 	note: DailyNoteData,
 	definitions: DailyDefinitions,
-	dayHabitsInHeader: boolean,
+	dayChecksInHeader: boolean,
 ): void {
 	containerEl.empty();
 	renderDailyNoteDateHeading(containerEl, note.noteDate);
 	renderDailyHeaderWidget(app, containerEl.createDiv(), note.noteDate);
 	renderMilestonesWidget(app, containerEl.createDiv(), note.noteDate);
-	renderHabits(app, containerEl, note, definitions, 'morning');
-	if (dayHabitsInHeader) renderHabits(app, containerEl, note, definitions, 'day');
+	renderChecks(app, containerEl, note, definitions, 'morning');
+	if (dayChecksInHeader) renderChecks(app, containerEl, note, definitions, 'day');
 }
 
 /** Renders the day habits, which the body of the note shows where the day reminders were. */
@@ -70,10 +70,10 @@ export function renderDailyNoteDayContent(
 	definitions: DailyDefinitions,
 ): void {
 	containerEl.empty();
-	renderHabits(app, containerEl, note, definitions, 'day');
+	renderChecks(app, containerEl, note, definitions, 'day');
 }
 
-/** Renders the bottom-of-note content: the evening habits, the daily metric selectors, milestones, then nav row. */
+/** Renders the bottom-of-note content: the evening habits, the diary score selectors, milestones, then nav row. */
 export function renderDailyNoteFooterContent(
 	app: App,
 	containerEl: HTMLElement,
@@ -81,9 +81,9 @@ export function renderDailyNoteFooterContent(
 	definitions: DailyDefinitions,
 ): void {
 	containerEl.empty();
-	renderHabits(app, containerEl, note, definitions, 'evening');
-	for (const metric of definitions.metrics.items) {
-		renderDailyMetricSelector(app, containerEl.createDiv(), note.file, metric, readDailyMetricValue(metric, note.frontmatter));
+	renderChecks(app, containerEl, note, definitions, 'evening');
+	for (const metric of definitions.scores.items) {
+		renderDiaryScoreSelector(app, containerEl.createDiv(), note.file, metric, readDiaryScoreValue(metric, note.frontmatter));
 	}
 	renderMilestonesWidget(app, containerEl.createDiv(), note.noteDate);
 	renderDailyHeaderWidget(app, containerEl.createDiv(), note.noteDate);

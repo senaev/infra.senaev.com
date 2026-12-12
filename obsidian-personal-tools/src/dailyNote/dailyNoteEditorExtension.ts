@@ -3,16 +3,16 @@ import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/v
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { getDailyNoteDate } from './dailyNotePath';
 import {
-	hasDailyHabitsOf,
+	hasDiaryChecksOf,
 	renderDailyNoteDayContent,
 	renderDailyNoteFooterContent,
 	renderDailyNoteHeaderContent,
 	type DailyDefinitions,
 	type DailyNoteData,
 } from './dailyNoteContent';
-import { readDailyMetricValue } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
-import { dailyNoteDayHabitsLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
-import { readDailyHabitValue } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
+import { readDiaryScoreValue } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import { dailyNoteDayChecksLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { readDiaryCheckValue } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 
 const WIDGET_CLASS = 'senaev-daily-note-widget';
@@ -40,12 +40,12 @@ function readFrontmatter(text: string): Readonly<Record<string, unknown>> | unde
 /** What the widgets show of the definitions and the note, so a widget redraws only when it changes. */
 function widgetKey(definitions: DailyDefinitions, frontmatter: Readonly<Record<string, unknown>> | undefined): string {
 	return JSON.stringify([
-		definitions.metrics.revision,
-		definitions.habits.revision,
-		definitions.metrics.items.map((metric) => readDailyMetricValue(metric, frontmatter) ?? ''),
+		definitions.scores.revision,
+		definitions.checks.revision,
+		definitions.scores.items.map((metric) => readDiaryScoreValue(metric, frontmatter) ?? ''),
 		// `null` (not marked) and `undefined` (not in the note) draw differently, so keep them apart.
-		definitions.habits.items.map((habit) => {
-			const value = readDailyHabitValue(habit, frontmatter);
+		definitions.checks.items.map((habit) => {
+			const value = readDiaryCheckValue(habit, frontmatter);
 
 			return value === undefined ? 'absent' : value;
 		}),
@@ -104,14 +104,14 @@ function buildDecorations(state: EditorState, app: App, definitions: DailyDefini
 
 	const builder = new RangeSetBuilder<Decoration>();
 	const docLength = state.doc.length;
-	const needsText = definitions.metrics.items.length > 0 || definitions.habits.items.length > 0;
+	const needsText = definitions.scores.items.length > 0 || definitions.checks.items.length > 0;
 	const text = needsText ? state.doc.toString() : '';
 	const note: DailyNoteData = {
 		file,
 		noteDate,
 		frontmatter: needsText ? readFrontmatter(text) : undefined,
 	};
-	const dayLine = hasDailyHabitsOf(note, definitions, 'day') ? dailyNoteDayHabitsLine(text) : null;
+	const dayLine = hasDiaryChecksOf(note, definitions, 'day') ? dailyNoteDayChecksLine(text) : null;
 
 	builder.add(
 		0,

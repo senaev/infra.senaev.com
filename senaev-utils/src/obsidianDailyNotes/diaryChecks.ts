@@ -3,25 +3,25 @@ import { isBoolean } from '../types/Boolean';
 import { isString } from '../utils/String/isString';
 import { isoDayToUtcDate } from '../obsidianReminders/isoDay';
 
-import { isDailyPropertyName } from './dailyMetrics';
+import { isDailyPropertyName } from './diaryScores';
 import {
     type ReminderNote, expandReminderHeading, noteName,
 } from './dailyReminders';
 import { ruleOccursOn } from './ruleOccursOn';
 
-export type DailyHabitSection = 'morning' | 'day' | 'evening';
+export type DiaryCheckSection = 'morning' | 'day' | 'evening';
 
 /**
- * A daily habit: a check that each daily note keeps in its frontmatter, defined by a note with
+ * A diary check: a check that each daily note keeps in its frontmatter, defined by a note with
  *
  * ```yaml
- * daily-habit: cold-shower         # the name: the daily note keeps it in `daily-habit__cold-shower`
- * daily-habit-section: morning     # morning, day or evening: where the daily note shows it
- * daily-habit-order: 10            # optional: lower first, then the habits without an order
- * daily-habit-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
- * daily-habit-label: Call Mom      # optional: the text shown; the name of the note without it
- * daily-habit-heading: "{{day}}"   # optional: the link opens this heading of the note
- * daily-habit-retired: true        # optional: no longer added to new daily notes
+ * diary-check: cold-shower         # the name: the daily note keeps it in `diary-check__cold-shower`
+ * diary-check-section: morning     # morning, day or evening: where the daily note shows it
+ * diary-check-order: 10            # optional: lower first, then the habits without an order
+ * diary-check-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
+ * diary-check-label: Call Mom      # optional: the text shown; the name of the note without it
+ * diary-check-heading: "{{day}}"   # optional: the link opens this heading of the note
+ * diary-check-retired: true        # optional: no longer added to new daily notes
  * ```
  *
  * In a daily note the property is `true` when the habit was done, `false` when it was skipped, and
@@ -29,13 +29,13 @@ export type DailyHabitSection = 'morning' | 'day' | 'evening';
  * schedule. A daily note shows only the habits that its frontmatter has, so it keeps the habits that
  * were expected that day.
  */
-export type DailyHabit = {
+export type DiaryCheck = {
     /** The vault path of the note that defines the habit. */
     notePath: string;
-    /** The frontmatter property of the daily note that keeps the value, e.g. `daily-habit__cold-shower`. */
+    /** The frontmatter property of the daily note that keeps the value, e.g. `diary-check__cold-shower`. */
     property: string;
-    section: DailyHabitSection;
-    /** What the daily note shows: `daily-habit-label`, or the name of the defining note. */
+    section: DiaryCheckSection;
+    /** What the daily note shows: `diary-check-label`, or the name of the defining note. */
     label: string;
     /** A recurrence rule, as `day-reminder-schedule`, or `null` for every day. */
     schedule: string | null;
@@ -45,25 +45,25 @@ export type DailyHabit = {
 };
 
 /** `true` done, `false` skipped, `null` expected but not marked yet. */
-export type DailyHabitValue = boolean | null;
+export type DiaryCheckValue = boolean | null;
 
-const HABIT_PROPERTY = 'daily-habit';
-const SECTION_PROPERTY = 'daily-habit-section';
-const ORDER_PROPERTY = 'daily-habit-order';
-const RETIRED_PROPERTY = 'daily-habit-retired';
-const SCHEDULE_PROPERTY = 'daily-habit-schedule';
-const LABEL_PROPERTY = 'daily-habit-label';
-const HEADING_PROPERTY = 'daily-habit-heading';
+const HABIT_PROPERTY = 'diary-check';
+const SECTION_PROPERTY = 'diary-check-section';
+const ORDER_PROPERTY = 'diary-check-order';
+const RETIRED_PROPERTY = 'diary-check-retired';
+const SCHEDULE_PROPERTY = 'diary-check-schedule';
+const LABEL_PROPERTY = 'diary-check-label';
+const HEADING_PROPERTY = 'diary-check-heading';
 
 /** In the order of a day: the order in which a new daily note lists the properties. */
-export const DAILY_HABIT_SECTIONS: readonly DailyHabitSection[] = [
+export const DIARY_CHECK_SECTIONS: readonly DiaryCheckSection[] = [
     'morning',
     'day',
     'evening',
 ];
 
-function isSection(value: unknown): value is DailyHabitSection {
-    return DAILY_HABIT_SECTIONS.includes(value as DailyHabitSection);
+function isSection(value: unknown): value is DiaryCheckSection {
+    return DIARY_CHECK_SECTIONS.includes(value as DiaryCheckSection);
 }
 
 function isMissing(value: unknown): boolean {
@@ -97,7 +97,7 @@ function isValidHeading(value: unknown): value is string {
 }
 
 /** Whether a new daily note of `day` (`YYYY-MM-DD`) expects `habit`, by its schedule. */
-export function dailyHabitOccursOn(habit: DailyHabit, day: string): boolean {
+export function diaryCheckOccursOn(habit: DiaryCheck, day: string): boolean {
     if (habit.schedule === null) {
         return true;
     }
@@ -112,7 +112,7 @@ export function dailyHabitOccursOn(habit: DailyHabit, day: string): boolean {
 }
 
 /** The link path that the daily note of `day` opens for `habit`: the note, or its heading of that day. */
-export function dailyHabitLinkPath(habit: DailyHabit, day: string): string {
+export function diaryCheckLinkPath(habit: DiaryCheck, day: string): string {
     const target = habit.notePath.replace(/\.md$/iu, '');
     const heading = habit.heading === null ? undefined : expandReminderHeading(habit.heading, day);
 
@@ -126,13 +126,13 @@ function compareOrder(left: { order: number }, right: { order: number }): number
 
 /**
  * The frontmatter property of the daily note for the habit `name`: `call-mom` gives
- * `daily-habit__call-mom`, so habit values stand apart from every other property.
+ * `diary-check__call-mom`, so habit values stand apart from every other property.
  */
-export function dailyHabitProperty(name: string): string {
+export function diaryCheckProperty(name: string): string {
     return `${HABIT_PROPERTY}__${name}`;
 }
 
-export function hasDailyHabit(frontmatter: ReminderNote['frontmatter']): boolean {
+export function hasDiaryCheck(frontmatter: ReminderNote['frontmatter']): boolean {
     return frontmatter[HABIT_PROPERTY] !== undefined;
 }
 
@@ -141,16 +141,16 @@ export function hasDailyHabit(frontmatter: ReminderNote['frontmatter']): boolean
  * definition, and a note whose property an earlier note already uses, is skipped and reported with
  * the property at fault.
  */
-export function readDailyHabits(
+export function readDiaryChecks(
     notes: readonly ReminderNote[],
     onInvalidHabit: (path: string, property: string) => void
-): DailyHabit[] {
-    const habits: { habit: DailyHabit; order: number }[] = [];
+): DiaryCheck[] {
+    const habits: { habit: DiaryCheck; order: number }[] = [];
     const properties = new Set<string>();
     const sorted = [...notes].sort((left, right) => left.path.localeCompare(right.path));
 
     for (const { path, frontmatter } of sorted) {
-        if (!hasDailyHabit(frontmatter)) {
+        if (!hasDiaryCheck(frontmatter)) {
             continue;
         }
 
@@ -161,7 +161,7 @@ export function readDailyHabits(
             continue;
         }
 
-        const property = dailyHabitProperty(name);
+        const property = diaryCheckProperty(name);
 
         if (properties.has(property)) {
             onInvalidHabit(path, HABIT_PROPERTY);
@@ -235,10 +235,10 @@ export function readDailyHabits(
  * The value of `habit` in a daily note's frontmatter, or `undefined` when the note does not have the
  * property, so the habit was not expected that day. Any value other than a boolean counts as not marked.
  */
-export function readDailyHabitValue(
-    habit: DailyHabit,
+export function readDiaryCheckValue(
+    habit: DiaryCheck,
     frontmatter: Readonly<Record<string, unknown>> | undefined
-): DailyHabitValue | undefined {
+): DiaryCheckValue | undefined {
     // Object.hasOwn needs ES2022, newer than the plugin's target.
     if (frontmatter === undefined || !Object.prototype.hasOwnProperty.call(frontmatter, habit.property)) {
         return undefined;
@@ -250,10 +250,10 @@ export function readDailyHabitValue(
 }
 
 /** The habits of `section` that a daily note with `frontmatter` has, in their order. */
-export function dailyHabitsOfNote(
-    habits: readonly DailyHabit[],
-    section: DailyHabitSection,
+export function diaryChecksOfNote(
+    habits: readonly DiaryCheck[],
+    section: DiaryCheckSection,
     frontmatter: Readonly<Record<string, unknown>> | undefined
-): DailyHabit[] {
-    return habits.filter((habit) => habit.section === section && readDailyHabitValue(habit, frontmatter) !== undefined);
+): DiaryCheck[] {
+    return habits.filter((habit) => habit.section === section && readDiaryCheckValue(habit, frontmatter) !== undefined);
 }

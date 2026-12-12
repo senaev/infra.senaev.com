@@ -1,20 +1,20 @@
 import { App, Notice, TFile } from 'obsidian';
-import { dailyMetricValueQuality, type DailyMetric } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
-import { dailyMetricQualityColor } from 'senaev-utils/src/obsidianDailyNotes/dailyMetricColor';
+import { diaryScoreValueQuality, type DiaryScore } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import { diaryScoreQualityColor } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreColor';
 import { attachInternalLink } from '../dailyNote/internalLink';
 
-const SELECTOR_CLASS = 'senaev-daily-metric';
+const SELECTOR_CLASS = 'senaev-diary-score';
 const SELECTED_CLASS = 'is-selected';
 
 /**
  * Renders the link to the note that defines `metric` and a button for each of its values. A click
  * writes the value to the metric property of `dailyNote`; a click on the selected value removes it.
  */
-export function renderDailyMetricSelector(
+export function renderDiaryScoreSelector(
 	app: App,
 	containerEl: HTMLElement,
 	dailyNote: TFile,
-	metric: DailyMetric,
+	metric: DiaryScore,
 	value: number | undefined,
 ): void {
 	containerEl.empty();
@@ -29,9 +29,9 @@ export function renderDailyMetricSelector(
 	const buttons = values.map((option) => {
 		const button = valuesEl.createEl('button', { text: String(option) });
 		// Dark red for the worst value, through yellow, to dark green for the best; the CSS shows it on hover and selection.
-		const color = dailyMetricQualityColor(dailyMetricValueQuality(metric, option));
-		button.style.setProperty('--senaev-daily-metric-color', color.background);
-		button.style.setProperty('--senaev-daily-metric-text', color.darkText ? 'black' : 'white');
+		const color = diaryScoreQualityColor(diaryScoreValueQuality(metric, option));
+		button.style.setProperty('--senaev-diary-score-color', color.background);
+		button.style.setProperty('--senaev-diary-score-text', color.darkText ? 'black' : 'white');
 		return button;
 	});
 	let selected = value;
@@ -58,7 +58,7 @@ export function renderDailyMetricSelector(
 					frontmatter[metric.property] = next;
 				}
 			}).catch((error: unknown) => {
-				console.error('Could not save daily metric', metric.property, error);
+				console.error('Could not save diary score', metric.property, error);
 				selected = previous;
 				markSelected();
 				new Notice(`Could not save ${metric.property}. See console for details.`);

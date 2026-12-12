@@ -2,7 +2,7 @@ import { TFile, type Plugin } from 'obsidian';
 import type { ReminderNote } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { readDefinitionNotes } from './definitionNotes';
 
-/** Definitions that notes of the vault make, e.g. daily metrics. `revision` changes whenever `items` does. */
+/** Definitions that notes of the vault make, e.g. diary scores. `revision` changes whenever `items` does. */
 export interface DefinitionStore<T> {
 	readonly items: readonly T[];
 	readonly revision: number;

@@ -9,7 +9,7 @@ import { buildCalendarModel } from './calendarModel';
 import {
     buildMentionCalendar,
     buildReminderCalendar,
-    habitCalendarEntries,
+    checkCalendarEntries,
     linksToNote,
     reminderCalendarEntries,
     wikiLinkPaths,
@@ -356,7 +356,7 @@ describe('buildYearGrid', () => {
     });
 });
 
-describe('habitCalendarEntries and buildReminderCalendar with habits', () => {
+describe('checkCalendarEntries and buildReminderCalendar with habits', () => {
     const habit = {
         notePath: 'health/Gym.md',
         property: 'gym',
@@ -368,7 +368,7 @@ describe('habitCalendarEntries and buildReminderCalendar with habits', () => {
     };
 
     it('reads done, cancelled and open from the frontmatter of daily notes', () => {
-        const entries = habitCalendarEntries([
+        const entries = checkCalendarEntries([
             {
                 path: 'periodic/day/2026-12-01.md',
                 frontmatter: { gym: true },
@@ -424,7 +424,7 @@ describe('habitCalendarEntries and buildReminderCalendar with habits', () => {
                 status: 'done' as const,
             },
         ];
-        const habitEntries = habitCalendarEntries([
+        const habitEntries = checkCalendarEntries([
             {
                 path: 'periodic/day/2026-12-01.md',
                 frontmatter: { gym: true },

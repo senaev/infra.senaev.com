@@ -1,6 +1,6 @@
 import { DAILY_NOTE_FOLDER, dailyDateFromPath } from '../obsidianDailyNotes/dailyNoteTemplate';
 import { type ReminderStatus } from '../obsidianReminders/reminderLine';
-import { type DailyHabit, readDailyHabitValue } from '../obsidianDailyNotes/dailyHabits';
+import { type DiaryCheck, readDiaryCheckValue } from '../obsidianDailyNotes/diaryChecks';
 
 import { type CalendarEntry, buildCalendarModel } from './calendarModel';
 
@@ -132,15 +132,15 @@ const HABIT_STATUSES = {
  * One entry per daily note that has the property of `habit`: done for `true`, cancelled for `false`,
  * open while it is empty. A note without the property did not expect the habit, so it has no entry.
  */
-export function habitCalendarEntries(
+export function checkCalendarEntries(
     dailyNotes: readonly CalendarDailyNote[],
-    habit: DailyHabit
+    habit: DiaryCheck
 ): CalendarEntry<ReminderStatus>[] {
     const entries: CalendarEntry<ReminderStatus>[] = [];
 
     for (const { path, frontmatter } of dailyNotes) {
         const day = dailyDateFromPath(path);
-        const value = readDailyHabitValue(habit, frontmatter);
+        const value = readDiaryCheckValue(habit, frontmatter);
 
         if (day !== null && value !== undefined) {
             entries.push({
@@ -155,7 +155,7 @@ export function habitCalendarEntries(
 
 /**
  * The calendar of the reminders that link to the note, and of `habitEntries` when the note defines a
- * daily habit. A day with a habit entry ignores the reminders of that day: during the move from
+ * diary check. A day with a habit entry ignores the reminders of that day: during the move from
  * checkboxes to frontmatter, a daily note can have both, and the frontmatter is the newer one.
  */
 export function buildReminderCalendar(

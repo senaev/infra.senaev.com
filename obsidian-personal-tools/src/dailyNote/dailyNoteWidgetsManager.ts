@@ -8,9 +8,9 @@ import {
 } from './dailyNoteContent';
 import { createDailyNoteEditorExtension } from './dailyNoteEditorExtension';
 import { registerDefinitionStore } from './definitionStore';
-import { hasDailyMetric, readDailyMetrics } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
-import { hasDailyHabit, readDailyHabits } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
-import { dailyNoteDayHabitsLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { hasDiaryScore, readDiaryScores } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import { dailyNoteDayChecksLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { getEditorView } from '../utils/editorView';
 
 const HEADER_CLASS = 'senaev-daily-note-header';
@@ -48,7 +48,7 @@ function updateReadingViewWidgets(view: MarkdownView, definitions: DailyDefiniti
 
 	const header = existingHeader ?? containerEl.createDiv({ cls: HEADER_CLASS });
 	containerEl.prepend(header);
-	renderDailyNoteHeaderContent(view.app, header, note, definitions, dailyNoteDayHabitsLine(view.data) === null);
+	renderDailyNoteHeaderContent(view.app, header, note, definitions, dailyNoteDayChecksLine(view.data) === null);
 
 	const footer = existingFooter ?? containerEl.createDiv({ cls: FOOTER_CLASS });
 	containerEl.appendChild(footer);
@@ -78,7 +78,7 @@ function registerReadingViewDayHabits(plugin: Plugin, definitions: DailyDefiniti
 		const section = ctx.getSectionInfo(el);
 		if (!section) return;
 
-		const line = dailyNoteDayHabitsLine(section.text);
+		const line = dailyNoteDayChecksLine(section.text);
 		if (line === null || line < section.lineStart || line > section.lineEnd) return;
 
 		const block = el.createDiv({ cls: DAY_CLASS });
@@ -121,8 +121,8 @@ export function registerDailyNoteWidgets(plugin: Plugin): void {
 		}
 	};
 	const definitions: DailyDefinitions = {
-		metrics: registerDefinitionStore(plugin, 'daily metric', hasDailyMetric, readDailyMetrics, onDefinitionsChange),
-		habits: registerDefinitionStore(plugin, 'daily habit', hasDailyHabit, readDailyHabits, onDefinitionsChange),
+		scores: registerDefinitionStore(plugin, 'diary score', hasDiaryScore, readDiaryScores, onDefinitionsChange),
+		checks: registerDefinitionStore(plugin, 'diary check', hasDiaryCheck, readDiaryChecks, onDefinitionsChange),
 	};
 
 	// Live Preview / Source mode: rendered via CodeMirror block widgets.
