@@ -62,16 +62,12 @@ spec:
             - name: config
               mountPath: /config
               readOnly: true
-            - name: media
-              mountPath: /data
+{{ include "senaev-com.sharedMediaFolders.volumeMounts" . | indent 12 }}
       volumes:
         - name: config
           configMap:
             name: webdav-senaev-ru-config
-        - name: media
-          hostPath:
-            path: {{ .Values.global.mediaServerStoragePath }}
-            type: DirectoryOrCreate
+{{ include "senaev-com.sharedMediaFolders.volumes" . | indent 8 }}
 ---
 apiVersion: v1
 kind: Service
