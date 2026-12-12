@@ -3,8 +3,35 @@ import {
 } from 'vitest';
 
 import {
-    diaryScoresOfNote, diaryScoreValueQuality, readDiaryScores, readDiaryScoreValue,
+    diaryScoresOfNote, diaryScoreValueQuality, readDiaryScoreDescriptions, readDiaryScores, readDiaryScoreValue,
 } from './diaryScores';
+
+describe('readDiaryScoreDescriptions', () => {
+    it('reads the description of each value from the table rows', () => {
+        const text = [
+            '# Mood',
+            '',
+            '| Score | Description |',
+            '| ----- | ----------- |',
+            '| 2     | Great. Felt wonderful. |',
+            '|1|Okay.|',
+            '| 0 |  |',
+            '| 1 | A second row of 1. |',
+            'Not a | 3 | row',
+        ].join('\n');
+
+        expect([...readDiaryScoreDescriptions(text)]).toEqual([
+            [
+                2,
+                'Great. Felt wonderful.',
+            ],
+            [
+                1,
+                'Okay.',
+            ],
+        ]);
+    });
+});
 
 const scale = {
     diary_score: 'mood',

@@ -1,10 +1,33 @@
 import { App, Notice, TFile } from 'obsidian';
-import { diaryScoreValueQuality, type DiaryScore } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import {
+	diaryScoreValueQuality,
+	readDiaryScoreDescriptions,
+	type DiaryScore,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { diaryScoreQualityColor } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreColor';
 import { renderNoteLabel } from '../dailyNote/noteLabel';
 
 const SELECTOR_CLASS = 'senaev-diary-score';
 const SELECTED_CLASS = 'is-selected';
+
+/**
+ * Gives each value button the description of its value from the table in the note of `metric` as a
+ * tooltip (`aria-label`, as the diary checks have "Done" and "Skipped"). A value without a row gets none.
+ */
+function showDescriptions(app: App, metric: DiaryScore, values: readonly number[], buttons: readonly HTMLButtonElement[]): void {
+	const file = app.vault.getAbstractFileByPath(metric.notePath);
+	if (!(file instanceof TFile)) return;
+
+	void app.vault.cachedRead(file).then((text) => {
+		const descriptions = readDiaryScoreDescriptions(text);
+		buttons.forEach((button, index) => {
+			const description = descriptions.get(values[index] ?? Number.NaN);
+			if (description !== undefined) button.setAttribute('aria-label', description);
+		});
+	}).catch((error: unknown) => {
+		console.error('Could not read diary score descriptions', metric.notePath, error);
+	});
+}
 
 /**
  * Renders the name of `metric` with a link icon to its note, and under it a button for each of its values. A click
@@ -34,6 +57,8 @@ export function renderDiaryScoreSelector(
 		button.style.setProperty('--senaev-diary-score-text', color.darkText ? 'black' : 'white');
 		return button;
 	});
+	showDescriptions(app, metric, values, buttons);
+
 	let selected = value;
 	const markSelected = (): void => {
 		buttons.forEach((button, index) => button.toggleClass(SELECTED_CLASS, values[index] === selected));
