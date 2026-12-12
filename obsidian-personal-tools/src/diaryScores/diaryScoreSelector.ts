@@ -1,4 +1,4 @@
-import { App, Notice, TFile } from 'obsidian';
+import { App, Notice, TFile, setIcon } from 'obsidian';
 import { diaryScoreValueQuality, type DiaryScore } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { diaryScoreQualityColor } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreColor';
 import { attachInternalLink } from '../dailyNote/internalLink';
@@ -7,7 +7,7 @@ const SELECTOR_CLASS = 'senaev-diary-score';
 const SELECTED_CLASS = 'is-selected';
 
 /**
- * Renders the link to the note that defines `metric` and a button for each of its values. A click
+ * Renders the name of `metric` with a link icon to its note, and under it a button for each of its values. A click
  * writes the value to the metric property of `dailyNote`; a click on the selected value empties it.
  */
 export function renderDiaryScoreSelector(
@@ -20,8 +20,13 @@ export function renderDiaryScoreSelector(
 	containerEl.empty();
 	containerEl.addClass(SELECTOR_CLASS);
 
+	// As in the diary checks: the name is plain text, and a link icon after it opens the score note.
 	const target = metric.notePath.replace(/\.md$/i, '');
-	const link = containerEl.createEl('a', { cls: 'internal-link', text: target.slice(target.lastIndexOf('/') + 1) });
+	const titleEl = containerEl.createDiv({ cls: `${SELECTOR_CLASS}-title` });
+	titleEl.createSpan({ cls: `${SELECTOR_CLASS}-name`, text: target.slice(target.lastIndexOf('/') + 1) });
+	const link = titleEl.createEl('a', { cls: `${SELECTOR_CLASS}-link clickable-icon` });
+	link.setAttribute('aria-label', 'Open note');
+	setIcon(link, 'link');
 	attachInternalLink(app, link, target);
 
 	const valuesEl = containerEl.createDiv({ cls: `${SELECTOR_CLASS}-values` });
