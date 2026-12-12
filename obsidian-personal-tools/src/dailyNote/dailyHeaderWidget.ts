@@ -1,4 +1,5 @@
 import { App } from 'obsidian';
+import type { DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { getDailyHeaderNav } from './dailyHeaderNav';
 import { attachInternalLink } from './internalLink';
 
@@ -7,16 +8,16 @@ const NBSP = '\u00A0';
 /**
  * Renders the previous/current/next-day navigation row for `noteDate` into
  * `containerEl`: `⬅️ Weekday ➡️` (or `👈` if yesterday has an unchecked
- * reminder, `⏺️` if tomorrow's note doesn't exist yet). Clicking the weekday
+ * reminder or a diary check of `checks` that is not marked, `⏺️` if tomorrow's note doesn't exist yet). Clicking the weekday
  * name always jumps to today's actual daily note.
  *
  * `containerEl` is cleared and repopulated on every call, so it's safe to
  * call this repeatedly to refresh an already-mounted widget.
  */
-export function renderDailyHeaderWidget(app: App, containerEl: HTMLElement, noteDate: Date): void {
+export function renderDailyHeaderWidget(app: App, containerEl: HTMLElement, noteDate: Date, checks: readonly DiaryCheck[]): void {
 	containerEl.empty();
 
-	const nav = getDailyHeaderNav(app, noteDate);
+	const nav = getDailyHeaderNav(app, noteDate, checks);
 
 	if (nav.yesterday) {
 		const link = containerEl.createEl('a', {

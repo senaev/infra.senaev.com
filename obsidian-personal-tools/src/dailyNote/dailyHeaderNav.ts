@@ -1,10 +1,11 @@
 import { App, TFile } from 'obsidian';
+import { readDiaryCheckValue, type DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { getDailyNotePath } from './dailyNotePath';
 
 /** Yesterday's daily note, if it exists. */
 export interface YesterdayNav {
 	path: string;
-	/** Whether yesterday's note has at least one unchecked reminder. */
+	/** Whether yesterday's note has an unchecked reminder or an unmarked diary check. */
 	hasUndoneReminder: boolean;
 }
 
@@ -23,10 +24,17 @@ export interface DailyHeaderNav {
 	tomorrow: TomorrowNav;
 }
 
-/** Whether `file` contains at least one unchecked (`- [ ]`) list item. */
-function hasUndoneReminder(app: App, file: TFile): boolean {
-	const listItems = app.metadataCache.getFileCache(file)?.listItems ?? [];
-	return listItems.some((item) => item.task === ' ');
+/**
+ * Whether `file` has an unchecked (`- [ ]`) list item, or a diary check of `checks` whose property is
+ * in its frontmatter but is neither `true` nor `false`.
+ */
+function hasUndoneReminder(app: App, file: TFile, checks: readonly DiaryCheck[]): boolean {
+	const cache = app.metadataCache.getFileCache(file);
+	const listItems = cache?.listItems ?? [];
+	if (listItems.some((item) => item.task === ' ')) return true;
+
+	const frontmatter = cache?.frontmatter;
+	return checks.some((check) => readDiaryCheckValue(check, frontmatter) === null);
 }
 
 /**
@@ -34,7 +42,7 @@ function hasUndoneReminder(app: App, file: TFile): boolean {
  * and bottom of a daily note, mirroring the old `dailyHeader.js` Dataview
  * script but using only native Obsidian APIs (no Tasks-plugin dependency).
  */
-export function getDailyHeaderNav(app: App, noteDate: Date): DailyHeaderNav {
+export function getDailyHeaderNav(app: App, noteDate: Date, checks: readonly DiaryCheck[]): DailyHeaderNav {
 	const yesterdayDate = new Date(noteDate);
 	yesterdayDate.setDate(yesterdayDate.getDate() - 1);
 	const yesterdayPath = getDailyNotePath(yesterdayDate);
@@ -42,7 +50,7 @@ export function getDailyHeaderNav(app: App, noteDate: Date): DailyHeaderNav {
 
 	const yesterday: YesterdayNav | null =
 		yesterdayFile instanceof TFile
-			? { path: yesterdayPath, hasUndoneReminder: hasUndoneReminder(app, yesterdayFile) }
+			? { path: yesterdayPath, hasUndoneReminder: hasUndoneReminder(app, yesterdayFile, checks) }
 			: null;
 
 	const tomorrowDate = new Date(noteDate);
