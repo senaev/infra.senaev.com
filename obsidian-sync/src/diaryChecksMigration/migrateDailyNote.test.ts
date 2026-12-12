@@ -24,6 +24,7 @@ const checks = [
     check('habits/☀️ Shower.md', 'shower', 'morning'),
     check('topics/Blog.md', 'blog_post', 'day'),
     check('people/@friend.md', 'call_friend', 'day'),
+    check('habits/📵 Less (➖input) more (➕output).md', 'less_input', 'evening'),
 ];
 const notePaths = [
     ...checks.map(({ notePath }) => notePath),
@@ -200,6 +201,24 @@ describe('migrateDailyNote', () => {
 
         expect(migration.written).toEqual({ 'diary_check-shower': true });
         expect(migration.content).toBe(expected);
+    });
+
+    it('converts a check whose note name holds a task field emoji, and leaves a task with one outside the link', () => {
+        const content = [
+            '- [x] [[📵 Less (➖input) more (➕output)]] ✅ 2026-12-05',
+            '- [ ] [[@friend]] 📅 2026-12-06',
+            '',
+        ].join('\n');
+
+        const migration = migrateDailyNote(content, DEFAULT_INPUT);
+
+        expect(migration.status).toBe('changed');
+        if (migration.status !== 'changed') {
+            return;
+        }
+
+        expect(migration.written).toEqual({ 'diary_check-less_input': true });
+        expect(migration.otherCheckboxes).toEqual(['- [ ] [[@friend]] 📅 DATE']);
     });
 
     it('does not change a note without checks', () => {

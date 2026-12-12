@@ -20,6 +20,7 @@ const CHECKBOX = /^- \[([ xX-])\] (.+?)(?: [✅❌] \d{4}-\d{2}-\d{2})?[ \t]*$/u
 const TASK_FIELD = /[📅⏳🛫🔁➕⏫🔼🔽⏬🆔⛔✅❌]/u;
 /** The first wikilink: its target, then the optional `#heading` and `|label`. */
 const FIRST_LINK = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/u;
+const ANY_LINK = /\[\[[^\]]*\]\]/gu;
 const DASH_LINE = /^---[ \t]*$/u;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 const DATE = /\d{4}-\d{2}-\d{2}/gu;
@@ -134,7 +135,10 @@ function checkboxValue(mark: string): DiaryCheckValue {
 
 /** The check that a checkbox line marks: the one whose note its first link points at. */
 function findCheck(text: string, resolveCheck: CheckResolver): { check: DiaryCheck; onlyLink: boolean } | undefined {
-    if (TASK_FIELD.test(text)) {
+    // Only outside the links: a note name can hold the same emoji, as `[[📵 More (➕output)]]` does.
+    const outsideLinks = text.replaceAll(ANY_LINK, '');
+
+    if (TASK_FIELD.test(outsideLinks)) {
         return undefined;
     }
 
