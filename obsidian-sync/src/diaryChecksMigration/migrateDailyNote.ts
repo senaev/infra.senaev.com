@@ -21,6 +21,7 @@ const TASK_FIELD = /[📅⏳🛫🔁➕⏫🔼🔽⏬🆔⛔✅❌]/u;
 /** The first wikilink: its target, then the optional `#heading` and `|label`. */
 const FIRST_LINK = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/u;
 const DASH_LINE = /^---[ \t]*$/u;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 const DATE = /\d{4}-\d{2}-\d{2}/gu;
 
 /** The check whose note a link target points at, or `undefined` when it is none or not certain. */
@@ -247,6 +248,32 @@ function sortFound(found: readonly Found[], checks: readonly DiaryCheck[]): Foun
     return [...found].sort((left, right) => rank(left.check) - rank(right.check));
 }
 
+/** For each line, whether it is inside a fenced code block, fences included: its checkboxes are examples or queries. */
+function fencedLines(lines: readonly string[]): boolean[] {
+    let opening: string | null = null;
+
+    return lines.map((line) => {
+        const fence = FENCE.exec(line)?.[1];
+
+        if (opening === null) {
+            if (fence !== undefined) {
+                opening = fence;
+            }
+
+            return opening !== null;
+        }
+
+        // A closing fence is only the fence, of the same character and at least as long as the opening one.
+        const closes = fence !== undefined && line.trim() === fence;
+
+        if (closes && fence.startsWith(opening[0] ?? '') && fence.length >= opening.length) {
+            opening = null;
+        }
+
+        return true;
+    });
+}
+
 export function migrateDailyNote(content: string, {
     checks, resolveCheck, acceptedTexts,
 }: DailyNoteMigrationInput): DailyNoteMigration {
@@ -258,8 +285,17 @@ export function migrateDailyNote(content: string, {
     }
 
     const { frontmatter: raw, body } = stripFrontmatter(content);
+
+    if (content.startsWith('---\n') && body === content) {
+        return {
+            status: 'skipped',
+            reason: 'frontmatter without a closing ---',
+        };
+    }
+
     const lines = body.split('\n');
-    const lastSeparator = lines.findLastIndex((line) => DASH_LINE.test(line));
+    const fenced = fencedLines(lines);
+    const lastSeparator = lines.findLastIndex((line, index) => !fenced[index] && DASH_LINE.test(line));
     const found = new Map<string, Found>();
     const converted: ConvertedLine[] = [];
     const otherCheckboxes: string[] = [];
@@ -271,7 +307,7 @@ export function migrateDailyNote(content: string, {
         index,
         line,
     ] of lines.entries()) {
-        const match = CHECKBOX.exec(line);
+        const match = fenced[index] ? null : CHECKBOX.exec(line);
 
         if (match === null) {
             remaining.push(line);

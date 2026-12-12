@@ -162,6 +162,46 @@ describe('migrateDailyNote', () => {
         ]);
     });
 
+    it('leaves checkboxes inside fenced code blocks', () => {
+        const content = [
+            '````markdown',
+            '- [x] [[☀️ Shower]]',
+            '```',
+            '- [-] [[☀️ Shower]]',
+            '````',
+            '~~~',
+            '- [ ] [[@friend]]',
+            '~~~',
+            '- [x] [[☀️ Shower]]',
+            '',
+        ].join('\n');
+
+        const migration = migrateDailyNote(content, DEFAULT_INPUT);
+
+        expect(migration.status).toBe('changed');
+        if (migration.status !== 'changed') {
+            return;
+        }
+
+        const expected = [
+            '---',
+            'diary_check-shower: true',
+            '---',
+            '````markdown',
+            '- [x] [[☀️ Shower]]',
+            '```',
+            '- [-] [[☀️ Shower]]',
+            '````',
+            '~~~',
+            '- [ ] [[@friend]]',
+            '~~~',
+            '',
+        ].join('\n');
+
+        expect(migration.written).toEqual({ 'diary_check-shower': true });
+        expect(migration.content).toBe(expected);
+    });
+
     it('does not change a note without checks', () => {
         const migration = migrateDailyNote('Diary text\n- [x] Plain task\n', DEFAULT_INPUT);
 
@@ -172,15 +212,20 @@ describe('migrateDailyNote', () => {
         });
     });
 
-    it('skips a note that marks a check twice with different values, or has Windows line endings', () => {
+    it('skips a note that marks a check twice with different values, has Windows line endings or unclosed frontmatter', () => {
         const twice = migrateDailyNote('- [x] [[☀️ Shower]]\n- [-] [[☀️ Shower]]\n', DEFAULT_INPUT);
         const windows = migrateDailyNote('- [x] [[☀️ Shower]]\r\n', DEFAULT_INPUT);
+        const unclosed = migrateDailyNote('---\ntags: [daily]\n- [x] [[☀️ Shower]]\n', DEFAULT_INPUT);
 
         expect(twice).toEqual({
             status: 'skipped',
             reason: 'diary_check-shower is marked twice with different values',
         });
         expect(windows.status).toBe('skipped');
+        expect(unclosed).toEqual({
+            status: 'skipped',
+            reason: 'frontmatter without a closing ---',
+        });
     });
 });
 
