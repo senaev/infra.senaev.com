@@ -165,6 +165,20 @@ export function readDiaryScoreValue(metric: DiaryScore, frontmatter: Readonly<Re
     return isInteger(value) && value >= metric.min && value <= metric.max ? value : undefined;
 }
 
+/**
+ * The metrics that a daily note with `frontmatter` has: those whose property it has, set or empty, in
+ * their order. A note without the property, such as a note older than the metric, shows no selector.
+ */
+export function diaryScoresOfNote(
+    metrics: readonly DiaryScore[],
+    frontmatter: Readonly<Record<string, unknown>> | undefined
+): DiaryScore[] {
+    // Object.hasOwn needs ES2022, newer than the plugin's target.
+    return frontmatter === undefined
+        ? []
+        : metrics.filter((metric) => Object.prototype.hasOwnProperty.call(frontmatter, metric.property));
+}
+
 /** How good `value` is on the scale of `metric`: 0 for the worst value, 1 for the best. */
 export function diaryScoreValueQuality(metric: DiaryScore, value: number): number {
     const position = (value - metric.min) / (metric.max - metric.min);

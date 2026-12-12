@@ -6,6 +6,7 @@ import {
 import {
     DIARY_CHECK_SECTIONS, diaryCheckOccursOn, hasDiaryCheck, readDiaryChecks,
 } from './diaryChecks';
+import { hasDiaryScore, readDiaryScores } from './diaryScores';
 
 /**
  * The daily note template of the owner's vault. Shared by the senaev-personal-tools Obsidian
@@ -60,27 +61,32 @@ export function dailyNotePathForRootNote(path: string): string | null {
     return match?.[1] !== undefined && isDailyNoteDate(match[1]) ? `${DAILY_NOTE_FOLDER}${match[1]}.md` : null;
 }
 
-/** Whether a note's frontmatter adds something to a new daily note: a reminder or a diary check. */
+/** Whether a note's frontmatter adds something to a new daily note: a reminder, a diary check or a diary score. */
 export function definesDailyNoteContent(frontmatter: ReminderNote['frontmatter']): boolean {
-    return hasReminder(frontmatter) || hasDiaryCheck(frontmatter);
+    return hasReminder(frontmatter) || hasDiaryCheck(frontmatter) || hasDiaryScore(frontmatter);
 }
 
 /**
- * The properties of the habits that a new daily note of `day` starts with, empty: the habits that
- * their schedule expects that day, morning first, then day, then evening. The paths of all habit
- * notes, with an ended schedule too, so their reminders, which the habits replace, are not written
- * as checkboxes.
+ * The properties that a new daily note of `day` starts with, empty: the habits that their schedule
+ * expects that day, morning first, then day, then evening, and then every diary score, in its order.
+ * The paths of all habit notes, with an ended schedule too, so their reminders, which the habits
+ * replace, are not written as checkboxes.
  */
-function readTemplateHabits(day: string, source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
-    const habits = readDiaryChecks(source.notes, (path, property) => source.onInvalidReminder?.(path, property));
-    const properties = habits
+function readTemplateProperties(day: string, source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
+    const onInvalid = (path: string, property: string): void => source.onInvalidReminder?.(path, property);
+    const habits = readDiaryChecks(source.notes, onInvalid);
+    const habitProperties = habits
         .filter((habit) => diaryCheckOccursOn(habit, day))
         .sort((left, right) => DIARY_CHECK_SECTIONS.indexOf(left.section) - DIARY_CHECK_SECTIONS.indexOf(right.section))
         .map(({ property }) => property);
+    const scoreProperties = readDiaryScores(source.notes, onInvalid).map(({ property }) => property);
     const paths = habits.map(({ notePath }) => notePath);
 
     return {
-        properties,
+        properties: [
+            ...habitProperties,
+            ...scoreProperties,
+        ],
         habitPaths: new Set(paths),
     };
 }
@@ -129,12 +135,12 @@ function addEmptyProperties(frontmatter: string, properties: readonly string[]):
 }
 
 /**
- * The complete editable daily note; headers and footers remain plugin widgets. The morning and evening
- * habits are empty frontmatter properties, which the plugin shows as switches; the other reminders
+ * The complete editable daily note; headers and footers remain plugin widgets. The habits and the
+ * diary scores are empty frontmatter properties, which the plugin shows as switches and selectors; the other reminders
  * are checkboxes.
  */
 export function renderDailyNote(day: string, reminders: ReminderSource = { notes: [] }): string {
-    const { properties, habitPaths } = readTemplateHabits(day, reminders);
+    const { properties, habitPaths } = readTemplateProperties(day, reminders);
     const body = renderDailyNoteBody(day, reminders, habitPaths);
 
     return properties.length === 0 ? body : `${addEmptyProperties('---\n---\n', properties)}${body}`;
@@ -162,7 +168,7 @@ export function initializeDailyNote(path: string, content: string, reminders?: R
 
     if (frontmatter?.[1] !== undefined && frontmatter[2]?.trim() === '') {
         const source = reminders ?? { notes: [] };
-        const { properties, habitPaths } = readTemplateHabits(day, source);
+        const { properties, habitPaths } = readTemplateProperties(day, source);
 
         return `${addEmptyProperties(frontmatter[1], properties)}\n${renderDailyNoteBody(day, source, habitPaths)}`;
     }
