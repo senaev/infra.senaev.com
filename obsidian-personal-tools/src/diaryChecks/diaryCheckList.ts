@@ -1,11 +1,11 @@
-import { App, Notice, TFile, setIcon } from 'obsidian';
+import { App, Notice, TFile } from 'obsidian';
 import {
 	diaryCheckLinkPath,
 	readDiaryCheckValue,
 	type DiaryCheck,
 	type DiaryCheckValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
-import { attachInternalLink } from '../dailyNote/internalLink';
+import { renderNoteLabel } from '../dailyNote/noteLabel';
 
 const LIST_CLASS = 'senaev-diary-checks';
 const SELECTED_CLASS = 'is-selected';
@@ -57,13 +57,8 @@ export function renderDiaryCheckList(
 			return button;
 		});
 
-		// The label is plain text, the same in every state; a link icon after it opens the note (or its
-		// heading of the day), so no visited-link style changes how the label looks.
-		itemEl.createSpan({ cls: `${LIST_CLASS}-name`, text: habit.label });
-		const link = itemEl.createEl('a', { cls: `${LIST_CLASS}-link clickable-icon` });
-		link.setAttribute('aria-label', 'Open note');
-		setIcon(link, 'link');
-		attachInternalLink(app, link, diaryCheckLinkPath(habit, day));
+		// The link icon opens the note, or its heading of the day.
+		renderNoteLabel(app, itemEl, habit.label, diaryCheckLinkPath(habit, day));
 
 		const show = (): void => {
 			itemEl.dataset.habit = habitState(value);

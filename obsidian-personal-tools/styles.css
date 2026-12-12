@@ -203,8 +203,8 @@ a.senaev-calendar-cell:hover {
 	filter: brightness(1.15);
 }
 
-/* Daily notes: a selector per diary score (`diary-score`), first in the footer. The link and the values
-   share one line; on a narrow screen the values wrap under the link. The values form one segmented
+/* Daily notes: a selector per diary score (`diary-score`), first in the footer. The name, with a link
+   icon after it as in the diary checks, is on its own line, and the values are under it. The values form one segmented
    bar: sections split by thin dividers, rounded only at the outer corners. A section has no color
    at rest, a light tint of the color of its value on hover, and that color solid
    when selected. The plugin sets the color
@@ -213,12 +213,19 @@ a.senaev-calendar-cell:hover {
 
 .senaev-diary-score {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--size-2-2) var(--size-4-2);
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--size-2-2);
 	/* Tight rows, the same as the diary checks. */
 	margin-block: var(--size-2-1);
 	line-height: 1.3;
+}
+
+/* The same gap between the name and its link icon as in a diary check row. */
+.senaev-diary-score-title {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
 }
 
 .senaev-diary-score-values {
@@ -328,18 +335,19 @@ a.senaev-calendar-cell:hover {
 	color: white;
 }
 
-.senaev-diary-checks-name {
-	color: var(--text-normal);
-}
-
-.senaev-diary-checks-item[data-habit="skipped"] .senaev-diary-checks-name {
+.senaev-diary-checks-item[data-habit="skipped"] .senaev-note-label {
 	color: var(--text-muted);
 	text-decoration: line-through;
 }
 
-/* The same color visited or not, so the link never changes how the habit looks. */
-.senaev-diary-checks-link,
-.senaev-diary-checks-link:visited {
+/* The name of a diary check or score (`noteLabel.ts`): plain text, then a small link icon to its note.
+   The same color visited or not, so the link never changes how the name looks. */
+.senaev-note-label {
+	color: var(--text-normal);
+}
+
+.senaev-note-label-link,
+.senaev-note-label-link:visited {
 	display: inline-flex;
 	align-items: center;
 	margin-inline-start: calc(-1 * var(--size-2-2));
@@ -348,7 +356,7 @@ a.senaev-calendar-cell:hover {
 	text-decoration: none;
 }
 
-.senaev-diary-checks-link svg {
+.senaev-note-label-link svg {
 	width: var(--icon-xs, 14px);
 	height: var(--icon-xs, 14px);
 }
