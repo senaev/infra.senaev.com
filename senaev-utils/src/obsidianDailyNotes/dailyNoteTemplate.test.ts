@@ -5,6 +5,7 @@ import {
 import {
     dailyDateFromPath,
     dailyNotePath,
+    dailyNoteDayHabitsLine,
     dailyNotePathForRootNote,
     initializeDailyNote,
     isDailyNoteDate,
@@ -341,9 +342,65 @@ describe('daily habits in a new daily note', () => {
         expect(initialized).toMatch(/^---\ntags: \[daily\]\nshower: true\njournal:\n---\n\n\n```tasks\n/u);
     });
 
+    it('adds a day habit only on the days of its schedule, between morning and evening, instead of its checkbox', () => {
+        const withDayHabit = [
+            ...notes,
+            {
+                path: 'Breakfast.md',
+                frontmatter: {
+                    'day-reminder': 'Sunday Breakfast',
+                    'day-reminder-schedule': 'FREQ=WEEKLY;BYDAY=SU',
+                    'daily-habit': 'sunday-breakfast',
+                    'daily-habit-section': 'day',
+                    'daily-habit-schedule': 'FREQ=WEEKLY;BYDAY=SU',
+                },
+            },
+        ];
+        // 2026-12-13 is a Sunday, 2026-12-14 a Monday.
+        const sunday = renderDailyNote('2026-12-13', { notes: withDayHabit });
+        const monday = renderDailyNote('2026-12-14', { notes: withDayHabit });
+
+        expect(sunday).toMatch(/^---\nshower:\nsunday-breakfast:\njournal:\n---\n/u);
+        expect(sunday).not.toContain('Sunday Breakfast');
+        expect(monday).toMatch(/^---\nshower:\njournal:\n---\n/u);
+        const dayLine = dailyNoteDayHabitsLine(sunday);
+        const lines = sunday.split('\n');
+        const around = lines.slice(dayLine! - 2, dayLine! + 1);
+
+        // Right after the reminders query, where the day reminders were.
+        expect(around).toEqual([
+            '```',
+            '',
+            '---',
+        ]);
+    });
+
     it('recognizes a quoted habit property in existing frontmatter', () => {
         const initialized = initializeDailyNote(path, '---\n"shower": true\n\'journal\': false\n---\n', { notes });
 
         expect(initialized).toMatch(/^---\n"shower": true\n'journal': false\n---\n\n\n```tasks\n/u);
+    });
+});
+
+describe('dailyNoteDayHabitsLine', () => {
+    it('finds the first thematic break of the body, not the frontmatter fences or a heading underline', () => {
+        const cases = [
+            '---\nshower:\n---\n\nText\n\n---\n\nMore\n\n---\n',
+            'Text\n\n---\n',
+            '---\n---\n---\n',
+            'Title\n---\n',
+            '---\nshower:\n---\n\nText\n',
+            '',
+        ];
+        const lines = cases.map((content) => dailyNoteDayHabitsLine(content));
+
+        expect(lines).toEqual([
+            6,
+            2,
+            2,
+            null,
+            null,
+            null,
+        ]);
     });
 });

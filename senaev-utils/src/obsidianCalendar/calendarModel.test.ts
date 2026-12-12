@@ -361,6 +361,9 @@ describe('habitCalendarEntries and buildReminderCalendar with habits', () => {
         notePath: 'health/Gym.md',
         property: 'gym',
         section: 'morning' as const,
+        label: 'Gym',
+        schedule: null,
+        heading: null,
         retired: false,
     };
 

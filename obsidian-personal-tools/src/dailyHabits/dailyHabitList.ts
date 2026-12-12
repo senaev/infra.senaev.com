@@ -1,5 +1,10 @@
 import { App, Notice, TFile, setIcon } from 'obsidian';
-import { readDailyHabitValue, type DailyHabit, type DailyHabitValue } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
+import {
+	dailyHabitLinkPath,
+	readDailyHabitValue,
+	type DailyHabit,
+	type DailyHabitValue,
+} from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
 import { dailyMetricQualityColor } from 'senaev-utils/src/obsidianDailyNotes/dailyMetricColor';
 import { attachInternalLink } from '../dailyNote/internalLink';
 
@@ -24,12 +29,13 @@ function habitState(value: DailyHabitValue): string {
  * Renders `habits` of `dailyNote` as a list. In front of each habit, a two-part bar like the metric
  * selector: ✓ marks it done, ✕ marks it skipped, and a click on the selected part clears it. The value
  * is written to the property of the habit in the frontmatter of `dailyNote`: `true`, `false`, or empty
- * (a cleared habit keeps its property).
+ * (a cleared habit keeps its property). `day` is the `YYYY-MM-DD` of the daily note, for heading links.
  */
 export function renderDailyHabitList(
 	app: App,
 	containerEl: HTMLElement,
 	dailyNote: TFile,
+	day: string,
 	habits: readonly DailyHabit[],
 	frontmatter: Readonly<Record<string, unknown>> | undefined,
 ): void {
@@ -52,14 +58,13 @@ export function renderDailyHabitList(
 			return button;
 		});
 
-		// The name is plain text, the same in every state; a link icon after it opens the note, so no
-		// visited-link style changes how the name looks.
-		const target = habit.notePath.replace(/\.md$/i, '');
-		itemEl.createSpan({ cls: `${LIST_CLASS}-name`, text: target.slice(target.lastIndexOf('/') + 1) });
+		// The label is plain text, the same in every state; a link icon after it opens the note (or its
+		// heading of the day), so no visited-link style changes how the label looks.
+		itemEl.createSpan({ cls: `${LIST_CLASS}-name`, text: habit.label });
 		const link = itemEl.createEl('a', { cls: `${LIST_CLASS}-link clickable-icon` });
 		link.setAttribute('aria-label', 'Open note');
 		setIcon(link, 'link');
-		attachInternalLink(app, link, target);
+		attachInternalLink(app, link, dailyHabitLinkPath(habit, day));
 
 		const show = (): void => {
 			itemEl.dataset.habit = habitState(value);

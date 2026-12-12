@@ -1,24 +1,31 @@
 import { isNumber } from '../types/Number/Number';
 import { isBoolean } from '../types/Boolean';
+import { isString } from '../utils/String/isString';
+import { isoDayToUtcDate } from '../obsidianReminders/isoDay';
 
 import { isDailyPropertyName } from './dailyMetrics';
-import type { ReminderNote } from './dailyReminders';
+import { type ReminderNote, expandReminderHeading } from './dailyReminders';
+import { ruleOccursOn } from './ruleOccursOn';
 
-export type DailyHabitSection = 'morning' | 'evening';
+export type DailyHabitSection = 'morning' | 'day' | 'evening';
 
 /**
  * A daily habit: a check that each daily note keeps in its frontmatter, defined by a note with
  *
  * ```yaml
  * daily-habit: cold-shower         # the property of the daily note
- * daily-habit-section: morning     # morning or evening: where the daily note shows it
+ * daily-habit-section: morning     # morning, day or evening: where the daily note shows it
  * daily-habit-order: 10            # optional: lower first, then the habits without an order
+ * daily-habit-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
+ * daily-habit-label: Call Mom      # optional: the text shown; the name of the note without it
+ * daily-habit-heading: "{{day}}"   # optional: the link opens this heading of the note
  * daily-habit-retired: true        # optional: no longer added to new daily notes
  * ```
  *
- * The defining note is the label of the habit. In a daily note the property is `true` when the
- * habit was done, `false` when it was skipped, and empty while it is not marked yet. A daily note
- * shows only the habits that its frontmatter has, so it keeps the habits that were expected that day.
+ * In a daily note the property is `true` when the habit was done, `false` when it was skipped, and
+ * empty while it is not marked yet. A new daily note gets the property only on the days of the
+ * schedule. A daily note shows only the habits that its frontmatter has, so it keeps the habits that
+ * were expected that day.
  */
 export type DailyHabit = {
     /** The vault path of the note that defines the habit. */
@@ -26,6 +33,12 @@ export type DailyHabit = {
     /** The frontmatter property of the daily note that keeps the value. */
     property: string;
     section: DailyHabitSection;
+    /** What the daily note shows: `daily-habit-label`, or the name of the defining note. */
+    label: string;
+    /** A recurrence rule, as `day-reminder-schedule`, or `null` for every day. */
+    schedule: string | null;
+    /** A heading template with `{{day}}`, as `day-reminder-heading`, or `null` to open the note. */
+    heading: string | null;
     retired: boolean;
 };
 
@@ -36,18 +49,76 @@ const HABIT_PROPERTY = 'daily-habit';
 const SECTION_PROPERTY = 'daily-habit-section';
 const ORDER_PROPERTY = 'daily-habit-order';
 const RETIRED_PROPERTY = 'daily-habit-retired';
+const SCHEDULE_PROPERTY = 'daily-habit-schedule';
+const LABEL_PROPERTY = 'daily-habit-label';
+const HEADING_PROPERTY = 'daily-habit-heading';
 
-const SECTIONS: readonly string[] = [
+/** In the order of a day: the order in which a new daily note lists the properties. */
+export const DAILY_HABIT_SECTIONS: readonly DailyHabitSection[] = [
     'morning',
+    'day',
     'evening',
-] satisfies DailyHabitSection[];
+];
 
 function isSection(value: unknown): value is DailyHabitSection {
-    return SECTIONS.includes(value as string);
+    return DAILY_HABIT_SECTIONS.includes(value as DailyHabitSection);
 }
 
 function isMissing(value: unknown): boolean {
     return value === undefined || value === null;
+}
+
+function isValidSchedule(value: unknown): value is string {
+    if (!isString(value)) {
+        return false;
+    }
+
+    try {
+        ruleOccursOn(value, {
+            year: 2000,
+            month: 1,
+            date: 1,
+        });
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function isValidLabel(value: unknown): value is string {
+    return isString(value) && value.trim() !== '' && !/[\r\n]/u.test(value);
+}
+
+function isValidHeading(value: unknown): value is string {
+    return isString(value) && expandReminderHeading(value, '2000-01-01') !== undefined;
+}
+
+function noteName(path: string): string {
+    return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/iu, '');
+}
+
+/** Whether a new daily note of `day` (`YYYY-MM-DD`) expects `habit`, by its schedule. */
+export function dailyHabitOccursOn(habit: DailyHabit, day: string): boolean {
+    if (habit.schedule === null) {
+        return true;
+    }
+
+    const date = isoDayToUtcDate(day);
+
+    return ruleOccursOn(habit.schedule, {
+        year: date.getUTCFullYear(),
+        month: date.getUTCMonth() + 1,
+        date: date.getUTCDate(),
+    });
+}
+
+/** The link path that the daily note of `day` opens for `habit`: the note, or its heading of that day. */
+export function dailyHabitLinkPath(habit: DailyHabit, day: string): string {
+    const target = habit.notePath.replace(/\.md$/iu, '');
+    const heading = habit.heading === null ? undefined : expandReminderHeading(habit.heading, day);
+
+    return heading === undefined ? target : `${target}#${heading}`;
 }
 
 /** Two missing orders are both Infinity, and Infinity - Infinity is NaN, so equal orders compare first. */
@@ -105,12 +176,36 @@ export function readDailyHabits(
             continue;
         }
 
+        const schedule = frontmatter[SCHEDULE_PROPERTY];
+
+        if (!isMissing(schedule) && !isValidSchedule(schedule)) {
+            onInvalidHabit(path, SCHEDULE_PROPERTY);
+            continue;
+        }
+
+        const label = frontmatter[LABEL_PROPERTY];
+
+        if (!isMissing(label) && !isValidLabel(label)) {
+            onInvalidHabit(path, LABEL_PROPERTY);
+            continue;
+        }
+
+        const heading = frontmatter[HEADING_PROPERTY];
+
+        if (!isMissing(heading) && !isValidHeading(heading)) {
+            onInvalidHabit(path, HEADING_PROPERTY);
+            continue;
+        }
+
         properties.add(property);
         habits.push({
             habit: {
                 notePath: path,
                 property,
                 section,
+                label: isValidLabel(label) ? label.trim() : noteName(path),
+                schedule: isValidSchedule(schedule) ? schedule : null,
+                heading: isValidHeading(heading) ? heading : null,
                 retired: retired === true,
             },
             order: isNumber(order) ? order : Infinity,

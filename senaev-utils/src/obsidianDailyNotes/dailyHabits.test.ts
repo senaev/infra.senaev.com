@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 
 import {
-    dailyHabitsOfNote, readDailyHabits, readDailyHabitValue,
+    dailyHabitLinkPath, dailyHabitOccursOn, dailyHabitsOfNote, readDailyHabits, readDailyHabitValue,
 } from './dailyHabits';
 
 function readValid(notes: Parameters<typeof readDailyHabits>[0]): ReturnType<typeof readDailyHabits> {
@@ -50,21 +50,81 @@ describe('readDailyHabits', () => {
                 notePath: 'C.md',
                 property: 'c',
                 section: 'morning',
+                label: 'C',
+                schedule: null,
+                heading: null,
                 retired: true,
             },
             {
                 notePath: 'A.md',
                 property: 'a',
                 section: 'morning',
+                label: 'A',
+                schedule: null,
+                heading: null,
                 retired: false,
             },
             {
                 notePath: 'B.md',
                 property: 'b',
                 section: 'evening',
+                label: 'B',
+                schedule: null,
+                heading: null,
                 retired: false,
             },
         ]);
+    });
+
+    it('reads a day habit with a schedule, a label and a heading', () => {
+        const [habit] = readValid([
+            {
+                path: 'work/Work achievements.md',
+                frontmatter: {
+                    'daily-habit': 'work-achievements',
+                    'daily-habit-section': 'day',
+                    'daily-habit-schedule': 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+                    'daily-habit-label': '  Write work achievements ',
+                    'daily-habit-heading': '{{day}}',
+                },
+            },
+        ]);
+
+        expect(habit).toEqual({
+            notePath: 'work/Work achievements.md',
+            property: 'work-achievements',
+            section: 'day',
+            label: 'Write work achievements',
+            schedule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+            heading: '{{day}}',
+            retired: false,
+        });
+        // 2026-12-11 is a Friday, 2026-12-12 a Saturday.
+        const onFriday = dailyHabitOccursOn(habit!, '2026-12-11');
+        const onSaturday = dailyHabitOccursOn(habit!, '2026-12-12');
+        const link = dailyHabitLinkPath(habit!, '2026-12-11');
+
+        expect(onFriday).toBe(true);
+        expect(onSaturday).toBe(false);
+        expect(link).toBe('work/Work achievements#2026-12-11');
+    });
+
+    it('expects a habit without a schedule every day, and links to its note without a heading', () => {
+        const [habit] = readValid([
+            {
+                path: 'Shower.md',
+                frontmatter: {
+                    'daily-habit': 'shower',
+                    'daily-habit-section': 'morning',
+                },
+            },
+        ]);
+
+        const occurs = dailyHabitOccursOn(habit!, '2026-12-12');
+        const link = dailyHabitLinkPath(habit!, '2026-12-12');
+
+        expect(occurs).toBe(true);
+        expect(link).toBe('Shower');
     });
 
     it('reports and skips invalid definitions and duplicate properties', () => {
@@ -93,8 +153,8 @@ describe('readDailyHabits', () => {
                 path: 'Note 3.md',
                 frontmatter: {
                     ...valid,
-                    'daily-habit': 'day-habit',
-                    'daily-habit-section': 'day',
+                    'daily-habit': 'noon-habit',
+                    'daily-habit-section': 'noon',
                 },
             },
             {
@@ -113,6 +173,30 @@ describe('readDailyHabits', () => {
                     'daily-habit-retired': 'yes',
                 },
             },
+            {
+                path: 'Note 6.md',
+                frontmatter: {
+                    ...valid,
+                    'daily-habit': 'scheduled',
+                    'daily-habit-schedule': 'every sunday',
+                },
+            },
+            {
+                path: 'Note 7.md',
+                frontmatter: {
+                    ...valid,
+                    'daily-habit': 'labelled',
+                    'daily-habit-label': ' ',
+                },
+            },
+            {
+                path: 'Note 8.md',
+                frontmatter: {
+                    ...valid,
+                    'daily-habit': 'headed',
+                    'daily-habit-heading': '{{week}}',
+                },
+            },
         ], (path, property) => invalid.push(`${path} ${property}`));
         const properties = habits.map(({ property }) => property);
 
@@ -123,6 +207,9 @@ describe('readDailyHabits', () => {
             'Note 3.md daily-habit-section',
             'Note 4.md daily-habit-order',
             'Note 5.md daily-habit-retired',
+            'Note 6.md daily-habit-schedule',
+            'Note 7.md daily-habit-label',
+            'Note 8.md daily-habit-heading',
         ]);
     });
 });

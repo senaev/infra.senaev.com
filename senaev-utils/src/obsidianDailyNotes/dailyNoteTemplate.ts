@@ -4,7 +4,7 @@ import {
     type ReminderNote, type ReminderSource, hasReminder, renderReminders,
 } from './dailyReminders';
 import {
-    type DailyHabitSection, hasDailyHabit, readDailyHabits,
+    DAILY_HABIT_SECTIONS, dailyHabitOccursOn, hasDailyHabit, readDailyHabits,
 } from './dailyHabits';
 
 /**
@@ -65,21 +65,16 @@ export function definesDailyNoteContent(frontmatter: ReminderNote['frontmatter']
     return hasReminder(frontmatter) || hasDailyHabit(frontmatter);
 }
 
-const SECTION_ORDER: readonly DailyHabitSection[] = [
-    'morning',
-    'evening',
-];
-
 /**
- * The properties of the habits that a new daily note starts with, empty: the active habits, morning
- * first. The paths of all habit notes, retired ones too, so their morning and evening reminders,
- * which the habits replace, are not written as checkboxes.
+ * The properties of the habits that a new daily note of `day` starts with, empty: the active habits
+ * that its schedule expects that day, morning first, then day, then evening. The paths of all habit
+ * notes, retired ones too, so their reminders, which the habits replace, are not written as checkboxes.
  */
-function readTemplateHabits(source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
+function readTemplateHabits(day: string, source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
     const habits = readDailyHabits(source.notes, (path, property) => source.onInvalidReminder?.(path, property));
     const properties = habits
-        .filter(({ retired }) => !retired)
-        .sort((left, right) => SECTION_ORDER.indexOf(left.section) - SECTION_ORDER.indexOf(right.section))
+        .filter((habit) => !habit.retired && dailyHabitOccursOn(habit, day))
+        .sort((left, right) => DAILY_HABIT_SECTIONS.indexOf(left.section) - DAILY_HABIT_SECTIONS.indexOf(right.section))
         .map(({ property }) => property);
     const paths = habits.map(({ notePath }) => notePath);
 
@@ -107,7 +102,7 @@ sort by function window.senaevPersonalTools.sortKeyForDaily({task})
 
 ---
 
-${renderReminders(day, 'day', source, path)}
+${renderReminders(day, 'day', withoutHabits, path)}
 ---
 
 ${DIARY_RECORD_MARKER}
@@ -138,7 +133,7 @@ function addEmptyProperties(frontmatter: string, properties: readonly string[]):
  * are checkboxes.
  */
 export function renderDailyNote(day: string, reminders: ReminderSource = { notes: [] }): string {
-    const { properties, habitPaths } = readTemplateHabits(reminders);
+    const { properties, habitPaths } = readTemplateHabits(day, reminders);
     const body = renderDailyNoteBody(day, reminders, habitPaths);
 
     return properties.length === 0 ? body : `${addEmptyProperties('---\n---\n', properties)}${body}`;
@@ -166,10 +161,38 @@ export function initializeDailyNote(path: string, content: string, reminders?: R
 
     if (frontmatter?.[1] !== undefined && frontmatter[2]?.trim() === '') {
         const source = reminders ?? { notes: [] };
-        const { properties, habitPaths } = readTemplateHabits(source);
+        const { properties, habitPaths } = readTemplateHabits(day, source);
 
         return `${addEmptyProperties(frontmatter[1], properties)}\n${renderDailyNoteBody(day, source, habitPaths)}`;
     }
 
     return content;
+}
+
+const DASH_LINE = /^---[ \t]*$/u;
+
+/**
+ * The line (0-based) that the day habits of a daily note are shown below: the first thematic break
+ * (`---` after an empty line) of the body, which the template puts after the reminders query, where
+ * the day reminders were. `null` when the note has none, e.g. an old note or one edited by hand.
+ */
+export function dailyNoteDayHabitsLine(content: string): number | null {
+    const lines = content.split(/\r?\n/u);
+    let start = 0;
+
+    if (DASH_LINE.test(lines[0] ?? '')) {
+        const closing = lines.findIndex((line, index) => index > 0 && DASH_LINE.test(line));
+
+        start = closing === -1 ? lines.length : closing + 1;
+    }
+
+    for (let index = start; index < lines.length; index++) {
+        const previous = index === start ? '' : lines[index - 1] ?? '';
+
+        if (DASH_LINE.test(lines[index] ?? '') && previous.trim() === '') {
+            return index;
+        }
+    }
+
+    return null;
 }

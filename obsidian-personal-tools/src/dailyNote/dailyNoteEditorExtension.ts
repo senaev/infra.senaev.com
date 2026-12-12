@@ -3,18 +3,22 @@ import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/v
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { getDailyNoteDate } from './dailyNotePath';
 import {
+	hasDailyHabitsOf,
+	renderDailyNoteDayContent,
 	renderDailyNoteFooterContent,
 	renderDailyNoteHeaderContent,
 	type DailyDefinitions,
 	type DailyNoteData,
 } from './dailyNoteContent';
 import { readDailyMetricValue } from 'senaev-utils/src/obsidianDailyNotes/dailyMetrics';
+import { dailyNoteDayHabitsLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { readDailyHabitValue } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 
 const WIDGET_CLASS = 'senaev-daily-note-widget';
 
-type WidgetPosition = 'header' | 'footer';
+/** `header-with-day` is the header of a note whose body has no place for the day habits. */
+type WidgetPosition = 'header' | 'header-with-day' | 'day' | 'footer';
 
 /** The frontmatter of the editor text, which is newer than the metadata cache while typing. */
 function readFrontmatter(text: string): Readonly<Record<string, unknown>> | undefined {
@@ -73,8 +77,10 @@ class DailyNoteWidget extends WidgetType {
 		const el = activeDocument.createElement('div');
 		el.classList.add(WIDGET_CLASS);
 
-		if (this.position === 'header') {
-			renderDailyNoteHeaderContent(this.app, el, this.note, this.definitions);
+		if (this.position === 'header' || this.position === 'header-with-day') {
+			renderDailyNoteHeaderContent(this.app, el, this.note, this.definitions, this.position === 'header-with-day');
+		} else if (this.position === 'day') {
+			renderDailyNoteDayContent(this.app, el, this.note, this.definitions);
 		} else {
 			renderDailyNoteFooterContent(this.app, el, this.note, this.definitions);
 		}
@@ -87,7 +93,7 @@ class DailyNoteWidget extends WidgetType {
 	}
 }
 
-/** Builds the (at most two) block decorations for the top/bottom widgets. */
+/** Builds the block decorations: the header, the day habits below the first `---` of the body, the footer. */
 function buildDecorations(state: EditorState, app: App, definitions: DailyDefinitions): DecorationSet {
 	const file: TFile | null = state.field(editorInfoField, false)?.file ?? null;
 	const noteDate = getDailyNoteDate(file);
@@ -98,18 +104,32 @@ function buildDecorations(state: EditorState, app: App, definitions: DailyDefini
 
 	const builder = new RangeSetBuilder<Decoration>();
 	const docLength = state.doc.length;
-	const needsFrontmatter = definitions.metrics.items.length > 0 || definitions.habits.items.length > 0;
+	const needsText = definitions.metrics.items.length > 0 || definitions.habits.items.length > 0;
+	const text = needsText ? state.doc.toString() : '';
 	const note: DailyNoteData = {
 		file,
 		noteDate,
-		frontmatter: needsFrontmatter ? readFrontmatter(state.doc.toString()) : undefined,
+		frontmatter: needsText ? readFrontmatter(text) : undefined,
 	};
+	const dayLine = hasDailyHabitsOf(note, definitions, 'day') ? dailyNoteDayHabitsLine(text) : null;
 
 	builder.add(
 		0,
 		0,
-		Decoration.widget({ widget: new DailyNoteWidget(app, note, 'header', definitions), side: -1, block: true }),
+		Decoration.widget({
+			widget: new DailyNoteWidget(app, note, dayLine === null ? 'header-with-day' : 'header', definitions),
+			side: -1,
+			block: true,
+		}),
 	);
+	if (dayLine !== null) {
+		const { to } = state.doc.line(dayLine + 1);
+		builder.add(
+			to,
+			to,
+			Decoration.widget({ widget: new DailyNoteWidget(app, note, 'day', definitions), side: 1, block: true }),
+		);
+	}
 	builder.add(
 		docLength,
 		docLength,
