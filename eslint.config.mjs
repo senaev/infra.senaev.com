@@ -60,24 +60,9 @@ export default [
         },
     },
     pluginJs.configs.recommended,
+    // No type-aware rules: they need a TypeScript program for every package, which took half of
+    // the lint time. Type errors are the job of `npm run typecheck`.
     ...tseslint.configs.recommended,
-    {
-        files: ['**/*.{ts,tsx}'],
-        languageOptions: {
-            parserOptions: {
-                // projectService resolves the nearest tsconfig.json per file, which is how one
-                // root config type-checks six packages that each own their compiler options.
-                // allowDefaultProject covers root config files no package includes.
-                projectService: {
-                    allowDefaultProject: ['*.ts'],
-                },
-                tsconfigRootDir: import.meta.dirname,
-            },
-        },
-        rules: {
-            '@typescript-eslint/await-thenable': 'error',
-        },
-    },
     {
         files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
         languageOptions: reactRecommended.languageOptions,

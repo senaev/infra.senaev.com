@@ -10,8 +10,8 @@
   },
   "scripts": {
     "ci:all": "bash scripts/ci-all.sh",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "eslint . --cache --cache-strategy content",
+    "lint:fix": "eslint . --fix --cache --cache-strategy content",
     "typecheck": "node scripts/typecheck.mts",
     "test": "vitest --run --project=\"*-unit\" --project=senaev-utils-pure",
     "test:watch": "vitest --project=\"*-unit\" --project=senaev-utils-pure",
