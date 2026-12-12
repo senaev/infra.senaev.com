@@ -3,7 +3,9 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { migrateDailyNote } from './migrateDailyNote';
+import {
+    createCheckResolver, migrateDailyNote, repeatedTexts, type DailyNoteMigrationInput,
+} from './migrateDailyNote';
 
 function check(notePath: string, name: string, section: DiaryCheck['section']): DiaryCheck {
     return {
@@ -23,6 +25,17 @@ const checks = [
     check('topics/Blog.md', 'blog_post', 'day'),
     check('people/@friend.md', 'call_friend', 'day'),
 ];
+const notePaths = [
+    ...checks.map(({ notePath }) => notePath),
+    'topics/Some topic.md',
+];
+const BLOG_LINE = '- [-] Write [[Blog]] post ❌ DATE';
+
+const DEFAULT_INPUT: DailyNoteMigrationInput = {
+    checks,
+    resolveCheck: createCheckResolver(checks, notePaths),
+    acceptedTexts: new Set(['Write [[Blog]] post']),
+};
 
 const note = [
     '',
@@ -48,7 +61,7 @@ const note = [
 
 describe('migrateDailyNote', () => {
     it('moves the checks into frontmatter, morning first, and drops the separator of the evening ones', () => {
-        const migration = migrateDailyNote(note, checks);
+        const migration = migrateDailyNote(note, DEFAULT_INPUT);
 
         expect(migration.status).toBe('changed');
         if (migration.status !== 'changed') {
@@ -80,7 +93,7 @@ describe('migrateDailyNote', () => {
         expect(migration.content).toBe(expected);
         expect(shapes).toEqual([
             '- [x] [[☀️ Shower]] ✅ DATE',
-            '- [-] Write [[Blog]] post ❌ DATE',
+            BLOG_LINE,
             '- [ ] [[@friend|Call a friend]]',
             '- [x] [[habits/🌙 Journal|🌙 Journal]] ✅ DATE',
         ]);
@@ -95,7 +108,7 @@ describe('migrateDailyNote', () => {
     it('keeps a value that the note has, fills an empty one and keeps the other properties', () => {
         const withFrontmatter = `---\ntags: [daily]\ndiary_check-shower: false\ndiary_check-journal:\n---\n${note}`;
 
-        const migration = migrateDailyNote(withFrontmatter, checks);
+        const migration = migrateDailyNote(withFrontmatter, DEFAULT_INPUT);
 
         expect(migration.status).toBe('changed');
         if (migration.status !== 'changed') {
@@ -112,16 +125,17 @@ describe('migrateDailyNote', () => {
         ]);
     });
 
-    it('leaves tasks and checkboxes without a check note as they are', () => {
+    it('leaves tasks, checkboxes without a check note, and check links with text that does not repeat', () => {
         const content = [
             '- [ ] Buy a gift for [[@friend]] 📅 2026-11-05',
+            '- [ ] Buy a gift for [[@friend]]',
             '- [x] [[Some topic]] ✅ 2026-11-05',
             '- [x] Plain task',
             '- [x] [[☀️ Shower]]',
             '',
         ].join('\n');
 
-        const migration = migrateDailyNote(content, checks);
+        const migration = migrateDailyNote(content, DEFAULT_INPUT);
 
         expect(migration.status).toBe('changed');
         if (migration.status !== 'changed') {
@@ -133,12 +147,14 @@ describe('migrateDailyNote', () => {
             'diary_check-shower: true',
             '---',
             '- [ ] Buy a gift for [[@friend]] 📅 2026-11-05',
+            '- [ ] Buy a gift for [[@friend]]',
             '- [x] [[Some topic]] ✅ 2026-11-05',
             '- [x] Plain task',
             '',
         ].join('\n');
 
         expect(migration.content).toBe(expected);
+        expect(migration.uncertain).toEqual(['Buy a gift for [[@friend]]']);
         expect(migration.otherCheckboxes).toEqual([
             '- [ ] Buy a gift for [[@friend]] 📅 DATE',
             '- [x] [[Some topic]] ✅ DATE',
@@ -147,22 +163,63 @@ describe('migrateDailyNote', () => {
     });
 
     it('does not change a note without checks', () => {
-        const migration = migrateDailyNote('Diary text\n- [x] Plain task\n', checks);
+        const migration = migrateDailyNote('Diary text\n- [x] Plain task\n', DEFAULT_INPUT);
 
         expect(migration).toEqual({
             status: 'unchanged',
             otherCheckboxes: ['- [x] Plain task'],
+            uncertain: [],
         });
     });
 
     it('skips a note that marks a check twice with different values, or has Windows line endings', () => {
-        const twice = migrateDailyNote('- [x] [[☀️ Shower]]\n- [-] [[☀️ Shower]]\n', checks);
-        const windows = migrateDailyNote('- [x] [[☀️ Shower]]\r\n', checks);
+        const twice = migrateDailyNote('- [x] [[☀️ Shower]]\n- [-] [[☀️ Shower]]\n', DEFAULT_INPUT);
+        const windows = migrateDailyNote('- [x] [[☀️ Shower]]\r\n', DEFAULT_INPUT);
 
         expect(twice).toEqual({
             status: 'skipped',
             reason: 'diary_check-shower is marked twice with different values',
         });
         expect(windows.status).toBe('skipped');
+    });
+});
+
+describe('createCheckResolver', () => {
+    it('resolves a link with a folder by path, and a bare name only when no other note has it', () => {
+        const resolve = createCheckResolver(checks, [
+            ...notePaths,
+            'archive/Blog.md',
+        ]);
+
+        const qualified = resolve('habits/🌙 Journal');
+        const fromRoot = resolve('topics/Blog.md');
+        const otherFolder = resolve('archive/Blog');
+        const ambiguous = resolve('Blog');
+        const unique = resolve('@friend');
+
+        expect(qualified?.property).toBe('diary_check-journal');
+        expect(fromRoot?.property).toBe('diary_check-blog_post');
+        expect(otherFolder).toBeUndefined();
+        expect(ambiguous).toBeUndefined();
+        expect(unique?.property).toBe('diary_check-call_friend');
+    });
+});
+
+describe('repeatedTexts', () => {
+    it('keeps the texts that appear on enough notes, counting a note once', () => {
+        const texts = repeatedTexts([
+            [
+                'a',
+                'a',
+                'b',
+            ],
+            ['a'],
+            [
+                'a',
+                'b',
+            ],
+        ], 3);
+
+        expect(texts).toEqual(new Set(['a']));
     });
 });

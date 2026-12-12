@@ -54,6 +54,7 @@ export function formatMigrationReport(month: string, apply: boolean, checkCount:
     const written = changed.flatMap(({ written: properties }) => Object.values(properties));
     const converted = changed.flatMap(({ converted: lines }) => lines.map(({ shape, property }) => `${shape}  →  ${property}`));
     const others = results.flatMap(({ migration }) => migration.status === 'skipped' ? [] : migration.otherCheckboxes);
+    const uncertain = results.flatMap(({ day, migration }) => migration.status === 'skipped' ? [] : migration.uncertain.map((text) => `${day}  ${text}`));
     const kept = changed.flatMap(({ day, kept: values }) => values.map(({
         property, existing, checkbox,
     }) => `  ${day}: ${property} stays ${valueName(existing)} (checkbox ${valueName(checkbox)})`));
@@ -66,6 +67,9 @@ export function formatMigrationReport(month: string, apply: boolean, checkCount:
         '',
         'Converted lines:',
         ...grouped(converted),
+        '',
+        `Lines with a check link and other text that does not repeat, left as they are: ${uncertain.length}`,
+        ...uncertain.map((line) => `  ${line}`),
         '',
         `Other checkbox lines, left as they are: ${others.length}`,
         ...grouped(others),

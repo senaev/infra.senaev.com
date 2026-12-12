@@ -13,7 +13,9 @@ import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
 import { IGNORED_DIRECTORIES } from '../telegram-post-sync/ignoredPaths';
 
 import { formatMigrationReport, type NoteResult } from './formatMigrationReport';
-import { migrateDailyNote } from './migrateDailyNote';
+import {
+    createCheckResolver, migrateDailyNote, repeatedTexts,
+} from './migrateDailyNote';
 
 /**
  * One-off: moves the checkboxes of the daily notes of one month into frontmatter (`migrateDailyNote`).
@@ -23,6 +25,8 @@ import { migrateDailyNote } from './migrateDailyNote';
  */
 
 const MONTH = /^\d{4}-\d{2}$/u;
+/** A weekly reminder appears on 4 or 5 days of a month; a task that links to a check note seldom repeats. */
+const MIN_NOTES_OF_A_REMINDER_TEXT = 3;
 
 async function main(): Promise<void> {
     const [
@@ -81,8 +85,10 @@ async function main(): Promise<void> {
     const checks = readDiaryChecks(definitions, (path, property) => {
         throw new Error(`Invalid diary check in ${path}: ${property}`);
     });
+    const resolveCheck = createCheckResolver(checks, files);
     const today = new Date().toISOString().slice(0, 10);
     const results: NoteResult[] = [];
+    const notes: { day: string; absolutePath: string; content: string }[] = [];
 
     for (const path of files.sort()) {
         const day = dailyDateFromPath(path);
@@ -104,7 +110,34 @@ async function main(): Promise<void> {
 
         const absolutePath = join(root, path);
         const content = await readFile(absolutePath, 'utf8');
-        const migration = migrateDailyNote(content, checks);
+
+        notes.push({
+            day,
+            absolutePath,
+            content,
+        });
+    }
+
+    // First pass: the lines with other text around the check link that repeat, as reminders do.
+    const uncertainByNote = notes.map(({ content }) => {
+        const migration = migrateDailyNote(content, {
+            checks,
+            resolveCheck,
+            acceptedTexts: new Set(),
+        });
+
+        return migration.status === 'skipped' ? [] : migration.uncertain;
+    });
+    const acceptedTexts = repeatedTexts(uncertainByNote, MIN_NOTES_OF_A_REMINDER_TEXT);
+
+    for (const {
+        day, absolutePath, content,
+    } of notes) {
+        const migration = migrateDailyNote(content, {
+            checks,
+            resolveCheck,
+            acceptedTexts,
+        });
 
         if (apply && migration.status === 'changed') {
             await replaceFileAtomically(absolutePath, migration.content);
@@ -115,6 +148,8 @@ async function main(): Promise<void> {
             migration,
         });
     }
+
+    results.sort((left, right) => left.day.localeCompare(right.day));
 
     const report = formatMigrationReport(month, apply, checks.length, results);
 
