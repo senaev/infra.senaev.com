@@ -49,7 +49,8 @@ export function expandReminderHeading(template: string, day: string): string | u
     return valid && heading && !/[[\]|#^{}\r\n]/u.test(heading) ? heading : undefined;
 }
 
-function noteName(path: string): string {
+/** The name of a note without its folder and `.md`: `wiki/Gym.md` gives `Gym`. */
+export function noteName(path: string): string {
     return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
 }
 

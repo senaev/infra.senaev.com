@@ -170,6 +170,7 @@ export function initializeDailyNote(path: string, content: string, reminders?: R
 }
 
 const DASH_LINE = /^---[ \t]*$/u;
+const CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 
 /**
  * The line (0-based) that the day habits of a daily note are shown below: the first thematic break
@@ -186,10 +187,26 @@ export function dailyNoteDayHabitsLine(content: string): number | null {
         start = closing === -1 ? lines.length : closing + 1;
     }
 
+    // A `---` inside a fenced code block is code, not a break: track the open fence (``` or ~~~).
+    let fence: string | null = null;
+
     for (let index = start; index < lines.length; index++) {
+        const line = lines[index] ?? '';
+        const marker = CODE_FENCE.exec(line)?.[1];
+
+        if (marker !== undefined) {
+            if (fence === null) {
+                fence = marker;
+            } else if (marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) {
+                fence = null;
+            }
+
+            continue;
+        }
+
         const previous = index === start ? '' : lines[index - 1] ?? '';
 
-        if (DASH_LINE.test(lines[index] ?? '') && previous.trim() === '') {
+        if (fence === null && DASH_LINE.test(line) && previous.trim() === '') {
             return index;
         }
     }

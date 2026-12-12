@@ -383,7 +383,7 @@ describe('daily habits in a new daily note', () => {
 });
 
 describe('dailyNoteDayHabitsLine', () => {
-    it('finds the first thematic break of the body, not the frontmatter fences or a heading underline', () => {
+    it('finds the first thematic break of the body, not the frontmatter fences, a heading underline or code', () => {
         const cases = [
             '---\nshower:\n---\n\nText\n\n---\n\nMore\n\n---\n',
             'Text\n\n---\n',
@@ -391,6 +391,8 @@ describe('dailyNoteDayHabitsLine', () => {
             'Title\n---\n',
             '---\nshower:\n---\n\nText\n',
             '',
+            '```yaml\n\n---\n```\n\n---\n',
+            '~~~~\n\n---\n```\n\n---\n~~~~\n',
         ];
         const lines = cases.map((content) => dailyNoteDayHabitsLine(content));
 
@@ -400,6 +402,8 @@ describe('dailyNoteDayHabitsLine', () => {
             2,
             null,
             null,
+            null,
+            5,
             null,
         ]);
     });

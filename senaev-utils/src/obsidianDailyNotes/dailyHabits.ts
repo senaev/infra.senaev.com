@@ -4,7 +4,9 @@ import { isString } from '../utils/String/isString';
 import { isoDayToUtcDate } from '../obsidianReminders/isoDay';
 
 import { isDailyPropertyName } from './dailyMetrics';
-import { type ReminderNote, expandReminderHeading } from './dailyReminders';
+import {
+    type ReminderNote, expandReminderHeading, noteName,
+} from './dailyReminders';
 import { ruleOccursOn } from './ruleOccursOn';
 
 export type DailyHabitSection = 'morning' | 'day' | 'evening';
@@ -92,10 +94,6 @@ function isValidLabel(value: unknown): value is string {
 
 function isValidHeading(value: unknown): value is string {
     return isString(value) && expandReminderHeading(value, '2000-01-01') !== undefined;
-}
-
-function noteName(path: string): string {
-    return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/iu, '');
 }
 
 /** Whether a new daily note of `day` (`YYYY-MM-DD`) expects `habit`, by its schedule. */
