@@ -6,10 +6,10 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { withFileMutations } from 'senaev-utils/src/files/withFileMutation';
+import { type ReminderNote, type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import {
-    hasReminder, type ReminderNote, type ReminderSource,
-} from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
-import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+    dailyNotePath, definesDailyNoteContent, initializeDailyNote,
+} from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     DIARY_RECORD_END, formatDiaryRecordStart, insertDiaryRecords,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
@@ -78,7 +78,8 @@ async function readReminderSource(config: VaultToolsConfig, execution: CommandEx
             const content = await readTextFile(absolutePath, execution);
             const frontmatter = parseNoteFrontmatter(content);
 
-            if (frontmatter && hasReminder(frontmatter)) {
+            // Reminders and daily habits: the template writes both into a new daily note.
+            if (frontmatter && definesDailyNoteContent(frontmatter)) {
                 notes.push({
                     path,
                     frontmatter,

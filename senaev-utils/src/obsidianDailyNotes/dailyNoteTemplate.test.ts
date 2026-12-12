@@ -275,3 +275,69 @@ describe('initializeDailyNote', () => {
         expect(initializeDailyNoteResult3).toBe(`${yaml}Existing entry`);
     });
 });
+
+describe('daily habits in a new daily note', () => {
+    const path = 'periodic/day/2026-12-13.md';
+    const notes = [
+        {
+            path: 'habits/Journal.md',
+            frontmatter: {
+                'evening-reminder': 'Journal',
+                'daily-habit': 'journal',
+                'daily-habit-section': 'evening',
+            },
+        },
+        {
+            path: 'habits/Shower.md',
+            frontmatter: {
+                'morning-reminder': 'Shower',
+                'daily-habit': 'shower',
+                'daily-habit-section': 'morning',
+            },
+        },
+        {
+            path: 'habits/Old.md',
+            frontmatter: {
+                'evening-reminder': 'Old',
+                'daily-habit': 'old',
+                'daily-habit-section': 'evening',
+                'daily-habit-retired': true,
+            },
+        },
+        {
+            path: 'Calendar.md',
+            frontmatter: { 'day-reminder': 'Check the calendar' },
+        },
+    ];
+
+    it('starts with empty properties of the active habits, morning first, instead of their checkboxes', () => {
+        const daily = renderDailyNote('2026-12-13', { notes });
+
+        expect(daily).toMatch(/^---\nshower:\njournal:\n---\n\n```tasks\n/u);
+        expect(daily).toContain('- [ ] [[Calendar|Check the calendar]]\n');
+        expect(daily).not.toContain('Shower');
+        expect(daily).not.toContain('Journal');
+        expect(daily).not.toContain('Old');
+        expect(daily).toMatch(/⬆️ Daily Note ⬆️\n$/u);
+    });
+
+    it('keeps an evening section for evening reminders that are not habits', () => {
+        const daily = renderDailyNote('2026-12-13', {
+            notes: [
+                ...notes,
+                {
+                    path: 'Lights.md',
+                    frontmatter: { 'evening-reminder': 'Lights off' },
+                },
+            ],
+        });
+
+        expect(daily).toMatch(/⬆️ Daily Note ⬆️\n\n---\n\n- \[ \] \[\[Lights\|Lights off\]\]\n$/u);
+    });
+
+    it('adds the missing habit properties to existing frontmatter', () => {
+        const initialized = initializeDailyNote(path, '---\ntags: [daily]\nshower: true\n---\n', { notes });
+
+        expect(initialized).toMatch(/^---\ntags: \[daily\]\nshower: true\njournal:\n---\n\n\n```tasks\n/u);
+    });
+});

@@ -1,6 +1,11 @@
 import { isIsoDay } from '../obsidianReminders/isoDay';
 
-import { type ReminderSource, renderReminders } from './dailyReminders';
+import {
+    type ReminderNote, type ReminderSource, hasReminder, renderReminders,
+} from './dailyReminders';
+import {
+    type DailyHabitSection, hasDailyHabit, readDailyHabits,
+} from './dailyHabits';
 
 /**
  * The daily note template of the owner's vault. Shared by the senaev-personal-tools Obsidian
@@ -55,26 +60,87 @@ export function dailyNotePathForRootNote(path: string): string | null {
     return match?.[1] !== undefined && isDailyNoteDate(match[1]) ? `${DAILY_NOTE_FOLDER}${match[1]}.md` : null;
 }
 
-/** The complete editable daily note; headers and footers remain plugin widgets. */
-export function renderDailyNote(day: string, reminders: ReminderSource = { notes: [] }): string {
+/** Whether a note's frontmatter adds something to a new daily note: a reminder or a daily habit. */
+export function definesDailyNoteContent(frontmatter: ReminderNote['frontmatter']): boolean {
+    return hasReminder(frontmatter) || hasDailyHabit(frontmatter);
+}
+
+const SECTION_ORDER: readonly DailyHabitSection[] = [
+    'morning',
+    'evening',
+];
+
+/**
+ * The properties of the habits that a new daily note starts with, empty: the active habits, morning
+ * first. The paths of all habit notes, retired ones too, so their morning and evening reminders,
+ * which the habits replace, are not written as checkboxes.
+ */
+function readTemplateHabits(source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
+    const habits = readDailyHabits(source.notes, (path, property) => source.onInvalidReminder?.(path, property));
+    const properties = habits
+        .filter(({ retired }) => !retired)
+        .sort((left, right) => SECTION_ORDER.indexOf(left.section) - SECTION_ORDER.indexOf(right.section))
+        .map(({ property }) => property);
+    const paths = habits.map(({ notePath }) => notePath);
+
+    return {
+        properties,
+        habitPaths: new Set(paths),
+    };
+}
+
+/** The body of a new daily note, without frontmatter. */
+function renderDailyNoteBody(day: string, source: ReminderSource, habitPaths: ReadonlySet<string>): string {
     const path = dailyNotePath(day);
+    const withoutHabits: ReminderSource = {
+        ...source,
+        notes: source.notes.filter((note) => !habitPaths.has(note.path)),
+    };
+    const evening = renderReminders(day, 'evening', withoutHabits, path);
+    const eveningSection = evening === '' ? '' : `\n---\n\n${evening}`;
 
     return `
-${renderReminders(day, 'morning', reminders, path)}\`\`\`tasks
+${renderReminders(day, 'morning', withoutHabits, path)}\`\`\`tasks
 filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})
 sort by function window.senaevPersonalTools.sortKeyForDaily({task})
 \`\`\`
 
 ---
 
-${renderReminders(day, 'day', reminders, path)}
+${renderReminders(day, 'day', source, path)}
 ---
 
 ${DIARY_RECORD_MARKER}
+${eveningSection}`;
+}
 
----
+/**
+ * Adds `property:` lines, with empty values, for each of `properties` that the frontmatter block
+ * (`---` … `---`) does not have yet, right before its closing line.
+ */
+function addEmptyProperties(frontmatter: string, properties: readonly string[]): string {
+    const missing = properties.filter((property) => !new RegExp(`^${property}[ \\t]*:`, 'mu').test(frontmatter));
 
-${renderReminders(day, 'evening', reminders, path)}`;
+    if (missing.length === 0) {
+        return frontmatter;
+    }
+
+    const closing = frontmatter.lastIndexOf('---');
+    const lines = missing.map((property) => `${property}:\n`).join('');
+
+    return `${frontmatter.slice(0, closing)}${lines}${frontmatter.slice(closing)}`;
+}
+
+/**
+ * The complete editable daily note; headers and footers remain plugin widgets. The morning and evening
+ * habits are empty frontmatter properties, which the plugin shows as switches; the other reminders
+ * are checkboxes.
+ */
+export function renderDailyNote(day: string, reminders: ReminderSource = { notes: [] }): string {
+    const { properties, habitPaths } = readTemplateHabits(reminders);
+    const body = renderDailyNoteBody(day, reminders, habitPaths);
+
+    return properties.length === 0 ? body : `${addEmptyProperties('---\n---\n', properties)}${body}`;
 }
 
 const FRONTMATTER = /^(---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$))([\s\S]*)$/;
@@ -98,7 +164,10 @@ export function initializeDailyNote(path: string, content: string, reminders?: R
     const frontmatter = FRONTMATTER.exec(content);
 
     if (frontmatter?.[1] !== undefined && frontmatter[2]?.trim() === '') {
-        return `${frontmatter[1]}\n${renderDailyNote(day, reminders)}`;
+        const source = reminders ?? { notes: [] };
+        const { properties, habitPaths } = readTemplateHabits(source);
+
+        return `${addEmptyProperties(frontmatter[1], properties)}\n${renderDailyNoteBody(day, source, habitPaths)}`;
     }
 
     return content;

@@ -9,6 +9,7 @@ import { buildCalendarModel } from './calendarModel';
 import {
     buildMentionCalendar,
     buildReminderCalendar,
+    habitCalendarEntries,
     linksToNote,
     reminderCalendarEntries,
     wikiLinkPaths,
@@ -351,5 +352,86 @@ describe('buildYearGrid', () => {
         const filteredItems = february?.weeks.flat().filter((day) => day !== null);
 
         expect(filteredItems).toHaveLength(29);
+    });
+});
+
+describe('habitCalendarEntries and buildReminderCalendar with habits', () => {
+    const habit = {
+        notePath: 'health/Gym.md',
+        property: 'gym',
+        section: 'morning' as const,
+        retired: false,
+    };
+
+    it('reads done, cancelled and open from the frontmatter of daily notes', () => {
+        const entries = habitCalendarEntries([
+            {
+                path: 'periodic/day/2026-12-01.md',
+                frontmatter: { gym: true },
+            },
+            {
+                path: 'periodic/day/2026-12-02.md',
+                frontmatter: { gym: false },
+            },
+            {
+                path: 'periodic/day/2026-12-03.md',
+                frontmatter: { gym: null },
+            },
+            {
+                path: 'periodic/day/2026-12-04.md',
+                frontmatter: { other: true },
+            },
+            {
+                path: 'periodic/day/2026-12-05.md',
+                frontmatter: undefined,
+            },
+            {
+                path: 'Other.md',
+                frontmatter: { gym: true },
+            },
+        ], habit);
+
+        expect(entries).toEqual([
+            {
+                day: '2026-12-01',
+                kind: 'done',
+            },
+            {
+                day: '2026-12-02',
+                kind: 'cancelled',
+            },
+            {
+                day: '2026-12-03',
+                kind: 'open',
+            },
+        ]);
+    });
+
+    it('prefers the habit value over a checkbox of the same day', () => {
+        const reminders = [
+            {
+                path: 'periodic/day/2026-12-01.md',
+                description: '[[Gym]]',
+                status: 'open' as const,
+            },
+            {
+                path: 'periodic/day/2026-11-30.md',
+                description: '[[Gym]]',
+                status: 'done' as const,
+            },
+        ];
+        const habitEntries = habitCalendarEntries([
+            {
+                path: 'periodic/day/2026-12-01.md',
+                frontmatter: { gym: true },
+            },
+        ], habit);
+        const model = buildReminderCalendar(reminders, GYM, resolveLink, habitEntries);
+
+        expect(model.counts).toEqual({
+            open: 0,
+            cancelled: 0,
+            done: 2,
+        });
     });
 });
