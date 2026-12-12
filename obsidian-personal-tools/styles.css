@@ -261,7 +261,8 @@ a.senaev-calendar-cell:hover {
    footer (`daily-habit`). In front of each name, a two-part bar like the metric selector: ✓ done and
    ✕ skipped, dark until hovered or selected, then in the color the plugin sets
    (`--senaev-daily-habit-color`: the green and the red of the metric gradient). The item has its state
-   in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. */
+   in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. The
+   name is plain text and a small link icon after it opens the habit note. */
 
 .senaev-daily-habits {
 	margin-block: var(--size-4-3);
@@ -317,11 +318,27 @@ a.senaev-calendar-cell:hover {
 	color: white;
 }
 
-.senaev-daily-habits-item[data-habit="done"] > a,
-.senaev-daily-habits-item[data-habit="skipped"] > a {
-	color: var(--text-muted);
+.senaev-daily-habits-name {
+	color: var(--text-normal);
 }
 
-.senaev-daily-habits-item[data-habit="skipped"] > a {
+.senaev-daily-habits-item[data-habit="skipped"] .senaev-daily-habits-name {
+	color: var(--text-muted);
 	text-decoration: line-through;
+}
+
+/* The same color visited or not, so the link never changes how the habit looks. */
+.senaev-daily-habits-link,
+.senaev-daily-habits-link:visited {
+	display: inline-flex;
+	align-items: center;
+	margin-inline-start: calc(-1 * var(--size-2-2));
+	padding: var(--size-2-1);
+	color: var(--text-faint);
+	text-decoration: none;
+}
+
+.senaev-daily-habits-link svg {
+	width: var(--icon-xs, 14px);
+	height: var(--icon-xs, 14px);
 }

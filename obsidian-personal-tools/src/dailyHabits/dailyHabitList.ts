@@ -1,4 +1,4 @@
-import { App, Notice, TFile } from 'obsidian';
+import { App, Notice, TFile, setIcon } from 'obsidian';
 import { readDailyHabitValue, type DailyHabit, type DailyHabitValue } from 'senaev-utils/src/obsidianDailyNotes/dailyHabits';
 import { dailyMetricQualityColor } from 'senaev-utils/src/obsidianDailyNotes/dailyMetricColor';
 import { attachInternalLink } from '../dailyNote/internalLink';
@@ -52,8 +52,13 @@ export function renderDailyHabitList(
 			return button;
 		});
 
+		// The name is plain text, the same in every state; a link icon after it opens the note, so no
+		// visited-link style changes how the name looks.
 		const target = habit.notePath.replace(/\.md$/i, '');
-		const link = itemEl.createEl('a', { cls: 'internal-link', text: target.slice(target.lastIndexOf('/') + 1) });
+		itemEl.createSpan({ cls: `${LIST_CLASS}-name`, text: target.slice(target.lastIndexOf('/') + 1) });
+		const link = itemEl.createEl('a', { cls: `${LIST_CLASS}-link clickable-icon` });
+		link.setAttribute('aria-label', 'Open note');
+		setIcon(link, 'link');
 		attachInternalLink(app, link, target);
 
 		const show = (): void => {
