@@ -8,7 +8,7 @@ import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 
 import { createCertificates } from './certificates';
 import { CODEX_REVIEW_PATH, createCodexReviewListener } from './codexReview';
-import { createGitHubAppTokenSource } from './githubAppToken';
+import { createGitCredentialsSource, createGitHubAppTokenSource } from './githubAppToken';
 import { createMitmProxy, type LogEntry } from './proxy';
 import { parseRules, type Variables } from './rules';
 
@@ -33,6 +33,7 @@ const githubAppToken = createGitHubAppTokenSource({
 const variables: Variables = {
     ...process.env,
     GITHUB_APP_TOKEN: githubAppToken,
+    GITHUB_APP_GIT_CREDENTIALS: createGitCredentialsSource(githubAppToken),
 };
 
 const rulesJson = requireEnv('MITM_RULES');

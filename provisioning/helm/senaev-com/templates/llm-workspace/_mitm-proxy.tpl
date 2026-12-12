@@ -62,6 +62,10 @@
   mountPath: /usr/local/bin/request-codex-review
   subPath: request-codex-review
   readOnly: true
+- name: mitm-proxy-gh
+  mountPath: /etc/gitconfig
+  subPath: gitconfig
+  readOnly: true
 {{- end -}}
 
 {{- define "senaev-com.llmWorkspace.mitmProxy.volumes" -}}
@@ -96,4 +100,11 @@ data:
     fi
     exec curl --silent --show-error --fail-with-body --noproxy '*' -X POST \
       "http://127.0.0.1:{{ .Values.mitmProxy.port }}/codex-review/$1/$2"
+  gitconfig: |
+    [url "https://github.com/"]
+      insteadOf = git@github.com:
+      insteadOf = ssh://git@github.com/
+    [http "https://github.com/"]
+      proxy = http://127.0.0.1:{{ .Values.mitmProxy.port }}
+      sslCAInfo = /mitm-proxy/ca-bundle.crt
 {{- end -}}

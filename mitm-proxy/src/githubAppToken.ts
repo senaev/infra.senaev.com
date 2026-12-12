@@ -98,6 +98,15 @@ export function createGitHubAppTokenSource(options: GitHubAppTokenOptions): Valu
     };
 }
 
+/** HTTP Basic credentials with which git over HTTPS authenticates as the app. */
+export function createGitCredentialsSource(appToken: ValueSource): ValueSource {
+    return async () => {
+        const token = await appToken();
+
+        return Buffer.from(`x-access-token:${token}`).toString('base64');
+    };
+}
+
 function toBase64Url(value: object): string {
     const json = JSON.stringify(value);
 
