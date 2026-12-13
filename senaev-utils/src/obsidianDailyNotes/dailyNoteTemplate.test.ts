@@ -350,8 +350,6 @@ describe('diary checks in a new daily note', () => {
                 path: 'scores/Stress.md',
                 frontmatter: {
                     diary_score: 'stress',
-                    'diary_score-min': 0,
-                    'diary_score-max': 10,
                     'diary_score-order': 2,
                 },
             },
@@ -359,8 +357,6 @@ describe('diary checks in a new daily note', () => {
                 path: 'scores/Feel.md',
                 frontmatter: {
                     diary_score: 'how_i_feel',
-                    'diary_score-min': 0,
-                    'diary_score-max': 10,
                     'diary_score-order': 1,
                 },
             },

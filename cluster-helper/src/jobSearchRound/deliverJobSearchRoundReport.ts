@@ -3,7 +3,9 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 
 import { logger } from '../logger';
 
-import { formatJobSearchRoundAnswer, parseJobSearchRoundAnswer } from './jobSearchRoundAnswer';
+import {
+    formatJobSearchRoundAnswer, type JobSearchRoundRun, parseJobSearchRoundAnswer,
+} from './jobSearchRoundAnswer';
 
 export type JobSearchRoundReport = {
     /** The start time of the round in UTC, `YYYY-MM-DD` and `HH:MM`: the heading of its log record. */
@@ -21,21 +23,20 @@ export type JobSearchRoundReportTargets = {
 };
 
 /** The message of the answer; one that is not the JSON goes as it came, after a warning. */
-export function createJobSearchRoundMessage(answer: string, date: string, time: string): string {
+export function createJobSearchRoundMessage(answer: string, run: JobSearchRoundRun): string {
     const parsed = parseJobSearchRoundAnswer(answer);
 
     if ('answer' in parsed) {
-        return formatJobSearchRoundAnswer(parsed.answer, date, time);
+        return formatJobSearchRoundAnswer(parsed.answer, run);
     }
 
     // The round's recommendations must not be lost.
     logger.warn({
-        date,
-        time,
+        ...run,
         reason: parsed.error,
     }, '⚠️ The job search round answer is not the structured JSON, delivering it as it is');
 
-    return `⚠️ The round didn't answer with the structured JSON (${parsed.error}), so this is its answer as it came.\n\n${answer}`;
+    return `⚠️ The round in ${run.engine} didn't answer with the structured JSON (${parsed.error}), so this is its answer as it came.\n\n${answer}`;
 }
 
 /**

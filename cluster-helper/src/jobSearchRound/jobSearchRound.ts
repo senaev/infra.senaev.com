@@ -5,7 +5,9 @@ import { logger } from '../logger';
 import {
     createJobSearchRoundMessage, deliverJobSearchRoundReport, type JobSearchRoundReportTargets,
 } from './deliverJobSearchRoundReport';
-import { JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA } from './jobSearchRoundAnswer';
+import {
+    JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA, type JobSearchRoundEngine, type JobSearchRoundRun,
+} from './jobSearchRoundAnswer';
 import type { PromptApi } from './promptApi';
 
 export type JobSearchRound = {
@@ -18,9 +20,11 @@ export type JobSearchRound = {
     stop: () => Promise<void>;
 };
 
-export function createJobSearchRoundPrompt(date: string, time: string): string {
+export function createJobSearchRoundPrompt({
+    date, time, engine,
+}: JobSearchRoundRun): string {
     return [
-        `Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now ${date} ${time} UTC.`,
+        `Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now ${date} ${time} UTC. This round runs in ${engine}.`,
         JOB_SEARCH_ROUND_ANSWER_FORMAT,
     ].join('\n\n');
 }
@@ -41,15 +45,29 @@ export function createJobSearchRound({
 }): JobSearchRound {
     let current: { controller: AbortController; done: Promise<void> } | undefined;
 
-    async function runPrompt(prompt: string, signal: AbortSignal): Promise<string> {
-        const request = {
-            prompt,
+    /** Runs the round in the engine; the prompt names the engine, so the log record can name it too. */
+    function runIn(engine: JobSearchRoundEngine, date: string, time: string, signal: AbortSignal) {
+        const promptApi = engine === 'Codex' ? codex : claude;
+
+        return promptApi({
+            prompt: createJobSearchRoundPrompt({
+                date,
+                time,
+                engine,
+            }),
             jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
-        };
-        const claudeResult = await claude(request, signal);
+        }, signal);
+    }
+
+    /** The answer and the engine that gave it. */
+    async function runPrompt(date: string, time: string, signal: AbortSignal): Promise<{ answer: string; engine: JobSearchRoundEngine }> {
+        const claudeResult = await runIn('Claude Code', date, time, signal);
 
         if (claudeResult.ok) {
-            return claudeResult.result;
+            return {
+                answer: claudeResult.result,
+                engine: 'Claude Code',
+            };
         }
 
         if (!claudeResult.limitReached) {
@@ -58,10 +76,13 @@ export function createJobSearchRound({
 
         logger.warn({ message: claudeResult.message }, '⚠️ The Claude limit is used up, running the job search round in Codex');
 
-        const codexResult = await codex(request, signal);
+        const codexResult = await runIn('Codex', date, time, signal);
 
         if (codexResult.ok) {
-            return codexResult.result;
+            return {
+                answer: codexResult.result,
+                engine: 'Codex',
+            };
         }
 
         throw new Error(`Claude Code: the limit is used up. Codex: ${codexResult.message}`);
@@ -77,9 +98,12 @@ export function createJobSearchRound({
             time,
         }, '🆕 Starting a job search round');
 
-        const prompt = createJobSearchRoundPrompt(date, time);
-        const answer = await runPrompt(prompt, signal);
-        const text = createJobSearchRoundMessage(answer, date, time);
+        const { answer, engine } = await runPrompt(date, time, signal);
+        const text = createJobSearchRoundMessage(answer, {
+            date,
+            time,
+            engine,
+        });
         const failures = await deliverJobSearchRoundReport({
             date,
             time,

@@ -27,6 +27,16 @@ export type JobSearchRoundAnswer = {
     broken: string | undefined;
 };
 
+/** The agent that ran the round: Claude Code, or Codex when the Claude limit is used up. */
+export type JobSearchRoundEngine = 'Claude Code' | 'Codex';
+
+/** A run of the round: its start time in UTC, `YYYY-MM-DD` and `HH:MM`, and its engine. */
+export type JobSearchRoundRun = {
+    date: string;
+    time: string;
+    engine: JobSearchRoundEngine;
+};
+
 function stringSchema(description: string) {
     return {
         type: 'string',
@@ -250,7 +260,9 @@ function recommendation(kind: string, { title, text }: { title: string; text: st
 }
 
 /** The answer as one Markdown message: the same text goes to Telegram and to the LLM Recommendations Log. */
-export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, date: string, time: string): string {
+export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, {
+    date, time, engine,
+}: JobSearchRoundRun): string {
     const {
         apply, followUps, improveFramework, improveChances, broken,
     } = answer;
@@ -264,7 +276,7 @@ export function formatJobSearchRoundAnswer(answer: JobSearchRoundAnswer, date: s
         ? 'Nothing is due in the next three days.'
         : followUps.map((followUp) => `- ${followUp.trim()}`).join('\n');
     const paragraphs = [
-        `**Job search round, ${date}**`,
+        `**Job search round, ${date} (${engine})**`,
         ...recommendation('Apply', apply),
         apply.link?.trim(),
         quote(apply.coverLetter),
