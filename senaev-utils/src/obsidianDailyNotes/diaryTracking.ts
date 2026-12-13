@@ -5,7 +5,9 @@ import {
 } from '../obsidianReminders/isoDay';
 
 import { noteName } from './dailyReminders';
-import { type DiaryCheck, type DiaryCheckSection } from './diaryChecks';
+import {
+    type DiaryCheck, type DiaryCheckSection, readDiaryCheckValue,
+} from './diaryChecks';
 import { type DiaryScore, readDiaryScoreValue } from './diaryScores';
 
 /**
@@ -137,28 +139,20 @@ export function readDiaryTrackingValue(
     item: DiaryTrackingItem,
     frontmatter: Readonly<Record<string, unknown>> | undefined
 ): DiaryTrackingValue | undefined {
-    // Object.hasOwn needs ES2022, newer than the plugin's target.
-    if (frontmatter === undefined || !Object.prototype.hasOwnProperty.call(frontmatter, item.id)) {
-        return undefined;
+    // The same readers as the daily note widgets. The check reader also tells a missing property.
+    const check = readDiaryCheckValue({ property: item.id }, frontmatter);
+
+    if (check === undefined || item.kind === 'check') {
+        return check;
     }
 
-    if (item.kind === 'score') {
-        // The same reading as the daily note widgets, which also accept a quoted number.
-        const score: DiaryScore = {
-            notePath: item.notePath,
-            property: item.id,
-            min: item.min,
-            max: item.max,
-            higherIsBetter: item.higherIsBetter,
-        };
+    const score = {
+        property: item.id,
+        min: item.min,
+        max: item.max,
+    };
 
-        return readDiaryScoreValue(score, frontmatter) ?? null;
-    }
-
-    const value = frontmatter[item.id];
-
-    // As `readDiaryCheckValue`: any value other than a boolean counts as not marked.
-    return isBoolean(value) ? value : null;
+    return readDiaryScoreValue(score, frontmatter) ?? null;
 }
 
 /** The items that a daily note with `frontmatter` has and that are still empty. */
