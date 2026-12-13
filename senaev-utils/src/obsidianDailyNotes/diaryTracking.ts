@@ -9,7 +9,9 @@ import { formatRecordTimestamp } from './diaryRecord';
 import {
     type DiaryCheck, type DiaryCheckSection, readDiaryCheckValue,
 } from './diaryChecks';
-import { type DiaryScore, readDiaryScoreValue } from './diaryScores';
+import {
+    DIARY_SCORE_MAX, DIARY_SCORE_MIN, type DiaryScore, readDiaryScoreValue,
+} from './diaryScores';
 
 /**
  * A diary tracking item: something each daily note keeps in a frontmatter property, today a diary
@@ -27,7 +29,7 @@ export type DiaryTrackingItem = {
     section: DiaryCheckSection;
 } & (
     | { kind: 'check' }
-    | { kind: 'score'; min: number; max: number; higherIsBetter: boolean }
+    | { kind: 'score'; higherIsBetter: boolean }
 );
 
 export type DiaryTrackingValue = boolean | number | null;
@@ -73,8 +75,6 @@ export function diaryTrackingItems(checks: readonly DiaryCheck[], scores: readon
                 notePath: score.notePath,
                 section: 'evening',
                 kind: 'score',
-                min: score.min,
-                max: score.max,
                 higherIsBetter: score.higherIsBetter,
             };
         }),
@@ -144,13 +144,7 @@ export function readDiaryTrackingValue(
         return check;
     }
 
-    const score = {
-        property: item.id,
-        min: item.min,
-        max: item.max,
-    };
-
-    return readDiaryScoreValue(score, frontmatter) ?? null;
+    return readDiaryScoreValue({ property: item.id }, frontmatter) ?? null;
 }
 
 /** The items that a daily note with `frontmatter` has and that are still empty. */
@@ -171,8 +165,8 @@ export function invalidDiaryTrackingValue(item: DiaryTrackingItem, value: unknow
         return isBoolean(value) ? null : 'a check takes true, false or null';
     }
 
-    if (!isInteger(value) || value < item.min || value > item.max) {
-        return `a score takes a whole number from ${item.min} to ${item.max}, or null`;
+    if (!isInteger(value) || value < DIARY_SCORE_MIN || value > DIARY_SCORE_MAX) {
+        return `a score takes a whole number from ${DIARY_SCORE_MIN} to ${DIARY_SCORE_MAX}, or null`;
     }
 
     return null;

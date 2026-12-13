@@ -35,8 +35,6 @@ const ITEMS = diaryTrackingItems([
     {
         notePath: 'habits/🌿 Mood.md',
         property: 'diary_score-mood',
-        min: 0,
-        max: 10,
         higherIsBetter: true,
     },
 ]);
@@ -72,8 +70,6 @@ describe('diaryTrackingItems', () => {
                 notePath: 'habits/🌿 Mood.md',
                 section: 'evening',
                 kind: 'score',
-                min: 0,
-                max: 10,
                 higherIsBetter: true,
             },
         ]);

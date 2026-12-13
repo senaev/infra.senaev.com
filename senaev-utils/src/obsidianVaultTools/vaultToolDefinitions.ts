@@ -13,6 +13,7 @@ import {
     type ToolDefinition,
 } from '../toolServer/toolDefinition';
 import { REMINDER_PRIORITIES, REMINDER_STATUSES } from '../obsidianReminders/reminderLine';
+import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from '../obsidianDailyNotes/diaryScores';
 
 import { PATCH_OPERATION_FIELDS, type VaultCommandName } from './vaultCommands';
 import {
@@ -492,7 +493,7 @@ const diary_tracking_set: ToolDefinition = {
     description: [
         'Sets the values of diary tracking items in the owner\'s daily notes; one call can set items of several days.',
         DIARY_TRACKING_ITEMS_DESCRIPTION,
-        'A value is true or false for a check, a whole number from "min" to "max" for a score, or null to empty the item again.',
+        `A value is true or false for a check, a whole number from ${DIARY_SCORE_MIN} to ${DIARY_SCORE_MAX} for a score, or null to empty the item again.`,
         'Only an item that the daily note of that day already has can be set; otherwise, and for any invalid value, the whole call fails before anything is written.',
         'Use it after obsidian-diary_append, as its description says, or when the user tells a value. Set only values the user stated or that are absolutely clear from the records.',
         'Returns "notes": for each daily note its "date", "path", "changes" (each with "id", "name", "before" and "after"; values that were already set are not listed) and "diff".',
