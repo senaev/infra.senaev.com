@@ -3,7 +3,9 @@ import {
 } from 'vitest';
 
 import { createJobSearchRound, createJobSearchRoundPrompt } from './jobSearchRound';
-import { JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA } from './jobSearchRoundAnswer';
+import {
+    JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA, type JobSearchRoundEngine,
+} from './jobSearchRoundAnswer';
 import type { PromptApi, PromptApiResult } from './promptApi';
 
 vi.mock('../logger', () => {
@@ -31,24 +33,35 @@ const ANSWER = JSON.stringify({
     },
 });
 
-const MESSAGE = [
-    '**Job search round, 2026-12-04**',
-    '### Apply: nothing this round',
-    'No new position fits.',
-    '### Follow up',
-    'Nothing is due in the next three days.',
-    '### Improve the framework: nothing',
-    'No change.',
-    '### Improve my chances: practice live coding',
-    'Company B asks for it.',
-    'Details: LLM Work Log, 2026-12-04 04:00 UTC',
-].join('\n\n');
+function createMessage(engine: string) {
+    return [
+        `**Job search round, 2026-12-04 (${engine})**`,
+        '### Apply: nothing this round',
+        'No new position fits.',
+        '### Follow up',
+        'Nothing is due in the next three days.',
+        '### Improve the framework: nothing',
+        'No change.',
+        '### Improve my chances: practice live coding',
+        'Company B asks for it.',
+        'Details: LLM Work Log, 2026-12-04 04:00 UTC',
+    ].join('\n\n');
+}
 
-const PROMPT = createJobSearchRoundPrompt('2026-12-04', '04:00');
-const REQUEST = {
-    prompt: PROMPT,
-    jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
-};
+const MESSAGE = createMessage('Claude Code');
+
+function createRequest(engine: JobSearchRoundEngine) {
+    return {
+        prompt: createJobSearchRoundPrompt({
+            date: '2026-12-04',
+            time: '04:00',
+            engine,
+        }),
+        jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
+    };
+}
+
+const REQUEST = createRequest('Claude Code');
 
 const claude = vi.fn<PromptApi>();
 const codex = vi.fn<PromptApi>();
@@ -97,8 +110,8 @@ afterEach(() => {
 });
 
 describe('createJobSearchRoundPrompt', () => {
-    it('gives the time of the round and the answer format', () => {
-        expect(PROMPT).toBe(`Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now 2026-12-04 04:00 UTC.\n\n${JOB_SEARCH_ROUND_ANSWER_FORMAT}`);
+    it('gives the time and the engine of the round and the answer format', () => {
+        expect(REQUEST.prompt).toBe(`Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now 2026-12-04 04:00 UTC. This round runs in Claude Code.\n\n${JOB_SEARCH_ROUND_ANSWER_FORMAT}`);
     });
 });
 
@@ -126,8 +139,11 @@ describe('createJobSearchRound', () => {
 
         await runRound();
 
-        expect(codex).toHaveBeenCalledExactlyOnceWith(REQUEST, ANY_SIGNAL);
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(MESSAGE);
+        const codexRequest = createRequest('Codex');
+        const codexMessage = createMessage('Codex');
+
+        expect(codex).toHaveBeenCalledExactlyOnceWith(codexRequest, ANY_SIGNAL);
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(codexMessage);
     });
 
     it('does not switch to Codex on another Claude error, and reports it', async () => {
