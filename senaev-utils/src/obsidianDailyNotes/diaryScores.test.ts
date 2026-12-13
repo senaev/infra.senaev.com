@@ -33,11 +33,7 @@ describe('readDiaryScoreDescriptions', () => {
     });
 });
 
-const scale = {
-    diary_score: 'mood',
-    'diary_score-min': 0,
-    'diary_score-max': 10,
-};
+const scale = { diary_score: 'mood' };
 
 describe('readDiaryScores', () => {
     it('reads metrics sorted by note path and skips notes without one', () => {
@@ -45,6 +41,7 @@ describe('readDiaryScores', () => {
         const metrics = readDiaryScores([
             {
                 path: 'habits/Sleep.md',
+                // A range left from before is ignored: every score is 0–10.
                 frontmatter: {
                     diary_score: 'sleep',
                     'diary_score-min': 1,
@@ -68,15 +65,11 @@ describe('readDiaryScores', () => {
             {
                 notePath: 'habits/Mood.md',
                 property: 'diary_score-mood',
-                min: 0,
-                max: 10,
                 higherIsBetter: true,
             },
             {
                 notePath: 'habits/Sleep.md',
                 property: 'diary_score-sleep',
-                min: 1,
-                max: 5,
                 higherIsBetter: true,
             },
         ]);
@@ -140,22 +133,6 @@ describe('readDiaryScores', () => {
             { diary_score: '' },
             {
                 ...scale,
-                'diary_score-min': '0',
-            },
-            {
-                ...scale,
-                'diary_score-max': 0,
-            },
-            {
-                ...scale,
-                'diary_score-max': 2.5,
-            },
-            {
-                ...scale,
-                'diary_score-max': 100,
-            },
-            {
-                ...scale,
                 'diary_score-order': 'first',
             },
             {
@@ -177,7 +154,7 @@ describe('readDiaryScores', () => {
 
         const notePaths = metrics.map(({ notePath }) => notePath);
 
-        expect(notePaths).toEqual(['Note 09.md']);
+        expect(notePaths).toEqual(['Note 05.md']);
         expect(invalid).toEqual([
             [
                 'Note 00.md',
@@ -193,30 +170,14 @@ describe('readDiaryScores', () => {
             ],
             [
                 'Note 03.md',
-                'diary_score-min',
-            ],
-            [
-                'Note 04.md',
-                'diary_score-max',
-            ],
-            [
-                'Note 05.md',
-                'diary_score-max',
-            ],
-            [
-                'Note 06.md',
-                'diary_score-max',
-            ],
-            [
-                'Note 07.md',
                 'diary_score-order',
             ],
             [
-                'Note 08.md',
+                'Note 04.md',
                 'diary_score-higher_is_better',
             ],
             [
-                'Note 10.md',
+                'Note 06.md',
                 'diary_score',
             ],
         ]);
@@ -227,8 +188,6 @@ describe('diaryScoresOfNote', () => {
     const feel = {
         notePath: 'Feel.md',
         property: 'diary_score-how_i_feel',
-        min: 0,
-        max: 10,
         higherIsBetter: true,
     };
     const stress = {
@@ -276,18 +235,16 @@ describe('readDiaryScoreValue', () => {
     const metric = {
         notePath: 'Mood.md',
         property: 'mood',
-        min: 1,
-        max: 5,
         higherIsBetter: true,
     };
 
-    it('reads whole numbers in the range, also written as text', () => {
-        const lowest = readDiaryScoreValue(metric, { mood: 1 });
-        const highest = readDiaryScoreValue(metric, { mood: 5 });
+    it('reads whole numbers from 0 to 10, also written as text', () => {
+        const lowest = readDiaryScoreValue(metric, { mood: 0 });
+        const highest = readDiaryScoreValue(metric, { mood: 10 });
         const text = readDiaryScoreValue(metric, { mood: '3' });
 
-        expect(lowest).toBe(1);
-        expect(highest).toBe(5);
+        expect(lowest).toBe(0);
+        expect(highest).toBe(10);
         expect(text).toBe(3);
     });
 
@@ -296,8 +253,8 @@ describe('readDiaryScoreValue', () => {
             undefined,
             null,
             '',
-            0,
-            6,
+            -1,
+            11,
             2.5,
             'three',
             true,
@@ -318,8 +275,6 @@ describe('diaryScoreValueQuality', () => {
     const better = {
         notePath: 'Mood.md',
         property: 'mood',
-        min: 0,
-        max: 10,
         higherIsBetter: true,
     };
     const worse = {
