@@ -5,6 +5,7 @@ import {
 } from '../obsidianReminders/isoDay';
 
 import { noteName } from './dailyReminders';
+import { formatRecordTimestamp } from './diaryRecord';
 import {
     type DiaryCheck, type DiaryCheckSection, readDiaryCheckValue,
 } from './diaryChecks';
@@ -100,21 +101,18 @@ export function isAskedToday(item: DiaryTrackingItem, partOfDay: DiaryPartOfDay)
 
 /** The hour (0–23) and the local time `YYYY-MM-DDTHH:mm` of `now` in `timeZone`. */
 export function localTime(timeZone: string, now: Date): { hour: number; time: string } {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-    }).formatToParts(now);
-    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
-    const hour = part('hour');
+    // `YYYY-MM-DD HH:mm`, the same local time as the diary record timestamps.
+    const timestamp = formatRecordTimestamp(now, timeZone);
+    const [
+        day = '',
+        clock = '',
+    ] = timestamp.split(' ');
+
+    const hour = clock.slice(0, 2);
 
     return {
         hour: Number(hour),
-        time: `${part('year')}-${part('month')}-${part('day')}T${hour}:${part('minute')}`,
+        time: `${day}T${clock}`,
     };
 }
 
