@@ -235,7 +235,7 @@ export function readDiaryChecks(
  * property, so the habit was not expected that day. Any value other than a boolean counts as not marked.
  */
 export function readDiaryCheckValue(
-    habit: DiaryCheck,
+    habit: Pick<DiaryCheck, 'property'>,
     frontmatter: Readonly<Record<string, unknown>> | undefined
 ): DiaryCheckValue | undefined {
     // Object.hasOwn needs ES2022, newer than the plugin's target.

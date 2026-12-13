@@ -3,12 +3,15 @@ import {
 } from 'node:fs/promises';
 
 import {
-    afterEach, describe, expect, it,
+    afterEach, describe, expect, it, vi,
 } from 'vitest';
 import { renderDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
+import {
+    JOURNAL, SHOWER, TRACKING_DEFINITION_NOTES, dailyNoteWith,
+} from '../diaryTracking/diaryTracking.test-util';
 
 import { diaryAppendTool } from './diaryAppendTool';
 
@@ -267,7 +270,8 @@ describe('diaryAppendTool', () => {
         const edit = 'Edited in Obsidian\n';
         const outcomes: string[] = [];
 
-        for (let k = 1; k <= 8; k++) {
+        // Until k passes the last checkpoint of the call, so the edit lands in every gap.
+        for (let k = 1, lastCalls = Infinity; k <= lastCalls; k++) {
             const { config, path } = await vaultWith({ [DAY]: original });
             const execution = createCommandExecution();
             const { checkpoint } = execution;
@@ -296,6 +300,8 @@ describe('diaryAppendTool', () => {
             const content = await readFile(filePath, 'utf8');
             const edited = calls >= k;
 
+            lastCalls = calls;
+
             if (error === undefined) {
                 outcomes.push('written');
                 expect(content, `edit at checkpoint ${k}`).toMatch(new RegExp(`^Morning\\n\\n${record('2026-11-18', 'Record\\.').source}\\n\\n${MARKER}\\n${edited ? edit : ''}$`));
@@ -311,6 +317,62 @@ describe('diaryAppendTool', () => {
 
         expect(outcomes).toContain('written');
         expect(outcomes).toContain('conflict');
+    });
+
+    it('returns the empty tracking items of the week before, of the record days and of today by the part of the day', async () => {
+        // 10:30 in Madrid: the morning, so today lists only the morning items.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-11-18T09:30:00Z'));
+
+        try {
+            const { config } = await vaultWith({
+                ...TRACKING_DEFINITION_NOTES,
+                [DAY]: dailyNoteWith('diary_check-shower:\ndiary_check-journal:\ndiary_score-mood:\n'),
+                [OTHER_DAY]: dailyNoteWith('diary_check-shower: true\ndiary_check-journal:\ndiary_score-mood: 5\n'),
+                'periodic/day/2026-11-10.md': dailyNoteWith('diary_check-journal:\n'),
+                // Broken YAML in the week before is skipped and does not fail the append.
+                'periodic/day/2026-11-15.md': dailyNoteWith('diary_check-journal: [\n'),
+                'periodic/day/2026-11-01.md': dailyNoteWith('diary_check-journal:\n'),
+                'periodic/day/2026-10-01.md': dailyNoteWith('diary_check-journal:\n'),
+            });
+
+            const result = await diaryAppendTool(config, {
+                records: [
+                    {
+                        date: '2026-11-18',
+                        text: 'Today.',
+                    },
+                    {
+                        date: '2026-11-01',
+                        text: 'Long ago.',
+                    },
+                ],
+            });
+
+            expect(result.tracking).toEqual({
+                now: '2026-11-18T10:30',
+                partOfDay: 'morning',
+                days: [
+                    {
+                        date: '2026-11-01',
+                        path: 'periodic/day/2026-11-01.md',
+                        items: [JOURNAL],
+                    },
+                    {
+                        date: '2026-11-17',
+                        path: OTHER_DAY,
+                        items: [JOURNAL],
+                    },
+                    {
+                        date: '2026-11-18',
+                        path: DAY,
+                        items: [SHOWER],
+                    },
+                ],
+            });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('rejects a record that contains an anchor line without writing', async () => {

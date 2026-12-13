@@ -46,6 +46,7 @@ describe('vault tool definitions', () => {
             'patch',
             'move',
             'diary_append',
+            'diary_tracking_set',
             'reminders_list',
             'reminders_create',
             'reminders_update',

@@ -136,7 +136,7 @@ export function readDiaryScores(
 }
 
 /** The value of `metric` in a daily note's frontmatter, or `undefined` when it is missing or out of range. */
-export function readDiaryScoreValue(metric: DiaryScore, frontmatter: Readonly<Record<string, unknown>> | undefined): number | undefined {
+export function readDiaryScoreValue(metric: Pick<DiaryScore, 'property'>, frontmatter: Readonly<Record<string, unknown>> | undefined): number | undefined {
     const raw = frontmatter?.[metric.property];
     const value = isString(raw) && raw.trim() !== '' ? Number(raw) : raw;
 
