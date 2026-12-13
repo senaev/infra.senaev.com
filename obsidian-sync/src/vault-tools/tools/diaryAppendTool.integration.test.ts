@@ -330,6 +330,8 @@ describe('diaryAppendTool', () => {
                 [DAY]: dailyNoteWith('diary_check-shower:\ndiary_check-journal:\ndiary_score-mood:\n'),
                 [OTHER_DAY]: dailyNoteWith('diary_check-shower: true\ndiary_check-journal:\ndiary_score-mood: 5\n'),
                 'periodic/day/2026-11-10.md': dailyNoteWith('diary_check-journal:\n'),
+                // Broken YAML in the week before is skipped and does not fail the append.
+                'periodic/day/2026-11-15.md': dailyNoteWith('diary_check-journal: [\n'),
                 'periodic/day/2026-11-01.md': dailyNoteWith('diary_check-journal:\n'),
                 'periodic/day/2026-10-01.md': dailyNoteWith('diary_check-journal:\n'),
             });

@@ -14,6 +14,7 @@ import {
 import { todayIsoDay } from 'senaev-utils/src/obsidianReminders/isoDay';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 
+import { logger } from '../../logger';
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
@@ -33,17 +34,27 @@ export type OpenTracking = {
     days: OpenTrackingDay[];
 };
 
-/** The frontmatter of the note at `path`, or `undefined` when there is no such note or it has none. */
+/**
+ * The frontmatter of the note at `path`, or `undefined` when there is no such note, it has none or
+ * it cannot be read. A broken note is skipped, so it never fails the `diary_append` that asks.
+ */
 async function readDailyFrontmatter(config: VaultToolsConfig, path: string, execution: CommandExecution) {
-    const absolutePath = await findExistingNote(config, path, execution);
+    try {
+        const absolutePath = await findExistingNote(config, path, execution);
 
-    if (absolutePath === undefined) {
+        if (absolutePath === undefined) {
+            return undefined;
+        }
+
+        const content = await readTextFile(absolutePath, execution);
+
+        return parseNoteFrontmatter(content) ?? undefined;
+    } catch {
+        execution.throwIfAborted();
+        logger.warn({ path }, 'Could not read frontmatter for diary tracking');
+
         return undefined;
     }
-
-    const content = await readTextFile(absolutePath, execution);
-
-    return parseNoteFrontmatter(content) ?? undefined;
 }
 
 /**

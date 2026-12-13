@@ -138,7 +138,8 @@ describe('readDiaryTrackingValue and unsetDiaryTrackingItems', () => {
             'diary_score-mood': null,
         };
         const values = ITEMS.map((item) => readDiaryTrackingValue(item, frontmatter));
-        const unset = unsetDiaryTrackingItems(ITEMS, { 'diary_score-mood': 7 });
+        // A quoted number counts, as in the daily note widgets.
+        const unset = unsetDiaryTrackingItems(ITEMS, { 'diary_score-mood': '7' });
 
         expect(values).toEqual([
             true,

@@ -6,7 +6,7 @@ import {
 
 import { noteName } from './dailyReminders';
 import { type DiaryCheck, type DiaryCheckSection } from './diaryChecks';
-import { type DiaryScore } from './diaryScores';
+import { type DiaryScore, readDiaryScoreValue } from './diaryScores';
 
 /**
  * A diary tracking item: something each daily note keeps in a frontmatter property, today a diary
@@ -142,9 +142,23 @@ export function readDiaryTrackingValue(
         return undefined;
     }
 
+    if (item.kind === 'score') {
+        // The same reading as the daily note widgets, which also accept a quoted number.
+        const score: DiaryScore = {
+            notePath: item.notePath,
+            property: item.id,
+            min: item.min,
+            max: item.max,
+            higherIsBetter: item.higherIsBetter,
+        };
+
+        return readDiaryScoreValue(score, frontmatter) ?? null;
+    }
+
     const value = frontmatter[item.id];
 
-    return invalidDiaryTrackingValue(item, value) === null ? value as DiaryTrackingValue : null;
+    // As `readDiaryCheckValue`: any value other than a boolean counts as not marked.
+    return isBoolean(value) ? value : null;
 }
 
 /** The items that a daily note with `frontmatter` has and that are still empty. */
