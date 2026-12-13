@@ -40,8 +40,8 @@ export type DiaryPartOfDay = DiaryCheckSection;
 /** How many days before today the open items are looked for. */
 export const DIARY_TRACKING_LOOKBACK_DAYS = 7;
 
-const DAY_STARTS_AT_HOUR = 12;
-const EVENING_STARTS_AT_HOUR = 18;
+export const DIARY_DAY_STARTS_AT_HOUR = 12;
+export const DIARY_EVENING_STARTS_AT_HOUR = 20;
 
 const SECTIONS_TO_ASK: Readonly<Record<DiaryPartOfDay, readonly DiaryCheckSection[]>> = {
     morning: ['morning'],
@@ -81,13 +81,13 @@ export function diaryTrackingItems(checks: readonly DiaryCheck[], scores: readon
     ];
 }
 
-/** Morning before 12:00, day until 18:00, evening after. */
+/** Morning before 12:00, day until 20:00, evening after. */
 export function diaryPartOfDay(hour: number): DiaryPartOfDay {
-    if (hour < DAY_STARTS_AT_HOUR) {
+    if (hour < DIARY_DAY_STARTS_AT_HOUR) {
         return 'morning';
     }
 
-    if (hour < EVENING_STARTS_AT_HOUR) {
+    if (hour < DIARY_EVENING_STARTS_AT_HOUR) {
         return 'day';
     }
 

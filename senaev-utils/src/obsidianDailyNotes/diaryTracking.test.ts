@@ -77,13 +77,13 @@ describe('diaryTrackingItems', () => {
 });
 
 describe('diaryPartOfDay and isAskedToday', () => {
-    it('asks about morning items in the morning, adds day items at noon and all items at 18:00', () => {
+    it('asks about morning items in the morning, adds day items at noon and all items at 20:00', () => {
         const parts = [
             0,
             11,
             12,
-            17,
-            18,
+            19,
+            20,
             23,
         ].map(diaryPartOfDay);
         const askedAtDay = ITEMS.filter((item) => isAskedToday(item, 'day'));

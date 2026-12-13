@@ -14,6 +14,7 @@ import {
 } from '../toolServer/toolDefinition';
 import { REMINDER_PRIORITIES, REMINDER_STATUSES } from '../obsidianReminders/reminderLine';
 import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from '../obsidianDailyNotes/diaryScores';
+import { DIARY_DAY_STARTS_AT_HOUR, DIARY_EVENING_STARTS_AT_HOUR } from '../obsidianDailyNotes/diaryTracking';
 
 import { PATCH_OPERATION_FIELDS, type VaultCommandName } from './vaultCommands';
 import {
@@ -419,7 +420,8 @@ const DIARY_TRACKING_ITEMS_DESCRIPTION = [
 const DIARY_TRACKING_WORKFLOW = [
     'After saving, fill the empty diary tracking items from "tracking" in the result:',
     `"now" is the owner's time in ${REMINDERS_TIME_ZONE}; "days" lists the empty items of the 7 days before today, of the days of the records and of today.`,
-    'For today it lists only the items of the current "partOfDay": in the morning (before 12:00) the morning items, during the day (12:00-18:00) the morning and day items, in the evening (from 18:00) all items, scores included.',
+    `For today it lists only the items of the current "partOfDay": in the morning (before ${DIARY_DAY_STARTS_AT_HOUR}:00) the morning items,`,
+    `during the day (${DIARY_DAY_STARTS_AT_HOUR}:00-${DIARY_EVENING_STARTS_AT_HOUR}:00) the morning and day items, in the evening (from ${DIARY_EVENING_STARTS_AT_HOUR}:00) all items, scores included.`,
     '1. Read the notes of all listed items ("notePath") with one obsidian-read call, to know when each item counts as done; for a day before today, also read its daily note: the records written earlier that day are evidence too.',
     '2. Infer a value only when it is absolutely clear: a check is true when the user wrote that it was done, and false when the user wrote that it was not done or was skipped, in a way that meets the criteria of its note.',
     'Never infer from silence: an item that the records do not mention stays empty.',
