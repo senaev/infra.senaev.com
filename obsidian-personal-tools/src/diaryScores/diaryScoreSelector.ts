@@ -1,5 +1,7 @@
 import { App, Notice, TFile } from 'obsidian';
 import {
+	DIARY_SCORE_MAX,
+	DIARY_SCORE_MIN,
 	diaryScoreValueQuality,
 	readDiaryScoreDescriptions,
 	type DiaryScore,
@@ -48,7 +50,7 @@ export function renderDiaryScoreSelector(
 	renderNoteLabel(app, titleEl, target.slice(target.lastIndexOf('/') + 1), target);
 
 	const valuesEl = containerEl.createDiv({ cls: `${SELECTOR_CLASS}-values` });
-	const values = Array.from({ length: metric.max - metric.min + 1 }, (_, index) => metric.min + index);
+	const values = Array.from({ length: DIARY_SCORE_MAX - DIARY_SCORE_MIN + 1 }, (_, index) => DIARY_SCORE_MIN + index);
 	const buttons = values.map((option) => {
 		const button = valuesEl.createEl('button', { text: String(option) });
 		// Dark red for the worst value, through yellow, to dark green for the best; the CSS shows it on hover and selection.

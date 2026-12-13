@@ -10,12 +10,11 @@ import type { ReminderNote } from './dailyReminders';
  *
  * ```yaml
  * diary_score: how_i_feel   # the name: the daily note keeps it in `diary_score-how_i_feel`
- * diary_score-min: 0
- * diary_score-max: 10
  * diary_score-order: 10     # optional: lower first, then the metrics without an order
  * diary_score-higher_is_better: false   # optional, true by default
  * ```
  *
+ * Every score is a whole number from `DIARY_SCORE_MIN` to `DIARY_SCORE_MAX`.
  * Property names join the words of a part with `_` and the parts with `-`, as the MCP tool names do.
  * The defining note is the label of the metric and describes its scale.
  */
@@ -24,27 +23,21 @@ export type DiaryScore = {
     notePath: string;
     /** The frontmatter property of the daily note that keeps the value, e.g. `diary_score-how_i_feel`. */
     property: string;
-    min: number;
-    max: number;
     higherIsBetter: boolean;
 };
 
+export const DIARY_SCORE_MIN = 0;
+export const DIARY_SCORE_MAX = 10;
+
 const METRIC_PROPERTY = 'diary_score';
-const MIN_PROPERTY = 'diary_score-min';
-const MAX_PROPERTY = 'diary_score-max';
 const ORDER_PROPERTY = 'diary_score-order';
 const HIGHER_IS_BETTER_PROPERTY = 'diary_score-higher_is_better';
 
 /** The settings of a score, which no score name may repeat: `diary_score-order` must stay a setting. */
 const SETTINGS: readonly string[] = [
-    MIN_PROPERTY,
-    MAX_PROPERTY,
     ORDER_PROPERTY,
     HIGHER_IS_BETTER_PROPERTY,
 ];
-
-/** More values than this do not fit on one line of buttons. */
-const MAX_VALUES = 21;
 
 /**
  * A name of a check or a score: words joined with `_`, no `-`, so the `-` after the prefix is the only
@@ -111,19 +104,6 @@ export function readDiaryScores(
             continue;
         }
 
-        const min = frontmatter[MIN_PROPERTY];
-        const max = frontmatter[MAX_PROPERTY];
-
-        if (!isInteger(min)) {
-            onInvalidMetric(path, MIN_PROPERTY);
-            continue;
-        }
-
-        if (!isInteger(max) || max <= min || max - min >= MAX_VALUES) {
-            onInvalidMetric(path, MAX_PROPERTY);
-            continue;
-        }
-
         const order = frontmatter[ORDER_PROPERTY];
 
         if (!isMissing(order) && !(isNumber(order) && Number.isFinite(order))) {
@@ -143,8 +123,6 @@ export function readDiaryScores(
             metric: {
                 notePath: path,
                 property,
-                min,
-                max,
                 higherIsBetter: higherIsBetter !== false,
             },
             order: isNumber(order) ? order : Infinity,
@@ -162,7 +140,7 @@ export function readDiaryScoreValue(metric: DiaryScore, frontmatter: Readonly<Re
     const raw = frontmatter?.[metric.property];
     const value = isString(raw) && raw.trim() !== '' ? Number(raw) : raw;
 
-    return isInteger(value) && value >= metric.min && value <= metric.max ? value : undefined;
+    return isInteger(value) && value >= DIARY_SCORE_MIN && value <= DIARY_SCORE_MAX ? value : undefined;
 }
 
 /**
@@ -205,7 +183,7 @@ export function readDiaryScoreDescriptions(noteText: string): Map<number, string
 
 /** How good `value` is on the scale of `metric`: 0 for the worst value, 1 for the best. */
 export function diaryScoreValueQuality(metric: DiaryScore, value: number): number {
-    const position = (value - metric.min) / (metric.max - metric.min);
+    const position = (value - DIARY_SCORE_MIN) / (DIARY_SCORE_MAX - DIARY_SCORE_MIN);
 
     return metric.higherIsBetter ? position : 1 - position;
 }
