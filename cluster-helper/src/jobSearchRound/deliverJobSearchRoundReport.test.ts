@@ -33,6 +33,12 @@ beforeEach(() => {
     addToRecommendationsLog.mockReset().mockResolvedValue(undefined);
 });
 
+const RUN = {
+    date: '2026-11-25',
+    time: '04:00',
+    engine: 'Claude Code',
+} as const;
+
 describe('createJobSearchRoundMessage', () => {
     it('formats the JSON answer', () => {
         const answer = JSON.stringify({
@@ -49,11 +55,11 @@ describe('createJobSearchRoundMessage', () => {
                 text: 'Company B asks for it.',
             },
         });
-        const message = createJobSearchRoundMessage(answer, '2026-11-25', '04:00');
+        const message = createJobSearchRoundMessage(answer, RUN);
         const paragraphs = message.split('\n\n');
 
         expect(paragraphs).toEqual([
-            '**Job search round, 2026-11-25**',
+            '**Job search round, 2026-11-25 (Claude Code)**',
             '### Apply: nothing this round',
             'No new position fits.',
             '### Follow up',
@@ -67,9 +73,9 @@ describe('createJobSearchRoundMessage', () => {
     });
 
     it('keeps an answer that is not the JSON, after a warning', () => {
-        const message = createJobSearchRoundMessage('**Job search round, 2026-11-25**', '2026-11-25', '04:00');
+        const message = createJobSearchRoundMessage('**Job search round, 2026-11-25**', RUN);
 
-        expect(message).toBe('⚠️ The round didn\'t answer with the structured JSON (the answer is not JSON), so this is its answer as it came.\n\n**Job search round, 2026-11-25**');
+        expect(message).toBe('⚠️ The round in Claude Code didn\'t answer with the structured JSON (the answer is not JSON), so this is its answer as it came.\n\n**Job search round, 2026-11-25**');
     });
 });
 

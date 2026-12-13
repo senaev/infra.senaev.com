@@ -165,11 +165,15 @@ describe('formatJobSearchRoundAnswer', () => {
             throw new Error(parsed.error);
         }
 
-        const text = formatJobSearchRoundAnswer(parsed.answer, '2026-12-04', '04:00');
+        const text = formatJobSearchRoundAnswer(parsed.answer, {
+            date: '2026-12-04',
+            time: '04:00',
+            engine: 'Claude Code',
+        });
         const paragraphs = text.split('\n\n');
 
         expect(paragraphs).toEqual([
-            '**Job search round, 2026-12-04**',
+            '**Job search round, 2026-12-04 (Claude Code)**',
             '### Apply: Company A, Staff Engineer',
             'A Staff role. See [[Job Requirements]].',
             'https://example.com/jobs/1',
@@ -206,11 +210,15 @@ describe('formatJobSearchRoundAnswer', () => {
                 text: 'Company B asks for it.',
             },
             broken: undefined,
-        }, '2026-12-04', '04:00');
+        }, {
+            date: '2026-12-04',
+            time: '04:00',
+            engine: 'Codex',
+        });
         const paragraphs = text.split('\n\n');
 
         expect(paragraphs).toEqual([
-            '**Job search round, 2026-12-04**',
+            '**Job search round, 2026-12-04 (Codex)**',
             '### Apply: nothing this round',
             'No new position fits.',
             '### Follow up',
