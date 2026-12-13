@@ -422,10 +422,11 @@ const DIARY_TRACKING_WORKFLOW = [
     'For today it lists only the items of the current "partOfDay": in the morning (before 12:00) the morning items, during the day (12:00-18:00) the morning and day items, in the evening (from 18:00) all items, scores included.',
     '1. Read the notes of all listed items ("notePath") with one obsidian-read call, to know when each item counts as done; for a day before today, also read its daily note: the records written earlier that day are evidence too.',
     '2. Infer a value only when it is absolutely clear: a check is true when the user wrote that it was done, and false when the user wrote that it was not done or was skipped, in a way that meets the criteria of its note.',
-    'Never infer from silence: an item that the records do not mention stays empty. Set a score only when the user gave its number.',
+    'Never infer from silence: an item that the records do not mention stays empty.',
+    'Set a score when the user gave its number or described it in words that match exactly one value of its note\'s table. When the words fit several values, leave it empty and offer only those values in step 5.',
     '3. Save every inferred value in one obsidian-diary_tracking_set call.',
     '4. Then show the user every changed value, one line each: the day, the item name, the old and the new value, and how it was inferred: quote the words of the record it came from.',
-    '5. Then ask, in one message grouped by day, about every item that is still empty; for a score give its range and the meaning of each value from its note. Save the answers with obsidian-diary_tracking_set.',
+    '5. Then ask, in one message grouped by day, about every item that is still empty; for a score give the meaning of each value from its note, or only the values that fit what the user said. Save the answers with obsidian-diary_tracking_set.',
 ].join(' ');
 
 const diary_append: ToolDefinition = {
