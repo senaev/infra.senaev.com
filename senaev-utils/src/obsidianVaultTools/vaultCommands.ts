@@ -73,6 +73,7 @@ export const VAULT_COMMAND_ARGUMENTS = {
         'newPath',
     ],
     diary_append: ['records'],
+    diary_tracking_set: ['values'],
     reminders_list: [
         'dailyNote',
         'status',

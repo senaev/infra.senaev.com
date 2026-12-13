@@ -1,0 +1,172 @@
+import {
+    describe, expect, it,
+} from 'vitest';
+
+import {
+    type DiaryTrackingItem,
+    diaryPartOfDay,
+    diaryTrackingItems,
+    invalidDiaryTrackingValue,
+    isAskedToday,
+    localTime,
+    previousDays,
+    readDiaryTrackingValue,
+    unsetDiaryTrackingItems,
+} from './diaryTracking';
+
+const ITEMS = diaryTrackingItems([
+    {
+        notePath: 'habits/🚿 Cold shower.md',
+        property: 'diary_check-cold_shower',
+        section: 'morning',
+        label: 'Cold shower',
+        schedule: null,
+        heading: null,
+    },
+    {
+        notePath: 'habits/Journal.md',
+        property: 'diary_check-journal',
+        section: 'day',
+        label: 'Journal',
+        schedule: null,
+        heading: null,
+    },
+], [
+    {
+        notePath: 'habits/🌿 Mood.md',
+        property: 'diary_score-mood',
+        min: 0,
+        max: 10,
+        higherIsBetter: true,
+    },
+]);
+
+function itemOf(id: string): DiaryTrackingItem {
+    const found = ITEMS.find((item) => item.id === id);
+
+    if (found === undefined) {
+        throw new Error(`No item ${id}`);
+    }
+
+    return found;
+}
+
+const SHOWER = itemOf('diary_check-cold_shower');
+const JOURNAL = itemOf('diary_check-journal');
+const MOOD = itemOf('diary_score-mood');
+
+describe('diaryTrackingItems', () => {
+    it('lists the checks, then the scores in the evening, with the note name of a score', () => {
+        expect(ITEMS).toEqual([
+            {
+                id: 'diary_check-cold_shower',
+                name: 'Cold shower',
+                notePath: 'habits/🚿 Cold shower.md',
+                section: 'morning',
+                kind: 'check',
+            },
+            JOURNAL,
+            {
+                id: 'diary_score-mood',
+                name: '🌿 Mood',
+                notePath: 'habits/🌿 Mood.md',
+                section: 'evening',
+                kind: 'score',
+                min: 0,
+                max: 10,
+                higherIsBetter: true,
+            },
+        ]);
+    });
+});
+
+describe('diaryPartOfDay and isAskedToday', () => {
+    it('asks about morning items in the morning, adds day items at noon and all items at 18:00', () => {
+        const parts = [
+            0,
+            11,
+            12,
+            17,
+            18,
+            23,
+        ].map(diaryPartOfDay);
+        const askedAtDay = ITEMS.filter((item) => isAskedToday(item, 'day'));
+
+        expect(parts).toEqual([
+            'morning',
+            'morning',
+            'day',
+            'day',
+            'evening',
+            'evening',
+        ]);
+        expect(askedAtDay).toEqual([
+            SHOWER,
+            JOURNAL,
+        ]);
+    });
+});
+
+describe('localTime', () => {
+    it('gives the hour and the minute of the time zone', () => {
+        const time = localTime('Europe/Madrid', new Date('2026-12-13T17:05:00Z'));
+
+        expect(time).toEqual({
+            hour: 18,
+            time: '2026-12-13T18:05',
+        });
+    });
+});
+
+describe('previousDays', () => {
+    it('lists the days before, oldest first, across a month', () => {
+        const days = previousDays('2026-12-02', 3);
+
+        expect(days).toEqual([
+            '2026-11-29',
+            '2026-11-30',
+            '2026-12-01',
+        ]);
+    });
+});
+
+describe('readDiaryTrackingValue and unsetDiaryTrackingItems', () => {
+    it('reads values, treats an invalid value as empty and skips items the note does not have', () => {
+        const frontmatter = {
+            'diary_check-cold_shower': true,
+            'diary_check-journal': 'yes',
+            'diary_score-mood': null,
+        };
+        const values = ITEMS.map((item) => readDiaryTrackingValue(item, frontmatter));
+        const unset = unsetDiaryTrackingItems(ITEMS, { 'diary_score-mood': 7 });
+
+        expect(values).toEqual([
+            true,
+            null,
+            null,
+        ]);
+        expect(unset).toEqual([]);
+    });
+});
+
+describe('invalidDiaryTrackingValue', () => {
+    it('accepts booleans for checks, whole numbers in range for scores, and null for both', () => {
+        const results = [
+            invalidDiaryTrackingValue(SHOWER, false),
+            invalidDiaryTrackingValue(SHOWER, null),
+            invalidDiaryTrackingValue(SHOWER, 1),
+            invalidDiaryTrackingValue(MOOD, 10),
+            invalidDiaryTrackingValue(MOOD, 11),
+            invalidDiaryTrackingValue(MOOD, 2.5),
+        ];
+
+        expect(results).toEqual([
+            null,
+            null,
+            'a check takes true, false or null',
+            null,
+            'a score takes a whole number from 0 to 10, or null',
+            'a score takes a whole number from 0 to 10, or null',
+        ]);
+    });
+});

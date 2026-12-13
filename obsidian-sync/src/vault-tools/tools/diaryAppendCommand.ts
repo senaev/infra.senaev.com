@@ -6,22 +6,18 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { withFileMutations } from 'senaev-utils/src/files/withFileMutation';
-import { type ReminderNote, type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
-import {
-    dailyNotePath, definesDailyNoteContent, initializeDailyNote,
-} from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
+import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     DIARY_RECORD_END, formatDiaryRecordStart, insertDiaryRecords,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
 import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
-import { logger } from '../../logger';
-import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
-import {
-    isNotePath, prepareNewNote, resolveExistingNote,
-} from '../access/vaultAccess';
-import { walkVault } from '../access/walkVault';
+import { prepareNewNote } from '../access/vaultAccess';
+import { readDailyContentSource, readTrackingItems } from '../diaryTracking/dailyContentSource';
+import { findExistingNote } from '../diaryTracking/findExistingNote';
+import { readOpenTracking } from '../diaryTracking/openTrackingItems';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 export type DiaryRecordInput = {
@@ -43,66 +39,6 @@ type PlannedNote = {
     records: readonly string[];
 };
 
-/** The absolute path of an existing daily note, or `undefined` when there is none yet. */
-async function findExistingNote(config: VaultToolsConfig, path: string, execution: CommandExecution): Promise<string | undefined> {
-    try {
-        return await resolveExistingNote(config, path, execution);
-    } catch (error) {
-        execution.throwIfAborted();
-        if (error instanceof CommandError && error.code === 'not_found') {
-            return undefined;
-        }
-
-        throw error;
-    }
-}
-
-async function readReminderSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
-    const { files, errors } = await walkVault(config, '', execution);
-    const notePaths = files.filter((path) => isNotePath(config, path));
-    const notes: ReminderNote[] = [];
-
-    for (const { path } of errors) {
-        logger.warn({ path }, 'Could not search folder for daily reminders');
-    }
-
-    for (const path of notePaths) {
-        if (path.startsWith(`${config.diaryFolder}/`)) {
-            continue;
-        }
-
-        await execution.checkpoint();
-        try {
-            const absolutePath = join(config.root, path);
-
-            const content = await readTextFile(absolutePath, execution);
-            const frontmatter = parseNoteFrontmatter(content);
-
-            // Reminders and diary checks: the template writes both into a new daily note.
-            if (frontmatter && definesDailyNoteContent(frontmatter)) {
-                notes.push({
-                    path,
-                    frontmatter,
-                });
-            }
-        } catch {
-            execution.throwIfAborted();
-            logger.warn({ path }, 'Could not read frontmatter for daily reminders');
-        }
-    }
-
-    return {
-        notes,
-        notePaths,
-        onInvalidReminder: (path, property) => {
-            logger.warn({
-                path,
-                property,
-            }, 'Invalid daily reminder');
-        },
-    };
-}
-
 /** Reads the daily note of the day, or starts it from the template when it is missing. */
 async function planNote(
     config: VaultToolsConfig,
@@ -111,19 +47,11 @@ async function planNote(
         records]: [string, readonly string[]
     ],
     execution: CommandExecution,
-    loadReminders: () => Promise<ReminderSource>
+    source: ReminderSource
 ): Promise<PlannedNote> {
     const existing = await findExistingNote(config, path, execution);
     const before = existing === undefined ? '' : await readTextFile(existing, execution);
-
-    const scaffold = initializeDailyNote(path, before);
-    let initialized = before;
-
-    if (scaffold !== before) {
-        const reminders = await loadReminders();
-
-        initialized = initializeDailyNote(path, before, reminders);
-    }
+    const initialized = initializeDailyNote(path, before, source);
 
     return {
         path,
@@ -224,22 +152,19 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
     const paths = [...recordsByPath.keys()];
 
     const absolutePaths = paths.map((path) => join(config.root, path));
+    // Read before the lock: it reads the whole vault. Both the template of a new daily note and the
+    // tracking items need it.
+    const source = await readDailyContentSource(config, execution);
 
-    return await withFileMutations(absolutePaths, async () => {
+    const written = await withFileMutations(absolutePaths, async () => {
         const notes: PlannedNote[] = [];
-        let reminderSource: Promise<ReminderSource> | undefined;
-        const loadReminders = () => {
-            reminderSource ??= readReminderSource(config, execution);
-
-            return reminderSource;
-        };
 
         for (const path of paths) {
             await execution.checkpoint();
             const plannedNote = await planNote(config, [
                 path,
                 recordsByPath.get(path) ?? [],
-            ], execution, loadReminders);
+            ], execution, source);
 
             notes.push(plannedNote);
         }
@@ -254,8 +179,17 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
             results.push(writtenNote);
         }
 
-        return { notes: results };
+        return results;
     }, execution);
+
+    const recordDates = input.records.map(({ date }) => date);
+    const items = readTrackingItems(source);
+    const tracking = await readOpenTracking(config, items, recordDates, execution);
+
+    return {
+        notes: written,
+        tracking,
+    };
 }
 
 export type DiaryAppendCommandResult = Awaited<ReturnType<typeof diaryAppendCommand>>;

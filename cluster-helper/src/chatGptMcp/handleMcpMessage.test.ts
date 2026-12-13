@@ -96,6 +96,7 @@ describe('handleMcpMessage', () => {
             'obsidian-patch',
             'obsidian-move',
             'obsidian-diary_append',
+            'obsidian-diary_tracking_set',
             'obsidian-reminders_list',
             'obsidian-reminders_create',
             'obsidian-reminders_update',

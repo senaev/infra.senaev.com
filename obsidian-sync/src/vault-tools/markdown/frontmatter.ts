@@ -93,11 +93,8 @@ function deleteKeepingComments(document: Document, key: string): void {
     }
 }
 
-/**
- * Sets or deletes (`null`) frontmatter properties through the YAML document model, so
- * comments, key order and formatting of the other properties stay as they were.
- */
-export function setFrontmatterProperties(content: string, properties: Record<string, unknown>): string {
+/** The frontmatter of a note as a YAML document to edit, and the body after it. */
+function readEditableFrontmatter(content: string): { document: Document; body: string } {
     const { frontmatter: raw, body } = stripFrontmatter(content);
     // stripFrontmatter returns the content unchanged when it finds no block.
     const hasBlock = body !== content;
@@ -122,6 +119,19 @@ export function setFrontmatterProperties(content: string, properties: Record<str
         throw new CommandError('conflict', 'The frontmatter is not a set of properties');
     }
 
+    return {
+        document,
+        body,
+    };
+}
+
+/**
+ * Sets or deletes (`null`) frontmatter properties through the YAML document model, so
+ * comments, key order and formatting of the other properties stay as they were.
+ */
+export function setFrontmatterProperties(content: string, properties: Record<string, unknown>): string {
+    const { document, body } = readEditableFrontmatter(content);
+
     for (const [
         key,
         value,
@@ -138,6 +148,24 @@ export function setFrontmatterProperties(content: string, properties: Record<str
     const isEmpty = (!isObjectOrArray(updated) || Object.keys(updated).length === 0) && !hasComments;
 
     return isEmpty ? body : `---\n${document.toString()}---\n${body}`;
+}
+
+/**
+ * Sets frontmatter values like `setFrontmatterProperties`, but `null` keeps the property and
+ * leaves it empty (`key:`), as Obsidian writes an empty property.
+ */
+export function setFrontmatterValues(content: string, values: Record<string, unknown>): string {
+    const { document, body } = readEditableFrontmatter(content);
+
+    for (const [
+        key,
+        value,
+    ] of Object.entries(values)) {
+        document.set(key, value);
+    }
+
+    // `nullStr` applies only to the values written here: a null already written as `null` or `~` keeps its text.
+    return `---\n${document.toString({ nullStr: '' })}---\n${body}`;
 }
 
 /** The frontmatter block for a new note. */

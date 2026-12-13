@@ -7,6 +7,7 @@ import { uploadTool } from './tools/uploadTool';
 import { deleteTool } from './tools/deleteTool';
 import { createTool } from './tools/createTool';
 import { diaryAppendTool } from './tools/diaryAppendTool';
+import { diaryTrackingSetTool } from './tools/diaryTrackingSetTool';
 import { linksTool } from './tools/linksTool';
 import { listTool } from './tools/listTool';
 import { moveTool } from './tools/moveTool';
@@ -35,6 +36,7 @@ export const VAULT_TOOLS: Readonly<Record<VaultCommandName, VaultTool>> = {
     patch: patchTool,
     move: moveTool,
     diary_append: diaryAppendTool,
+    diary_tracking_set: diaryTrackingSetTool,
     reminders_list: remindersListTool,
     reminders_create: remindersCreateTool,
     reminders_update: remindersUpdateTool,

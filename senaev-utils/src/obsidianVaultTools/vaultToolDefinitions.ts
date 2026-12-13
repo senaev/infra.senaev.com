@@ -18,6 +18,7 @@ import { PATCH_OPERATION_FIELDS, type VaultCommandName } from './vaultCommands';
 import {
     DEFAULT_REMINDERS_NOTE_PATH,
     DIARY_APPEND_LIMITS,
+    DIARY_TRACKING_SET_LIMITS,
     LINKS_LIMITS,
     LIST_LIMITS,
     MAX_GLOB_LENGTH,
@@ -407,6 +408,25 @@ const move: ToolDefinition = {
 
 const ISO_DAY_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
 
+const DIARY_TRACKING_ITEMS_DESCRIPTION = [
+    'Diary tracking items are what each daily note keeps in a frontmatter property: diary checks (true done, false skipped) and diary scores (a whole number from "min" to "max").',
+    'A property is empty while the item is not filled, and a daily note has only the items that were expected that day.',
+    'An item has "id" (the frontmatter property, e.g. "diary_check-cold_shower"), "name", "notePath" (the note that defines it and describes when it counts as done; a score note has a table of what each value means),',
+    '"kind" ("check" or "score"), "section" (morning, day or evening; scores are evening), and for a score "min", "max" and "higherIsBetter".',
+].join(' ');
+
+const DIARY_TRACKING_WORKFLOW = [
+    'After saving, fill the empty diary tracking items from "tracking" in the result:',
+    `"now" is the owner's time in ${REMINDERS_TIME_ZONE}; "days" lists the empty items of the 7 days before today, of the days of the records and of today.`,
+    'For today it lists only the items of the current "partOfDay": in the morning (before 12:00) the morning items, during the day (12:00-18:00) the morning and day items, in the evening (from 18:00) all items, scores included.',
+    '1. Read the notes of all listed items ("notePath") with one obsidian-read call, to know when each item counts as done; for a day before today, also read its daily note: the records written earlier that day are evidence too.',
+    '2. Infer a value only when it is absolutely clear: a check is true when the user wrote that it was done, and false when the user wrote that it was not done or was skipped, in a way that meets the criteria of its note.',
+    'Never infer from silence: an item that the records do not mention stays empty. Set a score only when the user gave its number.',
+    '3. Save every inferred value in one obsidian-diary_tracking_set call.',
+    '4. Then show the user every changed value, one line each: the day, the item name, the old and the new value, and how it was inferred: quote the words of the record it came from.',
+    '5. Then ask, in one message grouped by day, about every item that is still empty; for a score give its range and the meaning of each value from its note. Save the answers with obsidian-diary_tracking_set.',
+].join(' ');
+
 const diary_append: ToolDefinition = {
     title: 'Add diary records',
     description: [
@@ -414,13 +434,15 @@ const diary_append: ToolDefinition = {
         'Send the text the user has just written as one record for the day it is about; split it into several records only when it is about several days.',
         'Send only the user\'s text: do not add a date, a time or any marks.',
         'A call for several days that fails with "conflict" or is cancelled can leave the records of some days written: read those diary entries before you send the records again.',
-        'Returns "notes": for each diary entry its path, whether it was created, and "diff".',
+        'Returns "notes": for each diary entry its path, whether it was created, and "diff"; and "tracking": "now", "partOfDay" and "days", each with "date", "path" and its empty "items".',
+        DIARY_TRACKING_ITEMS_DESCRIPTION,
         'Use this to record a diary entry, not obsidian-patch. Fix only typos and grammar; never reword, summarise or translate.',
         'Within each record, start a new paragraph at natural breaks in the narrative, such as a change of topic, activity, or time. Separate paragraphs with a blank line.',
         'Linking is an important part of a record: take extra time before saving to search the vault for every mention in the text and link each one that has a note.',
         'Do not combine the text with earlier messages or earlier records.',
         'First write the edited text in your reply to the user, and only then save exactly that text.',
-        'After saving, do not repeat the text: reply only with a short confirmation that contains the paths of the diary entries.',
+        'After saving, do not repeat the text: confirm it briefly with the paths of the diary entries.',
+        DIARY_TRACKING_WORKFLOW,
         VAULT_RULES,
     ].join(' '),
     inputSchema: {
@@ -461,6 +483,70 @@ const diary_append: ToolDefinition = {
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,
+        openWorldHint: false,
+    },
+};
+
+const diary_tracking_set: ToolDefinition = {
+    title: 'Set diary checks and scores',
+    description: [
+        'Sets the values of diary tracking items in the owner\'s daily notes; one call can set items of several days.',
+        DIARY_TRACKING_ITEMS_DESCRIPTION,
+        'A value is true or false for a check, a whole number from "min" to "max" for a score, or null to empty the item again.',
+        'Only an item that the daily note of that day already has can be set; otherwise, and for any invalid value, the whole call fails before anything is written.',
+        'Use it after obsidian-diary_append, as its description says, or when the user tells a value. Set only values the user stated or that are absolutely clear from the records.',
+        'Returns "notes": for each daily note its "date", "path", "changes" (each with "id", "name", "before" and "after"; values that were already set are not listed) and "diff".',
+        'Show the user every change: the day, the item name, the old and the new value, and how it was inferred.',
+        DIFF_PRESENTATION_DESCRIPTION,
+        VAULT_RULES,
+    ].join(' '),
+    inputSchema: {
+        type: 'object',
+        properties: {
+            ...MANAGED_TOOL_PROPERTIES,
+            values: {
+                type: 'array',
+                minItems: 1,
+                maxItems: DIARY_TRACKING_SET_LIMITS.maxValues,
+                description: 'The values to set.',
+                items: {
+                    type: 'object',
+                    properties: {
+                        date: {
+                            type: 'string',
+                            pattern: ISO_DAY_PATTERN,
+                            description: 'The day of the daily note, YYYY-MM-DD.',
+                        },
+                        id: {
+                            type: 'string',
+                            minLength: 1,
+                            description: 'The "id" of the item: its frontmatter property, e.g. "diary_check-cold_shower".',
+                        },
+                        value: {
+                            type: [
+                                'boolean',
+                                'integer',
+                                'null',
+                            ],
+                            description: 'true or false for a check, a whole number for a score, null to empty it.',
+                        },
+                    },
+                    required: [
+                        'date',
+                        'id',
+                        'value',
+                    ],
+                    additionalProperties: false,
+                },
+            },
+        },
+        required: ['values'],
+        additionalProperties: false,
+    },
+    annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
         openWorldHint: false,
     },
 };
@@ -984,6 +1070,7 @@ export const VAULT_TOOL_DEFINITIONS = {
     patch,
     move,
     diary_append,
+    diary_tracking_set,
     reminders_list,
     reminders_create,
     reminders_update,

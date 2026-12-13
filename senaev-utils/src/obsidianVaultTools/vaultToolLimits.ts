@@ -37,6 +37,10 @@ export const DIARY_APPEND_LIMITS = {
     maxRecords: 20,
 } as const;
 
+export const DIARY_TRACKING_SET_LIMITS = {
+    maxValues: 100,
+} as const;
+
 export const PATCH_LIMITS = {
     maxOperations: 20,
 } as const;
