@@ -409,10 +409,10 @@ const move: ToolDefinition = {
 const ISO_DAY_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
 
 const DIARY_TRACKING_ITEMS_DESCRIPTION = [
-    'Diary tracking items are what each daily note keeps in a frontmatter property: diary checks (true done, false skipped) and diary scores (a whole number from "min" to "max").',
+    'Diary tracking items are what each daily note keeps in a frontmatter property: diary checks and diary scores.',
     'A property is empty while the item is not filled, and a daily note has only the items that were expected that day.',
     'An item has "id" (the frontmatter property, e.g. "diary_check-cold_shower"), "name", "notePath" (the note that defines it and describes when it counts as done; a score note has a table of what each value means),',
-    '"kind" ("check" or "score"), "section" (morning, day or evening; scores are evening), and for a score "min", "max" and "higherIsBetter".',
+    '"kind" ("check" or "score"), "section" (morning, day or evening; scores are evening).',
 ].join(' ');
 
 const DIARY_TRACKING_WORKFLOW = [

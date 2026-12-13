@@ -106,6 +106,34 @@ describe('diaryTrackingSetTool', () => {
         ]);
     });
 
+    it('sets a repeated property to the new value and keeps it once', async () => {
+        const { config, path } = await vaultWith({ [DAY]: dailyNoteWith('diary_check-shower: false\ndiary_score-mood:\ndiary_check-shower: true\n') });
+
+        const result = await diaryTrackingSetTool(config, {
+            values: [
+                {
+                    date: '2026-11-18',
+                    id: 'diary_check-shower',
+                    value: false,
+                },
+            ],
+        });
+
+        const dayPath = path(DAY);
+        const day = await readFile(dayPath, 'utf8');
+        const expectedDay = dailyNoteWith('diary_score-mood:\ndiary_check-shower: false\n');
+
+        expect(day).toBe(expectedDay);
+        expect(result.notes[0]?.changes).toEqual([
+            {
+                id: 'diary_check-shower',
+                name: 'Shower',
+                before: true,
+                after: false,
+            },
+        ]);
+    });
+
     it('writes nothing when one value cannot be set', async () => {
         const content = dailyNoteWith('diary_check-shower:\ndiary_score-mood:\n');
         const { config, path } = await vaultWith({ [DAY]: content });

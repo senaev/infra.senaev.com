@@ -93,6 +93,13 @@ function deleteKeepingComments(document: Document, key: string): void {
     }
 }
 
+/** How many times the frontmatter has `key`: YAML that Obsidian writes can repeat a key. */
+function countKey(document: Document, key: string): number {
+    const map = document.contents;
+
+    return isMap(map) ? map.items.filter((pair) => isScalar(pair.key) && pair.key.value === key).length : 0;
+}
+
 /** The frontmatter of a note as a YAML document to edit, and the body after it. */
 function readEditableFrontmatter(content: string): { document: Document; body: string } {
     const { frontmatter: raw, body } = stripFrontmatter(content);
@@ -161,6 +168,11 @@ export function setFrontmatterValues(content: string, values: Record<string, unk
         key,
         value,
     ] of Object.entries(values)) {
+        // A repeated key reads as its last occurrence, but `set` changes the first: drop the earlier ones.
+        while (countKey(document, key) > 1) {
+            deleteKeepingComments(document, key);
+        }
+
         document.set(key, value);
     }
 
