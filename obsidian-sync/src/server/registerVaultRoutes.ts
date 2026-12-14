@@ -4,7 +4,9 @@ import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/cre
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import { ALLOWED_CALLERS, PUBLISHED_FILE_CALLERS } from './MTLS_CLIENTS';
+import {
+    ALLOWED_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
+} from './MTLS_CLIENTS';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
 import { registerPublicFileRoutes } from './registerPublicFileRoutes';
@@ -21,7 +23,6 @@ import { registerVaultToolRoutes } from './registerVaultToolRoutes';
 function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 'get' | 'post' | 'register'>): void {
     const toolsConfig = createVaultToolsConfig(OBSIDIAN_VAULT_PATH);
 
-    registerVaultMetricsRoutes(server, OBSIDIAN_VAULT_PATH);
     registerVaultToolRoutes(server, toolsConfig);
     registerReminderRoutes(server);
     registerJobSearchRoutes(server);
@@ -33,10 +34,14 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
 /**
  * All routes of the one mTLS listener. Each group of routes is a Fastify scope with its own
  * allowlist, so a service reaches only its own routes on the shared port: the public-facing
- * nextjs-app reads published notes and files and cannot reach the vault API. The server itself
- * must allow `ALL_CALLERS` (`createMtlsFastifyServer`), which also covers the 404 handler.
+ * nextjs-app reads published notes and files and cannot reach the vault API, and vmagent reads
+ * only the metrics. The server itself must allow `ALL_CALLERS` (`createMtlsFastifyServer`), which
+ * also covers the 404 handler.
  */
 export async function registerVaultServerRoutes(server: FastifyInstance): Promise<void> {
     await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, registerProtectedVaultRoutes);
+    await createMtlsScopeForFastifyServer(server, METRICS_CALLERS, (scope) => {
+        registerVaultMetricsRoutes(scope, OBSIDIAN_VAULT_PATH);
+    });
     await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, registerPublicFileRoutes);
 }
