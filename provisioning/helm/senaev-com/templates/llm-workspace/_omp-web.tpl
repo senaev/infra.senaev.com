@@ -77,7 +77,7 @@ spec:
         tags.datadoghq.com/version: latest
       annotations:
         secret.reloader.stakater.com/reload: {{ printf "%s-omp-web-env" .Values.name | quote }}
-        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-omp-web%s" .Values.name .Values.name (ternary (printf ",%s-mitm-proxy" .Values.name) "" (not (empty .Values.git))) | quote }}
+        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-omp-web%s" .Values.name .Values.name (ternary (printf ",%s-llm-secrets" .Values.name) "" (not (empty .Values.git))) | quote }}
     spec:
 {{ include "senaev-com.llmWorkspace.podAccess" . | indent 6 }}
       terminationGracePeriodSeconds: 30
@@ -85,7 +85,7 @@ spec:
         vps: {{ .Values.vps }}
 {{- if .Values.git }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.mitmProxy.container" (dict "context" . "secretName" (printf "%s-omp-web-env" .Values.name)) | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-omp-web-env" .Values.name)) | indent 8 }}
 {{- end }}
       containers:
         - name: omp-web
@@ -117,7 +117,7 @@ spec:
               value: {{ .Values.git.name | quote }}
             - name: GIT_COMMITTER_EMAIL
               value: {{ .Values.git.email | quote }}
-{{ include "senaev-com.llmWorkspace.mitmProxy.env" . | indent 12 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
 {{- end }}
 {{- range $connector := $agent.connectors }}
             - name: {{ $connector.apiKeyVaultKey | quote }}
@@ -149,7 +149,7 @@ spec:
             - name: state
               mountPath: /root/.omp
 {{- if .Values.git }}
-{{ include "senaev-com.llmWorkspace.mitmProxy.volumeMounts" . | indent 12 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.volumeMounts" . | indent 12 }}
 {{- end }}
             - name: defaults
               mountPath: /defaults
@@ -195,7 +195,7 @@ spec:
             path: {{ printf "%s/volumes/%s-omp-web-state" .Values.global.clusterRootPath .Values.name }}
             type: DirectoryOrCreate
 {{- if .Values.git }}
-{{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.volumes" . | indent 8 }}
 {{- end }}
         - name: defaults
           configMap:

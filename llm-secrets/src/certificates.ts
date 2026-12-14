@@ -17,7 +17,7 @@ export type Certificates = {
 
 export function createCertificates(hosts: readonly string[]): Certificates {
     const temporaryFolder = tmpdir();
-    const temporaryFolderPrefix = path.join(temporaryFolder, 'mitm-proxy-');
+    const temporaryFolderPrefix = path.join(temporaryFolder, 'llm-secrets-');
     const folder = mkdtempSync(temporaryFolderPrefix);
     const caKey = path.join(folder, 'ca.key');
     const caCrt = path.join(folder, 'ca.crt');
@@ -30,14 +30,14 @@ export function createCertificates(hosts: readonly string[]): Certificates {
 
     try {
         openssl(`req -x509 -nodes -days 3650 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1
-            -subj /CN=mitm-proxy-ca
+            -subj /CN=llm-secrets-ca
             -addext basicConstraints=critical,CA:TRUE,pathlen:0
             -addext keyUsage=critical,keyCertSign
             -addext nameConstraints=critical,${permitted}
             -keyout ${caKey} -out ${caCrt}`);
 
         openssl(`req -new -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1
-            -subj /CN=mitm-proxy
+            -subj /CN=llm-secrets
             -keyout ${serverKey} -out ${serverCsr}`);
 
         const extensions = [
