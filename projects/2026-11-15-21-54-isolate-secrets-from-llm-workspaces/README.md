@@ -215,13 +215,20 @@ collaborator always has write access, and fine-grained tokens do not reach repos
 only collaborates on. A GitHub App does: free, installed only on this repository, with its own
 permissions and tokens that live one hour. Planned setup:
 
-- [ ] **git over HTTPS through the mitm-proxy:** `url.https://github.com/.insteadOf
-  git@github.com:` in the system git config, a rule for `github.com`. Then remove the
-  `ssh-agent` sidecar and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY`.
+- [x] **git over HTTPS through the mitm-proxy (PR #461):** `/etc/gitconfig` of each agent
+  container, from the `mitm-proxy` ConfigMap, rewrites `git@github.com:` and
+  `ssh://git@github.com/` to `https://github.com/` and sends only `https://github.com/` through
+  the proxy with its CA bundle. The proxy rule for `github.com` sets `Authorization: Basic`
+  with `x-access-token:<app token>`. The app reaches only its repositories, so
+  `obsidian-vault` and `obsidian-senaev-utils` were removed from `/code` on 2026-12-12.
+- [x] **Remove the `ssh-agent` sidecar** and `git.sshPrivateKeyVaultKey` (this PR). The
+  images keep `openssh-client` and GitHub's host keys; nothing uses them for GitHub any more.
 - [x] **Revoke the classic `GH_TOKEN`:** the user revoked it and deleted `GH_TOKEN` from Vault on
   2026-12-10. No chart reads it any more; agents use the GitHub App token.
 - [ ] **Revoke the other old credentials:** the token in a Codex session log of 2026-11-22 (not
-  `GH_TOKEN`), and the SSH key once git goes over HTTPS.
+  `GH_TOKEN`), and the SSH key: delete it on GitHub and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` in
+  Vault once the sidecar is gone.
+- [ ] **Ruleset:** turn on "Approval of the most recent push", now that agents push as the app.
 - [ ] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
   and OMP: rules in the mitm-proxy for `openrouter.ai` and `api.groq.com`, placeholders in the
   agent container. The harness must use `HTTPS_PROXY` and trust the bundle (Node:
@@ -301,6 +308,9 @@ GitHub Actions secrets, after the merge:
   with `request-codex-review`, which posts `@codex review` as the user from the mitm-proxy
   (PR #453, deployed on 2026-12-10). Checked on PR #456 on 2026-12-12: the comment is the user's,
   a second request for the same commit gets 409, another repository 403.
-- Open: the token in the Codex session log, the SSH key,
-  git over HTTPS, the LLM and speech-to-text keys, `OPENCODE_PASSWORD`, the shared
+- git over HTTPS as the GitHub App (PR #461, deployed on 2026-12-12): in `claude-code`, `git
+  fetch` and `git push --dry-run` of a new branch work through the proxy. The `ssh-agent`
+  sidecar is removed (this PR).
+- Open: revoking the SSH key and the token in the Codex session log, the ruleset's "Approval of
+  the most recent push", the LLM and speech-to-text keys, `OPENCODE_PASSWORD`, the shared
   `opencode-data` folder.

@@ -37,9 +37,7 @@ spec:
 {{ include "senaev-com.llmWorkspace.podAccess" . | indent 6 }}
       nodeSelector:
         vps: {{ .Values.vps }}
-      # The SSH key is only in the ssh-agent container: OpenCode signs through its socket.
       initContainers:
-{{ include "senaev-com.llmWorkspace.sshAgent.container" . | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.container" (dict "context" . "secretName" (printf "%s-opencode-env" .Values.name)) | indent 8 }}
       containers:
         # OpenCode web and API share native authentication; the bot uses localhost.
@@ -86,7 +84,6 @@ spec:
             - name: GIT_COMMITTER_EMAIL
               value: {{ .Values.git.email | quote }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.env" . | indent 12 }}
-{{ include "senaev-com.llmWorkspace.sshAgent.env" . | indent 12 }}
             - name: OPENCODE_WORKDIR
               value: /code
 {{- range $connector := $agent.connectors }}
@@ -112,7 +109,6 @@ spec:
           volumeMounts:
             - name: code
               mountPath: /code
-{{ include "senaev-com.llmWorkspace.sshAgent.volumeMount" . | indent 12 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumeMounts" . | indent 12 }}
             - name: opencode-data
               mountPath: /root/.local/share/opencode
@@ -220,7 +216,6 @@ spec:
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/volumes/opencode-data
             type: DirectoryOrCreate
-{{ include "senaev-com.llmWorkspace.sshAgent.volumes" (dict "context" . "secretName" (printf "%s-opencode-env" .Values.name)) | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
 {{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
         - name: instructions

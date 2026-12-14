@@ -47,9 +47,7 @@ spec:
       # ReadWriteOnce permits all workspace pods to mount the code disk on the same node.
       nodeSelector:
         vps: {{ .Values.vps }}
-      # The SSH key is only in the ssh-agent container: Code Tools signs through its socket.
       initContainers:
-{{ include "senaev-com.llmWorkspace.sshAgent.container" . | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.container" (dict "context" . "secretName" (printf "%s-code-tools-env" .Values.name)) | indent 8 }}
       containers:
         - name: code-tools
@@ -77,7 +75,6 @@ spec:
             - name: GIT_COMMITTER_EMAIL
               value: {{ .Values.git.email | quote }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.env" . | indent 12 }}
-{{ include "senaev-com.llmWorkspace.sshAgent.env" . | indent 12 }}
           startupProbe:
             httpGet:
               path: /health
@@ -98,14 +95,12 @@ spec:
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true
-{{ include "senaev-com.llmWorkspace.sshAgent.volumeMount" . | indent 12 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumeMounts" . | indent 12 }}
             # The server rules that every code tool description points to.
             - name: instructions
               mountPath: /AGENTS.md
               subPath: AGENTS.md
       volumes:
-{{ include "senaev-com.llmWorkspace.sshAgent.volumes" (dict "context" . "secretName" (printf "%s-code-tools-env" .Values.name)) | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
         - name: mtls
           secret:
