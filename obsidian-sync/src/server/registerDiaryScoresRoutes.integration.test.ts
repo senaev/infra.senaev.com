@@ -17,7 +17,7 @@ const DAY = `periodic/day/${DATE}.md`;
 let vault: TestVault | undefined;
 let server: FastifyInstance | undefined;
 const watch = {
-    track: vi.fn((_date: string) => Promise.resolve()),
+    track: vi.fn((_date: string) => undefined),
     untrack: vi.fn((_date: string) => undefined),
 };
 

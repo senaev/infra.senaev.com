@@ -100,7 +100,7 @@ beforeAll(async () => {
     await registerVaultServerRoutes(server, {
         config: createVaultToolsConfig(OBSIDIAN_VAULT_PATH),
         diaryScoresWatch: {
-            track: () => Promise.resolve(),
+            track: () => undefined,
             untrack: () => undefined,
         },
     });

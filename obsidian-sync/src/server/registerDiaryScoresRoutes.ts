@@ -144,8 +144,7 @@ export function registerDiaryScoresRoutes(
         if (messageId === null) {
             watch.untrack(date);
         } else {
-            // After the write, so that the write itself is not reported as a change.
-            await watch.track(date);
+            watch.track(date);
         }
 
         return reply.code(204).send();

@@ -5,7 +5,7 @@ import { logger } from '../logger';
 
 export type DiaryScoresMessageWatch = {
     /** Starts watching the daily note of `date`, which has just got an open message. */
-    track: (date: string) => Promise<void>;
+    track: (date: string) => void;
     /** Stops watching the daily note of `date`, whose message is gone. */
     untrack: (date: string) => void;
     stop: () => void;
@@ -47,12 +47,13 @@ export function watchDiaryScoresMessages({
         ];
     }
 
-    async function track(date: string): Promise<void> {
-        const modifiedAt = await readModifiedAt(date);
-
-        if (modifiedAt !== undefined) {
-            watched.set(date, modifiedAt);
-        }
+    /**
+     * The note may already be newer than the message: a score set between reading the note and
+     * keeping the message id, or a change while the service was down. So the first poll reports
+     * the note in any case; a refresh of a message that is up to date changes nothing.
+     */
+    function track(date: string): void {
+        watched.set(date, null);
     }
 
     async function pollDate(date: string, lastModifiedAt: number | null): Promise<void> {
@@ -101,9 +102,7 @@ export function watchDiaryScoresMessages({
     async function trackOpenMessages(): Promise<void> {
         for (const date of watchedDays()) {
             if (await hasOpenMessage(date)) {
-                // The note may have changed while the service was down, or a report may have
-                // failed before the restart: the first poll reports the note in any case.
-                watched.set(date, null);
+                track(date);
             }
         }
     }

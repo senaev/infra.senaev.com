@@ -56,15 +56,25 @@ afterEach(() => {
 });
 
 describe('watchDiaryScoresMessages', () => {
-    it('reports a change of a tracked daily note once, and not the write that started tracking it', async () => {
+    it('reports a tracked daily note once on the first poll, then once per change', async () => {
         const { track } = startWatch();
 
-        await track('2026-12-13');
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
-        expect(notifyChanged).not.toHaveBeenCalled();
+        track('2026-12-13');
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
+        expect(notifyChanged).toHaveBeenCalledOnce();
 
         modifiedAt.set('2026-12-13', 201);
         await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
+
+        expect(notifyChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it('reports a note that changed before it was tracked, e.g. a score set while the message was being sent', async () => {
+        const { track } = startWatch();
+
+        modifiedAt.set('2026-12-13', 201);
+        track('2026-12-13');
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
 
         expect(notifyChanged).toHaveBeenCalledExactlyOnceWith('2026-12-13');
     });
@@ -72,7 +82,7 @@ describe('watchDiaryScoresMessages', () => {
     it('does not report a note that is not tracked or no longer tracked', async () => {
         const { track, untrack } = startWatch();
 
-        await track('2026-12-13');
+        track('2026-12-13');
         untrack('2026-12-13');
         modifiedAt.set('2026-12-12', 101);
         modifiedAt.set('2026-12-13', 201);
@@ -115,7 +125,7 @@ describe('watchDiaryScoresMessages', () => {
     it('stops watching a day once it is older than yesterday', async () => {
         const { track } = startWatch();
 
-        await track('2026-12-12');
+        track('2026-12-12');
         today = '2026-12-14';
         modifiedAt.set('2026-12-12', 101);
         await vi.advanceTimersByTimeAsync(INTERVAL_MS);
@@ -131,8 +141,7 @@ describe('watchDiaryScoresMessages', () => {
         notifyChanged.mockRejectedValueOnce(error);
         const { track } = startWatch();
 
-        await track('2026-12-13');
-        modifiedAt.set('2026-12-13', 201);
+        track('2026-12-13');
         await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
 
         expect(notifyChanged).toHaveBeenCalledTimes(2);
@@ -146,8 +155,7 @@ describe('watchDiaryScoresMessages', () => {
 
             return Promise.resolve();
         });
-        await track('2026-12-13');
-        modifiedAt.set('2026-12-13', 201);
+        track('2026-12-13');
         await vi.advanceTimersByTimeAsync(INTERVAL_MS);
         modifiedAt.set('2026-12-13', 202);
         await vi.advanceTimersByTimeAsync(INTERVAL_MS);
@@ -158,7 +166,7 @@ describe('watchDiaryScoresMessages', () => {
     it('stops watching a deleted daily note', async () => {
         const { track } = startWatch();
 
-        await track('2026-12-13');
+        track('2026-12-13');
         modifiedAt.delete('2026-12-13');
         await vi.advanceTimersByTimeAsync(INTERVAL_MS);
         modifiedAt.set('2026-12-13', 300);
