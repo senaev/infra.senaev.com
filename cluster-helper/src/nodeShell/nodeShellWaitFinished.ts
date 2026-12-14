@@ -10,9 +10,6 @@ import { MAX_STATUS_WAIT_SECONDS, type NodeCommandRequests } from './nodeCommand
 
 export const NODE_SHELL_WAIT_FINISHED_PATH = '/node-shell/wait-finished';
 
-/** Short enough to stay under the idle timeout of the ingress; the caller asks again. */
-export const WAIT_FINISHED_TIMEOUT_MS = 120_000;
-
 const LOGGED_ID_HASH_LENGTH = 12;
 
 export type NodeShellWaitFinishedOptions = {
@@ -21,41 +18,22 @@ export type NodeShellWaitFinishedOptions = {
 };
 
 /**
- * `true` once the request has completed. `false` when time runs out, the caller goes away, or the
- * request is unknown: an unknown request waits as long as a live one, so the answer never says
- * whether the ID exists.
+ * Waits like the status tool, up to `MAX_STATUS_WAIT_SECONDS` for a status change, and tells
+ * whether the request has completed. An unknown request waits the full time and answers `false`
+ * too, so the answer never says whether the ID exists.
  */
-async function isFinishedWithin(
+async function isFinished(
     requests: Pick<NodeCommandRequests, 'status'>,
     requestId: string,
-    timeoutMs: number,
     signal: AbortSignal
 ): Promise<boolean> {
-    const deadline = Date.now() + timeoutMs;
+    const { status } = await requests.status(requestId, MAX_STATUS_WAIT_SECONDS);
 
-    while (!signal.aborted) {
-        const remainingMs = deadline - Date.now();
-
-        if (remainingMs <= 0) {
-            return false;
-        }
-
-        const remainingSeconds = Math.ceil(remainingMs / 1000);
-        const waitSeconds = Math.min(MAX_STATUS_WAIT_SECONDS, remainingSeconds);
-        const { status } = await requests.status(requestId, waitSeconds);
-
-        if (status.type === 'completed') {
-            return true;
-        }
-
-        if (status.type === 'not_found') {
-            await abortableTimeout(deadline - Date.now(), signal);
-
-            return false;
-        }
+    if (status.type === 'not_found') {
+        await abortableTimeout(MAX_STATUS_WAIT_SECONDS * 1000, signal);
     }
 
-    return false;
+    return status.type === 'completed';
 }
 
 /** The ID of a body that is exactly `{ "requestId": "<id>" }`, `undefined` for anything else. */
@@ -71,7 +49,7 @@ function parseRequestId(body: unknown): string | undefined {
 
 /**
  * `POST /node-shell/wait-finished` with `{ "requestId": "<id>" }` on the MCP domain: answers
- * `{ "finished": boolean }` after the node command completed or after about two minutes.
+ * `{ "finished": boolean }` as soon as the status changes, or after `MAX_STATUS_WAIT_SECONDS`.
  *
  * It exists so a plain shell loop can wait for a command that was approved in Telegram; the
  * tools of the MCP endpoint need a sign-in that a shell does not have. There is no sign-in
@@ -99,7 +77,7 @@ export const nodeShellWaitFinished: FastifyPluginCallback<NodeShellWaitFinishedO
             requestIdHash: createHash('sha256').update(requestId).digest('hex').slice(0, LOGGED_ID_HASH_LENGTH),
         }, '⏳ Waiting for a node command to finish');
 
-        const finished = await isFinishedWithin(requests, requestId, WAIT_FINISHED_TIMEOUT_MS, abortController.signal);
+        const finished = await isFinished(requests, requestId, abortController.signal);
 
         return reply.header('Cache-Control', 'no-store').send({ finished });
     });

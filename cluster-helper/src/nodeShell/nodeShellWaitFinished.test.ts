@@ -3,10 +3,8 @@ import {
     afterEach, beforeEach, describe, expect, it, type Mock, vi,
 } from 'vitest';
 
-import type { NodeCommandRequests } from './nodeCommandRequests';
-import {
-    NODE_SHELL_WAIT_FINISHED_PATH, nodeShellWaitFinished, WAIT_FINISHED_TIMEOUT_MS,
-} from './nodeShellWaitFinished';
+import { MAX_STATUS_WAIT_SECONDS, type NodeCommandRequests } from './nodeCommandRequests';
+import { NODE_SHELL_WAIT_FINISHED_PATH, nodeShellWaitFinished } from './nodeShellWaitFinished';
 
 const MCP_DOMAIN = 'mcp.example.com';
 const REQUEST_ID = '3f2b8c1e-5a47-4d0e-9b6a-1c2d3e4f5a6b';
@@ -70,51 +68,26 @@ describe('nodeShellWaitFinished', () => {
 
         const response = await waitFinished({ requestId: REQUEST_ID });
         const body = response.json();
-        const anyWaitSeconds = expect.any(Number);
 
         expect(response.statusCode).toBe(200);
         expect(body).toEqual({ finished: true });
         expect(response.headers['cache-control']).toBe('no-store');
-        expect(status).toHaveBeenCalledWith(REQUEST_ID, anyWaitSeconds);
+        expect(status).toHaveBeenCalledWith(REQUEST_ID, MAX_STATUS_WAIT_SECONDS);
     });
 
-    it('keeps waiting through status changes until the command completes', async () => {
-        const pending = answer('pending_approval');
-        const running = answer('execution');
-        const completed = answer('completed');
+    it.each([
+        'pending_approval',
+        'execution',
+    ] as const)('answers finished: false, once, for a request in %s', async (type) => {
+        const active = answer(type);
 
-        status
-            .mockResolvedValueOnce(pending)
-            .mockResolvedValueOnce(running)
-            .mockResolvedValueOnce(completed);
+        status.mockResolvedValue(active);
 
         const response = await waitFinished({ requestId: REQUEST_ID });
         const body = response.json();
 
-        expect(body).toEqual({ finished: true });
-        expect(status).toHaveBeenCalledTimes(3);
-    });
-
-    it('answers finished: false when time runs out', async () => {
-        const running = answer('execution');
-
-        status.mockImplementation(async () => {
-            await new Promise((resolve) => {
-                setTimeout(resolve, 50);
-            });
-
-            return running;
-        });
-
-        const pendingResponse = waitFinished({ requestId: REQUEST_ID });
-
-        await untilStatusCalled();
-        await vi.advanceTimersByTimeAsync(WAIT_FINISHED_TIMEOUT_MS + 50);
-
-        const response = await pendingResponse;
-        const body = response.json();
-
         expect(body).toEqual({ finished: false });
+        expect(status).toHaveBeenCalledTimes(1);
     });
 
     it('answers an unknown request like a running one, after the same wait', async () => {
@@ -130,7 +103,7 @@ describe('nodeShellWaitFinished', () => {
         });
 
         await untilStatusCalled();
-        await vi.advanceTimersByTimeAsync(WAIT_FINISHED_TIMEOUT_MS - 1);
+        await vi.advanceTimersByTimeAsync(MAX_STATUS_WAIT_SECONDS * 1000 - 1);
         expect(settled).toBe(false);
 
         await vi.advanceTimersByTimeAsync(1);
