@@ -47,7 +47,7 @@ export function createGitHubAppTokenSource(options: GitHubAppTokenOptions): Valu
             headers: {
                 accept: 'application/vnd.github+json',
                 authorization: `Bearer ${createJwt()}`,
-                'user-agent': 'mitm-proxy',
+                'user-agent': 'llm-secrets',
                 'x-github-api-version': '2022-11-28',
             },
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

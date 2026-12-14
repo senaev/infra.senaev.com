@@ -14,7 +14,7 @@ import { parseRules, type Variables } from './rules';
 
 const portEnv = requireEnv('MITM_PORT');
 const PORT = convertAndAssertPositiveInteger(portEnv);
-const SHARED_FOLDER = '/mitm-proxy';
+const SHARED_FOLDER = '/llm-secrets';
 const SYSTEM_CA_BUNDLE = '/etc/ssl/certs/ca-certificates.crt';
 
 function log(entry: LogEntry): void {

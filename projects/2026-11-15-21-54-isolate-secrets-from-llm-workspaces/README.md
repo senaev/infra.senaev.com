@@ -229,6 +229,11 @@ permissions and tokens that live one hour. Planned setup:
   `GH_TOKEN`), and the SSH key: delete it on GitHub and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` in
   Vault once the sidecar is gone.
 - [ ] **Ruleset:** turn on "Approval of the most recent push", now that agents push as the app.
+- [x] **Rename the sidecar to `llm-secrets`:** with `ssh-agent` gone it is the only sidecar
+  that holds secrets. The code folder, image, container, volumes, ConfigMap, the shared folder
+  `/llm-secrets` and the values key `llmSecrets` are renamed; the proxy inside keeps
+  `MITM_PORT`, `MITM_RULES` and `createMitmProxy`. The old `ghcr.io/senaev/mitm-proxy` package
+  can be deleted after the deploy.
 - [ ] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
   and OMP: rules in the mitm-proxy for `openrouter.ai` and `api.groq.com`, placeholders in the
   agent container. The harness must use `HTTPS_PROXY` and trust the bundle (Node:

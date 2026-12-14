@@ -40,7 +40,7 @@ spec:
         tags.datadoghq.com/version: latest
       annotations:
         secret.reloader.stakater.com/reload: {{ printf "%s-codex-env" .Values.name | quote }}
-        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-mitm-proxy" .Values.name .Values.name | quote }}
+        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-llm-secrets" .Values.name .Values.name | quote }}
     spec:
 {{ include "senaev-com.llmWorkspace.podAccess" . | indent 6 }}
       # The pod name changes on each start; remote control shows the hostname as the device name.
@@ -48,7 +48,7 @@ spec:
       nodeSelector:
         vps: {{ .Values.vps }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.mitmProxy.container" (dict "context" . "secretName" (printf "%s-codex-env" .Values.name)) | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-codex-env" .Values.name)) | indent 8 }}
       containers:
         - name: codex
           image: ghcr.io/senaev/codex:latest
@@ -92,11 +92,11 @@ spec:
               value: {{ .Values.git.name | quote }}
             - name: GIT_COMMITTER_EMAIL
               value: {{ .Values.git.email | quote }}
-{{ include "senaev-com.llmWorkspace.mitmProxy.env" . | indent 12 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
           volumeMounts:
             - name: data
               mountPath: /home/codex
-{{ include "senaev-com.llmWorkspace.mitmProxy.volumeMounts" . | indent 12 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.volumeMounts" . | indent 12 }}
             - name: code
               mountPath: /code
 {{- if .Values.codex.remoteControl }}
@@ -127,7 +127,7 @@ spec:
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/volumes/codex
             type: DirectoryOrCreate
-{{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.volumes" . | indent 8 }}
 {{- if .Values.codex.remoteControl }}
         # /tmp/codex-daemon-<uid> of the daemon (codex-rs/uds); start.sh makes it 0700.
         - name: daemon-socket

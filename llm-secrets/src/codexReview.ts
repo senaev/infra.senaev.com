@@ -39,7 +39,7 @@ export function createCodexReview(options: CodexReviewOptions): (request: CodexR
             headers: {
                 accept: 'application/vnd.github+json',
                 authorization: `token ${token}`,
-                'user-agent': 'mitm-proxy',
+                'user-agent': 'llm-secrets',
                 'x-github-api-version': '2022-11-28',
             },
             signal,
