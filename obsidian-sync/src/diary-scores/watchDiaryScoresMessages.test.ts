@@ -88,14 +88,28 @@ describe('watchDiaryScoresMessages', () => {
         ]);
         modifiedAt.set('2026-12-11', 50);
         startWatch();
-        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
 
         modifiedAt.set('2026-12-11', 51);
         modifiedAt.set('2026-12-12', 101);
         modifiedAt.set('2026-12-13', 201);
         await vi.advanceTimersByTimeAsync(INTERVAL_MS);
 
-        expect(notifyChanged.mock.calls).toEqual([['2026-12-12']]);
+        expect(notifyChanged.mock.calls).toEqual([
+            ['2026-12-12'],
+            ['2026-12-12'],
+        ]);
+    });
+
+    it('after a restart, reports a note with an open message once even without a new change, until cluster-helper gets it', async () => {
+        const error = new Error('cluster-helper is down');
+
+        openMessages = new Set(['2026-12-13']);
+        notifyChanged.mockRejectedValueOnce(error);
+        startWatch();
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 4);
+
+        expect(notifyChanged).toHaveBeenCalledTimes(2);
     });
 
     it('stops watching a day once it is older than yesterday', async () => {

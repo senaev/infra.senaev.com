@@ -18,7 +18,8 @@ export type DiaryScoresMessageWatch = {
  * It compares the modification time of each note every `intervalMs`, and does not use the vault
  * watcher: a note written by replacing it (Obsidian Sync, the vault tools) stops reporting its edits
  * to an inotify watch. Only today and yesterday are watched, so a message left open does not keep a
- * note watched for ever; after a restart, the notes of those days with a message id are watched again.
+ * note watched for ever; after a restart, the notes of those days with a message id are watched again
+ * and reported once, so a message missed while the service was down catches up.
  */
 export function watchDiaryScoresMessages({
     today, hasOpenMessage, readModifiedAt, notifyChanged, intervalMs,
@@ -32,8 +33,9 @@ export function watchDiaryScoresMessages({
     notifyChanged: (date: string) => Promise<void>;
     intervalMs: number;
 }): DiaryScoresMessageWatch {
-    // The date of each watched daily note and its last seen modification time.
-    const watched = new Map<string, number>();
+    // The date of each watched daily note and the modification time that cluster-helper last got,
+    // `null` until it got one.
+    const watched = new Map<string, number | null>();
     let polling = false;
 
     function watchedDays(): string[] {
@@ -53,7 +55,7 @@ export function watchDiaryScoresMessages({
         }
     }
 
-    async function pollDate(date: string, lastModifiedAt: number): Promise<void> {
+    async function pollDate(date: string, lastModifiedAt: number | null): Promise<void> {
         const modifiedAt = await readModifiedAt(date);
 
         if (modifiedAt === undefined) {
@@ -99,7 +101,9 @@ export function watchDiaryScoresMessages({
     async function trackOpenMessages(): Promise<void> {
         for (const date of watchedDays()) {
             if (await hasOpenMessage(date)) {
-                await track(date);
+                // The note may have changed while the service was down, or a report may have
+                // failed before the restart: the first poll reports the note in any case.
+                watched.set(date, null);
             }
         }
     }
