@@ -1,8 +1,12 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
+import { startDiaryScoresMessageWatch } from '../diary-scores/startDiaryScoresMessageWatch';
+import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
+import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 import { PUBLIC_DIR } from '../vaultPaths';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
@@ -11,13 +15,29 @@ import { registerVaultServerRoutes } from './registerVaultRoutes';
 const HOST = '0.0.0.0';
 const PORT = 8443;
 
+// Must match the DNS name in cluster-helper's certificate.
+const CLUSTER_HELPER_URL = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';
+
 /**
  * Starts the vault HTTPS server (mTLS, no plain HTTP port) and resolves once it accepts
  * connections. Every caller uses this one port; each route group checks the name in the
  * caller's certificate: see `registerVaultServerRoutes`.
+ *
+ * The same certificate is the client certificate for cluster-helper, which hears about the changes
+ * of the daily notes with an open diary scores message.
  */
 export async function runVaultServer(): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
+    const config = createVaultToolsConfig(OBSIDIAN_VAULT_PATH);
+    const clusterHelper = createMtlsClient({
+        origin: CLUSTER_HELPER_URL,
+        credentials: certificates.credentials,
+        responseTimeoutMs: undefined,
+    });
+    const diaryScoresWatch = startDiaryScoresMessageWatch({
+        config,
+        clusterHelper,
+    });
     const server = createMtlsFastifyServer({
         Fastify,
         logger,
@@ -27,7 +47,10 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
     });
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
-    await registerVaultServerRoutes(server as unknown as FastifyInstance);
+    await registerVaultServerRoutes(server as unknown as FastifyInstance, {
+        config,
+        diaryScoresWatch,
+    });
 
     await server.listen({
         port: PORT,
@@ -40,8 +63,10 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
 
     return {
         close: async () => {
-            certificates.stop();
+            diaryScoresWatch.stop();
             await server.close();
+            await clusterHelper.close();
+            certificates.stop();
         },
     };
 }

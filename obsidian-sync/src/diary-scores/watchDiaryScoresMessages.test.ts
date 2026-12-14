@@ -1,0 +1,138 @@
+import {
+    afterEach, beforeEach, describe, expect, it, vi,
+} from 'vitest';
+
+import { type DiaryScoresMessageWatch, watchDiaryScoresMessages } from './watchDiaryScoresMessages';
+
+const INTERVAL_MS = 5_000;
+
+let modifiedAt: Map<string, number>;
+let openMessages: Set<string>;
+let today: string;
+let notifyChanged: ReturnType<typeof vi.fn<(date: string) => Promise<void>>>;
+let watch: DiaryScoresMessageWatch | undefined;
+
+function startWatch(): DiaryScoresMessageWatch {
+    watch = watchDiaryScoresMessages({
+        today: () => today,
+        hasOpenMessage: (date) => {
+            const isOpen = openMessages.has(date);
+
+            return Promise.resolve(isOpen);
+        },
+        readModifiedAt: (date) => {
+            const time = modifiedAt.get(date);
+
+            return Promise.resolve(time);
+        },
+        notifyChanged,
+        intervalMs: INTERVAL_MS,
+    });
+
+    return watch;
+}
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    modifiedAt = new Map([
+        [
+            '2026-12-12',
+            100,
+        ],
+        [
+            '2026-12-13',
+            200,
+        ],
+    ]);
+    openMessages = new Set();
+    today = '2026-12-13';
+    notifyChanged = vi.fn(() => Promise.resolve());
+});
+
+afterEach(() => {
+    watch?.stop();
+    watch = undefined;
+    vi.useRealTimers();
+});
+
+describe('watchDiaryScoresMessages', () => {
+    it('reports a change of a tracked daily note once, and not the write that started tracking it', async () => {
+        const { track } = startWatch();
+
+        await track('2026-12-13');
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+        expect(notifyChanged).not.toHaveBeenCalled();
+
+        modifiedAt.set('2026-12-13', 201);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
+
+        expect(notifyChanged).toHaveBeenCalledExactlyOnceWith('2026-12-13');
+    });
+
+    it('does not report a note that is not tracked or no longer tracked', async () => {
+        const { track, untrack } = startWatch();
+
+        await track('2026-12-13');
+        untrack('2026-12-13');
+        modifiedAt.set('2026-12-12', 101);
+        modifiedAt.set('2026-12-13', 201);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+
+        expect(notifyChanged).not.toHaveBeenCalled();
+    });
+
+    it('after a restart, tracks today and yesterday when their notes keep an open message', async () => {
+        openMessages = new Set([
+            '2026-12-12',
+            '2026-12-11',
+        ]);
+        modifiedAt.set('2026-12-11', 50);
+        startWatch();
+        await vi.advanceTimersByTimeAsync(0);
+
+        modifiedAt.set('2026-12-11', 51);
+        modifiedAt.set('2026-12-12', 101);
+        modifiedAt.set('2026-12-13', 201);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+
+        expect(notifyChanged.mock.calls).toEqual([['2026-12-12']]);
+    });
+
+    it('stops watching a day once it is older than yesterday', async () => {
+        const { track } = startWatch();
+
+        await track('2026-12-12');
+        today = '2026-12-14';
+        modifiedAt.set('2026-12-12', 101);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+        today = '2026-12-13';
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+
+        expect(notifyChanged).not.toHaveBeenCalled();
+    });
+
+    it('keeps watching after cluster-helper fails, and reports the next change', async () => {
+        notifyChanged.mockRejectedValueOnce(new Error('cluster-helper is down'));
+        const { track } = startWatch();
+
+        await track('2026-12-13');
+        modifiedAt.set('2026-12-13', 201);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+        modifiedAt.set('2026-12-13', 202);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+
+        expect(notifyChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops watching a deleted daily note', async () => {
+        const { track } = startWatch();
+
+        await track('2026-12-13');
+        modifiedAt.delete('2026-12-13');
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+        modifiedAt.set('2026-12-13', 300);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+
+        expect(notifyChanged).not.toHaveBeenCalled();
+    });
+});

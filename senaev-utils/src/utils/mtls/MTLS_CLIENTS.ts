@@ -3,6 +3,8 @@
 
 export const CLUSTER_HELPER = 'cluster-helper.senaev-com.svc.cluster.local';
 
+export const OBSIDIAN_SYNC = 'obsidian-sync.senaev-com.svc.cluster.local';
+
 export const VPN_SUBSCRIPTION = 'vpn-subscription.vpn.svc.cluster.local';
 
 export const NEXTJS_APP = 'nextjs-app.senaev-com.svc.cluster.local';

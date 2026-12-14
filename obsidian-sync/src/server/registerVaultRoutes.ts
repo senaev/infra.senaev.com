@@ -1,10 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 
-import { OBSIDIAN_VAULT_PATH } from '../env';
-import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
+import type { DiaryScoresMessageWatch } from '../diary-scores/watchDiaryScoresMessages';
+import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import { ALLOWED_CALLERS, PUBLISHED_FILE_CALLERS } from './MTLS_CLIENTS';
+import {
+    ALLOWED_CALLERS, DIARY_SCORES_CALLERS, PUBLISHED_FILE_CALLERS,
+} from './MTLS_CLIENTS';
+import { registerDiaryScoresRoutes } from './registerDiaryScoresRoutes';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
 import { registerPublicFileRoutes } from './registerPublicFileRoutes';
@@ -18,10 +21,8 @@ import { registerVaultToolRoutes } from './registerVaultToolRoutes';
  * Everything that reads or edits the vault. Only for the scope of `ALLOWED_CALLERS`: see
  * `registerVaultServerRoutes`.
  */
-function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 'get' | 'post' | 'register'>): void {
-    const toolsConfig = createVaultToolsConfig(OBSIDIAN_VAULT_PATH);
-
-    registerVaultMetricsRoutes(server, OBSIDIAN_VAULT_PATH);
+function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 'get' | 'post' | 'register'>, toolsConfig: VaultToolsConfig): void {
+    registerVaultMetricsRoutes(server, toolsConfig.root);
     registerVaultToolRoutes(server, toolsConfig);
     registerReminderRoutes(server);
     registerJobSearchRoutes(server);
@@ -36,7 +37,20 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
  * nextjs-app reads published notes and files and cannot reach the vault API. The server itself
  * must allow `ALL_CALLERS` (`createMtlsFastifyServer`), which also covers the 404 handler.
  */
-export async function registerVaultServerRoutes(server: FastifyInstance): Promise<void> {
-    await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, registerProtectedVaultRoutes);
+export async function registerVaultServerRoutes(server: FastifyInstance, {
+    config, diaryScoresWatch,
+}: {
+    config: VaultToolsConfig;
+    diaryScoresWatch: Pick<DiaryScoresMessageWatch, 'track' | 'untrack'>;
+}): Promise<void> {
+    await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, (scope) => {
+        registerProtectedVaultRoutes(scope, config);
+    });
     await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, registerPublicFileRoutes);
+    await createMtlsScopeForFastifyServer(server, DIARY_SCORES_CALLERS, (scope) => {
+        registerDiaryScoresRoutes(scope, {
+            config,
+            watch: diaryScoresWatch,
+        });
+    });
 }

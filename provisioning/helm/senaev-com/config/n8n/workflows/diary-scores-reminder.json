@@ -1,0 +1,131 @@
+{
+  "id": "diary-scores-reminder",
+  "name": "Diary scores reminder: ask for today's empty diary scores in Telegram",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 20 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Every day at 20:00 Europe/Madrid",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/diary-scores/send",
+        "provideSslCertificates": true,
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpSslAuth": {
+          "id": "cluster-helper-mtls",
+          "name": "cluster-helper mTLS (provisioned)"
+        }
+      },
+      "id": "send-diary-scores",
+      "name": "Send diary scores message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// cluster-helper answers 502 with { status: 'error', message } when obsidian-sync or\n// Telegram fails, and the request itself can fail when cluster-helper is down.\nconst item = $input.first().json;\nconst err = item.error ?? item;\nconst message = (err && err.message) ? err.message : JSON.stringify(err).slice(0, 300);\n\nreturn [{\n  json: {\n    text: `⚠️ Failed to send the diary scores message: ${message}`,\n  },\n}];"
+      },
+      "id": "format-error",
+      "name": "Format error message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -20,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_CLUSTER_CHAT_ID }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "telegram-notify-error",
+      "name": "Notify cluster chat",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        120
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "senaev-com-bot",
+          "name": "senaev.com bot (provisioned)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 20:00 Europe/Madrid": {
+      "main": [
+        [
+          {
+            "node": "Send diary scores message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send diary scores message": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Format error message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format error message": {
+      "main": [
+        [
+          {
+            "node": "Notify cluster chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  }
+}

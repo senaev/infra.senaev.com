@@ -3,6 +3,7 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
 import { createAbortSignalWithTimeout } from 'senaev-utils/src/utils/Abort/createAbortSignalWithTimeout/createAbortSignalWithTimeout';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import type { DiaryScoresState } from 'senaev-utils/src/obsidianDailyNotes/diaryScoresMessage';
 
 import { readToolReply } from './chatGptMcp/callToolServer';
 import type { ToolReply } from './chatGptMcp/toolFamilies';
@@ -186,6 +187,43 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         }
     }
 
+    /** The diary scores of the daily note of `date` (default: today) and the id of its open message. */
+    async function getDiaryScores(date?: string): Promise<DiaryScoresState> {
+        const query = date === undefined ? '' : `?date=${encodeURIComponent(date)}`;
+        const response = await fetchObsidianSync(`/diary-scores${query}`);
+        const body = await readStatusResponse(response).catch((error: unknown) => {
+            throw new Error(`Failed to read the diary scores: ${stringifyUnknownError(error)}`, { cause: error });
+        });
+
+        return body as DiaryScoresState;
+    }
+
+    /** Sets a diary score of the daily note of `date`. */
+    async function setDiaryScore(value: { date: string; id: string; value: number }): Promise<void> {
+        const response = await fetchObsidianSync('/diary-scores/value', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(value),
+        });
+
+        await readStatusResponse(response).catch((error: unknown) => {
+            throw new Error(`Failed to set the diary score: ${stringifyUnknownError(error)}`, { cause: error });
+        });
+    }
+
+    /** Keeps the id of the open diary scores message in the daily note of `date`, or removes it with `null`. */
+    async function setDiaryScoresMessage(message: { date: string; messageId: number | null }): Promise<void> {
+        const response = await fetchObsidianSync('/diary-scores/message', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(message),
+        });
+
+        await readStatusResponse(response).catch((error: unknown) => {
+            throw new Error(`Failed to keep the diary scores message id: ${stringifyUnknownError(error)}`, { cause: error });
+        });
+    }
+
     /** Resource bytes use a separate authenticated route instead of managed result JSON pagination. */
     function readVaultResource(uri: string, signal?: AbortSignal): Promise<ToolReply> {
         return postToObsidianSync({
@@ -204,6 +242,9 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         createShortLink,
         addObsidianReminders,
         addJobSearchRecommendations,
+        getDiaryScores,
+        setDiaryScore,
+        setDiaryScoresMessage,
         readVaultResource,
     };
 }

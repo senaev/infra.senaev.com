@@ -153,6 +153,7 @@ spec:
               n8n publish:workflow --id=torrenteros-application-watcher || true
               n8n publish:workflow --id=daily-overview || true
               n8n publish:workflow --id=job-search-round || true
+              n8n publish:workflow --id=diary-scores-reminder || true
 
               echo "Unpublishing manual-only workflows..."
               n8n unpublish:workflow --id=example-scrape-to-telegram || true

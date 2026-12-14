@@ -1,0 +1,141 @@
+import { readFile } from 'node:fs/promises';
+
+import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
+import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import {
+    DIARY_SCORES_MESSAGE_PROPERTY, type DiaryScoreState, type DiaryScoresState, readDiaryScoresMessageId,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryScoresMessage';
+import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+
+import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
+import { readDailyContentSource, readTrackingItems } from '../vault-tools/diaryTracking/dailyContentSource';
+import { findExistingNote } from '../vault-tools/diaryTracking/findExistingNote';
+import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';
+import { diaryTrackingSetCommand } from '../vault-tools/tools/diaryTrackingSetCommand';
+import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
+
+/** The frontmatter of the daily note of `date`, or `undefined` when there is no daily note. */
+async function readDailyNoteFrontmatter(config: VaultToolsConfig, date: string, execution: CommandExecution) {
+    const path = dailyNotePath(date);
+    const absolutePath = await findExistingNote(config, path, execution);
+
+    if (absolutePath === undefined) {
+        return undefined;
+    }
+
+    const content = await readTextFile(absolutePath, execution);
+
+    return parseNoteFrontmatter(content) ?? {};
+}
+
+/** The scores that the daily note of `date` has, with their values, and the id of its open message. */
+export async function readDiaryScoresState(config: VaultToolsConfig, date: string, execution: CommandExecution): Promise<DiaryScoresState> {
+    const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
+
+    if (frontmatter === undefined) {
+        return {
+            date,
+            messageId: null,
+            scores: [],
+        };
+    }
+
+    const source = await readDailyContentSource(config, execution);
+    const items = readTrackingItems(source);
+    const scores: DiaryScoreState[] = [];
+
+    for (const item of items) {
+        if (item.kind !== 'score') {
+            continue;
+        }
+
+        const value = readDiaryTrackingValue(item, frontmatter);
+
+        // `undefined`: the score was not expected that day.
+        if (value !== undefined) {
+            scores.push({
+                id: item.id,
+                name: item.name,
+                value: isNumber(value) ? value : null,
+            });
+        }
+    }
+
+    return {
+        date,
+        messageId: readDiaryScoresMessageId(frontmatter),
+        scores,
+    };
+}
+
+/** The id of the open message of `date`, or `null` when there is none or no daily note. */
+export async function readDiaryScoresMessageIdOfDay(config: VaultToolsConfig, date: string, execution: CommandExecution): Promise<number | null> {
+    const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
+
+    return readDiaryScoresMessageId(frontmatter);
+}
+
+/** Sets a score of the daily note of `date`. Only a score that the daily note has can be set. */
+export async function setDiaryScore(
+    config: VaultToolsConfig,
+    {
+        date, id, value,
+    }: { date: string; id: string; value: number },
+    execution: CommandExecution
+): Promise<void> {
+    const state = await readDiaryScoresState(config, date, execution);
+
+    if (!state.scores.some((score) => score.id === id)) {
+        throw invalidArguments(`"${id}" is not a diary score of ${date}`);
+    }
+
+    await diaryTrackingSetCommand(config, {
+        values: [
+            {
+                date,
+                id,
+                value,
+            },
+        ],
+    }, execution);
+}
+
+/** Keeps `messageId` in the daily note of `date`, or removes the property with `null`. */
+export async function setDiaryScoresMessageId(
+    config: VaultToolsConfig,
+    { date, messageId }: { date: string; messageId: number | null },
+    execution: CommandExecution
+): Promise<void> {
+    const path = dailyNotePath(date);
+    const absolutePath = await findExistingNote(config, path, execution);
+
+    if (absolutePath === undefined) {
+        throw new CommandError('not_found', `There is no daily note for ${date}`);
+    }
+
+    await withFileMutation(absolutePath, async () => {
+        const before = await readTextFile(absolutePath, execution);
+        const after = setFrontmatterProperties(before, { [DIARY_SCORES_MESSAGE_PROPERTY]: messageId });
+
+        if (after === before) {
+            return;
+        }
+
+        await execution.checkpoint();
+        const current = await readFile(absolutePath, {
+            encoding: 'utf8',
+            signal: execution.signal,
+        });
+
+        if (current !== before) {
+            throw new CommandError('conflict', `The daily note "${path}" changed while the message id was written; nothing was written to it, retry`);
+        }
+
+        await replaceFileAtomically(absolutePath, after, execution.signal, () => execution.changedPath(path));
+    }, execution);
+}

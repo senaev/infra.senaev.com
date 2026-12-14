@@ -1,0 +1,136 @@
+import {
+    DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import type { DiaryScoreState, DiaryScoresState } from 'senaev-utils/src/obsidianDailyNotes/diaryScoresMessage';
+import { escapeTelegramMarkdown, telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
+import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
+
+export const DIARY_SCORE_CALLBACK_PREFIX = 'diary-score:';
+
+/** Telegram limits `callback_data` to 64 bytes. */
+const MAX_CALLBACK_DATA_BYTES = 64;
+
+/** Telegram shows at most 8 buttons in a row, so the 11 values take two rows. */
+const VALUES_PER_ROW = 6;
+
+/** `diary_score-mood` gives `mood`, which keeps the button data short. */
+const SCORE_PROPERTY_PREFIX = diaryScoreProperty('');
+
+export type DiaryScoreButtonPress =
+    | { kind: 'value'; date: string; id: string; value: number }
+    /** The button with the name of a score, above its values. */
+    | { kind: 'name'; date: string; id: string };
+
+function callbackData(parts: readonly (string | number)[]): string {
+    const data = `${DIARY_SCORE_CALLBACK_PREFIX}${parts.join(':')}`;
+
+    if (Buffer.byteLength(data) > MAX_CALLBACK_DATA_BYTES) {
+        throw new Error(`The button data "${data}" is longer than ${MAX_CALLBACK_DATA_BYTES} bytes`);
+    }
+
+    return data;
+}
+
+function scoreName(id: string): string {
+    return id.startsWith(SCORE_PROPERTY_PREFIX) ? id.slice(SCORE_PROPERTY_PREFIX.length) : id;
+}
+
+function scoreButtons(date: string, score: DiaryScoreState): InlineKeyboardButton[][] {
+    const name = scoreName(score.id);
+    const values = Array.from({ length: DIARY_SCORE_MAX - DIARY_SCORE_MIN + 1 }, (_, index) => DIARY_SCORE_MIN + index);
+    const rows: InlineKeyboardButton[][] = [
+        [
+            {
+                text: score.name,
+                callback_data: callbackData([
+                    date,
+                    name,
+                ]),
+            },
+        ],
+    ];
+
+    for (let start = 0; start < values.length; start += VALUES_PER_ROW) {
+        const rowValues = values.slice(start, start + VALUES_PER_ROW);
+        const row = rowValues.map((value): InlineKeyboardButton => {
+            return {
+                text: String(value),
+                callback_data: callbackData([
+                    date,
+                    name,
+                    value,
+                ]),
+            };
+        });
+
+        rows.push(row);
+    }
+
+    return rows;
+}
+
+/** The empty scores of `state`, the ones the message asks for. */
+export function emptyDiaryScores(state: DiaryScoresState): DiaryScoreState[] {
+    return state.scores.filter((score) => score.value === null);
+}
+
+/** The message that asks for the empty scores of `state`: their names, and the values to press under each. */
+export function formatDiaryScoresMessage(state: DiaryScoresState): { text: string; replyMarkup: InlineKeyboardMarkup } {
+    const empty = emptyDiaryScores(state);
+    const lines = empty.map((score) => `- ${escapeTelegramMarkdown(score.name)}`);
+    const title = telegramBold(`❓ Diary scores, ${state.date}:`);
+
+    return {
+        text: [
+            title,
+            '',
+            ...lines,
+        ].join('\n'),
+        replyMarkup: { inline_keyboard: empty.flatMap((score) => scoreButtons(state.date, score)) },
+    };
+}
+
+/** The pressed button of a diary scores message, or `undefined` for another button. */
+export function parseDiaryScoreButton(data: string | undefined): DiaryScoreButtonPress | undefined {
+    if (!data?.startsWith(DIARY_SCORE_CALLBACK_PREFIX)) {
+        return undefined;
+    }
+
+    const [
+        date,
+        name,
+        value,
+        ...rest
+    ] = data.slice(DIARY_SCORE_CALLBACK_PREFIX.length).split(':');
+
+    if (date === undefined || rest.length > 0) {
+        return undefined;
+    }
+
+    if (name === undefined || name === '') {
+        return undefined;
+    }
+
+    const id = diaryScoreProperty(name);
+
+    if (value === undefined) {
+        return {
+            kind: 'name',
+            date,
+            id,
+        };
+    }
+
+    const number = value === '' ? Number.NaN : Number(value);
+
+    if (!Number.isInteger(number) || number < DIARY_SCORE_MIN || number > DIARY_SCORE_MAX) {
+        return undefined;
+    }
+
+    return {
+        kind: 'value',
+        date,
+        id,
+        value: number,
+    };
+}

@@ -1,0 +1,302 @@
+import type { DiaryScoresState } from 'senaev-utils/src/obsidianDailyNotes/diaryScoresMessage';
+import {
+    beforeEach, describe, expect, it, vi,
+} from 'vitest';
+
+import { createDiaryScoresReminder, type DiaryScoresChat } from './diaryScoresReminder';
+
+const DATE = '2026-12-13';
+const MOOD = 'diary_score-mood';
+const ENERGY = 'diary_score-energy';
+
+/** A daily note in memory, behind the same calls as obsidian-sync. */
+function createFakeVault(initial: DiaryScoresState) {
+    let state = structuredClone(initial);
+
+    return {
+        state: () => state,
+        getDiaryScores: vi.fn((_date?: string) => {
+            const copy = structuredClone(state);
+
+            return Promise.resolve(copy);
+        }),
+        setDiaryScore: vi.fn(({ id, value }: { date: string; id: string; value: number }) => {
+            state = {
+                ...state,
+                scores: state.scores.map((score) => score.id === id
+                    ? {
+                        ...score,
+                        value,
+                    }
+                    : score),
+            };
+
+            return Promise.resolve();
+        }),
+        setDiaryScoresMessage: vi.fn(({ messageId }: { date: string; messageId: number | null }) => {
+            state = {
+                ...state,
+                messageId,
+            };
+
+            return Promise.resolve();
+        }),
+    };
+}
+
+function createFakeChat() {
+    return {
+        send: vi.fn<DiaryScoresChat['send']>(() => Promise.resolve(77)),
+        edit: vi.fn<DiaryScoresChat['edit']>(() => Promise.resolve()),
+        delete: vi.fn<DiaryScoresChat['delete']>(() => Promise.resolve()),
+        answerButton: vi.fn<DiaryScoresChat['answerButton']>(() => Promise.resolve()),
+    };
+}
+
+let chat: ReturnType<typeof createFakeChat>;
+
+/** A day with an open message `messageId` (or none) and the scores Mood and Energy. */
+function setUpDay(messageId: number | null, mood: number | null, energy: number | null) {
+    const vault = createFakeVault({
+        date: DATE,
+        messageId,
+        scores: [
+            {
+                id: MOOD,
+                name: 'Mood',
+                value: mood,
+            },
+            {
+                id: ENERGY,
+                name: 'Energy',
+                value: energy,
+            },
+        ],
+    });
+    const reminder = createDiaryScoresReminder({
+        vault,
+        chat,
+    });
+
+    return {
+        vault,
+        reminder,
+    };
+}
+
+function sentText(): string {
+    return chat.send.mock.calls[0]?.[0].text ?? '';
+}
+
+function editedText(): string {
+    return chat.edit.mock.calls[0]?.[1].text ?? '';
+}
+
+beforeEach(() => {
+    chat = createFakeChat();
+});
+
+describe('send', () => {
+    it('sends the message for the empty scores and keeps its id in the daily note', async () => {
+        const { vault, reminder } = setUpDay(null, null, 4);
+
+        const result = await reminder.send();
+        const text = sentText();
+
+        expect(result).toEqual({
+            status: 'sent',
+            date: DATE,
+        });
+        expect(chat.send).toHaveBeenCalledOnce();
+        expect(text).toContain('- Mood');
+        expect(text).not.toContain('Energy');
+        expect(vault.state().messageId).toBe(77);
+    });
+
+    it('sends nothing when every score is set', async () => {
+        const { vault, reminder } = setUpDay(null, 7, 4);
+
+        const result = await reminder.send();
+
+        expect(result.status).toBe('nothing_to_ask');
+        expect(chat.send).not.toHaveBeenCalled();
+        expect(vault.setDiaryScoresMessage).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the day has no scores', async () => {
+        const vault = createFakeVault({
+            date: DATE,
+            messageId: null,
+            scores: [],
+        });
+        const reminder = createDiaryScoresReminder({
+            vault,
+            chat,
+        });
+
+        const result = await reminder.send();
+
+        expect(result.status).toBe('nothing_to_ask');
+        expect(chat.send).not.toHaveBeenCalled();
+    });
+
+    it('only updates the message when the day already has one, so a retry sends no second message', async () => {
+        const { reminder } = setUpDay(5, null, null);
+
+        const result = await reminder.send();
+
+        expect(result.status).toBe('already_sent');
+        expect(chat.send).not.toHaveBeenCalled();
+        expect(chat.edit).toHaveBeenCalledOnce();
+        expect(chat.edit.mock.calls[0]?.[0]).toBe(5);
+    });
+
+    it('deletes the sent message when its id cannot be kept, so no message is left that nothing updates', async () => {
+        const { vault, reminder } = setUpDay(null, null, null);
+
+        vault.setDiaryScoresMessage.mockRejectedValueOnce(new Error('conflict'));
+        const sending = reminder.send();
+
+        await expect(sending).rejects.toThrow('conflict');
+        expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
+    });
+});
+
+describe('pressButton', () => {
+    it('sets the score, updates the message without it and answers the press', async () => {
+        const { vault, reminder } = setUpDay(77, null, null);
+
+        const handled = await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-score:${DATE}:mood:8`,
+        });
+        const text = editedText();
+
+        expect(handled).toBe(true);
+        expect(vault.setDiaryScore).toHaveBeenCalledExactlyOnceWith({
+            date: DATE,
+            id: MOOD,
+            value: 8,
+        });
+        expect(chat.edit).toHaveBeenCalledOnce();
+        expect(text).not.toContain('Mood');
+        expect(text).toContain('- Energy');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '✅ 8');
+    });
+
+    it('deletes the message and forgets it once the last score is set', async () => {
+        const { vault, reminder } = setUpDay(77, 3, null);
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-score:${DATE}:energy:0`,
+        });
+
+        expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
+        expect(chat.edit).not.toHaveBeenCalled();
+        expect(vault.state().messageId).toBeNull();
+    });
+
+    it('answers the name button with a hint and changes nothing', async () => {
+        const { vault, reminder } = setUpDay(77, null, null);
+
+        const handled = await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-score:${DATE}:mood`,
+        });
+
+        expect(handled).toBe(true);
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Choose a value below');
+        expect(vault.setDiaryScore).not.toHaveBeenCalled();
+    });
+
+    it('leaves a button of another message to its own handler', async () => {
+        const { reminder } = setUpDay(77, null, null);
+
+        const handled = await reminder.pressButton({
+            id: 'press-1',
+            data: 'node-shell:approve:abc',
+        });
+
+        expect(handled).toBe(false);
+        expect(chat.answerButton).not.toHaveBeenCalled();
+    });
+
+    it('shows the error in the answer when the score cannot be set', async () => {
+        const { vault, reminder } = setUpDay(77, null, null);
+        const error = new Error('"diary_score-mood" is not a diary score of 2026-12-13');
+
+        vault.setDiaryScore.mockRejectedValueOnce(error);
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-score:${DATE}:mood:8`,
+        });
+
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-mood" is not a diary score of 2026-12-13');
+        expect(chat.edit).not.toHaveBeenCalled();
+    });
+
+    it('handles two quick presses one after another, so the message ends with the newer state', async () => {
+        const { vault, reminder } = setUpDay(77, null, null);
+
+        await Promise.all([
+            reminder.pressButton({
+                id: 'press-1',
+                data: `diary-score:${DATE}:mood:8`,
+            }),
+            reminder.pressButton({
+                id: 'press-2',
+                data: `diary-score:${DATE}:energy:2`,
+            }),
+        ]);
+
+        expect(chat.edit).toHaveBeenCalledOnce();
+        expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
+        expect(vault.state().messageId).toBeNull();
+    });
+});
+
+describe('noteChanged', () => {
+    it('updates the message after a score was set in Obsidian', async () => {
+        const { reminder } = setUpDay(77, 5, null);
+
+        await reminder.noteChanged(DATE);
+        const text = editedText();
+
+        expect(chat.edit).toHaveBeenCalledOnce();
+        expect(text).toContain('- Energy');
+        expect(text).not.toContain('Mood');
+    });
+
+    it('does nothing for a day without a message', async () => {
+        const { reminder } = setUpDay(null, null, null);
+
+        await reminder.noteChanged(DATE);
+
+        expect(chat.edit).not.toHaveBeenCalled();
+        expect(chat.delete).not.toHaveBeenCalled();
+    });
+
+    it('forgets a message that the owner deleted in Telegram', async () => {
+        const { vault, reminder } = setUpDay(77, null, null);
+        const error = new Error('Bad Request: message to edit not found');
+
+        chat.edit.mockRejectedValueOnce(error);
+
+        await reminder.noteChanged(DATE);
+
+        expect(vault.state().messageId).toBeNull();
+    });
+
+    it('still forgets the message when Telegram cannot delete it', async () => {
+        const { vault, reminder } = setUpDay(77, 5, 5);
+        const error = new Error('Bad Request: message to delete not found');
+
+        chat.delete.mockRejectedValueOnce(error);
+
+        await reminder.noteChanged(DATE);
+
+        expect(vault.state().messageId).toBeNull();
+    });
+});

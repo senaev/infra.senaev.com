@@ -8,7 +8,7 @@ import {
 } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
-    ALERTMANAGER, N8N, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, OBSIDIAN_SYNC, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
@@ -21,6 +21,8 @@ const handleAlertmanagerWebhook = vi.hoisted(() => vi.fn());
 const sendDailyOverview = vi.hoisted(() => vi.fn());
 const recordHeartbeat = vi.fn();
 const startJobSearchRound = vi.fn<() => Promise<void> | undefined>();
+const sendDiaryScores = vi.fn<() => Promise<{ status: 'sent'; date: string }>>();
+const diaryScoresNoteChanged = vi.fn<(date: string) => Promise<void>>();
 const obsidianSyncApi = {
     getMilestones: vi.fn(),
 };
@@ -79,6 +81,7 @@ let origin: string;
 let testCa: TestCa;
 let vpnSubscriptionClient: MtlsClient;
 let otherServiceClient: MtlsClient;
+let obsidianSyncClient: MtlsClient;
 let alertmanagerClient: MtlsClient;
 let qbittorrentClient: MtlsClient;
 let n8nClient: MtlsClient;
@@ -133,6 +136,10 @@ beforeAll(async () => {
         alertingHeartbeatMonitor: { recordHeartbeat },
         obsidianSyncApi,
         jobSearchRound: { start: startJobSearchRound },
+        diaryScoresReminder: {
+            send: sendDiaryScores,
+            noteChanged: diaryScoresNoteChanged,
+        },
         publicRoutes,
     });
     await server.listen({
@@ -149,11 +156,12 @@ beforeAll(async () => {
     vpnSubscriptionClient = createClient(issueTestCertificateResult);
     const issueTestCertificateResult2 = await issueTestCertificate({
         ca,
-        dnsName: 'obsidian-sync.senaev-com.svc.cluster.local',
+        dnsName: 'nextjs-app.senaev-com.svc.cluster.local',
         usage: 'client',
     });
 
     otherServiceClient = createClient(issueTestCertificateResult2);
+    obsidianSyncClient = await createCallerClient(OBSIDIAN_SYNC);
     alertmanagerClient = await createCallerClient(ALERTMANAGER);
     qbittorrentClient = await createCallerClient(QBITTORRENT);
     n8nClient = await createCallerClient(N8N);
@@ -170,12 +178,18 @@ beforeEach(() => {
         text: 'overview',
     });
     startJobSearchRound.mockReset().mockResolvedValue(undefined);
+    sendDiaryScores.mockReset().mockResolvedValue({
+        status: 'sent',
+        date: '2026-12-13',
+    });
+    diaryScoresNoteChanged.mockReset().mockResolvedValue(undefined);
 });
 
 afterAll(async () => {
     await Promise.all([
         vpnSubscriptionClient.close(),
         otherServiceClient.close(),
+        obsidianSyncClient.close(),
         alertmanagerClient.close(),
         qbittorrentClient.close(),
         n8nClient.close(),
@@ -346,6 +360,67 @@ describe('the mTLS server of cluster-helper', () => {
         expect((await traefikClient.fetch('/qbittorrent/torrent-event', torrentEventRequest)).status).toBe(403);
         expect(sendTelegramMessage).not.toHaveBeenCalled();
         expect(recordHeartbeat).not.toHaveBeenCalled();
+    });
+
+    it('sends the diary scores message for n8n', async () => {
+        const response = await n8nClient.fetch('/diary-scores/send', { method: 'POST' });
+        const body = await response.json() as unknown;
+
+        expect(response.status).toBe(200);
+        expect(body).toEqual({
+            status: 'ok',
+            result: 'sent',
+            date: '2026-12-13',
+        });
+        expect(sendDiaryScores).toHaveBeenCalledOnce();
+    });
+
+    it('updates the diary scores message when obsidian-sync reports a changed daily note', async () => {
+        const changedRequest = postJson({ date: '2026-12-13' });
+        const response = await obsidianSyncClient.fetch('/diary-scores/changed', changedRequest);
+
+        expect(response.status).toBe(200);
+        expect(diaryScoresNoteChanged).toHaveBeenCalledExactlyOnceWith('2026-12-13');
+    });
+
+    it('refuses the diary scores routes to every other caller and does nothing', async () => {
+        const changedRequest = postJson({ date: '2026-12-13' });
+
+        for (const client of [
+            vpnSubscriptionClient,
+            alertmanagerClient,
+            qbittorrentClient,
+            traefikClient,
+            otherServiceClient,
+            obsidianSyncClient,
+        ]) {
+            expect((await client.fetch('/diary-scores/send', { method: 'POST' })).status).toBe(403);
+        }
+
+        for (const client of [
+            vpnSubscriptionClient,
+            alertmanagerClient,
+            qbittorrentClient,
+            traefikClient,
+            otherServiceClient,
+            n8nClient,
+        ]) {
+            expect((await client.fetch('/diary-scores/changed', changedRequest)).status).toBe(403);
+        }
+
+        expect(sendDiaryScores).not.toHaveBeenCalled();
+        expect(diaryScoresNoteChanged).not.toHaveBeenCalled();
+    });
+
+    it('refuses the other routes to obsidian-sync', async () => {
+        const sendMessageRequestResult = sendMessageRequest();
+
+        expect((await obsidianSyncClient.fetch('/telegram/send-message', sendMessageRequestResult)).status).toBe(403);
+        expect((await obsidianSyncClient.fetch('/send-daily-overview', { method: 'GET' })).status).toBe(403);
+        expect((await obsidianSyncClient.fetch('/job-search/round', { method: 'POST' })).status).toBe(403);
+        expect((await obsidianSyncClient.fetch('/healthz', { method: 'GET' })).status).toBe(403);
+        expect(sendTelegramMessage).not.toHaveBeenCalled();
+        expect(startJobSearchRound).not.toHaveBeenCalled();
     });
 
     it('refuses an unknown route to a service that is not allowed', async () => {
