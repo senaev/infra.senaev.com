@@ -177,13 +177,6 @@ describe('nodeShellWaitFinished', () => {
         expect(status).not.toHaveBeenCalled();
     });
 
-    it('rejects a body that is too large', async () => {
-        const response = await waitFinished({ requestId: 'a'.repeat(5000) });
-
-        expect(response.statusCode).toBe(413);
-        expect(status).not.toHaveBeenCalled();
-    });
-
     it('is served only on the MCP domain', async () => {
         const response = await waitFinished({ requestId: REQUEST_ID }, 'api.example.com');
 

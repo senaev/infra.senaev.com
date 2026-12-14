@@ -13,7 +13,6 @@ export const NODE_SHELL_WAIT_FINISHED_PATH = '/node-shell/wait-finished';
 /** Short enough to stay under the idle timeout of the ingress; the caller asks again. */
 export const WAIT_FINISHED_TIMEOUT_MS = 120_000;
 
-const MAX_BODY_BYTES = 1024;
 const LOGGED_ID_HASH_LENGTH = 12;
 
 export type NodeShellWaitFinishedOptions = {
@@ -83,10 +82,7 @@ function parseRequestId(body: unknown): string | undefined {
 export const nodeShellWaitFinished: FastifyPluginCallback<NodeShellWaitFinishedOptions> = (instance, {
     requests, mcpDomain,
 }, done) => {
-    instance.post<{ Body: unknown }>(NODE_SHELL_WAIT_FINISHED_PATH, {
-        constraints: { host: mcpDomain },
-        bodyLimit: MAX_BODY_BYTES,
-    }, async (request, reply) => {
+    instance.post<{ Body: unknown }>(NODE_SHELL_WAIT_FINISHED_PATH, { constraints: { host: mcpDomain } }, async (request, reply) => {
         const requestId = parseRequestId(request.body);
 
         if (requestId === undefined) {
