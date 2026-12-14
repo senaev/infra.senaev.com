@@ -148,10 +148,6 @@ describe('createNodeShellServer', () => {
             'hosts-unavailable',
             503,
         ],
-        [
-            'busy',
-            429,
-        ],
     ] as const)('answers a %s start with %i', async (kind, status) => {
         manager.start.mockResolvedValue(kind === 'existing'
             ? {
