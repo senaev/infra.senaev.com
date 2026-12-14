@@ -84,9 +84,7 @@ spec:
       nodeSelector:
         vps: {{ .Values.vps }}
 {{- if .Values.git }}
-      # The SSH key is only in the ssh-agent container: OMP signs through its socket.
       initContainers:
-{{ include "senaev-com.llmWorkspace.sshAgent.container" . | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.container" (dict "context" . "secretName" (printf "%s-omp-web-env" .Values.name)) | indent 8 }}
 {{- end }}
       containers:
@@ -120,7 +118,6 @@ spec:
             - name: GIT_COMMITTER_EMAIL
               value: {{ .Values.git.email | quote }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.env" . | indent 12 }}
-{{ include "senaev-com.llmWorkspace.sshAgent.env" . | indent 12 }}
 {{- end }}
 {{- range $connector := $agent.connectors }}
             - name: {{ $connector.apiKeyVaultKey | quote }}
@@ -152,7 +149,6 @@ spec:
             - name: state
               mountPath: /root/.omp
 {{- if .Values.git }}
-{{ include "senaev-com.llmWorkspace.sshAgent.volumeMount" . | indent 12 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumeMounts" . | indent 12 }}
 {{- end }}
             - name: defaults
@@ -199,7 +195,6 @@ spec:
             path: {{ printf "%s/volumes/%s-omp-web-state" .Values.global.clusterRootPath .Values.name }}
             type: DirectoryOrCreate
 {{- if .Values.git }}
-{{ include "senaev-com.llmWorkspace.sshAgent.volumes" (dict "context" . "secretName" (printf "%s-omp-web-env" .Values.name)) | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
 {{- end }}
         - name: defaults

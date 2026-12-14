@@ -1,5 +1,31 @@
 # Worklog
 
+## 2026-12-14 UTC — git over HTTPS works; `ssh-agent` sidecar removed
+
+PR #461 (`a4ae469d`) was deployed on 2026-12-12. The Deploy run failed only on Jellyfin and
+`intel-gpu-plugin` (PR #442, fixed separately); the agent pods were recreated, because their pod
+spec changed. In the new `claude-code` container:
+
+```
+$ cat /etc/gitconfig | head -3
+[url "https://github.com/"]
+  insteadOf = git@github.com:
+  insteadOf = ssh://git@github.com/
+$ git ls-remote --get-url origin
+https://github.com/senaev/infra.senaev.com.git
+$ git fetch origin main
+From https://github.com/senaev/infra.senaev.com
+ * branch              main       -> FETCH_HEAD
+$ git push --dry-run origin a4ae469d…:refs/heads/dry-run-https-check
+To https://github.com/senaev/infra.senaev.com.git
+ * [new branch]        a4ae469d… -> dry-run-https-check
+```
+
+A push needs authentication even to a public repository, so the dry run shows that the proxy adds
+the app token. Before the merge the user chose to delete `obsidian-vault` and
+`obsidian-senaev-utils` from `/code` (with their unpushed branches) instead of installing the app
+on them. This PR removes `_ssh-agent.tpl`, its includes and `git.sshPrivateKeyVaultKey`.
+
 ## 2026-12-12 09:41 UTC — `request-codex-review` works
 
 The first tries on PR #456 and #455 got 502: GitHub refused the comment with 403. The token had

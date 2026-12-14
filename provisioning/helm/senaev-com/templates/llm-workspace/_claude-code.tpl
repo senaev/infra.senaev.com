@@ -51,9 +51,7 @@ spec:
       hostname: {{ printf "%s-claude-code" .Values.name }}
       nodeSelector:
         vps: {{ .Values.vps }}
-      # The SSH key is only in the ssh-agent container: Claude Code signs through its socket.
       initContainers:
-{{ include "senaev-com.llmWorkspace.sshAgent.container" . | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.container" (dict "context" . "secretName" (printf "%s-claude-code-env" .Values.name)) | indent 8 }}
       containers:
         - name: claude-code
@@ -100,11 +98,9 @@ spec:
             - name: GIT_COMMITTER_EMAIL
               value: {{ .Values.git.email | quote }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.env" . | indent 12 }}
-{{ include "senaev-com.llmWorkspace.sshAgent.env" . | indent 12 }}
           volumeMounts:
             - name: data
               mountPath: /home/claude
-{{ include "senaev-com.llmWorkspace.sshAgent.volumeMount" . | indent 12 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumeMounts" . | indent 12 }}
             - name: code
               mountPath: /code
@@ -133,7 +129,6 @@ spec:
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/volumes/claude-code
             type: DirectoryOrCreate
-{{ include "senaev-com.llmWorkspace.sshAgent.volumes" (dict "context" . "secretName" (printf "%s-claude-code-env" .Values.name)) | indent 8 }}
 {{ include "senaev-com.llmWorkspace.mitmProxy.volumes" . | indent 8 }}
 {{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
         - name: instructions
