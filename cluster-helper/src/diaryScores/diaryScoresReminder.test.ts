@@ -289,7 +289,23 @@ describe('noteChanged', () => {
         expect(vault.state().messageId).toBeNull();
     });
 
-    it('still forgets the message when Telegram cannot delete it', async () => {
+    it('keeps the message id when Telegram fails to delete it for another reason, so a later change retries', async () => {
+        const { vault, reminder } = setUpDay(77, 5, 5);
+        const error = new Error('Too Many Requests: retry after 5');
+
+        chat.delete.mockRejectedValueOnce(error);
+        const changing = reminder.noteChanged(DATE);
+
+        await expect(changing).rejects.toThrow('Too Many Requests');
+        expect(vault.state().messageId).toBe(77);
+
+        await reminder.noteChanged(DATE);
+
+        expect(chat.delete).toHaveBeenCalledTimes(2);
+        expect(vault.state().messageId).toBeNull();
+    });
+
+    it('forgets the message when Telegram says it is already deleted', async () => {
         const { vault, reminder } = setUpDay(77, 5, 5);
         const error = new Error('Bad Request: message to delete not found');
 

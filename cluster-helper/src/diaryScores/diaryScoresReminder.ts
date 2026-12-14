@@ -29,8 +29,15 @@ export type SendDiaryScoresResult = {
 
 export type DiaryScoresReminder = ReturnType<typeof createDiaryScoresReminder>;
 
-/** Telegram's answer to an edit of a message that the owner has deleted. */
-const MESSAGE_GONE = 'message to edit not found';
+/** Telegram's answers to an edit and a delete of a message that is already gone, e.g. deleted by the owner. */
+const MESSAGE_TO_EDIT_GONE = 'message to edit not found';
+const MESSAGE_TO_DELETE_GONE = 'message to delete not found';
+
+function isError(error: unknown, description: string): boolean {
+    const text = stringifyUnknownError(error).toLowerCase();
+
+    return text.includes(description);
+}
 
 /** Telegram shows at most 200 characters in the answer to a button press. */
 const MAX_ANSWER_LENGTH = 200;
@@ -78,12 +85,20 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
         }
 
         if (emptyDiaryScores(state).length === 0) {
-            await chat.delete(messageId).catch((error: unknown) => {
+            try {
+                await chat.delete(messageId);
+            } catch (error) {
+                // Any other failure keeps the id, so the next change of the note or the next press retries.
+                if (!isError(error, MESSAGE_TO_DELETE_GONE)) {
+                    throw error;
+                }
+
                 logger.warn({
                     err: wrapError(error),
                     date,
-                }, '⚠️ Failed to delete the diary scores message');
-            });
+                }, '⚠️ The diary scores message was already deleted');
+            }
+
             await forgetMessage(date);
             logger.info({ date }, '✅ Every diary score is set, the message is deleted');
 
@@ -95,9 +110,7 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
         try {
             await chat.edit(messageId, message);
         } catch (error) {
-            const description = stringifyUnknownError(error).toLowerCase();
-
-            if (!description.includes(MESSAGE_GONE)) {
+            if (!isError(error, MESSAGE_TO_EDIT_GONE)) {
                 throw error;
             }
 
