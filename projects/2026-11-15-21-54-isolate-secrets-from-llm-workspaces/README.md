@@ -234,11 +234,14 @@ permissions and tokens that live one hour. Planned setup:
   `/llm-secrets` and the values key `llmSecrets` are renamed; the proxy inside keeps
   `MITM_PORT`, `MITM_RULES` and `createMitmProxy`. The old `ghcr.io/senaev/mitm-proxy` package
   can be deleted after the deploy.
-- [ ] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
-  and OMP: rules in the mitm-proxy for `openrouter.ai` and `api.groq.com`, placeholders in the
-  agent container. The harness must use `HTTPS_PROXY` and trust the bundle (Node:
-  `NODE_EXTRA_CA_CERTS`), or get a local `baseUrl`. Check that OMP and OpenCode accept a
-  placeholder key.
+- [x] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
+  and OMP: Node's `fetch` ignores `HTTPS_PROXY`, so they get a local `baseUrl` instead. The
+  sidecar forwards `http://127.0.0.1:3128/forward/<host>/<path>` to `https://<host>/<path>`
+  with the rule headers, only for rule hosts. Each component's sidecar gets a rule
+  `authorization: Bearer ${<key>}` for the host of each connector and of speech-to-text, and
+  only those keys. The agent containers (`opencode-serve`, `opencode-telegram-bot`, `omp-web`)
+  get placeholders. OMP of a workspace without `git` (`galkin`) gets the sidecar too, without
+  the GitHub App and the Codex review route.
 - [ ] **`OPENCODE_PASSWORD`:** authenticate at a proxy or Traefik in front of OpenCode, so
   `opencode-serve` does not need it.
 - [ ] **Shared `opencode-data` folder:** check what `opencode-telegram-bot` stores in

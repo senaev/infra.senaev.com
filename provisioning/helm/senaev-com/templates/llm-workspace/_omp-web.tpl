@@ -25,7 +25,7 @@ data:
     providers:
 {{- range $name, $connector := $agent.connectors }}
       {{ $name | quote }}:
-        baseUrl: {{ $connector.baseUrl | quote }}
+        baseUrl: {{ include "senaev-com.llmWorkspace.llmSecrets.localUrl" (dict "context" $ "url" $connector.baseUrl) | quote }}
         apiKey: {{ $connector.apiKeyVaultKey | quote }}
 {{- end }}
   # OMP has no MCP servers; start.sh still installs this file and replaces any older list.
@@ -83,10 +83,8 @@ spec:
       terminationGracePeriodSeconds: 30
       nodeSelector:
         vps: {{ .Values.vps }}
-{{- if .Values.git }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-omp-web-env" .Values.name)) | indent 8 }}
-{{- end }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-omp-web-env" .Values.name) "agent" $agent) | indent 8 }}
       containers:
         - name: omp-web
           image: ghcr.io/senaev/omp-web:latest
@@ -98,14 +96,11 @@ spec:
               memory: 512Mi
           env:
             - name: OMP_WEB_STT_ENDPOINT
-              value: {{ printf "%s/audio/transcriptions" (trimSuffix "/" $agent.speechToText.baseUrl) | quote }}
+              value: {{ printf "%s/audio/transcriptions" (include "senaev-com.llmWorkspace.llmSecrets.localUrl" (dict "context" $ "url" (trimSuffix "/" $agent.speechToText.baseUrl))) | quote }}
             - name: OMP_WEB_STT_MODEL
               value: {{ $agent.speechToText.model | quote }}
             - name: OMP_WEB_STT_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ printf "%s-omp-web-env" $.Values.name }}
-                  key: {{ $agent.speechToText.apiKeyVaultKey | quote }}
+              value: placeholder-llm-secrets-adds-the-real-key
             - name: OMP_DEFAULT_MODEL
               value: {{ printf "%s/%s" $agent.defaultModel.provider $agent.defaultModel.id | quote }}
 {{- if .Values.git }}
@@ -119,13 +114,7 @@ spec:
               value: {{ .Values.git.email | quote }}
 {{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
 {{- end }}
-{{- range $connector := $agent.connectors }}
-            - name: {{ $connector.apiKeyVaultKey | quote }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ printf "%s-omp-web-env" $.Values.name }}
-                  key: {{ $connector.apiKeyVaultKey | quote }}
-{{- end }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.apiKeyPlaceholders" $agent | indent 12 }}
           startupProbe:
             exec:
               command: ["curl", "--fail", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:30177/api/sessions"]
@@ -194,9 +183,7 @@ spec:
           hostPath:
             path: {{ printf "%s/volumes/%s-omp-web-state" .Values.global.clusterRootPath .Values.name }}
             type: DirectoryOrCreate
-{{- if .Values.git }}
 {{ include "senaev-com.llmWorkspace.llmSecrets.volumes" . | indent 8 }}
-{{- end }}
         - name: defaults
           configMap:
             name: {{ printf "%s-omp-web" .Values.name }}

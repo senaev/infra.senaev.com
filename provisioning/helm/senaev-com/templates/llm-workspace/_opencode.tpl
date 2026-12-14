@@ -38,7 +38,7 @@ spec:
       nodeSelector:
         vps: {{ .Values.vps }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-opencode-env" .Values.name)) | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-opencode-env" .Values.name) "agent" $agent) | indent 8 }}
       containers:
         # OpenCode web and API share native authentication; the bot uses localhost.
         - name: opencode-serve
@@ -86,13 +86,7 @@ spec:
 {{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
             - name: OPENCODE_WORKDIR
               value: /code
-{{- range $connector := $agent.connectors }}
-            - name: {{ $connector.apiKeyVaultKey | quote }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ printf "%s-opencode-env" $.Values.name }}
-                  key: {{ $connector.apiKeyVaultKey | quote }}
-{{- end }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.apiKeyPlaceholders" $agent | indent 12 }}
             - name: OPENCODE_CONFIG_CONTENT
 {{- $servers := dict }}
 {{- range $name, $server := .Values.opencode.mcp }}
@@ -103,7 +97,7 @@ spec:
 {{- end }}
 {{- $providers := dict }}
 {{- range $name, $connector := $agent.connectors }}
-{{- $_ := set $providers $name (dict "npm" "@ai-sdk/openai-compatible" "name" $name "options" (dict "baseURL" $connector.baseUrl "apiKey" (printf "{env:%s}" $connector.apiKeyVaultKey))) }}
+{{- $_ := set $providers $name (dict "npm" "@ai-sdk/openai-compatible" "name" $name "options" (dict "baseURL" (include "senaev-com.llmWorkspace.llmSecrets.localUrl" (dict "context" $ "url" $connector.baseUrl)) "apiKey" (printf "{env:%s}" $connector.apiKeyVaultKey))) }}
 {{- end }}
               value: {{ dict "mcp" (dict "servers" $servers) "model" (printf "%s/%s" $agent.defaultModel.provider $agent.defaultModel.id) "provider" $providers "permissions" (list (dict "action" "external_directory" "resource" "*" "effect" "ask")) | toJson | quote }}
           volumeMounts:
@@ -197,12 +191,9 @@ spec:
             - name: OPEN_BROWSER_ROOTS
               value: /code
             - name: STT_API_URL
-              value: {{ $agent.speechToText.baseUrl | quote }}
+              value: {{ include "senaev-com.llmWorkspace.llmSecrets.localUrl" (dict "context" $ "url" $agent.speechToText.baseUrl) | quote }}
             - name: STT_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ printf "%s-opencode-env" $.Values.name }}
-                  key: {{ $agent.speechToText.apiKeyVaultKey | quote }}
+              value: placeholder-llm-secrets-adds-the-real-key
             - name: STT_MODEL
               value: {{ $agent.speechToText.model | quote }}
 

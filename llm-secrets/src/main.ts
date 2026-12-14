@@ -1,6 +1,7 @@
 import {
     readFileSync, renameSync, writeFileSync,
 } from 'node:fs';
+import type http from 'node:http';
 import path from 'node:path';
 
 import { convertAndAssertPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
@@ -24,17 +25,40 @@ function log(entry: LogEntry): void {
     })}\n`);
 }
 
-const githubAppToken = createGitHubAppTokenSource({
-    clientId: requireEnv('GITHUB_APP_CLIENT_ID'),
-    installationId: requireEnv('GITHUB_APP_INSTALLATION_ID'),
-    privateKey: requireEnv('GITHUB_APP_PRIVATE_KEY'),
-});
+/** A workspace without git has no GitHub App: then only the API key rules work. */
+const githubAppClientId = process.env.GITHUB_APP_CLIENT_ID;
+const githubAppToken = githubAppClientId
+    ? createGitHubAppTokenSource({
+        clientId: githubAppClientId,
+        installationId: requireEnv('GITHUB_APP_INSTALLATION_ID'),
+        privateKey: requireEnv('GITHUB_APP_PRIVATE_KEY'),
+    })
+    : undefined;
+const githubVariables: Variables = githubAppToken
+    ? {
+        GITHUB_APP_TOKEN: githubAppToken,
+        GITHUB_APP_GIT_CREDENTIALS: createGitCredentialsSource(githubAppToken),
+    }
+    : {};
 
 const variables: Variables = {
     ...process.env,
-    GITHUB_APP_TOKEN: githubAppToken,
-    GITHUB_APP_GIT_CREDENTIALS: createGitCredentialsSource(githubAppToken),
+    ...githubVariables,
 };
+
+const localRoutes = new Map<string, http.RequestListener>();
+
+if (githubAppToken) {
+    const repositories = requireEnv('CODEX_REVIEW_REPOSITORIES').split(',');
+    const codexReview = createCodexReviewListener({
+        repositories: new Set(repositories),
+        appToken: githubAppToken,
+        adminCommentToken: requireEnv('GITHUB_ADMIN_COMMENT_TOKEN'),
+        log,
+    });
+
+    localRoutes.set(CODEX_REVIEW_PATH, codexReview);
+}
 
 const rulesJson = requireEnv('MITM_RULES');
 const rules = parseRules(rulesJson, variables);
@@ -49,17 +73,7 @@ createMitmProxy({
     rules,
     certificates,
     log,
-    localRoutes: new Map([
-        [
-            CODEX_REVIEW_PATH,
-            createCodexReviewListener({
-                repositories: new Set(requireEnv('CODEX_REVIEW_REPOSITORIES').split(',')),
-                appToken: githubAppToken,
-                adminCommentToken: requireEnv('GITHUB_ADMIN_COMMENT_TOKEN'),
-                log,
-            }),
-        ],
-    ]),
+    localRoutes,
 }).listen(PORT, '127.0.0.1', () => {
     log({
         event: 'listening',
