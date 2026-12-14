@@ -66,8 +66,11 @@ export function watchDiaryScoresMessages({
             return;
         }
 
-        watched.set(date, modifiedAt);
         await notifyChanged(date);
+        // Only after cluster-helper got it: a failed report is sent again on the next poll.
+        if (watched.has(date)) {
+            watched.set(date, modifiedAt);
+        }
     }
 
     async function poll(): Promise<void> {

@@ -111,17 +111,34 @@ describe('watchDiaryScoresMessages', () => {
         expect(notifyChanged).not.toHaveBeenCalled();
     });
 
-    it('keeps watching after cluster-helper fails, and reports the next change', async () => {
-        notifyChanged.mockRejectedValueOnce(new Error('cluster-helper is down'));
+    it('reports a change again on the next poll when cluster-helper failed, and then stops', async () => {
+        const error = new Error('cluster-helper is down');
+
+        notifyChanged.mockRejectedValueOnce(error);
         const { track } = startWatch();
 
+        await track('2026-12-13');
+        modifiedAt.set('2026-12-13', 201);
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
+
+        expect(notifyChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not start watching again a note that was untracked while its change was being reported', async () => {
+        const { track, untrack } = startWatch();
+
+        notifyChanged.mockImplementationOnce((date) => {
+            untrack(date);
+
+            return Promise.resolve();
+        });
         await track('2026-12-13');
         modifiedAt.set('2026-12-13', 201);
         await vi.advanceTimersByTimeAsync(INTERVAL_MS);
         modifiedAt.set('2026-12-13', 202);
         await vi.advanceTimersByTimeAsync(INTERVAL_MS);
 
-        expect(notifyChanged).toHaveBeenCalledTimes(2);
+        expect(notifyChanged).toHaveBeenCalledOnce();
     });
 
     it('stops watching a deleted daily note', async () => {

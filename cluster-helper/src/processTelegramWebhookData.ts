@@ -51,7 +51,11 @@ export async function processTelegramWebhookData({
 
         if (chatIdStr === TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID) {
             logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in owner direct message chat');
-            const isDiaryScoreButton = await diaryScoresReminder.pressButton(callback_query as unknown as TelegramCallbackQuery);
+            const { id, data } = callback_query as unknown as TelegramCallbackQuery;
+            const isDiaryScoreButton = await diaryScoresReminder.pressButton({
+                id,
+                data,
+            });
 
             if (isDiaryScoreButton) {
                 return;

@@ -187,8 +187,8 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         }
     }
 
-    /** The diary scores of the daily note of `date` (default: today) and the id of its open message. */
-    async function getDiaryScores(date?: string): Promise<DiaryScoresState> {
+    /** The diary scores of the daily note of `date` (`undefined`: today) and the id of its open message. */
+    async function getDiaryScores(date: string | undefined): Promise<DiaryScoresState> {
         const query = date === undefined ? '' : `?date=${encodeURIComponent(date)}`;
         const response = await fetchObsidianSync(`/diary-scores${query}`);
         const body = await readStatusResponse(response).catch((error: unknown) => {

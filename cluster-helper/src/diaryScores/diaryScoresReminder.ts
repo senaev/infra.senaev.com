@@ -17,7 +17,7 @@ export type DiaryScoresChat = {
     edit: (messageId: number, message: Message) => Promise<void>;
     delete: (messageId: number) => Promise<void>;
     /** Answers a button press; `text` shows a short notice. */
-    answerButton: (callbackQueryId: string, text?: string) => Promise<void>;
+    answerButton: (callbackQueryId: string, text: string) => Promise<void>;
 };
 
 export type DiaryScoresVault = Pick<ObsidianSyncApi, 'getDiaryScores' | 'setDiaryScore' | 'setDiaryScoresMessage'>;
@@ -108,7 +108,7 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
 
     /** Sends the message for today's empty scores, unless today already has one or nothing is empty. */
     async function send(): Promise<SendDiaryScoresResult> {
-        const { date } = await vault.getDiaryScores();
+        const { date } = await vault.getDiaryScores(undefined);
 
         return await runInOrder(date, async () => {
             const state = await vault.getDiaryScores(date);
@@ -154,7 +154,7 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
      * Handles a button of the message. Returns `false` for a button of another message, which is
      * left to its own handler.
      */
-    async function pressButton({ id: callbackQueryId, data }: { id: string; data?: string }): Promise<boolean> {
+    async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<boolean> {
         const press = parseDiaryScoreButton(data);
 
         if (press === undefined) {

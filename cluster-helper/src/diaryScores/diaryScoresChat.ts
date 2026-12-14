@@ -37,7 +37,7 @@ export function createDiaryScoresChat({ chatId, token }: { chatId: string; token
             await answerTelegramCallbackQuery({
                 token,
                 callbackQueryId,
-                ...(text !== undefined && { text }),
+                text,
             }).catch((error: unknown) => {
                 logger.warn({
                     err: wrapError(error),

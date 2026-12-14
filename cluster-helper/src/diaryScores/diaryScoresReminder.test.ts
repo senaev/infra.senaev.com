@@ -15,7 +15,7 @@ function createFakeVault(initial: DiaryScoresState) {
 
     return {
         state: () => state,
-        getDiaryScores: vi.fn((_date?: string) => {
+        getDiaryScores: vi.fn((_date: string | undefined) => {
             const copy = structuredClone(state);
 
             return Promise.resolve(copy);
