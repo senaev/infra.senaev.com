@@ -62,12 +62,12 @@ function isScoreValue(value: unknown): value is number {
 }
 
 /**
- * The diary scores of a daily note and the id of its open Telegram message, for the evening
+ * The diary scores of a daily note and the id of its Telegram message, for the evening
  * message of cluster-helper (`senaev-utils/src/obsidianDailyNotes/diaryScoresMessage.ts`).
  */
 export function registerDiaryScoresRoutes(
     server: Pick<FastifyInstance, 'get' | 'post' | 'put'>,
-    { config, watch }: { config: VaultToolsConfig; watch: Pick<DiaryScoresMessageWatch, 'track' | 'untrack'> }
+    { config, watch }: { config: VaultToolsConfig; watch: Pick<DiaryScoresMessageWatch, 'track'> }
 ): void {
     // Without `date`: today in the owner's time zone.
     server.get<{ Querystring: { date?: string } }>('/diary-scores', async (request, reply) => {
@@ -126,8 +126,8 @@ export function registerDiaryScoresRoutes(
 
         const { date, messageId } = body;
 
-        if (!isDate(date) || (messageId !== null && !isPositiveInteger(messageId))) {
-            return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD", messageId: positive integer or null }');
+        if (!isDate(date) || !isPositiveInteger(messageId)) {
+            return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD", messageId: positive integer }');
         }
 
         try {
@@ -141,11 +141,7 @@ export function registerDiaryScoresRoutes(
             return sendError(reply, error, 'keep the diary scores message id');
         }
 
-        if (messageId === null) {
-            watch.untrack(date);
-        } else {
-            watch.track(date);
-        }
+        watch.track(date);
 
         return reply.code(204).send();
     });

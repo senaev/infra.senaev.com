@@ -33,7 +33,7 @@ function createFakeVault(initial: DiaryScoresState) {
 
             return Promise.resolve();
         }),
-        setDiaryScoresMessage: vi.fn(({ messageId }: { date: string; messageId: number | null }) => {
+        setDiaryScoresMessage: vi.fn(({ messageId }: { date: string; messageId: number }) => {
             state = {
                 ...state,
                 messageId,
@@ -184,17 +184,20 @@ describe('pressButton', () => {
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '✅ 8');
     });
 
-    it('deletes the message and forgets it once the last score is set', async () => {
+    it('deletes the message once the last score is set, and keeps its id, so no second message comes that day', async () => {
         const { vault, reminder } = setUpDay(77, 3, null);
 
         await reminder.pressButton({
             id: 'press-1',
             data: `diary-score:${DATE}:energy:0`,
         });
+        const result = await reminder.send();
 
-        expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
+        expect(chat.delete).toHaveBeenCalledWith(77);
         expect(chat.edit).not.toHaveBeenCalled();
-        expect(vault.state().messageId).toBeNull();
+        expect(chat.send).not.toHaveBeenCalled();
+        expect(result.status).toBe('already_sent');
+        expect(vault.setDiaryScoresMessage).not.toHaveBeenCalled();
     });
 
     it('answers the name button with a hint and changes nothing', async () => {
@@ -253,7 +256,7 @@ describe('pressButton', () => {
 
         expect(chat.edit).toHaveBeenCalledOnce();
         expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
-        expect(vault.state().messageId).toBeNull();
+        expect(vault.state().messageId).toBe(77);
     });
 });
 
@@ -278,34 +281,35 @@ describe('noteChanged', () => {
         expect(chat.delete).not.toHaveBeenCalled();
     });
 
-    it('forgets a message that the owner deleted in Telegram', async () => {
+    it('leaves alone a message that the owner deleted in Telegram, and sends no new one', async () => {
         const { vault, reminder } = setUpDay(77, null, null);
         const error = new Error('Bad Request: message to edit not found');
 
         chat.edit.mockRejectedValueOnce(error);
 
         await reminder.noteChanged(DATE);
+        const result = await reminder.send();
 
-        expect(vault.state().messageId).toBeNull();
+        expect(vault.state().messageId).toBe(77);
+        expect(result.status).toBe('already_sent');
+        expect(chat.send).not.toHaveBeenCalled();
     });
 
-    it('keeps the message id when Telegram fails to delete it for another reason, so a later change retries', async () => {
-        const { vault, reminder } = setUpDay(77, 5, 5);
+    it('fails when Telegram cannot delete the message for another reason, so a later change retries', async () => {
+        const { reminder } = setUpDay(77, 5, 5);
         const error = new Error('Too Many Requests: retry after 5');
 
         chat.delete.mockRejectedValueOnce(error);
         const changing = reminder.noteChanged(DATE);
 
         await expect(changing).rejects.toThrow('Too Many Requests');
-        expect(vault.state().messageId).toBe(77);
 
         await reminder.noteChanged(DATE);
 
         expect(chat.delete).toHaveBeenCalledTimes(2);
-        expect(vault.state().messageId).toBeNull();
     });
 
-    it('forgets the message when Telegram says it is already deleted', async () => {
+    it('does nothing more when Telegram says the message is already deleted', async () => {
         const { vault, reminder } = setUpDay(77, 5, 5);
         const error = new Error('Bad Request: message to delete not found');
 
@@ -313,6 +317,7 @@ describe('noteChanged', () => {
 
         await reminder.noteChanged(DATE);
 
-        expect(vault.state().messageId).toBeNull();
+        expect(vault.state().messageId).toBe(77);
+        expect(vault.setDiaryScoresMessage).not.toHaveBeenCalled();
     });
 });

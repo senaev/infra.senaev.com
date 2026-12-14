@@ -211,8 +211,8 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         });
     }
 
-    /** Keeps the id of the open diary scores message in the daily note of `date`, or removes it with `null`. */
-    async function setDiaryScoresMessage(message: { date: string; messageId: number | null }): Promise<void> {
+    /** Keeps the id of the diary scores message in the daily note of `date`. */
+    async function setDiaryScoresMessage(message: { date: string; messageId: number }): Promise<void> {
         const response = await fetchObsidianSync('/diary-scores/message', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },

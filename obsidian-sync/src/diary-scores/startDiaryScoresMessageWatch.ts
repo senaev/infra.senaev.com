@@ -17,14 +17,14 @@ import { type DiaryScoresMessageWatch, watchDiaryScoresMessages } from './watchD
 /** How often the watched daily notes are checked: a stat of one or two files. */
 const POLL_INTERVAL_MS = 5_000;
 
-/** Watches the daily notes with an open diary scores message and reports their changes to cluster-helper. */
+/** Watches the daily notes with a diary scores message and reports their changes to cluster-helper. */
 export function startDiaryScoresMessageWatch({ config, clusterHelper }: {
     config: VaultToolsConfig;
     clusterHelper: Pick<MtlsClient, 'fetch'>;
 }): DiaryScoresMessageWatch {
     return watchDiaryScoresMessages({
         today: () => todayIsoDay(REMINDERS_TIME_ZONE),
-        hasOpenMessage: async (date) => {
+        hasMessage: async (date) => {
             const execution = createCommandExecution();
             const messageId = await readDiaryScoresMessageIdOfDay(config, date, execution);
 

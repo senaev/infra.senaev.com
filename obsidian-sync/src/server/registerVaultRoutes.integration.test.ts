@@ -101,7 +101,6 @@ beforeAll(async () => {
         config: createVaultToolsConfig(OBSIDIAN_VAULT_PATH),
         diaryScoresWatch: {
             track: () => undefined,
-            untrack: () => undefined,
         },
     });
     await server.listen({

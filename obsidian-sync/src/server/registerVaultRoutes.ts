@@ -41,7 +41,7 @@ export async function registerVaultServerRoutes(server: FastifyInstance, {
     config, diaryScoresWatch,
 }: {
     config: VaultToolsConfig;
-    diaryScoresWatch: Pick<DiaryScoresMessageWatch, 'track' | 'untrack'>;
+    diaryScoresWatch: Pick<DiaryScoresMessageWatch, 'track'>;
 }): Promise<void> {
     await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, (scope) => {
         registerProtectedVaultRoutes(scope, config);

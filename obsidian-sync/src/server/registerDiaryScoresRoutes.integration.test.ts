@@ -18,7 +18,6 @@ let vault: TestVault | undefined;
 let server: FastifyInstance | undefined;
 const watch = {
     track: vi.fn((_date: string) => undefined),
-    untrack: vi.fn((_date: string) => undefined),
 };
 
 async function serverWith(files: Record<string, string>) {
@@ -197,7 +196,7 @@ describe('PUT /diary-scores/message', () => {
         expect(watch.track).toHaveBeenCalledExactlyOnceWith(DATE);
     });
 
-    it('removes the message id with null and stops watching the note', async () => {
+    it('refuses to remove the message id: the message of a day is kept for good', async () => {
         const { server: app } = await serverWith({
             [DAY]: dailyNoteWith('diary_score-mood: 4\ntelegram_diary_scores_message: 77\n'),
         });
@@ -212,11 +211,10 @@ describe('PUT /diary-scores/message', () => {
         });
         const note = await readDayNote();
 
-        expect(response.statusCode).toBe(204);
-        const expected = dailyNoteWith('diary_score-mood: 4\n');
+        expect(response.statusCode).toBe(400);
+        const expected = dailyNoteWith('diary_score-mood: 4\ntelegram_diary_scores_message: 77\n');
 
         expect(note).toBe(expected);
-        expect(watch.untrack).toHaveBeenCalledExactlyOnceWith(DATE);
     });
 
     it('answers 404 for a day without a daily note', async () => {

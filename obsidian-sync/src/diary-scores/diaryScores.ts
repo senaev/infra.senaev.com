@@ -105,10 +105,10 @@ export async function setDiaryScore(
     }, execution);
 }
 
-/** Keeps `messageId` in the daily note of `date`, or removes the property with `null`. */
+/** Keeps `messageId` in the daily note of `date`, for good: the message of a day is sent once. */
 export async function setDiaryScoresMessageId(
     config: VaultToolsConfig,
-    { date, messageId }: { date: string; messageId: number | null },
+    { date, messageId }: { date: string; messageId: number },
     execution: CommandExecution
 ): Promise<void> {
     const path = dailyNotePath(date);

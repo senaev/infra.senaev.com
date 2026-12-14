@@ -68,14 +68,11 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
         return result;
     }
 
-    async function forgetMessage(date: string): Promise<void> {
-        await vault.setDiaryScoresMessage({
-            date,
-            messageId: null,
-        });
-    }
-
-    /** Brings the message of `date` up to date with its daily note. */
+    /**
+     * Brings the message of `date` up to date with its daily note. The note keeps the message id for
+     * good, so a message that is already deleted, by this or by the owner, stays deleted: an
+     * emptied score does not bring it back.
+     */
     async function refresh(date: string): Promise<void> {
         const state = await vault.getDiaryScores(date);
         const { messageId } = state;
@@ -87,20 +84,13 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
         if (emptyDiaryScores(state).length === 0) {
             try {
                 await chat.delete(messageId);
+                logger.info({ date }, '✅ Every diary score is set, the message is deleted');
             } catch (error) {
-                // Any other failure keeps the id, so the next change of the note or the next press retries.
+                // Any other failure is thrown, so the next change of the note or the next press retries.
                 if (!isError(error, MESSAGE_TO_DELETE_GONE)) {
                     throw error;
                 }
-
-                logger.warn({
-                    err: wrapError(error),
-                    date,
-                }, '⚠️ The diary scores message was already deleted');
             }
-
-            await forgetMessage(date);
-            logger.info({ date }, '✅ Every diary score is set, the message is deleted');
 
             return;
         }
@@ -113,9 +103,6 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
             if (!isError(error, MESSAGE_TO_EDIT_GONE)) {
                 throw error;
             }
-
-            logger.info({ date }, 'The diary scores message was deleted in Telegram, forgetting it');
-            await forgetMessage(date);
         }
     }
 
