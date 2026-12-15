@@ -2,6 +2,7 @@ import { App, TFile, editorInfoField, parseYaml } from 'obsidian';
 import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { getDailyNoteDate } from './dailyNotePath';
+import { keepTapsFromEditor } from './keepTapsFromEditor';
 import {
 	hasDiaryChecksOf,
 	renderDailyNoteDayContent,
@@ -81,6 +82,7 @@ class DailyNoteWidget extends WidgetType {
 	override toDOM(): HTMLElement {
 		const el = activeDocument.createElement('div');
 		el.classList.add(WIDGET_CLASS);
+		keepTapsFromEditor(el);
 
 		if (this.position === 'header' || this.position === 'header-with-day') {
 			renderDailyNoteHeaderContent(this.app, el, this.note, this.definitions, this.position === 'header-with-day');
