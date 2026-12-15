@@ -106,6 +106,17 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         }
     }
 
+    /** Whether the note of `date` keeps `messageId`, or `undefined` when the note cannot be read. */
+    async function isMessageKept(date: string, messageId: number): Promise<boolean | undefined> {
+        try {
+            const state = await vault.getDiaryTrackingItems(date);
+
+            return state.messageId === messageId;
+        } catch {
+            return undefined;
+        }
+    }
+
     /** Sends the message for today's empty scores, unless today already has one or nothing is empty. */
     async function send(): Promise<SendDiaryTrackingItemsResult> {
         const { date } = await vault.getDiaryTrackingItems(undefined);
@@ -138,8 +149,22 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
                     messageId,
                 });
             } catch (error) {
-                // Without its id in the daily note, nothing would ever edit or delete the message.
-                await chat.delete(messageId).catch(() => undefined);
+                // The id may be kept even though the answer was lost. Delete the message only when the
+                // note surely does not have its id: without it nothing would ever edit or delete the
+                // message, and deleting a message whose id is kept would lose the day's reminder.
+                const kept = await isMessageKept(date, messageId);
+
+                if (kept === true) {
+                    return {
+                        status: 'sent',
+                        date,
+                    };
+                }
+
+                if (kept === false) {
+                    await chat.delete(messageId).catch(() => undefined);
+                }
+
                 throw error;
             }
 

@@ -76,6 +76,20 @@ describe('GET /diary-tracking-items', () => {
         });
     });
 
+    it('fails instead of answering without the items of a note that cannot be read', async () => {
+        const { server: app } = await serverWith({
+            [DAY]: dailyNoteWith('diary_score-mood:\ntelegram_diary_tracking_items_message: 77\n'),
+            'broken.md': '---\nkey: [unclosed\n---\n',
+        });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: `/diary-tracking-items?date=${DATE}`,
+        });
+
+        expect(response.statusCode).toBe(500);
+    });
+
     it('gives no scores for a day without a daily note, or a daily note without the score', async () => {
         const { server: app } = await serverWith({
             [DAY]: dailyNoteWith('diary_check-shower: true\n'),

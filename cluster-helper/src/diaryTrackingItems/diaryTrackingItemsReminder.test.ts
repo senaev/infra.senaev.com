@@ -15,6 +15,12 @@ function createFakeVault(initial: DiaryTrackingItemsState) {
 
     return {
         state: () => state,
+        setState: (change: Partial<DiaryTrackingItemsState>) => {
+            state = {
+                ...state,
+                ...change,
+            };
+        },
         getDiaryTrackingItems: vi.fn((_date: string | undefined) => {
             const copy = structuredClone(state);
 
@@ -159,6 +165,40 @@ describe('send', () => {
 
         await expect(sending).rejects.toThrow('conflict');
         expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
+    });
+
+    it('keeps the message when its id was kept but the answer was lost', async () => {
+        const { vault, reminder } = setUpDay(null, null, null);
+        const error = new Error('socket hang up');
+
+        vault.setDiaryTrackingItemsMessage.mockImplementationOnce(async ({ messageId }) => {
+            vault.setState({ messageId });
+
+            return await Promise.reject(error);
+        });
+
+        const result = await reminder.send();
+
+        expect(result.status).toBe('sent');
+        expect(chat.delete).not.toHaveBeenCalled();
+        expect(vault.state().messageId).toBe(77);
+    });
+
+    it('keeps the message and fails when it cannot tell whether the id was kept', async () => {
+        const { vault, reminder } = setUpDay(null, null, null);
+        const setError = new Error('socket hang up');
+        const readError = new Error('obsidian-sync is down');
+
+        vault.setDiaryTrackingItemsMessage.mockImplementationOnce(async () => {
+            // obsidian-sync stays down for the check that follows.
+            vault.getDiaryTrackingItems.mockRejectedValueOnce(readError);
+
+            return await Promise.reject(setError);
+        });
+        const sending = reminder.send();
+
+        await expect(sending).rejects.toThrow('socket hang up');
+        expect(chat.delete).not.toHaveBeenCalled();
     });
 });
 

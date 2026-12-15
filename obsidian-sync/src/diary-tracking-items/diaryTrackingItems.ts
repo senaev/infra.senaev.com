@@ -46,6 +46,13 @@ export async function readDiaryTrackingItemsState(config: VaultToolsConfig, date
     }
 
     const source = await readDailyContentSource(config, execution);
+
+    // A note that cannot be read may define an item that is still empty: answering without it
+    // would let cluster-helper take the day as complete and delete its message for good.
+    if (source.unreadPaths.length > 0) {
+        throw new Error(`Could not read ${source.unreadPaths.length} note(s) that may define diary tracking items, retry later`);
+    }
+
     const items = readTrackingItems(source);
     const scores: DiaryTrackingItemState[] = [];
 

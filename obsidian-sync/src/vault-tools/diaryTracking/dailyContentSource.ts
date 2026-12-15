@@ -17,13 +17,21 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 /**
  * The notes outside the diary whose frontmatter adds something to a daily note: reminders, diary
  * checks and diary scores. It reads the frontmatter of every note of the vault.
+ *
+ * A folder or note that cannot be read is skipped and listed in `unreadPaths`: a caller that must
+ * not act on a partial list, e.g. deleting a message because no item is missing, checks it.
  */
-export async function readDailyContentSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
+export async function readDailyContentSource(
+    config: VaultToolsConfig,
+    execution: CommandExecution
+): Promise<ReminderSource & { unreadPaths: readonly string[] }> {
     const { files, errors } = await walkVault(config, '', execution);
     const notePaths = files.filter((path) => isNotePath(config, path));
     const notes: ReminderNote[] = [];
+    const unreadPaths: string[] = [];
 
     for (const { path } of errors) {
+        unreadPaths.push(path);
         logger.warn({ path }, 'Could not search folder for daily reminders');
     }
 
@@ -46,6 +54,7 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
             }
         } catch {
             execution.throwIfAborted();
+            unreadPaths.push(path);
             logger.warn({ path }, 'Could not read frontmatter for daily reminders');
         }
     }
@@ -53,6 +62,7 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
     return {
         notes,
         notePaths,
+        unreadPaths,
         onInvalidReminder: (path, property) => {
             logger.warn({
                 path,
