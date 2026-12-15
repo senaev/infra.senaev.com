@@ -11,7 +11,6 @@ import type { ExecutionRecord } from './executionRecord';
 import { type HostTarget, resolveHost } from './nodeHosts';
 import { runCommand } from './runCommand';
 
-export const MAX_CONCURRENT_EXECUTIONS = 1;
 export const MAX_OUTPUT_BYTES = 1024 * 1024;
 // Unit stop + margin (also for the ssh connection), so the client outlives the unit.
 const DEADLINE_GRACE_MS = (UNIT_STOP_TIMEOUT_SECONDS + 55) * 1000;
@@ -24,8 +23,7 @@ export type StartResult =
     | { kind: 'existing'; record: ExecutionRecord }
     | { kind: 'conflict' }
     | { kind: 'unknown-host' }
-    | { kind: 'hosts-unavailable' }
-    | { kind: 'busy' };
+    | { kind: 'hosts-unavailable' };
 
 export type StopResult =
     | { kind: 'stopped'; record: ExecutionRecord }
@@ -59,8 +57,6 @@ export class ExecutionManager {
     // In memory only: after a restart node-shell forgets every command, also one that still runs.
     private readonly records = new Map<string, ExecutionRecord>();
     private readonly logger: Pick<FastifyBaseLogger, 'info' | 'error'>;
-    // Taken before any await, so concurrent starts cannot all pass the check.
-    private reservedSlots = 0;
     // The commands of this process that run now, and the last stop of each: when it was asked for,
     // and whether it was confirmed. Only a confirmed stop makes the result `stopped`.
     private readonly active = new Map<string, HostTarget>();
@@ -70,7 +66,10 @@ export class ExecutionManager {
         this.logger = logger;
     }
 
-    /** Starts the command once per execution ID and returns at once. */
+    /**
+     * Starts the command once per execution ID and returns at once. Any number of commands run
+     * at the same time, on one host or on several: each one is approved on its own.
+     */
     public async start(nodeCommand: NodeCommand): Promise<StartResult> {
         const requestHash = hashRequest(nodeCommand);
         // Before the host: a repeated request needs no node list.
@@ -101,12 +100,6 @@ export class ExecutionManager {
             return existingResult(raced, requestHash);
         }
 
-        if (this.reservedSlots >= MAX_CONCURRENT_EXECUTIONS) {
-            return { kind: 'busy' };
-        }
-
-        this.reservedSlots += 1;
-
         const startedAt = new Date();
         const record: ExecutionRecord = {
             executionId: nodeCommand.executionId,
@@ -121,7 +114,6 @@ export class ExecutionManager {
         this.active.set(record.executionId, target);
 
         const release = () => {
-            this.reservedSlots -= 1;
             this.active.delete(record.executionId);
             this.stops.delete(record.executionId);
         };

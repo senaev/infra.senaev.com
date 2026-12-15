@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 
 import type { NodeCommand } from './buildNodeCommand';
-import { ExecutionManager, MAX_CONCURRENT_EXECUTIONS } from './executionManager';
+import { ExecutionManager } from './executionManager';
 import { type HostTarget, resolveHost } from './nodeHosts';
 import { type CommandResult, runCommand } from './runCommand';
 
@@ -195,62 +195,33 @@ describe('ExecutionManager', () => {
         expect(run).not.toHaveBeenCalled();
     });
 
-    it('refuses a new command while the maximum number of commands runs', async () => {
+    it('runs many commands at the same time, also on one host', async () => {
         const pending = deferred<CommandResult>();
+        const commandCount = 10;
 
         run.mockReturnValue(pending.promise);
 
-        for (let index = 0; index < MAX_CONCURRENT_EXECUTIONS; index += 1) {
-            await manager.start({
-                ...request,
-                executionId: `e${index}`,
-            });
-        }
-
-        const startResult = manager.start({
-            ...request,
-            executionId: 'one-more',
-        });
-
-        await expect(startResult).resolves.toEqual({ kind: 'busy' });
-        const item = manager.get('one-more');
-
-        expect(item).toBeUndefined();
-
-        pending.resolve(result);
-        await settle();
-    });
-
-    it('keeps the limit when many starts arrive at once', async () => {
-        const pending = deferred<CommandResult>();
-
-        run.mockReturnValue(pending.promise);
-
-        const starts = Array.from({ length: MAX_CONCURRENT_EXECUTIONS * 2 }, (_, index) => manager.start({
+        const starts = Array.from({ length: commandCount }, (_, index) => manager.start({
             ...request,
             executionId: `e${index}`,
         }));
         const results = await Promise.all(starts);
+        const kinds = results.map(({ kind }) => kind);
+        const allStarted = Array<string>(commandCount).fill('started');
+        const running = manager.get('e9');
 
-        const filteredItems2 = results.filter(({ kind }) => kind === 'started');
-
-        expect(filteredItems2).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
-        const filteredItems = results.filter(({ kind }) => kind === 'busy');
-
-        expect(filteredItems).toHaveLength(MAX_CONCURRENT_EXECUTIONS);
-        expect(run).toHaveBeenCalledTimes(MAX_CONCURRENT_EXECUTIONS);
+        expect(kinds).toEqual(allStarted);
+        expect(run).toHaveBeenCalledTimes(commandCount);
+        expect(running?.status).toBe('running');
 
         pending.resolve(result);
         await settle();
 
-        const startResult = manager.start({
-            ...request,
-            executionId: 'after',
-        });
+        const finished = manager.get('e9');
 
-        await expect(startResult).resolves.toMatchObject({ kind: 'started' });
-        await settle();
+        expect(finished?.status).toBe('completed');
     });
+
     it('answers hosts-unavailable without recording anything when the node list cannot be read', async () => {
         vi.mocked(resolveHost).mockRejectedValue(new Error('kubectl failed'));
 

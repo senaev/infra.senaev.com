@@ -75,11 +75,7 @@ export function registerExecutionRoutes(
             return sendError(reply, 503, 'hosts_unavailable', 'The list of cluster nodes cannot be read; try again later');
         }
 
-        if (result.kind === 'unknown-host') {
-            return sendError(reply, 400, 'unknown_host', 'This host is not a node of the cluster');
-        }
-
-        return sendError(reply, 429, 'busy', 'Another command is running; try again later');
+        return sendError(reply, 400, 'unknown_host', 'This host is not a node of the cluster');
     });
 
     server.get<{ Params: { executionId: string } }>(EXECUTION_ROUTE, (request, reply) => {
