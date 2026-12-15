@@ -143,14 +143,24 @@ afterAll(async () => {
 });
 
 describe('protected vault routes', () => {
-    it('serves metrics and the vault API to vmagent on the same listener', async () => {
+    it('serves the metrics to vmagent', async () => {
         const metrics = await vmagentClient.fetch('/metrics');
         const body = await metrics.text();
-        const milestones = await vmagentClient.fetch('/milestones');
 
         expect(metrics.status).toBe(200);
         expect(body).toContain('obsidian_vault_scan_success');
-        expect(milestones.status).toBe(200);
+    });
+
+    it.each(PROTECTED_REQUESTS)('do not let vmagent into the vault API: $method $path', async ({ method, path }) => {
+        const response = await vmagentClient.fetch(path, { method });
+
+        expect(response.status).toBe(403);
+    });
+
+    it('do not serve the metrics to the service of the vault API', async () => {
+        const response = await allowedClient.fetch('/metrics');
+
+        expect(response.status).toBe(403);
     });
 
     it('rejects metrics requests from an unlisted service', async () => {

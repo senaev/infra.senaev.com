@@ -11,7 +11,7 @@ data:
 {{ .Files.Get (printf "%s/CLAUDE.md" .Values.instructionsPath) | required "Missing workspace CLAUDE.md" | indent 4 }}
 {{- if .Values.git }}
 ---
-{{ include "senaev-com.llmWorkspace.mitmProxy.configMap" . }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.configMap" . }}
 {{- end }}
 {{- end -}}
 

@@ -209,7 +209,7 @@ n8n:
   volumePath: volumes/n8n
   containerDataPath: /home/node/.n8n
 
-mitmProxy:
+llmSecrets:
   port: 3128
   # The repositories where request-codex-review may comment; GITHUB_ADMIN_COMMENT_TOKEN must
   # have access to each of them.
@@ -254,10 +254,9 @@ llmWorkspaces:
         installationId: "190843443"
         privateKeyVaultKey: GITHUB_APP_PRIVATE_KEY
       # The owner's fine-grained token, only Issues and Pull requests: write on
-      # mitmProxy.codexReviewRepositories:
+      # llmSecrets.codexReviewRepositories:
       # request-codex-review posts `@codex review` with it, because Codex ignores bots.
       githubAdminCommentTokenVaultKey: GITHUB_ADMIN_COMMENT_TOKEN
-      sshPrivateKeyVaultKey: TELEGRAM_OPENCODE_SSH_PRIVATE_KEY
     telegram:
       tokenVaultKey: TG_TOKEN_OPENCODE_SENAEV_BOT
       allowedUserVaultKey: TG_SENAEV_USER_ID

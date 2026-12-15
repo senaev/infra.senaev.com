@@ -5,7 +5,7 @@ import type { DiaryScoresMessageWatch } from '../diary-scores/watchDiaryScoresMe
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import {
-    ALLOWED_CALLERS, DIARY_SCORES_CALLERS, PUBLISHED_FILE_CALLERS,
+    ALLOWED_CALLERS, DIARY_SCORES_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
 } from './MTLS_CLIENTS';
 import { registerDiaryScoresRoutes } from './registerDiaryScoresRoutes';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
@@ -22,7 +22,6 @@ import { registerVaultToolRoutes } from './registerVaultToolRoutes';
  * `registerVaultServerRoutes`.
  */
 function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 'get' | 'post' | 'register'>, toolsConfig: VaultToolsConfig): void {
-    registerVaultMetricsRoutes(server, toolsConfig.root);
     registerVaultToolRoutes(server, toolsConfig);
     registerReminderRoutes(server);
     registerJobSearchRoutes(server);
@@ -34,8 +33,9 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
 /**
  * All routes of the one mTLS listener. Each group of routes is a Fastify scope with its own
  * allowlist, so a service reaches only its own routes on the shared port: the public-facing
- * nextjs-app reads published notes and files and cannot reach the vault API. The server itself
- * must allow `ALL_CALLERS` (`createMtlsFastifyServer`), which also covers the 404 handler.
+ * nextjs-app reads published notes and files and cannot reach the vault API, and vmagent reads
+ * only the metrics. The server itself must allow `ALL_CALLERS` (`createMtlsFastifyServer`), which
+ * also covers the 404 handler.
  */
 export async function registerVaultServerRoutes(server: FastifyInstance, {
     config, diaryScoresWatch,
@@ -45,6 +45,9 @@ export async function registerVaultServerRoutes(server: FastifyInstance, {
 }): Promise<void> {
     await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, (scope) => {
         registerProtectedVaultRoutes(scope, config);
+    });
+    await createMtlsScopeForFastifyServer(server, METRICS_CALLERS, (scope) => {
+        registerVaultMetricsRoutes(scope, config.root);
     });
     await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, registerPublicFileRoutes);
     await createMtlsScopeForFastifyServer(server, DIARY_SCORES_CALLERS, (scope) => {

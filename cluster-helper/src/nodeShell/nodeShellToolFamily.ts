@@ -13,6 +13,7 @@ import {
     type NodeCommandRequest,
     type NodeCommandRequests,
 } from './nodeCommandRequests';
+import { NODE_SHELL_WAIT_FINISHED_PATH } from './nodeShellWaitFinished';
 
 export const NODE_SHELL_TOOL_PREFIX = 'node-shell-';
 
@@ -87,6 +88,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
             'Completed status also includes exitCode, signal, stdout, stderr, outputTruncated, and error when available.',
             `Set waitSeconds to wait up to ${MAX_STATUS_WAIT_SECONDS} seconds for a status change.`,
             'Completed results are available for up to one hour.',
+            `A background shell cannot call MCP tools. To wait there, loop on POST https://mcp.senaev.com${NODE_SHELL_WAIT_FINISHED_PATH} with the JSON body {"requestId": "<id>"}: it needs no sign-in, holds each call for up to ${MAX_STATUS_WAIT_SECONDS} seconds and answers only {"finished": boolean}. When it answers true, call status to read the result.`,
         ].join(' '),
         inputSchema: {
             type: 'object',

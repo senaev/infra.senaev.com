@@ -285,6 +285,8 @@ fall back to plain HTTP or a token.
 Each service exposes one mTLS port, shared by all its callers. The service checks the name in the caller's client certificate for each group of routes, so
 every caller reaches only the routes allowed to it.
 
+Least privilege: a route allows only the services that call it.
+
 In code: `createMtlsFastifyServer({ allowedCallers })` with every caller of the service, and one
 `createMtlsScopeForFastifyServer(server, callers, (scope) => { ...routes })` per group of routes
 whose callers differ (senaev-utils `utils/mtls`). Add the routes inside the callback: a route

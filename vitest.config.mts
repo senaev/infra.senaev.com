@@ -13,7 +13,7 @@ const PACKAGES = [
     'code-tools',
     'llm-workspace-telegram-login',
     'media-server-helper',
-    'mitm-proxy',
+    'llm-secrets',
     'nextjs-app',
     'node-shell',
     'obsidian-sync',
@@ -38,7 +38,7 @@ const SETUP_FILES: Record<string, string[]> = {
 const REAL_FILE_SYSTEM: Record<string, string> = {
     // The tests make their certificates with the production createCertificates: openssl
     // writes them to a temporary folder, which is removed at once.
-    'mitm-proxy': 'openssl',
+    'llm-secrets': 'openssl',
     // The page template is read from the package; nothing is written.
     'vpn-subscription': 'reads its template',
 };
