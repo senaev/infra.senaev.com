@@ -10,12 +10,12 @@ export const METRICS_CALLERS: readonly string[] = [VMAGENT];
 
 export const PUBLISHED_FILE_CALLERS: readonly string[] = [NEXTJS_APP];
 
-/** The diary scores routes: only cluster-helper, which sends the evening diary scores message. */
-export const DIARY_SCORES_CALLERS: readonly string[] = [CLUSTER_HELPER];
+/** The diary tracking items routes: only cluster-helper, which sends the evening diary tracking items message. */
+export const DIARY_TRACKING_ITEMS_CALLERS: readonly string[] = [CLUSTER_HELPER];
 
 export const ALL_CALLERS: readonly string[] = [
     ...ALLOWED_CALLERS,
     ...METRICS_CALLERS,
     ...PUBLISHED_FILE_CALLERS,
-    ...DIARY_SCORES_CALLERS,
+    ...DIARY_TRACKING_ITEMS_CALLERS,
 ];

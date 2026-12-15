@@ -3,7 +3,7 @@ import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
-import { startDiaryScoresMessageWatch } from '../diary-scores/startDiaryScoresMessageWatch';
+import { startDiaryTrackingItemsMessageWatch } from '../diary-tracking-items/startDiaryTrackingItemsMessageWatch';
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
@@ -24,7 +24,7 @@ const CLUSTER_HELPER_URL = 'https://cluster-helper.senaev-com.svc.cluster.local:
  * caller's certificate: see `registerVaultServerRoutes`.
  *
  * The same certificate is the client certificate for cluster-helper, which hears about the changes
- * of the daily notes with an open diary scores message.
+ * of the daily notes with a diary tracking items message.
  */
 export async function runVaultServer(): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
@@ -34,7 +34,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
         credentials: certificates.credentials,
         responseTimeoutMs: undefined,
     });
-    const diaryScoresWatch = startDiaryScoresMessageWatch({
+    const diaryTrackingItemsWatch = startDiaryTrackingItemsMessageWatch({
         config,
         clusterHelper,
     });
@@ -49,7 +49,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
     await registerVaultServerRoutes(server as unknown as FastifyInstance, {
         config,
-        diaryScoresWatch,
+        diaryTrackingItemsWatch,
     });
 
     await server.listen({
@@ -63,7 +63,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
 
     return {
         close: async () => {
-            diaryScoresWatch.stop();
+            diaryTrackingItemsWatch.stop();
             await server.close();
             await clusterHelper.close();
             certificates.stop();

@@ -2,12 +2,12 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { formatDiaryScoresMessage, parseDiaryScoreButton } from './diaryScoresMessage';
+import { formatDiaryTrackingItemsMessage, parseDiaryTrackingItemButton } from './diaryTrackingItemsMessage';
 
 const STATE = {
     date: '2026-12-13',
     messageId: null,
-    scores: [
+    items: [
         {
             id: 'diary_score-mood',
             name: '🙂 Mood',
@@ -26,12 +26,12 @@ const STATE = {
     ],
 };
 
-describe('formatDiaryScoresMessage', () => {
+describe('formatDiaryTrackingItemsMessage', () => {
     it('lists only the empty scores, each with its name button and the values 0 to 10 in two rows', () => {
-        const { text, replyMarkup } = formatDiaryScoresMessage(STATE);
+        const { text, replyMarkup } = formatDiaryTrackingItemsMessage(STATE);
         const labels = replyMarkup.inline_keyboard.map((row) => row.map((button) => button.text));
 
-        expect(text).toBe('**❓ Diary scores, 2026\\-12\\-13:**\n\n- 🙂 Mood\n- 😴 Sleep quality');
+        expect(text).toBe('**❓ Diary tracking, 2026\\-12\\-13:**\n\n- 🙂 Mood\n- 😴 Sleep quality');
         expect(labels).toEqual([
             ['🙂 Mood'],
             [
@@ -69,7 +69,7 @@ describe('formatDiaryScoresMessage', () => {
     });
 
     it('gives each button data that reads back as the same day, score and value', () => {
-        const { replyMarkup } = formatDiaryScoresMessage(STATE);
+        const { replyMarkup } = formatDiaryTrackingItemsMessage(STATE);
         const [
             nameRow,
             firstValues,
@@ -79,18 +79,18 @@ describe('formatDiaryScoresMessage', () => {
         const zero = firstValues?.[0];
         const ten = secondValues?.[4];
 
-        expect(name && 'callback_data' in name && parseDiaryScoreButton(name.callback_data)).toEqual({
+        expect(name && 'callback_data' in name && parseDiaryTrackingItemButton(name.callback_data)).toEqual({
             kind: 'name',
             date: '2026-12-13',
             id: 'diary_score-mood',
         });
-        expect(zero && 'callback_data' in zero && parseDiaryScoreButton(zero.callback_data)).toEqual({
+        expect(zero && 'callback_data' in zero && parseDiaryTrackingItemButton(zero.callback_data)).toEqual({
             kind: 'value',
             date: '2026-12-13',
             id: 'diary_score-mood',
             value: 0,
         });
-        expect(ten && 'callback_data' in ten && parseDiaryScoreButton(ten.callback_data)).toEqual({
+        expect(ten && 'callback_data' in ten && parseDiaryTrackingItemButton(ten.callback_data)).toEqual({
             kind: 'value',
             date: '2026-12-13',
             id: 'diary_score-mood',
@@ -101,7 +101,7 @@ describe('formatDiaryScoresMessage', () => {
     it('fails for a score whose button data would be longer than Telegram allows', () => {
         const longScore = {
             ...STATE,
-            scores: [
+            items: [
                 {
                     id: `diary_score-${'x'.repeat(50)}`,
                     name: 'Long',
@@ -110,23 +110,23 @@ describe('formatDiaryScoresMessage', () => {
             ],
         };
 
-        expect(() => formatDiaryScoresMessage(longScore)).toThrow('longer than 64 bytes');
+        expect(() => formatDiaryTrackingItemsMessage(longScore)).toThrow('longer than 64 bytes');
     });
 });
 
-describe('parseDiaryScoreButton', () => {
+describe('parseDiaryTrackingItemButton', () => {
     it.each([
         undefined,
         'node-shell:approve:1',
-        'diary-score:',
-        'diary-score:2026-12-13:',
-        'diary-score:2026-12-13:mood:',
-        'diary-score:2026-12-13:mood:11',
-        'diary-score:2026-12-13:mood:-1',
-        'diary-score:2026-12-13:mood:5.5',
-        'diary-score:2026-12-13:mood:5:extra',
+        'diary-tracking-item:',
+        'diary-tracking-item:2026-12-13:',
+        'diary-tracking-item:2026-12-13:mood:',
+        'diary-tracking-item:2026-12-13:mood:11',
+        'diary-tracking-item:2026-12-13:mood:-1',
+        'diary-tracking-item:2026-12-13:mood:5.5',
+        'diary-tracking-item:2026-12-13:mood:5:extra',
     ])('ignores %s', (data) => {
-        const press = parseDiaryScoreButton(data);
+        const press = parseDiaryTrackingItemButton(data);
 
         expect(press).toBeUndefined();
     });

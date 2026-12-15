@@ -6,8 +6,8 @@ import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
-    DIARY_SCORES_MESSAGE_PROPERTY, type DiaryScoreState, type DiaryScoresState, readDiaryScoresMessageId,
-} from 'senaev-utils/src/obsidianDailyNotes/diaryScoresMessage';
+    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState, type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
@@ -33,21 +33,21 @@ async function readDailyNoteFrontmatter(config: VaultToolsConfig, date: string, 
     return parseNoteFrontmatter(content) ?? {};
 }
 
-/** The scores that the daily note of `date` has, with their values, and the id of its open message. */
-export async function readDiaryScoresState(config: VaultToolsConfig, date: string, execution: CommandExecution): Promise<DiaryScoresState> {
+/** The scores that the daily note of `date` has, with their values, and the id of its message. */
+export async function readDiaryTrackingItemsState(config: VaultToolsConfig, date: string, execution: CommandExecution): Promise<DiaryTrackingItemsState> {
     const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
 
     if (frontmatter === undefined) {
         return {
             date,
             messageId: null,
-            scores: [],
+            items: [],
         };
     }
 
     const source = await readDailyContentSource(config, execution);
     const items = readTrackingItems(source);
-    const scores: DiaryScoreState[] = [];
+    const scores: DiaryTrackingItemState[] = [];
 
     for (const item of items) {
         if (item.kind !== 'score') {
@@ -68,30 +68,30 @@ export async function readDiaryScoresState(config: VaultToolsConfig, date: strin
 
     return {
         date,
-        messageId: readDiaryScoresMessageId(frontmatter),
-        scores,
+        messageId: readDiaryTrackingItemsMessageId(frontmatter),
+        items: scores,
     };
 }
 
-/** The id of the open message of `date`, or `null` when there is none or no daily note. */
-export async function readDiaryScoresMessageIdOfDay(config: VaultToolsConfig, date: string, execution: CommandExecution): Promise<number | null> {
+/** The id of the message of `date`, or `null` when there is none or no daily note. */
+export async function readDiaryTrackingItemsMessageIdOfDay(config: VaultToolsConfig, date: string, execution: CommandExecution): Promise<number | null> {
     const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
 
-    return readDiaryScoresMessageId(frontmatter);
+    return readDiaryTrackingItemsMessageId(frontmatter);
 }
 
 /** Sets a score of the daily note of `date`. Only a score that the daily note has can be set. */
-export async function setDiaryScore(
+export async function setDiaryTrackingItem(
     config: VaultToolsConfig,
     {
         date, id, value,
     }: { date: string; id: string; value: number },
     execution: CommandExecution
 ): Promise<void> {
-    const state = await readDiaryScoresState(config, date, execution);
+    const state = await readDiaryTrackingItemsState(config, date, execution);
 
-    if (!state.scores.some((score) => score.id === id)) {
-        throw invalidArguments(`"${id}" is not a diary score of ${date}`);
+    if (!state.items.some((score) => score.id === id)) {
+        throw invalidArguments(`"${id}" is not a diary tracking item of ${date}`);
     }
 
     await diaryTrackingSetCommand(config, {
@@ -106,7 +106,7 @@ export async function setDiaryScore(
 }
 
 /** Keeps `messageId` in the daily note of `date`, for good: the message of a day is sent once. */
-export async function setDiaryScoresMessageId(
+export async function setDiaryTrackingItemsMessageId(
     config: VaultToolsConfig,
     { date, messageId }: { date: string; messageId: number },
     execution: CommandExecution
@@ -120,7 +120,7 @@ export async function setDiaryScoresMessageId(
 
     await withFileMutation(absolutePath, async () => {
         const before = await readTextFile(absolutePath, execution);
-        const after = setFrontmatterProperties(before, { [DIARY_SCORES_MESSAGE_PROPERTY]: messageId });
+        const after = setFrontmatterProperties(before, { [DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY]: messageId });
 
         if (after === before) {
             return;

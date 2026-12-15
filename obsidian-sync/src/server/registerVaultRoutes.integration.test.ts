@@ -60,18 +60,18 @@ const PROTECTED_REQUESTS = [
 ] as const;
 
 // Without a valid body or date, so each route answers 400 without reading the vault.
-const DIARY_SCORES_REQUESTS = [
+const DIARY_TRACKING_ITEMS_REQUESTS = [
     {
         method: 'GET',
-        path: '/diary-scores?date=not-a-day',
+        path: '/diary-tracking-items?date=not-a-day',
     },
     {
         method: 'POST',
-        path: '/diary-scores/value',
+        path: '/diary-tracking-items/value',
     },
     {
         method: 'PUT',
-        path: '/diary-scores/message',
+        path: '/diary-tracking-items/message',
     },
 ] as const;
 
@@ -99,7 +99,7 @@ beforeAll(async () => {
     }) as unknown as FastifyInstance;
     await registerVaultServerRoutes(server, {
         config: createVaultToolsConfig(OBSIDIAN_VAULT_PATH),
-        diaryScoresWatch: {
+        diaryTrackingItemsWatch: {
             track: () => undefined,
         },
     });
@@ -191,14 +191,14 @@ describe('protected vault routes', () => {
     });
 });
 
-describe('diary scores routes on the same listener', () => {
-    it.each(DIARY_SCORES_REQUESTS)('let cluster-helper through to the route: $method $path', async ({ method, path }) => {
+describe('diary tracking items routes on the same listener', () => {
+    it.each(DIARY_TRACKING_ITEMS_REQUESTS)('let cluster-helper through to the route: $method $path', async ({ method, path }) => {
         const response = await allowedClient.fetch(path, { method });
 
         expect(response.status).toBe(400);
     });
 
-    it.each(DIARY_SCORES_REQUESTS)('refuse vmagent, nextjs-app and another service: $method $path', async ({ method, path }) => {
+    it.each(DIARY_TRACKING_ITEMS_REQUESTS)('refuse vmagent, nextjs-app and another service: $method $path', async ({ method, path }) => {
         const responses = await Promise.all([
             vmagentClient.fetch(path, { method }),
             nextjsAppClient.fetch(path, { method }),

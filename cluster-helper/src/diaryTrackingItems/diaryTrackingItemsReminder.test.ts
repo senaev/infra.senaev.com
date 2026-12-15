@@ -1,29 +1,29 @@
-import type { DiaryScoresState } from 'senaev-utils/src/obsidianDailyNotes/diaryScoresMessage';
+import type { DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createDiaryScoresReminder, type DiaryScoresChat } from './diaryScoresReminder';
+import { createDiaryTrackingItemsReminder, type DiaryTrackingItemsChat } from './diaryTrackingItemsReminder';
 
 const DATE = '2026-12-13';
 const MOOD = 'diary_score-mood';
 const ENERGY = 'diary_score-energy';
 
 /** A daily note in memory, behind the same calls as obsidian-sync. */
-function createFakeVault(initial: DiaryScoresState) {
+function createFakeVault(initial: DiaryTrackingItemsState) {
     let state = structuredClone(initial);
 
     return {
         state: () => state,
-        getDiaryScores: vi.fn((_date: string | undefined) => {
+        getDiaryTrackingItems: vi.fn((_date: string | undefined) => {
             const copy = structuredClone(state);
 
             return Promise.resolve(copy);
         }),
-        setDiaryScore: vi.fn(({ id, value }: { date: string; id: string; value: number }) => {
+        setDiaryTrackingItem: vi.fn(({ id, value }: { date: string; id: string; value: number }) => {
             state = {
                 ...state,
-                scores: state.scores.map((score) => score.id === id
+                items: state.items.map((score) => score.id === id
                     ? {
                         ...score,
                         value,
@@ -33,7 +33,7 @@ function createFakeVault(initial: DiaryScoresState) {
 
             return Promise.resolve();
         }),
-        setDiaryScoresMessage: vi.fn(({ messageId }: { date: string; messageId: number }) => {
+        setDiaryTrackingItemsMessage: vi.fn(({ messageId }: { date: string; messageId: number }) => {
             state = {
                 ...state,
                 messageId,
@@ -46,21 +46,21 @@ function createFakeVault(initial: DiaryScoresState) {
 
 function createFakeChat() {
     return {
-        send: vi.fn<DiaryScoresChat['send']>(() => Promise.resolve(77)),
-        edit: vi.fn<DiaryScoresChat['edit']>(() => Promise.resolve()),
-        delete: vi.fn<DiaryScoresChat['delete']>(() => Promise.resolve()),
-        answerButton: vi.fn<DiaryScoresChat['answerButton']>(() => Promise.resolve()),
+        send: vi.fn<DiaryTrackingItemsChat['send']>(() => Promise.resolve(77)),
+        edit: vi.fn<DiaryTrackingItemsChat['edit']>(() => Promise.resolve()),
+        delete: vi.fn<DiaryTrackingItemsChat['delete']>(() => Promise.resolve()),
+        answerButton: vi.fn<DiaryTrackingItemsChat['answerButton']>(() => Promise.resolve()),
     };
 }
 
 let chat: ReturnType<typeof createFakeChat>;
 
-/** A day with an open message `messageId` (or none) and the scores Mood and Energy. */
+/** A day with a message `messageId` (or none) and the scores Mood and Energy. */
 function setUpDay(messageId: number | null, mood: number | null, energy: number | null) {
     const vault = createFakeVault({
         date: DATE,
         messageId,
-        scores: [
+        items: [
             {
                 id: MOOD,
                 name: 'Mood',
@@ -73,7 +73,7 @@ function setUpDay(messageId: number | null, mood: number | null, energy: number 
             },
         ],
     });
-    const reminder = createDiaryScoresReminder({
+    const reminder = createDiaryTrackingItemsReminder({
         vault,
         chat,
     });
@@ -120,16 +120,16 @@ describe('send', () => {
 
         expect(result.status).toBe('nothing_to_ask');
         expect(chat.send).not.toHaveBeenCalled();
-        expect(vault.setDiaryScoresMessage).not.toHaveBeenCalled();
+        expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
     });
 
     it('sends nothing when the day has no scores', async () => {
         const vault = createFakeVault({
             date: DATE,
             messageId: null,
-            scores: [],
+            items: [],
         });
-        const reminder = createDiaryScoresReminder({
+        const reminder = createDiaryTrackingItemsReminder({
             vault,
             chat,
         });
@@ -154,7 +154,7 @@ describe('send', () => {
     it('deletes the sent message when its id cannot be kept, so no message is left that nothing updates', async () => {
         const { vault, reminder } = setUpDay(null, null, null);
 
-        vault.setDiaryScoresMessage.mockRejectedValueOnce(new Error('conflict'));
+        vault.setDiaryTrackingItemsMessage.mockRejectedValueOnce(new Error('conflict'));
         const sending = reminder.send();
 
         await expect(sending).rejects.toThrow('conflict');
@@ -168,12 +168,12 @@ describe('pressButton', () => {
 
         const handled = await reminder.pressButton({
             id: 'press-1',
-            data: `diary-score:${DATE}:mood:8`,
+            data: `diary-tracking-item:${DATE}:mood:8`,
         });
         const text = editedText();
 
         expect(handled).toBe(true);
-        expect(vault.setDiaryScore).toHaveBeenCalledExactlyOnceWith({
+        expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
             date: DATE,
             id: MOOD,
             value: 8,
@@ -189,7 +189,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-score:${DATE}:energy:0`,
+            data: `diary-tracking-item:${DATE}:energy:0`,
         });
         const result = await reminder.send();
 
@@ -197,7 +197,7 @@ describe('pressButton', () => {
         expect(chat.edit).not.toHaveBeenCalled();
         expect(chat.send).not.toHaveBeenCalled();
         expect(result.status).toBe('already_sent');
-        expect(vault.setDiaryScoresMessage).not.toHaveBeenCalled();
+        expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
     });
 
     it('answers the name button with a hint and changes nothing', async () => {
@@ -205,12 +205,12 @@ describe('pressButton', () => {
 
         const handled = await reminder.pressButton({
             id: 'press-1',
-            data: `diary-score:${DATE}:mood`,
+            data: `diary-tracking-item:${DATE}:mood`,
         });
 
         expect(handled).toBe(true);
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Choose a value below');
-        expect(vault.setDiaryScore).not.toHaveBeenCalled();
+        expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
 
     it('leaves a button of another message to its own handler', async () => {
@@ -227,16 +227,16 @@ describe('pressButton', () => {
 
     it('shows the error in the answer when the score cannot be set', async () => {
         const { vault, reminder } = setUpDay(77, null, null);
-        const error = new Error('"diary_score-mood" is not a diary score of 2026-12-13');
+        const error = new Error('"diary_score-mood" is not a diary tracking item of 2026-12-13');
 
-        vault.setDiaryScore.mockRejectedValueOnce(error);
+        vault.setDiaryTrackingItem.mockRejectedValueOnce(error);
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-score:${DATE}:mood:8`,
+            data: `diary-tracking-item:${DATE}:mood:8`,
         });
 
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-mood" is not a diary score of 2026-12-13');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-mood" is not a diary tracking item of 2026-12-13');
         expect(chat.edit).not.toHaveBeenCalled();
     });
 
@@ -246,11 +246,11 @@ describe('pressButton', () => {
         await Promise.all([
             reminder.pressButton({
                 id: 'press-1',
-                data: `diary-score:${DATE}:mood:8`,
+                data: `diary-tracking-item:${DATE}:mood:8`,
             }),
             reminder.pressButton({
                 id: 'press-2',
-                data: `diary-score:${DATE}:energy:2`,
+                data: `diary-tracking-item:${DATE}:energy:2`,
             }),
         ]);
 
@@ -318,6 +318,6 @@ describe('noteChanged', () => {
         await reminder.noteChanged(DATE);
 
         expect(vault.state().messageId).toBe(77);
-        expect(vault.setDiaryScoresMessage).not.toHaveBeenCalled();
+        expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
     });
 });

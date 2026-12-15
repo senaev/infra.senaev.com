@@ -3,14 +3,14 @@ import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 
 import { logger } from '../logger';
 
-export type DiaryScoresMessageWatch = {
+export type DiaryTrackingItemsMessageWatch = {
     /** Starts watching the daily note of `date`, which has just got a message. */
     track: (date: string) => void;
     stop: () => void;
 };
 
 /**
- * Watches the daily notes that have a diary scores message and calls `notifyChanged` when one of
+ * Watches the daily notes that have a diary tracking items message and calls `notifyChanged` when one of
  * them changes, so the message follows the scores set from anywhere, e.g. in Obsidian.
  *
  * It compares the modification time of each note every `intervalMs`, and does not use the vault
@@ -19,7 +19,7 @@ export type DiaryScoresMessageWatch = {
  * only today and yesterday are watched; after a restart, the notes of those days with a message id
  * are watched again and reported once, so a message missed while the service was down catches up.
  */
-export function watchDiaryScoresMessages({
+export function watchDiaryTrackingItemsMessages({
     today, hasMessage, readModifiedAt, notifyChanged, intervalMs,
 }: {
     /** Today, `YYYY-MM-DD`, in the owner's time zone. */
@@ -30,7 +30,7 @@ export function watchDiaryScoresMessages({
     readModifiedAt: (date: string) => Promise<number | undefined>;
     notifyChanged: (date: string) => Promise<void>;
     intervalMs: number;
-}): DiaryScoresMessageWatch {
+}): DiaryTrackingItemsMessageWatch {
     // The date of each watched daily note and the modification time that cluster-helper last got,
     // `null` until it got one.
     const watched = new Map<string, number | null>();
@@ -99,7 +99,7 @@ export function watchDiaryScoresMessages({
                 logger.warn({
                     err: wrapError(error),
                     date,
-                }, '⚠️ Failed to find the diary scores message, retrying on the next poll');
+                }, '⚠️ Failed to find the diary tracking items message, retrying on the next poll');
             }
         }
     }
@@ -124,7 +124,7 @@ export function watchDiaryScoresMessages({
                 logger.warn({
                     err: wrapError(error),
                     date,
-                }, '⚠️ Failed to report a change of the diary scores');
+                }, '⚠️ Failed to report a change of the diary tracking items');
             }
         }
     }

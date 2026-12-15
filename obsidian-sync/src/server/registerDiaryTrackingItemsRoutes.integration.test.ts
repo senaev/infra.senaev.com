@@ -9,7 +9,7 @@ import { logger } from '../logger';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 import { TRACKING_DEFINITION_NOTES, dailyNoteWith } from '../vault-tools/diaryTracking/diaryTracking.test-util';
 
-import { registerDiaryScoresRoutes } from './registerDiaryScoresRoutes';
+import { registerDiaryTrackingItemsRoutes } from './registerDiaryTrackingItemsRoutes';
 
 const DATE = '2026-11-18';
 const DAY = `periodic/day/${DATE}.md`;
@@ -26,7 +26,7 @@ async function serverWith(files: Record<string, string>) {
         ...files,
     });
     server = Fastify({ loggerInstance: logger });
-    registerDiaryScoresRoutes(server, {
+    registerDiaryTrackingItemsRoutes(server, {
         config: vault.config,
         watch,
     });
@@ -49,15 +49,15 @@ afterEach(async () => {
     vi.clearAllMocks();
 });
 
-describe('GET /diary-scores', () => {
-    it('lists the scores of the daily note with their values and the open message id, without the checks', async () => {
+describe('GET /diary-tracking-items', () => {
+    it('lists the scores of the daily note with their values and the message id, without the checks', async () => {
         const { server: app } = await serverWith({
-            [DAY]: dailyNoteWith('diary_check-shower: true\ndiary_score-mood:\ntelegram_diary_scores_message: 77\n'),
+            [DAY]: dailyNoteWith('diary_check-shower: true\ndiary_score-mood:\ntelegram_diary_tracking_items_message: 77\n'),
         });
 
         const response = await app.inject({
             method: 'GET',
-            url: `/diary-scores?date=${DATE}`,
+            url: `/diary-tracking-items?date=${DATE}`,
         });
 
         const body: unknown = response.json();
@@ -66,7 +66,7 @@ describe('GET /diary-scores', () => {
         expect(body).toEqual({
             date: DATE,
             messageId: 77,
-            scores: [
+            items: [
                 {
                     id: 'diary_score-mood',
                     name: 'Mood',
@@ -83,11 +83,11 @@ describe('GET /diary-scores', () => {
 
         const noScore = await app.inject({
             method: 'GET',
-            url: `/diary-scores?date=${DATE}`,
+            url: `/diary-tracking-items?date=${DATE}`,
         });
         const noNote = await app.inject({
             method: 'GET',
-            url: '/diary-scores?date=2026-11-19',
+            url: '/diary-tracking-items?date=2026-11-19',
         });
 
         const noScoreBody: unknown = noScore.json();
@@ -96,17 +96,17 @@ describe('GET /diary-scores', () => {
         expect(noScoreBody).toEqual({
             date: DATE,
             messageId: null,
-            scores: [],
+            items: [],
         });
         expect(noNoteBody).toEqual({
             date: '2026-11-19',
             messageId: null,
-            scores: [],
+            items: [],
         });
     });
 });
 
-describe('POST /diary-scores/value', () => {
+describe('POST /diary-tracking-items/value', () => {
     it('sets a score of the daily note', async () => {
         const { server: app } = await serverWith({
             [DAY]: dailyNoteWith('diary_score-mood:\n'),
@@ -114,7 +114,7 @@ describe('POST /diary-scores/value', () => {
 
         const response = await app.inject({
             method: 'POST',
-            url: '/diary-scores/value',
+            url: '/diary-tracking-items/value',
             payload: {
                 date: DATE,
                 id: 'diary_score-mood',
@@ -133,7 +133,7 @@ describe('POST /diary-scores/value', () => {
 
         const check = await app.inject({
             method: 'POST',
-            url: '/diary-scores/value',
+            url: '/diary-tracking-items/value',
             payload: {
                 date: DATE,
                 id: 'diary_check-shower',
@@ -142,7 +142,7 @@ describe('POST /diary-scores/value', () => {
         });
         const missing = await app.inject({
             method: 'POST',
-            url: '/diary-scores/value',
+            url: '/diary-tracking-items/value',
             payload: {
                 date: DATE,
                 id: 'diary_score-mood',
@@ -151,7 +151,7 @@ describe('POST /diary-scores/value', () => {
         });
         const outOfRange = await app.inject({
             method: 'POST',
-            url: '/diary-scores/value',
+            url: '/diary-tracking-items/value',
             payload: {
                 date: DATE,
                 id: 'diary_score-mood',
@@ -173,7 +173,7 @@ describe('POST /diary-scores/value', () => {
     });
 });
 
-describe('PUT /diary-scores/message', () => {
+describe('PUT /diary-tracking-items/message', () => {
     it('keeps the message id in the daily note and starts watching it', async () => {
         const { server: app } = await serverWith({
             [DAY]: dailyNoteWith('diary_score-mood:\n'),
@@ -181,7 +181,7 @@ describe('PUT /diary-scores/message', () => {
 
         const response = await app.inject({
             method: 'PUT',
-            url: '/diary-scores/message',
+            url: '/diary-tracking-items/message',
             payload: {
                 date: DATE,
                 messageId: 77,
@@ -190,7 +190,7 @@ describe('PUT /diary-scores/message', () => {
         const note = await readDayNote();
 
         expect(response.statusCode).toBe(204);
-        const expected = dailyNoteWith('diary_score-mood:\ntelegram_diary_scores_message: 77\n');
+        const expected = dailyNoteWith('diary_score-mood:\ntelegram_diary_tracking_items_message: 77\n');
 
         expect(note).toBe(expected);
         expect(watch.track).toHaveBeenCalledExactlyOnceWith(DATE);
@@ -198,12 +198,12 @@ describe('PUT /diary-scores/message', () => {
 
     it('refuses to remove the message id: the message of a day is kept for good', async () => {
         const { server: app } = await serverWith({
-            [DAY]: dailyNoteWith('diary_score-mood: 4\ntelegram_diary_scores_message: 77\n'),
+            [DAY]: dailyNoteWith('diary_score-mood: 4\ntelegram_diary_tracking_items_message: 77\n'),
         });
 
         const response = await app.inject({
             method: 'PUT',
-            url: '/diary-scores/message',
+            url: '/diary-tracking-items/message',
             payload: {
                 date: DATE,
                 messageId: null,
@@ -212,7 +212,7 @@ describe('PUT /diary-scores/message', () => {
         const note = await readDayNote();
 
         expect(response.statusCode).toBe(400);
-        const expected = dailyNoteWith('diary_score-mood: 4\ntelegram_diary_scores_message: 77\n');
+        const expected = dailyNoteWith('diary_score-mood: 4\ntelegram_diary_tracking_items_message: 77\n');
 
         expect(note).toBe(expected);
     });
@@ -222,7 +222,7 @@ describe('PUT /diary-scores/message', () => {
 
         const response = await app.inject({
             method: 'PUT',
-            url: '/diary-scores/message',
+            url: '/diary-tracking-items/message',
             payload: {
                 date: DATE,
                 messageId: 77,

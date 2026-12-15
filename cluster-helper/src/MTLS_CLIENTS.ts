@@ -7,7 +7,7 @@ export const ALLOWED_CALLERS: readonly string[] = [
     ALERTMANAGER,
     QBITTORRENT,
     N8N,
-    // Reports the changes of a daily note with an open diary scores message.
+    // Reports the changes of a daily note with a diary tracking items message.
     OBSIDIAN_SYNC,
     // Forwards the public routes (`createPublicRoutes`).
     TRAEFIK,

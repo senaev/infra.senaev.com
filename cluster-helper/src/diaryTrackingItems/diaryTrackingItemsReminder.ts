@@ -6,13 +6,13 @@ import { logger } from '../logger';
 import type { ObsidianSyncApi } from '../obsidianSyncApi';
 
 import {
-    emptyDiaryScores, formatDiaryScoresMessage, parseDiaryScoreButton,
-} from './diaryScoresMessage';
+    emptyDiaryTrackingItems, formatDiaryTrackingItemsMessage, parseDiaryTrackingItemButton,
+} from './diaryTrackingItemsMessage';
 
 type Message = { text: string; replyMarkup: InlineKeyboardMarkup };
 
 /** The owner's chat with the bot, where the message lives. */
-export type DiaryScoresChat = {
+export type DiaryTrackingItemsChat = {
     send: (message: Message) => Promise<number>;
     edit: (messageId: number, message: Message) => Promise<void>;
     delete: (messageId: number) => Promise<void>;
@@ -20,14 +20,14 @@ export type DiaryScoresChat = {
     answerButton: (callbackQueryId: string, text: string) => Promise<void>;
 };
 
-export type DiaryScoresVault = Pick<ObsidianSyncApi, 'getDiaryScores' | 'setDiaryScore' | 'setDiaryScoresMessage'>;
+export type DiaryTrackingItemsVault = Pick<ObsidianSyncApi, 'getDiaryTrackingItems' | 'setDiaryTrackingItem' | 'setDiaryTrackingItemsMessage'>;
 
-export type SendDiaryScoresResult = {
+export type SendDiaryTrackingItemsResult = {
     status: 'sent' | 'already_sent' | 'nothing_to_ask';
     date: string;
 };
 
-export type DiaryScoresReminder = ReturnType<typeof createDiaryScoresReminder>;
+export type DiaryTrackingItemsReminder = ReturnType<typeof createDiaryTrackingItemsReminder>;
 
 /** Telegram's answers to an edit and a delete of a message that is already gone, e.g. deleted by the owner. */
 const MESSAGE_TO_EDIT_GONE = 'message to edit not found';
@@ -43,14 +43,14 @@ function isError(error: unknown, description: string): boolean {
 const MAX_ANSWER_LENGTH = 200;
 
 /**
- * The evening message that asks for today's empty diary scores, with a button for each value.
+ * The evening message that asks for today's empty diary tracking items, with a button for each value.
  *
  * The daily note keeps the id of the message, so the message is sent once a day and follows the
  * note: each change of the scores, by a button or in Obsidian, edits it, and once every score is
  * set it is deleted. All work on the message of a day runs one at a time, so two quick presses
  * cannot leave it showing an older state.
  */
-export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresVault; chat: DiaryScoresChat }) {
+export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: DiaryTrackingItemsVault; chat: DiaryTrackingItemsChat }) {
     const queues = new Map<string, Promise<unknown>>();
 
     function runInOrder<T>(date: string, work: () => Promise<T>): Promise<T> {
@@ -74,17 +74,17 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
      * emptied score does not bring it back.
      */
     async function refresh(date: string): Promise<void> {
-        const state = await vault.getDiaryScores(date);
+        const state = await vault.getDiaryTrackingItems(date);
         const { messageId } = state;
 
         if (messageId === null) {
             return;
         }
 
-        if (emptyDiaryScores(state).length === 0) {
+        if (emptyDiaryTrackingItems(state).length === 0) {
             try {
                 await chat.delete(messageId);
-                logger.info({ date }, '✅ Every diary score is set, the message is deleted');
+                logger.info({ date }, '✅ Every diary tracking item is set, the message is deleted');
             } catch (error) {
                 // Any other failure is thrown, so the next change of the note or the next press retries.
                 if (!isError(error, MESSAGE_TO_DELETE_GONE)) {
@@ -95,7 +95,7 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
             return;
         }
 
-        const message = formatDiaryScoresMessage(state);
+        const message = formatDiaryTrackingItemsMessage(state);
 
         try {
             await chat.edit(messageId, message);
@@ -107,11 +107,11 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
     }
 
     /** Sends the message for today's empty scores, unless today already has one or nothing is empty. */
-    async function send(): Promise<SendDiaryScoresResult> {
-        const { date } = await vault.getDiaryScores(undefined);
+    async function send(): Promise<SendDiaryTrackingItemsResult> {
+        const { date } = await vault.getDiaryTrackingItems(undefined);
 
         return await runInOrder(date, async () => {
-            const state = await vault.getDiaryScores(date);
+            const state = await vault.getDiaryTrackingItems(date);
 
             if (state.messageId !== null) {
                 await refresh(date);
@@ -122,18 +122,18 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
                 };
             }
 
-            if (emptyDiaryScores(state).length === 0) {
+            if (emptyDiaryTrackingItems(state).length === 0) {
                 return {
                     status: 'nothing_to_ask',
                     date,
                 };
             }
 
-            const message = formatDiaryScoresMessage(state);
+            const message = formatDiaryTrackingItemsMessage(state);
             const messageId = await chat.send(message);
 
             try {
-                await vault.setDiaryScoresMessage({
+                await vault.setDiaryTrackingItemsMessage({
                     date,
                     messageId,
                 });
@@ -155,7 +155,7 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
      * left to its own handler.
      */
     async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<boolean> {
-        const press = parseDiaryScoreButton(data);
+        const press = parseDiaryTrackingItemButton(data);
 
         if (press === undefined) {
             return false;
@@ -169,7 +169,7 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
 
         try {
             await runInOrder(press.date, async () => {
-                await vault.setDiaryScore({
+                await vault.setDiaryTrackingItem({
                     date: press.date,
                     id: press.id,
                     value: press.value,
@@ -181,7 +181,7 @@ export function createDiaryScoresReminder({ vault, chat }: { vault: DiaryScoresV
                 err: wrapError(error),
                 date: press.date,
                 id: press.id,
-            }, '❌ Failed to set a diary score from Telegram');
+            }, '❌ Failed to set a diary tracking item from Telegram');
             const answer = `❌ ${stringifyUnknownError(error)}`.slice(0, MAX_ANSWER_LENGTH);
 
             await chat.answerButton(callbackQueryId, answer);

@@ -6,21 +6,21 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from '../logger';
 
-import type { DiaryScoresReminder } from './diaryScoresReminder';
+import type { DiaryTrackingItemsReminder } from './diaryTrackingItemsReminder';
 
 /**
- * Called by the n8n `diary-scores-reminder` workflow at the start of the evening: sends the message
- * for today's empty diary scores. Calling it again the same day only brings the message up to date.
+ * Called by the n8n `diary-tracking-items-reminder` workflow at the start of the evening: sends the message
+ * for today's empty diary tracking items. Calling it again the same day only brings the message up to date.
  */
-export function registerSendDiaryScoresRoute(
+export function registerSendDiaryTrackingItemsRoute(
     server: Pick<FastifyInstance, 'post'>,
-    reminder: Pick<DiaryScoresReminder, 'send'>
+    reminder: Pick<DiaryTrackingItemsReminder, 'send'>
 ): void {
-    server.post('/diary-scores/send', async (_request, reply) => {
+    server.post('/diary-tracking-items/send', async (_request, reply) => {
         try {
             const result = await reminder.send();
 
-            logger.info(result, '✅ Diary scores reminder done');
+            logger.info(result, '✅ Diary tracking items reminder done');
 
             return reply.code(200).send({
                 status: 'ok',
@@ -28,7 +28,7 @@ export function registerSendDiaryScoresRoute(
                 date: result.date,
             });
         } catch (error) {
-            logger.error(error, '❌ Failed to send the diary scores message');
+            logger.error(error, '❌ Failed to send the diary tracking items message');
 
             return reply.code(502).send({
                 status: 'error',
@@ -38,12 +38,12 @@ export function registerSendDiaryScoresRoute(
     });
 }
 
-/** Called by obsidian-sync when a daily note with an open diary scores message changed. */
-export function registerDiaryScoresChangedRoute(
+/** Called by obsidian-sync when a daily note with a diary tracking items message changed. */
+export function registerDiaryTrackingItemsChangedRoute(
     server: Pick<FastifyInstance, 'post'>,
-    reminder: Pick<DiaryScoresReminder, 'noteChanged'>
+    reminder: Pick<DiaryTrackingItemsReminder, 'noteChanged'>
 ): void {
-    server.post<{ Body: unknown }>('/diary-scores/changed', async (request, reply) => {
+    server.post<{ Body: unknown }>('/diary-tracking-items/changed', async (request, reply) => {
         const { body } = request;
         const date = isObjectOrArray(body) ? body.date : undefined;
 
@@ -62,7 +62,7 @@ export function registerDiaryScoresChangedRoute(
             logger.error({
                 err: error,
                 date,
-            }, '❌ Failed to update the diary scores message');
+            }, '❌ Failed to update the diary tracking items message');
 
             return reply.code(502).send({
                 status: 'error',

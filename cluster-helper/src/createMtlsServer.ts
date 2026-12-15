@@ -11,8 +11,8 @@ import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTele
 import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
 import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
 import { sendDailyOverview } from './dailyOverview/sendDailyOverview';
-import type { DiaryScoresReminder } from './diaryScores/diaryScoresReminder';
-import { registerDiaryScoresChangedRoute, registerSendDiaryScoresRoute } from './diaryScores/registerDiaryScoresRoutes';
+import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
+import { registerDiaryTrackingItemsChangedRoute, registerSendDiaryTrackingItemsRoute } from './diaryTrackingItems/registerDiaryTrackingItemsRoutes';
 import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
 import type { JobSearchRound } from './jobSearchRound/jobSearchRound';
 import { registerJobSearchRoundRoute } from './jobSearchRound/registerJobSearchRoundRoute';
@@ -29,13 +29,13 @@ import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageR
  * vpn-subscription cannot fake an alert, and obsidian-sync can only report a changed daily note.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor, obsidianSyncApi, jobSearchRound, diaryScoresReminder, publicRoutes,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi, jobSearchRound, diaryTrackingItemsReminder, publicRoutes,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones'>;
     jobSearchRound: Pick<JobSearchRound, 'start'>;
-    diaryScoresReminder: Pick<DiaryScoresReminder, 'send' | 'noteChanged'>;
+    diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'send' | 'noteChanged'>;
     /** The routes of the public hosts (`createPublicRoutes`), which Traefik forwards. */
     publicRoutes: FastifyPluginAsync;
 }) {
@@ -114,11 +114,11 @@ export async function createMtlsServer({
         });
 
         registerJobSearchRoundRoute(scope, jobSearchRound);
-        registerSendDiaryScoresRoute(scope, diaryScoresReminder);
+        registerSendDiaryTrackingItemsRoute(scope, diaryTrackingItemsReminder);
     });
 
     await createMtlsScopeForFastifyServer(server, [OBSIDIAN_SYNC], (scope) => {
-        registerDiaryScoresChangedRoute(scope, diaryScoresReminder);
+        registerDiaryTrackingItemsChangedRoute(scope, diaryTrackingItemsReminder);
     });
 
     // Every public host. Its routes check the end user themselves (OAuth, secret tokens), and

@@ -1,11 +1,11 @@
 import {
     DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
-import type { DiaryScoreState, DiaryScoresState } from 'senaev-utils/src/obsidianDailyNotes/diaryScoresMessage';
+import type { DiaryTrackingItemState, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import { escapeTelegramMarkdown, telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
-export const DIARY_SCORE_CALLBACK_PREFIX = 'diary-score:';
+export const DIARY_TRACKING_ITEM_CALLBACK_PREFIX = 'diary-tracking-item:';
 
 /** Telegram limits `callback_data` to 64 bytes. */
 const MAX_CALLBACK_DATA_BYTES = 64;
@@ -16,13 +16,13 @@ const VALUES_PER_ROW = 6;
 /** `diary_score-mood` gives `mood`, which keeps the button data short. */
 const SCORE_PROPERTY_PREFIX = diaryScoreProperty('');
 
-export type DiaryScoreButtonPress =
+export type DiaryTrackingItemButtonPress =
     | { kind: 'value'; date: string; id: string; value: number }
     /** The button with the name of a score, above its values. */
     | { kind: 'name'; date: string; id: string };
 
 function callbackData(parts: readonly (string | number)[]): string {
-    const data = `${DIARY_SCORE_CALLBACK_PREFIX}${parts.join(':')}`;
+    const data = `${DIARY_TRACKING_ITEM_CALLBACK_PREFIX}${parts.join(':')}`;
 
     if (Buffer.byteLength(data) > MAX_CALLBACK_DATA_BYTES) {
         throw new Error(`The button data "${data}" is longer than ${MAX_CALLBACK_DATA_BYTES} bytes`);
@@ -35,7 +35,7 @@ function scoreName(id: string): string {
     return id.startsWith(SCORE_PROPERTY_PREFIX) ? id.slice(SCORE_PROPERTY_PREFIX.length) : id;
 }
 
-function scoreButtons(date: string, score: DiaryScoreState): InlineKeyboardButton[][] {
+function scoreButtons(date: string, score: DiaryTrackingItemState): InlineKeyboardButton[][] {
     const name = scoreName(score.id);
     const values = Array.from({ length: DIARY_SCORE_MAX - DIARY_SCORE_MIN + 1 }, (_, index) => DIARY_SCORE_MIN + index);
     const rows: InlineKeyboardButton[][] = [
@@ -70,15 +70,15 @@ function scoreButtons(date: string, score: DiaryScoreState): InlineKeyboardButto
 }
 
 /** The empty scores of `state`, the ones the message asks for. */
-export function emptyDiaryScores(state: DiaryScoresState): DiaryScoreState[] {
-    return state.scores.filter((score) => score.value === null);
+export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTrackingItemState[] {
+    return state.items.filter((score) => score.value === null);
 }
 
 /** The message that asks for the empty scores of `state`: their names, and the values to press under each. */
-export function formatDiaryScoresMessage(state: DiaryScoresState): { text: string; replyMarkup: InlineKeyboardMarkup } {
-    const empty = emptyDiaryScores(state);
+export function formatDiaryTrackingItemsMessage(state: DiaryTrackingItemsState): { text: string; replyMarkup: InlineKeyboardMarkup } {
+    const empty = emptyDiaryTrackingItems(state);
     const lines = empty.map((score) => `- ${escapeTelegramMarkdown(score.name)}`);
-    const title = telegramBold(`❓ Diary scores, ${state.date}:`);
+    const title = telegramBold(`❓ Diary tracking, ${state.date}:`);
 
     return {
         text: [
@@ -90,9 +90,9 @@ export function formatDiaryScoresMessage(state: DiaryScoresState): { text: strin
     };
 }
 
-/** The pressed button of a diary scores message, or `undefined` for another button. */
-export function parseDiaryScoreButton(data: string | undefined): DiaryScoreButtonPress | undefined {
-    if (!data?.startsWith(DIARY_SCORE_CALLBACK_PREFIX)) {
+/** The pressed button of a diary tracking items message, or `undefined` for another button. */
+export function parseDiaryTrackingItemButton(data: string | undefined): DiaryTrackingItemButtonPress | undefined {
+    if (!data?.startsWith(DIARY_TRACKING_ITEM_CALLBACK_PREFIX)) {
         return undefined;
     }
 
@@ -101,7 +101,7 @@ export function parseDiaryScoreButton(data: string | undefined): DiaryScoreButto
         name,
         value,
         ...rest
-    ] = data.slice(DIARY_SCORE_CALLBACK_PREFIX.length).split(':');
+    ] = data.slice(DIARY_TRACKING_ITEM_CALLBACK_PREFIX.length).split(':');
 
     if (date === undefined || rest.length > 0) {
         return undefined;

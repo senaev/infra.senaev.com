@@ -11,9 +11,9 @@ import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import {
-    readDiaryScoresState, setDiaryScore, setDiaryScoresMessageId,
-} from '../diary-scores/diaryScores';
-import type { DiaryScoresMessageWatch } from '../diary-scores/watchDiaryScoresMessages';
+    readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
+} from '../diary-tracking-items/diaryTrackingItems';
+import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { logger } from '../logger';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
@@ -62,15 +62,15 @@ function isScoreValue(value: unknown): value is number {
 }
 
 /**
- * The diary scores of a daily note and the id of its Telegram message, for the evening
- * message of cluster-helper (`senaev-utils/src/obsidianDailyNotes/diaryScoresMessage.ts`).
+ * The diary tracking items of a daily note and the id of its Telegram message, for the evening
+ * message of cluster-helper (`senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage.ts`).
  */
-export function registerDiaryScoresRoutes(
+export function registerDiaryTrackingItemsRoutes(
     server: Pick<FastifyInstance, 'get' | 'post' | 'put'>,
-    { config, watch }: { config: VaultToolsConfig; watch: Pick<DiaryScoresMessageWatch, 'track'> }
+    { config, watch }: { config: VaultToolsConfig; watch: Pick<DiaryTrackingItemsMessageWatch, 'track'> }
 ): void {
     // Without `date`: today in the owner's time zone.
-    server.get<{ Querystring: { date?: string } }>('/diary-scores', async (request, reply) => {
+    server.get<{ Querystring: { date?: string } }>('/diary-tracking-items', async (request, reply) => {
         const date = request.query.date ?? todayIsoDay(REMINDERS_TIME_ZONE);
 
         if (!isDate(date)) {
@@ -79,15 +79,15 @@ export function registerDiaryScoresRoutes(
 
         try {
             const execution = createCommandExecution();
-            const state = await readDiaryScoresState(config, date, execution);
+            const state = await readDiaryTrackingItemsState(config, date, execution);
 
             return reply.code(200).send(state);
         } catch (error) {
-            return sendError(reply, error, 'read the diary scores');
+            return sendError(reply, error, 'read the diary tracking items');
         }
     });
 
-    server.post<{ Body: unknown }>('/diary-scores/value', async (request, reply) => {
+    server.post<{ Body: unknown }>('/diary-tracking-items/value', async (request, reply) => {
         const { body } = request;
 
         if (!isObjectOrArray(body)) {
@@ -105,7 +105,7 @@ export function registerDiaryScoresRoutes(
         try {
             const execution = createCommandExecution();
 
-            await setDiaryScore(config, {
+            await setDiaryTrackingItem(config, {
                 date,
                 id,
                 value,
@@ -113,11 +113,11 @@ export function registerDiaryScoresRoutes(
 
             return reply.code(204).send();
         } catch (error) {
-            return sendError(reply, error, 'set a diary score');
+            return sendError(reply, error, 'set a diary tracking item');
         }
     });
 
-    server.put<{ Body: unknown }>('/diary-scores/message', async (request, reply) => {
+    server.put<{ Body: unknown }>('/diary-tracking-items/message', async (request, reply) => {
         const { body } = request;
 
         if (!isObjectOrArray(body)) {
@@ -133,12 +133,12 @@ export function registerDiaryScoresRoutes(
         try {
             const execution = createCommandExecution();
 
-            await setDiaryScoresMessageId(config, {
+            await setDiaryTrackingItemsMessageId(config, {
                 date,
                 messageId,
             }, execution);
         } catch (error) {
-            return sendError(reply, error, 'keep the diary scores message id');
+            return sendError(reply, error, 'keep the diary tracking items message id');
         }
 
         watch.track(date);

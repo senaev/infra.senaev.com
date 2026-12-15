@@ -4,9 +4,9 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import workflow from '../../../provisioning/helm/senaev-com/config/n8n/workflows/diary-scores-reminder.json';
+import workflow from '../../../provisioning/helm/senaev-com/config/n8n/workflows/diary-tracking-items-reminder.json';
 
-describe('the n8n diary-scores-reminder workflow', () => {
+describe('the n8n diary-tracking-items-reminder workflow', () => {
     it('runs when the evening starts in the owner\'s time zone, so the message asks for the evening scores', () => {
         const trigger = workflow.nodes.find((node) => node.type === 'n8n-nodes-base.scheduleTrigger');
         const expression = trigger?.parameters.rule?.interval[0]?.expression;
@@ -19,6 +19,6 @@ describe('the n8n diary-scores-reminder workflow', () => {
         const request = workflow.nodes.find((node) => node.type === 'n8n-nodes-base.httpRequest');
 
         expect(request?.parameters.method).toBe('POST');
-        expect(request?.parameters.url).toBe('https://cluster-helper.senaev-com.svc.cluster.local:8443/diary-scores/send');
+        expect(request?.parameters.url).toBe('https://cluster-helper.senaev-com.svc.cluster.local:8443/diary-tracking-items/send');
     });
 });

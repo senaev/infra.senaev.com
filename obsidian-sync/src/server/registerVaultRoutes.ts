@@ -1,13 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 
-import type { DiaryScoresMessageWatch } from '../diary-scores/watchDiaryScoresMessages';
+import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import {
-    ALLOWED_CALLERS, DIARY_SCORES_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
+    ALLOWED_CALLERS, DIARY_TRACKING_ITEMS_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
 } from './MTLS_CLIENTS';
-import { registerDiaryScoresRoutes } from './registerDiaryScoresRoutes';
+import { registerDiaryTrackingItemsRoutes } from './registerDiaryTrackingItemsRoutes';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
 import { registerPublicFileRoutes } from './registerPublicFileRoutes';
@@ -38,10 +38,10 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
  * also covers the 404 handler.
  */
 export async function registerVaultServerRoutes(server: FastifyInstance, {
-    config, diaryScoresWatch,
+    config, diaryTrackingItemsWatch,
 }: {
     config: VaultToolsConfig;
-    diaryScoresWatch: Pick<DiaryScoresMessageWatch, 'track'>;
+    diaryTrackingItemsWatch: Pick<DiaryTrackingItemsMessageWatch, 'track'>;
 }): Promise<void> {
     await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, (scope) => {
         registerProtectedVaultRoutes(scope, config);
@@ -50,10 +50,10 @@ export async function registerVaultServerRoutes(server: FastifyInstance, {
         registerVaultMetricsRoutes(scope, config.root);
     });
     await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, registerPublicFileRoutes);
-    await createMtlsScopeForFastifyServer(server, DIARY_SCORES_CALLERS, (scope) => {
-        registerDiaryScoresRoutes(scope, {
+    await createMtlsScopeForFastifyServer(server, DIARY_TRACKING_ITEMS_CALLERS, (scope) => {
+        registerDiaryTrackingItemsRoutes(scope, {
             config,
-            watch: diaryScoresWatch,
+            watch: diaryTrackingItemsWatch,
         });
     });
 }

@@ -6,10 +6,10 @@ import { editTelegramRichMessage } from 'senaev-utils/src/utils/TelegramApi/edit
 
 import { logger } from '../logger';
 
-import type { DiaryScoresChat } from './diaryScoresReminder';
+import type { DiaryTrackingItemsChat } from './diaryTrackingItemsReminder';
 
-/** A chat with the bot `token`: for the diary scores, the owner's chat with the senaev.com bot. */
-export function createDiaryScoresChat({ chatId, token }: { chatId: string; token: string }): DiaryScoresChat {
+/** A chat with the bot `token`: for the diary tracking items, the owner's chat with the senaev.com bot. */
+export function createDiaryTrackingItemsChat({ chatId, token }: { chatId: string; token: string }): DiaryTrackingItemsChat {
     return {
         send: ({ text, replyMarkup }) => createTelegramRichMessage({
             chatId,
@@ -42,7 +42,7 @@ export function createDiaryScoresChat({ chatId, token }: { chatId: string; token
                 logger.warn({
                     err: wrapError(error),
                     callbackQueryId,
-                }, '⚠️ Failed to answer a diary score button press');
+                }, '⚠️ Failed to answer a diary tracking item button press');
             });
         },
     };

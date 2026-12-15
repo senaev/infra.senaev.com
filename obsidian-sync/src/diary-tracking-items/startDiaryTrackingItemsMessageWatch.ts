@@ -11,22 +11,22 @@ import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import { readDiaryScoresMessageIdOfDay } from './diaryScores';
-import { type DiaryScoresMessageWatch, watchDiaryScoresMessages } from './watchDiaryScoresMessages';
+import { readDiaryTrackingItemsMessageIdOfDay } from './diaryTrackingItems';
+import { type DiaryTrackingItemsMessageWatch, watchDiaryTrackingItemsMessages } from './watchDiaryTrackingItemsMessages';
 
 /** How often the watched daily notes are checked: a stat of one or two files. */
 const POLL_INTERVAL_MS = 5_000;
 
-/** Watches the daily notes with a diary scores message and reports their changes to cluster-helper. */
-export function startDiaryScoresMessageWatch({ config, clusterHelper }: {
+/** Watches the daily notes with a diary tracking items message and reports their changes to cluster-helper. */
+export function startDiaryTrackingItemsMessageWatch({ config, clusterHelper }: {
     config: VaultToolsConfig;
     clusterHelper: Pick<MtlsClient, 'fetch'>;
-}): DiaryScoresMessageWatch {
-    return watchDiaryScoresMessages({
+}): DiaryTrackingItemsMessageWatch {
+    return watchDiaryTrackingItemsMessages({
         today: () => todayIsoDay(REMINDERS_TIME_ZONE),
         hasMessage: async (date) => {
             const execution = createCommandExecution();
-            const messageId = await readDiaryScoresMessageIdOfDay(config, date, execution);
+            const messageId = await readDiaryTrackingItemsMessageIdOfDay(config, date, execution);
 
             return messageId !== null;
         },
@@ -46,7 +46,7 @@ export function startDiaryScoresMessageWatch({ config, clusterHelper }: {
             }
         },
         notifyChanged: async (date) => {
-            const response = await clusterHelper.fetch('/diary-scores/changed', {
+            const response = await clusterHelper.fetch('/diary-tracking-items/changed', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ date }),

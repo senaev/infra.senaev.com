@@ -2,7 +2,7 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { type DiaryScoresMessageWatch, watchDiaryScoresMessages } from './watchDiaryScoresMessages';
+import { type DiaryTrackingItemsMessageWatch, watchDiaryTrackingItemsMessages } from './watchDiaryTrackingItemsMessages';
 
 const INTERVAL_MS = 5_000;
 
@@ -12,10 +12,10 @@ let messages: Set<string>;
 let unreadableNotes: Set<string>;
 let today: string;
 let notifyChanged: ReturnType<typeof vi.fn<(date: string) => Promise<void>>>;
-let watch: DiaryScoresMessageWatch | undefined;
+let watch: DiaryTrackingItemsMessageWatch | undefined;
 
-function startWatch(): DiaryScoresMessageWatch {
-    watch = watchDiaryScoresMessages({
+function startWatch(): DiaryTrackingItemsMessageWatch {
+    watch = watchDiaryTrackingItemsMessages({
         today: () => today,
         hasMessage: (date) => {
             if (unreadableNotes.delete(date)) {
@@ -64,7 +64,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe('watchDiaryScoresMessages', () => {
+describe('watchDiaryTrackingItemsMessages', () => {
     it('reports a tracked daily note once on the first poll, then once per change', async () => {
         const { track } = startWatch();
 

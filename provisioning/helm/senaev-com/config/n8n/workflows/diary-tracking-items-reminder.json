@@ -1,6 +1,6 @@
 {
-  "id": "diary-scores-reminder",
-  "name": "Diary scores reminder: ask for today's empty diary scores in Telegram",
+  "id": "diary-tracking-items-reminder",
+  "name": "Diary tracking items reminder: ask for today's empty diary tracking items in Telegram",
   "active": true,
   "nodes": [
     {
@@ -26,7 +26,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/diary-scores/send",
+        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/diary-tracking-items/send",
         "provideSslCertificates": true,
         "options": {
           "timeout": 120000
@@ -38,8 +38,8 @@
           "name": "cluster-helper mTLS (provisioned)"
         }
       },
-      "id": "send-diary-scores",
-      "name": "Send diary scores message",
+      "id": "send-diary-tracking-items",
+      "name": "Send diary tracking items message",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "retryOnFail": true,
@@ -53,7 +53,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// cluster-helper answers 502 with { status: 'error', message } when obsidian-sync or\n// Telegram fails, and the request itself can fail when cluster-helper is down.\nconst item = $input.first().json;\nconst err = item.error ?? item;\nconst message = (err && err.message) ? err.message : JSON.stringify(err).slice(0, 300);\n\nreturn [{\n  json: {\n    text: `⚠️ Failed to send the diary scores message: ${message}`,\n  },\n}];"
+        "jsCode": "// cluster-helper answers 502 with { status: 'error', message } when obsidian-sync or\n// Telegram fails, and the request itself can fail when cluster-helper is down.\nconst item = $input.first().json;\nconst err = item.error ?? item;\nconst message = (err && err.message) ? err.message : JSON.stringify(err).slice(0, 300);\n\nreturn [{\n  json: {\n    text: `⚠️ Failed to send the diary tracking items message: ${message}`,\n  },\n}];"
       },
       "id": "format-error",
       "name": "Format error message",
@@ -93,14 +93,14 @@
       "main": [
         [
           {
-            "node": "Send diary scores message",
+            "node": "Send diary tracking items message",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Send diary scores message": {
+    "Send diary tracking items message": {
       "main": [
         [],
         [

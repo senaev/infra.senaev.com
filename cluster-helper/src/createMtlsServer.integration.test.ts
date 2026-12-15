@@ -21,8 +21,8 @@ const handleAlertmanagerWebhook = vi.hoisted(() => vi.fn());
 const sendDailyOverview = vi.hoisted(() => vi.fn());
 const recordHeartbeat = vi.fn();
 const startJobSearchRound = vi.fn<() => Promise<void> | undefined>();
-const sendDiaryScores = vi.fn<() => Promise<{ status: 'sent'; date: string }>>();
-const diaryScoresNoteChanged = vi.fn<(date: string) => Promise<void>>();
+const sendDiaryTrackingItems = vi.fn<() => Promise<{ status: 'sent'; date: string }>>();
+const diaryTrackingItemsNoteChanged = vi.fn<(date: string) => Promise<void>>();
 const obsidianSyncApi = {
     getMilestones: vi.fn(),
 };
@@ -136,9 +136,9 @@ beforeAll(async () => {
         alertingHeartbeatMonitor: { recordHeartbeat },
         obsidianSyncApi,
         jobSearchRound: { start: startJobSearchRound },
-        diaryScoresReminder: {
-            send: sendDiaryScores,
-            noteChanged: diaryScoresNoteChanged,
+        diaryTrackingItemsReminder: {
+            send: sendDiaryTrackingItems,
+            noteChanged: diaryTrackingItemsNoteChanged,
         },
         publicRoutes,
     });
@@ -178,11 +178,11 @@ beforeEach(() => {
         text: 'overview',
     });
     startJobSearchRound.mockReset().mockResolvedValue(undefined);
-    sendDiaryScores.mockReset().mockResolvedValue({
+    sendDiaryTrackingItems.mockReset().mockResolvedValue({
         status: 'sent',
         date: '2026-12-13',
     });
-    diaryScoresNoteChanged.mockReset().mockResolvedValue(undefined);
+    diaryTrackingItemsNoteChanged.mockReset().mockResolvedValue(undefined);
 });
 
 afterAll(async () => {
@@ -362,8 +362,8 @@ describe('the mTLS server of cluster-helper', () => {
         expect(recordHeartbeat).not.toHaveBeenCalled();
     });
 
-    it('sends the diary scores message for n8n', async () => {
-        const response = await n8nClient.fetch('/diary-scores/send', { method: 'POST' });
+    it('sends the diary tracking items message for n8n', async () => {
+        const response = await n8nClient.fetch('/diary-tracking-items/send', { method: 'POST' });
         const body = await response.json() as unknown;
 
         expect(response.status).toBe(200);
@@ -372,18 +372,18 @@ describe('the mTLS server of cluster-helper', () => {
             result: 'sent',
             date: '2026-12-13',
         });
-        expect(sendDiaryScores).toHaveBeenCalledOnce();
+        expect(sendDiaryTrackingItems).toHaveBeenCalledOnce();
     });
 
-    it('updates the diary scores message when obsidian-sync reports a changed daily note', async () => {
+    it('updates the diary tracking items message when obsidian-sync reports a changed daily note', async () => {
         const changedRequest = postJson({ date: '2026-12-13' });
-        const response = await obsidianSyncClient.fetch('/diary-scores/changed', changedRequest);
+        const response = await obsidianSyncClient.fetch('/diary-tracking-items/changed', changedRequest);
 
         expect(response.status).toBe(200);
-        expect(diaryScoresNoteChanged).toHaveBeenCalledExactlyOnceWith('2026-12-13');
+        expect(diaryTrackingItemsNoteChanged).toHaveBeenCalledExactlyOnceWith('2026-12-13');
     });
 
-    it('refuses the diary scores routes to every other caller and does nothing', async () => {
+    it('refuses the diary tracking items routes to every other caller and does nothing', async () => {
         const changedRequest = postJson({ date: '2026-12-13' });
 
         for (const client of [
@@ -394,7 +394,7 @@ describe('the mTLS server of cluster-helper', () => {
             otherServiceClient,
             obsidianSyncClient,
         ]) {
-            expect((await client.fetch('/diary-scores/send', { method: 'POST' })).status).toBe(403);
+            expect((await client.fetch('/diary-tracking-items/send', { method: 'POST' })).status).toBe(403);
         }
 
         for (const client of [
@@ -405,11 +405,11 @@ describe('the mTLS server of cluster-helper', () => {
             otherServiceClient,
             n8nClient,
         ]) {
-            expect((await client.fetch('/diary-scores/changed', changedRequest)).status).toBe(403);
+            expect((await client.fetch('/diary-tracking-items/changed', changedRequest)).status).toBe(403);
         }
 
-        expect(sendDiaryScores).not.toHaveBeenCalled();
-        expect(diaryScoresNoteChanged).not.toHaveBeenCalled();
+        expect(sendDiaryTrackingItems).not.toHaveBeenCalled();
+        expect(diaryTrackingItemsNoteChanged).not.toHaveBeenCalled();
     });
 
     it('refuses the other routes to obsidian-sync', async () => {

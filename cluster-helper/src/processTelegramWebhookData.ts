@@ -17,7 +17,7 @@ import {
     TelegramCallbackQuery,
 } from './processMediaServerCallbackQuery';
 import { processMediaServerChatMessage } from './processMediaServerChatMessage';
-import type { DiaryScoresReminder } from './diaryScores/diaryScoresReminder';
+import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { processNodeShellCallbackQuery } from './nodeShell/processNodeShellCallbackQuery';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
@@ -29,13 +29,13 @@ export async function processTelegramWebhookData({
     update,
     obsidianSyncApi,
     nodeCommandRequests,
-    diaryScoresReminder,
+    diaryTrackingItemsReminder,
 }: {
     botUser: TelegramUser;
     update: Record<string, unknown>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'addObsidianReminders' | 'createShortLink'>;
     nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
-    diaryScoresReminder: Pick<DiaryScoresReminder, 'pressButton'>;
+    diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
 }): Promise<void> {
     logger.info('👉 processTelegramWebhookData');
     const { callback_query, message } = update;
@@ -52,12 +52,12 @@ export async function processTelegramWebhookData({
         if (chatIdStr === TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID) {
             logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in owner direct message chat');
             const { id, data } = callback_query as unknown as TelegramCallbackQuery;
-            const isDiaryScoreButton = await diaryScoresReminder.pressButton({
+            const isDiaryTrackingItemButton = await diaryTrackingItemsReminder.pressButton({
                 id,
                 data,
             });
 
-            if (isDiaryScoreButton) {
+            if (isDiaryTrackingItemButton) {
                 return;
             }
 
