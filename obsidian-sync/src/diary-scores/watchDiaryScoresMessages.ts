@@ -45,6 +45,9 @@ export function watchDiaryScoresMessages({
         ];
     }
 
+    // The days whose notes are not read yet after the start, to find a message sent before it.
+    const undiscovered = new Set(watchedDays());
+
     /**
      * The note may already be newer than the message: a score set between reading the note and
      * keeping the message id, or a change while the service was down. So the first poll reports
@@ -72,8 +75,39 @@ export function watchDiaryScoresMessages({
         watched.set(date, modifiedAt);
     }
 
+    /**
+     * Finds the messages of the days that were watched before a restart. Each day is checked on its
+     * own and checked again on the next poll when its note cannot be read, e.g. a sync left its
+     * frontmatter broken for a moment.
+     */
+    async function discover(days: string[]): Promise<void> {
+        for (const date of [...undiscovered]) {
+            if (!days.includes(date)) {
+                undiscovered.delete(date);
+                continue;
+            }
+
+            try {
+                const found = await hasMessage(date);
+
+                undiscovered.delete(date);
+
+                if (found) {
+                    track(date);
+                }
+            } catch (error) {
+                logger.warn({
+                    err: wrapError(error),
+                    date,
+                }, '⚠️ Failed to find the diary scores message, retrying on the next poll');
+            }
+        }
+    }
+
     async function poll(): Promise<void> {
         const days = watchedDays();
+
+        await discover(days);
 
         for (const [
             date,
@@ -95,14 +129,6 @@ export function watchDiaryScoresMessages({
         }
     }
 
-    async function trackMessages(): Promise<void> {
-        for (const date of watchedDays()) {
-            if (await hasMessage(date)) {
-                track(date);
-            }
-        }
-    }
-
     const timer = setInterval(() => {
         if (polling) {
             return;
@@ -113,10 +139,6 @@ export function watchDiaryScoresMessages({
             polling = false;
         });
     }, intervalMs);
-
-    trackMessages().catch((error: unknown) => {
-        logger.warn({ err: wrapError(error) }, '⚠️ Failed to find the diary scores messages');
-    });
 
     return {
         track,

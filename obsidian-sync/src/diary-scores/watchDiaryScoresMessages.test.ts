@@ -8,6 +8,8 @@ const INTERVAL_MS = 5_000;
 
 let modifiedAt: Map<string, number>;
 let messages: Set<string>;
+/** Days whose note fails to be read once. */
+let unreadableNotes: Set<string>;
 let today: string;
 let notifyChanged: ReturnType<typeof vi.fn<(date: string) => Promise<void>>>;
 let watch: DiaryScoresMessageWatch | undefined;
@@ -16,6 +18,12 @@ function startWatch(): DiaryScoresMessageWatch {
     watch = watchDiaryScoresMessages({
         today: () => today,
         hasMessage: (date) => {
+            if (unreadableNotes.delete(date)) {
+                const error = new Error(`The note of ${date} has broken frontmatter`);
+
+                return Promise.reject(error);
+            }
+
             const isOpen = messages.has(date);
 
             return Promise.resolve(isOpen);
@@ -45,6 +53,7 @@ beforeEach(() => {
         ],
     ]);
     messages = new Set();
+    unreadableNotes = new Set();
     today = '2026-12-13';
     notifyChanged = vi.fn(() => Promise.resolve());
 });
@@ -118,6 +127,25 @@ describe('watchDiaryScoresMessages', () => {
         await vi.advanceTimersByTimeAsync(INTERVAL_MS * 4);
 
         expect(notifyChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it('after a restart, finds the other day when one note cannot be read, and that one on the next poll', async () => {
+        messages = new Set([
+            '2026-12-12',
+            '2026-12-13',
+        ]);
+        unreadableNotes = new Set(['2026-12-12']);
+        startWatch();
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+        const afterFirstPoll = [...notifyChanged.mock.calls];
+
+        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+
+        expect(afterFirstPoll).toEqual([['2026-12-13']]);
+        expect(notifyChanged.mock.calls).toEqual([
+            ['2026-12-13'],
+            ['2026-12-12'],
+        ]);
     });
 
     it('stops watching a day once it is older than yesterday', async () => {
