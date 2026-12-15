@@ -12,6 +12,7 @@
 
 {{- define "senaev-com.llmWorkspace.ompWeb" -}}
 {{- $agent := .Values.agent }}
+{{- $secretName := printf "%s-omp-web-env" .Values.name }}
 {{- if .Values.ompWeb.enabled }}
 apiVersion: v1
 kind: ConfigMap
@@ -36,7 +37,7 @@ data:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: {{ printf "%s-omp-web-env" .Values.name }}
+  name: {{ $secretName }}
   namespace: {{ .Release.Namespace }}
 spec:
   refreshInterval: 30s
@@ -44,7 +45,7 @@ spec:
     name: vault-cluster-secret-store
     kind: ClusterSecretStore
   target:
-    name: {{ printf "%s-omp-web-env" .Values.name }}
+    name: {{ $secretName }}
     creationPolicy: Owner
   data:
 {{- range $key := include "senaev-com.llmWorkspace.ompWebSecretKeys" . | fromJsonArray }}
@@ -76,15 +77,14 @@ spec:
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
       annotations:
-        secret.reloader.stakater.com/reload: {{ printf "%s-omp-web-env" .Values.name | quote }}
-        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-omp-web%s" .Values.name .Values.name (ternary (printf ",%s-llm-secrets" .Values.name) "" (not (empty .Values.git))) | quote }}
+{{- include "senaev-com.llmWorkspace.reloadAnnotations" (dict "context" . "secrets" (list $secretName) "configMaps" (list (printf "%s-omp-web" .Values.name))) | nindent 8 }}
     spec:
 {{ include "senaev-com.llmWorkspace.podAccess" . | indent 6 }}
       terminationGracePeriodSeconds: 30
       nodeSelector:
         vps: {{ .Values.vps }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-omp-web-env" .Values.name) "agent" $agent) | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" $secretName "agent" $agent) | indent 8 }}
       containers:
         - name: omp-web
           image: ghcr.io/senaev/omp-web:latest
@@ -103,17 +103,7 @@ spec:
               value: placeholder-llm-secrets-adds-the-real-key
             - name: OMP_DEFAULT_MODEL
               value: {{ printf "%s/%s" $agent.defaultModel.provider $agent.defaultModel.id | quote }}
-{{- if .Values.git }}
-            - name: GIT_AUTHOR_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_AUTHOR_EMAIL
-              value: {{ .Values.git.email | quote }}
-            - name: GIT_COMMITTER_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_COMMITTER_EMAIL
-              value: {{ .Values.git.email | quote }}
-{{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
-{{- end }}
+{{- include "senaev-com.llmWorkspace.gitEnv" . | nindent 12 }}
 {{ include "senaev-com.llmWorkspace.llmSecrets.apiKeyPlaceholders" $agent | indent 12 }}
           startupProbe:
             exec:
@@ -133,19 +123,11 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
           volumeMounts:
-            - name: code
-              mountPath: /code
+{{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "gitTools" true) | nindent 12 }}
             - name: state
               mountPath: /root/.omp
-{{- if .Values.git }}
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumeMounts" . | indent 12 }}
-{{- end }}
             - name: defaults
               mountPath: /defaults
-              readOnly: true
-            - name: instructions
-              mountPath: /AGENTS.md
-              subPath: AGENTS.md
               readOnly: true
         # OMP Web stays on loopback with no app password. Only Traefik may
         # reach this same-pod proxy; Traefik owns HTTPS and Basic Auth.
@@ -177,19 +159,15 @@ spec:
             - name: proxy-tmp
               mountPath: /tmp
       volumes:
-{{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
+{{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
         # Logins, sessions and settings of OMP: a folder on the node of the workspace.
         - name: state
           hostPath:
             path: {{ printf "%s/volumes/%s-omp-web-state" .Values.global.clusterRootPath .Values.name }}
             type: DirectoryOrCreate
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumes" . | indent 8 }}
         - name: defaults
           configMap:
             name: {{ printf "%s-omp-web" .Values.name }}
-        - name: instructions
-          configMap:
-            name: {{ printf "%s-instructions" .Values.name }}
         - name: proxy-tmp
           emptyDir: {}
 ---

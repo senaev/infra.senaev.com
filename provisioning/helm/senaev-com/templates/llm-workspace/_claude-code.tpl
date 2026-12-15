@@ -5,7 +5,8 @@
 {{- $_ := set $mcpServers $name (dict "type" "http" "url" $server.url) }}
 {{- end }}
 {{- $keys := include "senaev-com.llmWorkspace.vaultKeys" .Values.git | fromJsonArray }}
-{{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-claude-code-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
+{{- $secretName := printf "%s-claude-code-env" .Values.name }}
+{{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -43,8 +44,7 @@ spec:
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
       annotations:
-        secret.reloader.stakater.com/reload: {{ printf "%s-claude-code-env" .Values.name | quote }}
-        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-llm-secrets" .Values.name .Values.name | quote }}
+{{- include "senaev-com.llmWorkspace.reloadAnnotations" (dict "context" . "secrets" (list $secretName)) | nindent 8 }}
     spec:
 {{ include "senaev-com.llmWorkspace.podAccess" . | indent 6 }}
       # The pod name changes on each start; Remote Control shows the hostname as the device name.
@@ -52,7 +52,7 @@ spec:
       nodeSelector:
         vps: {{ .Values.vps }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-claude-code-env" .Values.name)) | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" $secretName) | indent 8 }}
       containers:
         - name: claude-code
           image: ghcr.io/senaev/claude-code:latest
@@ -89,30 +89,12 @@ spec:
             # start.sh writes them into the user config; the LLM workspace Telegram login logs in to them.
             - name: WORKSPACE_MCP_SERVERS
               value: {{ $mcpServers | toJson | quote }}
-            - name: GIT_AUTHOR_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_AUTHOR_EMAIL
-              value: {{ .Values.git.email | quote }}
-            - name: GIT_COMMITTER_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_COMMITTER_EMAIL
-              value: {{ .Values.git.email | quote }}
-{{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
+{{- include "senaev-com.llmWorkspace.gitEnv" . | nindent 12 }}
           volumeMounts:
             - name: data
               mountPath: /home/claude
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumeMounts" . | indent 12 }}
-            - name: code
-              mountPath: /code
             # Claude Code reads the CLAUDE.md of a parent folder of /code.
-            - name: instructions
-              mountPath: /AGENTS.md
-              subPath: AGENTS.md
-              readOnly: true
-            - name: instructions
-              mountPath: /CLAUDE.md
-              subPath: CLAUDE.md
-              readOnly: true
+{{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "claudeMd" true "gitTools" true) | nindent 12 }}
             # The whole directory, never subPath or env: only a directory mount follows renewals.
             # The path is MTLS_DIRECTORY in senaev-utils, which the prompt API reads. The agent runs
             # in this container, so it can read the server key (accepted, as in Code Tools): the
@@ -129,11 +111,7 @@ spec:
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/volumes/claude-code
             type: DirectoryOrCreate
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumes" . | indent 8 }}
-{{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
-        - name: instructions
-          configMap:
-            name: {{ printf "%s-instructions" .Values.name }}
+{{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 ---
 apiVersion: v1
 kind: Service

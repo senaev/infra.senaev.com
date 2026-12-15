@@ -1,7 +1,8 @@
 {{- define "senaev-com.llmWorkspace.codeTools" -}}
 {{- if .Values.codeTools.enabled }}
 {{- $keys := include "senaev-com.llmWorkspace.vaultKeys" .Values.git | fromJsonArray }}
-{{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-code-tools-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
+{{- $secretName := printf "%s-code-tools-env" .Values.name }}
+{{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -40,15 +41,14 @@ spec:
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
       annotations:
-        secret.reloader.stakater.com/reload: {{ printf "%s-code-tools-env" .Values.name | quote }}
-        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-llm-secrets" .Values.name .Values.name | quote }}
+{{- include "senaev-com.llmWorkspace.reloadAnnotations" (dict "context" . "secrets" (list $secretName)) | nindent 8 }}
     spec:
 {{ include "senaev-com.llmWorkspace.podAccess" . | indent 6 }}
       # ReadWriteOnce permits all workspace pods to mount the code disk on the same node.
       nodeSelector:
         vps: {{ .Values.vps }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-code-tools-env" .Values.name)) | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" $secretName) | indent 8 }}
       containers:
         - name: code-tools
           securityContext:
@@ -66,15 +66,7 @@ spec:
             requests:
               memory: 256Mi
           env:
-            - name: GIT_AUTHOR_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_AUTHOR_EMAIL
-              value: {{ .Values.git.email | quote }}
-            - name: GIT_COMMITTER_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_COMMITTER_EMAIL
-              value: {{ .Values.git.email | quote }}
-{{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
+{{- include "senaev-com.llmWorkspace.gitEnv" . | nindent 12 }}
           startupProbe:
             httpGet:
               path: /health
@@ -87,28 +79,19 @@ spec:
               port: health
             periodSeconds: 5
           volumeMounts:
-            - name: code
-              mountPath: /code
+            # /AGENTS.md holds the server rules that every code tool description points to.
+{{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "gitTools" true) | nindent 12 }}
             # The whole directory, never subPath or env: only a directory mount follows renewals.
             # The path is MTLS_DIRECTORY in senaev-utils, which the service reads. The shell
             # tools run in this container, so they can read the key of the server (accepted).
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumeMounts" . | indent 12 }}
-            # The server rules that every code tool description points to.
-            - name: instructions
-              mountPath: /AGENTS.md
-              subPath: AGENTS.md
       volumes:
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumes" . | indent 8 }}
         - name: mtls
           secret:
             secretName: {{ printf "%s-code-tools-tls" .Values.name }}
-        - name: instructions
-          configMap:
-            name: {{ printf "%s-instructions" .Values.name }}
-{{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
+{{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 ---
 apiVersion: v1
 kind: Service
