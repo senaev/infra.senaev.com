@@ -125,17 +125,53 @@ async function sendCallbackQueryErrorMessage({
     });
 }
 
-interface DownloadProgress {
-    message?: TelegramProgressMessage;
+interface CallbackQueryState {
+    answered: boolean;
+    progressMessage?: TelegramProgressMessage;
+}
+
+/**
+ * Telegram accepts the answer only for about 15 seconds after the button press, and a missing
+ * answer only keeps the loading indicator on the button. So a failed answer is logged, never
+ * reported to the chat as a failure of the action itself.
+ */
+async function answerCallbackQueryOnce({
+    callbackQueryId,
+    state,
+    text,
+}: {
+    callbackQueryId: string;
+    state: CallbackQueryState;
+    text: string;
+}): Promise<void> {
+    if (state.answered) {
+        return;
+    }
+
+    state.answered = true;
+
+    logger.info({ text }, '👉 Answering Telegram callback query');
+    try {
+        await answerCallbackQuery({
+            callbackQueryId,
+            text,
+        });
+        logger.info({ text }, '✅ Answered Telegram callback query');
+    } catch (error) {
+        logger.warn({
+            err: error,
+            text,
+        }, '⚠️ Could not answer Telegram callback query');
+    }
 }
 
 async function processMediaServerCallbackQueryInternal({
     callbackQuery,
-    progress,
+    state,
 }: {
     callbackQuery: TelegramCallbackQuery;
-    progress: DownloadProgress;
-}): Promise<string> {
+    state: CallbackQueryState;
+}): Promise<void> {
     const {
         data, from, message,
     } = callbackQuery;
@@ -195,7 +231,13 @@ async function processMediaServerCallbackQueryInternal({
             sessionId,
         }, '✅ Opened torrent search page');
 
-        return '👌 Page opened';
+        await answerCallbackQueryOnce({
+            callbackQueryId: callbackQuery.id,
+            state,
+            text: '👌 Page opened',
+        });
+
+        return;
     }
 
     if (action === 'download') {
@@ -221,6 +263,13 @@ async function processMediaServerCallbackQueryInternal({
             '👉 Starting torrent download'
         );
 
+        // Prowlarr can answer later than Telegram still accepts the answer to the button press.
+        await answerCallbackQueryOnce({
+            callbackQueryId: callbackQuery.id,
+            state,
+            text: '⏳ Sending to qBittorrent',
+        });
+
         // Handing a release to qBittorrent goes through Prowlarr and can take minutes, so
         // this reports into its own message rather than overwriting the search results --
         // the result list keeps its buttons and stays usable for the next release.
@@ -235,7 +284,7 @@ async function processMediaServerCallbackQueryInternal({
 
         // The handle rather than the id, so the failure path below reports into this message
         // through the same write chain as the refresh instead of racing it.
-        progress.message = progressMessage;
+        state.progressMessage = progressMessage;
 
         // A throw from here on is caught upstream, which finishes the message with the error
         // and stops the refresh with it.
@@ -251,7 +300,7 @@ async function processMediaServerCallbackQueryInternal({
         });
         logger.info({ title: release.title }, '✅ Started torrent download');
 
-        return '👌 Download started';
+        return;
     }
 
     throw new Error('Unsupported action');
@@ -262,20 +311,13 @@ export async function processMediaServerCallbackQuery({
 }: {
     callbackQuery: TelegramCallbackQuery;
 }): Promise<void> {
-    const progress: DownloadProgress = {};
+    const state: CallbackQueryState = { answered: false };
 
     try {
-        const answerText = await processMediaServerCallbackQueryInternal({
+        await processMediaServerCallbackQueryInternal({
             callbackQuery,
-            progress,
+            state,
         });
-
-        logger.info({ answerText }, '👉 Answering Telegram callback query');
-        await answerCallbackQuery({
-            callbackQueryId: callbackQuery.id,
-            text: answerText,
-        });
-        logger.info({ answerText }, '✅ Answered Telegram callback query');
     } catch (error) {
         const errorMessage = stringifyUnknownError(error);
 
@@ -290,8 +332,8 @@ export async function processMediaServerCallbackQuery({
         try {
             // The download already has a message of its own counting the seconds, so put the
             // failure there instead of leaving it stuck on the last tick beside a new message.
-            if (progress.message) {
-                await progress.message.finish({ text: escapeTelegramMarkdown(`❌ ${errorMessage}`) });
+            if (state.progressMessage) {
+                await state.progressMessage.finish({ text: escapeTelegramMarkdown(`❌ ${errorMessage}`) });
             } else {
                 await sendCallbackQueryErrorMessage({
                     errorMessage,
@@ -312,11 +354,10 @@ export async function processMediaServerCallbackQuery({
             );
         }
 
-        logger.info({ answerText }, '👉 Answering Telegram callback query with error');
-        await answerCallbackQuery({
+        await answerCallbackQueryOnce({
             callbackQueryId: callbackQuery.id,
+            state,
             text: answerText,
         });
-        logger.info({ answerText }, '✅ Answered Telegram callback query with error');
     }
 }
