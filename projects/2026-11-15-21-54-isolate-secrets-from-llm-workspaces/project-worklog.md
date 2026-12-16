@@ -1,5 +1,26 @@
 # Worklog
 
+## 2026-12-16 17:38 UTC — auto-merge; shared helpers of the agent templates
+
+The user turned on auto-merge and branch deletion in the repository and changed the ruleset of
+`main`. Read back through the API:
+
+```
+{"allow_auto_merge":true,"delete_branch_on_merge":true}
+{"checks":{"contexts":["check / Lint, Typecheck, Test, Syntax","plan"],"strict_required_status_checks_policy":false},
+ "pr":{"dismiss_stale_reviews_on_push":true,"require_last_push_approval":false,"required_approving_review_count":1,"required_review_thread_resolution":true}}
+```
+
+"Approval of the most recent push" stays off: the user is the only approver and could not approve
+a pull request they pushed to last; dismissing stale approvals covers pushes after the approval.
+`AGENTS.md` (Merging) now says: turn on auto-merge after the review loop, and the user's Approve
+merges.
+
+In PR #485 the repeated pod blocks of the agent templates moved into helpers in `_workspace.tpl`
+(`reloadAnnotations`, `gitEnv`, `agentVolumeMounts`, `agentVolumes`). The render, compared
+object by object with lists sorted, differs only in `readOnly: true` on the `/AGENTS.md` and
+`/CLAUDE.md` mounts of Code Tools and OpenCode.
+
 ## 2026-12-14 UTC — git over HTTPS works; `ssh-agent` sidecar removed
 
 PR #461 (`a4ae469d`) was deployed on 2026-12-12. The Deploy run failed only on Jellyfin and

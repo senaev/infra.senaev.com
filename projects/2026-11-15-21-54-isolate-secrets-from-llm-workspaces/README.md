@@ -184,8 +184,19 @@ disabled ruleset, and created the ruleset `main` on the default branch:
 - bypass: the repository admin, for pull requests only. Nobody pushes to `main` directly, not
   even agents with the user's SSH key; the user merges their own pull requests with the bypass.
 
-"Approval of the most recent push" stays off while agents push with the user's SSH key: the user
-is the pusher then and could not approve.
+On 2026-12-16 the user changed it for auto-merge, which is now on in the repository, together
+with deleting the branch of a merged pull request:
+
+- required checks: also `plan`;
+- conversations must be resolved before a merge, so a pull request does not merge with an
+  unanswered review comment;
+- "Approval of the most recent push" stays off: agents push as the app, but the user is the only
+  approver and could not approve a pull request they pushed to last. A stale approval is
+  dismissed on a new push anyway.
+- "Branches up to date before merging" stays off (the user's choice).
+
+The agent turns on auto-merge when the review loop is finished, and the user's Approve on GitHub
+merges the pull request ([`AGENTS.md`](../../AGENTS.md), Merging).
 
 ### Done: Codex reviews of the app's pull requests (PR #452, #453)
 
@@ -228,7 +239,8 @@ permissions and tokens that live one hour. Planned setup:
 - [ ] **Revoke the other old credentials:** the token in a Codex session log of 2026-11-22 (not
   `GH_TOKEN`), and the SSH key: delete it on GitHub and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` in
   Vault once the sidecar is gone.
-- [ ] **Ruleset:** turn on "Approval of the most recent push", now that agents push as the app.
+- [x] ~~**Ruleset:** turn on "Approval of the most recent push", now that agents push as the app.~~
+  Decided against on 2026-12-16; see "Done: ruleset on `main`".
 - [x] **Rename the sidecar to `llm-secrets`:** with `ssh-agent` gone it is the only sidecar
   that holds secrets. The code folder, image, container, volumes, ConfigMap, the shared folder
   `/llm-secrets` and the values key `llmSecrets` are renamed; the proxy inside keeps

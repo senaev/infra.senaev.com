@@ -114,9 +114,14 @@ wait ends, report the result to the user.
 
 ### Merging
 
-Never merge a pull request without the user's approval of that exact pull request.
+Never merge a pull request without the user's approval of that exact pull request. Here, that
+approval is the user's Approve on GitHub. The ruleset of `main` requires it, together with the
+required checks and resolved conversations, and a new push dismisses it.
 
-Before merging, read all pull request comments and handle any open ones.
+When the Code Review Loop is finished, every review comment is answered and its conversation is
+resolved, turn on auto-merge with `gh pr merge <number> --auto --squash`, and ask the user to
+approve. GitHub then merges the pull request and deletes its branch. Never turn on auto-merge
+earlier, and never merge with `--admin`.
 
 ## Code Review Rules
 
