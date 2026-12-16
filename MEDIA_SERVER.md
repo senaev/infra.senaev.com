@@ -47,10 +47,10 @@ https://webdav.senaev.ru/
 
 https://filebrowser.senaev.com/
 
-WebDAV and Filebrowser show the same qBittorrent volume: `downloads` (with
-`converted-for-mobile` inside) and `never_remove`, and a move between them works. Its `config`
-folder is shown empty, and they do not see the rest of the media disk, which holds the config of
-the other services (`provisioning/helm/senaev-com/templates/_shared-media-folders.tpl`).
+WebDAV and Filebrowser show the media folder `/mnt/sdb1/media`: `downloads` (with
+`converted-for-mobile` inside) and `never_remove`, and a move between them works. They do not see
+the rest of the media disk, which holds the config of the services
+(`provisioning/helm/senaev-com/templates/_media.tpl`).
 
 ### Unmanic
 

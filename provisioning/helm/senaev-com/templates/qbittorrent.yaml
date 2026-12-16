@@ -214,11 +214,11 @@ spec:
                 mode: 0644
         - name: downloads
           hostPath:
-            path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.qbittorrent.volumePath }}/downloads
+            path: {{ include "senaev-com.mediaPath" . }}/downloads
             type: DirectoryOrCreate
         - name: never-remove
           hostPath:
-            path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.qbittorrent.volumePath }}{{ .Values.qbittorrent.paths.neverRemove }}
+            path: {{ include "senaev-com.mediaPath" . }}{{ .Values.qbittorrent.paths.neverRemove }}
             type: DirectoryOrCreate
 ---
 apiVersion: v1
