@@ -20,13 +20,12 @@ export interface VaultNote {
 export interface Milestone {
     fileName: string;
     path: string;
-    /** The note's frontmatter `aliases`, in their order; empty when it has none. */
     aliases: string[];
     /** The frontmatter property of the milestone type, e.g. `birthday`. */
     type: string;
-    /** Years since the date; `null` for a placeholder year, a calculated date or a month milestone. */
+    /** `null` for a placeholder year, a calculated date or a month milestone. */
     age: number | null;
-    /** Months since the date for a month milestone (`monthMilestones` in the config), else `null`. */
+    /** Set only for a month milestone (`monthMilestones` in the config). */
     ageMonths: number | null;
     emoji: string;
 }

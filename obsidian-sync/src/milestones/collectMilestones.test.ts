@@ -29,7 +29,6 @@ function milestonesOn(notes: VaultNote[], isoDay: string, invalidRules: string[]
     });
 }
 
-/** `fileName type age` per milestone, so a test reads as one line per milestone. */
 function summaryOn(notes: VaultNote[], isoDay: string): { today: string[]; tomorrow: string[] } {
     const { today, tomorrow } = milestonesOn(notes, isoDay);
 

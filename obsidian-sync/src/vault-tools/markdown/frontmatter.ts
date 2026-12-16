@@ -17,7 +17,6 @@ export type NoteParts = {
     body: string;
 };
 
-/** Splits a note into its parsed frontmatter and body without losing a broken block. */
 export function splitNote(content: string): NoteParts {
     const { frontmatter: raw, body } = stripFrontmatter(content);
 
@@ -43,7 +42,7 @@ export function splitNote(content: string): NoteParts {
     }
 }
 
-/** `aliases` of a note, as Obsidian reads them: a list or a single string. */
+/** Obsidian accepts `aliases` as a list or a single string. */
 export function readAliases(frontmatter: Record<string, unknown> | null): string[] {
     if (frontmatter === null) {
         return [];
@@ -93,14 +92,13 @@ function deleteKeepingComments(document: Document, key: string): void {
     }
 }
 
-/** How many times the frontmatter has `key`: YAML that Obsidian writes can repeat a key. */
+/** YAML that Obsidian writes can repeat a key. */
 function countKey(document: Document, key: string): number {
     const map = document.contents;
 
     return isMap(map) ? map.items.filter((pair) => isScalar(pair.key) && pair.key.value === key).length : 0;
 }
 
-/** The frontmatter of a note as a YAML document to edit, and the body after it. */
 function readEditableFrontmatter(content: string): { document: Document; body: string } {
     const { frontmatter: raw, body } = stripFrontmatter(content);
     // stripFrontmatter returns the content unchanged when it finds no block.
@@ -132,10 +130,7 @@ function readEditableFrontmatter(content: string): { document: Document; body: s
     };
 }
 
-/**
- * Sets or deletes (`null`) frontmatter properties through the YAML document model, so
- * comments, key order and formatting of the other properties stay as they were.
- */
+/** `null` deletes a property; comments, key order and formatting of the others stay. */
 export function setFrontmatterProperties(content: string, properties: Record<string, unknown>): string {
     const { document, body } = readEditableFrontmatter(content);
 
@@ -157,10 +152,7 @@ export function setFrontmatterProperties(content: string, properties: Record<str
     return isEmpty ? body : `---\n${document.toString()}---\n${body}`;
 }
 
-/**
- * Sets frontmatter values like `setFrontmatterProperties`, but `null` keeps the property and
- * leaves it empty (`key:`), as Obsidian writes an empty property.
- */
+/** Like `setFrontmatterProperties`, but `null` leaves the property empty (`key:`), as Obsidian does. */
 export function setFrontmatterValues(content: string, values: Record<string, unknown>): string {
     const { document, body } = readEditableFrontmatter(content);
 
@@ -180,7 +172,6 @@ export function setFrontmatterValues(content: string, values: Record<string, unk
     return `---\n${document.toString({ nullStr: '' })}---\n${body}`;
 }
 
-/** The frontmatter block for a new note. */
 export function formatFrontmatterBlock(properties: Record<string, unknown>): string {
     return `---\n${new Document(properties).toString()}---\n`;
 }

@@ -4,25 +4,18 @@ import { escapeTelegramMarkdown } from 'senaev-utils/src/utils/TelegramApi/forma
 
 import type { Milestone, MilestonesOverview } from '../obsidianSyncApi';
 
-/**
- * Words after the note name, per milestone type. Same wording as the templates in the
- * Obsidian plugin's `milestones.json`; a type missing here is shown by its own name.
- */
+/** Same wording as the templates in the Obsidian plugin's `milestones.json`. */
 const TYPE_LABELS: Record<string, string> = {
     birthday: 'birthday',
     holiday: '',
     death: 'death anniversary',
 };
 
-/** Highlighted (`==text==`) note name, shown literally. */
 function markdownHighlight(text: string): string {
     return `==${escapeTelegramMarkdown(text)}==`;
 }
 
-/**
- * Telegram makes a link out of every `@username` in the text. An invisible word joiner after
- * the `@` breaks the username, so a person note name such as `@annadodonova` stays plain text.
- */
+/** Telegram links every `@username`; a word joiner after the `@` keeps it plain text. */
 const WORD_JOINER = '\u2060';
 
 function preventMentionLinks(text: string): string {
@@ -38,7 +31,6 @@ function formatAge({ age, ageMonths }: Pick<Milestone, 'age' | 'ageMonths'>): st
     return isNumber(ageMonths) ? `(${formatMonthsAge(ageMonths)})` : null;
 }
 
-/** `(Мама, Mom)` after the note name, or `null` for a note without aliases. */
 function formatAliases(aliases: string[]): string | null {
     if (aliases.length === 0) {
         return null;
@@ -70,7 +62,6 @@ function formatMilestone(milestone: Milestone): string {
     ].filter((part) => part !== null).join(' ');
 }
 
-/** Replaces the type emoji of tomorrow's milestones, like `tomorrowEmoji` in the plugin. */
 const TOMORROW_EMOJI = '🔜';
 
 function formatSection(title: string, milestones: Milestone[], emoji?: string): string | null {
@@ -87,8 +78,7 @@ function formatSection(title: string, milestones: Milestone[], emoji?: string): 
     ].join('\n');
 }
 
-// Intl has no genitive weekday ("утро субботы"), so the forms are listed here, indexed by
-// `getUTCDay()`. The month after a day number is already genitive in Intl ("25 января").
+// Intl has no genitive weekday ("утро субботы"); indexed by `getUTCDay()`.
 const GENITIVE_WEEKDAYS = [
     'воскресенья',
     'понедельника',
@@ -124,7 +114,6 @@ function formatCookingSection(): string {
     ].join('\n');
 }
 
-/** The Telegram rich message markdown of the daily overview. */
 export function formatDailyOverview({ today, tomorrow }: MilestonesOverview): string {
     const sections = [
         formatSection('Сегодня', today.milestones),
