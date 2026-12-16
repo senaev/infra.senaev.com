@@ -16,8 +16,8 @@ export type ObsidianReminderInput = {
 export type Milestone = {
     fileName: string;
     path: string;
-    /** The note's frontmatter `aliases`. Missing from an obsidian-sync deployed before them. */
-    aliases?: string[];
+    /** The note's frontmatter `aliases`; empty when it has none. */
+    aliases: string[];
     /** The frontmatter property that matched, e.g. `birthday`, `holiday`, `death`. */
     type: string;
     age: number | null;

@@ -39,8 +39,8 @@ function formatAge({ age, ageMonths }: Pick<Milestone, 'age' | 'ageMonths'>): st
 }
 
 /** `(Мама, Mom)` after the note name, or `null` for a note without aliases. */
-function formatAliases(aliases: string[] | undefined): string | null {
-    if (aliases === undefined || aliases.length === 0) {
+function formatAliases(aliases: string[]): string | null {
+    if (aliases.length === 0) {
         return null;
     }
 

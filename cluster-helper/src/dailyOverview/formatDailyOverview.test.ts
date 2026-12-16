@@ -10,6 +10,7 @@ function milestone(overrides: Partial<Milestone>): Milestone {
     return {
         fileName: '@x',
         path: '_people/@x.md',
+        aliases: [],
         type: 'birthday',
         age: null,
         ageMonths: null,
@@ -208,12 +209,11 @@ describe('formatDailyOverview', () => {
         expect(text).toContain('- ==Day== (Some Day) 🔜');
     });
 
-    it('shows no parentheses for empty or missing aliases', () => {
-        const overviewResult = overview([milestone({ aliases: [] })], [milestone({})]);
+    it('shows no parentheses for a note without aliases', () => {
+        const overviewResult = overview([milestone({ aliases: [] })], []);
         const text = formatDailyOverview(overviewResult);
 
         expect(text).toContain('- ==@⁠x== birthday 🥳');
-        expect(text).toContain('- ==@⁠x== birthday 🔜');
     });
 
     it('escapes markdown and breaks @usernames in the aliases', () => {
