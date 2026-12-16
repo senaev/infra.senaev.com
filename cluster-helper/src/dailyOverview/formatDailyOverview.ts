@@ -1,5 +1,6 @@
 import { formatMonthsAge } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import { escapeTelegramMarkdown } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
 import type { Milestone, MilestonesOverview } from '../obsidianSyncApi';
 
@@ -13,17 +14,9 @@ const TYPE_LABELS: Record<string, string> = {
     death: 'death anniversary',
 };
 
-/**
- * Text shown literally. Only the characters that can start inline markdown are
- * backslash-escaped, so plain text is sent unchanged.
- */
-function escapeMarkdown(text: string): string {
-    return text.replace(/[\\`*_=[\]<>~|]/g, '\\$&');
-}
-
 /** Highlighted (`==text==`) note name, shown literally. */
 function markdownHighlight(text: string): string {
-    return `==${escapeMarkdown(text)}==`;
+    return `==${escapeTelegramMarkdown(text)}==`;
 }
 
 /**
@@ -54,7 +47,7 @@ function formatAliases(aliases: string[] | undefined): string | null {
     const escapedAliases = aliases.map((alias) => {
         const aliasWithoutMentions = preventMentionLinks(alias);
 
-        return escapeMarkdown(aliasWithoutMentions);
+        return escapeTelegramMarkdown(aliasWithoutMentions);
     });
 
     return `(${escapedAliases.join(', ')})`;

@@ -59,7 +59,7 @@ describe('formatDailyOverview', () => {
             '',
             '### Сегодня',
             '- ==@\u2060yavladimirov== birthday (39) 🥳',
-            '- ==@\u2060sk-danil== birthday (37) 🥳',
+            '- ==@\u2060sk\\-danil== birthday (37) 🥳',
             '',
             '### Завтра',
             '- ==Mother\'s Day== 🔜',
