@@ -33,7 +33,9 @@ logs (node-shell, approved by the user):
 ```
 
 Speech-to-text and the LLM calls of OpenCode and OMP go through `/forward/` with the keys that
-only the sidecar holds; the apps send placeholders. galkin's OMP was not tested by a prompt.
+only the sidecar holds; the apps send placeholders. Later the user checked galkin's OMP (no
+`git`, sidecar with only `api.groq.com` and `openrouter.ai`) and reported that it worked; its
+logs were not read.
 
 ## 2026-12-16 17:38 UTC — auto-merge; shared helpers of the agent templates
 

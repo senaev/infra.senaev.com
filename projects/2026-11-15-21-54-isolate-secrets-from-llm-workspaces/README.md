@@ -339,10 +339,10 @@ GitHub Actions secrets, after the merge:
 - `OPENROUTER_API_KEY` and `GROQ_API_KEY` only in the `llm-secrets` sidecar of OpenCode and OMP
   (PR #485, deployed on 2026-12-16): the apps call `/forward/<host>/...` with a placeholder.
   Checked on 2026-12-16: voice messages in OMP and the OpenCode Telegram bot, and the model
-  calls of both, went through the sidecar with status 200. The header rules are in the code of
+  calls of both, went through the sidecar with status 200; the user also checked galkin's OMP,
+  which has no `git`. The header rules are in the code of
   the sidecar (`llm-secrets/src/rules.ts`), not in values.
 - `main` ruleset, 2026-12-16: auto-merge on, `plan` also required, conversations must be
   resolved; "Approval of the most recent push" stays off.
 - Open: revoking the SSH key and the token in the Codex session log, deleting the old
-  `ghcr.io/senaev/mitm-proxy` package, `OPENCODE_PASSWORD`, the shared `opencode-data` folder,
-  and a prompt in galkin's OMP.
+  `ghcr.io/senaev/mitm-proxy` package, `OPENCODE_PASSWORD`, the shared `opencode-data` folder.
