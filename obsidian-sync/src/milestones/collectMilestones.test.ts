@@ -57,7 +57,7 @@ describe('collectMilestones', () => {
             }),
             note('_wiki/milestones/Day.md', {
                 holiday: '0001-04-15',
-                aliases: 'Some Day',
+                alias: 'Some Day',
             }),
         ];
 

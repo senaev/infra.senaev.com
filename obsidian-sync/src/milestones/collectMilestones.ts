@@ -1,6 +1,8 @@
 import { findMonthMilestone } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { readAliases } from '../vault-tools/markdown/frontmatter';
+
 import {
     addDays, type CalendarDay, formatIsoCalendarDay,
 } from './calendarDay';
@@ -18,7 +20,7 @@ export interface VaultNote {
 export interface Milestone {
     fileName: string;
     path: string;
-    /** The note's frontmatter `aliases`, in their order; empty when it has none. */
+    /** The note's frontmatter `aliases` (or the legacy `alias`), in their order; empty when it has none. */
     aliases: string[];
     /** The frontmatter property of the milestone type, e.g. `birthday`. */
     type: string;
@@ -64,20 +66,6 @@ function parseFrontmatterDate(value: unknown): CalendarDay | null {
     }
 
     return null;
-}
-
-/**
- * The `aliases` of a note. Obsidian writes them as a list, but a single string is valid YAML
- * too; any other value and blank items are left out.
- */
-function readAliases(frontmatter: Record<string, unknown>): string[] {
-    const { aliases } = frontmatter;
-    const items: unknown[] = Array.isArray(aliases) ? aliases : [aliases];
-
-    return items
-        .filter(isString)
-        .map((alias) => alias.trim())
-        .filter((alias) => alias !== '');
 }
 
 function computeAge(startYear: number, requestedYear: number, minKnownYear: number): number | undefined {
