@@ -14,11 +14,16 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 /**
- * Highlighted (`==text==`) note name, shown literally. Only the characters that can start
- * inline markdown are backslash-escaped, so a plain name is sent unchanged.
+ * Text shown literally. Only the characters that can start inline markdown are
+ * backslash-escaped, so plain text is sent unchanged.
  */
+function escapeMarkdown(text: string): string {
+    return text.replace(/[\\`*_=[\]<>~|]/g, '\\$&');
+}
+
+/** Highlighted (`==text==`) note name, shown literally. */
 function markdownHighlight(text: string): string {
-    return `==${text.replace(/[\\`*_=[\]<>~|]/g, '\\$&')}==`;
+    return `==${escapeMarkdown(text)}==`;
 }
 
 /**
@@ -40,9 +45,24 @@ function formatAge({ age, ageMonths }: Pick<Milestone, 'age' | 'ageMonths'>): st
     return isNumber(ageMonths) ? `(${formatMonthsAge(ageMonths)})` : null;
 }
 
+/** `(Мама, Mom)` after the note name, or `null` for a note without aliases. */
+function formatAliases(aliases: string[] | undefined): string | null {
+    if (aliases === undefined || aliases.length === 0) {
+        return null;
+    }
+
+    const escapedAliases = aliases.map((alias) => {
+        const aliasWithoutMentions = preventMentionLinks(alias);
+
+        return escapeMarkdown(aliasWithoutMentions);
+    });
+
+    return `(${escapedAliases.join(', ')})`;
+}
+
 function formatMilestone(milestone: Milestone): string {
     const {
-        fileName, type, emoji,
+        fileName, aliases, type, emoji,
     } = milestone;
     const label = TYPE_LABELS[type] ?? type;
 
@@ -50,6 +70,7 @@ function formatMilestone(milestone: Milestone): string {
 
     return [
         markdownHighlight(preventMentionLinksResult),
+        formatAliases(aliases),
         label === '' ? null : label,
         formatAge(milestone),
         emoji,
