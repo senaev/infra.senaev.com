@@ -116,10 +116,8 @@ wait ends, report the result to the user.
 
 Never merge a pull request without the user's approval of that exact pull request.
 
-When the Code Review Loop is finished, every review comment is answered and its conversation is
-resolved, turn on auto-merge with `gh pr merge <number> --auto --squash`, and ask the user to
-approve. GitHub then merges the pull request and deletes its branch. Never turn on auto-merge
-earlier, and never merge with `--admin`.
+After the Code Review Loop, with all comments resolved, turn on auto-merge
+(`gh pr merge <number> --auto --squash`).
 
 ## Code Review Rules
 
