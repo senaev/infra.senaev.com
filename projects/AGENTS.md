@@ -47,9 +47,3 @@ Skip a section when it does not apply. Keep each one short.
   1–2 sentences on what it shows.
 - When the user pastes output that leads to a decision or finishes a step, write the record
   first, then reply in chat.
-
-## Rules
-
-- **Read-only first** for cluster work and incidents: diagnose before any write, restart,
-  or config change. Give exact, copy-pasteable commands; the user runs commands that
-  change cluster state.
