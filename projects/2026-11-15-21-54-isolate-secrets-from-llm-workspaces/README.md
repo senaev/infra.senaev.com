@@ -39,7 +39,7 @@ fine-grained tokens and repository rules.
 
 | Vault property | Workspace | Agent containers that hold it | How | Used by | Plan |
 |---|---|---|---|---|---|
-| `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | — | — | nothing since PR #482 | **Replaced:** git goes over HTTPS as the GitHub App (PR #461), and the `ssh-agent` sidecar is removed (PR #482). Next: delete the key on GitHub and in Vault |
+| `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | — | — | nothing since PR #482 | **Replaced:** git goes over HTTPS as the GitHub App (PR #461), and the `ssh-agent` sidecar is removed (PR #482). The user revoked the key on 2026-12-16 |
 | `GH_TOKEN` | senaev | — | — | — | **Done:** `gh` uses GitHub App tokens (PR #432). Revoked and deleted from Vault on 2026-12-10 |
 | `GITHUB_APP_PRIVATE_KEY` | senaev | — (`llm-secrets` sidecar) | env of the sidecar | the sidecar, to make installation tokens for `gh` and git | Separated (PR #432) |
 | GitHub Actions secrets `REMOTE_SSH_KEY`, `TG_BOT_TOKEN` | — | none, but an agent could push a branch with a workflow that reads them | repository secrets | deploy over SSH, Telegram notifications | **Done:** environment `production`, `main` only (PR #429); `REMOTE_SSH_KEY` is a new deploy key |
@@ -236,9 +236,9 @@ permissions and tokens that live one hour. Planned setup:
   images keep `openssh-client` and GitHub's host keys; nothing uses them for GitHub any more.
 - [x] **Revoke the classic `GH_TOKEN`:** the user revoked it and deleted `GH_TOKEN` from Vault on
   2026-12-10. No chart reads it any more; agents use the GitHub App token.
-- [ ] **Revoke the other old credentials:** the token in a Codex session log of 2026-11-22 (not
+- [x] **Revoke the other old credentials:** the token in a Codex session log of 2026-11-22 (not
   `GH_TOKEN`), and the SSH key: delete it on GitHub and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` in
-  Vault once the sidecar is gone.
+  Vault once the sidecar is gone. The user revoked all old tokens and secrets on 2026-12-16.
 - [x] ~~**Ruleset:** turn on "Approval of the most recent push", now that agents push as the app.~~
   Decided against on 2026-12-16; see "Done: ruleset on `main`".
 - [x] **Rename the sidecar to `llm-secrets`:** with `ssh-agent` gone it is the only sidecar
@@ -344,5 +344,7 @@ GitHub Actions secrets, after the merge:
   the sidecar (`llm-secrets/src/rules.ts`), not in values.
 - `main` ruleset, 2026-12-16: auto-merge on, `plan` also required, conversations must be
   resolved; "Approval of the most recent push" stays off.
-- Open: revoking the SSH key and the token in the Codex session log, deleting the old
-  `ghcr.io/senaev/mitm-proxy` package, `OPENCODE_PASSWORD`, the shared `opencode-data` folder.
+- Old credentials: the user revoked all old tokens and secrets on 2026-12-16, including the
+  SSH key (on GitHub and in Vault) and the token in the Codex session log.
+- Open: deleting the old `ghcr.io/senaev/mitm-proxy` package, `OPENCODE_PASSWORD`, the shared
+  `opencode-data` folder.

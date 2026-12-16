@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-12-16 21:30 — old credentials revoked
+
+The user said in chat that they revoked all old tokens and secrets: the SSH key on GitHub and
+`TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` in Vault, and the token in the Codex session log of
+2026-11-22. `GH_TOKEN` was revoked earlier, on 2026-12-10. Left in the project:
+`OPENCODE_PASSWORD`, the shared `opencode-data` folder and deleting the old `mitm-proxy` package.
+
 ## 2026-12-16 20:58 — API keys through the sidecar verified (PR #485 deployed)
 
 PR #485 (`e57724ea`) was merged by the user's Approve with auto-merge, and its Deploy run
