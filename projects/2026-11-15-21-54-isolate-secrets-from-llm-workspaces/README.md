@@ -257,7 +257,9 @@ permissions and tokens that live one hour. Planned setup:
   speech-to-text; the code sets `authorization: Bearer <key>` there. Each sidecar gets only
   those keys. The agent containers (`opencode-serve`, `opencode-telegram-bot`, `omp-web`)
   get placeholders. OMP of a workspace without `git` (`galkin`) gets the sidecar too, without
-  the GitHub App and the Codex review route.
+  the GitHub App and the Codex review route. Verified on 2026-12-16 after the deploy of PR #485:
+  voice messages in OMP and the OpenCode Telegram bot, and OpenCode and OMP prompts, went
+  through the sidecar with status 200 (see the worklog).
 - [ ] **`OPENCODE_PASSWORD`:** authenticate at a proxy or Traefik in front of OpenCode, so
   `opencode-serve` does not need it.
 - [ ] **Shared `opencode-data` folder:** check what `opencode-telegram-bot` stores in
