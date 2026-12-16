@@ -16,16 +16,14 @@
 {{- printf "http://127.0.0.1:%v/forward/%s%s" .context.Values.llmSecrets.port $url.host $url.path }}
 {{- end -}}
 
-{{/* .agent is optional: with it the sidecar also holds the agent's API keys. */}}
+{{/* .agent is optional: with it the sidecar also holds the agent's API keys. With git, the
+sidecar adds the GitHub rules itself (llm-secrets/src/rules.ts). */}}
 {{- define "senaev-com.llmWorkspace.llmSecrets.container" -}}
-{{- $rules := dict }}
-{{- if .context.Values.git }}
-{{- $rules = deepCopy .context.Values.llmSecrets.rules }}
-{{- end }}
+{{- $hostKeys := dict }}
 {{- $apiKeys := dict }}
 {{- if .agent }}
 {{- range include "senaev-com.llmWorkspace.llmSecrets.apiKeys" .agent | fromJsonArray }}
-{{- $_ := set $rules (urlParse .url).host (dict "authorization" (printf "Bearer ${%s}" .vaultKey)) }}
+{{- $_ := set $hostKeys (urlParse .url).host .vaultKey }}
 {{- $_ := set $apiKeys .vaultKey true }}
 {{- end }}
 {{- end }}
@@ -36,8 +34,8 @@
   env:
     - name: MITM_PORT
       value: {{ .context.Values.llmSecrets.port | quote }}
-    - name: MITM_RULES
-      value: {{ $rules | toJson | quote }}
+    - name: LLM_SECRETS_API_KEYS
+      value: {{ $hostKeys | toJson | quote }}
 {{- range $key, $_ := $apiKeys }}
     - name: {{ $key }}
       valueFrom:

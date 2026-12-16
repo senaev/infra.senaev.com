@@ -9,9 +9,11 @@ import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 
 import { createCertificates } from './certificates';
 import { CODEX_REVIEW_PATH, createCodexReviewListener } from './codexReview';
-import { createGitCredentialsSource, createGitHubAppTokenSource } from './githubAppToken';
+import { createGitHubAppTokenSource } from './githubAppToken';
 import { createMitmProxy, type LogEntry } from './proxy';
-import { parseRules, type Variables } from './rules';
+import {
+    createApiKeyRules, createGitHubRules, mergeRules,
+} from './rules';
 
 const portEnv = requireEnv('MITM_PORT');
 const PORT = convertAndAssertPositiveInteger(portEnv);
@@ -25,6 +27,9 @@ function log(entry: LogEntry): void {
     })}\n`);
 }
 
+/** host → the env variable with its API key; `{}` in a component without API keys. */
+const apiKeysJson = requireEnv('LLM_SECRETS_API_KEYS');
+
 /** A workspace without git has no GitHub App: then only the API key rules work. */
 const githubAppClientId = process.env.GITHUB_APP_CLIENT_ID;
 const githubAppToken = githubAppClientId
@@ -34,17 +39,9 @@ const githubAppToken = githubAppClientId
         privateKey: requireEnv('GITHUB_APP_PRIVATE_KEY'),
     })
     : undefined;
-const githubVariables: Variables = githubAppToken
-    ? {
-        GITHUB_APP_TOKEN: githubAppToken,
-        GITHUB_APP_GIT_CREDENTIALS: createGitCredentialsSource(githubAppToken),
-    }
-    : {};
-
-const variables: Variables = {
-    ...process.env,
-    ...githubVariables,
-};
+const apiKeyRules = createApiKeyRules(apiKeysJson, process.env);
+const githubRules = githubAppToken ? createGitHubRules(githubAppToken) : new Map();
+const rules = mergeRules(githubRules, apiKeyRules);
 
 const localRoutes = new Map<string, http.RequestListener>();
 
@@ -60,8 +57,6 @@ if (githubAppToken) {
     localRoutes.set(CODEX_REVIEW_PATH, codexReview);
 }
 
-const rulesJson = requireEnv('MITM_RULES');
-const rules = parseRules(rulesJson, variables);
 const certificates = createCertificates([...rules.keys()]);
 
 const bundle = path.join(SHARED_FOLDER, 'ca-bundle.crt');

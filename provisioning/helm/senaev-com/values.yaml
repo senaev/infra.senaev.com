@@ -215,16 +215,6 @@ llmSecrets:
   # have access to each of them.
   codexReviewRepositories:
     - senaev/infra.senaev.com
-  # host → { header → value }. ${NAME} is an env var of the sidecar, filled in at its start;
-  # ${GITHUB_APP_TOKEN} is an installation token of the GitHub App, made by the sidecar, and
-  # ${GITHUB_APP_GIT_CREDENTIALS} the Basic credentials of git over HTTPS with that token.
-  rules:
-    github.com:
-      authorization: Basic ${GITHUB_APP_GIT_CREDENTIALS}
-    api.github.com:
-      authorization: token ${GITHUB_APP_TOKEN}
-    uploads.github.com:
-      authorization: token ${GITHUB_APP_TOKEN}
 
 # Each entry owns its resources, data, credentials and ingress independently.
 # The entry name is the prefix of its resource names: renaming an entry replaces its PVCs.

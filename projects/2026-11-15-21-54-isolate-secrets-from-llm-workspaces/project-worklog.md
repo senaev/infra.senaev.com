@@ -21,6 +21,18 @@ In PR #485 the repeated pod blocks of the agent templates moved into helpers in 
 object by object with lists sorted, differs only in `readOnly: true` on the `/AGENTS.md` and
 `/CLAUDE.md` mounts of Code Tools and OpenCode.
 
+Then, at the user's request, the rules moved into the code of the sidecar (`rules.ts`):
+`MITM_RULES` and `llmSecrets.rules` are gone. The GitHub rules come from the GitHub App in the
+code, and the chart passes only `LLM_SECRETS_API_KEYS` (host → key name), so every header format
+is in tested code. The render differs only in that env:
+
+```
+<             - name: MITM_RULES
+>             - name: LLM_SECRETS_API_KEYS
+>               value: "{\"api.groq.com\":\"GROQ_API_KEY\",\"openrouter.ai\":\"OPENROUTER_API_KEY\"}"   (OpenCode, OMP ×2)
+>               value: "{}"   (Claude Code, Codex, Code Tools)
+```
+
 ## 2026-12-14 UTC — git over HTTPS works; `ssh-agent` sidecar removed
 
 PR #461 (`a4ae469d`) was deployed on 2026-12-12. The Deploy run failed only on Jellyfin and

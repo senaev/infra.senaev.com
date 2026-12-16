@@ -104,7 +104,8 @@ gh  (wrapper /usr/local/bin/gh)
 
 - Rules and port: `mitmProxy` in `provisioning/helm/senaev-com/values.yaml`. The rules are a map
   host → headers, with `${VAR}` from the sidecar env, passed as `MITM_RULES`; the port as
-  `MITM_PORT`. More secrets later are more rules.
+  `MITM_PORT`. More secrets later are more rules. Since PR #485 the rules are in the code
+  (`llm-secrets/src/rules.ts`); see the LLM keys item below.
 - The CA is made at each start by openssl, limited by name constraints to the rule hosts, and
   its key is deleted after it signs the one server certificate. Only the public bundle (system
   CAs + this CA) is in the shared, read-only `/mitm-proxy` folder.
@@ -249,9 +250,12 @@ permissions and tokens that live one hour. Planned setup:
 - [x] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
   and OMP: Node's `fetch` ignores `HTTPS_PROXY`, so they get a local `baseUrl` instead. The
   sidecar forwards `http://127.0.0.1:3128/forward/<host>/<path>` to `https://<host>/<path>`
-  with the rule headers, only for rule hosts. Each component's sidecar gets a rule
-  `authorization: Bearer ${<key>}` for the host of each connector and of speech-to-text, and
-  only those keys. The agent containers (`opencode-serve`, `opencode-telegram-bot`, `omp-web`)
+  with the rule headers, only for rule hosts. The rules moved from `values.yaml` into the code
+  (`llm-secrets/src/rules.ts`), and `MITM_RULES` with its `${VAR}` templates is gone: the
+  sidecar adds the GitHub rules itself when the GitHub App is configured, and the chart passes
+  only `LLM_SECRETS_API_KEYS`, host → key name, for the host of each connector and of
+  speech-to-text; the code sets `authorization: Bearer <key>` there. Each sidecar gets only
+  those keys. The agent containers (`opencode-serve`, `opencode-telegram-bot`, `omp-web`)
   get placeholders. OMP of a workspace without `git` (`galkin`) gets the sidecar too, without
   the GitHub App and the Codex review route.
 - [ ] **`OPENCODE_PASSWORD`:** authenticate at a proxy or Traefik in front of OpenCode, so

@@ -18,8 +18,7 @@
       "additionalProperties": false,
       "required": [
         "port",
-        "codexReviewRepositories",
-        "rules"
+        "codexReviewRepositories"
       ],
       "properties": {
         "port": {
@@ -34,17 +33,6 @@
           "items": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
-          }
-        },
-        "rules": {
-          "type": "object",
-          "minProperties": 1,
-          "additionalProperties": {
-            "type": "object",
-            "minProperties": 1,
-            "additionalProperties": {
-              "type": "string"
-            }
           }
         }
       }
