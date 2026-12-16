@@ -1,4 +1,32 @@
+{{/* The API keys of .agent (connectors and speech-to-text): a list of { vaultKey, url }. */}}
+{{- define "senaev-com.llmWorkspace.llmSecrets.apiKeys" -}}
+{{- $keys := list }}
+{{- range $name, $connector := .connectors }}
+{{- $keys = append $keys (dict "vaultKey" $connector.apiKeyVaultKey "url" $connector.baseUrl) }}
+{{- end }}
+{{- with .speechToText }}
+{{- $keys = append $keys (dict "vaultKey" .apiKeyVaultKey "url" .baseUrl) }}
+{{- end }}
+{{- toJson $keys }}
+{{- end -}}
+
+{{/* .url through the sidecar, which adds the API key: http://127.0.0.1:<port>/forward/<host><path>. */}}
+{{- define "senaev-com.llmWorkspace.llmSecrets.localUrl" -}}
+{{- $url := urlParse .url }}
+{{- printf "http://127.0.0.1:%v/forward/%s%s" .context.Values.llmSecrets.port $url.host $url.path }}
+{{- end -}}
+
+{{/* .agent is optional: with it the sidecar also holds the agent's API keys. With git, the
+sidecar adds the GitHub rules itself (llm-secrets/src/rules.ts). */}}
 {{- define "senaev-com.llmWorkspace.llmSecrets.container" -}}
+{{- $hostKeys := dict }}
+{{- $apiKeys := dict }}
+{{- if .agent }}
+{{- range include "senaev-com.llmWorkspace.llmSecrets.apiKeys" .agent | fromJsonArray }}
+{{- $_ := set $hostKeys (urlParse .url).host .vaultKey }}
+{{- $_ := set $apiKeys .vaultKey true }}
+{{- end }}
+{{- end }}
 - name: llm-secrets
   image: ghcr.io/senaev/llm-secrets:latest
   imagePullPolicy: Always
@@ -6,8 +34,16 @@
   env:
     - name: MITM_PORT
       value: {{ .context.Values.llmSecrets.port | quote }}
-    - name: MITM_RULES
-      value: {{ .context.Values.llmSecrets.rules | toJson | quote }}
+    - name: LLM_SECRETS_API_KEYS
+      value: {{ $hostKeys | toJson | quote }}
+{{- range $key, $_ := $apiKeys }}
+    - name: {{ $key }}
+      valueFrom:
+        secretKeyRef:
+          name: {{ $.secretName }}
+          key: {{ $key }}
+{{- end }}
+{{- if .context.Values.git }}
     - name: GITHUB_APP_CLIENT_ID
       value: {{ .context.Values.git.githubApp.clientId | quote }}
     - name: GITHUB_APP_INSTALLATION_ID
@@ -24,6 +60,7 @@
         secretKeyRef:
           name: {{ .secretName }}
           key: {{ .context.Values.git.githubAdminCommentTokenVaultKey }}
+{{- end }}
   startupProbe:
     exec:
       command:
@@ -50,6 +87,18 @@
   value: placeholder-llm-secrets-adds-the-real-token
 {{- end -}}
 
+{{/* In the agent container: each API key of .agent is a placeholder; the sidecar adds the key. */}}
+{{- define "senaev-com.llmWorkspace.llmSecrets.apiKeyPlaceholders" -}}
+{{- $names := dict }}
+{{- range include "senaev-com.llmWorkspace.llmSecrets.apiKeys" . | fromJsonArray }}
+{{- $_ := set $names .vaultKey true }}
+{{- end }}
+{{- range $name, $_ := $names }}
+- name: {{ $name }}
+  value: placeholder-llm-secrets-adds-the-real-key
+{{- end }}
+{{- end -}}
+
 {{- define "senaev-com.llmWorkspace.llmSecrets.volumeMounts" -}}
 - name: llm-secrets
   mountPath: /llm-secrets
@@ -73,10 +122,12 @@
   emptyDir:
     medium: Memory
     sizeLimit: 2Mi
+{{- if .Values.git }}
 - name: llm-secrets-gh
   configMap:
     name: {{ printf "%s-llm-secrets" .Values.name }}
     defaultMode: 0555
+{{- end }}
 {{- end -}}
 
 {{- define "senaev-com.llmWorkspace.llmSecrets.configMap" -}}

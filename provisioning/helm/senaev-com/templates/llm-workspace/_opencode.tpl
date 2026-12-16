@@ -5,7 +5,8 @@
 {{- range $connector := $agent.connectors }}
 {{- $keys = append $keys $connector.apiKeyVaultKey }}
 {{- end }}
-{{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-opencode-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
+{{- $secretName := printf "%s-opencode-env" .Values.name }}
+{{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -31,14 +32,13 @@ spec:
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
       annotations:
-        secret.reloader.stakater.com/reload: {{ printf "%s-opencode-env,%s-opencode-auth" .Values.name .Values.name | quote }}
-        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-opencode-mcp-oauth,%s-llm-secrets" .Values.name .Values.name .Values.name | quote }}
+{{- include "senaev-com.llmWorkspace.reloadAnnotations" (dict "context" . "secrets" (list $secretName (printf "%s-opencode-auth" .Values.name)) "configMaps" (list (printf "%s-opencode-mcp-oauth" .Values.name))) | nindent 8 }}
     spec:
 {{ include "senaev-com.llmWorkspace.podAccess" . | indent 6 }}
       nodeSelector:
         vps: {{ .Values.vps }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-opencode-env" .Values.name)) | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" $secretName "agent" $agent) | indent 8 }}
       containers:
         # OpenCode web and API share native authentication; the bot uses localhost.
         - name: opencode-serve
@@ -75,24 +75,10 @@ spec:
                 secretKeyRef:
                   name: {{ printf "%s-opencode-auth" .Values.name }}
                   key: password
-            - name: GIT_AUTHOR_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_AUTHOR_EMAIL
-              value: {{ .Values.git.email | quote }}
-            - name: GIT_COMMITTER_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_COMMITTER_EMAIL
-              value: {{ .Values.git.email | quote }}
-{{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
+{{- include "senaev-com.llmWorkspace.gitEnv" . | nindent 12 }}
             - name: OPENCODE_WORKDIR
               value: /code
-{{- range $connector := $agent.connectors }}
-            - name: {{ $connector.apiKeyVaultKey | quote }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ printf "%s-opencode-env" $.Values.name }}
-                  key: {{ $connector.apiKeyVaultKey | quote }}
-{{- end }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.apiKeyPlaceholders" $agent | indent 12 }}
             - name: OPENCODE_CONFIG_CONTENT
 {{- $servers := dict }}
 {{- range $name, $server := .Values.opencode.mcp }}
@@ -103,13 +89,11 @@ spec:
 {{- end }}
 {{- $providers := dict }}
 {{- range $name, $connector := $agent.connectors }}
-{{- $_ := set $providers $name (dict "npm" "@ai-sdk/openai-compatible" "name" $name "options" (dict "baseURL" $connector.baseUrl "apiKey" (printf "{env:%s}" $connector.apiKeyVaultKey))) }}
+{{- $_ := set $providers $name (dict "npm" "@ai-sdk/openai-compatible" "name" $name "options" (dict "baseURL" (include "senaev-com.llmWorkspace.llmSecrets.localUrl" (dict "context" $ "url" $connector.baseUrl)) "apiKey" (printf "{env:%s}" $connector.apiKeyVaultKey))) }}
 {{- end }}
               value: {{ dict "mcp" (dict "servers" $servers) "model" (printf "%s/%s" $agent.defaultModel.provider $agent.defaultModel.id) "provider" $providers "permissions" (list (dict "action" "external_directory" "resource" "*" "effect" "ask")) | toJson | quote }}
           volumeMounts:
-            - name: code
-              mountPath: /code
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumeMounts" . | indent 12 }}
+{{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "claudeMd" true "gitTools" true) | nindent 12 }}
             - name: opencode-data
               mountPath: /root/.local/share/opencode
               subPath: opencode-sessions
@@ -122,12 +106,6 @@ spec:
             - name: instructions
               mountPath: /root/.config/opencode/AGENTS.md
               subPath: AGENTS.md
-            - name: instructions
-              mountPath: /AGENTS.md
-              subPath: AGENTS.md
-            - name: instructions
-              mountPath: /CLAUDE.md
-              subPath: CLAUDE.md
 
         - name: mcp-oauth-proxy
           image: nginxinc/nginx-unprivileged:1.28.0-alpine
@@ -161,17 +139,10 @@ spec:
           image: ghcr.io/senaev/opencode-telegram-bot:latest
           imagePullPolicy: Always
           volumeMounts:
-            - name: code
-              mountPath: /code
+{{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "claudeMd" true) | nindent 12 }}
             - name: opencode-data
               mountPath: /root/.config/opencode-telegram-bot
               subPath: telegram-bot
-            - name: instructions
-              mountPath: /AGENTS.md
-              subPath: AGENTS.md
-            - name: instructions
-              mountPath: /CLAUDE.md
-              subPath: CLAUDE.md
           env:
             - name: OPENCODE_SERVER_PASSWORD
               valueFrom:
@@ -181,12 +152,12 @@ spec:
             - name: TELEGRAM_BOT_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ printf "%s-opencode-env" $.Values.name }}
+                  name: {{ $secretName }}
                   key: {{ .Values.telegram.tokenVaultKey }}
             - name: TELEGRAM_ALLOWED_USER_ID
               valueFrom:
                 secretKeyRef:
-                  name: {{ printf "%s-opencode-env" $.Values.name }}
+                  name: {{ $secretName }}
                   key: {{ .Values.telegram.allowedUserVaultKey }}
             - name: OPENCODE_API_URL
               value: "http://localhost:4096"
@@ -197,12 +168,9 @@ spec:
             - name: OPEN_BROWSER_ROOTS
               value: /code
             - name: STT_API_URL
-              value: {{ $agent.speechToText.baseUrl | quote }}
+              value: {{ include "senaev-com.llmWorkspace.llmSecrets.localUrl" (dict "context" $ "url" $agent.speechToText.baseUrl) | quote }}
             - name: STT_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ printf "%s-opencode-env" $.Values.name }}
-                  key: {{ $agent.speechToText.apiKeyVaultKey | quote }}
+              value: placeholder-llm-secrets-adds-the-real-key
             - name: STT_MODEL
               value: {{ $agent.speechToText.model | quote }}
 
@@ -216,11 +184,7 @@ spec:
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/volumes/opencode-data
             type: DirectoryOrCreate
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumes" . | indent 8 }}
-{{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
-        - name: instructions
-          configMap:
-            name: {{ printf "%s-instructions" .Values.name }}
+{{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 ---
 # Only the existing HTTPS ingress controller can reach the web/API port.
 apiVersion: networking.k8s.io/v1

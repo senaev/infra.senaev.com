@@ -104,7 +104,8 @@ gh  (wrapper /usr/local/bin/gh)
 
 - Rules and port: `mitmProxy` in `provisioning/helm/senaev-com/values.yaml`. The rules are a map
   host → headers, with `${VAR}` from the sidecar env, passed as `MITM_RULES`; the port as
-  `MITM_PORT`. More secrets later are more rules.
+  `MITM_PORT`. More secrets later are more rules. Since PR #485 the rules are in the code
+  (`llm-secrets/src/rules.ts`); see the LLM keys item below.
 - The CA is made at each start by openssl, limited by name constraints to the rule hosts, and
   its key is deleted after it signs the one server certificate. Only the public bundle (system
   CAs + this CA) is in the shared, read-only `/mitm-proxy` folder.
@@ -184,8 +185,19 @@ disabled ruleset, and created the ruleset `main` on the default branch:
 - bypass: the repository admin, for pull requests only. Nobody pushes to `main` directly, not
   even agents with the user's SSH key; the user merges their own pull requests with the bypass.
 
-"Approval of the most recent push" stays off while agents push with the user's SSH key: the user
-is the pusher then and could not approve.
+On 2026-12-16 the user changed it for auto-merge, which is now on in the repository, together
+with deleting the branch of a merged pull request:
+
+- required checks: also `plan`;
+- conversations must be resolved before a merge, so a pull request does not merge with an
+  unanswered review comment;
+- "Approval of the most recent push" stays off: agents push as the app, but the user is the only
+  approver and could not approve a pull request they pushed to last. A stale approval is
+  dismissed on a new push anyway.
+- "Branches up to date before merging" stays off (the user's choice).
+
+The agent turns on auto-merge when the review loop is finished, and the user's Approve on GitHub
+merges the pull request ([`AGENTS.md`](../../AGENTS.md), Merging).
 
 ### Done: Codex reviews of the app's pull requests (PR #452, #453)
 
@@ -228,17 +240,24 @@ permissions and tokens that live one hour. Planned setup:
 - [ ] **Revoke the other old credentials:** the token in a Codex session log of 2026-11-22 (not
   `GH_TOKEN`), and the SSH key: delete it on GitHub and `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` in
   Vault once the sidecar is gone.
-- [ ] **Ruleset:** turn on "Approval of the most recent push", now that agents push as the app.
+- [x] ~~**Ruleset:** turn on "Approval of the most recent push", now that agents push as the app.~~
+  Decided against on 2026-12-16; see "Done: ruleset on `main`".
 - [x] **Rename the sidecar to `llm-secrets`:** with `ssh-agent` gone it is the only sidecar
   that holds secrets. The code folder, image, container, volumes, ConfigMap, the shared folder
   `/llm-secrets` and the values key `llmSecrets` are renamed; the proxy inside keeps
   `MITM_PORT`, `MITM_RULES` and `createMitmProxy`. The old `ghcr.io/senaev/mitm-proxy` package
   can be deleted after the deploy.
-- [ ] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
-  and OMP: rules in the mitm-proxy for `openrouter.ai` and `api.groq.com`, placeholders in the
-  agent container. The harness must use `HTTPS_PROXY` and trust the bundle (Node:
-  `NODE_EXTRA_CA_CERTS`), or get a local `baseUrl`. Check that OMP and OpenCode accept a
-  placeholder key.
+- [x] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
+  and OMP: Node's `fetch` ignores `HTTPS_PROXY`, so they get a local `baseUrl` instead. The
+  sidecar forwards `http://127.0.0.1:3128/forward/<host>/<path>` to `https://<host>/<path>`
+  with the rule headers, only for rule hosts. The rules moved from `values.yaml` into the code
+  (`llm-secrets/src/rules.ts`), and `MITM_RULES` with its `${VAR}` templates is gone: the
+  sidecar adds the GitHub rules itself when the GitHub App is configured, and the chart passes
+  only `LLM_SECRETS_API_KEYS`, host → key name, for the host of each connector and of
+  speech-to-text; the code sets `authorization: Bearer <key>` there. Each sidecar gets only
+  those keys. The agent containers (`opencode-serve`, `opencode-telegram-bot`, `omp-web`)
+  get placeholders. OMP of a workspace without `git` (`galkin`) gets the sidecar too, without
+  the GitHub App and the Codex review route.
 - [ ] **`OPENCODE_PASSWORD`:** authenticate at a proxy or Traefik in front of OpenCode, so
   `opencode-serve` does not need it.
 - [ ] **Shared `opencode-data` folder:** check what `opencode-telegram-bot` stores in

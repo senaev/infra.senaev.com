@@ -3,105 +3,136 @@ import {
 } from 'vitest';
 
 import { parseAuthority } from './proxy';
-import { parseRules } from './rules';
+import {
+    createApiKeyRules, createGitHubRules, type HeaderRules, mergeRules,
+} from './rules';
 
-describe('parseRules', () => {
-    it('fills in environment variables', async () => {
-        const rules = parseRules(
-            '{"api.github.com": {"authorization": "token ${GH_TOKEN}", "x-other": "${A}-${B}"}}',
-            {
-                GH_TOKEN: 'secret',
-                A: 'a',
-                B: 'b',
-            }
-        );
+describe('createApiKeyRules', () => {
+    it('sets a Bearer key for each host', async () => {
+        const rules = createApiKeyRules('{"openrouter.ai": "OPENROUTER_API_KEY", "api.groq.com": "GROQ_API_KEY"}', {
+            OPENROUTER_API_KEY: 'or-secret',
+            GROQ_API_KEY: 'groq-secret',
+        });
 
-        const authorization = await rules.get('api.github.com')?.authorization?.();
-        const other = await rules.get('api.github.com')?.['x-other']?.();
+        const openrouter = await rules.get('openrouter.ai')?.authorization?.();
+        const groq = await rules.get('api.groq.com')?.authorization?.();
 
-        expect(authorization).toBe('token secret');
-        expect(other).toBe('a-b');
+        expect(openrouter).toBe('Bearer or-secret');
+        expect(groq).toBe('Bearer groq-secret');
     });
 
-    it('asks a variable source on each call, and does not fill in variables from its value', async () => {
-        const values = [
-            'first',
-            'second ${A}',
-        ];
-        const rules = parseRules('{"api.github.com": {"authorization": "token ${APP_TOKEN} ${A}"}}', {
-            APP_TOKEN: () => Promise.resolve(values.shift() ?? ''),
-            A: 'a',
-        });
-        const authorization = rules.get('api.github.com')?.authorization;
+    it('allows no keys', () => {
+        const rules = createApiKeyRules('{}', {});
 
-        const first = await authorization?.();
-        const second = await authorization?.();
-
-        expect(first).toBe('token first a');
-        expect(second).toBe('token second ${A} a');
-    });
-
-    it('rejects an invalid value from a variable source, and does not show it', async () => {
-        const rules = parseRules('{"api.github.com": {"authorization": "token ${APP_TOKEN}"}}', {
-            APP_TOKEN: () => Promise.resolve('secret\n'),
-        });
-        const result = rules.get('api.github.com')?.authorization?.();
-
-        await expect(result).rejects.toThrow('MITM_RULES: api.github.com header authorization has an invalid value');
-        await expect(result).rejects.not.toThrow(/secret/);
+        expect(rules.size).toBe(0);
     });
 
     it('fails without the variable, and does not show other values', () => {
-        expect(() => parseRules('{"api.github.com": {"authorization": "token ${GH_TOKEN}"}}', { OTHER: 'secret' }))
-            .toThrow('api.github.com header authorization needs the environment variable GH_TOKEN');
+        const create = () => createApiKeyRules('{"openrouter.ai": "OPENROUTER_API_KEY"}', { OTHER: 'secret' });
+
+        expect(create).toThrow('openrouter.ai needs the environment variable OPENROUTER_API_KEY');
+        expect(create).not.toThrow(/secret/);
     });
 
-    it('fails on a value that is not a valid header, and does not show it', () => {
-        const parse = () => parseRules('{"api.github.com": {"authorization": "token ${GH_TOKEN}"}}', { GH_TOKEN: 'secret\n' });
+    it('fails on a key that is not a valid header value, and does not show it', () => {
+        const create = () => createApiKeyRules('{"openrouter.ai": "OPENROUTER_API_KEY"}', { OPENROUTER_API_KEY: 'secret\n' });
 
-        expect(parse).toThrow('MITM_RULES: api.github.com header authorization has an invalid value');
-        expect(parse).not.toThrow(/secret/);
+        expect(create).toThrow('LLM_SECRETS_API_KEYS: openrouter.ai makes an invalid header value');
+        expect(create).not.toThrow(/secret/);
     });
 
     it.each([
-        [
-            'an empty object',
-            '{}',
-        ],
         [
             'an array',
             '[]',
         ],
         [
             'an upper-case host',
-            '{"API.github.com": {"authorization": "x"}}',
+            '{"OpenRouter.ai": "KEY"}',
         ],
         [
             'a host with a port',
-            '{"api.github.com:443": {"authorization": "x"}}',
+            '{"openrouter.ai:443": "KEY"}',
         ],
         [
-            'a host without headers',
-            '{"api.github.com": {}}',
+            'a variable that is not a string',
+            '{"openrouter.ai": 1}',
         ],
         [
-            'an upper-case header',
-            '{"api.github.com": {"Authorization": "x"}}',
-        ],
-        [
-            'the host header',
-            '{"api.github.com": {"host": "x"}}',
-        ],
-        [
-            'a hop-by-hop header',
-            '{"api.github.com": {"connection": "x"}}',
-        ],
-        [
-            'a header value that is not a string',
-            '{"api.github.com": {"authorization": 1}}',
+            'a variable with a template',
+            '{"openrouter.ai": "${KEY}"}',
         ],
     ])('rejects %s', (_case, json) => {
-        expect(() => parseRules(json, {})).toThrow('MITM_RULES');
+        expect(() => createApiKeyRules(json, { KEY: 'x' })).toThrow('LLM_SECRETS_API_KEYS');
+    });
+});
+
+describe('createGitHubRules', () => {
+    it('authenticates git, the API and uploads with the current app token', async () => {
+        const tokens = [
+            'ghs_first',
+            'ghs_second',
+            'ghs_third',
+        ];
+        const rules = createGitHubRules(() => Promise.resolve(tokens.shift() ?? ''));
+
+        const git = await rules.get('github.com')?.authorization?.();
+        const api = await rules.get('api.github.com')?.authorization?.();
+        const uploads = await rules.get('uploads.github.com')?.authorization?.();
+        const credentials = Buffer.from(git?.replace('Basic ', '') ?? '', 'base64').toString();
+
+        expect(credentials).toBe('x-access-token:ghs_first');
+        expect(api).toBe('token ghs_second');
+        expect(uploads).toBe('token ghs_third');
+    });
+
+    it('rejects an invalid token, and does not show it', async () => {
+        const rules = createGitHubRules(() => Promise.resolve('secret\n'));
+        const result = rules.get('api.github.com')?.authorization?.();
+
+        await expect(result).rejects.toThrow('GitHub App token makes an invalid header value');
+        await expect(result).rejects.not.toThrow(/secret/);
+    });
+});
+
+describe('mergeRules', () => {
+    const rule = { authorization: () => Promise.resolve('x') };
+
+    it('joins the groups', () => {
+        const first: HeaderRules = new Map([
+            [
+                'a.test',
+                rule,
+            ],
+        ]);
+        const second: HeaderRules = new Map([
+            [
+                'b.test',
+                rule,
+            ],
+        ]);
+
+        const rules = mergeRules(first, second);
+
+        expect([...rules.keys()]).toEqual([
+            'a.test',
+            'b.test',
+        ]);
+    });
+
+    it('refuses two rules for one host', () => {
+        const group: HeaderRules = new Map([
+            [
+                'a.test',
+                rule,
+            ],
+        ]);
+
+        expect(() => mergeRules(group, group)).toThrow('Two rules for a.test');
+    });
+
+    it('refuses no rules at all', () => {
+        expect(() => mergeRules(new Map())).toThrow('No rules');
     });
 });
 

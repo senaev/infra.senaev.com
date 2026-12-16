@@ -1,7 +1,8 @@
 {{- define "senaev-com.llmWorkspace.codex" -}}
 {{- if .Values.codex.enabled }}
 {{- $keys := include "senaev-com.llmWorkspace.vaultKeys" .Values.git | fromJsonArray }}
-{{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" (printf "%s-codex-env" .Values.name) "namespace" .Release.Namespace "keys" $keys) }}
+{{- $secretName := printf "%s-codex-env" .Values.name }}
+{{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -39,8 +40,7 @@ spec:
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
       annotations:
-        secret.reloader.stakater.com/reload: {{ printf "%s-codex-env" .Values.name | quote }}
-        configmap.reloader.stakater.com/reload: {{ printf "%s-instructions,%s-llm-secrets" .Values.name .Values.name | quote }}
+{{- include "senaev-com.llmWorkspace.reloadAnnotations" (dict "context" . "secrets" (list $secretName)) | nindent 8 }}
     spec:
 {{ include "senaev-com.llmWorkspace.podAccess" . | indent 6 }}
       # The pod name changes on each start; remote control shows the hostname as the device name.
@@ -48,7 +48,7 @@ spec:
       nodeSelector:
         vps: {{ .Values.vps }}
       initContainers:
-{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" (printf "%s-codex-env" .Values.name)) | indent 8 }}
+{{ include "senaev-com.llmWorkspace.llmSecrets.container" (dict "context" . "secretName" $secretName) | indent 8 }}
       containers:
         - name: codex
           image: ghcr.io/senaev/codex:latest
@@ -84,33 +84,19 @@ spec:
             # control module logs each connection attempt and its error at info.
             - name: RUST_LOG
               value: "warn,codex_app_server_transport::transport::remote_control=info"
-            - name: GIT_AUTHOR_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_AUTHOR_EMAIL
-              value: {{ .Values.git.email | quote }}
-            - name: GIT_COMMITTER_NAME
-              value: {{ .Values.git.name | quote }}
-            - name: GIT_COMMITTER_EMAIL
-              value: {{ .Values.git.email | quote }}
-{{ include "senaev-com.llmWorkspace.llmSecrets.env" . | indent 12 }}
+{{- include "senaev-com.llmWorkspace.gitEnv" . | nindent 12 }}
           volumeMounts:
             - name: data
               mountPath: /home/codex
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumeMounts" . | indent 12 }}
-            - name: code
-              mountPath: /code
+            # start.sh links /AGENTS.md as ~/.codex/AGENTS.md: Codex does not read the AGENTS.md of
+            # a parent folder of /code, which is not a repository.
+{{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "gitTools" true) | nindent 12 }}
 {{- if .Values.codex.remoteControl }}
             # The daemon binds its control socket here, and CODEX_HOME has only a symlink to it:
             # the LLM workspace Telegram login mounts the same folder to reach it.
             - name: daemon-socket
               mountPath: /tmp/codex-daemon-0
 {{- end }}
-            # start.sh links it as ~/.codex/AGENTS.md: Codex does not read the AGENTS.md of a
-            # parent folder of /code, which is not a repository.
-            - name: instructions
-              mountPath: /AGENTS.md
-              subPath: AGENTS.md
-              readOnly: true
             # The whole directory, never subPath or env: only a directory mount follows renewals.
             # The path is MTLS_DIRECTORY in senaev-utils, which the prompt API reads. The agent runs
             # in this container, so it can read the server key (accepted, as in Code Tools): the
@@ -127,7 +113,7 @@ spec:
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/volumes/codex
             type: DirectoryOrCreate
-{{ include "senaev-com.llmWorkspace.llmSecrets.volumes" . | indent 8 }}
+{{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 {{- if .Values.codex.remoteControl }}
         # /tmp/codex-daemon-<uid> of the daemon (codex-rs/uds); start.sh makes it 0700.
         - name: daemon-socket
@@ -135,10 +121,6 @@ spec:
             path: {{ .Values.global.clusterRootPath }}/volumes/codex-daemon-socket
             type: DirectoryOrCreate
 {{- end }}
-{{ include "senaev-com.llmWorkspace.codeVolume" . | indent 8 }}
-        - name: instructions
-          configMap:
-            name: {{ printf "%s-instructions" .Values.name }}
 ---
 apiVersion: v1
 kind: Service

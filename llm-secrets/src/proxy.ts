@@ -23,6 +23,12 @@ export type ProxyOptions = {
 
 const ESTABLISHED = 'HTTP/1.1 200 Connection Established\r\n\r\n';
 
+/**
+ * `http://<proxy>/forward/<host>/<path>` goes to `https://<host>/<path>` with the rule headers of
+ * that host, for clients that cannot use HTTPS_PROXY. Hosts without a rule are refused.
+ */
+export const FORWARD_PATH = '/forward/';
+
 export function createMitmProxy(options: ProxyOptions): http.Server {
     const secureContext = tls.createSecureContext({
         cert: options.certificates.serverCertificate,
@@ -38,6 +44,13 @@ export function createMitmProxy(options: ProxyOptions): http.Server {
 
     const proxy = http.createServer((request, response) => {
         const url = request.url ?? '';
+
+        if (url.startsWith(FORWARD_PATH)) {
+            forwardLocally(url, request, response, forwarders);
+
+            return;
+        }
+
         const route = [...options.localRoutes].find(([prefix]) => url.startsWith(prefix));
 
         if (route) {
@@ -68,6 +81,27 @@ export function createMitmProxy(options: ProxyOptions): http.Server {
     });
 
     return proxy;
+}
+
+function forwardLocally(
+    url: string,
+    request: http.IncomingMessage,
+    response: http.ServerResponse,
+    forwarders: ReadonlyMap<string, http.Server>
+): void {
+    const target = url.slice(FORWARD_PATH.length);
+    const slash = target.indexOf('/');
+    const host = slash === -1 ? target : target.slice(0, slash);
+    const forwarder = forwarders.get(host);
+
+    if (!forwarder) {
+        response.writeHead(403, { 'content-type': 'text/plain' }).end(`No rule for ${host}.\n`);
+
+        return;
+    }
+
+    request.url = slash === -1 ? '/' : target.slice(slash);
+    forwarder.emit('request', request, response);
 }
 
 function intercept(client: Duplex, head: Buffer, secureContext: tls.SecureContext, forwarder: http.Server): void {

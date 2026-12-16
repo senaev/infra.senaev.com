@@ -114,7 +114,8 @@ wait ends, report the result to the user.
 
 Never merge a pull request without the user's approval of that exact pull request.
 
-Before merging, read all pull request comments and handle any open ones.
+After the Code Review Loop, with all comments resolved, turn on auto-merge
+(`gh pr merge <number> --auto --squash`).
 
 ## Code Review Rules
 
