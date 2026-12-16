@@ -39,11 +39,3 @@ in `project-worklog.md`. Structure:
 6. `## Result` — added at the end: what was done, the root cause if any, open points.
 
 Skip a section when it does not apply. Keep each one short.
-
-## `project-worklog.md`
-
-- Write the record header time in UTC: `## YYYY-MM-DD HH:MM UTC — <title>`.
-- Paste the output that supports the record verbatim (cut long output with `...`), and add
-  1–2 sentences on what it shows.
-- When the user pastes output that leads to a decision or finishes a step, write the record
-  first, then reply in chat.
