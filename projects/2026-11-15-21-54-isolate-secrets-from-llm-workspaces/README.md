@@ -39,13 +39,12 @@ fine-grained tokens and repository rules.
 
 | Vault property | Workspace | Agent containers that hold it | How | Used by | Plan |
 |---|---|---|---|---|---|
-| `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web` | file in `/root/.ssh` (`git-init` copies it for OpenCode and Code Tools) | git over SSH | **Done:** ssh-agent sidecar (PR #210). Future task: replace by the GitHub App, remove the key |
-| `GH_TOKEN` | senaev | `claude-code`, `opencode-serve`, `code-tools`, `omp-web`, `codex` | env `GH_TOKEN` | `gh` only (git uses SSH; no code in the repo calls the API) | **Replaced:** `gh` uses GitHub App tokens made by the mitm-proxy (PR #432); no container gets `GH_TOKEN` any more. **Still exposed:** an old Codex shell snapshot in `~/.codex/shell_snapshots/` holds the token. Next: revoke it, delete it from Vault |
-| `GITHUB_APP_PRIVATE_KEY` | senaev | — (`mitm-proxy` sidecar) | env of the sidecar | the sidecar, to make installation tokens | Separated (PR #432) |
+| `TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` | senaev | — | — | nothing since PR #482 | **Replaced:** git goes over HTTPS as the GitHub App (PR #461), and the `ssh-agent` sidecar is removed (PR #482). Next: delete the key on GitHub and in Vault |
+| `GH_TOKEN` | senaev | — | — | — | **Done:** `gh` uses GitHub App tokens (PR #432). Revoked and deleted from Vault on 2026-12-10 |
+| `GITHUB_APP_PRIVATE_KEY` | senaev | — (`llm-secrets` sidecar) | env of the sidecar | the sidecar, to make installation tokens for `gh` and git | Separated (PR #432) |
 | GitHub Actions secrets `REMOTE_SSH_KEY`, `TG_BOT_TOKEN` | — | none, but an agent could push a branch with a workflow that reads them | repository secrets | deploy over SSH, Telegram notifications | **Done:** environment `production`, `main` only (PR #429); `REMOTE_SSH_KEY` is a new deploy key |
-| `OPENROUTER_API_KEY` (connector) | senaev, galkin | `opencode-serve`, `omp-web` | env; OMP `models.yml` names the env var | the harness, for the model calls | Future task: local proxy that adds the key |
-| `GROQ_API_KEY` (speech to text) | senaev, galkin | `omp-web` (`OMP_WEB_STT_KEY`) | env | OMP voice input | Future task: same proxy |
-| `GROQ_API_KEY` (speech to text) | senaev | — (`opencode-telegram-bot`, no agent) | env | bot voice input | Keep. Future task: check the shared `opencode-data` folder |
+| `OPENROUTER_API_KEY` (connector) | senaev, galkin | — (`llm-secrets` sidecar of OpenCode and OMP) | env of the sidecar; the apps get a placeholder | the model calls, through `/forward/openrouter.ai/...` | **Done:** PR #485, verified on 2026-12-16 |
+| `GROQ_API_KEY` (speech to text) | senaev, galkin | — (`llm-secrets` sidecar of OpenCode and OMP) | env of the sidecar; the apps get a placeholder | OMP and bot voice input, through `/forward/api.groq.com/...` | **Done:** PR #485, verified on 2026-12-16 |
 | `OPENCODE_PASSWORD` | senaev | `opencode-serve` | env | OpenCode's own web authentication | Future task: authenticate at a proxy or Traefik in front |
 | `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS` | senaev | — | — | — | **Done:** replaced by mTLS between cluster-helper and Code Tools |
 | `TG_TOKEN_OPENCODE_SENAEV_BOT`, `TG_SENAEV_USER_ID` | senaev | — (`opencode-telegram-bot`) | env | the OpenCode bot | Already separated |
@@ -336,7 +335,14 @@ GitHub Actions secrets, after the merge:
   a second request for the same commit gets 409, another repository 403.
 - git over HTTPS as the GitHub App (PR #461, deployed on 2026-12-12): in `claude-code`, `git
   fetch` and `git push --dry-run` of a new branch work through the proxy. The `ssh-agent`
-  sidecar is removed (this PR).
-- Open: revoking the SSH key and the token in the Codex session log, the ruleset's "Approval of
-  the most recent push", the LLM and speech-to-text keys, `OPENCODE_PASSWORD`, the shared
-  `opencode-data` folder.
+  sidecar is removed (PR #482), and the `mitm-proxy` sidecar is renamed `llm-secrets` (PR #483).
+- `OPENROUTER_API_KEY` and `GROQ_API_KEY` only in the `llm-secrets` sidecar of OpenCode and OMP
+  (PR #485, deployed on 2026-12-16): the apps call `/forward/<host>/...` with a placeholder.
+  Checked on 2026-12-16: voice messages in OMP and the OpenCode Telegram bot, and the model
+  calls of both, went through the sidecar with status 200. The header rules are in the code of
+  the sidecar (`llm-secrets/src/rules.ts`), not in values.
+- `main` ruleset, 2026-12-16: auto-merge on, `plan` also required, conversations must be
+  resolved; "Approval of the most recent push" stays off.
+- Open: revoking the SSH key and the token in the Codex session log, deleting the old
+  `ghcr.io/senaev/mitm-proxy` package, `OPENCODE_PASSWORD`, the shared `opencode-data` folder,
+  and a prompt in galkin's OMP.
