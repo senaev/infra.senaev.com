@@ -43,13 +43,13 @@ export function splitNote(content: string): NoteParts {
     }
 }
 
-/** `aliases` (or the legacy `alias`) of a note, as Obsidian reads them. */
+/** `aliases` of a note, as Obsidian reads them: a list or a single string. */
 export function readAliases(frontmatter: Record<string, unknown> | null): string[] {
     if (frontmatter === null) {
         return [];
     }
 
-    const value = frontmatter.aliases ?? frontmatter.alias;
+    const value = frontmatter.aliases;
     const list = Array.isArray(value) ? value : [value];
 
     return list.filter((alias): alias is string => isString(alias) && alias.trim() !== '').map((alias) => alias.trim());

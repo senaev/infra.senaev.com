@@ -20,7 +20,7 @@ export interface VaultNote {
 export interface Milestone {
     fileName: string;
     path: string;
-    /** The note's frontmatter `aliases` (or the legacy `alias`), in their order; empty when it has none. */
+    /** The note's frontmatter `aliases`, in their order; empty when it has none. */
     aliases: string[];
     /** The frontmatter property of the milestone type, e.g. `birthday`. */
     type: string;
