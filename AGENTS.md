@@ -11,8 +11,9 @@ Personal infrastructure for `infra.senaev.com` — a distributed K3s cluster acr
 Create a project only when the user explicitly asks for one, not automatically for
 each request or command. Store it in [`projects/`](projects/) as a folder
 `YYYY-MM-DD-HH-mm-<short-slug>/`, using the UTC creation date and time.
-Keep existing folders unchanged. Follow [`projects/AGENTS.md`](projects/AGENTS.md)
-for the folder layout, the main document, the status and the worklog.
+Keep existing folders unchanged. Follow the shared
+[project workflow](https://static.senaev.com/project-workflow.md) and the additions in
+[`projects/AGENTS.md`](projects/AGENTS.md).
 
 ## Sensitive nodes: `proxmox`, `senaev-media`, `proxmox-madrid` and `senaev-madrid`
 
