@@ -1,29 +1,25 @@
-{{/* The media folders that Filebrowser and WebDAV share under /data: only these, never the
-whole media disk, which also holds the config of the other services. qBittorrent creates them,
-so `type: Directory` makes the pod wait instead of creating an empty folder on a wrong path.
-converted-for-mobile is also inside downloads; it has its own entry to be found quickly. */}}
+{{/* The media that Filebrowser and WebDAV share at /data: the qBittorrent volume folder, never
+the whole media disk, which also holds the config of the other services. It is one mount, so a
+move between downloads and never_remove is a rename on one file system: with a mount per folder,
+the kernel refuses it (EXDEV) and both apps fail the move. The config folder of qBittorrent (its
+password hash) is hidden under an empty read-only volume. qBittorrent creates the folder, so
+`type: Directory` makes the pod wait instead of creating an empty folder on a wrong path. */}}
 {{- define "senaev-com.sharedMediaFolders.volumes" -}}
-{{- $qbittorrent := printf "%s/%s" .Values.global.mediaServerStoragePath .Values.qbittorrent.volumePath }}
-- name: media-downloads
+- name: media
   hostPath:
-    # The same folder as the downloads volume of qbittorrent.yaml.
-    path: {{ $qbittorrent }}/downloads
+    path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.qbittorrent.volumePath }}
     type: Directory
-- name: media-never-remove
-  hostPath:
-    path: {{ $qbittorrent }}{{ .Values.qbittorrent.paths.neverRemove }}
-    type: Directory
-- name: media-converted-for-mobile
-  hostPath:
-    path: {{ $qbittorrent }}{{ .Values.qbittorrent.paths.convertedForMobile }}
-    type: Directory
+- name: media-hidden-qbittorrent-config
+  emptyDir:
+    medium: Memory
+    sizeLimit: 1Mi
 {{- end -}}
 
 {{- define "senaev-com.sharedMediaFolders.volumeMounts" -}}
-- name: media-downloads
-  mountPath: /data/downloads
-- name: media-never-remove
-  mountPath: /data/never_remove
-- name: media-converted-for-mobile
-  mountPath: /data/converted-for-mobile
+- name: media
+  mountPath: /data
+# The same folder as the config volume of qbittorrent.yaml.
+- name: media-hidden-qbittorrent-config
+  mountPath: /data/config
+  readOnly: true
 {{- end -}}
