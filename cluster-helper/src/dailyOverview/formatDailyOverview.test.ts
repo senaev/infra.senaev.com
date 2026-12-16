@@ -37,11 +37,11 @@ describe('formatDailyOverview', () => {
         const overviewResult = overview(
             [
                 milestone({
-                    fileName: '@yavladimirov',
+                    fileName: '@alice',
                     age: 39,
                 }),
                 milestone({
-                    fileName: '@sk-danil',
+                    fileName: '@bob-smith',
                     age: 37,
                 }),
             ],
@@ -59,8 +59,8 @@ describe('formatDailyOverview', () => {
             '## 🔔 Доброе утро субботы, 29 ноября',
             '',
             '### Сегодня',
-            '- ==@\u2060yavladimirov== birthday (39) 🥳',
-            '- ==@\u2060sk\\-danil== birthday (37) 🥳',
+            '- ==@\u2060alice== birthday (39) 🥳',
+            '- ==@\u2060bob\\-smith== birthday (37) 🥳',
             '',
             '### Завтра',
             '- ==Mother\'s Day== 🔜',
