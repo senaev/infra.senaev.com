@@ -68,7 +68,6 @@ async function replaceFile(input: { path: string; target: string; content: strin
 
             return content;
         },
-        published: () => execution.changedPath(target),
         execution,
     });
     const diff = await createFileDiffAsync(path, original, content, execution);

@@ -54,7 +54,6 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
 
             return inserted.content;
         },
-        published: () => execution.changedPath(path),
         execution,
     });
     const diff = await createFileDiffAsync(path, original, updated, execution);

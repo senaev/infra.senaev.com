@@ -136,7 +136,6 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
                 ...nextOccurrence === null ? [] : [serializeReminder(nextOccurrence)],
             ]);
         },
-        published: () => execution.changedPath(path),
         execution,
     });
     const diff = await createFileDiffAsync(path, original, updated, execution);

@@ -93,7 +93,6 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
 
                 return note.after;
             },
-            published,
             execution,
         });
 

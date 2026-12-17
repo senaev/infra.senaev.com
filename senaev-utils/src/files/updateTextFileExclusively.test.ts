@@ -20,16 +20,30 @@ async function fileWith(content: string | Uint8Array): Promise<void> {
 
 const readText = (path: string) => readFile(path, 'utf8');
 
+/** An execution that records the paths it reports, and runs `onChanged` for each. */
+function recordingExecution(onChanged: () => void = () => {}) {
+    const changedPaths: string[] = [];
+    const execution = createCommandExecution({
+        changedPath: (path) => {
+            changedPaths.push(path);
+            onChanged();
+        },
+    });
+
+    return {
+        execution,
+        changedPaths,
+    };
+}
+
 describe('updateTextFileExclusively', () => {
     it('passes the content to the update, writes its result and reports the change', async () => {
         await fileWith('old\n');
-        const published = vi.fn();
-        const execution = createCommandExecution();
+        const { execution, changedPaths } = recordingExecution();
 
         const result = await updateTextFileExclusively({
             absolutePath: PATH,
             update: (content) => `${content}new\n`,
-            published,
             execution,
         });
         const content = await readText(PATH);
@@ -40,18 +54,16 @@ describe('updateTextFileExclusively', () => {
             changed: true,
         });
         expect(content).toBe('old\nnew\n');
-        expect(published).toHaveBeenCalledOnce();
+        expect(changedPaths).toEqual([PATH]);
     });
 
     it('writes nothing when the update keeps the content or throws', async () => {
         await fileWith('same\n');
-        const published = vi.fn();
-        const execution = createCommandExecution();
+        const { execution, changedPaths } = recordingExecution();
 
         const result = await updateTextFileExclusively({
             absolutePath: PATH,
             update: (content) => content,
-            published,
             execution,
         });
         const failed = updateTextFileExclusively({
@@ -59,13 +71,12 @@ describe('updateTextFileExclusively', () => {
             update: () => {
                 throw new Error('invalid edit');
             },
-            published,
             execution,
         });
 
         await expect(failed).rejects.toThrow('invalid edit');
         expect(result.changed).toBe(false);
-        expect(published).not.toHaveBeenCalled();
+        expect(changedPaths).toEqual([]);
     });
 
     it.each([
@@ -95,7 +106,6 @@ describe('updateTextFileExclusively', () => {
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
             update,
-            published: () => {},
             execution,
         });
 
@@ -124,13 +134,11 @@ describe('updateTextFileExclusively', () => {
         ],
     ])('refuses new content %s and leaves the file as it is', async (_name, after, code) => {
         await fileWith('old\n');
-        const published = vi.fn();
-        const execution = createCommandExecution();
+        const { execution, changedPaths } = recordingExecution();
 
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
             update: () => after,
-            published,
             execution,
         });
 
@@ -138,13 +146,12 @@ describe('updateTextFileExclusively', () => {
         const content = await readText(PATH);
 
         expect(content).toBe('old\n');
-        expect(published).not.toHaveBeenCalled();
+        expect(changedPaths).toEqual([]);
     });
 
     it('writes nothing and fails with conflict when another process changes the file while the update runs', async () => {
         await fileWith('old\n');
-        const published = vi.fn();
-        const execution = createCommandExecution();
+        const { execution, changedPaths } = recordingExecution();
 
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
@@ -153,7 +160,6 @@ describe('updateTextFileExclusively', () => {
 
                 return `${content}new\n`;
             },
-            published,
             execution,
         });
 
@@ -161,24 +167,25 @@ describe('updateTextFileExclusively', () => {
         const content = await readText(PATH);
 
         expect(content).toBe('saved by Obsidian\n');
-        expect(published).not.toHaveBeenCalled();
+        expect(changedPaths).toEqual([]);
     });
 
     it('fails with conflict when the file holds other content right after the write', async () => {
         await fileWith('old\n');
-        const execution = createCommandExecution();
+        // The path is reported right after the rename: another writer replaces the file at once.
+        const { execution, changedPaths } = recordingExecution(() => {
+            void writeFile(PATH, 'changed by another writer\n');
+        });
 
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
             update: () => 'new\n',
-            // Runs right after the rename: another writer replaces the file at once.
-            published: () => {
-                void writeFile(PATH, 'changed by another writer\n');
-            },
             execution,
         });
 
         await expect(updated).rejects.toMatchObject({ code: 'conflict' });
+        // The file was changed, so the operation still reports it.
+        expect(changedPaths).toEqual([PATH]);
     });
 
     it('is the only write to the file in this process while it runs', async () => {
@@ -201,7 +208,6 @@ describe('updateTextFileExclusively', () => {
 
                 return 'first\n';
             },
-            published: () => {},
             execution,
         });
 
@@ -209,7 +215,6 @@ describe('updateTextFileExclusively', () => {
         const second = updateTextFileExclusively({
             absolutePath: PATH,
             update: () => 'second\n',
-            published: () => {},
             execution,
         });
 

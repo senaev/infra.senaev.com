@@ -1,14 +1,35 @@
 import { ResourceReadGate } from 'senaev-utils/src/toolServer/ResourceReadGate';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { VAULT_COMMAND_ARGUMENTS } from 'senaev-utils/src/obsidianVaultTools/vaultCommands';
+import { VAULT_COMMAND_ARGUMENTS, type VaultCommandName } from 'senaev-utils/src/obsidianVaultTools/vaultCommands';
 import { createManagedToolService } from 'senaev-utils/src/toolServer/createManagedToolService';
 import { runToolCall } from 'senaev-utils/src/toolServer/runToolCall';
 import type { FastifyInstance } from 'fastify';
 
+import { withVaultChangedPaths } from '../vault-tools/access/withVaultChangedPaths';
 import { readVaultFileResource } from '../vault-tools/tools/downloadTool';
 import { logger } from '../logger';
-import { VAULT_TOOLS } from '../vault-tools/vaultTools';
+import { VAULT_TOOLS, type VaultTool } from '../vault-tools/vaultTools';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
+
+/** The vault tools with operations that list each changed file by its vault path. */
+function reportingVaultPaths(): Record<VaultCommandName, VaultTool> {
+    const names = Object.keys(VAULT_TOOLS) as VaultCommandName[];
+    const entries = names.map((name) => {
+        // The tool is looked up on each call, not kept, so a replaced tool (e.g. in a test) is used.
+        const reporting: VaultTool = (config, input, execution = createCommandExecution()) => {
+            const vaultExecution = withVaultChangedPaths(config.root, execution);
+
+            return VAULT_TOOLS[name](config, input, vaultExecution);
+        };
+
+        return [
+            name,
+            reporting,
+        ];
+    });
+
+    return Object.fromEntries(entries) as Record<VaultCommandName, VaultTool>;
+}
 
 /** The vault tools behind cluster-helper's Obsidian MCP endpoint (/obsidian). */
 export function registerVaultToolRoutes(
@@ -19,7 +40,7 @@ export function registerVaultToolRoutes(
         backend: 'obsidian',
         logger,
         config,
-        tools: VAULT_TOOLS,
+        tools: reportingVaultPaths(),
         argumentKeys: (name) => VAULT_COMMAND_ARGUMENTS[name],
     });
 

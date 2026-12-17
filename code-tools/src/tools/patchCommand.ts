@@ -42,7 +42,6 @@ export async function patchCommand(_config: CodeToolsConfig, input: PatchCommand
 
             return updated;
         },
-        published: () => execution.changedPath(target),
         execution,
     });
 

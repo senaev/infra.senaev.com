@@ -6,6 +6,7 @@ import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 
+import { withVaultChangedPaths } from './access/withVaultChangedPaths';
 import { createTestVault, type TestVault } from './createTestVault.test-util';
 import { createCommand } from './tools/createCommand';
 import { diaryAppendCommand } from './tools/diaryAppendCommand';
@@ -58,7 +59,9 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
         });
         const ownChanges: string[] = [];
 
-        const execution = createCommandExecution({ changedPath: (path) => ownChanges.push(path) });
+        const ownExecution = createCommandExecution({ changedPath: (path) => ownChanges.push(path) });
+        // As the vault routes do: a command that reports an absolute path is listed by its vault path.
+        const execution = withVaultChangedPaths(vault.config.root, ownExecution);
         const run = async () => {
             const listed = await listCommand(vault.config, {
                 scope,

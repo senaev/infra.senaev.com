@@ -126,7 +126,6 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
 
             return updated;
         },
-        published: () => execution.changedPath(path),
         execution,
     });
 

@@ -175,7 +175,6 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
 
                     return note.after;
                 },
-                published: () => execution.changedPath(note.path),
                 execution,
             });
         }
