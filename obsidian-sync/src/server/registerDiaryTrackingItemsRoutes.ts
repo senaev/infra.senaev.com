@@ -4,7 +4,7 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
-import { isInteger } from 'senaev-utils/src/types/Number/Integer';
+import { type Integer, isInteger } from 'senaev-utils/src/types/Number/Integer';
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
@@ -47,7 +47,7 @@ function sendError(reply: FastifyReply, error: unknown, action: string) {
     });
 }
 
-function isScoreValue(value: unknown): value is number {
+function isScoreValue(value: unknown): value is Integer {
     if (!isInteger(value)) {
         return false;
     }
