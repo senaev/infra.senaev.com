@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
@@ -172,16 +171,6 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
             const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
 
             if (note.changes.length > 0) {
-                await execution.checkpoint();
-                const current = await readFile(note.absolutePath, {
-                    encoding: 'utf8',
-                    signal: execution.signal,
-                });
-
-                if (current !== note.before) {
-                    throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
-                }
-
                 await replaceFileAtomically(note.absolutePath, note.after, execution.signal, () => execution.changedPath(note.path));
             }
 

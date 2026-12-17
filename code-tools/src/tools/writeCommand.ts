@@ -67,9 +67,6 @@ async function replaceFile(input: { path: string; target: string; content: strin
     const diff = await createFileDiffAsync(path, original, content, execution);
 
     if (content !== original) {
-        const textFile = await readTextFile(target, execution);
-
-        assertExpectedHash(textFile, expectedHash, 'file');
         await replaceFileAtomically(target, content, execution.signal, () => execution.changedPath(target));
     }
 

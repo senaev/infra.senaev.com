@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
@@ -82,16 +81,6 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
 
     if (note.absolutePath !== undefined) {
         const diff = await result();
-
-        await execution.checkpoint();
-        const current = await readFile(note.absolutePath, {
-            encoding: 'utf8',
-            signal: execution.signal,
-        });
-
-        if (current !== note.before) {
-            throw new CommandError('conflict', `The daily note "${note.path}" changed while the diary records were written; nothing was written to it, retry`);
-        }
 
         await replaceFileAtomically(note.absolutePath, note.after, execution.signal, published);
 

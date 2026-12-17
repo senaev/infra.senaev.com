@@ -54,9 +54,6 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
         });
         const diff = await createFileDiffAsync(path, original, updated, execution);
 
-        const currentContent = await readTextFile(absolutePath, execution);
-
-        assertExpectedHash(currentContent, expectedHash, 'note');
         await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
 
         const hash = hashContent(updated);

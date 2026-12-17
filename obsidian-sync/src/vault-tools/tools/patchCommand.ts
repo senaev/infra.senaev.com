@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { assertExpectedHash } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
@@ -136,9 +135,6 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
         const diff = await createFileDiffAsync(path, original, updated, execution);
 
         if (updated !== original) {
-            const currentContent = await readTextFile(absolutePath, execution);
-
-            assertExpectedHash(currentContent, expectedHash, 'note');
             await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
         }
 
