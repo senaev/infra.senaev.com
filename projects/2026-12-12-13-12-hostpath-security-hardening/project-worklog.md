@@ -1,5 +1,16 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-17 20:00 UTC — Step 3 starts with per-workspace folders
+
+Plan for step 3, agreed in chat: three pull requests. First, every node folder of a workspace gets
+the workspace name; second, all workspace containers run as uid 1000; third, the Telegram login
+gets its own HOME with only the credentials. With one workspace (`senaev`) the rename changes
+nothing yet; the user decided to do it anyway: "every LLM workspace should have its own prefixed
+folder for every coding container". Renamed on senaev-madrid before the merge, without symlinks:
+`claude-code`, `codex`, `codex-daemon-socket`, `opencode-data` → `senaev-<folder>`. `senaev-code`
+and `senaev-omp-web-state` had the name already. Found while planning: every agent container runs
+as root (`id` in claude-code: `uid=0(root)`), and `/code` (52G) is all owned by root.
+
 ## 2026-12-17 16:55 UTC — Step 2 done: media in `/mnt/sdb1/media`, moves work
 
 #469 (merged 2026-12-12) gave Filebrowser and WebDAV three separate mounts: `downloads`,

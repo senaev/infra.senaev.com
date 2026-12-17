@@ -111,14 +111,14 @@ spec:
         # CODEX_HOME (~/.codex): the login, the remote control enrollment and the session history.
         - name: data
           hostPath:
-            path: {{ .Values.global.clusterRootPath }}/volumes/codex
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex") }}
             type: DirectoryOrCreate
 {{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 {{- if .Values.codex.remoteControl }}
         # /tmp/codex-daemon-<uid> of the daemon (codex-rs/uds); start.sh makes it 0700.
         - name: daemon-socket
           hostPath:
-            path: {{ .Values.global.clusterRootPath }}/volumes/codex-daemon-socket
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-daemon-socket") }}
             type: DirectoryOrCreate
 {{- end }}
 ---

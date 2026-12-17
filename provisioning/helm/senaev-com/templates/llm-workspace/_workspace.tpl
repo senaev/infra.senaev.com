@@ -62,12 +62,18 @@ and, with .gitTools and git, the gh wrapper, the git config and the CA bundle of
 {{- end }}
 {{- end -}}
 
+{{/* The node folder .folder of the workspace .context: `volumes/<workspace>-<folder>`. Every
+folder of a workspace has its name, so two workspaces never share a login, a session or code. */}}
+{{- define "senaev-com.llmWorkspace.hostPath" -}}
+{{ printf "%s/volumes/%s-%s" .context.Values.global.clusterRootPath .context.Values.name .folder }}
+{{- end -}}
+
 {{/* Volumes of an agent pod. /code is a folder on the node of the workspace, shared by its pods
 through the workspace node selector. */}}
 {{- define "senaev-com.llmWorkspace.agentVolumes" -}}
 - name: code
   hostPath:
-    path: {{ printf "%s/volumes/%s-code" .Values.global.clusterRootPath .Values.name }}
+    path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "code") }}
     type: DirectoryOrCreate
 - name: instructions
   configMap:
