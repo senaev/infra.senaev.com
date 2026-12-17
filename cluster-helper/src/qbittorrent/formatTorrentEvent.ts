@@ -81,7 +81,7 @@ function formatTorrentFinished(event: TorrentEvent): string {
         }),
         telegramLink({
             text: 'Скачать',
-            url: 'https://filebrowser.senaev.ru/files/volumes/qbittorrent/downloads/completed/',
+            url: 'https://filebrowser.senaev.ru/files/downloads/completed/',
         }),
     ].join('\n');
 }

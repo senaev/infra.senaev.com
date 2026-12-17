@@ -122,7 +122,7 @@ spec:
             name: unmanic-default-config
         - name: downloads
           hostPath:
-            path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.qbittorrent.volumePath }}/downloads
+            path: {{ include "senaev-com.mediaPath" . }}/downloads
             type: DirectoryOrCreate
         - name: dri
           hostPath:
