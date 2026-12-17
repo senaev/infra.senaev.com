@@ -1,3 +1,4 @@
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
@@ -14,9 +15,9 @@ type Message = { text: string; replyMarkup: InlineKeyboardMarkup };
 
 /** The owner's chat with the bot, where the message lives. */
 export type DiaryTrackingItemsChat = {
-    send: (message: Message) => Promise<number>;
-    edit: (messageId: number, message: Message) => Promise<void>;
-    delete: (messageId: number) => Promise<void>;
+    send: (message: Message) => Promise<PositiveInteger>;
+    edit: (messageId: PositiveInteger, message: Message) => Promise<void>;
+    delete: (messageId: PositiveInteger) => Promise<void>;
     /** Answers a button press; `text` shows a short notice. */
     answerButton: (callbackQueryId: string, text: string) => Promise<void>;
 };
@@ -108,7 +109,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     }
 
     /** Whether the note of `date` keeps `messageId`, or `undefined` when the note cannot be read. */
-    async function isMessageKept(date: DateString, messageId: number): Promise<boolean | undefined> {
+    async function isMessageKept(date: DateString, messageId: PositiveInteger): Promise<boolean | undefined> {
         try {
             const state = await vault.getDiaryTrackingItems(date);
 

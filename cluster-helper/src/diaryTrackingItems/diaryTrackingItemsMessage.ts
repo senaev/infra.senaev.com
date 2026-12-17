@@ -1,3 +1,4 @@
+import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import {
     DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
@@ -18,7 +19,7 @@ const VALUES_PER_ROW = 6;
 const SCORE_PROPERTY_PREFIX = diaryScoreProperty('');
 
 export type DiaryTrackingItemButtonPress =
-    | { kind: 'value'; date: DateString; id: string; value: number }
+    | { kind: 'value'; date: DateString; id: string; value: Integer }
     /** The button with the name of a score, above its values. */
     | { kind: 'name'; date: DateString; id: string };
 

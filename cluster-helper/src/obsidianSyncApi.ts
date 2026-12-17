@@ -1,3 +1,5 @@
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { TRANSPORT_TIMEOUT_MS } from 'senaev-utils/src/operations/operationLimits';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
@@ -199,7 +201,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     }
 
     /** Sets a diary tracking item of the daily note of `date`. */
-    async function setDiaryTrackingItem(value: { date: DateString; id: string; value: number }): Promise<void> {
+    async function setDiaryTrackingItem(value: { date: DateString; id: string; value: Integer }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/value', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -212,7 +214,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     }
 
     /** Keeps the id of the diary tracking items message in the daily note of `date`. */
-    async function setDiaryTrackingItemsMessage(message: { date: DateString; messageId: number }): Promise<void> {
+    async function setDiaryTrackingItemsMessage(message: { date: DateString; messageId: PositiveInteger }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/message', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },

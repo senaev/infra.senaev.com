@@ -1,3 +1,5 @@
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
+import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
@@ -28,13 +30,13 @@ export function watchDiaryTrackingItemsMessages({
     /** Whether the daily note of `date` keeps the id of a message. */
     hasMessage: (date: DateString) => Promise<boolean>;
     /** The modification time of the daily note of `date`, or `undefined` when there is none. */
-    readModifiedAt: (date: DateString) => Promise<number | undefined>;
+    readModifiedAt: (date: DateString) => Promise<UnixTimeMs | undefined>;
     notifyChanged: (date: DateString) => Promise<void>;
-    intervalMs: number;
+    intervalMs: Milliseconds;
 }): DiaryTrackingItemsMessageWatch {
     // The date of each watched daily note and the modification time that cluster-helper last got,
     // `null` until it got one.
-    const watched = new Map<DateString, number | null>();
+    const watched = new Map<DateString, UnixTimeMs | null>();
     let polling = false;
 
     function watchedDays(): DateString[] {
@@ -58,7 +60,7 @@ export function watchDiaryTrackingItemsMessages({
         watched.set(date, null);
     }
 
-    async function pollDate(date: DateString, lastModifiedAt: number | null): Promise<void> {
+    async function pollDate(date: DateString, lastModifiedAt: UnixTimeMs | null): Promise<void> {
         const modifiedAt = await readModifiedAt(date);
 
         if (modifiedAt === undefined) {

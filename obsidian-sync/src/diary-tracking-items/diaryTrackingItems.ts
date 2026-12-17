@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
@@ -75,7 +77,7 @@ export async function readDiaryTrackingItemsState(config: VaultToolsConfig, date
 }
 
 /** The id of the message of `date`, or `null` when there is none or no daily note. */
-export async function readDiaryTrackingItemsMessageIdOfDay(config: VaultToolsConfig, date: DateString, execution: CommandExecution): Promise<number | null> {
+export async function readDiaryTrackingItemsMessageIdOfDay(config: VaultToolsConfig, date: DateString, execution: CommandExecution): Promise<PositiveInteger | null> {
     const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
 
     return readDiaryTrackingItemsMessageId(frontmatter);
@@ -86,7 +88,7 @@ export async function setDiaryTrackingItem(
     config: VaultToolsConfig,
     {
         date, id, value,
-    }: { date: DateString; id: string; value: number },
+    }: { date: DateString; id: string; value: Integer },
     execution: CommandExecution
 ): Promise<void> {
     const state = await readDiaryTrackingItemsState(config, date, execution);
@@ -109,7 +111,7 @@ export async function setDiaryTrackingItem(
 /** Keeps `messageId` in the daily note of `date`, for good: the message of a day is sent once. */
 export async function setDiaryTrackingItemsMessageId(
     config: VaultToolsConfig,
-    { date, messageId }: { date: DateString; messageId: number },
+    { date, messageId }: { date: DateString; messageId: PositiveInteger },
     execution: CommandExecution
 ): Promise<void> {
     const path = dailyNotePath(date);
