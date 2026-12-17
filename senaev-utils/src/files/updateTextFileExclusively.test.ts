@@ -21,7 +21,7 @@ async function fileWith(content: string | Uint8Array): Promise<void> {
 const readText = (path: string) => readFile(path, 'utf8');
 
 /** An execution that records the paths it reports, and runs `onChanged` for each. */
-function recordingExecution(onChanged: () => void = () => {}) {
+function recordingExecution(onChanged: () => void) {
     const changedPaths: string[] = [];
     const execution = createCommandExecution({
         changedPath: (path) => {
@@ -39,7 +39,7 @@ function recordingExecution(onChanged: () => void = () => {}) {
 describe('updateTextFileExclusively', () => {
     it('passes the content to the update, writes its result and reports the change', async () => {
         await fileWith('old\n');
-        const { execution, changedPaths } = recordingExecution();
+        const { execution, changedPaths } = recordingExecution(() => {});
 
         const result = await updateTextFileExclusively({
             absolutePath: PATH,
@@ -59,7 +59,7 @@ describe('updateTextFileExclusively', () => {
 
     it('writes nothing when the update keeps the content or throws', async () => {
         await fileWith('same\n');
-        const { execution, changedPaths } = recordingExecution();
+        const { execution, changedPaths } = recordingExecution(() => {});
 
         const result = await updateTextFileExclusively({
             absolutePath: PATH,
@@ -134,7 +134,7 @@ describe('updateTextFileExclusively', () => {
         ],
     ])('refuses new content %s and leaves the file as it is', async (_name, after, code) => {
         await fileWith('old\n');
-        const { execution, changedPaths } = recordingExecution();
+        const { execution, changedPaths } = recordingExecution(() => {});
 
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
@@ -151,7 +151,7 @@ describe('updateTextFileExclusively', () => {
 
     it('writes nothing and fails with conflict when another process changes the file while the update runs', async () => {
         await fileWith('old\n');
-        const { execution, changedPaths } = recordingExecution();
+        const { execution, changedPaths } = recordingExecution(() => {});
 
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
