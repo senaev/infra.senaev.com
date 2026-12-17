@@ -6,7 +6,7 @@ import { invalidArguments, CommandError } from 'senaev-utils/src/commands/Comman
 import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 
 import type { CodeToolsConfig } from './codeToolsConfig';
@@ -61,7 +61,7 @@ async function replaceFile(input: { path: string; target: string; content: strin
     const {
         path, target, content, expectedHash,
     } = input;
-    const { before: original } = await updateTextFile({
+    const { before: original } = await updateTextFileExclusively({
         absolutePath: target,
         read: (filePath) => readTextFile(filePath, execution),
         update: (current) => {
@@ -89,26 +89,25 @@ export async function writeCommand(_config: CodeToolsConfig, input: WriteCommand
 
     execution.throwIfAborted();
 
-    return await withExclusiveFileWrite(target, async () => {
-        const { original, diff } = expectedHash === undefined
-            ? await createFile(path, content, execution)
-            : await replaceFile({
-                path,
-                target,
-                content,
-                expectedHash,
-            }, execution);
-
-        await execution.checkpoint();
-
-        return {
+    // A replacement takes the lock of the file inside updateTextFileExclusively.
+    const { original, diff } = expectedHash === undefined
+        ? await withExclusiveFileWrite(target, () => createFile(path, content, execution), execution)
+        : await replaceFile({
             path,
-            created: expectedHash === undefined,
-            changed: content !== original || expectedHash === undefined,
-            hash: hashContent(content),
-            ...diff,
-        };
-    }, execution);
+            target,
+            content,
+            expectedHash,
+        }, execution);
+
+    await execution.checkpoint();
+
+    return {
+        path,
+        created: expectedHash === undefined,
+        changed: content !== original || expectedHash === undefined,
+        hash: hashContent(content),
+        ...diff,
+    };
 }
 
 export type WriteCommandResult = Awaited<ReturnType<typeof writeCommand>>;

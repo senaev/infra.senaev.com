@@ -1,11 +1,8 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
-import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
@@ -63,7 +60,7 @@ async function planNote(
 }
 
 /**
- * Writes the planned note. An existing note goes through `updateTextFile`: when Obsidian or
+ * Writes the planned note. An existing note goes through `updateTextFileExclusively`: when Obsidian or
  * anything else changed it since the plan, the call fails with `conflict` and the note keeps
  * that change, and the note is read back after the write to check it.
  */
@@ -81,7 +78,7 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
     if (note.absolutePath !== undefined) {
         const diff = await result();
 
-        await updateTextFile({
+        await updateTextFileExclusively({
             absolutePath: note.absolutePath,
             read: (filePath) => readTextFile(filePath, execution),
             update: (current) => {
@@ -151,36 +148,29 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
 
     const paths = [...recordsByPath.keys()];
 
-    const absolutePaths = paths.map((path) => join(config.root, path));
-    // Read before the lock: it reads the whole vault. Both the template of a new daily note and the
-    // tracking items need it.
+    // It reads the whole vault. Both the template of a new daily note and the tracking items need it.
     const source = await readDailyContentSource(config, execution);
+    const notes: PlannedNote[] = [];
 
-    const written = await withExclusiveFileWrites(absolutePaths, async () => {
-        const notes: PlannedNote[] = [];
-
-        for (const path of paths) {
-            await execution.checkpoint();
-            const plannedNote = await planNote(config, [
-                path,
-                recordsByPath.get(path) ?? [],
-            ], execution, source);
-
-            notes.push(plannedNote);
-        }
-
+    for (const path of paths) {
         await execution.checkpoint();
+        const plannedNote = await planNote(config, [
+            path,
+            recordsByPath.get(path) ?? [],
+        ], execution, source);
 
-        const results = [];
+        notes.push(plannedNote);
+    }
 
-        for (const note of notes) {
-            const writtenNote = await writeNote(config, note, execution);
+    await execution.checkpoint();
 
-            results.push(writtenNote);
-        }
+    const written = [];
 
-        return results;
-    }, execution);
+    for (const note of notes) {
+        const writtenNote = await writeNote(config, note, execution);
+
+        written.push(writtenNote);
+    }
 
     const recordDates = input.records.map(({ date }) => date);
     const items = readTrackingItems(source);

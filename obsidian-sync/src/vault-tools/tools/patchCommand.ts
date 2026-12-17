@@ -1,10 +1,7 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { assertExpectedHash } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { replaceExactlyOnceAsync } from 'senaev-utils/src/files/textEdits';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 
@@ -99,61 +96,57 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
     const path = normalizeVaultPath(input.path, 'path');
     const { expectedHash, operations } = input;
 
-    const lockPath = join(config.root, path);
+    const absolutePath = await resolveExistingFile(config, path, execution);
+    const isNote = isNotePath(config, path);
 
-    return await withExclusiveFileWrite(lockPath, async () => {
-        const absolutePath = await resolveExistingFile(config, path, execution);
-        const isNote = isNotePath(config, path);
+    const {
+        before, after, changed,
+    } = await updateTextFileExclusively({
+        absolutePath,
+        read: async (filePath) => {
+            const bytes = await readFileBytes(filePath, execution, MAX_TEXT_BYTES);
 
-        const {
-            before, after, changed,
-        } = await updateTextFile({
-            absolutePath,
-            read: async (filePath) => {
-                const bytes = await readFileBytes(filePath, execution, MAX_TEXT_BYTES);
+            return decodeText(path, bytes);
+        },
+        update: async (original) => {
+            assertExpectedHash(original, expectedHash, 'note');
 
-                return decodeText(path, bytes);
-            },
-            update: async (original) => {
-                assertExpectedHash(original, expectedHash, 'note');
+            let updated = original;
 
-                let updated = original;
+            for (const operation of operations) {
+                await execution.checkpoint();
 
-                for (const operation of operations) {
-                    await execution.checkpoint();
-
-                    if (!isNote) {
-                        if (operation.type === 'append' && operation.section === undefined) {
-                            updated += operation.text;
-                        } else if (operation.type === 'replace') {
-                            updated = await replace(operation, execution)(updated);
-                        } else {
-                            throw invalidArguments('Non-Markdown files support only replace and append without section');
-                        }
+                if (!isNote) {
+                    if (operation.type === 'append' && operation.section === undefined) {
+                        updated += operation.text;
+                    } else if (operation.type === 'replace') {
+                        updated = await replace(operation, execution)(updated);
                     } else {
-                        updated = await buildOperation(operation, execution)(updated);
+                        throw invalidArguments('Non-Markdown files support only replace and append without section');
                     }
+                } else {
+                    updated = await buildOperation(operation, execution)(updated);
                 }
+            }
 
-                const updatedBytes = Buffer.from(updated);
+            const updatedBytes = Buffer.from(updated);
 
-                decodeText(path, updatedBytes);
+            decodeText(path, updatedBytes);
 
-                return updated;
-            },
-            published: () => execution.changedPath(path),
-            execution,
-        });
+            return updated;
+        },
+        published: () => execution.changedPath(path),
+        execution,
+    });
 
-        const diff = await createFileDiffAsync(path, before, after, execution);
+    const diff = await createFileDiffAsync(path, before, after, execution);
 
-        // No new hash on purpose: the next edit must start from a fresh read.
-        return {
-            path,
-            changed,
-            ...diff,
-        };
-    }, execution);
+    // No new hash on purpose: the next edit must start from a fresh read.
+    return {
+        path,
+        changed,
+        ...diff,
+    };
 }
 
 export type PatchCommandResult = Awaited<ReturnType<typeof patchCommand>>;

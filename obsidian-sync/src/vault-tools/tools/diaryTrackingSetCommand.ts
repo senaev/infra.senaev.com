@@ -1,11 +1,8 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
-import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     type DiaryTrackingItem,
@@ -148,54 +145,46 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
     }
 
     const dates = [...valuesByDate.keys()];
-    const absolutePaths = dates.map((date) => {
-        const path = dailyNotePath(date);
+    const notes: PlannedNote[] = [];
 
-        return join(config.root, path);
-    });
+    for (const date of dates) {
+        await execution.checkpoint();
+        const values = valuesByDate.get(date) ?? [];
+        const note = await planNote(config, date, values, execution);
 
-    return await withExclusiveFileWrites(absolutePaths, async () => {
-        const notes: PlannedNote[] = [];
+        notes.push(note);
+    }
 
-        for (const date of dates) {
-            await execution.checkpoint();
-            const values = valuesByDate.get(date) ?? [];
-            const note = await planNote(config, date, values, execution);
+    const results = [];
 
-            notes.push(note);
-        }
+    for (const note of notes) {
+        const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
 
-        const results = [];
+        if (note.changes.length > 0) {
+            await updateTextFileExclusively({
+                absolutePath: note.absolutePath,
+                read: (filePath) => readTextFile(filePath, execution),
+                update: (current) => {
+                    if (current !== note.before) {
+                        throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
+                    }
 
-        for (const note of notes) {
-            const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
-
-            if (note.changes.length > 0) {
-                await updateTextFile({
-                    absolutePath: note.absolutePath,
-                    read: (filePath) => readTextFile(filePath, execution),
-                    update: (current) => {
-                        if (current !== note.before) {
-                            throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
-                        }
-
-                        return note.after;
-                    },
-                    published: () => execution.changedPath(note.path),
-                    execution,
-                });
-            }
-
-            results.push({
-                date: note.date,
-                path: note.path,
-                changes: note.changes,
-                ...diff,
+                    return note.after;
+                },
+                published: () => execution.changedPath(note.path),
+                execution,
             });
         }
 
-        return { notes: results };
-    }, execution);
+        results.push({
+            date: note.date,
+            path: note.path,
+            changes: note.changes,
+            ...diff,
+        });
+    }
+
+    return { notes: results };
 }
 
 export type DiaryTrackingSetCommandResult = Awaited<ReturnType<typeof diaryTrackingSetCommand>>;
