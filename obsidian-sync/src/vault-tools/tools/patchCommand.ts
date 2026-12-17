@@ -5,7 +5,7 @@ import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { assertExpectedHash } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { replaceExactlyOnceAsync } from 'senaev-utils/src/files/textEdits';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 
@@ -102,7 +102,7 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
 
     const lockPath = join(config.root, path);
 
-    return await withFileMutation(lockPath, async () => {
+    return await withExclusiveFileWrite(lockPath, async () => {
         const absolutePath = await resolveExistingFile(config, path, execution);
         const originalBytes = await readFileBytes(absolutePath, execution, MAX_TEXT_BYTES);
 

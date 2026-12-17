@@ -11,10 +11,11 @@ import {
     it,
     vi,
 } from 'vitest';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { createCertificates, type Certificates } from './certificates';
 import { createMitmProxy, type LogEntry } from './proxy';
-import { parseRules, type ValueSource } from './rules';
+import type { HeaderRules, ValueSource } from './rules';
 
 const HOST = 'api.test';
 const realHttpsRequest = https.request;
@@ -269,6 +270,46 @@ describe('mitm proxy', () => {
         });
     });
 
+    it('forwards a plain request to a rule host over HTTPS with the secret', async () => {
+        await withProxy({}, async (proxyPort) => {
+            const response = await send({
+                host: '127.0.0.1',
+                port: proxyPort,
+                method: 'POST',
+                path: `/forward/${HOST}/v1/chat?stream=true`,
+                headers: { authorization: 'token placeholder' },
+            }, 'hello');
+            const echo = JSON.parse(response.body) as Echo;
+
+            expect(response.status).toBe(201);
+            expect(echo).toMatchObject({
+                method: 'POST',
+                url: '/v1/chat?stream=true',
+                body: 'hello',
+            });
+            expect(echo.headers).toMatchObject({
+                authorization: SECRET,
+                host: HOST,
+            });
+        });
+    });
+
+    it('refuses to forward to a host without a rule', async () => {
+        await withProxy({}, async (proxyPort) => {
+            const response = await send({
+                host: '127.0.0.1',
+                port: proxyPort,
+                path: '/forward/other.test/v1',
+                headers: {},
+            });
+
+            expect(response).toEqual({
+                status: 403,
+                body: 'No rule for other.test.\n',
+            });
+        });
+    });
+
     it('logs requests without headers or query', async () => {
         const logs: LogEntry[] = [];
 
@@ -348,7 +389,18 @@ async function withSecretProxy(
     { upstreamCa = upstreamCertificates.caCertificate, logs = [] }: ProxyTestOptions,
     run: (proxyPort: number) => Promise<void>
 ): Promise<void> {
-    const rules = parseRules(`{"${HOST}": {"authorization": "token \${SECRET}"}}`, { SECRET: secret });
+    const source: ValueSource = isString(secret) ? () => Promise.resolve(secret) : secret;
+    const authorization = async () => {
+        const value = await source();
+
+        return `token ${value}`;
+    };
+    const rules: HeaderRules = new Map([
+        [
+            HOST,
+            { authorization },
+        ],
+    ]);
     const proxy = createMitmProxy({
         rules,
         certificates: proxyCertificates,

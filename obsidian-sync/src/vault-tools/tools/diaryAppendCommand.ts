@@ -5,7 +5,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { withFileMutations } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
@@ -156,7 +156,7 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
     // tracking items need it.
     const source = await readDailyContentSource(config, execution);
 
-    const written = await withFileMutations(absolutePaths, async () => {
+    const written = await withExclusiveFileWrites(absolutePaths, async () => {
         const notes: PlannedNote[] = [];
 
         for (const path of paths) {

@@ -1,6 +1,8 @@
 import { findMonthMilestone } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { readAliases } from '../vault-tools/markdown/frontmatter';
+
 import {
     addDays, type CalendarDay, formatIsoCalendarDay,
 } from './calendarDay';
@@ -18,11 +20,12 @@ export interface VaultNote {
 export interface Milestone {
     fileName: string;
     path: string;
+    aliases: string[];
     /** The frontmatter property of the milestone type, e.g. `birthday`. */
     type: string;
-    /** Years since the date; `null` for a placeholder year, a calculated date or a month milestone. */
+    /** `null` for a placeholder year, a calculated date or a month milestone. */
     age: number | null;
-    /** Months since the date for a month milestone (`monthMilestones` in the config), else `null`. */
+    /** Set only for a month milestone (`monthMilestones` in the config). */
     ageMonths: number | null;
     emoji: string;
 }
@@ -144,6 +147,7 @@ function collectDayMilestones(notes: readonly VaultNote[], scan: DayScan): DayMi
             milestones.push({
                 fileName: note.basename,
                 path: note.path,
+                aliases: readAliases(note.frontmatter),
                 type: type.property,
                 age: match.age ?? null,
                 ageMonths: match.ageMonths ?? null,

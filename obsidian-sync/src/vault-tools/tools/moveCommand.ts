@@ -5,7 +5,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withFileMutations } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
@@ -237,7 +237,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
         throw new Error(`Could not read "${path}"`);
     }
 
-    return withFileMutations([
+    return withExclusiveFileWrites([
         oldAbsolutePath,
         join(config.root, newPath),
         ...updates.flatMap((update) => [

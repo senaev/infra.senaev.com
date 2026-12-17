@@ -10,6 +10,7 @@ function milestone(overrides: Partial<Milestone>): Milestone {
     return {
         fileName: '@x',
         path: '_people/@x.md',
+        aliases: [],
         type: 'birthday',
         age: null,
         ageMonths: null,
@@ -36,11 +37,11 @@ describe('formatDailyOverview', () => {
         const overviewResult = overview(
             [
                 milestone({
-                    fileName: '@yavladimirov',
+                    fileName: '@alice',
                     age: 39,
                 }),
                 milestone({
-                    fileName: '@sk-danil',
+                    fileName: '@bob-smith',
                     age: 37,
                 }),
             ],
@@ -58,8 +59,8 @@ describe('formatDailyOverview', () => {
             '## 🔔 Доброе утро субботы, 29 ноября',
             '',
             '### Сегодня',
-            '- ==@\u2060yavladimirov== birthday (39) 🥳',
-            '- ==@\u2060sk-danil== birthday (37) 🥳',
+            '- ==@\u2060alice== birthday (39) 🥳',
+            '- ==@\u2060bob\\-smith== birthday (37) 🥳',
             '',
             '### Завтра',
             '- ==Mother\'s Day== 🔜',
@@ -180,6 +181,46 @@ describe('formatDailyOverview', () => {
         const formattedDailyOverview = formatDailyOverview(overviewResult);
 
         expect(formattedDailyOverview).toContain('- ==@\u2060anna & @\u2060bob== birthday 🥳');
+    });
+
+    it('lists the aliases after the note name, in one row', () => {
+        const overviewResult = overview(
+            [
+                milestone({
+                    fileName: '@mom',
+                    aliases: [
+                        'Мама',
+                        'Mom',
+                    ],
+                    age: 62,
+                }),
+            ],
+            [
+                milestone({
+                    fileName: 'Day',
+                    aliases: ['Some Day'],
+                    type: 'holiday',
+                }),
+            ]
+        );
+        const text = formatDailyOverview(overviewResult);
+
+        expect(text).toContain('- ==@⁠mom== (Мама, Mom) birthday (62) 🥳');
+        expect(text).toContain('- ==Day== (Some Day) 🔜');
+    });
+
+    it('shows no parentheses for a note without aliases', () => {
+        const overviewResult = overview([milestone({ aliases: [] })], []);
+        const text = formatDailyOverview(overviewResult);
+
+        expect(text).toContain('- ==@⁠x== birthday 🥳');
+    });
+
+    it('escapes markdown and breaks @usernames in the aliases', () => {
+        const overviewResult = overview([milestone({ aliases: ['*Bob* @bob'] })], []);
+        const text = formatDailyOverview(overviewResult);
+
+        expect(text).toContain('- ==@⁠x== (\\*Bob\\* @⁠bob) birthday 🥳');
     });
 
     it('escapes markdown characters in the note name', () => {

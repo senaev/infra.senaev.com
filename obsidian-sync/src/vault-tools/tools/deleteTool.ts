@@ -7,7 +7,7 @@ import { readExpectedHash } from 'senaev-utils/src/toolServer/expectedHashArgume
 import { requiredNonEmptyString } from 'senaev-utils/src/toolServer/toolArguments';
 import { prepareNewFilePath } from 'senaev-utils/src/files/rootRelativePath';
 import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
-import { withFileMutations } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
@@ -34,7 +34,7 @@ function parse(input: unknown) {
 async function trash(config: VaultToolsConfig, input: ReturnType<typeof parse>, execution: CommandExecution) {
     const trashPath = `.trash/mcp/${randomUUID()}/${input.path}`;
 
-    return await withFileMutations([
+    return await withExclusiveFileWrites([
         join(config.root, input.path),
         join(config.root, trashPath),
     ], async () => {

@@ -64,11 +64,11 @@ spec:
             type: DirectoryOrCreate
         - name: completed
           hostPath:
-            path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.qbittorrent.volumePath }}{{ .Values.qbittorrent.paths.completed }}
+            path: {{ include "senaev-com.mediaPath" . }}{{ .Values.qbittorrent.paths.completed }}
             type: DirectoryOrCreate
         - name: never-remove
           hostPath:
-            path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.qbittorrent.volumePath }}{{ .Values.qbittorrent.paths.neverRemove }}
+            path: {{ include "senaev-com.mediaPath" . }}{{ .Values.qbittorrent.paths.neverRemove }}
             type: DirectoryOrCreate
 ---
 apiVersion: v1

@@ -29,7 +29,6 @@ function milestonesOn(notes: VaultNote[], isoDay: string, invalidRules: string[]
     });
 }
 
-/** `fileName type age` per milestone, so a test reads as one line per milestone. */
 function summaryOn(notes: VaultNote[], isoDay: string): { today: string[]; tomorrow: string[] } {
     const { today, tomorrow } = milestonesOn(notes, isoDay);
 
@@ -46,8 +45,19 @@ function summaryOn(notes: VaultNote[], isoDay: string): { today: string[]; tomor
 describe('collectMilestones', () => {
     it('returns both days with their dates and every field of a milestone', () => {
         const notes = [
-            note('_people/@mom.md', { birthday: '1964-04-14' }),
-            note('_wiki/milestones/Day.md', { holiday: '0001-04-15' }),
+            note('_people/@mom.md', {
+                birthday: '1964-04-14',
+                aliases: [
+                    'Мама',
+                    ' ',
+                    42,
+                    'Mom ',
+                ],
+            }),
+            note('_wiki/milestones/Day.md', {
+                holiday: '0001-04-15',
+                aliases: 'Some Day',
+            }),
         ];
 
         const milestonesOnResult = milestonesOn(notes, '2026-04-14');
@@ -59,6 +69,10 @@ describe('collectMilestones', () => {
                     {
                         fileName: '@mom',
                         path: '_people/@mom.md',
+                        aliases: [
+                            'Мама',
+                            'Mom',
+                        ],
                         type: 'birthday',
                         age: 62,
                         ageMonths: null,
@@ -72,6 +86,7 @@ describe('collectMilestones', () => {
                     {
                         fileName: 'Day',
                         path: '_wiki/milestones/Day.md',
+                        aliases: ['Some Day'],
                         type: 'holiday',
                         age: null,
                         ageMonths: null,

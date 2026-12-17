@@ -2,7 +2,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
@@ -29,7 +29,7 @@ async function readOrEmpty(path: string): Promise<string> {
 export async function prependReminderLine(line: string): Promise<void> {
     const execution = createCommandExecution();
 
-    await withFileMutation(REMINDERS_FILE_PATH, async () => {
+    await withExclusiveFileWrite(REMINDERS_FILE_PATH, async () => {
         const remindersDirectory = dirname(REMINDERS_FILE_PATH);
 
         await mkdir(remindersDirectory, { recursive: true });

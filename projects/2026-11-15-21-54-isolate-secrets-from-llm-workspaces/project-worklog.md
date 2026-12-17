@@ -1,5 +1,82 @@
 # Worklog
 
+## 2026-12-16 21:30 — old credentials revoked
+
+The user said in chat that they revoked all old tokens and secrets: the SSH key on GitHub and
+`TELEGRAM_OPENCODE_SSH_PRIVATE_KEY` in Vault, and the token in the Codex session log of
+2026-11-22. `GH_TOKEN` was revoked earlier, on 2026-12-10. Left in the project:
+`OPENCODE_PASSWORD`, the shared `opencode-data` folder and deleting the old `mitm-proxy` package.
+
+## 2026-12-16 20:58 — API keys through the sidecar verified (PR #485 deployed)
+
+PR #485 (`e57724ea`) was merged by the user's Approve with auto-merge, and its Deploy run
+succeeded. The agent pods restarted at about 18:03 and stay `Running` with 0 restarts. In the
+`claude-code` container, `git fetch` and a dry-run push to a new branch worked, so the
+`github.com` rule, now in the code, adds the app credentials. The sidecars started with:
+
+```
+senaev-opencode-telegram  "hosts":"github.com,api.github.com,uploads.github.com,api.groq.com,openrouter.ai"
+senaev-omp-web            "hosts":"github.com,api.github.com,uploads.github.com,api.groq.com,openrouter.ai"
+galkin-omp-web            "hosts":"api.groq.com,openrouter.ai"
+```
+
+The user then sent voice messages in OMP and to the OpenCode Telegram bot. The `llm-secrets`
+logs (node-shell, approved by the user):
+
+```
+== senaev-opencode-telegram llm-secrets
+{"event":"request","host":"api.groq.com","method":"POST","path":"/openai/v1/audio/transcriptions","status":200,"ms":555}
+{"event":"request","host":"api.groq.com","method":"POST","path":"/openai/v1/audio/transcriptions","status":200,"ms":606}
+{"event":"request","host":"openrouter.ai","method":"POST","path":"/api/v1/chat/completions","status":200,"ms":1137}
+...
+== senaev-omp-web llm-secrets
+{"event":"request","host":"openrouter.ai","method":"GET","path":"/api/v1/models","status":200,"ms":1040}
+...
+{"event":"request","host":"api.groq.com","method":"POST","path":"/openai/v1/audio/transcriptions","status":200,"ms":558}
+{"event":"request","host":"openrouter.ai","method":"POST","path":"/api/v1/responses","status":200,"ms":1194}
+== bot
+[Voice] Transcribed audio: 7 chars
+[Voice] Transcribed audio: 40 chars
+```
+
+Speech-to-text and the LLM calls of OpenCode and OMP go through `/forward/` with the keys that
+only the sidecar holds; the apps send placeholders. Later the user checked galkin's OMP (no
+`git`, sidecar with only `api.groq.com` and `openrouter.ai`) and reported that it worked; its
+logs were not read.
+
+## 2026-12-16 17:38 UTC — auto-merge; shared helpers of the agent templates
+
+The user turned on auto-merge and branch deletion in the repository and changed the ruleset of
+`main`. Read back through the API:
+
+```
+{"allow_auto_merge":true,"delete_branch_on_merge":true}
+{"checks":{"contexts":["check / Lint, Typecheck, Test, Syntax","plan"],"strict_required_status_checks_policy":false},
+ "pr":{"dismiss_stale_reviews_on_push":true,"require_last_push_approval":false,"required_approving_review_count":1,"required_review_thread_resolution":true}}
+```
+
+"Approval of the most recent push" stays off: the user is the only approver and could not approve
+a pull request they pushed to last; dismissing stale approvals covers pushes after the approval.
+`AGENTS.md` (Merging) now says: turn on auto-merge after the review loop, and the user's Approve
+merges.
+
+In PR #485 the repeated pod blocks of the agent templates moved into helpers in `_workspace.tpl`
+(`reloadAnnotations`, `gitEnv`, `agentVolumeMounts`, `agentVolumes`). The render, compared
+object by object with lists sorted, differs only in `readOnly: true` on the `/AGENTS.md` and
+`/CLAUDE.md` mounts of Code Tools and OpenCode.
+
+Then, at the user's request, the rules moved into the code of the sidecar (`rules.ts`):
+`MITM_RULES` and `llmSecrets.rules` are gone. The GitHub rules come from the GitHub App in the
+code, and the chart passes only `LLM_SECRETS_API_KEYS` (host → key name), so every header format
+is in tested code. The render differs only in that env:
+
+```
+<             - name: MITM_RULES
+>             - name: LLM_SECRETS_API_KEYS
+>               value: "{\"api.groq.com\":\"GROQ_API_KEY\",\"openrouter.ai\":\"OPENROUTER_API_KEY\"}"   (OpenCode, OMP ×2)
+>               value: "{}"   (Claude Code, Codex, Code Tools)
+```
+
 ## 2026-12-14 UTC — git over HTTPS works; `ssh-agent` sidecar removed
 
 PR #461 (`a4ae469d`) was deployed on 2026-12-12. The Deploy run failed only on Jellyfin and

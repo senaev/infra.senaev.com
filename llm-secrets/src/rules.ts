@@ -1,16 +1,14 @@
 import { validateHeaderValue } from 'node:http';
 
 import { isObject } from 'senaev-utils/src/types/Object/Object';
-import { isEmptyObject } from 'senaev-utils/src/utils/Object/isEmptyObject';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 export type ValueSource = () => Promise<string>;
+/** host → the headers that the proxy sets on each request to it. */
 export type HeaderRules = ReadonlyMap<string, Readonly<Record<string, ValueSource>>>;
-export type Variables = Readonly<Record<string, string | ValueSource | undefined>>;
 
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
-const HEADER_NAME = /^[a-z0-9-]+$/;
-const VARIABLE = /\$\{([A-Z0-9_]+)\}/g;
+const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
 
 export const HOP_BY_HOP_HEADERS: ReadonlySet<string> = new Set([
     'connection',
@@ -24,94 +22,107 @@ export const HOP_BY_HOP_HEADERS: ReadonlySet<string> = new Set([
     'upgrade',
 ]);
 
-export function parseRules(json: string, variables: Variables): HeaderRules {
+/**
+ * The rules of the API keys: `json` maps a host to the name of the env variable with its key,
+ * and the host gets `authorization: Bearer <key>`.
+ */
+export function createApiKeyRules(json: string, env: Readonly<Record<string, string | undefined>>): HeaderRules {
     const parsed: unknown = JSON.parse(json);
 
-    if (!isObject(parsed) || isEmptyObject(parsed)) {
-        throw new Error('MITM_RULES must be a JSON object with at least one host');
+    if (!isObject(parsed)) {
+        throw new Error('LLM_SECRETS_API_KEYS must be a JSON object: host → env variable');
     }
 
     const rules = new Map<string, Record<string, ValueSource>>();
 
     for (const [
         host,
-        headers,
+        variable,
     ] of Object.entries(parsed)) {
         if (!HOST.test(host)) {
-            throw new Error(`MITM_RULES: "${host}" is not a lower-case host name`);
+            throw new Error(`LLM_SECRETS_API_KEYS: "${host}" is not a lower-case host name`);
         }
 
-        if (!isObject(headers) || isEmptyObject(headers)) {
-            throw new Error(`MITM_RULES: ${host} must have an object with at least one header`);
+        if (!isString(variable) || !VARIABLE.test(variable)) {
+            throw new Error(`LLM_SECRETS_API_KEYS: ${host} must name an env variable`);
         }
 
-        const resolved: Record<string, ValueSource> = {};
+        const key = env[variable];
 
-        for (const [
-            name,
-            template,
-        ] of Object.entries(headers)) {
-            if (!HEADER_NAME.test(name) || name === 'host' || HOP_BY_HOP_HEADERS.has(name)) {
-                throw new Error(`MITM_RULES: ${host} cannot set the header "${name}"`);
-            }
-
-            if (!isString(template)) {
-                throw new Error(`MITM_RULES: ${host} header ${name} must be a string`);
-            }
-
-            resolved[name] = createHeaderValue(`MITM_RULES: ${host} header ${name}`, name, template, variables);
+        if (!key) {
+            throw new Error(`LLM_SECRETS_API_KEYS: ${host} needs the environment variable ${variable}`);
         }
 
-        rules.set(host, resolved);
+        const value = checkHeaderValue(`LLM_SECRETS_API_KEYS: ${host}`, `Bearer ${key}`);
+
+        rules.set(host, { authorization: () => Promise.resolve(value) });
     }
 
     return rules;
 }
 
-function createHeaderValue(label: string, name: string, template: string, variables: Variables): ValueSource {
-    const parts: Array<string | ValueSource> = [];
-    let end = 0;
+/** The rules of the GitHub App: git over HTTPS, the API and uploads, with an installation token. */
+export function createGitHubRules(appToken: ValueSource): HeaderRules {
+    const label = 'GitHub App token';
+    const token = async (prefix: string) => {
+        const value = await appToken();
 
-    for (const match of template.matchAll(VARIABLE)) {
-        const variable = match[1] ?? '';
-        const value = variables[variable];
+        return checkHeaderValue(label, `${prefix} ${value}`);
+    };
+    const git = async () => {
+        const value = await appToken();
+        const credentials = Buffer.from(`x-access-token:${value}`).toString('base64');
 
-        if (!value) {
-            throw new Error(`${label} needs the environment variable ${variable}`);
-        }
-
-        const text = template.slice(end, match.index);
-
-        parts.push(text, value);
-        end = match.index + match[0].length;
-    }
-
-    const rest = template.slice(end);
-
-    parts.push(rest);
-
-    const validate = (value: string): string => {
-        try {
-            validateHeaderValue(name, value);
-        } catch {
-            throw new Error(`${label} has an invalid value`);
-        }
-
-        return value;
+        return checkHeaderValue(label, `Basic ${credentials}`);
     };
 
-    if (parts.every(isString)) {
-        const joined = parts.join('');
-        const value = validate(joined);
+    return new Map([
+        [
+            'github.com',
+            { authorization: git },
+        ],
+        [
+            'api.github.com',
+            { authorization: () => token('token') },
+        ],
+        [
+            'uploads.github.com',
+            { authorization: () => token('token') },
+        ],
+    ]);
+}
 
-        return () => Promise.resolve(value);
+/** All rules in one table; a host may have only one rule. */
+export function mergeRules(...groups: HeaderRules[]): HeaderRules {
+    const rules = new Map<string, Readonly<Record<string, ValueSource>>>();
+
+    for (const group of groups) {
+        for (const [
+            host,
+            headers,
+        ] of group) {
+            if (rules.has(host)) {
+                throw new Error(`Two rules for ${host}`);
+            }
+
+            rules.set(host, headers);
+        }
     }
 
-    return async () => {
-        const pending = parts.map((part) => isString(part) ? Promise.resolve(part) : part());
-        const values = await Promise.all(pending);
-        const joined = values.join('');
+    if (rules.size === 0) {
+        throw new Error('No rules: set LLM_SECRETS_API_KEYS or the GitHub App');
+    }
 
-        return validate(joined);
-    };
+    return rules;
+}
+
+/** Throws without the value, so that a secret never gets into a log. */
+function checkHeaderValue(label: string, value: string): string {
+    try {
+        validateHeaderValue('authorization', value);
+    } catch {
+        throw new Error(`${label} makes an invalid header value`);
+    }
+
+    return value;
 }

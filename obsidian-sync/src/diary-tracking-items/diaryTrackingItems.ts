@@ -6,7 +6,7 @@ import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateStri
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState, type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
@@ -121,7 +121,7 @@ export async function setDiaryTrackingItemsMessageId(
         throw new CommandError('not_found', `There is no daily note for ${date}`);
     }
 
-    await withFileMutation(absolutePath, async () => {
+    await withExclusiveFileWrite(absolutePath, async () => {
         const before = await readTextFile(absolutePath, execution);
         const after = setFrontmatterProperties(before, { [DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY]: messageId });
 

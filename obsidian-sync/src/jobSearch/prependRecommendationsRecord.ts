@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { JOB_SEARCH_RECOMMENDATIONS_LOG_PATH } from '../vaultPaths';
@@ -17,7 +17,7 @@ import { hasRecord, insertRecordAfterHeader } from './insertRecordAfterHeader';
 export async function prependRecommendationsRecord(heading: string, text: string): Promise<boolean> {
     const execution = createCommandExecution();
 
-    return await withFileMutation(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, async () => {
+    return await withExclusiveFileWrite(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, async () => {
         const content = await readFile(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, 'utf8');
 
         if (hasRecord(content, heading)) {
