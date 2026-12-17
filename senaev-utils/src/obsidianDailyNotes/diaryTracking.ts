@@ -99,8 +99,8 @@ export function isAskedToday(item: DiaryTrackingItem, partOfDay: DiaryPartOfDay)
     return SECTIONS_TO_ASK[partOfDay].includes(item.section);
 }
 
-/** The hour (0–23) and the local time `YYYY-MM-DDTHH:mm` of `now` in `timeZone`. */
-export function localTime(timeZone: string, now: Date): { hour: number; time: string } {
+/** The day, the hour (0–23) and the local time `YYYY-MM-DDTHH:mm` of `now` in `timeZone`. */
+export function localTime(timeZone: string, now: Date): { date: DateString; hour: number; time: string } {
     // `YYYY-MM-DD HH:mm`, the same local time as the diary record timestamps.
     const timestamp = formatRecordTimestamp(now, timeZone);
     const [
@@ -111,6 +111,7 @@ export function localTime(timeZone: string, now: Date): { hour: number; time: st
     const hour = clock.slice(0, 2);
 
     return {
+        date: day,
         hour: Number(hour),
         time: `${day}T${clock}`,
     };

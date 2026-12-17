@@ -42,7 +42,9 @@ export function utcDateToDateString(date: Date): DateString {
 }
 
 /** Today in the given time zone, e.g. `Europe/Madrid`. */
-export function todayDateString(timeZone: string, now: Date = new Date()): DateString {
+export function todayDateString(timeZone: string): DateString {
+    const now = new Date();
+
     // `en-CA` formats a date as `YYYY-MM-DD`.
     return new Intl.DateTimeFormat('en-CA', {
         timeZone,
