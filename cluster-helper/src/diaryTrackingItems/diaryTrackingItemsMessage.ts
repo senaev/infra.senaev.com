@@ -1,3 +1,4 @@
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import {
     DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
@@ -17,9 +18,9 @@ const VALUES_PER_ROW = 6;
 const SCORE_PROPERTY_PREFIX = diaryScoreProperty('');
 
 export type DiaryTrackingItemButtonPress =
-    | { kind: 'value'; date: string; id: string; value: number }
+    | { kind: 'value'; date: DateString; id: string; value: number }
     /** The button with the name of a score, above its values. */
-    | { kind: 'name'; date: string; id: string };
+    | { kind: 'name'; date: DateString; id: string };
 
 function callbackData(parts: readonly (string | number)[]): string {
     const data = `${DIARY_TRACKING_ITEM_CALLBACK_PREFIX}${parts.join(':')}`;
@@ -35,7 +36,7 @@ function scoreName(id: string): string {
     return id.startsWith(SCORE_PROPERTY_PREFIX) ? id.slice(SCORE_PROPERTY_PREFIX.length) : id;
 }
 
-function scoreButtons(date: string, score: DiaryTrackingItemState): InlineKeyboardButton[][] {
+function scoreButtons(date: DateString, score: DiaryTrackingItemState): InlineKeyboardButton[][] {
     const name = scoreName(score.id);
     const values = Array.from({ length: DIARY_SCORE_MAX - DIARY_SCORE_MIN + 1 }, (_, index) => DIARY_SCORE_MIN + index);
     const rows: InlineKeyboardButton[][] = [

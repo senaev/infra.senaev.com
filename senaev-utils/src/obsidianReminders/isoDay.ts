@@ -1,9 +1,8 @@
-/** A calendar day as `YYYY-MM-DD`; it compares chronologically as a string. */
-export type IsoDay = string;
+import type { DateString } from '../types/Time/DateString/DateString';
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-export function isoDayToUtcDate(day: IsoDay): Date {
+export function isoDayToUtcDate(day: DateString): Date {
     const match = ISO_DAY.exec(day);
 
     if (match === null) {
@@ -22,23 +21,12 @@ export function isoDayToUtcDate(day: IsoDay): Date {
     return date;
 }
 
-export function utcDateToIsoDay(date: Date): IsoDay {
+export function utcDateToIsoDay(date: Date): DateString {
     return date.toISOString().slice(0, 10);
 }
 
-/** A strict `YYYY-MM-DD` of a day that exists, so `2027-03-00` and `2026-02-30` are not. */
-export function isIsoDay(value: string): boolean {
-    if (!ISO_DAY.test(value)) {
-        return false;
-    }
-
-    const date = isoDayToUtcDate(value);
-
-    return utcDateToIsoDay(date) === value;
-}
-
 /** Today in the given time zone, e.g. `Europe/Madrid`. */
-export function todayIsoDay(timeZone: string, now: Date = new Date()): IsoDay {
+export function todayIsoDay(timeZone: string, now: Date = new Date()): DateString {
     // `en-CA` formats a date as `YYYY-MM-DD`.
     return new Intl.DateTimeFormat('en-CA', {
         timeZone,

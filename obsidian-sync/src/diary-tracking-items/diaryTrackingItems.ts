@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
@@ -20,7 +21,7 @@ import { diaryTrackingSetCommand } from '../vault-tools/tools/diaryTrackingSetCo
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 /** The frontmatter of the daily note of `date`, or `undefined` when there is no daily note. */
-async function readDailyNoteFrontmatter(config: VaultToolsConfig, date: string, execution: CommandExecution) {
+async function readDailyNoteFrontmatter(config: VaultToolsConfig, date: DateString, execution: CommandExecution) {
     const path = dailyNotePath(date);
     const absolutePath = await findExistingNote(config, path, execution);
 
@@ -34,7 +35,7 @@ async function readDailyNoteFrontmatter(config: VaultToolsConfig, date: string, 
 }
 
 /** The scores that the daily note of `date` has, with their values, and the id of its message. */
-export async function readDiaryTrackingItemsState(config: VaultToolsConfig, date: string, execution: CommandExecution): Promise<DiaryTrackingItemsState> {
+export async function readDiaryTrackingItemsState(config: VaultToolsConfig, date: DateString, execution: CommandExecution): Promise<DiaryTrackingItemsState> {
     const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
 
     if (frontmatter === undefined) {
@@ -74,7 +75,7 @@ export async function readDiaryTrackingItemsState(config: VaultToolsConfig, date
 }
 
 /** The id of the message of `date`, or `null` when there is none or no daily note. */
-export async function readDiaryTrackingItemsMessageIdOfDay(config: VaultToolsConfig, date: string, execution: CommandExecution): Promise<number | null> {
+export async function readDiaryTrackingItemsMessageIdOfDay(config: VaultToolsConfig, date: DateString, execution: CommandExecution): Promise<number | null> {
     const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
 
     return readDiaryTrackingItemsMessageId(frontmatter);
@@ -85,7 +86,7 @@ export async function setDiaryTrackingItem(
     config: VaultToolsConfig,
     {
         date, id, value,
-    }: { date: string; id: string; value: number },
+    }: { date: DateString; id: string; value: number },
     execution: CommandExecution
 ): Promise<void> {
     const state = await readDiaryTrackingItemsState(config, date, execution);
@@ -108,7 +109,7 @@ export async function setDiaryTrackingItem(
 /** Keeps `messageId` in the daily note of `date`, for good: the message of a day is sent once. */
 export async function setDiaryTrackingItemsMessageId(
     config: VaultToolsConfig,
-    { date, messageId }: { date: string; messageId: number },
+    { date, messageId }: { date: DateString; messageId: number },
     execution: CommandExecution
 ): Promise<void> {
     const path = dailyNotePath(date);

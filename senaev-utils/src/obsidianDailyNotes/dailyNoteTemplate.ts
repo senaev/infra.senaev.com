@@ -1,5 +1,4 @@
-import { isIsoDay } from '../obsidianReminders/isoDay';
-import { isString } from '../utils/String/isString';
+import { type DateString, isDateString } from '../types/Time/DateString/DateString';
 
 import {
     type ReminderNote, type ReminderSource, hasReminder, renderReminders,
@@ -24,14 +23,9 @@ export const DAILY_NOTE_FOLDER = 'periodic/day/';
  */
 export const DIARY_RECORD_MARKER = '⬆️ Daily Note ⬆️';
 
-/** A string with a strict `YYYY-MM-DD` of a day that exists, e.g. `2026-08-01` but not `2026-02-30`. */
-export function isDailyNoteDate(value: unknown): value is string {
-    return isString(value) && isIsoDay(value);
-}
-
 /** The vault-relative path of the daily note of a day, e.g. `periodic/day/2026-08-01.md`. */
-export function dailyNotePath(day: string): string {
-    if (!isDailyNoteDate(day)) {
+export function dailyNotePath(day: DateString): string {
+    if (!isDateString(day)) {
         throw new Error(`Invalid daily note date: ${day}`);
     }
 
@@ -49,7 +43,7 @@ export function dailyDateFromPath(path: string): string | null {
     const slice2 = path.slice(DAILY_NOTE_FOLDER.length);
     const match = DAILY_NOTE_FILE_NAME.exec(slice2);
 
-    return match?.[1] !== undefined && isDailyNoteDate(match[1]) ? match[1] : null;
+    return match?.[1] !== undefined && isDateString(match[1]) ? match[1] : null;
 }
 
 /**
@@ -59,7 +53,7 @@ export function dailyDateFromPath(path: string): string | null {
 export function dailyNotePathForRootNote(path: string): string | null {
     const match = DAILY_NOTE_FILE_NAME.exec(path);
 
-    return match?.[1] !== undefined && isDailyNoteDate(match[1]) ? `${DAILY_NOTE_FOLDER}${match[1]}.md` : null;
+    return match?.[1] !== undefined && isDateString(match[1]) ? `${DAILY_NOTE_FOLDER}${match[1]}.md` : null;
 }
 
 /** Whether a note's frontmatter adds something to a new daily note: a reminder, a diary check or a diary score. */

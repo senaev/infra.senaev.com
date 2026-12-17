@@ -1,3 +1,4 @@
+import type { DateString } from '../types/Time/DateString/DateString';
 import { isPositiveInteger } from '../types/Number/PositiveInteger';
 
 /**
@@ -19,8 +20,7 @@ export type DiaryTrackingItemState = {
 
 /** The scores of a day and its message, the answer of obsidian-sync's `GET /diary-tracking-items`. */
 export type DiaryTrackingItemsState = {
-    /** `YYYY-MM-DD` */
-    date: string;
+    date: DateString;
     /** The id of the Telegram message, or `null` when there is none. */
     messageId: number | null;
     /** The scores that the daily note has, empty when there is no daily note. */

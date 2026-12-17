@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { isDailyNoteDate } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
@@ -20,7 +20,7 @@ export function registerSendDiaryTrackingItemsRoute(
         const { body } = request;
         const date = isObject(body) ? body.date : undefined;
 
-        if (!isDailyNoteDate(date)) {
+        if (!isDateString(date)) {
             return reply.code(400).send({
                 status: 'error',
                 message: 'Expected { date: "YYYY-MM-DD" }',
@@ -57,7 +57,7 @@ export function registerDiaryTrackingItemsChangedRoute(
         const { body } = request;
         const date = isObject(body) ? body.date : undefined;
 
-        if (!isDailyNoteDate(date)) {
+        if (!isDateString(date)) {
             return reply.code(400).send({
                 status: 'error',
                 message: 'Expected { date: "YYYY-MM-DD" }',

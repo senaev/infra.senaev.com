@@ -1,3 +1,4 @@
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { TRANSPORT_TIMEOUT_MS } from 'senaev-utils/src/operations/operationLimits';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
@@ -188,7 +189,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     }
 
     /** The diary tracking items of the daily note of `date` and the id of its message. */
-    async function getDiaryTrackingItems(date: string): Promise<DiaryTrackingItemsState> {
+    async function getDiaryTrackingItems(date: DateString): Promise<DiaryTrackingItemsState> {
         const response = await fetchObsidianSync(`/diary-tracking-items?date=${encodeURIComponent(date)}`);
         const body = await readStatusResponse(response).catch((error: unknown) => {
             throw new Error(`Failed to read the diary tracking items: ${stringifyUnknownError(error)}`, { cause: error });
@@ -198,7 +199,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     }
 
     /** Sets a diary tracking item of the daily note of `date`. */
-    async function setDiaryTrackingItem(value: { date: string; id: string; value: number }): Promise<void> {
+    async function setDiaryTrackingItem(value: { date: DateString; id: string; value: number }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/value', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -211,7 +212,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     }
 
     /** Keeps the id of the diary tracking items message in the daily note of `date`. */
-    async function setDiaryTrackingItemsMessage(message: { date: string; messageId: number }): Promise<void> {
+    async function setDiaryTrackingItemsMessage(message: { date: DateString; messageId: number }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/message', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },

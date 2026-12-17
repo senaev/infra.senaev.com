@@ -16,6 +16,8 @@
 - A helper function, type or constant that already exists in `senaev-utils`, or in another
   package of this repository, must not be written again. Import it from `senaev-utils`; when the
   code exists only in one package and another package needs it, move it to `senaev-utils`.
+- Use the semantic types for strings and numbers from `senaev-utils` where they fit, e.g.
+  `DateString` for a `YYYY-MM-DD` day or `PositiveInteger`, instead of a bare `string` or `number`.
 
 ## Imports and exports
 

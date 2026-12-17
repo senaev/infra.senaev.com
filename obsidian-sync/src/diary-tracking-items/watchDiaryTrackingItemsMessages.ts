@@ -1,3 +1,4 @@
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 
@@ -5,7 +6,7 @@ import { logger } from '../logger';
 
 export type DiaryTrackingItemsMessageWatch = {
     /** Starts watching the daily note of `date`, which has just got a message. */
-    track: (date: string) => void;
+    track: (date: DateString) => void;
     stop: () => void;
 };
 
@@ -23,20 +24,20 @@ export function watchDiaryTrackingItemsMessages({
     today, hasMessage, readModifiedAt, notifyChanged, intervalMs,
 }: {
     /** Today, `YYYY-MM-DD`, in the owner's time zone. */
-    today: () => string;
+    today: () => DateString;
     /** Whether the daily note of `date` keeps the id of a message. */
-    hasMessage: (date: string) => Promise<boolean>;
+    hasMessage: (date: DateString) => Promise<boolean>;
     /** The modification time of the daily note of `date`, or `undefined` when there is none. */
-    readModifiedAt: (date: string) => Promise<number | undefined>;
-    notifyChanged: (date: string) => Promise<void>;
+    readModifiedAt: (date: DateString) => Promise<number | undefined>;
+    notifyChanged: (date: DateString) => Promise<void>;
     intervalMs: number;
 }): DiaryTrackingItemsMessageWatch {
     // The date of each watched daily note and the modification time that cluster-helper last got,
     // `null` until it got one.
-    const watched = new Map<string, number | null>();
+    const watched = new Map<DateString, number | null>();
     let polling = false;
 
-    function watchedDays(): string[] {
+    function watchedDays(): DateString[] {
         const day = today();
 
         return [
@@ -53,11 +54,11 @@ export function watchDiaryTrackingItemsMessages({
      * keeping the message id, or a change while the service was down. So the first poll reports
      * the note in any case; a refresh of a message that is up to date changes nothing.
      */
-    function track(date: string): void {
+    function track(date: DateString): void {
         watched.set(date, null);
     }
 
-    async function pollDate(date: string, lastModifiedAt: number | null): Promise<void> {
+    async function pollDate(date: DateString, lastModifiedAt: number | null): Promise<void> {
         const modifiedAt = await readModifiedAt(date);
 
         if (modifiedAt === undefined) {
@@ -80,7 +81,7 @@ export function watchDiaryTrackingItemsMessages({
      * own and checked again on the next poll when its note cannot be read, e.g. a sync left its
      * frontmatter broken for a moment.
      */
-    async function discover(days: string[]): Promise<void> {
+    async function discover(days: DateString[]): Promise<void> {
         for (const date of [...undiscovered]) {
             if (!days.includes(date)) {
                 undiscovered.delete(date);

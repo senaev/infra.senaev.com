@@ -9,7 +9,6 @@ import {
     dailyNotePathForRootNote,
     definesDailyNoteContent,
     initializeDailyNote,
-    isDailyNoteDate,
     renderDailyNote,
 } from './dailyNoteTemplate';
 
@@ -159,17 +158,6 @@ describe('renderDailyNote', () => {
 
     it('rejects days that do not exist', () => {
         for (const value of [
-            '2024-02-29',
-            '2000-02-29',
-            '2026-03-29',
-            '2026-10-25',
-        ]) {
-            const isDailyNoteDateResult = isDailyNoteDate(value);
-
-            expect(isDailyNoteDateResult, value).toBe(true);
-        }
-
-        for (const value of [
             '2026-02-29',
             '1900-02-29',
             '2026-04-31',
@@ -178,26 +166,8 @@ describe('renderDailyNote', () => {
             '2026-10-00',
             '2026-1-01',
         ]) {
-            const isDailyNoteDateResult = isDailyNoteDate(value);
-
-            expect(isDailyNoteDateResult, value).toBe(false);
             expect(() => renderDailyNote(value)).toThrow('Invalid daily note date');
             expect(() => dailyNotePath(value)).toThrow('Invalid daily note date');
-        }
-    });
-
-    it('rejects values that are not strings', () => {
-        for (const value of [
-            undefined,
-            null,
-            20261218,
-            ['2026-12-18'],
-            { date: '2026-12-18' },
-        ]) {
-            const isDailyNoteDateResult = isDailyNoteDate(value);
-            const label = JSON.stringify(value);
-
-            expect(isDailyNoteDateResult, label).toBe(false);
         }
     });
 });

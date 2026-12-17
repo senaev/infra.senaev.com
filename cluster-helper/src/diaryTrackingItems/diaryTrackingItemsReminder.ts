@@ -1,3 +1,4 @@
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
@@ -24,7 +25,7 @@ export type DiaryTrackingItemsVault = Pick<ObsidianSyncApi, 'getDiaryTrackingIte
 
 export type SendDiaryTrackingItemsResult = {
     status: 'sent' | 'already_sent' | 'nothing_to_ask';
-    date: string;
+    date: DateString;
 };
 
 export type DiaryTrackingItemsReminder = ReturnType<typeof createDiaryTrackingItemsReminder>;
@@ -51,9 +52,9 @@ const MAX_ANSWER_LENGTH = 200;
  * cannot leave it showing an older state.
  */
 export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: DiaryTrackingItemsVault; chat: DiaryTrackingItemsChat }) {
-    const queues = new Map<string, Promise<unknown>>();
+    const queues = new Map<DateString, Promise<unknown>>();
 
-    function runInOrder<T>(date: string, work: () => Promise<T>): Promise<T> {
+    function runInOrder<T>(date: DateString, work: () => Promise<T>): Promise<T> {
         const previous = queues.get(date) ?? Promise.resolve();
         const result = previous.then(work, work);
         const settled = result.catch(() => undefined);
@@ -73,7 +74,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
      * good, so a message that is already deleted, by this or by the owner, stays deleted: an
      * emptied score does not bring it back.
      */
-    async function refresh(date: string): Promise<void> {
+    async function refresh(date: DateString): Promise<void> {
         const state = await vault.getDiaryTrackingItems(date);
         const { messageId } = state;
 
@@ -107,7 +108,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     }
 
     /** Whether the note of `date` keeps `messageId`, or `undefined` when the note cannot be read. */
-    async function isMessageKept(date: string, messageId: number): Promise<boolean | undefined> {
+    async function isMessageKept(date: DateString, messageId: number): Promise<boolean | undefined> {
         try {
             const state = await vault.getDiaryTrackingItems(date);
 
@@ -118,7 +119,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     }
 
     /** Sends the message for the empty scores of `date`, unless the day already has one or nothing is empty. */
-    async function send(date: string): Promise<SendDiaryTrackingItemsResult> {
+    async function send(date: DateString): Promise<SendDiaryTrackingItemsResult> {
         return await runInOrder(date, async () => {
             const state = await vault.getDiaryTrackingItems(date);
 
@@ -221,6 +222,6 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         send,
         pressButton,
         /** Called when the daily note of `date` changed, e.g. a score was set in Obsidian. */
-        noteChanged: (date: string) => runInOrder(date, () => refresh(date)),
+        noteChanged: (date: DateString) => runInOrder(date, () => refresh(date)),
     };
 }

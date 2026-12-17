@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
-import { isDailyNoteDate } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isInteger } from 'senaev-utils/src/types/Number/Integer';
@@ -66,7 +66,7 @@ export function registerDiaryTrackingItemsRoutes(
     server.get<{ Querystring: { date?: string } }>('/diary-tracking-items', async (request, reply) => {
         const { date } = request.query;
 
-        if (!isDailyNoteDate(date)) {
+        if (!isDateString(date)) {
             return sendBadRequest(reply, 'Query parameter "date" must be a day in YYYY-MM-DD format');
         }
 
@@ -91,7 +91,7 @@ export function registerDiaryTrackingItemsRoutes(
             date, id, value,
         } = body;
 
-        if (!isDailyNoteDate(date) || !isString(id) || !isScoreValue(value)) {
+        if (!isDateString(date) || !isString(id) || !isScoreValue(value)) {
             return sendBadRequest(reply, `Expected { date: "YYYY-MM-DD", id: string, value: ${DIARY_SCORE_MIN}..${DIARY_SCORE_MAX} }`);
         }
 
@@ -119,7 +119,7 @@ export function registerDiaryTrackingItemsRoutes(
 
         const { date, messageId } = body;
 
-        if (!isDailyNoteDate(date) || !isPositiveInteger(messageId)) {
+        if (!isDateString(date) || !isPositiveInteger(messageId)) {
             return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD", messageId: positive integer }');
         }
 
