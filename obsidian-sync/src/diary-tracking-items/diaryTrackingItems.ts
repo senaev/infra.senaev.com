@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises';
-
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
@@ -127,16 +125,6 @@ export async function setDiaryTrackingItemsMessageId(
 
         if (after === before) {
             return;
-        }
-
-        await execution.checkpoint();
-        const current = await readFile(absolutePath, {
-            encoding: 'utf8',
-            signal: execution.signal,
-        });
-
-        if (current !== before) {
-            throw new CommandError('conflict', `The daily note "${path}" changed while the message id was written; nothing was written to it, retry`);
         }
 
         await replaceFileAtomically(absolutePath, after, execution.signal, () => execution.changedPath(path));
