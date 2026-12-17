@@ -1,9 +1,13 @@
+import type { Integer } from 'senaev-utils/src/types/Number/Integer';
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import type { DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createDiaryTrackingItemsReminder, type DiaryTrackingItemsChat } from './diaryTrackingItemsReminder';
+import {
+    createDiaryTrackingItemsReminder, type DiaryTrackingItemsChat, type DiaryTrackingItemsVault,
+} from './diaryTrackingItemsReminder';
 
 const DATE = '2026-12-13';
 const MOOD = 'diary_score-mood';
@@ -21,12 +25,12 @@ function createFakeVault(initial: DiaryTrackingItemsState) {
                 ...change,
             };
         },
-        getDiaryTrackingItems: vi.fn((_date: string) => {
+        getDiaryTrackingItems: vi.fn<DiaryTrackingItemsVault['getDiaryTrackingItems']>(() => {
             const copy = structuredClone(state);
 
             return Promise.resolve(copy);
         }),
-        setDiaryTrackingItem: vi.fn(({ id, value }: { date: string; id: string; value: number }) => {
+        setDiaryTrackingItem: vi.fn<DiaryTrackingItemsVault['setDiaryTrackingItem']>(({ id, value }) => {
             state = {
                 ...state,
                 items: state.items.map((score) => score.id === id
@@ -39,7 +43,7 @@ function createFakeVault(initial: DiaryTrackingItemsState) {
 
             return Promise.resolve();
         }),
-        setDiaryTrackingItemsMessage: vi.fn(({ messageId }: { date: string; messageId: number }) => {
+        setDiaryTrackingItemsMessage: vi.fn<DiaryTrackingItemsVault['setDiaryTrackingItemsMessage']>(({ messageId }) => {
             state = {
                 ...state,
                 messageId,
@@ -62,7 +66,7 @@ function createFakeChat() {
 let chat: ReturnType<typeof createFakeChat>;
 
 /** A day with a message `messageId` (or none) and the scores Mood and Energy. */
-function setUpDay(messageId: number | null, mood: number | null, energy: number | null) {
+function setUpDay(messageId: PositiveInteger | null, mood: Integer | null, energy: Integer | null) {
     const vault = createFakeVault({
         date: DATE,
         messageId,

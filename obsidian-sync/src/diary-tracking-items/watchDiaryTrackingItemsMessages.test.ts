@@ -1,3 +1,5 @@
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -6,12 +8,12 @@ import { type DiaryTrackingItemsMessageWatch, watchDiaryTrackingItemsMessages } 
 
 const INTERVAL_MS = 5_000;
 
-let modifiedAt: Map<string, number>;
-let messages: Set<string>;
+let modifiedAt: Map<DateString, UnixTimeMs>;
+let messages: Set<DateString>;
 /** Days whose note fails to be read once. */
-let unreadableNotes: Set<string>;
-let today: string;
-let notifyChanged: ReturnType<typeof vi.fn<(date: string) => Promise<void>>>;
+let unreadableNotes: Set<DateString>;
+let today: DateString;
+let notifyChanged: ReturnType<typeof vi.fn<(date: DateString) => Promise<void>>>;
 let watch: DiaryTrackingItemsMessageWatch | undefined;
 
 function startWatch(): DiaryTrackingItemsMessageWatch {

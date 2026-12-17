@@ -15,14 +15,15 @@ import {
 } from 'vitest';
 
 import { createMtlsServer } from './createMtlsServer';
+import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 
 const sendTelegramMessage = vi.hoisted(() => vi.fn());
 const handleAlertmanagerWebhook = vi.hoisted(() => vi.fn());
 const sendDailyOverview = vi.hoisted(() => vi.fn());
 const recordHeartbeat = vi.fn();
 const startJobSearchRound = vi.fn<() => Promise<void> | undefined>();
-const sendDiaryTrackingItems = vi.fn<(_date: string) => Promise<{ status: 'sent'; date: string }>>();
-const diaryTrackingItemsNoteChanged = vi.fn<(date: string) => Promise<void>>();
+const sendDiaryTrackingItems = vi.fn<DiaryTrackingItemsReminder['send']>();
+const diaryTrackingItemsNoteChanged = vi.fn<DiaryTrackingItemsReminder['noteChanged']>();
 const obsidianSyncApi = {
     getMilestones: vi.fn(),
 };

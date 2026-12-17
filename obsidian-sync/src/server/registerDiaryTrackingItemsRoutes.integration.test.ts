@@ -8,6 +8,7 @@ import {
 import { logger } from '../logger';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 import { TRACKING_DEFINITION_NOTES, dailyNoteWith } from '../vault-tools/diaryTracking/diaryTracking.test-util';
+import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 
 import { registerDiaryTrackingItemsRoutes } from './registerDiaryTrackingItemsRoutes';
 
@@ -17,7 +18,7 @@ const DAY = `periodic/day/${DATE}.md`;
 let vault: TestVault | undefined;
 let server: FastifyInstance | undefined;
 const watch = {
-    track: vi.fn((_date: string) => undefined),
+    track: vi.fn<DiaryTrackingItemsMessageWatch['track']>(),
 };
 
 async function serverWith(files: Record<string, string>) {
