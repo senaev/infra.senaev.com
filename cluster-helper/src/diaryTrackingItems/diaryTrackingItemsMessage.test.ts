@@ -2,7 +2,9 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { formatDiaryTrackingItemsMessage, parseDiaryTrackingItemButton } from './diaryTrackingItemsMessage';
+import {
+    formatDiaryTrackingItemsMessage, isDiaryTrackingItemButton, parseDiaryTrackingItemButton,
+} from './diaryTrackingItemsMessage';
 
 const STATE = {
     date: '2026-12-13',
@@ -129,5 +131,30 @@ describe('parseDiaryTrackingItemButton', () => {
         const press = parseDiaryTrackingItemButton(data);
 
         expect(press).toBeUndefined();
+    });
+});
+
+describe('isDiaryTrackingItemButton', () => {
+    it.each([
+        [
+            'diary-tracking-item:2026-12-13:mood:5',
+            true,
+        ],
+        [
+            'diary-tracking-item:',
+            true,
+        ],
+        [
+            'node-shell:approve:1',
+            false,
+        ],
+        [
+            undefined,
+            false,
+        ],
+    ] as const)('tells %s by its prefix: %s', (data, expected) => {
+        const isButton = isDiaryTrackingItemButton(data);
+
+        expect(isButton).toBe(expected);
     });
 });

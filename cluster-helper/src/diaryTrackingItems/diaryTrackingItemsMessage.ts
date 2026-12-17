@@ -92,9 +92,14 @@ export function formatDiaryTrackingItemsMessage(state: DiaryTrackingItemsState):
     };
 }
 
-/** The pressed button of a diary tracking items message, or `undefined` for another button. */
+/** Whether the button belongs to a diary tracking items message. */
+export function isDiaryTrackingItemButton(data: string | undefined): data is string {
+    return data?.startsWith(DIARY_TRACKING_ITEM_CALLBACK_PREFIX) === true;
+}
+
+/** The pressed button of a diary tracking items message, or `undefined` for another or a malformed button. */
 export function parseDiaryTrackingItemButton(data: string | undefined): DiaryTrackingItemButtonPress | undefined {
-    if (!data?.startsWith(DIARY_TRACKING_ITEM_CALLBACK_PREFIX)) {
+    if (!isDiaryTrackingItemButton(data)) {
         return undefined;
     }
 

@@ -29,9 +29,14 @@ export function approvalButtons(requestId: string): InlineKeyboardMarkup {
     };
 }
 
-/** The decision and the request ID of a button press, or `undefined` for another button. */
+/** Whether the button belongs to a node-shell approval message. */
+export function isNodeShellApprovalButton(data: string | undefined): data is string {
+    return data?.startsWith(APPROVAL_CALLBACK_PREFIX) === true;
+}
+
+/** The decision and the request ID of a button press, or `undefined` for another or a malformed button. */
 export function parseApprovalCallback(data: string | undefined): { decision: ApprovalDecision; requestId: string } | undefined {
-    if (!data?.startsWith(APPROVAL_CALLBACK_PREFIX)) {
+    if (!isNodeShellApprovalButton(data)) {
         return undefined;
     }
 

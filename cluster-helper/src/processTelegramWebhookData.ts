@@ -17,7 +17,9 @@ import {
     TelegramCallbackQuery,
 } from './processMediaServerCallbackQuery';
 import { processMediaServerChatMessage } from './processMediaServerChatMessage';
+import { isDiaryTrackingItemButton } from './diaryTrackingItems/diaryTrackingItemsMessage';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
+import { isNodeShellApprovalButton } from './nodeShell/approvalMessage';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { processNodeShellCallbackQuery } from './nodeShell/processNodeShellCallbackQuery';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
@@ -52,22 +54,30 @@ export async function processTelegramWebhookData({
         if (chatIdStr === TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID) {
             logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in owner direct message chat');
             const { id, data } = callback_query as unknown as TelegramCallbackQuery;
-            const isDiaryTrackingItemButton = await diaryTrackingItemsReminder.pressButton({
-                id,
-                data,
-            });
 
-            if (isDiaryTrackingItemButton) {
+            if (isDiaryTrackingItemButton(data)) {
+                await diaryTrackingItemsReminder.pressButton({
+                    id,
+                    data,
+                });
+
                 return;
             }
 
-            const approval = await processNodeShellCallbackQuery(callback_query as unknown as TelegramCallbackQuery);
+            if (isNodeShellApprovalButton(data)) {
+                const approval = await processNodeShellCallbackQuery({
+                    id,
+                    data,
+                });
 
-            if (approval !== undefined) {
-                nodeCommandRequests.decide(approval.requestId, approval.decision);
+                if (approval !== undefined) {
+                    nodeCommandRequests.decide(approval.requestId, approval.decision);
+                }
+
+                return;
             }
 
-            return;
+            throw new Error(`❌ Received Telegram callback query with unknown button data=[${data}] in owner direct message chat`);
         }
 
         if (chatIdStr !== TG_MEDIA_SERVER_CHAT_ID) {

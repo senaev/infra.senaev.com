@@ -210,13 +210,12 @@ describe('pressButton', () => {
     it('sets the score, updates the message without it and answers the press', async () => {
         const { vault, reminder } = setUpDay(77, null, null);
 
-        const handled = await reminder.pressButton({
+        await reminder.pressButton({
             id: 'press-1',
             data: `diary-tracking-item:${DATE}:mood:8`,
         });
         const text = editedText();
 
-        expect(handled).toBe(true);
         expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
             date: DATE,
             id: MOOD,
@@ -247,26 +246,25 @@ describe('pressButton', () => {
     it('answers the name button with a hint and changes nothing', async () => {
         const { vault, reminder } = setUpDay(77, null, null);
 
-        const handled = await reminder.pressButton({
+        await reminder.pressButton({
             id: 'press-1',
             data: `diary-tracking-item:${DATE}:mood`,
         });
 
-        expect(handled).toBe(true);
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Choose a value below');
         expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
 
-    it('leaves a button of another message to its own handler', async () => {
-        const { reminder } = setUpDay(77, null, null);
+    it('answers a malformed button and changes nothing', async () => {
+        const { vault, reminder } = setUpDay(77, null, null);
 
-        const handled = await reminder.pressButton({
+        await reminder.pressButton({
             id: 'press-1',
-            data: 'node-shell:approve:abc',
+            data: `diary-tracking-item:${DATE}:mood:11`,
         });
 
-        expect(handled).toBe(false);
-        expect(chat.answerButton).not.toHaveBeenCalled();
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Unknown button');
+        expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
 
     it('shows the error in the answer when the score cannot be set', async () => {

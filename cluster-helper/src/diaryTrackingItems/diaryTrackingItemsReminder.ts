@@ -175,21 +175,20 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         });
     }
 
-    /**
-     * Handles a button of the message. Returns `false` for a button of another message, which is
-     * left to its own handler.
-     */
-    async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<boolean> {
+    /** Handles a button of the message; the caller routes only these buttons here. */
+    async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<void> {
         const press = parseDiaryTrackingItemButton(data);
 
         if (press === undefined) {
-            return false;
+            await chat.answerButton(callbackQueryId, 'Unknown button');
+
+            return;
         }
 
         if (press.kind === 'name') {
             await chat.answerButton(callbackQueryId, 'Choose a value below');
 
-            return true;
+            return;
         }
 
         try {
@@ -211,12 +210,10 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
 
             await chat.answerButton(callbackQueryId, answer);
 
-            return true;
+            return;
         }
 
         await chat.answerButton(callbackQueryId, `✅ ${press.value}`);
-
-        return true;
     }
 
     return {
