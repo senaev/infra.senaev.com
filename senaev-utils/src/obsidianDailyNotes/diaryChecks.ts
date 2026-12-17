@@ -1,7 +1,7 @@
 import { isNumber } from '../types/Number/Number';
 import { isBoolean } from '../types/Boolean';
 import { isString } from '../utils/String/isString';
-import { dateStringToUtcDate } from '../obsidianReminders/isoDay';
+import { dateStringToUtcDate } from '../types/Time/DateString/DateString';
 
 import { isDiaryName } from './diaryScores';
 import {

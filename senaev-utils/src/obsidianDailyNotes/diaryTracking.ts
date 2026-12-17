@@ -1,9 +1,8 @@
 import { isBoolean } from '../types/Boolean';
 import { isInteger } from '../types/Number/Integer';
 import {
-    dateStringToUtcDate, utcDateToDateString,
-} from '../obsidianReminders/isoDay';
-import type { DateString } from '../types/Time/DateString/DateString';
+    type DateString, dateStringToUtcDate, utcDateToDateString,
+} from '../types/Time/DateString/DateString';
 
 import { noteName } from './dailyReminders';
 import { formatRecordTimestamp } from './diaryRecord';

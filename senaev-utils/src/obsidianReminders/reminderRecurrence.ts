@@ -1,10 +1,8 @@
 import { RRule } from 'rrule';
 
-import type { DateString } from '../types/Time/DateString/DateString';
-
 import {
-    dateStringToUtcDate, utcDateToDateString,
-} from './isoDay';
+    type DateString, dateStringToUtcDate, utcDateToDateString,
+} from '../types/Time/DateString/DateString';
 
 // Recurrence as the Obsidian Tasks plugin reads it: the text after 🔁, parsed by
 // `rrule`, with an optional ` when done` that counts the next date from the completion

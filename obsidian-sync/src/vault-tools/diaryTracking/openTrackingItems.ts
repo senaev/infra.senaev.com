@@ -11,7 +11,7 @@ import {
     previousDays,
     unsetDiaryTrackingItems,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
-import { todayDateString } from 'senaev-utils/src/obsidianReminders/isoDay';
+import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 
 import { logger } from '../../logger';

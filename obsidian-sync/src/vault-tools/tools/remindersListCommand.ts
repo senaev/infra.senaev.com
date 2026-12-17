@@ -2,7 +2,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import {
     compareReminders, isActiveDailyDate, isReminderInDailyNote,
 } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
-import { todayDateString } from 'senaev-utils/src/obsidianReminders/isoDay';
+import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { ReminderPriority, ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 

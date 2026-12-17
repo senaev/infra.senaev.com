@@ -6,7 +6,7 @@ import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
-import { todayDateString } from 'senaev-utils/src/obsidianReminders/isoDay';
+import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import {
     findReminderEditBlocker, findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';

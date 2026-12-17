@@ -1,6 +1,6 @@
 import { isString } from '../utils/String/isString';
 import { isNumber } from '../types/Number/Number';
-import { dateStringToUtcDate } from '../obsidianReminders/isoDay';
+import { dateStringToUtcDate } from '../types/Time/DateString/DateString';
 
 import { ruleOccursOn } from './ruleOccursOn';
 
