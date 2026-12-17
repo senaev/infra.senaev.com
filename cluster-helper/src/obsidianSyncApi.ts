@@ -16,7 +16,8 @@ export type ObsidianReminderInput = {
 export type Milestone = {
     fileName: string;
     path: string;
-    /** The frontmatter property that matched, e.g. `birthday`, `holiday`, `death`. */
+    aliases: string[];
+    /** The frontmatter property that matched, e.g. `birthday`. */
     type: string;
     age: number | null;
     /** Set instead of `age` for the month milestones of a young child, e.g. `18`. */
@@ -37,11 +38,7 @@ export type MilestonesOverview = {
 
 export type ObsidianSyncApi = ReturnType<typeof createObsidianSyncApi>;
 
-/**
- * Every call to obsidian-sync goes through the client, because obsidian-sync rejects any caller
- * without the client certificate that the client presents. The client talks only to obsidian-sync:
- * it refuses any other origin.
- */
+/** obsidian-sync rejects any caller without the mTLS client certificate this client presents. */
 export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     function fetchObsidianSync(path: string, init: RequestInit = {}): Promise<Response> {
         return client.fetch(path, init);
@@ -60,7 +57,6 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         return readToolReply(response, 'obsidian-sync');
     }
 
-    /** Runs a vault tool in obsidian-sync with `POST /vault/<name>`. */
     function callVaultTool(vaultToolName: string, args: unknown): Promise<ToolReply> {
         return postToObsidianSync({
             path: `/vault/${encodeURIComponent(vaultToolName)}`,
@@ -69,11 +65,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         });
     }
 
-    /**
-     * Collects the milestones (birthdays, holidays, ...) of a day and of the day after it by
-     * calling the obsidian-sync container's `GET /milestones` HTTP API. Without `date`,
-     * obsidian-sync uses its own idea of today.
-     */
+    /** The milestones of `date` and the day after it; without `date`, obsidian-sync picks today. */
     async function getMilestones(date?: string): Promise<MilestonesOverview> {
         const query = date === undefined ? '' : `?date=${encodeURIComponent(date)}`;
         const obsidianSync = await fetchObsidianSync(`/milestones${query}`);
@@ -87,14 +79,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         };
     }
 
-    /**
-     * Resolves a short link id by calling the obsidian-sync container's
-     * `GET /short_links/:id` HTTP API, which reads the mapping from the Obsidian
-     * vault's short_links.csv file.
-     *
-     * Returns the target URL, or `null` if the short link id is not found. An empty id (the bare
-     * https://s.senaev.com/) has no link: obsidian-sync would answer 400 to it.
-     */
+    /** An empty id (the bare https://s.senaev.com/) has no link: obsidian-sync would answer 400. */
     async function getShortLink(shortId: string): Promise<string | null> {
         if (shortId.trim() === '') {
             return null;
@@ -113,14 +98,6 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         return body.url;
     }
 
-    /**
-     * Creates a new short link by calling the obsidian-sync container's
-     * `POST /short_links` HTTP API, which validates the link and appends it to
-     * the Obsidian vault's short_links.csv file.
-     *
-     * Returns the newly assigned short link id. Throws with the obsidian-sync
-     * error message (e.g. an invalid link) on failure.
-     */
     async function createShortLink(link: string): Promise<string> {
         const response = await fetchObsidianSync('/short_links', {
             method: 'POST',
@@ -134,11 +111,6 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         return body.id;
     }
 
-    /**
-     * Creates a reminder in the Obsidian vault by calling the obsidian-sync container's
-     * `POST /reminders` HTTP API, which appends a checkbox line to the Obsidian Tasks
-     * streaming file directly on disk.
-     */
     async function addObsidianReminder(reminder: ObsidianReminderInput): Promise<void> {
         const response = await fetchObsidianSync('/reminders', {
             method: 'POST',
@@ -153,10 +125,6 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         });
     }
 
-    /**
-     * Adds a job search round's answer at the top of the LLM Recommendations Log by calling the
-     * obsidian-sync container's `POST /job-search/recommendations` HTTP API.
-     */
     async function addJobSearchRecommendations(record: { date: string; time: string; text: string }): Promise<void> {
         const response = await fetchObsidianSync('/job-search/recommendations', {
             method: 'POST',
@@ -172,13 +140,8 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     }
 
     /**
-     * Creates several reminders in the Obsidian vault.
-     *
-     * The writes must stay sequential: `POST /reminders` does a read-modify-write of a
-     * single vault file, so concurrent requests would overwrite each other and lose
-     * reminders. The list is also written back-to-front because each request prepends
-     * its line to the top of the file — writing in reverse leaves the reminders in the
-     * vault in the same order the user said them.
+     * Sequential: `POST /reminders` is a read-modify-write of one file, so parallel requests lose
+     * reminders. Reversed: each request prepends its line, so the file keeps the given order.
      */
     async function addObsidianReminders(reminders: ObsidianReminderInput[]): Promise<void> {
         for (const reminder of [...reminders].reverse()) {

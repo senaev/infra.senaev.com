@@ -41,6 +41,11 @@
 - Keep production function parameters limited to what production callers need. Mock
   dependencies such as timers in tests.
 
+## Optional properties
+
+- Avoid optional properties (`name?: Type`) unless there is a strong need. Prefer a required
+  property with an empty value, such as `[]`, or `null` when the value can be absent.
+
 ## Comments
 
 - Avoid excessive comments. Write one only when it says something important that the code does not
