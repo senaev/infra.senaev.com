@@ -1,7 +1,9 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { MAX_TEXT_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
+import {
+    assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
+} from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
@@ -49,12 +51,16 @@ async function planNote(
     const existing = await findExistingNote(config, path, execution);
     const before = existing === undefined ? '' : await readTextFile(existing, execution, MAX_TEXT_FILE_BYTES);
     const initialized = initializeDailyNote(path, before, source);
+    const after = insertDiaryRecords(initialized, records, path);
+
+    // Checked while planning, so an invalid record fails the call before any note is written.
+    assertWritableText(after);
 
     return {
         path,
         absolutePath: existing,
         before,
-        after: insertDiaryRecords(initialized, records, path),
+        after,
         records,
     };
 }

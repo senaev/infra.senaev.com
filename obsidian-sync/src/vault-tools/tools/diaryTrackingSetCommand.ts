@@ -1,7 +1,9 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { MAX_TEXT_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
+import {
+    assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
+} from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
@@ -104,6 +106,9 @@ async function planNote(
     }
 
     const after = changes.length === 0 ? before : setFrontmatterValues(before, newValues);
+
+    // Checked while planning, so an invalid note fails the call before any note is written.
+    assertWritableText(after);
 
     return {
         date,

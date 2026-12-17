@@ -160,6 +160,32 @@ describe('diaryAppendTool', () => {
         expect(fileContents).toContain('window.senaevPersonalTools.filterRemindersForDaily');
     });
 
+    it('fails without writing anything when a record would not be valid text', async () => {
+        const { config, path } = await vaultWith({
+            [DAY]: `Text\n${MARKER}\n`,
+            [OTHER_DAY]: `Other\n${MARKER}\n`,
+        });
+
+        const diaryAppendResult = diaryAppendTool(config, {
+            records: [
+                {
+                    date: '2026-11-18',
+                    text: 'x',
+                },
+                {
+                    date: '2026-11-17',
+                    text: 'y\u0000',
+                },
+            ],
+        });
+
+        await expect(diaryAppendResult).rejects.toMatchObject({ code: 'binary_file' });
+        const dayPath = path(DAY);
+        const dayContents = await readFile(dayPath, 'utf8');
+
+        expect(dayContents).toBe(`Text\n${MARKER}\n`);
+    });
+
     it('fails without writing anything when a note has no place for the record', async () => {
         const { config, path } = await vaultWith({
             [DAY]: `Text\n${MARKER}\n`,
