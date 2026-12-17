@@ -117,10 +117,8 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         }
     }
 
-    /** Sends the message for today's empty scores, unless today already has one or nothing is empty. */
-    async function send(): Promise<SendDiaryTrackingItemsResult> {
-        const { date } = await vault.getDiaryTrackingItems(undefined);
-
+    /** Sends the message for the empty scores of `date`, unless the day already has one or nothing is empty. */
+    async function send(date: string): Promise<SendDiaryTrackingItemsResult> {
         return await runInOrder(date, async () => {
             const state = await vault.getDiaryTrackingItems(date);
 

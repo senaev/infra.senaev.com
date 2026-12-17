@@ -104,6 +104,19 @@ describe('GET /diary-tracking-items', () => {
             items: [],
         });
     });
+
+    it('requires the date', async () => {
+        const { server: app } = await serverWith({
+            [DAY]: dailyNoteWith('diary_score-mood:\n'),
+        });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/diary-tracking-items',
+        });
+
+        expect(response.statusCode).toBe(400);
+    });
 });
 
 describe('POST /diary-tracking-items/value', () => {

@@ -3,9 +3,7 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { isDailyNoteDate } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
-import { todayIsoDay } from 'senaev-utils/src/obsidianReminders/isoDay';
-import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
-import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
+import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isInteger } from 'senaev-utils/src/types/Number/Integer';
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -69,9 +67,8 @@ export function registerDiaryTrackingItemsRoutes(
     server: Pick<FastifyInstance, 'get' | 'post' | 'put'>,
     { config, watch }: { config: VaultToolsConfig; watch: Pick<DiaryTrackingItemsMessageWatch, 'track'> }
 ): void {
-    // Without `date`: today in the owner's time zone.
     server.get<{ Querystring: { date?: string } }>('/diary-tracking-items', async (request, reply) => {
-        const date = request.query.date ?? todayIsoDay(REMINDERS_TIME_ZONE);
+        const { date } = request.query;
 
         if (!isDate(date)) {
             return sendBadRequest(reply, 'Query parameter "date" must be a day in YYYY-MM-DD format');
@@ -90,7 +87,7 @@ export function registerDiaryTrackingItemsRoutes(
     server.post<{ Body: unknown }>('/diary-tracking-items/value', async (request, reply) => {
         const { body } = request;
 
-        if (!isObjectOrArray(body)) {
+        if (!isObject(body)) {
             return sendBadRequest(reply, 'Request body must be a JSON object');
         }
 
@@ -120,7 +117,7 @@ export function registerDiaryTrackingItemsRoutes(
     server.put<{ Body: unknown }>('/diary-tracking-items/message', async (request, reply) => {
         const { body } = request;
 
-        if (!isObjectOrArray(body)) {
+        if (!isObject(body)) {
             return sendBadRequest(reply, 'Request body must be a JSON object');
         }
 

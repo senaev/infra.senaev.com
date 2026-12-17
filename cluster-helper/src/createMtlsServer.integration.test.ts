@@ -21,7 +21,7 @@ const handleAlertmanagerWebhook = vi.hoisted(() => vi.fn());
 const sendDailyOverview = vi.hoisted(() => vi.fn());
 const recordHeartbeat = vi.fn();
 const startJobSearchRound = vi.fn<() => Promise<void> | undefined>();
-const sendDiaryTrackingItems = vi.fn<() => Promise<{ status: 'sent'; date: string }>>();
+const sendDiaryTrackingItems = vi.fn<(_date: string) => Promise<{ status: 'sent'; date: string }>>();
 const diaryTrackingItemsNoteChanged = vi.fn<(date: string) => Promise<void>>();
 const obsidianSyncApi = {
     getMilestones: vi.fn(),
@@ -362,8 +362,9 @@ describe('the mTLS server of cluster-helper', () => {
         expect(recordHeartbeat).not.toHaveBeenCalled();
     });
 
-    it('sends the diary tracking items message for n8n', async () => {
-        const response = await n8nClient.fetch('/diary-tracking-items/send', { method: 'POST' });
+    it('sends the diary tracking items message of the given day for n8n', async () => {
+        const sendRequest = postJson({ date: '2026-12-13' });
+        const response = await n8nClient.fetch('/diary-tracking-items/send', sendRequest);
         const body = await response.json() as unknown;
 
         expect(response.status).toBe(200);
@@ -372,7 +373,15 @@ describe('the mTLS server of cluster-helper', () => {
             result: 'sent',
             date: '2026-12-13',
         });
-        expect(sendDiaryTrackingItems).toHaveBeenCalledOnce();
+        expect(sendDiaryTrackingItems).toHaveBeenCalledExactlyOnceWith('2026-12-13');
+    });
+
+    it('refuses to send the diary tracking items message without a date', async () => {
+        const sendRequest = postJson({});
+        const response = await n8nClient.fetch('/diary-tracking-items/send', sendRequest);
+
+        expect(response.status).toBe(400);
+        expect(sendDiaryTrackingItems).not.toHaveBeenCalled();
     });
 
     it('updates the diary tracking items message when obsidian-sync reports a changed daily note', async () => {

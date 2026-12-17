@@ -28,6 +28,9 @@
         "method": "POST",
         "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/diary-tracking-items/send",
         "provideSslCertificates": true,
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"date\": \"{{ $now.toFormat('yyyy-MM-dd') }}\"\n}",
         "options": {
           "timeout": 120000
         }

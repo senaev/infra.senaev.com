@@ -21,7 +21,7 @@ function createFakeVault(initial: DiaryTrackingItemsState) {
                 ...change,
             };
         },
-        getDiaryTrackingItems: vi.fn((_date: string | undefined) => {
+        getDiaryTrackingItems: vi.fn((_date: string) => {
             const copy = structuredClone(state);
 
             return Promise.resolve(copy);
@@ -106,7 +106,7 @@ describe('send', () => {
     it('sends the message for the empty scores and keeps its id in the daily note', async () => {
         const { vault, reminder } = setUpDay(null, null, 4);
 
-        const result = await reminder.send();
+        const result = await reminder.send(DATE);
         const text = sentText();
 
         expect(result).toEqual({
@@ -122,7 +122,7 @@ describe('send', () => {
     it('sends nothing when every score is set', async () => {
         const { vault, reminder } = setUpDay(null, 7, 4);
 
-        const result = await reminder.send();
+        const result = await reminder.send(DATE);
 
         expect(result.status).toBe('nothing_to_ask');
         expect(chat.send).not.toHaveBeenCalled();
@@ -140,7 +140,7 @@ describe('send', () => {
             chat,
         });
 
-        const result = await reminder.send();
+        const result = await reminder.send(DATE);
 
         expect(result.status).toBe('nothing_to_ask');
         expect(chat.send).not.toHaveBeenCalled();
@@ -149,7 +149,7 @@ describe('send', () => {
     it('only updates the message when the day already has one, so a retry sends no second message', async () => {
         const { reminder } = setUpDay(5, null, null);
 
-        const result = await reminder.send();
+        const result = await reminder.send(DATE);
 
         expect(result.status).toBe('already_sent');
         expect(chat.send).not.toHaveBeenCalled();
@@ -161,7 +161,7 @@ describe('send', () => {
         const { vault, reminder } = setUpDay(null, null, null);
 
         vault.setDiaryTrackingItemsMessage.mockRejectedValueOnce(new Error('conflict'));
-        const sending = reminder.send();
+        const sending = reminder.send(DATE);
 
         await expect(sending).rejects.toThrow('conflict');
         expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
@@ -177,7 +177,7 @@ describe('send', () => {
             return await Promise.reject(error);
         });
 
-        const result = await reminder.send();
+        const result = await reminder.send(DATE);
 
         expect(result.status).toBe('sent');
         expect(chat.delete).not.toHaveBeenCalled();
@@ -195,7 +195,7 @@ describe('send', () => {
 
             return await Promise.reject(setError);
         });
-        const sending = reminder.send();
+        const sending = reminder.send(DATE);
 
         await expect(sending).rejects.toThrow('socket hang up');
         expect(chat.delete).not.toHaveBeenCalled();
@@ -231,7 +231,7 @@ describe('pressButton', () => {
             id: 'press-1',
             data: `diary-tracking-item:${DATE}:energy:0`,
         });
-        const result = await reminder.send();
+        const result = await reminder.send(DATE);
 
         expect(chat.delete).toHaveBeenCalledWith(77);
         expect(chat.edit).not.toHaveBeenCalled();
@@ -328,7 +328,7 @@ describe('noteChanged', () => {
         chat.edit.mockRejectedValueOnce(error);
 
         await reminder.noteChanged(DATE);
-        const result = await reminder.send();
+        const result = await reminder.send(DATE);
 
         expect(vault.state().messageId).toBe(77);
         expect(result.status).toBe('already_sent');
