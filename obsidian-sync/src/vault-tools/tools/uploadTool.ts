@@ -10,7 +10,7 @@ import {
 } from 'senaev-utils/src/toolServer/toolArguments';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
@@ -155,7 +155,7 @@ export async function downloadFile(input: string, target: string, execution: Com
 async function upload(config: VaultToolsConfig, input: Input, execution: CommandExecution) {
     const absolute = await prepareNewVaultFile(config, input.path, execution);
 
-    return withFileMutation(absolute, async () => {
+    return withExclusiveFileWrite(absolute, async () => {
         const existing = await lstat(absolute).catch((error: unknown) => {
             if (isNotFoundError(error)) {
                 return null;

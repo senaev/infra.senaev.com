@@ -4,7 +4,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { invalidArguments, CommandError } from 'senaev-utils/src/commands/CommandError';
 
 import {
@@ -42,7 +42,7 @@ export async function createCommand(config: VaultToolsConfig, input: CreateComma
 
     const lockPath = join(config.root, path);
 
-    return await withFileMutation(lockPath, async () => {
+    return await withExclusiveFileWrite(lockPath, async () => {
         assertNotePath(config, path);
         const diff = await createFileDiffAsync(path, '', fullContent, execution);
         const absolutePath = await prepareNewNote(config, path, execution);

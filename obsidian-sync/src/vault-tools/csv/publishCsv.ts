@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
@@ -20,7 +20,7 @@ export type CsvPublication = { path: string; expectedHash: string | null; origin
 export function publishCsv(config: VaultToolsConfig, input: CsvPublication, execution: CommandExecution) {
     const absolutePath = join(config.root, input.path);
 
-    return withFileMutation(absolutePath, async () => {
+    return withExclusiveFileWrite(absolutePath, async () => {
         const target = input.expectedHash === null
             ? await prepareNewVaultFile(config, input.path, execution)
             : await resolveExistingFile(config, input.path, execution);

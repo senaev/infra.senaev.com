@@ -6,7 +6,7 @@ import { invalidArguments, CommandError } from 'senaev-utils/src/commands/Comman
 import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 
 import type { CodeToolsConfig } from './codeToolsConfig';
 import {
@@ -88,7 +88,7 @@ export async function writeCommand(_config: CodeToolsConfig, input: WriteCommand
 
     execution.throwIfAborted();
 
-    return await withFileMutation(target, async () => {
+    return await withExclusiveFileWrite(target, async () => {
         const { original, diff } = expectedHash === undefined
             ? await createFile(path, content, execution)
             : await replaceFile({
