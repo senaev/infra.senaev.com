@@ -47,10 +47,6 @@ function sendError(reply: FastifyReply, error: unknown, action: string) {
     });
 }
 
-function isDate(value: unknown): value is string {
-    return isString(value) && isDailyNoteDate(value);
-}
-
 function isScoreValue(value: unknown): value is number {
     if (!isInteger(value)) {
         return false;
@@ -70,7 +66,7 @@ export function registerDiaryTrackingItemsRoutes(
     server.get<{ Querystring: { date?: string } }>('/diary-tracking-items', async (request, reply) => {
         const { date } = request.query;
 
-        if (!isDate(date)) {
+        if (!isDailyNoteDate(date)) {
             return sendBadRequest(reply, 'Query parameter "date" must be a day in YYYY-MM-DD format');
         }
 
@@ -95,7 +91,7 @@ export function registerDiaryTrackingItemsRoutes(
             date, id, value,
         } = body;
 
-        if (!isDate(date) || !isString(id) || !isScoreValue(value)) {
+        if (!isDailyNoteDate(date) || !isString(id) || !isScoreValue(value)) {
             return sendBadRequest(reply, `Expected { date: "YYYY-MM-DD", id: string, value: ${DIARY_SCORE_MIN}..${DIARY_SCORE_MAX} }`);
         }
 
@@ -123,7 +119,7 @@ export function registerDiaryTrackingItemsRoutes(
 
         const { date, messageId } = body;
 
-        if (!isDate(date) || !isPositiveInteger(messageId)) {
+        if (!isDailyNoteDate(date) || !isPositiveInteger(messageId)) {
             return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD", messageId: positive integer }');
         }
 

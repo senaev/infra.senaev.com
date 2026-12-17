@@ -1,4 +1,5 @@
 import { isIsoDay } from '../obsidianReminders/isoDay';
+import { isString } from '../utils/String/isString';
 
 import {
     type ReminderNote, type ReminderSource, hasReminder, renderReminders,
@@ -23,9 +24,9 @@ export const DAILY_NOTE_FOLDER = 'periodic/day/';
  */
 export const DIARY_RECORD_MARKER = '⬆️ Daily Note ⬆️';
 
-/** A strict `YYYY-MM-DD` of a day that exists, e.g. `2026-08-01` but not `2026-02-30`. */
-export function isDailyNoteDate(value: string): boolean {
-    return isIsoDay(value);
+/** A string with a strict `YYYY-MM-DD` of a day that exists, e.g. `2026-08-01` but not `2026-02-30`. */
+export function isDailyNoteDate(value: unknown): value is string {
+    return isString(value) && isIsoDay(value);
 }
 
 /** The vault-relative path of the daily note of a day, e.g. `periodic/day/2026-08-01.md`. */

@@ -185,6 +185,21 @@ describe('renderDailyNote', () => {
             expect(() => dailyNotePath(value)).toThrow('Invalid daily note date');
         }
     });
+
+    it('rejects values that are not strings', () => {
+        for (const value of [
+            undefined,
+            null,
+            20261218,
+            ['2026-12-18'],
+            { date: '2026-12-18' },
+        ]) {
+            const isDailyNoteDateResult = isDailyNoteDate(value);
+            const label = JSON.stringify(value);
+
+            expect(isDailyNoteDateResult, label).toBe(false);
+        }
+    });
 });
 
 describe('daily note paths', () => {
