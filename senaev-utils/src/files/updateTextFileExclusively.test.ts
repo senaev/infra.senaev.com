@@ -106,21 +106,39 @@ describe('updateTextFileExclusively', () => {
         expect(new Uint8Array(content)).toEqual(bytes);
     });
 
-    it('refuses new content over the size limit of a text file', async () => {
+    it.each([
+        [
+            'over the size limit',
+            'x'.repeat(MAX_TEXT_FILE_BYTES + 1),
+            'file_too_large',
+        ],
+        [
+            'with a NUL character',
+            'old\n\u0000',
+            'binary_file',
+        ],
+        [
+            'with a lone surrogate',
+            'old\n\uD800',
+            'invalid_text_encoding',
+        ],
+    ])('refuses new content %s and leaves the file as it is', async (_name, after, code) => {
         await fileWith('old\n');
+        const published = vi.fn();
         const execution = createCommandExecution();
 
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
-            update: () => 'x'.repeat(MAX_TEXT_FILE_BYTES + 1),
-            published: () => {},
+            update: () => after,
+            published,
             execution,
         });
 
-        await expect(updated).rejects.toMatchObject({ code: 'file_too_large' });
+        await expect(updated).rejects.toMatchObject({ code });
         const content = await readText(PATH);
 
         expect(content).toBe('old\n');
+        expect(published).not.toHaveBeenCalled();
     });
 
     it('writes nothing and fails with conflict when another process changes the file while the update runs', async () => {

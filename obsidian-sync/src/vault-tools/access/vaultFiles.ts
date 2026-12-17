@@ -4,7 +4,7 @@ import { extname } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
-import { decodeTextFile, MAX_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
+import { decodeTextFile } from 'senaev-utils/src/files/readTextFile';
 import { assertNoSymlinkOnPath, prepareNewFilePath } from 'senaev-utils/src/files/rootRelativePath';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 
@@ -13,7 +13,6 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 import { isVisibleFile, normalizeVaultPath } from './vaultAccess';
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
-export { MAX_TEXT_FILE_BYTES };
 const TEXT_EXTENSIONS = new Set([
     '.md',
     '.txt',

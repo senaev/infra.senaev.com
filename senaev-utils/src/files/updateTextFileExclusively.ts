@@ -3,7 +3,7 @@ import { CommandError } from '../commands/CommandError';
 import { replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
 import {
-    assertTextFileSize, MAX_TEXT_FILE_BYTES, readTextFile,
+    assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
 } from './readTextFile';
 import { withExclusiveFileWrite } from './withExclusiveFileWrite';
 
@@ -24,8 +24,8 @@ export type UpdatedTextFile = {
  * 4. reads the file back and fails with `conflict` when it does not hold exactly that content.
  *
  * Every read is `readTextFile`, so a file that is too large, binary or not valid UTF-8 fails, and
- * so does new content over the same size limit. Nothing is written when `update` throws or returns
- * the same content.
+ * so does new content that would not read back as text. Nothing is written when `update` throws
+ * or returns the same content.
  */
 export async function updateTextFileExclusively({
     absolutePath, update, published, execution,
@@ -49,7 +49,7 @@ export async function updateTextFileExclusively({
             };
         }
 
-        assertTextFileSize(after);
+        assertWritableText(after);
 
         const current = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
 

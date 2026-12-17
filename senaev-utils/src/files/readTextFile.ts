@@ -35,10 +35,22 @@ export function decodeTextFile(data: Uint8Array, maxBytes: number): string {
     return text;
 }
 
-/** Fails like `decodeTextFile` when the text is too large to be written as a text file. */
-export function assertTextFileSize(text: string): void {
+/**
+ * Fails like `decodeTextFile` would on reading `text` back: over `MAX_TEXT_FILE_BYTES`, with a NUL
+ * character, or with a lone surrogate, which UTF-8 cannot encode. Check new content with it before
+ * writing, so the write never leaves a file that the tools cannot read as text.
+ */
+export function assertWritableText(text: string): void {
     if (Buffer.byteLength(text) > MAX_TEXT_FILE_BYTES) {
         throw new CommandError('file_too_large', `The text file would be larger than ${MAX_TEXT_FILE_BYTES / 1024 / 1024} MB`);
+    }
+
+    if (!text.isWellFormed()) {
+        throw new CommandError('invalid_text_encoding', 'The new text has a lone surrogate, which UTF-8 cannot encode');
+    }
+
+    if (text.includes('\0')) {
+        throw new CommandError('binary_file', 'The new text has a NUL character, which would make the file binary');
     }
 }
 
