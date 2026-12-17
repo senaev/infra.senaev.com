@@ -2,9 +2,9 @@ import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
+import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import {
     findReminderFieldsError, serializeReminder, type ReminderFields,
@@ -43,18 +43,29 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
 
     return await withExclusiveFileWrite(lockPath, async () => {
         const absolutePath = await resolveExistingNote(config, path, execution);
-        const original = await readTextFile(absolutePath, execution);
+        // Set by `update`, which runs once inside updateTextFile.
+        let reminderLine = 0;
 
-        assertExpectedHash(original, expectedHash, 'note');
-        assertReminderInsertPosition(original, afterLine);
+        const { before: original, after: updated } = await updateTextFile({
+            absolutePath,
+            read: (filePath) => readTextFile(filePath, execution),
+            update: (content) => {
+                assertExpectedHash(content, expectedHash, 'note');
+                assertReminderInsertPosition(content, afterLine);
 
-        const { content: updated, firstInsertedLine: reminderLine } = insertLines(original, {
-            ...input,
-            lines: [serializeReminder(reminder)],
+                const inserted = insertLines(content, {
+                    ...input,
+                    lines: [serializeReminder(reminder)],
+                });
+
+                reminderLine = inserted.firstInsertedLine;
+
+                return inserted.content;
+            },
+            published: () => execution.changedPath(path),
+            execution,
         });
         const diff = await createFileDiffAsync(path, original, updated, execution);
-
-        await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
 
         const hash = hashContent(updated);
 

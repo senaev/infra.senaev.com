@@ -1,11 +1,12 @@
 import {
-    mkdir, readFile, symlink,
+    appendFile, mkdir, readFile, symlink,
 } from 'node:fs/promises';
 
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 import { renderDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
 import {
@@ -259,6 +260,63 @@ describe('diaryAppendTool', () => {
         const fileContents = await readFile(filePath, 'utf8');
 
         expect(fileContents).toBe('keep');
+    });
+
+    it('never loses an edit that another writer saves while the call runs', async () => {
+        // The other writer appends a line at the k-th checkpoint of the call, so every gap
+        // between the read of the plan and the write is covered. An edit before the plan is
+        // read is kept with the record; a later one fails the call and keeps the note as edited.
+        const original = `Morning\n${MARKER}\n`;
+        const edit = 'Edited in Obsidian\n';
+        const outcomes: string[] = [];
+
+        // Until k passes the last checkpoint of the call, so the edit lands in every gap.
+        for (let k = 1, lastCalls = Infinity; k <= lastCalls; k++) {
+            const { config, path } = await vaultWith({ [DAY]: original });
+            const execution = createCommandExecution();
+            const { checkpoint } = execution;
+            let calls = 0;
+
+            execution.checkpoint = async () => {
+                calls++;
+                if (calls === k) {
+                    const filePath = path(DAY);
+
+                    await appendFile(filePath, edit);
+                }
+
+                await checkpoint();
+            };
+
+            const error = await diaryAppendTool(config, {
+                records: [
+                    {
+                        date: '2026-11-18',
+                        text: 'Record.',
+                    },
+                ],
+            }, execution).then(() => undefined, (reason: unknown) => reason);
+            const filePath = path(DAY);
+            const content = await readFile(filePath, 'utf8');
+            const edited = calls >= k;
+
+            lastCalls = calls;
+
+            if (error === undefined) {
+                outcomes.push('written');
+                expect(content, `edit at checkpoint ${k}`).toMatch(new RegExp(`^Morning\\n\\n${record('2026-11-18', 'Record\\.').source}\\n\\n${MARKER}\\n${edited ? edit : ''}$`));
+            } else {
+                outcomes.push('conflict');
+                expect(error, `edit at checkpoint ${k}`).toMatchObject({ code: 'conflict' });
+                expect(content, `edit at checkpoint ${k}`).toBe(original + edit);
+            }
+
+            await vault?.remove();
+            vault = undefined;
+        }
+
+        expect(outcomes).toContain('written');
+        expect(outcomes).toContain('conflict');
     });
 
     it('returns the empty tracking items of the week before, of the record days and of today by the part of the day', async () => {

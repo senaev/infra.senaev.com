@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { assertExpectedHash } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
+import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { replaceExactlyOnceAsync } from 'senaev-utils/src/files/textEdits';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
@@ -103,45 +103,54 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
 
     return await withExclusiveFileWrite(lockPath, async () => {
         const absolutePath = await resolveExistingFile(config, path, execution);
-        const originalBytes = await readFileBytes(absolutePath, execution, MAX_TEXT_BYTES);
-
-        const original = decodeText(path, originalBytes);
         const isNote = isNotePath(config, path);
 
-        assertExpectedHash(original, expectedHash, 'note');
+        const {
+            before, after, changed,
+        } = await updateTextFile({
+            absolutePath,
+            read: async (filePath) => {
+                const bytes = await readFileBytes(filePath, execution, MAX_TEXT_BYTES);
 
-        let updated = original;
+                return decodeText(path, bytes);
+            },
+            update: async (original) => {
+                assertExpectedHash(original, expectedHash, 'note');
 
-        for (const operation of operations) {
-            await execution.checkpoint();
+                let updated = original;
 
-            if (!isNote) {
-                if (operation.type === 'append' && operation.section === undefined) {
-                    updated += operation.text;
-                } else if (operation.type === 'replace') {
-                    updated = await replace(operation, execution)(updated);
-                } else {
-                    throw invalidArguments('Non-Markdown files support only replace and append without section');
+                for (const operation of operations) {
+                    await execution.checkpoint();
+
+                    if (!isNote) {
+                        if (operation.type === 'append' && operation.section === undefined) {
+                            updated += operation.text;
+                        } else if (operation.type === 'replace') {
+                            updated = await replace(operation, execution)(updated);
+                        } else {
+                            throw invalidArguments('Non-Markdown files support only replace and append without section');
+                        }
+                    } else {
+                        updated = await buildOperation(operation, execution)(updated);
+                    }
                 }
-            } else {
-                updated = await buildOperation(operation, execution)(updated);
-            }
-        }
 
-        const updatedBytes = Buffer.from(updated);
+                const updatedBytes = Buffer.from(updated);
 
-        decodeText(path, updatedBytes);
+                decodeText(path, updatedBytes);
 
-        const diff = await createFileDiffAsync(path, original, updated, execution);
+                return updated;
+            },
+            published: () => execution.changedPath(path),
+            execution,
+        });
 
-        if (updated !== original) {
-            await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
-        }
+        const diff = await createFileDiffAsync(path, before, after, execution);
 
         // No new hash on purpose: the next edit must start from a fresh read.
         return {
             path,
-            changed: updated !== original,
+            changed,
             ...diff,
         };
     }, execution);

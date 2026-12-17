@@ -3,9 +3,10 @@ import { stat } from 'node:fs/promises';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { invalidArguments, CommandError } from 'senaev-utils/src/commands/CommandError';
-import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
+import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 
 import type { CodeToolsConfig } from './codeToolsConfig';
@@ -60,15 +61,18 @@ async function replaceFile(input: { path: string; target: string; content: strin
     const {
         path, target, content, expectedHash,
     } = input;
-    const original = await readTextFile(target, execution);
+    const { before: original } = await updateTextFile({
+        absolutePath: target,
+        read: (filePath) => readTextFile(filePath, execution),
+        update: (current) => {
+            assertExpectedHash(current, expectedHash, 'file');
 
-    assertExpectedHash(original, expectedHash, 'file');
-
+            return content;
+        },
+        published: () => execution.changedPath(target),
+        execution,
+    });
     const diff = await createFileDiffAsync(path, original, content, execution);
-
-    if (content !== original) {
-        await replaceFileAtomically(target, content, execution.signal, () => execution.changedPath(target));
-    }
 
     return {
         original,

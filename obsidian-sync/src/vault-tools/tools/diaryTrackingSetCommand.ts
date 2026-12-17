@@ -4,6 +4,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
@@ -12,7 +13,6 @@ import {
     invalidDiaryTrackingValue,
     readDiaryTrackingValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import { readDailyContentSource, readTrackingItems } from '../diaryTracking/dailyContentSource';
@@ -171,7 +171,19 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
             const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
 
             if (note.changes.length > 0) {
-                await replaceFileAtomically(note.absolutePath, note.after, execution.signal, () => execution.changedPath(note.path));
+                await updateTextFile({
+                    absolutePath: note.absolutePath,
+                    read: (filePath) => readTextFile(filePath, execution),
+                    update: (current) => {
+                        if (current !== note.before) {
+                            throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
+                        }
+
+                        return note.after;
+                    },
+                    published: () => execution.changedPath(note.path),
+                    execution,
+                });
             }
 
             results.push({

@@ -2,9 +2,9 @@ import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
+import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { todayIsoDay } from 'senaev-utils/src/obsidianReminders/isoDay';
 import {
@@ -118,29 +118,36 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
 
     return await withExclusiveFileWrite(lockPath, async () => {
         const absolutePath = await resolveExistingNote(config, path, execution);
-        const original = await readTextFile(absolutePath, execution);
+        // Set by `update`, which runs once inside updateTextFile.
+        let nextOccurrence = null as ReminderFields | null;
 
-        assertExpectedHash(original, expectedHash, 'note');
+        const {
+            before: original, after: updated, changed: isChanged,
+        } = await updateTextFile({
+            absolutePath,
+            read: (filePath) => readTextFile(filePath, execution),
+            update: (content) => {
+                assertExpectedHash(content, expectedHash, 'note');
 
-        const current = readEditableReminder(original, line);
-        const next = applyChanges(current, changes);
-        const fieldsError = findReminderFieldsError(next);
+                const current = readEditableReminder(content, line);
+                const next = applyChanges(current, changes);
+                const fieldsError = findReminderFieldsError(next);
 
-        if (fieldsError !== null) {
-            throw invalidArguments(fieldsError);
-        }
+                if (fieldsError !== null) {
+                    throw invalidArguments(fieldsError);
+                }
 
-        const nextOccurrence = getNextOccurrence(current, next);
-        const updated = replaceLine(original, line, [
-            serializeReminder(next),
-            ...nextOccurrence === null ? [] : [serializeReminder(nextOccurrence)],
-        ]);
-        const isChanged = updated !== original;
+                nextOccurrence = getNextOccurrence(current, next);
+
+                return replaceLine(content, line, [
+                    serializeReminder(next),
+                    ...nextOccurrence === null ? [] : [serializeReminder(nextOccurrence)],
+                ]);
+            },
+            published: () => execution.changedPath(path),
+            execution,
+        });
         const diff = await createFileDiffAsync(path, original, updated, execution);
-
-        if (isChanged) {
-            await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
-        }
 
         const hash = hashContent(updated);
 

@@ -1,7 +1,7 @@
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
+import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { replaceExactlyOnceAsync as replaceText } from 'senaev-utils/src/files/textEdits';
 
@@ -28,31 +28,35 @@ export async function patchCommand(_config: CodeToolsConfig, input: PatchCommand
     const target = await resolveExistingFile(path, execution);
 
     return await withExclusiveFileWrite(target, async () => {
-        const original = await readTextFile(target, execution);
+        const {
+            before, after, changed,
+        } = await updateTextFile({
+            absolutePath: target,
+            read: (filePath) => readTextFile(filePath, execution),
+            update: async (original) => {
+                assertExpectedHash(original, expectedHash, 'file');
 
-        assertExpectedHash(original, expectedHash, 'file');
+                let updated = original;
 
-        let updated = original;
+                for (const operation of operations) {
+                    await execution.checkpoint();
+                    updated = await replaceText(updated, operation.find, operation.replace, { execution });
+                }
 
-        for (const operation of operations) {
-            await execution.checkpoint();
-            updated = await replaceText(updated, operation.find, operation.replace, { execution });
-        }
+                return updated;
+            },
+            published: () => execution.changedPath(target),
+            execution,
+        });
 
-        const diff = await createFileDiffAsync(path, original, updated, execution);
-
-        execution.throwIfAborted();
-
-        if (updated !== original) {
-            await replaceFileAtomically(target, updated, execution.signal, () => execution.changedPath(target));
-        }
+        const diff = await createFileDiffAsync(path, before, after, execution);
 
         await execution.checkpoint();
 
         return {
             path,
-            changed: updated !== original,
-            hash: hashContent(updated),
+            changed,
+            hash: hashContent(after),
             ...diff,
         };
     }, execution);

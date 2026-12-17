@@ -4,13 +4,14 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { updateTextFile } from 'senaev-utils/src/files/updateTextFile';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     DIARY_RECORD_END, formatDiaryRecordStart, insertDiaryRecords,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
-import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
 import { prepareNewNote } from '../access/vaultAccess';
@@ -62,11 +63,9 @@ async function planNote(
 }
 
 /**
- * Writes the planned note. An existing note is read again right before it is replaced: when
- * Obsidian or anything else changed it since the plan, the call fails with `conflict` and
- * the note keeps that change. Nothing yields to other work of this process between that read
- * and the replacement; only the file system time of the write itself (a few milliseconds)
- * stays unprotected against another process, as for every other vault write.
+ * Writes the planned note. An existing note goes through `updateTextFile`: when Obsidian or
+ * anything else changed it since the plan, the call fails with `conflict` and the note keeps
+ * that change, and the note is read back after the write to check it.
  */
 async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution: CommandExecution) {
     const published = () => execution.changedPath(note.path);
@@ -82,7 +81,19 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
     if (note.absolutePath !== undefined) {
         const diff = await result();
 
-        await replaceFileAtomically(note.absolutePath, note.after, execution.signal, published);
+        await updateTextFile({
+            absolutePath: note.absolutePath,
+            read: (filePath) => readTextFile(filePath, execution),
+            update: (current) => {
+                if (current !== note.before) {
+                    throw new CommandError('conflict', `The daily note "${note.path}" changed while the diary records were written; nothing was written to it, retry`);
+                }
+
+                return note.after;
+            },
+            published,
+            execution,
+        });
 
         return diff;
     }
