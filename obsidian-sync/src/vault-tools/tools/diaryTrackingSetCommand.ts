@@ -5,7 +5,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { withFileMutations } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     type DiaryTrackingItem,
@@ -155,7 +155,7 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
         return join(config.root, path);
     });
 
-    return await withFileMutations(absolutePaths, async () => {
+    return await withExclusiveFileWrites(absolutePaths, async () => {
         const notes: PlannedNote[] = [];
 
         for (const date of dates) {

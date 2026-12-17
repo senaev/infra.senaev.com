@@ -4,9 +4,9 @@ import {
 
 import { createCommandExecution } from '../commands/CommandExecution';
 
-import { withFileMutation, withFileMutations } from './withFileMutation';
+import { withExclusiveFileWrite, withExclusiveFileWrites } from './withExclusiveFileWrite';
 
-describe('mutation write sets', () => {
+describe('withExclusiveFileWrites', () => {
     it('rejects overlaps atomically, permits independent files, and releases every reservation after failure', async () => {
         let release = () => {};
         let started = () => {};
@@ -17,7 +17,7 @@ describe('mutation write sets', () => {
             release = resolve;
         });
         const commandExecution4 = createCommandExecution();
-        const running = withFileMutations([
+        const running = withExclusiveFileWrites([
             'a',
             'b',
             'a',
@@ -29,26 +29,26 @@ describe('mutation write sets', () => {
 
         await ready;
         const commandExecution3 = createCommandExecution();
-        const withFileMutationsResult2 = withFileMutations([
+        const overlappingWrite = withExclusiveFileWrites([
             'c',
             'b',
         ], () => Promise.resolve('overlap'), commandExecution3);
 
-        await expect(withFileMutationsResult2).rejects.toMatchObject({ code: 'conflict' });
+        await expect(overlappingWrite).rejects.toMatchObject({ code: 'conflict' });
         const commandExecution = createCommandExecution();
-        const withFileMutationResult = await withFileMutation('c', () => Promise.resolve('independent'), commandExecution);
+        const exclusiveWriteResult = await withExclusiveFileWrite('c', () => Promise.resolve('independent'), commandExecution);
 
-        expect(withFileMutationResult).toBe('independent');
+        expect(exclusiveWriteResult).toBe('independent');
         const failure = expect(running).rejects.toThrow('write failed');
 
         release();
         await failure;
         const commandExecution2 = createCommandExecution();
-        const withFileMutationsResult = await withFileMutations([
+        const releasedWrites = await withExclusiveFileWrites([
             'a',
             'b',
         ], () => Promise.resolve('released'), commandExecution2);
 
-        expect(withFileMutationsResult).toBe('released');
+        expect(releasedWrites).toBe('released');
     });
 });

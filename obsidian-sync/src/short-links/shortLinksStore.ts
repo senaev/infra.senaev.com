@@ -5,7 +5,7 @@ import {
 import { dirname } from 'node:path';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
@@ -93,7 +93,7 @@ export async function createShortLink(targetUrl: string): Promise<string> {
     return await withWriteLock(() => {
         const execution = createCommandExecution();
 
-        return withFileMutation(SHORT_LINKS_FILE_PATH, async () => {
+        return withExclusiveFileWrite(SHORT_LINKS_FILE_PATH, async () => {
             // Read again: the cache may be older than the file, and the whole file is written back.
             cache = null;
             const current = await ensureCacheFresh();

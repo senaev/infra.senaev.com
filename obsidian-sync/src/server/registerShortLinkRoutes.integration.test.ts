@@ -7,7 +7,7 @@ import {
     afterAll, afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import Fastify, { type FastifyInstance } from 'fastify';
 
 import { SHORT_LINKS_FILE_PATH } from '../vaultPaths';
@@ -117,7 +117,7 @@ describe('short link routes', () => {
     it('answers 409 while another tool edits the table', async () => {
         let release!: () => void;
         const commandExecution = createCommandExecution();
-        const editing = withFileMutation(paths.csv, () => new Promise<void>((done) => {
+        const editing = withExclusiveFileWrite(paths.csv, () => new Promise<void>((done) => {
             release = done;
         }), commandExecution);
 

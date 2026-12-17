@@ -2,7 +2,7 @@ import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentH
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { replaceExactlyOnceAsync as replaceText } from 'senaev-utils/src/files/textEdits';
 
 import type { CodeToolsConfig } from './codeToolsConfig';
@@ -27,7 +27,7 @@ export async function patchCommand(_config: CodeToolsConfig, input: PatchCommand
 
     const target = await resolveExistingFile(path, execution);
 
-    return await withFileMutation(target, async () => {
+    return await withExclusiveFileWrite(target, async () => {
         const original = await readTextFile(target, execution);
 
         assertExpectedHash(original, expectedHash, 'file');

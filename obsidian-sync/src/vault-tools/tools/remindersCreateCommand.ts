@@ -5,7 +5,7 @@ import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import {
     findReminderFieldsError, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
@@ -41,7 +41,7 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
 
     const lockPath = join(config.root, path);
 
-    return await withFileMutation(lockPath, async () => {
+    return await withExclusiveFileWrite(lockPath, async () => {
         const absolutePath = await resolveExistingNote(config, path, execution);
         const original = await readTextFile(absolutePath, execution);
 

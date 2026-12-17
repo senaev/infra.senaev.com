@@ -16,7 +16,7 @@ import { createFileDiffAsync } from './createFileDiffAsync';
 import { readTextFile } from './readTextFile';
 import { prepareNewFilePath } from './rootRelativePath';
 import { replaceExactlyOnceAsync } from './textEdits';
-import { withFileMutation } from './withFileMutation';
+import { withExclusiveFileWrite } from './withExclusiveFileWrite';
 
 // The diff runs in this thread: createFileDiffAsync.integration.test.ts tests the real worker.
 vi.mock(import('./createFileDiffAsync'), async () => {
@@ -47,7 +47,7 @@ describe('explicit file execution capabilities', () => {
         const execution = createCommandExecution({ changedPath: (path) => ownChanges.add(path) });
 
         await writeFile(file, 'before');
-        const result = await withFileMutation(file, async () => {
+        const result = await withExclusiveFileWrite(file, async () => {
             const before = await readTextFile(file, execution);
             const after = await replaceExactlyOnceAsync(before, 'before', 'after', { execution });
             const diff = await createFileDiffAsync('sample.md', before, after, execution);
@@ -106,14 +106,14 @@ describe('explicit file execution capabilities', () => {
         const fileDiffAsync = createFileDiffAsync('note', 'old', 'new', execution);
 
         await expect(fileDiffAsync).rejects.toBe(reason);
-        const withFileMutationResult = withFileMutation('reserved', run, execution);
+        const exclusiveWriteResult = withExclusiveFileWrite('reserved', run, execution);
 
-        await expect(withFileMutationResult).rejects.toBe(reason);
+        await expect(exclusiveWriteResult).rejects.toBe(reason);
         expect(run).not.toHaveBeenCalled();
         const commandExecution = createCommandExecution();
-        const withFileMutationResult2 = await withFileMutation('reserved', () => Promise.resolve('available'), commandExecution);
+        const laterWrite = await withExclusiveFileWrite('reserved', () => Promise.resolve('available'), commandExecution);
 
-        expect(withFileMutationResult2).toBe('available');
+        expect(laterWrite).toBe('available');
     });
 
     it('releases reservations after cancellation of a running handler', async () => {
@@ -124,7 +124,7 @@ describe('explicit file execution capabilities', () => {
             started = resolve;
         });
         const execution = createCommandExecution({ signal: controller.signal });
-        const running = withFileMutation('active', async () => {
+        const running = withExclusiveFileWrite('active', async () => {
             started();
             await new Promise<void>((resolve) => execution.signal.addEventListener('abort', () => resolve(), { once: true }));
             execution.throwIfAborted();
@@ -136,9 +136,9 @@ describe('explicit file execution capabilities', () => {
             controller.abort(reason);
             expect(await observed).toBe(reason);
             const commandExecution = createCommandExecution();
-            const withFileMutationResult = await withFileMutation('active', () => Promise.resolve('released'), commandExecution);
+            const exclusiveWriteResult = await withExclusiveFileWrite('active', () => Promise.resolve('released'), commandExecution);
 
-            expect(withFileMutationResult).toBe('released');
+            expect(exclusiveWriteResult).toBe('released');
         } finally {
             controller.abort(reason);
             await observed;
