@@ -55,8 +55,11 @@ workspace pods' dropped capabilities and seccomp.
    device plugin (`templates/intel-gpu-plugin.yaml`, image republished to ghcr.io by
    `intel-gpu-plugin/Dockerfile`) gives Jellyfin `gpu.intel.com/i915`; Jellyfin keeps only
    `CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID`, `allowPrivilegeEscalation: false`, seccomp.
-2. [ ] **Filebrowser and WebDAV:** mount only the media folders they serve, never the disk root;
-   drop the recursive `chown` of the whole disk.
+2. [x] **Filebrowser and WebDAV** — #469 and #492, verified on 2026-12-17. The media moved out
+   of the qBittorrent volume to `/mnt/sdb1/media` (`downloads`, `never_remove`;
+   `templates/_media.tpl`), which both apps mount once at `/data`. One mount, not one per folder:
+   a move between folders is a rename, which fails across mounts (`EXDEV`). Filebrowser's init
+   container chowns only its own config.
 3. [ ] **LLM workspaces:** run the agents as non-root; give the Telegram login only the credential
    files, with its own config; per-workspace HOME paths.
 4. [ ] **Traefik and xray-hysteria:** Traefik non-root with `NET_BIND_SERVICE` only; a certificate
@@ -76,4 +79,4 @@ forced transcode logs an ffmpeg command with `-init_hw_device qsv` and `h264_qsv
 
 ## Result
 
-Step 1 is done; see [project-worklog.md](project-worklog.md). Open points: steps 2–6.
+Steps 1 and 2 are done; see [project-worklog.md](project-worklog.md). Open points: steps 3–6.
