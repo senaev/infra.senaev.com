@@ -2,7 +2,7 @@ import type { DateString } from '../types/Time/DateString/DateString';
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-export function isoDayToUtcDate(day: DateString): Date {
+export function dateStringToUtcDate(day: DateString): Date {
     const match = ISO_DAY.exec(day);
 
     if (match === null) {
@@ -21,12 +21,12 @@ export function isoDayToUtcDate(day: DateString): Date {
     return date;
 }
 
-export function utcDateToIsoDay(date: Date): DateString {
+export function utcDateToDateString(date: Date): DateString {
     return date.toISOString().slice(0, 10);
 }
 
 /** Today in the given time zone, e.g. `Europe/Madrid`. */
-export function todayIsoDay(timeZone: string, now: Date = new Date()): DateString {
+export function todayDateString(timeZone: string, now: Date = new Date()): DateString {
     // `en-CA` formats a date as `YYYY-MM-DD`.
     return new Intl.DateTimeFormat('en-CA', {
         timeZone,

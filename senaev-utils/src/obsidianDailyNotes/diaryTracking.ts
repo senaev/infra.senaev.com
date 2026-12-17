@@ -1,7 +1,7 @@
 import { isBoolean } from '../types/Boolean';
 import { isInteger } from '../types/Number/Integer';
 import {
-    isoDayToUtcDate, utcDateToIsoDay,
+    dateStringToUtcDate, utcDateToDateString,
 } from '../obsidianReminders/isoDay';
 import type { DateString } from '../types/Time/DateString/DateString';
 
@@ -119,14 +119,14 @@ export function localTime(timeZone: string, now: Date): { hour: number; time: st
 
 /** `count` days before `day`, oldest first, without `day` itself. */
 export function previousDays(day: DateString, count: number): DateString[] {
-    const start = isoDayToUtcDate(day);
+    const start = dateStringToUtcDate(day);
 
     return Array.from({ length: count }, (_, index) => {
         const date = new Date(start);
 
         date.setUTCDate(date.getUTCDate() - (count - index));
 
-        return utcDateToIsoDay(date);
+        return utcDateToDateString(date);
     });
 }
 

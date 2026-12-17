@@ -3,7 +3,7 @@ import { RRule } from 'rrule';
 import type { DateString } from '../types/Time/DateString/DateString';
 
 import {
-    isoDayToUtcDate, utcDateToIsoDay,
+    dateStringToUtcDate, utcDateToDateString,
 } from './isoDay';
 
 // Recurrence as the Obsidian Tasks plugin reads it: the text after 🔁, parsed by
@@ -94,7 +94,7 @@ export function getNextRecurrenceDueDate({
         throw new Error(`Invalid recurrence: ${recurrence}`);
     }
 
-    const base = isoDayToUtcDate(parsed.isWhenDone ? completedOn : date);
+    const base = dateStringToUtcDate(parsed.isWhenDone ? completedOn : date);
     const rule = new RRule({
         ...parsed.options,
         dtstart: base,
@@ -108,5 +108,5 @@ export function getNextRecurrenceDueDate({
 
     const clampSkippedPeriodResult = clampSkippedPeriod(rule, base, next);
 
-    return utcDateToIsoDay(clampSkippedPeriodResult);
+    return utcDateToDateString(clampSkippedPeriodResult);
 }

@@ -6,7 +6,7 @@ import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { withFileMutation } from 'senaev-utils/src/files/withFileMutation';
-import { todayIsoDay } from 'senaev-utils/src/obsidianReminders/isoDay';
+import { todayDateString } from 'senaev-utils/src/obsidianReminders/isoDay';
 import {
     findReminderEditBlocker, findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
@@ -80,7 +80,7 @@ function applyChanges(current: ReminderFields, changes: Partial<ReminderFields>)
 
     return {
         ...next,
-        closedDate: isNewlyClosed || next.closedDate === null ? todayIsoDay(REMINDERS_TIME_ZONE) : next.closedDate,
+        closedDate: isNewlyClosed || next.closedDate === null ? todayDateString(REMINDERS_TIME_ZONE) : next.closedDate,
     };
 }
 

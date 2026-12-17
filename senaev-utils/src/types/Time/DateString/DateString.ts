@@ -1,4 +1,4 @@
-import { isoDayToUtcDate, utcDateToIsoDay } from '../../../obsidianReminders/isoDay';
+import { dateStringToUtcDate, utcDateToDateString } from '../../../obsidianReminders/isoDay';
 import { isString } from '../../../utils/String/isString';
 
 /** A calendar day as `YYYY-MM-DD`, e.g. `2026-12-18`; it compares chronologically as a string. */
@@ -12,7 +12,7 @@ export function isDateString(value: unknown): value is DateString {
         return false;
     }
 
-    const date = isoDayToUtcDate(value);
+    const date = dateStringToUtcDate(value);
 
-    return utcDateToIsoDay(date) === value;
+    return utcDateToDateString(date) === value;
 }

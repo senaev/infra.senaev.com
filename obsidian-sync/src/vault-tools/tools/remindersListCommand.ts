@@ -2,7 +2,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import {
     compareReminders, isActiveDailyDate, isReminderInDailyNote,
 } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
-import { todayIsoDay } from 'senaev-utils/src/obsidianReminders/isoDay';
+import { todayDateString } from 'senaev-utils/src/obsidianReminders/isoDay';
 import type { ReminderPriority, ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 
@@ -42,7 +42,7 @@ function isInRange(day: string | null, { from, to }: DayRange): boolean {
 }
 
 function createDailyNoteFilter(dailyNote: string) {
-    const today = todayIsoDay(REMINDERS_TIME_ZONE);
+    const today = todayDateString(REMINDERS_TIME_ZONE);
     const noteDate = dailyNote === 'today' ? today : dailyNote;
     const isActiveNote = isActiveDailyDate({
         noteDate,
