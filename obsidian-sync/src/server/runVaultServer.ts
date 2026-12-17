@@ -3,7 +3,7 @@ import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
-import { startDiaryTrackingItemsMessageWatch } from '../diary-tracking-items/startDiaryTrackingItemsMessageWatch';
+import { watchDiaryTrackingItemsMessages } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
@@ -34,7 +34,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
         credentials: certificates.credentials,
         responseTimeoutMs: undefined,
     });
-    const diaryTrackingItemsWatch = startDiaryTrackingItemsMessageWatch({
+    const diaryTrackingItemsWatch = watchDiaryTrackingItemsMessages({
         config,
         clusterHelper,
     });

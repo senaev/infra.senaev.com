@@ -1,10 +1,25 @@
+import { stat } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
+import { type DateString, todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
-import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
-import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
+import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
+import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 
 import { logger } from '../logger';
+import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
+
+import { readDiaryTrackingItemsMessageIdOfDay } from './diaryTrackingItems';
+
+/** How often the watched daily notes are checked: a stat of one or two files. */
+export const DIARY_TRACKING_ITEMS_POLL_INTERVAL_MS: Milliseconds = 5_000;
 
 export type DiaryTrackingItemsMessageWatch = {
     /** Starts watching the daily note of `date`, which has just got a message. */
@@ -13,26 +28,19 @@ export type DiaryTrackingItemsMessageWatch = {
 };
 
 /**
- * Watches the daily notes that have a diary tracking items message and calls `notifyChanged` when one of
- * them changes, so the message follows the scores set from anywhere, e.g. in Obsidian.
+ * Watches the daily notes that have a diary tracking items message and reports each change of one
+ * of them to cluster-helper, so the message follows the scores set from anywhere, e.g. in Obsidian.
  *
- * It compares the modification time of each note every `intervalMs`, and does not use the vault
- * watcher: a note written by replacing it (Obsidian Sync, the vault tools) stops reporting its edits
- * to an inotify watch. The note keeps the message id for good, also after the message is deleted, so
- * only today and yesterday are watched; after a restart, the notes of those days with a message id
- * are watched again and reported once, so a message missed while the service was down catches up.
+ * It compares the modification time of each note every `DIARY_TRACKING_ITEMS_POLL_INTERVAL_MS`, and
+ * does not use the vault watcher: a note written by replacing it (Obsidian Sync, the vault tools)
+ * stops reporting its edits to an inotify watch. The note keeps the message id for good, also after
+ * the message is deleted, so only today and yesterday are watched; after a restart, the notes of
+ * those days with a message id are watched again and reported once, so a message missed while the
+ * service was down catches up.
  */
-export function watchDiaryTrackingItemsMessages({
-    today, hasMessage, readModifiedAt, notifyChanged, intervalMs,
-}: {
-    /** Today, `YYYY-MM-DD`, in the owner's time zone. */
-    today: () => DateString;
-    /** Whether the daily note of `date` keeps the id of a message. */
-    hasMessage: (date: DateString) => Promise<boolean>;
-    /** The modification time of the daily note of `date`, or `undefined` when there is none. */
-    readModifiedAt: (date: DateString) => Promise<UnixTimeMs | undefined>;
-    notifyChanged: (date: DateString) => Promise<void>;
-    intervalMs: Milliseconds;
+export function watchDiaryTrackingItemsMessages({ config, clusterHelper }: {
+    config: VaultToolsConfig;
+    clusterHelper: Pick<MtlsClient, 'fetch'>;
 }): DiaryTrackingItemsMessageWatch {
     // The date of each watched daily note and the modification time that cluster-helper last got,
     // `null` until it got one.
@@ -40,7 +48,7 @@ export function watchDiaryTrackingItemsMessages({
     let polling = false;
 
     function watchedDays(): DateString[] {
-        const day = today();
+        const day = todayDateString(REMINDERS_TIME_ZONE);
 
         return [
             ...previousDays(day, 1),
@@ -50,6 +58,41 @@ export function watchDiaryTrackingItemsMessages({
 
     // The days whose notes are not read yet after the start, to find a message sent before it.
     const undiscovered = new Set(watchedDays());
+
+    async function hasMessage(date: DateString): Promise<boolean> {
+        const execution = createCommandExecution();
+        const messageId = await readDiaryTrackingItemsMessageIdOfDay(config, date, execution);
+
+        return messageId !== null;
+    }
+
+    /** The modification time of the daily note of `date`, or `undefined` when there is none. */
+    async function readModifiedAt(date: DateString): Promise<UnixTimeMs | undefined> {
+        const path = dailyNotePath(date);
+        const absolutePath = join(config.root, path);
+
+        try {
+            const stats = await stat(absolutePath);
+
+            return stats.mtimeMs;
+        } catch (error) {
+            if (isNotFoundError(error)) {
+                return undefined;
+            }
+
+            throw error;
+        }
+    }
+
+    async function notifyChanged(date: DateString): Promise<void> {
+        const response = await clusterHelper.fetch('/diary-tracking-items/changed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date }),
+        });
+
+        await readStatusResponse(response);
+    }
 
     /**
      * The note may already be newer than the message: a score set between reading the note and
@@ -141,7 +184,7 @@ export function watchDiaryTrackingItemsMessages({
         void poll().finally(() => {
             polling = false;
         });
-    }, intervalMs);
+    }, DIARY_TRACKING_ITEMS_POLL_INTERVAL_MS);
 
     return {
         track,
