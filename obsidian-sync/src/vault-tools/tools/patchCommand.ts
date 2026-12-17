@@ -5,9 +5,7 @@ import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFile
 import { replaceExactlyOnceAsync } from 'senaev-utils/src/files/textEdits';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 
-import {
-    decodeText, MAX_TEXT_BYTES, readFileBytes, resolveExistingFile,
-} from '../access/vaultFiles';
+import { assertTextFileType, resolveExistingFile } from '../access/vaultFiles';
 import { normalizeVaultPath, isNotePath } from '../access/vaultAccess';
 import { setFrontmatterProperties } from '../markdown/frontmatter';
 import { findSection } from '../markdown/sections';
@@ -97,17 +95,14 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
     const { expectedHash, operations } = input;
 
     const absolutePath = await resolveExistingFile(config, path, execution);
+
+    assertTextFileType(path);
     const isNote = isNotePath(config, path);
 
     const {
         before, after, changed,
     } = await updateTextFileExclusively({
         absolutePath,
-        read: async (filePath) => {
-            const bytes = await readFileBytes(filePath, execution, MAX_TEXT_BYTES);
-
-            return decodeText(path, bytes);
-        },
         update: async (original) => {
             assertExpectedHash(original, expectedHash, 'note');
 
@@ -128,10 +123,6 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
                     updated = await buildOperation(operation, execution)(updated);
                 }
             }
-
-            const updatedBytes = Buffer.from(updated);
-
-            decodeText(path, updatedBytes);
 
             return updated;
         },

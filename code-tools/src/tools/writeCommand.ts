@@ -11,7 +11,7 @@ import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFile
 
 import type { CodeToolsConfig } from './codeToolsConfig';
 import {
-    createParentFolders, normalizeAbsolutePath, readTextFile, resolveExistingFile,
+    createParentFolders, normalizeAbsolutePath, resolveExistingFile,
 } from './fileAccess';
 
 async function isFolder(path: string): Promise<boolean> {
@@ -63,7 +63,6 @@ async function replaceFile(input: { path: string; target: string; content: strin
     } = input;
     const { before: original } = await updateTextFileExclusively({
         absolutePath: target,
-        read: (filePath) => readTextFile(filePath, execution),
         update: (current) => {
             assertExpectedHash(current, expectedHash, 'file');
 

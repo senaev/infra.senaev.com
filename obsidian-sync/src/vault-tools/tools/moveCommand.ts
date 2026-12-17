@@ -256,7 +256,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
 
         for (const update of updates) {
             const sourcePath = join(config.root, update.source);
-            const sourceText = await readTextFile(sourcePath, execution);
+            const sourceText = await readTextFile(sourcePath, execution, MAX_FILE_BYTES);
             const priorHash = hashContent(update.before);
 
             assertExpectedHash(sourceText, priorHash, 'note');
@@ -285,7 +285,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
                 await execution.checkpoint();
                 const absolutePath = await resolveExistingNote(config, update.source, execution);
 
-                const currentText = await readTextFile(absolutePath, execution);
+                const currentText = await readTextFile(absolutePath, execution, MAX_FILE_BYTES);
                 const updateHash = hashContent(update.before);
 
                 assertExpectedHash(currentText, updateHash, 'note');
@@ -300,7 +300,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
 
             assertByteHash(currentAttachmentBytes, expectedAttachmentHash);
         } else if (movedNote !== undefined) {
-            const sourceContent = await readTextFile(oldAbsolutePath, execution);
+            const sourceContent = await readTextFile(oldAbsolutePath, execution, MAX_FILE_BYTES);
             const expectedMovedHash = hashContent(movedNote.before);
 
             assertExpectedHash(sourceContent, expectedMovedHash, 'note');

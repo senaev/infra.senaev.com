@@ -1,7 +1,7 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_TEXT_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
@@ -47,7 +47,7 @@ async function planNote(
     source: ReminderSource
 ): Promise<PlannedNote> {
     const existing = await findExistingNote(config, path, execution);
-    const before = existing === undefined ? '' : await readTextFile(existing, execution);
+    const before = existing === undefined ? '' : await readTextFile(existing, execution, MAX_TEXT_FILE_BYTES);
     const initialized = initializeDailyNote(path, before, source);
 
     return {
@@ -80,7 +80,6 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
 
         await updateTextFileExclusively({
             absolutePath: note.absolutePath,
-            read: (filePath) => readTextFile(filePath, execution),
             update: (current) => {
                 if (current !== note.before) {
                     throw new CommandError('conflict', `The daily note "${note.path}" changed while the diary records were written; nothing was written to it, retry`);

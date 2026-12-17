@@ -1,7 +1,7 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_TEXT_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
@@ -76,7 +76,7 @@ async function planNote(
         throw new CommandError('not_found', `There is no daily note for ${date}: nothing was expected that day`);
     }
 
-    const before = await readTextFile(absolutePath, execution);
+    const before = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
     const frontmatter = parseNoteFrontmatter(before) ?? undefined;
     const changes: Change[] = [];
 
@@ -163,7 +163,6 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
         if (note.changes.length > 0) {
             await updateTextFileExclusively({
                 absolutePath: note.absolutePath,
-                read: (filePath) => readTextFile(filePath, execution),
                 update: (current) => {
                     if (current !== note.before) {
                         throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);

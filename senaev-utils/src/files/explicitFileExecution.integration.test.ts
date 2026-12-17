@@ -13,7 +13,7 @@ import { walkDirectory } from '../utils/fs/walkDirectory/walkDirectory';
 import { createFileExclusively, replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { createFileDiffAsync } from './createFileDiffAsync';
-import { readTextFile } from './readTextFile';
+import { MAX_TEXT_FILE_BYTES, readTextFile } from './readTextFile';
 import { prepareNewFilePath } from './rootRelativePath';
 import { replaceExactlyOnceAsync } from './textEdits';
 import { withExclusiveFileWrite } from './withExclusiveFileWrite';
@@ -48,7 +48,7 @@ describe('explicit file execution capabilities', () => {
 
         await writeFile(file, 'before');
         const result = await withExclusiveFileWrite(file, async () => {
-            const before = await readTextFile(file, execution);
+            const before = await readTextFile(file, execution, MAX_TEXT_FILE_BYTES);
             const after = await replaceExactlyOnceAsync(before, 'before', 'after', { execution });
             const diff = await createFileDiffAsync('sample.md', before, after, execution);
 
@@ -97,7 +97,7 @@ describe('explicit file execution capabilities', () => {
         const execution = createCommandExecution({ signal: controller.signal });
 
         const joined = join(root, 'missing');
-        const textFile = readTextFile(joined, execution);
+        const textFile = readTextFile(joined, execution, MAX_TEXT_FILE_BYTES);
 
         await expect(textFile).rejects.toBe(reason);
         const replaceExactlyOnceAsyncResult = replaceExactlyOnceAsync('text', 'missing', 'new', { execution });

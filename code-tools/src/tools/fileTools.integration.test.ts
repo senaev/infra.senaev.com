@@ -474,7 +474,7 @@ describe('readTool', () => {
         await expect(tool).rejects.toMatchObject({ code: 'invalid_arguments' });
         const tool2 = readTool(repos.config, { paths: [demo('image.bin')] });
 
-        await expect(tool2).rejects.toMatchObject({ code: 'forbidden_path' });
+        await expect(tool2).rejects.toMatchObject({ code: 'binary_file' });
     });
 });
 

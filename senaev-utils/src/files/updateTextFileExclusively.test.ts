@@ -8,11 +8,12 @@ import {
 
 import { createCommandExecution } from '../commands/CommandExecution';
 
+import { MAX_TEXT_FILE_BYTES } from './readTextFile';
 import { updateTextFileExclusively } from './updateTextFileExclusively';
 
 const PATH = '/update-text-file/note.md';
 
-async function fileWith(content: string): Promise<void> {
+async function fileWith(content: string | Uint8Array): Promise<void> {
     await mkdir('/update-text-file', { recursive: true });
     await writeFile(PATH, content);
 }
@@ -27,7 +28,6 @@ describe('updateTextFileExclusively', () => {
 
         const result = await updateTextFileExclusively({
             absolutePath: PATH,
-            read: readText,
             update: (content) => `${content}new\n`,
             published,
             execution,
@@ -50,14 +50,12 @@ describe('updateTextFileExclusively', () => {
 
         const result = await updateTextFileExclusively({
             absolutePath: PATH,
-            read: readText,
             update: (content) => content,
             published,
             execution,
         });
         const failed = updateTextFileExclusively({
             absolutePath: PATH,
-            read: readText,
             update: () => {
                 throw new Error('invalid edit');
             },
@@ -70,6 +68,61 @@ describe('updateTextFileExclusively', () => {
         expect(published).not.toHaveBeenCalled();
     });
 
+    it.each([
+        [
+            'not valid UTF-8',
+            Uint8Array.from([
+                0x61,
+                0xff,
+                0x0a,
+            ]),
+            'invalid_text_encoding',
+        ],
+        [
+            'binary',
+            Uint8Array.from([
+                0x61,
+                0x00,
+                0x62,
+            ]),
+            'binary_file',
+        ],
+    ])('refuses a file that is %s and leaves it as it is', async (_name, bytes, code) => {
+        await fileWith(bytes);
+        const update = vi.fn((content: string) => `${content}new\n`);
+        const execution = createCommandExecution();
+
+        const updated = updateTextFileExclusively({
+            absolutePath: PATH,
+            update,
+            published: () => {},
+            execution,
+        });
+
+        await expect(updated).rejects.toMatchObject({ code });
+        const content = await readFile(PATH);
+
+        expect(update).not.toHaveBeenCalled();
+        expect(new Uint8Array(content)).toEqual(bytes);
+    });
+
+    it('refuses new content over the size limit of a text file', async () => {
+        await fileWith('old\n');
+        const execution = createCommandExecution();
+
+        const updated = updateTextFileExclusively({
+            absolutePath: PATH,
+            update: () => 'x'.repeat(MAX_TEXT_FILE_BYTES + 1),
+            published: () => {},
+            execution,
+        });
+
+        await expect(updated).rejects.toMatchObject({ code: 'file_too_large' });
+        const content = await readText(PATH);
+
+        expect(content).toBe('old\n');
+    });
+
     it('writes nothing and fails with conflict when another process changes the file while the update runs', async () => {
         await fileWith('old\n');
         const published = vi.fn();
@@ -77,7 +130,6 @@ describe('updateTextFileExclusively', () => {
 
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
-            read: readText,
             update: async (content) => {
                 await writeFile(PATH, 'saved by Obsidian\n');
 
@@ -97,19 +149,14 @@ describe('updateTextFileExclusively', () => {
     it('fails with conflict when the file holds other content right after the write', async () => {
         await fileWith('old\n');
         const execution = createCommandExecution();
-        let reads = 0;
-        // The third read comes after the write: another writer replaced the file meanwhile.
-        const read = async (path: string) => {
-            reads += 1;
-
-            return reads < 3 ? await readText(path) : 'changed by another writer\n';
-        };
 
         const updated = updateTextFileExclusively({
             absolutePath: PATH,
-            read,
             update: () => 'new\n',
-            published: () => {},
+            // Runs right after the rename: another writer replaces the file at once.
+            published: () => {
+                void writeFile(PATH, 'changed by another writer\n');
+            },
             execution,
         });
 
@@ -130,7 +177,6 @@ describe('updateTextFileExclusively', () => {
 
         const first = updateTextFileExclusively({
             absolutePath: PATH,
-            read: readText,
             update: async () => {
                 started();
                 await gate;
@@ -144,7 +190,6 @@ describe('updateTextFileExclusively', () => {
         await ready;
         const second = updateTextFileExclusively({
             absolutePath: PATH,
-            read: readText,
             update: () => 'second\n',
             published: () => {},
             execution,

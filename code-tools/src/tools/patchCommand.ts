@@ -6,7 +6,7 @@ import { replaceExactlyOnceAsync as replaceText } from 'senaev-utils/src/files/t
 
 import type { CodeToolsConfig } from './codeToolsConfig';
 import {
-    normalizeAbsolutePath, readTextFile, resolveExistingFile,
+    normalizeAbsolutePath, resolveExistingFile,
 } from './fileAccess';
 
 export type Replacement = {
@@ -30,7 +30,6 @@ export async function patchCommand(_config: CodeToolsConfig, input: PatchCommand
         before, after, changed,
     } = await updateTextFileExclusively({
         absolutePath: target,
-        read: (filePath) => readTextFile(filePath, execution),
         update: async (original) => {
             assertExpectedHash(original, expectedHash, 'file');
 

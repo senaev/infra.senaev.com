@@ -2,6 +2,9 @@ import type { CommandExecution } from '../commands/CommandExecution';
 import { CommandError } from '../commands/CommandError';
 import { replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
+import {
+    assertTextFileSize, MAX_TEXT_FILE_BYTES, readTextFile,
+} from './readTextFile';
 import { withExclusiveFileWrite } from './withExclusiveFileWrite';
 
 export type UpdatedTextFile = {
@@ -20,21 +23,21 @@ export type UpdatedTextFile = {
  * 3. writes the new content atomically;
  * 4. reads the file back and fails with `conflict` when it does not hold exactly that content.
  *
- * Nothing is written when `update` throws or returns the same content. `read` is the reader of
- * the caller, so its own checks (size, encoding, binary files) apply to every read.
+ * Every read is `readTextFile`, so a file that is too large, binary or not valid UTF-8 fails, and
+ * so does new content over the same size limit. Nothing is written when `update` throws or returns
+ * the same content.
  */
 export async function updateTextFileExclusively({
-    absolutePath, read, update, published, execution,
+    absolutePath, update, published, execution,
 }: {
     absolutePath: string;
-    read: (absolutePath: string) => Promise<string>;
     update: (content: string) => string | Promise<string>;
     /** Called once the new content is in place, as in `replaceFileAtomically`. */
     published: () => void;
     execution: CommandExecution;
 }): Promise<UpdatedTextFile> {
     return await withExclusiveFileWrite(absolutePath, async () => {
-        const before = await read(absolutePath);
+        const before = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
         const after = await update(before);
         const changed = after !== before;
 
@@ -46,7 +49,9 @@ export async function updateTextFileExclusively({
             };
         }
 
-        const current = await read(absolutePath);
+        assertTextFileSize(after);
+
+        const current = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
 
         if (current !== before) {
             throw new CommandError('conflict', 'The file changed while the edit was prepared; nothing was written, read it again and retry');
@@ -54,7 +59,7 @@ export async function updateTextFileExclusively({
 
         await replaceFileAtomically(absolutePath, after, execution.signal, published);
 
-        const written = await read(absolutePath);
+        const written = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
 
         if (written !== after) {
             throw new CommandError('conflict', 'The file was written, but another writer changed it right after; read it again before the next edit');

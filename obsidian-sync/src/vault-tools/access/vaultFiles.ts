@@ -4,6 +4,7 @@ import { extname } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
+import { decodeTextFile, MAX_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { assertNoSymlinkOnPath, prepareNewFilePath } from 'senaev-utils/src/files/rootRelativePath';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 
@@ -12,7 +13,7 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 import { isVisibleFile, normalizeVaultPath } from './vaultAccess';
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
-export const MAX_TEXT_BYTES = 5 * 1024 * 1024;
+export { MAX_TEXT_FILE_BYTES };
 const TEXT_EXTENSIONS = new Set([
     '.md',
     '.txt',
@@ -114,28 +115,21 @@ export async function readFileBytes(path: string, execution: CommandExecution, m
     }
 }
 
-/** Classify by extension only; preserve BOM, control characters and line endings. */
-export function decodeText(path: string, data: Uint8Array, maxBytes = MAX_TEXT_BYTES): string {
+/** Fails with `binary_file` for a file type that the tools do not read or edit as text. */
+export function assertTextFileType(path: string): void {
     const fileExtension = extname(path).toLowerCase();
 
     if (!TEXT_EXTENSIONS.has(fileExtension)) {
         throw new CommandError('binary_file', 'This file type is not supported for text reading or editing');
     }
+}
 
-    if (data.byteLength > maxBytes) {
-        throw new CommandError('file_too_large', `Text file exceeds the decoding limit of ${maxBytes} bytes`);
-    }
+/**
+ * Decodes a text file of the vault with the checks of `decodeTextFile`. Edits allow
+ * `MAX_TEXT_FILE_BYTES`; reading and moving a note allow up to `MAX_FILE_BYTES`.
+ */
+export function decodeText(path: string, data: Uint8Array, maxBytes: number): string {
+    assertTextFileType(path);
 
-    let text: string;
-
-    try {
-        text = new TextDecoder('utf-8', {
-            fatal: true,
-            ignoreBOM: true,
-        }).decode(data);
-    } catch {
-        throw new CommandError('invalid_text_encoding', 'Text file is not valid UTF-8');
-    }
-
-    return text;
+    return decodeTextFile(data, maxBytes);
 }

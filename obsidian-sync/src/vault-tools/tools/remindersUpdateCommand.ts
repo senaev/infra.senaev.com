@@ -1,5 +1,4 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
@@ -119,7 +118,6 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
         before: original, after: updated, changed: isChanged,
     } = await updateTextFileExclusively({
         absolutePath,
-        read: (filePath) => readTextFile(filePath, execution),
         update: (content) => {
             assertExpectedHash(content, expectedHash, 'note');
 
