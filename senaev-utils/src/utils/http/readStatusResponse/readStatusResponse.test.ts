@@ -27,15 +27,21 @@ describe('readStatusResponse', () => {
         expect(statusResponse2).toEqual({});
     });
 
-    test('throws with the message of an error reply, also on HTTP 200', async () => {
-        const replyResult2 = reply(400, '{"status":"error","message":"Invalid link"}');
-        const statusResponse2 = readStatusResponse(replyResult2);
-
-        await expect(statusResponse2).rejects.toThrow(/^Invalid link$/);
-        const replyResult = reply(200, '{"status":"error","message":"No"}');
+    test('throws with the message of an HTTP error reply', async () => {
+        const replyResult = reply(400, '{"status":"error","message":"Invalid link"}');
         const statusResponse = readStatusResponse(replyResult);
 
-        await expect(statusResponse).rejects.toThrow(/^No$/);
+        await expect(statusResponse).rejects.toThrow(/^Invalid link$/);
+    });
+
+    test('goes by the HTTP status only, not by the status field of the body', async () => {
+        const replyResult = reply(200, '{"status":"error","message":"No"}');
+        const statusResponse = await readStatusResponse(replyResult);
+
+        expect(statusResponse).toEqual({
+            status: 'error',
+            message: 'No',
+        });
     });
 
     test('throws with the HTTP status and text when there is no message', async () => {
