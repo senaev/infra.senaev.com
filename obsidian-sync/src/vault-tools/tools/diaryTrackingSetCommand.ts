@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
@@ -155,23 +157,28 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
     }
 
     const dates = [...valuesByDate.keys()];
-    const notes: PlannedNote[] = [];
+    // Every note is reserved before it is read for the plan, so no other write of this process
+    // changes it between the plan and the write, and a note that another write holds fails the call
+    // before any value is written.
+    const lockPaths = dates.map((date) => {
+        const path = dailyNotePath(date);
 
-    for (const date of dates) {
-        await execution.checkpoint();
-        const values = valuesByDate.get(date) ?? [];
-        const note = await planNote(config, date, values, execution);
-
-        notes.push(note);
-    }
-
-    // Every note is reserved before the first write, so a note that another write holds fails the
-    // call before any value is written.
-    const lockPaths = notes.map((note) => note.absolutePath);
+        return join(config.root, path);
+    });
     const results = await withExclusiveFileWrites({
         paths: lockPaths,
         execution,
         run: async () => {
+            const notes: PlannedNote[] = [];
+
+            for (const date of dates) {
+                await execution.checkpoint();
+                const values = valuesByDate.get(date) ?? [];
+                const note = await planNote(config, date, values, execution);
+
+                notes.push(note);
+            }
+
             const writtenNotes = [];
 
             for (const note of notes) {

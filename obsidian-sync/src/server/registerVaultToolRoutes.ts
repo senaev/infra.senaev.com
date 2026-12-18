@@ -1,5 +1,5 @@
 import { ResourceReadGate } from 'senaev-utils/src/toolServer/ResourceReadGate';
-import { createCommandExecution, type CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { createCommandExecution, type Command } from 'senaev-utils/src/commands/CommandExecution';
 import { VAULT_COMMAND_ARGUMENTS, type VaultCommandName } from 'senaev-utils/src/obsidianVaultTools/vaultCommands';
 import { createManagedToolService } from 'senaev-utils/src/toolServer/createManagedToolService';
 import { runToolCall } from 'senaev-utils/src/toolServer/runToolCall';
@@ -13,7 +13,7 @@ import { VAULT_TOOLS } from '../vault-tools/vaultTools';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 /** A vault tool as the managed tool service calls it: always with the execution of its operation. */
-type ManagedVaultTool = (config: VaultToolsConfig, input: unknown, execution: CommandExecution) => Promise<Record<string, unknown>>;
+type ManagedVaultTool = Command<VaultToolsConfig, unknown, Record<string, unknown>>;
 
 /** The vault tools with operations that list each changed file by its vault path. */
 function reportingVaultPaths(): Record<VaultCommandName, ManagedVaultTool> {

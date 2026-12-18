@@ -169,25 +169,26 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
 
     // It reads the whole vault. Both the template of a new daily note and the tracking items need it.
     const source = await readDailyContentSource(config, execution);
-    const notes: PlannedNote[] = [];
-
-    for (const path of paths) {
-        await execution.checkpoint();
-        const plannedNote = await planNote(config, [
-            path,
-            recordsByPath.get(path) ?? [],
-        ], execution, source);
-
-        notes.push(plannedNote);
-    }
-
-    // Every note is reserved before the first write, so a note that another write holds fails the
-    // call before any record is written, and a retry does not add the records twice.
-    const lockPaths = notes.map((note) => note.absolutePath ?? join(config.root, note.path));
+    // Every note is reserved before it is read for the plan, so no other write of this process
+    // changes it between the plan and the write, and a note that another write holds fails the call
+    // before any record is written: a retry does not add the records twice.
+    const lockPaths = paths.map((path) => join(config.root, path));
     const written = await withExclusiveFileWrites({
         paths: lockPaths,
         execution,
         run: async () => {
+            const notes: PlannedNote[] = [];
+
+            for (const path of paths) {
+                await execution.checkpoint();
+                const plannedNote = await planNote(config, [
+                    path,
+                    recordsByPath.get(path) ?? [],
+                ], execution, source);
+
+                notes.push(plannedNote);
+            }
+
             const writtenNotes = [];
 
             for (const note of notes) {
