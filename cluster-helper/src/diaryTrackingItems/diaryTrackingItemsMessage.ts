@@ -80,7 +80,7 @@ export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTr
 export function formatDiaryTrackingItemsMessage(state: DiaryTrackingItemsState): { text: string; replyMarkup: InlineKeyboardMarkup } {
     const empty = emptyDiaryTrackingItems(state);
     const lines = empty.map((score) => `- ${escapeTelegramMarkdown(score.name)}`);
-    const title = telegramBold(`❓ Diary tracking, ${state.date}:`);
+    const title = telegramBold(`Diary tracking, ${state.date}:`);
 
     return {
         text: [
