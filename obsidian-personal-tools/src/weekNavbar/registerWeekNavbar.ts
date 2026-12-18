@@ -51,14 +51,14 @@ function renderNavbar({
 	const noteDay = formatDailyNoteBasename(noteDate);
 	const today = formatDailyNoteBasename(new Date());
 
-	// The week of the note, between the Sunday before it and the Monday after it, each its own bar.
-	// Opening one of those two shows its own week here, with the note's week on its side.
-	for (const group of getNavbarDayGroups(noteDate)) {
-		const bar = navbar.createDiv({ cls: 'senaev-week-navbar-group' });
-		for (const date of group) {
-			renderDayButton({ app, bar, date, noteDay, today, checks });
-		}
-	}
+	// The week of the note, between the Sunday before it and the Monday after it, with a thicker border
+	// where a week starts. Opening one of those two shows its own week here, with the note's week on its side.
+	getNavbarDayGroups(noteDate).forEach((group, groupIndex) => {
+		group.forEach((date, index) => {
+			const button = renderDayButton({ app, bar: navbar, date, noteDay, today, checks });
+			button.toggleClass('is-week-start', groupIndex > 0 && index === 0);
+		});
+	});
 }
 
 /** One day of the navbar: its day of the month, and a click that opens its note. */
@@ -76,7 +76,7 @@ function renderDayButton({
 	noteDay: string;
 	today: string;
 	checks: DefinitionStore<DiaryCheck>;
-}): void {
+}): HTMLButtonElement {
 	const day = formatDailyNoteBasename(date);
 	const path = getDailyNotePath(date);
 	const file = app.vault.getAbstractFileByPath(path);
@@ -107,6 +107,8 @@ function renderDayButton({
 		// Opens the note like a `[[periodic/day/YYYY-MM-DD]]` link, which creates a missing one.
 		void app.workspace.openLinkText(path, '', inNewTab);
 	});
+
+	return button;
 }
 
 /**

@@ -361,24 +361,18 @@ a.senaev-calendar-cell:hover {
 	height: var(--icon-xs, 14px);
 }
 
-/* The week navbar of a daily note (`weekNavbar/`), in place of the title of the tab: three segmented
-   bars like the diary score scale (the Sunday before, the week, the Monday after) with a gap between
-   them, one section per day of the month, in a font 20% smaller than the scale. Nine sections take
-   about the width of seven of the first version. The open note is filled blue, today is bold blue,
-   a day without a note is faint, and a day whose note has something left to do has a yellow dot in
-   the top right corner (`--senaev-week-navbar-dot`). */
+/* The week navbar of a daily note (`weekNavbar/`), in place of the title of the tab: a segmented bar
+   like the diary score scale, one section per day of the month (the Sunday before, the week, the
+   Monday after), in a font 20% smaller than the scale, with a thicker border where a week starts.
+   The open note is filled blue, today is bold blue, a day without a note is faint, and a day whose
+   note has something left to do has a yellow dot in the top right corner (`--senaev-week-navbar-dot`). */
 .senaev-week-navbar-hidden {
 	display: none !important;
 }
 
 .senaev-week-navbar {
 	display: flex;
-	gap: var(--size-4-2);
 	margin-inline: auto;
-}
-
-.senaev-week-navbar-group {
-	display: flex;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	overflow: hidden;
@@ -402,6 +396,10 @@ a.senaev-calendar-cell:hover {
 
 .senaev-week-navbar button.senaev-week-navbar-day + button {
 	border-left: 1px solid var(--background-modifier-border);
+}
+
+.senaev-week-navbar button.senaev-week-navbar-day.is-week-start {
+	border-left-width: 3px;
 }
 
 .senaev-week-navbar button.senaev-week-navbar-day.is-undone::after {
