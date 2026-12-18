@@ -145,8 +145,9 @@ export class UploadStore {
         }
 
         if (result !== undefined) {
-            upload.state = 'waiting';
+            // Still `receiving` while the file is removed, so a retry cannot open it before that.
             await rm(upload.path, { force: true });
+            upload.state = 'waiting';
 
             return result;
         }

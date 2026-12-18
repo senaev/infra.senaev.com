@@ -5,6 +5,7 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 
@@ -44,7 +45,7 @@ process.stdout.write(JSON.stringify(segments));
 
 export type DiarizationConfig = {
     modelsDirectory: AbsolutePath;
-    threads: number;
+    threads: PositiveInteger;
 };
 
 function isSpeakerSegment(value: unknown): value is SpeakerSegment {
@@ -61,7 +62,7 @@ export async function diarize({
 }: {
     pcm: AbsolutePath;
     /** `undefined` to detect the number of speakers. */
-    speakerCount: number | undefined;
+    speakerCount: PositiveInteger | undefined;
     config: DiarizationConfig;
     execution: CommandExecution;
 }): Promise<SpeakerSegment[]> {

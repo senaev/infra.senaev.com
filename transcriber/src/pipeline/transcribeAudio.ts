@@ -4,6 +4,7 @@ import { CommandError, invalidArguments } from 'senaev-utils/src/commands/Comman
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { TRANSCRIBER_MAX_AUDIO_SECONDS } from 'senaev-utils/src/transcriber/transcriberContract';
 import type { ISOLang } from 'senaev-utils/src/types/ISOLang';
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 
@@ -41,7 +42,7 @@ export async function transcribeAudio({
 }: {
     input: AbsolutePath;
     workDirectory: AbsolutePath;
-    speakerCount: number | undefined;
+    speakerCount: PositiveInteger | undefined;
     /** `undefined` to let Whisper detect the language. */
     language: ISOLang | undefined;
     config: TranscriptionConfig;

@@ -1,3 +1,4 @@
+import { convertAndAssertPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 
@@ -9,4 +10,4 @@ export const WORK_DIRECTORY: AbsolutePath = requireEnv('WORK_DIRECTORY');
 export const DIARIZATION_MODELS_DIRECTORY: AbsolutePath = requireEnv('DIARIZATION_MODELS_DIRECTORY');
 const diarizationThreads = requireEnv('DIARIZATION_THREADS');
 
-export const DIARIZATION_THREADS = Number(diarizationThreads);
+export const DIARIZATION_THREADS = convertAndAssertPositiveInteger(diarizationThreads);
