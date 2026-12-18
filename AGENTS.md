@@ -330,6 +330,11 @@ Secrets are managed using HashiCorp Vault and the External Secrets Operator.
 2.  **External Secrets Operator:** The External Secrets Operator is configured to read secrets from Vault and create corresponding Kubernetes secrets.
 3.  **Kubernetes Secrets:** The applications running in the cluster can then mount these Kubernetes secrets as environment variables or files.
 
+Logs hold no secrets. We never mask secrets in logs (in the Datadog agent or anywhere after the
+service): a mask only catches the secrets we already know. Instead, each service makes sure that
+no secret reaches its logs, for example by logging an HTTP error without a URL that holds a token.
+A secret found in a log is a bug of the service that wrote it: fix it there, then rotate the secret.
+
 GitHub Actions secrets are in the environment `production`, which only `main` can use. A job that
 needs a secret must name `environment: production` and run only on `main`.
 
@@ -391,17 +396,9 @@ there; `values.yaml` lists the current ones.
   and cluster-helper runs the round with the JSON Schema of the answer
   (`cluster-helper/src/jobSearchRound/`).
 
-## Datadog: logs without secrets, no traces
+## Datadog
 
-The Datadog node agent runs only on the nodes in the `agents` node affinity of
-`provisioning/helm/datadog/values.yaml`. It collects logs, metrics and Kubernetes data.
-
-- **No traces.** APM is off (`apm` in `provisioning/helm/datadog/values.yaml`): no trace agent, no
-  dd-trace in any pod. A trace keeps every URL, query and error of a request, and we cannot know
-  every secret in them: the Telegram Bot API URL holds the bot token in its path. Never turn APM
-  on again, and never add `admission.datadoghq.com/enabled` or `dd-trace` to a service. To time a
-  request, log the duration of its steps.
-- **Logs hold no secrets.** A secret that reaches a log is a bug of the service that wrote it: fix
-  it there, so the line never has the secret, then rotate the secret. Never mask secrets in the
-  Datadog agent or anywhere after the service: a mask only covers the secrets we already know.
-  Log errors of HTTP clients without the URL when the URL can hold a secret.
+The Datadog node agent runs on the nodes in the `agents` node affinity of
+`provisioning/helm/datadog/values.yaml` and collects logs, metrics and Kubernetes data; APM is off,
+so there are no traces and no pod gets dd-trace. Never turn traces on: they keep every URL and
+error of a request, with any secret in them (the Telegram Bot API URL holds the bot token).
