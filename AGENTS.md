@@ -367,9 +367,9 @@ there; `values.yaml` lists the current ones.
   - `/claude_auth` logs Claude Code in, and the bot warns before the login expires;
   - `/claude_mcp` logs in to the MCP servers;
   - `/codex_auth` logs Codex in, and `/codex_pair` pairs it with the ChatGPT app.
-- It holds the bot token, so it runs apart from the agents, which have no approvals. It mounts the
-  HOME of each enabled agent (and the Codex daemon socket) from the node of the workspace; the
-  commands of a disabled agent are ignored.
+- It holds the bot token, so it runs apart from the agents, which have no approvals, with a HOME of
+  its own: it shares with the agents only their credential folders (and the Codex daemon socket),
+  not their HOME. The commands of a disabled agent are ignored.
 - One process reads the updates of a bot, so there is one replica (`Recreate`). Its image pins the
   same `claude` and `codex` versions as `claude-code/Dockerfile` and `codex/Dockerfile`: raise them
   together.

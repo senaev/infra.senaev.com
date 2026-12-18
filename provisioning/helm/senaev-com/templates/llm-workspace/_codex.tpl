@@ -88,6 +88,10 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /home/codex
+            # start.sh links ~/.codex/auth.json to the file here, shared with the LLM workspace
+            # Telegram login, which logs in there.
+            - name: credentials
+              mountPath: /codex-credentials
             # start.sh links /AGENTS.md as ~/.codex/AGENTS.md: Codex does not read the AGENTS.md of
             # a parent folder of /code, which is not a repository.
 {{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "gitTools" true) | nindent 12 }}
@@ -108,10 +112,14 @@ spec:
         - name: mtls
           secret:
             secretName: {{ printf "%s-codex-tls" .Values.name }}
-        # CODEX_HOME (~/.codex): the login, the remote control enrollment and the session history.
+        # CODEX_HOME (~/.codex): the remote control enrollment and the session history.
         - name: data
           hostPath:
             path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex") }}
+            type: DirectoryOrCreate
+        - name: credentials
+          hostPath:
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-credentials") }}
             type: DirectoryOrCreate
 {{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 {{- if .Values.codex.remoteControl }}

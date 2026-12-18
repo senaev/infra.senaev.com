@@ -21,6 +21,9 @@ import {
     isCodexLoggedIn, logoutCodex, readLastConnectionError, spawnCodexDeviceLogin, startCodexDeviceLogin, startCodexPairing,
 } from './codex';
 import { type CodexLogin, createCodexLogin } from './codexLogin';
+import {
+    linkCodexAuth, linkCodexDaemonSocket, removeSharedCodexAuth, writeClaudeMcpServers,
+} from './agentHome';
 import { logger } from './logger';
 import {
     spawnClaudeLogin, spawnMcpLogin, startLogin,
@@ -32,7 +35,7 @@ import {
 import { createCallbackQueryRouter, createMessageRouter } from './messageRouter';
 
 const LOGIN_CHECK_INTERVAL_MS = 10 * 60 * 1000;
-// In the HOME of the claude-code container, mounted here, next to the Claude Code state.
+// In the HOME of this container, a folder of its own on the node.
 const homedirResult = homedir();
 const MCP_NOTICES_PATH = join(homedirResult, '.claude', 'telegram-login', 'mcp-notices.json');
 
@@ -69,8 +72,10 @@ if (!Number.isSafeInteger(allowedUserId)) {
     throw new Error('TELEGRAM_USER_ID must be a number');
 }
 
-// The Claude Code login folder is mounted as HOME only when the workspace enables Claude Code.
+// The folder of the Claude Code credentials (CLAUDE_SECURESTORAGE_CONFIG_DIR) is mounted only when
+// the workspace enables Claude Code.
 const claudeCodeEnabled = requireEnv('CLAUDE_CODE_ENABLED') === 'true';
+const mcpServersJson = claudeCodeEnabled ? requireEnv('WORKSPACE_MCP_SERVERS') : undefined;
 const assistant: LoginAssistant | undefined = claudeCodeEnabled
     ? createLoginAssistant({
         getAuthStatus: () => getAuthStatus(runCommand),
@@ -135,16 +140,26 @@ const assistant: LoginAssistant | undefined = claudeCodeEnabled
         now: () => new Date(),
     })
     : undefined;
-// The Codex login folder is mounted, and CODEX_HOME set, only when the workspace enables Codex.
+// CODEX_HOME is set, and the Codex credentials and daemon folders are mounted, only when the
+// workspace enables Codex.
 const codexHome = process.env.CODEX_HOME;
-const codexLogin: CodexLogin | undefined = codexHome === undefined
+const codexSharedAuthPath = codexHome === undefined ? undefined : requireEnv('CODEX_SHARED_AUTH_PATH');
+const codexDaemonLogFolder = codexHome === undefined ? undefined : requireEnv('CODEX_DAEMON_LOG_FOLDER');
+// Only with remote control: the CODEX_HOME of the codex container and the folder of its daemon socket.
+const codexAgentHome = process.env.CODEX_AGENT_HOME;
+const codexDaemonSocketFolder = process.env.CODEX_DAEMON_SOCKET_FOLDER;
+
+const codexLogin: CodexLogin | undefined = codexHome === undefined || codexSharedAuthPath === undefined || codexDaemonLogFolder === undefined
     ? undefined
     : createCodexLogin({
         isLoggedIn: () => isCodexLoggedIn(runCommand),
         startLogin: () => startCodexDeviceLogin(spawnCodexDeviceLogin),
-        logout: () => logoutCodex(runCommand),
+        logout: async () => {
+            await logoutCodex(runCommand);
+            await removeSharedCodexAuth(codexHome, codexSharedAuthPath);
+        },
         startPairing: () => startCodexPairing(runCommand),
-        readLastConnectionError: () => readLastConnectionError(codexHome),
+        readLastConnectionError: () => readLastConnectionError(codexDaemonLogFolder),
         sendMarkdown: async (markdown, replyMarkup) => {
             await sendTelegramMessage({
                 text: markdown,
@@ -204,7 +219,19 @@ function enqueue(description: string, step: () => Promise<void>): Promise<void> 
     return queue;
 }
 
-function main(): Promise<void> {
+async function main(): Promise<void> {
+    if (mcpServersJson !== undefined) {
+        await writeClaudeMcpServers(homedirResult, mcpServersJson);
+    }
+
+    if (codexHome !== undefined && codexSharedAuthPath !== undefined) {
+        await linkCodexAuth(codexHome, codexSharedAuthPath);
+
+        if (codexAgentHome !== undefined && codexDaemonSocketFolder !== undefined) {
+            await linkCodexDaemonSocket(codexHome, codexAgentHome, codexDaemonSocketFolder);
+        }
+    }
+
     logger.info({
         claudeCode: assistant !== undefined,
         codex: codexLogin !== undefined,
@@ -227,7 +254,7 @@ function main(): Promise<void> {
 
     subscribeShutdown(() => polling.abort(new Error('Service stopping')));
 
-    return pollTelegramMessages({
+    await pollTelegramMessages({
         token,
         signal: polling.signal,
         skipMessagesSentBeforeStart: true,

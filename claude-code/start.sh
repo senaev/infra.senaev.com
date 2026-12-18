@@ -9,9 +9,19 @@ umask 077
 
 : "${CLAUDE_CODE_MODEL:?CLAUDE_CODE_MODEL is required}"
 : "${CLAUDE_CODE_AUTO_COMPACT_PERCENT:?CLAUDE_CODE_AUTO_COMPACT_PERCENT is required}"
+: "${CLAUDE_SECURESTORAGE_CONFIG_DIR:?CLAUDE_SECURESTORAGE_CONFIG_DIR is required}"
 workdir=/code
 
 mkdir -p "$HOME/.claude"
+
+# The login and the MCP tokens are in .credentials.json of CLAUDE_SECURESTORAGE_CONFIG_DIR, a
+# folder shared with the LLM workspace Telegram login, which has a HOME of its own. A login from
+# the time when it was in HOME moves there.
+credentials="$CLAUDE_SECURESTORAGE_CONFIG_DIR/.credentials.json"
+if [ -f "$HOME/.claude/.credentials.json" ] && [ ! -e "$credentials" ]; then
+    mv "$HOME/.claude/.credentials.json" "$credentials"
+    echo "Moved the login to $CLAUDE_SECURESTORAGE_CONFIG_DIR."
+fi
 
 # Remote Control refuses to start without a terminal until these two questions are answered.
 # The MCP servers come from the Helm values and replace the user scope list on each start, so a
