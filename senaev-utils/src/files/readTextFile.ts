@@ -3,9 +3,10 @@ import { readFile, stat } from 'node:fs/promises';
 import type { CommandExecution } from '../commands/CommandExecution';
 import { CommandError } from '../commands/CommandError';
 import type { AbsolutePath } from '../types/Path/AbsolutePath';
+import type { Bytes } from '../types/Bytes/Bytes';
 
 /** The largest text file that the tools edit. */
-export const MAX_TEXT_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_TEXT_FILE_BYTES: Bytes = 5 * 1024 * 1024;
 
 /**
  * Decodes the bytes of a text file, or fails when they are not one: larger than `maxBytes`, not
@@ -13,7 +14,7 @@ export const MAX_TEXT_FILE_BYTES = 5 * 1024 * 1024;
  * `�`, and writing the text back would damage the rest of the file. A BOM, control characters
  * and line endings are kept as they are.
  */
-export function decodeTextFile(data: Uint8Array, maxBytes: number): string {
+export function decodeTextFile(data: Uint8Array, maxBytes: Bytes): string {
     if (data.byteLength > maxBytes) {
         throw new CommandError('file_too_large', `The text file is larger than ${maxBytes / 1024 / 1024} MB`);
     }
@@ -56,7 +57,13 @@ export function assertWritableText(text: string): void {
 }
 
 /** Reads a text file of at most `maxBytes` with the checks of `decodeTextFile`. */
-export async function readTextFile(path: AbsolutePath, execution: CommandExecution, maxBytes: number): Promise<string> {
+export async function readTextFile({
+    path, execution, maxBytes,
+}: {
+    path: AbsolutePath;
+    execution: CommandExecution;
+    maxBytes: Bytes;
+}): Promise<string> {
     await execution.checkpoint();
     try {
         // Checked before the read, so a huge file is not loaded into memory.

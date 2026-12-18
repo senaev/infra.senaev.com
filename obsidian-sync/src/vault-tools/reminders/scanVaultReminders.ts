@@ -59,7 +59,11 @@ export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteSc
     const readNote = async (path: string) => {
         try {
             const absolutePath = join(config.root, path);
-            const content = await readTextFile(absolutePath, execution, MAX_FILE_BYTES);
+            const content = await readTextFile({
+                path: absolutePath,
+                execution,
+                maxBytes: MAX_FILE_BYTES,
+            });
 
             return {
                 path,

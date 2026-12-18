@@ -56,7 +56,11 @@ async function readOneFile(request: { path: string; range: LineRange; maxChars: 
     } = request;
 
     await assertExistingFile(path, execution);
-    const raw = await readTextFile(path, execution, MAX_TEXT_FILE_BYTES);
+    const raw = await readTextFile({
+        path,
+        execution,
+        maxBytes: MAX_TEXT_FILE_BYTES,
+    });
 
     const offsets = await createLineOffsetsAsync(raw, execution.checkpoint);
 

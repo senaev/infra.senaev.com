@@ -36,7 +36,11 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
         await execution.checkpoint();
         try {
             const absolutePath = join(config.root, path);
-            const content = await readTextFile(absolutePath, execution, MAX_FILE_BYTES);
+            const content = await readTextFile({
+                path: absolutePath,
+                execution,
+                maxBytes: MAX_FILE_BYTES,
+            });
             const frontmatter = parseNoteFrontmatter(content);
 
             if (frontmatter && definesDailyNoteContent(frontmatter)) {

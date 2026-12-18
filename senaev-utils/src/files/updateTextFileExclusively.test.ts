@@ -214,10 +214,11 @@ describe('updateTextFileExclusively', () => {
         });
 
         await ready;
+        // Another command, so another execution: the same execution may write a path it holds.
         const second = updateTextFileExclusively({
             absolutePath: PATH,
             update: () => 'second\n',
-            execution,
+            execution: createCommandExecution(),
         });
 
         await expect(second).rejects.toMatchObject({ code: 'conflict' });

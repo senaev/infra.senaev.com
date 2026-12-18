@@ -51,4 +51,25 @@ describe('withExclusiveFileWrites', () => {
 
         expect(releasedWrites).toBe('released');
     });
+
+    it('lets the execution that holds a path write it again, and keeps the path until the outer write ends', async () => {
+        const execution = createCommandExecution();
+        const other = createCommandExecution();
+
+        const result = await withExclusiveFileWrites([
+            'd',
+            'e',
+        ], async () => {
+            const inner = await withExclusiveFileWrite('d', () => Promise.resolve('inner'), execution);
+            const otherWrite = withExclusiveFileWrite('d', () => Promise.resolve('other'), other);
+
+            await expect(otherWrite).rejects.toMatchObject({ code: 'conflict' });
+
+            return inner;
+        }, execution);
+        const afterwards = await withExclusiveFileWrite('d', () => Promise.resolve('afterwards'), other);
+
+        expect(result).toBe('inner');
+        expect(afterwards).toBe('afterwards');
+    });
 });

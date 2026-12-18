@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
@@ -5,6 +7,7 @@ import {
     assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
 } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
+import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
@@ -49,7 +52,13 @@ async function planNote(
     source: ReminderSource
 ): Promise<PlannedNote> {
     const existing = await findExistingNote(config, path, execution);
-    const before = existing === undefined ? '' : await readTextFile(existing, execution, MAX_TEXT_FILE_BYTES);
+    const before = existing === undefined
+        ? ''
+        : await readTextFile({
+            path: existing,
+            execution,
+            maxBytes: MAX_TEXT_FILE_BYTES,
+        });
     const initialized = initializeDailyNote(path, before, source);
     const after = insertDiaryRecords(initialized, records, path);
 
@@ -172,15 +181,20 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
         notes.push(plannedNote);
     }
 
-    await execution.checkpoint();
+    // Every note is reserved before the first write, so a note that another write holds fails the
+    // call before any record is written, and a retry does not add the records twice.
+    const lockPaths = notes.map((note) => note.absolutePath ?? join(config.root, note.path));
+    const written = await withExclusiveFileWrites(lockPaths, async () => {
+        const writtenNotes = [];
 
-    const written = [];
+        for (const note of notes) {
+            const writtenNote = await writeNote(config, note, execution);
 
-    for (const note of notes) {
-        const writtenNote = await writeNote(config, note, execution);
+            writtenNotes.push(writtenNote);
+        }
 
-        written.push(writtenNote);
-    }
+        return writtenNotes;
+    }, execution);
 
     const recordDates = input.records.map(({ date }) => date);
     const items = readTrackingItems(source);

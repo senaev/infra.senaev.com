@@ -47,7 +47,11 @@ async function readDailyFrontmatter(config: VaultToolsConfig, path: string, exec
             return undefined;
         }
 
-        const content = await readTextFile(absolutePath, execution, MAX_FILE_BYTES);
+        const content = await readTextFile({
+            path: absolutePath,
+            execution,
+            maxBytes: MAX_FILE_BYTES,
+        });
 
         return parseNoteFrontmatter(content) ?? undefined;
     } catch {

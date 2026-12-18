@@ -7,6 +7,7 @@ import {
 } from 'vitest';
 import { renderDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
 import {
@@ -186,6 +187,41 @@ describe('diaryAppendTool', () => {
         expect(dayContents).toBe(`Text\n${MARKER}\n`);
     });
 
+    it('fails without writing anything when another write holds one of the notes', async () => {
+        const { config, path } = await vaultWith({
+            [DAY]: `Text\n${MARKER}\n`,
+            [OTHER_DAY]: `Other\n${MARKER}\n`,
+        });
+        const otherDayPath = path(OTHER_DAY);
+        let release = () => {};
+        const gate = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        const holder = createCommandExecution();
+        const held = withExclusiveFileWrite(otherDayPath, () => gate, holder);
+
+        const diaryAppendResult = diaryAppendTool(config, {
+            records: [
+                {
+                    date: '2026-11-18',
+                    text: 'x',
+                },
+                {
+                    date: '2026-11-17',
+                    text: 'y',
+                },
+            ],
+        });
+
+        await expect(diaryAppendResult).rejects.toMatchObject({ code: 'conflict' });
+        release();
+        await held;
+        const dayPath = path(DAY);
+        const dayContents = await readFile(dayPath, 'utf8');
+
+        expect(dayContents).toBe(`Text\n${MARKER}\n`);
+    });
+
     it('fails without writing anything when a note has no place for the record', async () => {
         const { config, path } = await vaultWith({
             [DAY]: `Text\n${MARKER}\n`,
@@ -296,8 +332,8 @@ describe('diaryAppendTool', () => {
         const edit = 'Edited in Obsidian\n';
         const outcomes: string[] = [];
 
-        // Until k passes the last checkpoint of the call, so the edit lands in every gap.
-        for (let k = 1, lastCalls = Infinity; k <= lastCalls; k++) {
+        // Until a call ends before its k-th checkpoint, so the edit lands in every gap, also after the write.
+        for (let k = 1, edited = true; edited; k++) {
             const { config, path } = await vaultWith({ [DAY]: original });
             const execution = createCommandExecution();
             const { checkpoint } = execution;
@@ -324,17 +360,21 @@ describe('diaryAppendTool', () => {
             }, execution).then(() => undefined, (reason: unknown) => reason);
             const filePath = path(DAY);
             const content = await readFile(filePath, 'utf8');
-            const edited = calls >= k;
+            const withRecord = new RegExp(`^Morning\\n\\n${record('2026-11-18', 'Record\\.').source}\\n\\n${MARKER}\\n${calls >= k ? edit : ''}$`);
 
-            lastCalls = calls;
+            edited = calls >= k;
 
             if (error === undefined) {
                 outcomes.push('written');
-                expect(content, `edit at checkpoint ${k}`).toMatch(new RegExp(`^Morning\\n\\n${record('2026-11-18', 'Record\\.').source}\\n\\n${MARKER}\\n${edited ? edit : ''}$`));
-            } else {
-                outcomes.push('conflict');
+                expect(content, `edit at checkpoint ${k}`).toMatch(withRecord);
+            } else if (content === original + edit) {
+                outcomes.push('conflict before the write');
                 expect(error, `edit at checkpoint ${k}`).toMatchObject({ code: 'conflict' });
-                expect(content, `edit at checkpoint ${k}`).toBe(original + edit);
+            } else {
+                // The record was already written, and the check after the write found the edit: both stay.
+                outcomes.push('conflict after the write');
+                expect(error, `edit at checkpoint ${k}`).toMatchObject({ code: 'conflict' });
+                expect(content, `edit at checkpoint ${k}`).toMatch(withRecord);
             }
 
             await vault?.remove();
@@ -342,7 +382,8 @@ describe('diaryAppendTool', () => {
         }
 
         expect(outcomes).toContain('written');
-        expect(outcomes).toContain('conflict');
+        expect(outcomes).toContain('conflict before the write');
+        expect(outcomes).toContain('conflict after the write');
     });
 
     it('returns the empty tracking items of the week before, of the record days and of today by the part of the day', async () => {

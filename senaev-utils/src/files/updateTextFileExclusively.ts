@@ -35,7 +35,11 @@ export async function updateTextFileExclusively({
     execution: CommandExecution;
 }): Promise<UpdatedTextFile> {
     return await withExclusiveFileWrite(absolutePath, async () => {
-        const before = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
+        const before = await readTextFile({
+            path: absolutePath,
+            execution,
+            maxBytes: MAX_TEXT_FILE_BYTES,
+        });
         const after = await update(before);
 
         if (after === before) {
@@ -47,7 +51,11 @@ export async function updateTextFileExclusively({
 
         assertWritableText(after);
 
-        const current = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
+        const current = await readTextFile({
+            path: absolutePath,
+            execution,
+            maxBytes: MAX_TEXT_FILE_BYTES,
+        });
 
         if (current !== before) {
             throw new CommandError('conflict', 'The file changed while the edit was prepared; nothing was written, read it again and retry');
@@ -62,7 +70,11 @@ export async function updateTextFileExclusively({
         // when the check below fails or the call is cancelled.
         execution.updateChangedFilesList(absolutePath);
 
-        const written = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
+        const written = await readTextFile({
+            path: absolutePath,
+            execution,
+            maxBytes: MAX_TEXT_FILE_BYTES,
+        });
 
         if (written !== after) {
             throw new CommandError('conflict', 'The file was written, but another writer changed it right after; read it again before the next edit');

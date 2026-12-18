@@ -5,6 +5,7 @@ import {
     assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
 } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
+import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     type DiaryTrackingItem,
@@ -78,7 +79,11 @@ async function planNote(
         throw new CommandError('not_found', `There is no daily note for ${date}: nothing was expected that day`);
     }
 
-    const before = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
+    const before = await readTextFile({
+        path: absolutePath,
+        execution,
+        maxBytes: MAX_TEXT_FILE_BYTES,
+    });
     const frontmatter = parseNoteFrontmatter(before) ?? undefined;
     const changes: Change[] = [];
 
@@ -160,32 +165,39 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
         notes.push(note);
     }
 
-    const results = [];
+    // Every note is reserved before the first write, so a note that another write holds fails the
+    // call before any value is written.
+    const lockPaths = notes.map((note) => note.absolutePath);
+    const results = await withExclusiveFileWrites(lockPaths, async () => {
+        const writtenNotes = [];
 
-    for (const note of notes) {
-        const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
+        for (const note of notes) {
+            const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
 
-        if (note.changes.length > 0) {
-            await updateTextFileExclusively({
-                absolutePath: note.absolutePath,
-                update: (current) => {
-                    if (current !== note.before) {
-                        throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
-                    }
+            if (note.changes.length > 0) {
+                await updateTextFileExclusively({
+                    absolutePath: note.absolutePath,
+                    update: (current) => {
+                        if (current !== note.before) {
+                            throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
+                        }
 
-                    return note.after;
-                },
-                execution,
+                        return note.after;
+                    },
+                    execution,
+                });
+            }
+
+            writtenNotes.push({
+                date: note.date,
+                path: note.path,
+                changes: note.changes,
+                ...diff,
             });
         }
 
-        results.push({
-            date: note.date,
-            path: note.path,
-            changes: note.changes,
-            ...diff,
-        });
-    }
+        return writtenNotes;
+    }, execution);
 
     return { notes: results };
 }
