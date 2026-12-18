@@ -161,6 +161,37 @@ describe('transcriber routes', () => {
         expect(transcribeAudio).toHaveBeenCalledTimes(1);
     });
 
+    it('returns the first operation for a retry with the same requestId', async () => {
+        const { uploadId, uploadToken } = await createUpload();
+
+        await server.inject({
+            method: 'PUT',
+            url: `/transcriber/uploads/${uploadId}`,
+            headers: {
+                'content-type': 'application/octet-stream',
+                authorization: `Bearer ${uploadToken}`,
+            },
+            payload: Buffer.from('audio'),
+        });
+
+        const launch = () => server.inject({
+            method: 'POST',
+            url: '/tools/transcribe',
+            payload: {
+                uploadId,
+                requestId: 'request-1',
+            },
+        });
+        const first = await launch();
+        const retry = await launch();
+        const firstReply = first.json<{ operation: { operationId: string } }>();
+        const retryReply = retry.json<{ status: string; operation: { operationId: string } }>();
+
+        expect(retryReply.status).toBe('ok');
+        expect(retryReply.operation.operationId).toBe(firstReply.operation.operationId);
+        expect(transcribeAudio).toHaveBeenCalledTimes(1);
+    });
+
     it('refuses an unknown upload before it queues the transcription', async () => {
         const response = await server.inject({
             method: 'POST',

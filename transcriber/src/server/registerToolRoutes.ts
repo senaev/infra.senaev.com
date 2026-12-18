@@ -11,6 +11,7 @@ import {
     TRANSCRIBER_UPLOADS_PATH,
 } from 'senaev-utils/src/transcriber/transcriberContract';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import {
     parseTranscribeArguments, type TranscriberConfig, transcribeTool,
@@ -51,7 +52,8 @@ function createUpload({
 
 /**
  * Queues a transcription. An uploaded file is claimed now, not when the transcription starts, so
- * that the upload TTL cannot remove it while the transcription waits in the queue.
+ * that the upload TTL cannot remove it while the transcription waits in the queue. A retry with
+ * the same `requestId` passes the claim, and the operation manager returns the first operation.
  */
 async function launchTranscription({
     service, uploads, body,
@@ -67,17 +69,19 @@ async function launchTranscription({
     ]);
     const transcribeArguments = domainArguments(toolArguments);
     const { source } = parseTranscribeArguments(transcribeArguments);
-    const uploadId = source.kind === 'upload' ? source.uploadId : undefined;
-
-    if (uploadId !== undefined) {
-        uploads.claim(uploadId);
-    }
+    const requestId = isString(toolArguments.requestId) ? toolArguments.requestId : undefined;
+    const claimedUploadId = source.kind === 'upload' && uploads.claim({
+        uploadId: source.uploadId,
+        requestId,
+    }) === 'claimed'
+        ? source.uploadId
+        : undefined;
 
     try {
         return await service.call('transcribe', args);
     } catch (error) {
-        if (uploadId !== undefined) {
-            uploads.release(uploadId);
+        if (claimedUploadId !== undefined) {
+            uploads.release(claimedUploadId);
         }
 
         throw error;

@@ -10,15 +10,23 @@ import type { ISODateString } from 'senaev-utils/src/types/Time/ISODateString/IS
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Timestamp } from 'senaev-utils/src/types/Time/Timestamp';
 
-/** `claimed`: a queued transcription holds the file until it starts and takes it. */
-type UploadState = 'waiting' | 'receiving' | 'ready' | 'claimed';
+/**
+ * `claimed`: a queued transcription holds the file until it starts and takes it. `taken`: the
+ * running transcription owns the file and removes it; the slot stays to recognize a retry.
+ */
+type UploadState = 'waiting' | 'receiving' | 'ready' | 'claimed' | 'taken';
 
 type Upload = {
     tokenHash: Buffer;
     expiresAt: Timestamp;
     state: UploadState;
     path: string;
+    /** The `requestId` of the transcription that claimed the file, when it sent one. */
+    requestId: string | undefined;
 };
+
+/** `retry`: the same request claimed the file before, so the operation manager deduplicates it. */
+export type ClaimResult = 'claimed' | 'retry';
 
 export type CreatedUpload = {
     uploadId: string;
@@ -27,8 +35,8 @@ export type CreatedUpload = {
 };
 
 /**
- * How long a claimed file waits for its transcription to start. Only a transcription cancelled in
- * the queue never takes its file, so this only bounds how long such a file stays on the disk.
+ * How long a claim lasts. Only a transcription cancelled in the queue never takes its file, so
+ * this bounds how long such a file stays on the disk, and how long a retry is recognized.
  */
 const CLAIM_TTL_MS: Milliseconds = 24 * 60 * 60 * 1000;
 
@@ -73,6 +81,7 @@ export class UploadStore {
             expiresAt,
             state: 'waiting',
             path: join(this.directory, uploadId),
+            requestId: undefined,
         });
 
         return {
@@ -153,10 +162,15 @@ export class UploadStore {
      * Reserves the uploaded file for one transcription when it is queued, so that the upload TTL
      * cannot remove the file while the transcription waits for its turn.
      */
-    public claim(uploadId: string): void {
+    public claim({ uploadId, requestId }: { uploadId: string; requestId: string | undefined }): ClaimResult {
         const upload = this.findUpload(uploadId);
+        const isClaimed = upload.state === 'claimed' || upload.state === 'taken';
 
-        if (upload.state === 'claimed') {
+        if (isClaimed && requestId !== undefined && upload.requestId === requestId) {
+            return 'retry';
+        }
+
+        if (isClaimed) {
             throw new CommandError('conflict', 'Another transcription already uses this uploadId; call create_upload again');
         }
 
@@ -165,7 +179,10 @@ export class UploadStore {
         }
 
         upload.state = 'claimed';
+        upload.requestId = requestId;
         upload.expiresAt = Date.now() + CLAIM_TTL_MS;
+
+        return 'claimed';
     }
 
     /** Gives back the claim of a transcription that could not be queued, with a fresh TTL. */
@@ -177,6 +194,7 @@ export class UploadStore {
         }
 
         upload.state = 'ready';
+        upload.requestId = undefined;
         upload.expiresAt = Date.now() + this.ttlMs;
     }
 
@@ -188,14 +206,14 @@ export class UploadStore {
             throw new CommandError('conflict', 'The file is not claimed by a transcription');
         }
 
-        this.uploads.delete(uploadId);
+        upload.state = 'taken';
 
         return upload.path;
     }
 
     /**
      * Removes the expired slots and their files, except one that is still receiving. A claimed
-     * slot expires only after `CLAIM_TTL_MS`.
+     * slot expires only after `CLAIM_TTL_MS`; the file of a taken one belongs to its transcription.
      */
     public async removeExpired(): Promise<number> {
         const now = Date.now();
@@ -208,7 +226,9 @@ export class UploadStore {
             upload,
         ] of expired) {
             this.uploads.delete(uploadId);
-            await rm(upload.path, { force: true });
+            if (upload.state !== 'taken') {
+                await rm(upload.path, { force: true });
+            }
         }
 
         return expired.length;

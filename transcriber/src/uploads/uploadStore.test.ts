@@ -19,6 +19,26 @@ async function* body(...chunks: string[]): AsyncIterable<Uint8Array> {
 
 let store: UploadStore;
 
+function claimWithoutRequestId(uploadId: string) {
+    return store.claim({
+        uploadId,
+        requestId: undefined,
+    });
+}
+
+async function uploadFile(): Promise<string> {
+    const { uploadId, uploadToken } = store.create();
+
+    await store.receive({
+        uploadId,
+        token: uploadToken,
+        declaredBytes: undefined,
+        body: body('abc'),
+    });
+
+    return uploadId;
+}
+
 beforeEach(async () => {
     vi.useFakeTimers();
     await rm(DIRECTORY, {
@@ -52,19 +72,19 @@ describe('UploadStore', () => {
             size: 6,
         });
 
-        store.claim(uploadId);
+        claimWithoutRequestId(uploadId);
 
         const path = store.take(uploadId);
         const content = await readFile(path, 'utf8');
 
         expect(content).toBe('abcdef');
-        expect(() => store.take(uploadId)).toThrow('Unknown or expired uploadId');
+        expect(() => store.take(uploadId)).toThrow('not claimed');
     });
 
     it('refuses a wrong token, a second upload and a file not uploaded yet', async () => {
         const { uploadId, uploadToken } = store.create();
 
-        expect(() => store.claim(uploadId)).toThrow('not uploaded yet');
+        expect(() => claimWithoutRequestId(uploadId)).toThrow('not uploaded yet');
 
         const wrongToken = await store.receive({
             uploadId,
@@ -134,7 +154,7 @@ describe('UploadStore', () => {
         });
         vi.advanceTimersByTime(TTL_MS);
 
-        expect(() => store.claim(uploadId)).toThrow('Unknown or expired uploadId');
+        expect(() => claimWithoutRequestId(uploadId)).toThrow('Unknown or expired uploadId');
         const removed = await store.removeExpired();
         const files = await readdir(DIRECTORY);
 
@@ -151,8 +171,8 @@ describe('UploadStore', () => {
             declaredBytes: undefined,
             body: body('abc'),
         });
-        store.claim(uploadId);
-        expect(() => store.claim(uploadId)).toThrow('Another transcription already uses this uploadId');
+        claimWithoutRequestId(uploadId);
+        expect(() => claimWithoutRequestId(uploadId)).toThrow('Another transcription already uses this uploadId');
         vi.advanceTimersByTime(TTL_MS * 2);
 
         const removed = await store.removeExpired();
@@ -160,6 +180,48 @@ describe('UploadStore', () => {
 
         expect(removed).toBe(0);
         expect(path).toBe(`${DIRECTORY}/${uploadId}`);
+    });
+
+    it('lets only a retry of the same request through a claim, also after the file is taken', async () => {
+        const uploadId = await uploadFile();
+        const first = store.claim({
+            uploadId,
+            requestId: 'request-1',
+        });
+        const queuedRetry = store.claim({
+            uploadId,
+            requestId: 'request-1',
+        });
+
+        store.take(uploadId);
+
+        const runningRetry = store.claim({
+            uploadId,
+            requestId: 'request-1',
+        });
+
+        expect(first).toBe('claimed');
+        expect(queuedRetry).toBe('retry');
+        expect(runningRetry).toBe('retry');
+        expect(() => store.claim({
+            uploadId,
+            requestId: 'request-2',
+        })).toThrow('Another transcription already uses this uploadId');
+        expect(() => claimWithoutRequestId(uploadId)).toThrow('Another transcription already uses this uploadId');
+    });
+
+    it('leaves the file of a taken slot to its transcription when the slot expires', async () => {
+        const uploadId = await uploadFile();
+
+        claimWithoutRequestId(uploadId);
+        store.take(uploadId);
+        vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+
+        const removed = await store.removeExpired();
+        const files = await readdir(DIRECTORY);
+
+        expect(removed).toBe(1);
+        expect(files).toEqual([uploadId]);
     });
 
     it('gives a released claim a fresh upload TTL', async () => {
@@ -171,12 +233,12 @@ describe('UploadStore', () => {
             declaredBytes: undefined,
             body: body('abc'),
         });
-        store.claim(uploadId);
+        claimWithoutRequestId(uploadId);
         vi.advanceTimersByTime(TTL_MS * 2);
         store.release(uploadId);
 
         expect(() => store.take(uploadId)).toThrow('not claimed');
-        store.claim(uploadId);
+        claimWithoutRequestId(uploadId);
 
         const path = store.take(uploadId);
 
