@@ -5,12 +5,14 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
-import { resolveExistingFile, hashBytes } from '../access/vaultFiles';
+import {
+    resolveExistingFile, hashBytes, MAX_FILE_BYTES,
+} from '../access/vaultFiles';
 import { readDownloadFile } from '../access/readDownloadBytes';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 /** Process-local reservation plus a fresh hash check before the atomic swap. */
-export function publishSqlite({
+export async function publishSqlite({
     config, path, expectedHash, bytes, execution,
 }: {
     config: VaultToolsConfig;
@@ -19,9 +21,14 @@ export function publishSqlite({
     bytes: Uint8Array;
     execution: CommandExecution;
 }) {
+    if (bytes.byteLength > MAX_FILE_BYTES) {
+        // A larger file could no longer be read back by the SQLite tool.
+        throw new CommandError('file_too_large', `Edited database exceeds ${MAX_FILE_BYTES} bytes; nothing was saved`);
+    }
+
     const absolutePath = join(config.root, path);
 
-    return withExclusiveFileWrite({
+    return await withExclusiveFileWrite({
         path: absolutePath,
         execution,
         run: async () => {

@@ -85,6 +85,10 @@ function query(input) {
             return constants.SQLITE_DENY;
         };
 
+        // total_changes() also counts trigger writes, which `changes` of a view edit leaves out.
+        const readTotalChanges = () => Number(db.prepare('SELECT total_changes() AS total').get().total);
+        const totalChangesBefore = readTotalChanges();
+
         stage = 'SQL preparation/authorization';
         db.setAuthorizer(authorize);
         let statement;
@@ -136,7 +140,7 @@ function query(input) {
             db.setAuthorizer(null);
             const affectedRows = Number(changes);
 
-            if (affectedRows === 0) {
+            if (readTotalChanges() === totalChangesBefore) {
                 return {
                     columns,
                     rows: [],

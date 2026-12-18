@@ -189,6 +189,39 @@ it('keeps the file when an edit changes no rows', async () => {
     expect(savedHash).toBe(y2025Hash);
 });
 
+it('saves an edit through a view whose INSTEAD OF trigger writes the table', async () => {
+    const withView = database(`
+CREATE VIEW income AS SELECT id, occurred, amount_cents FROM transactions;
+CREATE TRIGGER income_insert INSTEAD OF INSERT ON income BEGIN
+    INSERT INTO transactions VALUES (NEW.id, NEW.occurred, NEW.amount_cents, 'Income / Other');
+END;`);
+
+    vault = await createTestVault({ 'finances/view.sqlite': withView });
+    const result = await sqliteQueryTool(vault.config, {
+        databases: [
+            {
+                name: 'v',
+                path: 'finances/view.sqlite',
+                expectedHash: hash(withView),
+            },
+        ],
+        sql: 'INSERT INTO v.income VALUES (1, \'2025-08-01\', 1000)',
+    });
+
+    expect(result).toMatchObject({ changed: true });
+    const read = await sqliteQueryTool(vault.config, {
+        databases: [
+            {
+                name: 'v',
+                path: 'finances/view.sqlite',
+            },
+        ],
+        sql: 'SELECT category FROM v.transactions',
+    });
+
+    expect(read.rows).toEqual([['Income / Other']]);
+});
+
 it.each([
     {
         sql: 'UPDATE y2025.transactions SET category = \'\' WHERE id = 1',
