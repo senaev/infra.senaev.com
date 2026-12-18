@@ -127,7 +127,13 @@ export function registerWeekNavbar(plugin: Plugin, checks: DefinitionStore<Diary
 		}
 	};
 
+	// The plugin can unload before the layout is ready; then the navbar never appears.
+	let stopped = false;
 	app.workspace.onLayoutReady(() => {
+		if (stopped) {
+			return;
+		}
+
 		refresh();
 		plugin.registerEvent(app.workspace.on('file-open', refresh));
 		plugin.registerEvent(app.workspace.on('active-leaf-change', refresh));
@@ -140,6 +146,7 @@ export function registerWeekNavbar(plugin: Plugin, checks: DefinitionStore<Diary
 	});
 
 	plugin.register(() => {
+		stopped = true;
 		for (const leaf of app.workspace.getLeavesOfType('markdown')) {
 			const container = leaf.view instanceof MarkdownView ? getTitleContainer(leaf.view) : null;
 			if (container) {
