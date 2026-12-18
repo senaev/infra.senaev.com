@@ -1,6 +1,7 @@
 import { App, TFile } from 'obsidian';
 import { readDiaryCheckValue, type DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { getDailyNotePath } from './dailyNotePath';
+import { hasSexMention } from './noteBodyMentions';
 
 /** Yesterday's daily note, if it exists. */
 export interface YesterdayNav {
@@ -22,6 +23,12 @@ export interface DailyHeaderNav {
 	/** Path of the daily note for the real "today", used as a quick jump-home link. */
 	todayPath: string;
 	tomorrow: TomorrowNav;
+}
+
+/** Whether the daily note at `path` mentions "sex" in its body. */
+export async function noteMentionsSex(app: App, path: string): Promise<boolean> {
+	const file = app.vault.getAbstractFileByPath(path);
+	return file instanceof TFile && hasSexMention(await app.vault.cachedRead(file));
 }
 
 /**
