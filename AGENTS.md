@@ -345,8 +345,7 @@ Credentials (`SUPABASE_PROJECT_URL`, `SUPABASE_PUBLISHABLE_KEY`) are stored in V
 Coding agents that run in the cluster and work on a shared `/code` folder. Values:
 `llmWorkspaces` in `provisioning/helm/senaev-com/values.yaml` (schema in `values.schema.json`);
 templates: `provisioning/helm/senaev-com/templates/llm-workspace/`. Each workspace is one entry
-there; `values.yaml` lists the current ones. Every node folder of a workspace is
-`volumes/<workspace>-<folder>` (`senaev-com.llmWorkspace.hostPath`), so workspaces share nothing.
+there; `values.yaml` lists the current ones.
 
 ### Components
 
