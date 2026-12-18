@@ -1,5 +1,8 @@
+import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
+
 /** The word "sex" in the body of a note; the frontmatter is not looked at. */
 export function hasSexMention(content: string): boolean {
-	const body = content.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/u, '');
+	// `stripFrontmatter` reads `\n` fences only.
+	const { body } = stripFrontmatter(content.replace(/\r\n/gu, '\n'));
 	return /\bsex\b/iu.test(body);
 }

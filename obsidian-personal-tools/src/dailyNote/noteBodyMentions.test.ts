@@ -9,6 +9,7 @@ test('finds the word in the body, in any case', () => {
 
 test('ignores the frontmatter', () => {
 	assert.equal(hasSexMention('---\ntags: [sex]\n---\nNothing here'), false);
+	assert.equal(hasSexMention('---\r\ntags: [sex]\r\n---\r\nNothing here'), false);
 });
 
 test('ignores other words that contain it', () => {
