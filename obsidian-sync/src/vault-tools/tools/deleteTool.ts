@@ -6,7 +6,7 @@ import { createCommandAdapter } from 'senaev-utils/src/toolServer/createCommandA
 import { readExpectedHash } from 'senaev-utils/src/toolServer/expectedHashArguments';
 import { requiredNonEmptyString } from 'senaev-utils/src/toolServer/toolArguments';
 import { prepareNewFilePath } from 'senaev-utils/src/files/rootRelativePath';
-import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileIfNotExists } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
@@ -65,7 +65,7 @@ async function trash(config: VaultToolsConfig, input: ReturnType<typeof parse>, 
 
         const target = await prepareNewFilePath(config.root, trashPath, execution);
 
-        await createFileExclusively({
+        await createFileIfNotExists({
             absolutePath: target,
             content: data,
             signal: execution.signal,

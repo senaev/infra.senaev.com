@@ -8,7 +8,7 @@ import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync'
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { type FileDiff } from 'senaev-utils/src/files/createFileDiff';
 import { invalidArguments, CommandError } from 'senaev-utils/src/commands/CommandError';
 import { extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
@@ -271,7 +271,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
             throw new Error('Missing move source');
         }
 
-        const created = createFileExclusively({
+        const created = createFileIfNotExists({
             absolutePath: newAbsolutePath,
             content: movedContent,
             signal: execution.signal,

@@ -10,7 +10,7 @@ import {
 
 import { createCommandExecution } from '../commands/CommandExecution';
 import { walkDirectory } from '../utils/fs/walkDirectory/walkDirectory';
-import { createFileExclusively, replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileIfNotExists, replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { createFileDiffAsync } from './createFileDiffAsync';
 import { MAX_TEXT_FILE_BYTES, readTextFile } from './readTextFile';
@@ -75,13 +75,13 @@ describe('explicit file execution capabilities', () => {
         const hasItem = ownChanges.has('new');
 
         expect(hasItem).toBe(true);
-        await createFileExclusively({
+        await createFileIfNotExists({
             absolutePath: newPath,
             content: 'created',
             signal: execution.signal,
         });
         execution.changedPath('new/child.md');
-        const fileExclusively = createFileExclusively({
+        const fileExclusively = createFileIfNotExists({
             absolutePath: file,
             content: 'overwrite',
             signal: execution.signal,

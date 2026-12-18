@@ -10,7 +10,7 @@ import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDai
 import {
     DIARY_RECORD_END, formatDiaryRecordStart, insertDiaryRecords,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
-import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileIfNotExists } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
 import { prepareNewNote } from '../access/vaultAccess';
@@ -102,7 +102,7 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
     // The folders of a new note are created only now, after every note of the call is ready.
     const absolutePath = await prepareNewNote(config, note.path, execution);
 
-    const created = createFileExclusively({
+    const created = createFileIfNotExists({
         absolutePath,
         content: note.after,
         signal: execution.signal,

@@ -10,7 +10,7 @@ import {
 
 import { isAlreadyExistsError } from '../../Error/isAlreadyExistsError/isAlreadyExistsError';
 
-import { createFileExclusively, replaceFileAtomically } from './atomicFileWrite';
+import { createFileIfNotExists, replaceFileAtomically } from './atomicFileWrite';
 
 let folder: string;
 
@@ -66,11 +66,11 @@ describe('replaceFileAtomically', () => {
     });
 });
 
-describe('createFileExclusively', () => {
+describe('createFileIfNotExists', () => {
     test('creates a new file and leaves no temporary file', async () => {
         const path = join(folder, 'note.md');
 
-        await createFileExclusively({
+        await createFileIfNotExists({
             absolutePath: path,
             content: 'content',
             signal: undefined,
@@ -89,7 +89,7 @@ describe('createFileExclusively', () => {
 
         await writeFile(path, 'existing');
 
-        const created = createFileExclusively({
+        const created = createFileIfNotExists({
             absolutePath: path,
             content: 'new',
             signal: undefined,

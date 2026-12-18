@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { invalidArguments, CommandError } from 'senaev-utils/src/commands/CommandError';
-import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileIfNotExists } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
@@ -36,7 +36,7 @@ async function createFile(path: string, content: string, execution: CommandExecu
 
     try {
         await createParentFolders(path, execution);
-        await createFileExclusively({
+        await createFileIfNotExists({
             absolutePath: path,
             content,
             signal: execution.signal,

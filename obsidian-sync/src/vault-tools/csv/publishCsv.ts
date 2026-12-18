@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
-import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
 import {
@@ -49,7 +49,7 @@ export function publishCsv(config: VaultToolsConfig, input: CsvPublication, exec
         if (changed) {
             try {
                 if (input.expectedHash === null) {
-                    await createFileExclusively({
+                    await createFileIfNotExists({
                         absolutePath: target,
                         content: input.csv,
                         signal: execution.signal,

@@ -7,7 +7,7 @@ import { dirname } from 'node:path';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import { createFileExclusively, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { SHORT_LINKS_FILE_PATH } from '../vaultPaths';
 
@@ -105,7 +105,7 @@ export async function createShortLink(targetUrl: string): Promise<string> {
                 const linksDirectory = dirname(SHORT_LINKS_FILE_PATH);
 
                 await mkdir(linksDirectory, { recursive: true });
-                await createFileExclusively({
+                await createFileIfNotExists({
                     absolutePath: SHORT_LINKS_FILE_PATH,
                     content,
                     signal: undefined,

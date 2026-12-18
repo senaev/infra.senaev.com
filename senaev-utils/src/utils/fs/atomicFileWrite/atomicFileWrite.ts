@@ -105,7 +105,7 @@ export async function replaceFileAtomically({
  * `link` never overwrites, which makes "fail if it already exists" a single atomic step,
  * and the file appears with its full content at once.
  */
-export async function createFileExclusively({
+export async function createFileIfNotExists({
     absolutePath, content, signal,
 }: {
     absolutePath: string;
