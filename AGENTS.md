@@ -394,7 +394,10 @@ there; `values.yaml` lists the current ones.
   and cluster-helper runs the round with the JSON Schema of the answer
   (`cluster-helper/src/jobSearchRound/`).
 
-## Datadog
+## Telemetry
 
-Datadog collects logs, metrics and Kubernetes data. Traces are off; never turn them on: they keep
-every URL and error of a request, with any secret in them.
+- **Metrics and alerts:** VictoriaMetrics with vmalert and Alertmanager; alerts go to Telegram.
+- **Logs:** OpenTelemetry agents on every node send container logs to ClickHouse.
+- **Grafana:** dashboards over VictoriaMetrics and ClickHouse; LLM agents read it through the Grafana MCP.
+- **Datadog:** logs, metrics and Kubernetes data. Traces are off; never turn them on: they keep
+  every URL and error of a request, with any secret in them.
