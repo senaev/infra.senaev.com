@@ -36,7 +36,6 @@ spec:
       labels:
         app: {{ printf "%s-code-tools" .Values.name }}
         vps: {{ .Values.vps }}
-        admission.datadoghq.com/enabled: "true"
         tags.datadoghq.com/service: code-tools
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest

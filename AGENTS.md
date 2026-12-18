@@ -391,10 +391,17 @@ there; `values.yaml` lists the current ones.
   and cluster-helper runs the round with the JSON Schema of the answer
   (`cluster-helper/src/jobSearchRound/`).
 
-## Datadog APM whitelist
+## Datadog: logs without secrets, no traces
 
 The Datadog node agent runs only on the nodes in the `agents` node affinity of
-`provisioning/helm/datadog/values.yaml`. APM injection uses the same node list as a whitelist
-in `apm.instrumentation.targets`. The admission webhook runs before scheduling and selects
-pods only by labels, so a pod with `admission.datadoghq.com/enabled: "true"` must also have a
-`vps` label equal to its `nodeSelector.vps`. To enable APM on a node, add it to both lists.
+`provisioning/helm/datadog/values.yaml`. It collects logs, metrics and Kubernetes data.
+
+- **No traces.** APM is off (`apm` in `provisioning/helm/datadog/values.yaml`): no trace agent, no
+  dd-trace in any pod. A trace keeps every URL, query and error of a request, and we cannot know
+  every secret in them: the Telegram Bot API URL holds the bot token in its path. Never turn APM
+  on again, and never add `admission.datadoghq.com/enabled` or `dd-trace` to a service. To time a
+  request, log the duration of its steps.
+- **Logs hold no secrets.** A secret that reaches a log is a bug of the service that wrote it: fix
+  it there, so the line never has the secret, then rotate the secret. Never mask secrets in the
+  Datadog agent or anywhere after the service: a mask only covers the secrets we already know.
+  Log errors of HTTP clients without the URL when the URL can hold a secret.

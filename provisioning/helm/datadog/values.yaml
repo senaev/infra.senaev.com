@@ -40,69 +40,18 @@ datadog:
     processAgent:
       processCollection: true
 
-    # --- APM / Traces ---
-    # Single Step Instrumentation: the admission controller injects dd-trace
-    # libraries automatically into matching pods without code changes.
+    # --- APM / Traces: off ---
+    # No traces, on purpose (AGENTS.md, Datadog). A trace keeps every URL, query and error of a
+    # request, and some hold secrets: the Telegram Bot API URL has the bot token in its path. No
+    # trace agent runs, and no pod gets dd-trace: with the socket, the port and the instrumentation
+    # off, the chart renders no trace-agent container.
     tags:
       - "env:prod"
     apm:
-      portEnabled: true
+      socketEnabled: false
+      portEnabled: false
       instrumentation:
-        enabled: true
-        # Otherwise the Cluster Agent can patch every Deployment, including those in pki.
-        language_detection:
-          enabled: false
-        # Opt-in model (Datadog's recommended production pattern, vs.
-        # `enabledNamespaces` which instruments everything by default and
-        # requires opting *out* per pod). Only pods carrying the native
-        # `admission.datadoghq.com/enabled: "true"` label on their pod
-        # template get the dd-trace init containers injected. Everything
-        # else — including third-party images (xray, traefik, jellyfin,
-        # etc.) that would never benefit from a language SDK — is skipped
-        # by default.
-        #
-        # Root-caused a disk-space alert on firstvds where the previous
-        # `enabledNamespaces: [senaev-com]` setting silently instrumented the
-        # xray-vpn Go binary, pulling ~900Mi of unused init-container images
-        # on every pod restart. See projects/2026-07-27-firstvds-disk-space-low/README.md.
-        #
-        # Whitelist of nodes: the admission webhook runs before scheduling and
-        # selects only by pod labels, so instrumented pods also carry their
-        # `vps` label. Keep this list equal to the `agents` node affinity below:
-        # a tracer on a node without a node Agent has nowhere to send traces.
-        #
-        # ddTraceVersions names the tracer of each target. Without it, and with
-        # language_detection off, every pod gets the .NET, Java, Python, Ruby and
-        # JS init containers: nextjs-app took 3 minutes to start on 2026-12-04.
-        # The first matching target wins, so the Python one comes first.
-        targets:
-          - name: apm-instrumented-python
-            podSelector:
-              matchLabels:
-                admission.datadoghq.com/enabled: "true"
-                app: log-generator
-              matchExpressions:
-                - key: vps
-                  operator: In
-                  values:
-                    - senaev-media
-                    - hetzner
-                    - senaev-madrid
-            ddTraceVersions:
-              python: "3"
-          - name: apm-instrumented
-            podSelector:
-              matchLabels:
-                admission.datadoghq.com/enabled: "true"
-              matchExpressions:
-                - key: vps
-                  operator: In
-                  values:
-                    - senaev-media
-                    - hetzner
-                    - senaev-madrid
-            ddTraceVersions:
-              js: "5"
+        enabled: false
 
     dogstatsd:
       useHostPort: true
@@ -131,8 +80,7 @@ datadog:
         value: '{"https://orchestrator.datad0g.com": ["$(DD_API_KEY_STAGING)"]}'
 
   # Node Agent DaemonSet: restricted to the media nodes and the control plane via
-  # node affinity on the `vps` label. Keep the list equal to the APM `targets`
-  # whitelist above. No taints exist today, but tolerate
+  # node affinity on the `vps` label. No taints exist today, but tolerate
   # everything defensively so future taints don't silently drop these nodes.
   agents:
     enabled: true
@@ -165,27 +113,6 @@ datadog:
             value: "true"
           - name: DD_LOGS_CONFIG_ADDITIONAL_ENDPOINTS
             value: '[{"api_key": "$(DD_API_KEY_STAGING)", "Host": "agent-http-intake.logs.datad0g.com", "Port": 443, "is_reliable": true}]'
-          # A Telegram bot token (`<bot id>:<35 characters>`) never leaves the node: the Bot API URL
-          # `https://api.telegram.org/bot<token>/<method>` holds it, and an error or a log line can
-          # quote that URL. Masked for every log and both organizations. The traces: DD_APM_REPLACE_TAGS.
-          - name: DD_LOGS_CONFIG_PROCESSING_RULES
-            value: '[{"type": "mask_sequences", "name": "mask_telegram_bot_token", "replace_placeholder": "<telegram-bot-token>", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}"}]'
-      traceAgent:
-        env:
-          - name: DD_API_KEY_STAGING
-            valueFrom:
-              secretKeyRef:
-                name: senaev-com-kv-secrets
-                key: api-key-staging
-          - name: DD_APM_ADDITIONAL_ENDPOINTS
-            value: '{"https://trace.agent.datad0g.com": ["$(DD_API_KEY_STAGING)"]}'
-          - name: DD_APM_PROFILING_ADDITIONAL_ENDPOINTS
-            value: '{"https://intake.profile.datad0g.com/api/v2/profile": ["$(DD_API_KEY_STAGING)"]}'
-          # The HTTP client spans of dd-trace keep the full URL (`http.url`, `http.url_details.path`),
-          # and the Bot API URL holds the token: mask it in every tag, the resource name and the
-          # error messages and stacks, before the traces leave the node. Same pattern as the logs rule above.
-          - name: DD_APM_REPLACE_TAGS
-            value: '[{"name": "*", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}", "repl": "<telegram-bot-token>"}, {"name": "resource.name", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}", "repl": "<telegram-bot-token>"}, {"name": "error.msg", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}", "repl": "<telegram-bot-token>"}, {"name": "error.stack", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}", "repl": "<telegram-bot-token>"}]'
       processAgent:
         env:
           - name: DD_API_KEY_STAGING

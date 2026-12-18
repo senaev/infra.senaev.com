@@ -27,7 +27,6 @@ spec:
       labels:
         app: {{ printf "%s-opencode-telegram" .Values.name }}
         vps: {{ .Values.vps }}
-        admission.datadoghq.com/enabled: "true"
         tags.datadoghq.com/service: opencode-telegram
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
