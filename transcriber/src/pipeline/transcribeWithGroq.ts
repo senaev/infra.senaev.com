@@ -2,6 +2,7 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -11,10 +12,10 @@ import type { TimedText } from './timedText';
 const GROQ_TRANSCRIPTION_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 // More accurate than whisper-large-v3-turbo, with the same free-tier limits.
 const GROQ_MODEL = 'whisper-large-v3';
-const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
+const REQUEST_TIMEOUT_MS: Milliseconds = 5 * 60 * 1000;
 // The free tier allows about 2 hours of audio per hour, so a long recording waits for it.
-const DEFAULT_RATE_LIMIT_WAIT_SECONDS = 60;
-const MAX_RATE_LIMIT_WAIT_SECONDS = 20 * 60;
+const DEFAULT_RATE_LIMIT_WAIT_SECONDS: Seconds = 60;
+const MAX_RATE_LIMIT_WAIT_SECONDS: Seconds = 20 * 60;
 const MAX_RATE_LIMIT_WAITS = 10;
 const MAX_FAILURE_RETRIES = 4;
 const MAX_ERROR_MESSAGE_CHARACTERS = 300;

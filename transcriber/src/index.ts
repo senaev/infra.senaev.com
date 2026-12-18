@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import {
     TRANSCRIBER_MAX_FILE_BYTES, TRANSCRIBER_UPLOAD_TTL_SECONDS,
 } from 'senaev-utils/src/transcriber/transcriberContract';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
@@ -19,7 +20,7 @@ import { UploadStore } from './uploads/uploadStore';
 const HOST = '0.0.0.0';
 const MTLS_PORT = 8443;
 const HEALTH_PORT = 8081;
-const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+const CLEANUP_INTERVAL_MS: Milliseconds = 5 * 60 * 1000;
 
 const subscribeShutdown = createShutdownController(
     process,

@@ -11,6 +11,7 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { downloadChatGptFile } from 'senaev-utils/src/files/downloadChatGptFile';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
@@ -19,7 +20,7 @@ import { normalizeVaultPath } from '../access/vaultAccess';
 import { readVaultToolArguments } from '../toolArguments';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-const DOWNLOAD_TIMEOUT_MS = 60_000;
+const DOWNLOAD_TIMEOUT_MS: Milliseconds = 60_000;
 
 function parse(input: unknown) {
     const args = readVaultToolArguments(input, 'upload');
