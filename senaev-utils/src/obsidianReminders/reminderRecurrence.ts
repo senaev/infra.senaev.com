@@ -1,8 +1,8 @@
 import { RRule } from 'rrule';
 
 import {
-    isoDayToUtcDate, type IsoDay, utcDateToIsoDay,
-} from './isoDay';
+    type DateString, dateStringToUtcDate, utcDateToDateString,
+} from '../types/Time/DateString/DateString';
 
 // Recurrence as the Obsidian Tasks plugin reads it: the text after 🔁, parsed by
 // `rrule`, with an optional ` when done` that counts the next date from the completion
@@ -85,14 +85,14 @@ function clampSkippedPeriod(rule: RRule, base: Date, next: Date): Date {
  */
 export function getNextRecurrenceDueDate({
     recurrence, date, completedOn,
-}: { recurrence: string; date: IsoDay; completedOn: IsoDay }): IsoDay {
+}: { recurrence: string; date: DateString; completedOn: DateString }): DateString {
     const parsed = parseRecurrence(recurrence);
 
     if (parsed === null) {
         throw new Error(`Invalid recurrence: ${recurrence}`);
     }
 
-    const base = isoDayToUtcDate(parsed.isWhenDone ? completedOn : date);
+    const base = dateStringToUtcDate(parsed.isWhenDone ? completedOn : date);
     const rule = new RRule({
         ...parsed.options,
         dtstart: base,
@@ -106,5 +106,5 @@ export function getNextRecurrenceDueDate({
 
     const clampSkippedPeriodResult = clampSkippedPeriod(rule, base, next);
 
-    return utcDateToIsoDay(clampSkippedPeriodResult);
+    return utcDateToDateString(clampSkippedPeriodResult);
 }

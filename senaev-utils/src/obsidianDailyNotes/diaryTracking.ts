@@ -1,8 +1,8 @@
 import { isBoolean } from '../types/Boolean';
 import { isInteger } from '../types/Number/Integer';
 import {
-    isoDayToUtcDate, utcDateToIsoDay, type IsoDay,
-} from '../obsidianReminders/isoDay';
+    type DateString, dateStringToUtcDate, utcDateToDateString,
+} from '../types/Time/DateString/DateString';
 
 import { noteName } from './dailyReminders';
 import { formatRecordTimestamp } from './diaryRecord';
@@ -99,8 +99,8 @@ export function isAskedToday(item: DiaryTrackingItem, partOfDay: DiaryPartOfDay)
     return SECTIONS_TO_ASK[partOfDay].includes(item.section);
 }
 
-/** The hour (0–23) and the local time `YYYY-MM-DDTHH:mm` of `now` in `timeZone`. */
-export function localTime(timeZone: string, now: Date): { hour: number; time: string } {
+/** The day, the hour (0–23) and the local time `YYYY-MM-DDTHH:mm` of `now` in `timeZone`. */
+export function localTime(timeZone: string, now: Date): { date: DateString; hour: number; time: string } {
     // `YYYY-MM-DD HH:mm`, the same local time as the diary record timestamps.
     const timestamp = formatRecordTimestamp(now, timeZone);
     const [
@@ -111,21 +111,22 @@ export function localTime(timeZone: string, now: Date): { hour: number; time: st
     const hour = clock.slice(0, 2);
 
     return {
+        date: day,
         hour: Number(hour),
         time: `${day}T${clock}`,
     };
 }
 
 /** `count` days before `day`, oldest first, without `day` itself. */
-export function previousDays(day: IsoDay, count: number): IsoDay[] {
-    const start = isoDayToUtcDate(day);
+export function previousDays(day: DateString, count: number): DateString[] {
+    const start = dateStringToUtcDate(day);
 
     return Array.from({ length: count }, (_, index) => {
         const date = new Date(start);
 
         date.setUTCDate(date.getUTCDate() - (count - index));
 
-        return utcDateToIsoDay(date);
+        return utcDateToDateString(date);
     });
 }
 

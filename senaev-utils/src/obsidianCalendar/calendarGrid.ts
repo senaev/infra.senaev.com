@@ -1,4 +1,4 @@
-import { type IsoDay } from '../obsidianReminders/isoDay';
+import { type DateString } from '../types/Time/DateString/DateString';
 
 export type CalendarMonthGrid = {
     /** 1 to 12 */
@@ -7,7 +7,7 @@ export type CalendarMonthGrid = {
      * Columns, left to right. Each has 7 rows from the first day of the week down; a slot outside
      * the month is `null`, so every column has the same height.
      */
-    weeks: readonly (readonly (IsoDay | null)[])[];
+    weeks: readonly (readonly (DateString | null)[])[];
     /**
      * Whether the previous month ends on the last row of its last column, e.g. on a Sunday when
      * weeks start on Monday. This month starts in the next column then, so the two would touch
@@ -36,7 +36,7 @@ export function buildYearGrid(year: number, weekStart: WeekStart = 1): CalendarM
 
         last.setUTCFullYear(year, month, 0);
 
-        const slots: (IsoDay | null)[] = Array.from(
+        const slots: (DateString | null)[] = Array.from(
             { length: (first.getUTCDay() - weekStart + 7) % 7 },
             () => null
         );
@@ -49,7 +49,7 @@ export function buildYearGrid(year: number, weekStart: WeekStart = 1): CalendarM
             slots.push(null);
         }
 
-        const weeks: (IsoDay | null)[][] = [];
+        const weeks: (DateString | null)[][] = [];
 
         for (let index = 0; index < slots.length; index += 7) {
             const slice2 = slots.slice(index, index + 7);

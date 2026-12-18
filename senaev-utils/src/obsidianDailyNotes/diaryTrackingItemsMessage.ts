@@ -1,0 +1,36 @@
+import type { Integer } from '../types/Number/Integer';
+import type { DateString } from '../types/Time/DateString/DateString';
+import { isPositiveInteger, type PositiveInteger } from '../types/Number/PositiveInteger';
+
+/**
+ * The evening Telegram message that asks for today's diary tracking items. cluster-helper sends and edits
+ * it; obsidian-sync keeps its id in the daily note and reports the changes of that note.
+ */
+
+/** The frontmatter property of the daily note with the id of its Telegram message. */
+export const DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY = 'telegram_diary_tracking_items_message';
+
+/** A score that the daily note has: `value` is `null` while it is empty. */
+export type DiaryTrackingItemState = {
+    /** The frontmatter property, e.g. `diary_score-mood`. */
+    id: string;
+    /** The note name of the score, e.g. `Mood`. */
+    name: string;
+    value: Integer | null;
+};
+
+/** The scores of a day and its message, the answer of obsidian-sync's `GET /diary-tracking-items`. */
+export type DiaryTrackingItemsState = {
+    date: DateString;
+    /** The id of the Telegram message, or `null` when there is none. */
+    messageId: PositiveInteger | null;
+    /** The scores that the daily note has, empty when there is no daily note. */
+    items: DiaryTrackingItemState[];
+};
+
+/** The message id kept in a daily note's frontmatter, or `null` when there is none or it is not an id. */
+export function readDiaryTrackingItemsMessageId(frontmatter: Readonly<Record<string, unknown>> | undefined): PositiveInteger | null {
+    const value = frontmatter?.[DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY];
+
+    return isPositiveInteger(value) ? value : null;
+}

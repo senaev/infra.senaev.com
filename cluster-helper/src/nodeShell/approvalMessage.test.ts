@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 
 import {
-    approvalButtons, formatApprovalMessage, parseApprovalCallback,
+    approvalButtons, formatApprovalMessage, isNodeShellApprovalButton, parseApprovalCallback,
 } from './approvalMessage';
 
 const REQUEST_ID = '6f1c2a9e-0d6b-4f4e-9d3a-1b2c3d4e5f60';
@@ -43,6 +43,29 @@ describe('approval message', () => {
         const callback = parseApprovalCallback(data);
 
         expect(callback).toBeUndefined();
+    });
+
+    it.each([
+        [
+            'node-shell:approve:abc',
+            true,
+        ],
+        [
+            'node-shell:',
+            true,
+        ],
+        [
+            'diary-tracking-item:2026-12-13:mood:5',
+            false,
+        ],
+        [
+            undefined,
+            false,
+        ],
+    ] as const)('tells %s by its prefix: %s', (data, expected) => {
+        const isButton = isNodeShellApprovalButton(data);
+
+        expect(isButton).toBe(expected);
     });
 
     it('shows the formatted command as a code block and escapes the explanations', () => {

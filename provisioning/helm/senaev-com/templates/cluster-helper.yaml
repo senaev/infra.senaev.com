@@ -253,6 +253,10 @@ spec:
         - podSelector:
             matchLabels:
               app: n8n
+        # Reports the changes of the daily notes with a diary tracking items message.
+        - podSelector:
+            matchLabels:
+              app: obsidian-sync
         # The public routes.
         - namespaceSelector:
             matchLabels:

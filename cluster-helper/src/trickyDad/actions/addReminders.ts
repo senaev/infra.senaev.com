@@ -1,4 +1,4 @@
-import { isIsoDay } from 'senaev-utils/src/obsidianReminders/isoDay';
+import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isNonEmptyArray } from 'senaev-utils/src/utils/Array/isNonEmptyArray/isNonEmptyArray';
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
@@ -47,7 +47,7 @@ function parseReminder(reminder: unknown): ReminderWithDate {
         throw new Error(`${TYPE}: reminder title must be a non-empty string, got [${JSON.stringify(title)}]`);
     }
 
-    if (date !== null && (!isNonEmptyString(date) || !isIsoDay(date))) {
+    if (date !== null && (!isNonEmptyString(date) || !isDateString(date))) {
         throw new Error(`${TYPE}: reminder date must be a real YYYY-MM-DD or null, got [${JSON.stringify(date)}]`);
     }
 

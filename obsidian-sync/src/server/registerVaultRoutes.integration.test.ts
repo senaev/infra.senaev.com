@@ -14,7 +14,9 @@ import {
     CLUSTER_HELPER, NEXTJS_APP, VMAGENT,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 
+import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
+import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
@@ -57,6 +59,22 @@ const PROTECTED_REQUESTS = [
     },
 ] as const;
 
+// Without a valid body or date, so each route answers 400 without reading the vault.
+const DIARY_TRACKING_ITEMS_REQUESTS = [
+    {
+        method: 'GET',
+        path: '/diary-tracking-items?date=not-a-day',
+    },
+    {
+        method: 'POST',
+        path: '/diary-tracking-items/value',
+    },
+    {
+        method: 'PUT',
+        path: '/diary-tracking-items/message',
+    },
+] as const;
+
 let server: FastifyInstance;
 let allowedClient: MtlsClient;
 let nextjsAppClient: MtlsClient;
@@ -79,7 +97,12 @@ beforeAll(async () => {
         allowedCallers: ALL_CALLERS,
         logController: undefined,
     }) as unknown as FastifyInstance;
-    await registerVaultServerRoutes(server);
+    await registerVaultServerRoutes(server, {
+        config: createVaultToolsConfig(OBSIDIAN_VAULT_PATH),
+        diaryTrackingItemsWatch: {
+            track: () => undefined,
+        },
+    });
     await server.listen({
         port: 0,
         host: '127.0.0.1',
@@ -165,6 +188,30 @@ describe('protected vault routes', () => {
         const response = await otherServiceClient.fetch('/no-such-route');
 
         expect(response.status).toBe(403);
+    });
+});
+
+describe('diary tracking items routes on the same listener', () => {
+    it.each(DIARY_TRACKING_ITEMS_REQUESTS)('let cluster-helper through to the route: $method $path', async ({ method, path }) => {
+        const response = await allowedClient.fetch(path, { method });
+
+        expect(response.status).toBe(400);
+    });
+
+    it.each(DIARY_TRACKING_ITEMS_REQUESTS)('refuse vmagent, nextjs-app and another service: $method $path', async ({ method, path }) => {
+        const responses = await Promise.all([
+            vmagentClient.fetch(path, { method }),
+            nextjsAppClient.fetch(path, { method }),
+            otherServiceClient.fetch(path, { method }),
+        ]);
+
+        const statuses = responses.map((response) => response.status);
+
+        expect(statuses).toEqual([
+            403,
+            403,
+            403,
+        ]);
     });
 });
 

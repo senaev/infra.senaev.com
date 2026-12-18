@@ -1,7 +1,7 @@
 import { isNumber } from '../types/Number/Number';
 import { isBoolean } from '../types/Boolean';
 import { isString } from '../utils/String/isString';
-import { isoDayToUtcDate } from '../obsidianReminders/isoDay';
+import { dateStringToUtcDate } from '../types/Time/DateString/DateString';
 import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 
 import { isDiaryName } from './diaryScores';
@@ -113,7 +113,7 @@ export function diaryCheckOccursOn(habit: DiaryCheck, day: string): boolean {
         return true;
     }
 
-    const date = isoDayToUtcDate(day);
+    const date = dateStringToUtcDate(day);
 
     return ruleOccursOn(habit.schedule, {
         year: date.getUTCFullYear(),

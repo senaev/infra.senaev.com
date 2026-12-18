@@ -11,7 +11,6 @@ import {
     previousDays,
     unsetDiaryTrackingItems,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
-import { todayIsoDay } from 'senaev-utils/src/obsidianReminders/isoDay';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 
 import { logger } from '../../logger';
@@ -74,8 +73,9 @@ export async function readOpenTracking(
     execution: CommandExecution
 ): Promise<OpenTracking> {
     const now = new Date();
-    const today = todayIsoDay(REMINDERS_TIME_ZONE, now);
-    const { hour, time } = localTime(REMINDERS_TIME_ZONE, now);
+    const {
+        date: today, hour, time,
+    } = localTime(REMINDERS_TIME_ZONE, now);
     const partOfDay = diaryPartOfDay(hour);
     const dates = [
         ...new Set([

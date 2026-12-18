@@ -14,6 +14,8 @@ import { createOutageReport } from './alerts/outageReport';
 import { createCodeToolsApi } from './codeToolsApi';
 import { createInternalServer } from './createInternalServer';
 import { createMtlsServer } from './createMtlsServer';
+import { createDiaryTrackingItemsChat } from './diaryTrackingItems/diaryTrackingItemsChat';
+import { createDiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import {
     createPublicRoutes, TELEGRAM_WEBHOOK_PATH,
 } from './createPublicRoutes';
@@ -119,11 +121,20 @@ export async function run(): Promise<void> {
     logger.info({ botUser }, '✅ Bot user');
     logStartupStep('bot info fetched');
 
+    const diaryTrackingItemsChat = createDiaryTrackingItemsChat({
+        chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
+        token: TG_TOKEN_SENAEV_COM_BOT,
+    });
+    const diaryTrackingItemsReminder = createDiaryTrackingItemsReminder({
+        vault: obsidianSyncApi,
+        chat: diaryTrackingItemsChat,
+    });
     const webhookSecretToken = randomBytes(32).toString('hex');
     const publicRoutes = createPublicRoutes({
         obsidianSyncApi,
         codeToolsApi,
         nodeCommandRequests,
+        diaryTrackingItemsReminder,
         botUser,
         webhookSecretToken,
     });
@@ -164,6 +175,7 @@ export async function run(): Promise<void> {
         alertingHeartbeatMonitor,
         obsidianSyncApi,
         jobSearchRound,
+        diaryTrackingItemsReminder,
         publicRoutes,
     });
 

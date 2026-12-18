@@ -36,6 +36,7 @@ vi.mock('./env', () => {
     return {
         API_DOMAIN: 'api.test',
         TG_CLUSTER_CHAT_ID: 1,
+        TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID: 'owner-chat',
         TG_TOKEN_SENAEV_COM_BOT: 'token',
     };
 });

@@ -104,12 +104,23 @@ describe('diaryPartOfDay and isAskedToday', () => {
 });
 
 describe('localTime', () => {
-    it('gives the hour and the minute of the time zone', () => {
+    it('gives the day, the hour and the minute of the time zone', () => {
         const time = localTime('Europe/Madrid', new Date('2026-12-13T17:05:00Z'));
 
         expect(time).toEqual({
+            date: '2026-12-13',
             hour: 18,
             time: '2026-12-13T18:05',
+        });
+    });
+
+    it('gives the local day when it differs from the UTC day', () => {
+        const time = localTime('Europe/Madrid', new Date('2026-12-13T23:30:00Z'));
+
+        expect(time).toEqual({
+            date: '2026-12-14',
+            hour: 0,
+            time: '2026-12-14T00:30',
         });
     });
 });

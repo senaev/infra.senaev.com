@@ -1,0 +1,143 @@
+import type { Integer } from 'senaev-utils/src/types/Number/Integer';
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import {
+    DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import type { DiaryTrackingItemState, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
+import { escapeTelegramMarkdown, telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
+import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
+
+export const DIARY_TRACKING_ITEM_CALLBACK_PREFIX = 'diary-tracking-item:';
+
+/** Telegram limits `callback_data` to 64 bytes. */
+const MAX_CALLBACK_DATA_BYTES = 64;
+
+/** Telegram shows at most 8 buttons in a row, so the 11 values take two rows. */
+const VALUES_PER_ROW = 6;
+
+/** `diary_score-mood` gives `mood`, which keeps the button data short. */
+const SCORE_PROPERTY_PREFIX = diaryScoreProperty('');
+
+export type DiaryTrackingItemButtonPress =
+    | { kind: 'value'; date: DateString; id: string; value: Integer }
+    /** The button with the name of a score, above its values. */
+    | { kind: 'name'; date: DateString; id: string };
+
+function callbackData(parts: readonly (string | number)[]): string {
+    const data = `${DIARY_TRACKING_ITEM_CALLBACK_PREFIX}${parts.join(':')}`;
+
+    if (Buffer.byteLength(data) > MAX_CALLBACK_DATA_BYTES) {
+        throw new Error(`The button data "${data}" is longer than ${MAX_CALLBACK_DATA_BYTES} bytes`);
+    }
+
+    return data;
+}
+
+function scoreName(id: string): string {
+    return id.startsWith(SCORE_PROPERTY_PREFIX) ? id.slice(SCORE_PROPERTY_PREFIX.length) : id;
+}
+
+function scoreButtons(date: DateString, score: DiaryTrackingItemState): InlineKeyboardButton[][] {
+    const name = scoreName(score.id);
+    const values = Array.from({ length: DIARY_SCORE_MAX - DIARY_SCORE_MIN + 1 }, (_, index) => DIARY_SCORE_MIN + index);
+    const rows: InlineKeyboardButton[][] = [
+        [
+            {
+                text: score.name,
+                callback_data: callbackData([
+                    date,
+                    name,
+                ]),
+            },
+        ],
+    ];
+
+    for (let start = 0; start < values.length; start += VALUES_PER_ROW) {
+        const rowValues = values.slice(start, start + VALUES_PER_ROW);
+        const row = rowValues.map((value): InlineKeyboardButton => {
+            return {
+                text: String(value),
+                callback_data: callbackData([
+                    date,
+                    name,
+                    value,
+                ]),
+            };
+        });
+
+        rows.push(row);
+    }
+
+    return rows;
+}
+
+/** The empty scores of `state`, the ones the message asks for. */
+export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTrackingItemState[] {
+    return state.items.filter((score) => score.value === null);
+}
+
+/** The message that asks for the empty scores of `state`: their names, and the values to press under each. */
+export function formatDiaryTrackingItemsMessage(state: DiaryTrackingItemsState): { text: string; replyMarkup: InlineKeyboardMarkup } {
+    const empty = emptyDiaryTrackingItems(state);
+    const lines = empty.map((score) => `- ${escapeTelegramMarkdown(score.name)}`);
+    const title = telegramBold(`❓ Diary tracking, ${state.date}:`);
+
+    return {
+        text: [
+            title,
+            '',
+            ...lines,
+        ].join('\n'),
+        replyMarkup: { inline_keyboard: empty.flatMap((score) => scoreButtons(state.date, score)) },
+    };
+}
+
+/** Whether the button belongs to a diary tracking items message. */
+export function isDiaryTrackingItemButton(data: string | undefined): data is string {
+    return data?.startsWith(DIARY_TRACKING_ITEM_CALLBACK_PREFIX) === true;
+}
+
+/** The pressed button of a diary tracking items message, or `undefined` for another or a malformed button. */
+export function parseDiaryTrackingItemButton(data: string | undefined): DiaryTrackingItemButtonPress | undefined {
+    if (!isDiaryTrackingItemButton(data)) {
+        return undefined;
+    }
+
+    const [
+        date,
+        name,
+        value,
+        ...rest
+    ] = data.slice(DIARY_TRACKING_ITEM_CALLBACK_PREFIX.length).split(':');
+
+    if (date === undefined || rest.length > 0) {
+        return undefined;
+    }
+
+    if (name === undefined || name === '') {
+        return undefined;
+    }
+
+    const id = diaryScoreProperty(name);
+
+    if (value === undefined) {
+        return {
+            kind: 'name',
+            date,
+            id,
+        };
+    }
+
+    const number = value === '' ? Number.NaN : Number(value);
+
+    if (!Number.isInteger(number) || number < DIARY_SCORE_MIN || number > DIARY_SCORE_MAX) {
+        return undefined;
+    }
+
+    return {
+        kind: 'value',
+        date,
+        id,
+        value: number,
+    };
+}

@@ -1,4 +1,5 @@
-import { isIsoDay, type IsoDay } from './isoDay';
+import { type DateString, isDateString } from '../types/Time/DateString/DateString';
+
 import { validateRecurrence } from './reminderRecurrence';
 
 // A reminder line in the emoji format of the Obsidian Tasks plugin, e.g.
@@ -34,9 +35,9 @@ export type ReminderFields = {
     source: string | null;
     priority: ReminderPriority;
     /** 📅 */
-    date: IsoDay | null;
+    date: DateString | null;
     /** ✅ when done, ❌ when cancelled, `null` when open. */
-    closedDate: IsoDay | null;
+    closedDate: DateString | null;
     /** 🔁, verbatim, including ` when done`. */
     recurrence: string | null;
 };
@@ -195,7 +196,7 @@ function findInvalidDate(fields: Partial<Record<FieldName, string>>): string | n
     for (const { name, isDate } of FIELDS) {
         const value = fields[name];
 
-        if (isDate === true && value !== undefined && !isIsoDay(value)) {
+        if (isDate === true && value !== undefined && !isDateString(value)) {
             // 📅 is the Tasks plugin's due date, which this code calls just "date".
             return `invalid ${name === 'due' ? '' : `${name} `}date "${value}"`;
         }
@@ -204,7 +205,7 @@ function findInvalidDate(fields: Partial<Record<FieldName, string>>): string | n
     return null;
 }
 
-function readClosedDate(status: ReminderStatus, fields: Partial<Record<FieldName, string>>): IsoDay | null {
+function readClosedDate(status: ReminderStatus, fields: Partial<Record<FieldName, string>>): DateString | null {
     switch (status) {
     case 'done': return fields.done ?? null;
     case 'cancelled': return fields.cancelled ?? null;
@@ -378,7 +379,7 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
                 reminder.closedDate,
             ],
         ] as const) {
-        if (value !== null && !isIsoDay(value)) {
+        if (value !== null && !isDateString(value)) {
             return `"${key}" must be a real day in YYYY-MM-DD format`;
         }
     }

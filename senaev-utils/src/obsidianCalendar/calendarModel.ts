@@ -1,4 +1,4 @@
-import { type IsoDay, isIsoDay } from '../obsidianReminders/isoDay';
+import { type DateString, isDateString } from '../types/Time/DateString/DateString';
 import { fromEntries } from '../utils/Object/fromEntries/fromEntries';
 
 /**
@@ -6,14 +6,14 @@ import { fromEntries } from '../utils/Object/fromEntries/fromEntries';
  * `kind` says what it is (e.g. `open`, `done`); the model never looks inside it.
  */
 export type CalendarEntry<Kind extends string> = {
-    day: IsoDay;
+    day: DateString;
     kind: Kind;
 };
 
 export type KindCounts<Kind extends string> = Record<Kind, number>;
 
 export type CalendarDay<Kind extends string> = {
-    day: IsoDay;
+    day: DateString;
     /** The kind that wins the cell colour: the first of the model's kinds present on the day. */
     kind: Kind;
     counts: KindCounts<Kind>;
@@ -23,7 +23,7 @@ export type CalendarYear<Kind extends string> = {
     /** `YYYY` */
     year: string;
     counts: KindCounts<Kind>;
-    days: ReadonlyMap<IsoDay, CalendarDay<Kind>>;
+    days: ReadonlyMap<DateString, CalendarDay<Kind>>;
 };
 
 export type CalendarModel<Kind extends string> = {
@@ -53,10 +53,10 @@ export function buildCalendarModel<Kind extends string>(
     entries: readonly CalendarEntry<Kind>[]
 ): CalendarModel<Kind> {
     const counts = emptyCounts(kinds);
-    const byYear = new Map<number, { counts: KindCounts<Kind>; days: Map<IsoDay, CalendarDay<Kind>> }>();
+    const byYear = new Map<number, { counts: KindCounts<Kind>; days: Map<DateString, CalendarDay<Kind>> }>();
 
     for (const { day, kind } of entries) {
-        if (!isIsoDay(day) || !kinds.includes(kind)) {
+        if (!isDateString(day) || !kinds.includes(kind)) {
             continue;
         }
 

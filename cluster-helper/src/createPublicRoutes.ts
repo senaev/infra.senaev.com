@@ -39,6 +39,7 @@ import {
 } from './oauth/authorizationServer';
 import { createGoogleLogin, parseGoogleAdminEmails } from './oauth/googleLogin';
 import { GOOGLE_CALLBACK_PATH } from './oauth/registerOAuthRoutes';
+import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { processTelegramWebhookData } from './processTelegramWebhookData';
 import { proxyPublicStaticFile } from './publicStaticProxy';
@@ -104,11 +105,12 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, nodeCommandRequests, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, nodeCommandRequests, diaryTrackingItemsReminder, botUser, webhookSecretToken,
 }: {
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
     nodeCommandRequests: NodeCommandRequests;
+    diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
     botUser: TelegramUser;
     webhookSecretToken: string;
 }): FastifyPluginAsync {
@@ -338,6 +340,7 @@ export function createPublicRoutes({
                 update: update as TelegramUpdate,
                 obsidianSyncApi,
                 nodeCommandRequests,
+                diaryTrackingItemsReminder,
             }).then(
                 () => {
                     logger.info('✅ Successfully processed Telegram update');

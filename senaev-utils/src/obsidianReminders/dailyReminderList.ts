@@ -1,4 +1,5 @@
-import type { IsoDay } from './isoDay';
+import type { DateString } from '../types/Time/DateString/DateString';
+
 import {
     REMINDER_PRIORITIES, type ReminderPriority, type ReminderStatus,
 } from './reminderLine';
@@ -37,7 +38,7 @@ const PRIORITIES_LISTED_WITHOUT_DUE_DATE: readonly ReminderPriority[] = [
  * A note whose name is not a date (the template) is active, so that it shows open reminders
  * instead of looking broken.
  */
-export function isActiveDailyDate({ noteDate, today }: { noteDate: string; today: IsoDay }): boolean {
+export function isActiveDailyDate({ noteDate, today }: { noteDate: string; today: DateString }): boolean {
     if (!DAILY_NOTE_DATE.test(noteDate)) {
         return true;
     }
@@ -49,8 +50,8 @@ export type DailyReminder = {
     path: string;
     status: ReminderStatus;
     priority: ReminderPriority;
-    date: IsoDay | null;
-    closedDate: IsoDay | null;
+    date: DateString | null;
+    closedDate: DateString | null;
 };
 
 /**

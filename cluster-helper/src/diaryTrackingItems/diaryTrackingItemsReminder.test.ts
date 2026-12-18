@@ -1,0 +1,439 @@
+import type { Integer } from 'senaev-utils/src/types/Number/Integer';
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+import type { DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
+import {
+    beforeEach, describe, expect, it, vi,
+} from 'vitest';
+
+import {
+    createDiaryTrackingItemsReminder, type DiaryTrackingItemsChat, type DiaryTrackingItemsVault,
+} from './diaryTrackingItemsReminder';
+
+const DATE = '2026-12-13';
+const MOOD = 'diary_score-mood';
+const ENERGY = 'diary_score-energy';
+
+/** A daily note in memory, behind the same calls as obsidian-sync. */
+function createFakeVault(initial: DiaryTrackingItemsState) {
+    let state = structuredClone(initial);
+
+    return {
+        state: () => state,
+        setState: (change: Partial<DiaryTrackingItemsState>) => {
+            state = {
+                ...state,
+                ...change,
+            };
+        },
+        getDiaryTrackingItems: vi.fn<DiaryTrackingItemsVault['getDiaryTrackingItems']>(() => {
+            const copy = structuredClone(state);
+
+            return Promise.resolve(copy);
+        }),
+        setDiaryTrackingItem: vi.fn<DiaryTrackingItemsVault['setDiaryTrackingItem']>(({ id, value }) => {
+            state = {
+                ...state,
+                items: state.items.map((score) => score.id === id
+                    ? {
+                        ...score,
+                        value,
+                    }
+                    : score),
+            };
+
+            return Promise.resolve();
+        }),
+        setDiaryTrackingItemsMessage: vi.fn<DiaryTrackingItemsVault['setDiaryTrackingItemsMessage']>(({ messageId }) => {
+            state = {
+                ...state,
+                messageId,
+            };
+
+            return Promise.resolve();
+        }),
+    };
+}
+
+function createFakeChat() {
+    return {
+        send: vi.fn<DiaryTrackingItemsChat['send']>(() => Promise.resolve(77)),
+        edit: vi.fn<DiaryTrackingItemsChat['edit']>(() => Promise.resolve()),
+        delete: vi.fn<DiaryTrackingItemsChat['delete']>(() => Promise.resolve()),
+        answerButton: vi.fn<DiaryTrackingItemsChat['answerButton']>(() => Promise.resolve()),
+    };
+}
+
+let chat: ReturnType<typeof createFakeChat>;
+
+/** A day with a message `messageId` (or none) and the scores Mood and Energy. */
+function setUpDay({
+    messageId, mood, energy,
+}: {
+    messageId: PositiveInteger | null;
+    mood: Integer | null;
+    energy: Integer | null;
+}) {
+    const vault = createFakeVault({
+        date: DATE,
+        messageId,
+        items: [
+            {
+                id: MOOD,
+                name: 'Mood',
+                value: mood,
+            },
+            {
+                id: ENERGY,
+                name: 'Energy',
+                value: energy,
+            },
+        ],
+    });
+    const reminder = createDiaryTrackingItemsReminder({
+        vault,
+        chat,
+    });
+
+    return {
+        vault,
+        reminder,
+    };
+}
+
+function sentText(): string {
+    return chat.send.mock.calls[0]?.[0].text ?? '';
+}
+
+function editedText(): string {
+    return chat.edit.mock.calls[0]?.[1].text ?? '';
+}
+
+beforeEach(() => {
+    chat = createFakeChat();
+});
+
+describe('send', () => {
+    it('sends the message for the empty scores and keeps its id in the daily note', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: 4,
+        });
+
+        const result = await reminder.send(DATE);
+        const text = sentText();
+
+        expect(result).toEqual({
+            status: 'sent',
+            date: DATE,
+        });
+        expect(chat.send).toHaveBeenCalledOnce();
+        expect(text).toContain('- Mood');
+        expect(text).not.toContain('Energy');
+        expect(vault.state().messageId).toBe(77);
+    });
+
+    it('sends nothing when every score is set', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: 7,
+            energy: 4,
+        });
+
+        const result = await reminder.send(DATE);
+
+        expect(result.status).toBe('nothing_to_ask');
+        expect(chat.send).not.toHaveBeenCalled();
+        expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the day has no scores', async () => {
+        const vault = createFakeVault({
+            date: DATE,
+            messageId: null,
+            items: [],
+        });
+        const reminder = createDiaryTrackingItemsReminder({
+            vault,
+            chat,
+        });
+
+        const result = await reminder.send(DATE);
+
+        expect(result.status).toBe('nothing_to_ask');
+        expect(chat.send).not.toHaveBeenCalled();
+    });
+
+    it('only updates the message when the day already has one, so a retry sends no second message', async () => {
+        const { reminder } = setUpDay({
+            messageId: 5,
+            mood: null,
+            energy: null,
+        });
+
+        const result = await reminder.send(DATE);
+
+        expect(result.status).toBe('already_sent');
+        expect(chat.send).not.toHaveBeenCalled();
+        expect(chat.edit).toHaveBeenCalledOnce();
+        expect(chat.edit.mock.calls[0]?.[0]).toBe(5);
+    });
+
+    it('deletes the sent message when its id cannot be kept, so no message is left that nothing updates', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: null,
+        });
+
+        vault.setDiaryTrackingItemsMessage.mockRejectedValueOnce(new Error('conflict'));
+        const sending = reminder.send(DATE);
+
+        await expect(sending).rejects.toThrow('conflict');
+        expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
+    });
+
+    it('keeps the message when its id was kept but the answer was lost', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: null,
+        });
+        const error = new Error('socket hang up');
+
+        vault.setDiaryTrackingItemsMessage.mockImplementationOnce(async ({ messageId }) => {
+            vault.setState({ messageId });
+
+            return await Promise.reject(error);
+        });
+
+        const result = await reminder.send(DATE);
+
+        expect(result.status).toBe('sent');
+        expect(chat.delete).not.toHaveBeenCalled();
+        expect(vault.state().messageId).toBe(77);
+    });
+
+    it('keeps the message and fails when it cannot tell whether the id was kept', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: null,
+        });
+        const setError = new Error('socket hang up');
+        const readError = new Error('obsidian-sync is down');
+
+        vault.setDiaryTrackingItemsMessage.mockImplementationOnce(async () => {
+            // obsidian-sync stays down for the check that follows.
+            vault.getDiaryTrackingItems.mockRejectedValueOnce(readError);
+
+            return await Promise.reject(setError);
+        });
+        const sending = reminder.send(DATE);
+
+        await expect(sending).rejects.toThrow('socket hang up');
+        expect(chat.delete).not.toHaveBeenCalled();
+    });
+});
+
+describe('pressButton', () => {
+    it('sets the score, updates the message without it and answers the press', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-tracking-item:${DATE}:mood:8`,
+        });
+        const text = editedText();
+
+        expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
+            date: DATE,
+            id: MOOD,
+            value: 8,
+        });
+        expect(chat.edit).toHaveBeenCalledOnce();
+        expect(text).not.toContain('Mood');
+        expect(text).toContain('- Energy');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '✅ 8');
+    });
+
+    it('deletes the message once the last score is set, and keeps its id, so no second message comes that day', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: 3,
+            energy: null,
+        });
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-tracking-item:${DATE}:energy:0`,
+        });
+        const result = await reminder.send(DATE);
+
+        expect(chat.delete).toHaveBeenCalledWith(77);
+        expect(chat.edit).not.toHaveBeenCalled();
+        expect(chat.send).not.toHaveBeenCalled();
+        expect(result.status).toBe('already_sent');
+        expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
+    });
+
+    it('answers the name button with a hint and changes nothing', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-tracking-item:${DATE}:mood`,
+        });
+
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Choose a value below');
+        expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
+    });
+
+    it('answers a malformed button and changes nothing', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-tracking-item:${DATE}:mood:11`,
+        });
+
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Unknown button');
+        expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
+    });
+
+    it('shows the error in the answer when the score cannot be set', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
+        const error = new Error('"diary_score-mood" is not a diary tracking item of 2026-12-13');
+
+        vault.setDiaryTrackingItem.mockRejectedValueOnce(error);
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-tracking-item:${DATE}:mood:8`,
+        });
+
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-mood" is not a diary tracking item of 2026-12-13');
+        expect(chat.edit).not.toHaveBeenCalled();
+    });
+
+    it('handles two quick presses one after another, so the message ends with the newer state', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
+
+        await Promise.all([
+            reminder.pressButton({
+                id: 'press-1',
+                data: `diary-tracking-item:${DATE}:mood:8`,
+            }),
+            reminder.pressButton({
+                id: 'press-2',
+                data: `diary-tracking-item:${DATE}:energy:2`,
+            }),
+        ]);
+
+        expect(chat.edit).toHaveBeenCalledOnce();
+        expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
+        expect(vault.state().messageId).toBe(77);
+    });
+});
+
+describe('noteChanged', () => {
+    it('updates the message after a score was set in Obsidian', async () => {
+        const { reminder } = setUpDay({
+            messageId: 77,
+            mood: 5,
+            energy: null,
+        });
+
+        await reminder.noteChanged(DATE);
+        const text = editedText();
+
+        expect(chat.edit).toHaveBeenCalledOnce();
+        expect(text).toContain('- Energy');
+        expect(text).not.toContain('Mood');
+    });
+
+    it('does nothing for a day without a message', async () => {
+        const { reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: null,
+        });
+
+        await reminder.noteChanged(DATE);
+
+        expect(chat.edit).not.toHaveBeenCalled();
+        expect(chat.delete).not.toHaveBeenCalled();
+    });
+
+    it('leaves alone a message that the owner deleted in Telegram, and sends no new one', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
+        const error = new Error('Bad Request: message to edit not found');
+
+        chat.edit.mockRejectedValueOnce(error);
+
+        await reminder.noteChanged(DATE);
+        const result = await reminder.send(DATE);
+
+        expect(vault.state().messageId).toBe(77);
+        expect(result.status).toBe('already_sent');
+        expect(chat.send).not.toHaveBeenCalled();
+    });
+
+    it('fails when Telegram cannot delete the message for another reason, so a later change retries', async () => {
+        const { reminder } = setUpDay({
+            messageId: 77,
+            mood: 5,
+            energy: 5,
+        });
+        const error = new Error('Too Many Requests: retry after 5');
+
+        chat.delete.mockRejectedValueOnce(error);
+        const changing = reminder.noteChanged(DATE);
+
+        await expect(changing).rejects.toThrow('Too Many Requests');
+
+        await reminder.noteChanged(DATE);
+
+        expect(chat.delete).toHaveBeenCalledTimes(2);
+    });
+
+    it('does nothing more when Telegram says the message is already deleted', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: 5,
+            energy: 5,
+        });
+        const error = new Error('Bad Request: message to delete not found');
+
+        chat.delete.mockRejectedValueOnce(error);
+
+        await reminder.noteChanged(DATE);
+
+        expect(vault.state().messageId).toBe(77);
+        expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
+    });
+});

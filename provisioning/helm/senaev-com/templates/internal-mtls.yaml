@@ -10,6 +10,8 @@ spec:
     - obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local
   usages:
     - digital signature
+    # Reports the changes of the daily notes to cluster-helper.
+    - client auth
     - server auth
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---

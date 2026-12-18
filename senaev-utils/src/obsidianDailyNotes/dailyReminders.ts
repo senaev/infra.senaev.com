@@ -1,6 +1,6 @@
 import { isString } from '../utils/String/isString';
 import { isNumber } from '../types/Number/Number';
-import { isoDayToUtcDate } from '../obsidianReminders/isoDay';
+import { dateStringToUtcDate } from '../types/Time/DateString/DateString';
 
 import { ruleOccursOn } from './ruleOccursOn';
 
@@ -81,7 +81,7 @@ export function renderReminders(day: string, section: Section, source: ReminderS
     const ambiguous = ambiguousNoteNames(paths);
     const relativeRoot = '../'.repeat(dailyPath === undefined ? 0 : dailyPath.split('/').length - 1);
     const reminders: { target: string; heading: string | undefined; label: string; order: number }[] = [];
-    const date = isoDayToUtcDate(day);
+    const date = dateStringToUtcDate(day);
     const calendarDay = {
         year: date.getUTCFullYear(),
         month: date.getUTCMonth() + 1,

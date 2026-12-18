@@ -1,7 +1,7 @@
 import { createCommandAdapter } from 'senaev-utils/src/toolServer/createCommandAdapter';
 import { readToolArguments, requiredString } from 'senaev-utils/src/toolServer/toolArguments';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
-import { isDailyNoteDate } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { DIARY_TRACKING_SET_LIMITS } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
@@ -23,7 +23,7 @@ function parseValue(input: unknown, index: number): DiaryTrackingValueInput {
     const id = requiredString(args, 'id');
     const { value } = args;
 
-    if (!isDailyNoteDate(date)) {
+    if (!isDateString(date)) {
         throw invalidArguments(`"${field}.date" must be a day that exists, as YYYY-MM-DD`);
     }
 
