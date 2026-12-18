@@ -105,7 +105,7 @@ describe('start', () => {
         const url = new URL(start.authorizationUrl);
 
         expect(`${url.origin}${url.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
-        const record = fromEntries([...url.searchParams]);
+        const record = fromEntries(url.searchParams);
 
         expect(record).toMatchObject({
             client_id: CLIENT_ID,

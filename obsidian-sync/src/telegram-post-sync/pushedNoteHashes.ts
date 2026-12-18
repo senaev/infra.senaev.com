@@ -16,7 +16,7 @@ const pushedNoteHashes = new Map<string, string>();
 
 function save(): void {
     try {
-        const hashesByNote = fromEntries([...pushedNoteHashes]);
+        const hashesByNote = fromEntries(pushedNoteHashes);
 
         writeFileSync(
             TELEGRAM_SYNC_HASHES_FILE_PATH,
