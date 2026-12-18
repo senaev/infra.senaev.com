@@ -165,6 +165,11 @@ datadog:
             value: "true"
           - name: DD_LOGS_CONFIG_ADDITIONAL_ENDPOINTS
             value: '[{"api_key": "$(DD_API_KEY_STAGING)", "Host": "agent-http-intake.logs.datad0g.com", "Port": 443, "is_reliable": true}]'
+          # A Telegram bot token (`<bot id>:<35 characters>`) never leaves the node: the Bot API URL
+          # `https://api.telegram.org/bot<token>/<method>` holds it, and an error or a log line can
+          # quote that URL. Masked for every log and both organizations. The traces: DD_APM_REPLACE_TAGS.
+          - name: DD_LOGS_CONFIG_PROCESSING_RULES
+            value: '[{"type": "mask_sequences", "name": "mask_telegram_bot_token", "replace_placeholder": "<telegram-bot-token>", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}"}]'
       traceAgent:
         env:
           - name: DD_API_KEY_STAGING
@@ -176,6 +181,11 @@ datadog:
             value: '{"https://trace.agent.datad0g.com": ["$(DD_API_KEY_STAGING)"]}'
           - name: DD_APM_PROFILING_ADDITIONAL_ENDPOINTS
             value: '{"https://intake.profile.datad0g.com/api/v2/profile": ["$(DD_API_KEY_STAGING)"]}'
+          # The HTTP client spans of dd-trace keep the full URL (`http.url`, `http.url_details.path`),
+          # and the Bot API URL holds the token: mask it in every tag, the resource name and the
+          # error messages and stacks, before the traces leave the node. Same pattern as the logs rule above.
+          - name: DD_APM_REPLACE_TAGS
+            value: '[{"name": "*", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}", "repl": "<telegram-bot-token>"}, {"name": "resource.name", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}", "repl": "<telegram-bot-token>"}, {"name": "error.msg", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}", "repl": "<telegram-bot-token>"}, {"name": "error.stack", "pattern": "[0-9]{8,10}:[A-Za-z0-9_-]{35}", "repl": "<telegram-bot-token>"}]'
       processAgent:
         env:
           - name: DD_API_KEY_STAGING
