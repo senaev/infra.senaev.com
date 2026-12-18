@@ -32,7 +32,7 @@ afterEach(() => {
     spawn.mockReset();
 });
 
-function run(signal?: AbortSignal, maxStdoutBytes = 100) {
+function run({ signal, maxStdoutBytes }: { signal: AbortSignal | undefined; maxStdoutBytes: number }) {
     return runProcess({
         name: 'ffmpeg',
         file: 'ffmpeg',
@@ -45,7 +45,10 @@ function run(signal?: AbortSignal, maxStdoutBytes = 100) {
 describe('runProcess', () => {
     it('returns the stdout of a successful run', async () => {
         const child = fakeChild();
-        const result = run();
+        const result = run({
+            signal: undefined,
+            maxStdoutBytes: 100,
+        });
 
         const first = Buffer.from('ab', 'utf8');
         const second = Buffer.from('c', 'utf8');
@@ -62,7 +65,10 @@ describe('runProcess', () => {
 
     it('reports the end of stderr when the program fails', async () => {
         const child = fakeChild();
-        const result = run();
+        const result = run({
+            signal: undefined,
+            maxStdoutBytes: 100,
+        });
 
         const stderr = Buffer.from('input.mp3: Invalid data found when processing input\n', 'utf8');
 
@@ -77,7 +83,10 @@ describe('runProcess', () => {
 
     it('kills a program that prints too much', async () => {
         const child = fakeChild();
-        const result = run(undefined, 2);
+        const result = run({
+            signal: undefined,
+            maxStdoutBytes: 2,
+        });
 
         const stdout = Buffer.from('abc', 'utf8');
 
@@ -91,7 +100,10 @@ describe('runProcess', () => {
     it('kills the program when the operation is cancelled', async () => {
         const child = fakeChild();
         const controller = new AbortController();
-        const result = run(controller.signal);
+        const result = run({
+            signal: controller.signal,
+            maxStdoutBytes: 100,
+        });
 
         controller.abort(new Error('cancelled'));
         expect(child.kill).toHaveBeenCalledWith('SIGKILL');

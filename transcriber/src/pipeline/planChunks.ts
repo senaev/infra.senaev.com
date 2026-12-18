@@ -1,3 +1,5 @@
+import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
+
 import type { TimeRange } from './timedText';
 
 /** Sorted, with the overlapping ranges merged: two speakers can talk at once. */
@@ -19,7 +21,7 @@ export function mergeRanges(ranges: readonly TimeRange[]): TimeRange[] {
     return merged;
 }
 
-function findPauses(durationSeconds: number, speech: readonly TimeRange[]): TimeRange[] {
+function findPauses(durationSeconds: Seconds, speech: readonly TimeRange[]): TimeRange[] {
     const pauses: TimeRange[] = [];
     let previousEnd = 0;
 
@@ -52,11 +54,11 @@ function findPauses(durationSeconds: number, speech: readonly TimeRange[]): Time
 export function planChunks({
     durationSeconds, speech, maxChunkSeconds, searchSeconds,
 }: {
-    durationSeconds: number;
+    durationSeconds: Seconds;
     speech: readonly TimeRange[];
-    maxChunkSeconds: number;
+    maxChunkSeconds: Seconds;
     /** Less than `maxChunkSeconds`, so every chunk moves forward. */
-    searchSeconds: number;
+    searchSeconds: Seconds;
 }): TimeRange[] {
     const pauses = findPauses(durationSeconds, speech);
     const chunks: TimeRange[] = [];

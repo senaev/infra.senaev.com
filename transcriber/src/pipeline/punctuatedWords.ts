@@ -1,6 +1,8 @@
-import type { TimedText } from './timedText';
+import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 
-function middle({ start, end }: { start: number; end: number }): number {
+import type { TimedText, TimeRange } from './timedText';
+
+function middle({ start, end }: TimeRange): Seconds {
     return (start + end) / 2;
 }
 
@@ -23,8 +25,10 @@ export function punctuatedWords({ segments, words }: { segments: readonly TimedT
     const sortedSegments = [...segments].sort((a, b) => a.start - b.start);
     const pieces: TimedText[] = [];
     let next = 0;
-    /** Moves the next words whose middle is before `limit` into `target`. */
-    const takeWordsBefore = (limit: number, isInclusive: boolean, target: TimedText[]) => {
+    /** Moves the next words whose middle is before `limit` (or at it, when inclusive) into `target`. */
+    const takeWordsBefore = ({
+        limit, isInclusive, target,
+    }: { limit: Seconds; isInclusive: boolean; target: TimedText[] }) => {
         for (let word = sortedWords[next]; word !== undefined; word = sortedWords[next]) {
             const time = middle(word);
 
@@ -38,11 +42,19 @@ export function punctuatedWords({ segments, words }: { segments: readonly TimedT
     };
 
     for (const segment of sortedSegments) {
-        takeWordsBefore(segment.start, false, pieces);
+        takeWordsBefore({
+            limit: segment.start,
+            isInclusive: false,
+            target: pieces,
+        });
 
         const inside: TimedText[] = [];
 
-        takeWordsBefore(segment.end, true, inside);
+        takeWordsBefore({
+            limit: segment.end,
+            isInclusive: true,
+            target: inside,
+        });
 
         const tokens = splitIntoTokens(segment.text);
 

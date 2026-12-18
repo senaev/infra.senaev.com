@@ -24,8 +24,12 @@ const WHISPER_BODY = {
     ],
 };
 
-function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
-    return new Response(JSON.stringify(body), {
+function jsonResponse({
+    status, body, headers,
+}: { status: number; body: unknown; headers: Record<string, string> }): Response {
+    const json = JSON.stringify(body);
+
+    return new Response(json, {
         status,
         headers,
     });
@@ -43,7 +47,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-function transcribe(signal?: AbortSignal) {
+function transcribe(signal: AbortSignal | undefined) {
     const log = vi.fn();
 
     return {
@@ -62,11 +66,15 @@ function transcribe(signal?: AbortSignal) {
 
 describe('transcribeWithGroq', () => {
     it('asks for word times and returns the valid words and sentences', async () => {
-        const response = jsonResponse(200, WHISPER_BODY);
+        const response = jsonResponse({
+            status: 200,
+            body: WHISPER_BODY,
+            headers: {},
+        });
 
         fetchMock.mockResolvedValue(response);
 
-        const { result } = transcribe();
+        const { result } = transcribe(undefined);
 
         await expect(result).resolves.toEqual({
             language: 'english',
@@ -107,14 +115,22 @@ describe('transcribeWithGroq', () => {
     });
 
     it('waits as long as Groq asks when the rate limit is reached', async () => {
-        const limited = jsonResponse(429, {}, { 'retry-after': '90' });
-        const answered = jsonResponse(200, WHISPER_BODY);
+        const limited = jsonResponse({
+            status: 429,
+            body: {},
+            headers: { 'retry-after': '90' },
+        });
+        const answered = jsonResponse({
+            status: 200,
+            body: WHISPER_BODY,
+            headers: {},
+        });
 
         fetchMock
             .mockResolvedValueOnce(limited)
             .mockResolvedValueOnce(answered);
 
-        const { result, log } = transcribe();
+        const { result, log } = transcribe(undefined);
 
         await vi.advanceTimersByTimeAsync(89_000);
         expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -126,11 +142,15 @@ describe('transcribeWithGroq', () => {
     });
 
     it('fails with the message of a client error', async () => {
-        const response = jsonResponse(400, { error: { message: 'file is not audio' } });
+        const response = jsonResponse({
+            status: 400,
+            body: { error: { message: 'file is not audio' } },
+            headers: {},
+        });
 
         fetchMock.mockResolvedValue(response);
 
-        const { result } = transcribe();
+        const { result } = transcribe(undefined);
 
         await expect(result).rejects.toMatchObject({
             code: 'command_failed',
@@ -139,7 +159,11 @@ describe('transcribeWithGroq', () => {
     });
 
     it('stops waiting when the operation is cancelled', async () => {
-        const response = jsonResponse(429, {}, { 'retry-after': '600' });
+        const response = jsonResponse({
+            status: 429,
+            body: {},
+            headers: { 'retry-after': '600' },
+        });
 
         fetchMock.mockResolvedValue(response);
 

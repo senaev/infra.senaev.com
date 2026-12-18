@@ -1,13 +1,15 @@
+import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
+
 import type { SpeakerSegment, TimedText } from './timedText';
 
 export type DialogueTurn = {
     /** From 1, in the order in which the voices first speak. */
     speaker: number;
-    start: number;
+    start: Seconds;
     text: string;
 };
 
-function distance(segment: SpeakerSegment, time: number): number {
+function distance(segment: SpeakerSegment, time: Seconds): Seconds {
     if (time < segment.start) {
         return segment.start - time;
     }
@@ -19,7 +21,7 @@ function distance(segment: SpeakerSegment, time: number): number {
  * The speaker of a moment: the shortest segment around it, since a short one inside a long one is
  * an interjection over the other voice. Between segments, the nearest one.
  */
-export function findSpeakerAt(segments: readonly SpeakerSegment[], time: number): number | undefined {
+export function findSpeakerAt(segments: readonly SpeakerSegment[], time: Seconds): number | undefined {
     let best: SpeakerSegment | undefined;
 
     for (const segment of segments) {
@@ -72,7 +74,7 @@ export function buildDialogue({ pieces, segments }: { pieces: readonly TimedText
     return turns;
 }
 
-function formatTimestamp(totalSeconds: number): string {
+function formatTimestamp(totalSeconds: Seconds): string {
     const wholeSeconds = Math.floor(totalSeconds);
     const seconds = Math.max(0, wholeSeconds);
     const parts = [

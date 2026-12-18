@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 
 import { runProcess } from './runProcess';
 import type { TimeRange } from './timedText';
@@ -35,9 +36,9 @@ export async function decodeToPcm({
 }: {
     input: string;
     output: string;
-    maxSeconds: number;
+    maxSeconds: Seconds;
     execution: CommandExecution;
-}): Promise<number> {
+}): Promise<Seconds> {
     await runProcess({
         name: 'ffmpeg',
         file: 'ffmpeg',

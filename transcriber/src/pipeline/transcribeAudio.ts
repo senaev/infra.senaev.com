@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { TRANSCRIBER_MAX_AUDIO_SECONDS } from 'senaev-utils/src/transcriber/transcriberContract';
+import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 
 import { decodeToPcm, encodeChunk } from './audioFiles';
 import { buildDialogue, formatDialogue } from './buildDialogue';
@@ -12,9 +13,9 @@ import { punctuatedWords } from './punctuatedWords';
 import { shiftTimedText, type TimedText } from './timedText';
 import { transcribeWithGroq } from './transcribeWithGroq';
 
-const MAX_CHUNK_SECONDS = 20 * 60;
-const CUT_SEARCH_SECONDS = 2 * 60;
-const MIN_AUDIO_SECONDS = 0.5;
+const MAX_CHUNK_SECONDS: Seconds = 20 * 60;
+const CUT_SEARCH_SECONDS: Seconds = 2 * 60;
+const MIN_AUDIO_SECONDS: Seconds = 0.5;
 
 export type TranscriptionConfig = {
     groqApiKey: string;
@@ -24,7 +25,7 @@ export type TranscriptionConfig = {
 export type Transcription = {
     transcript: string;
     speakerCount: number;
-    durationSeconds: number;
+    durationSeconds: Seconds;
     language: string | undefined;
 };
 

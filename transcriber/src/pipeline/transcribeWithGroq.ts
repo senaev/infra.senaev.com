@@ -2,6 +2,7 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
@@ -62,7 +63,7 @@ export function parseWhisperResult(body: unknown): WhisperResult {
 }
 
 /** Seconds to wait after a 429: `retry-after` is in seconds. */
-function readRetryAfterSeconds(response: Response): number {
+function readRetryAfterSeconds(response: Response): Seconds {
     const header = response.headers.get('retry-after');
     const retryAfter = Number(header);
 
@@ -82,7 +83,7 @@ async function readErrorMessage(response: Response): Promise<string> {
     return message.slice(0, MAX_ERROR_MESSAGE_CHARACTERS);
 }
 
-async function wait(seconds: number, execution: CommandExecution): Promise<void> {
+async function wait(seconds: Seconds, execution: CommandExecution): Promise<void> {
     await abortableTimeout(seconds * 1000, execution.signal);
     execution.throwIfAborted();
 }
