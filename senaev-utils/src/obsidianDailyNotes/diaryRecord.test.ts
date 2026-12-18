@@ -5,6 +5,7 @@ import {
 import { renderDailyNote } from './dailyNoteTemplate';
 import {
     DIARY_RECORD_MARKER,
+    DIARY_RECORD_MIC,
     findDiaryRecordAnchor,
     formatDiaryRecordStart,
     formatRecordTimestamp,
@@ -26,6 +27,12 @@ describe('formatDiaryRecordStart', () => {
         const start = formatDiaryRecordStart('2026-09-27', new Date('2026-09-28T22:05:09Z'));
 
         expect(start).toBe('[[2026-09-27|🎙️ 2026-09-29 00:05]]: ');
+    });
+});
+
+describe('DIARY_RECORD_MIC', () => {
+    it('is the microphone that starts a record without the timestamp link', () => {
+        expect(DIARY_RECORD_MIC).toBe('🎙️ ');
     });
 });
 

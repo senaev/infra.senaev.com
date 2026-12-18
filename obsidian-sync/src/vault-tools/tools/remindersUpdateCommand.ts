@@ -1,11 +1,7 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { todayIsoDay } from 'senaev-utils/src/obsidianReminders/isoDay';
 import {
     findReminderEditBlocker, findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
@@ -114,48 +110,44 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
         line, expectedHash, changes,
     } = input;
 
-    const lockPath = join(config.root, path);
+    const absolutePath = await resolveExistingNote(config, path, execution);
+    // Set by `update`, which runs once inside updateTextFileExclusively.
+    let nextOccurrence = null as ReminderFields | null;
 
-    return await withExclusiveFileWrite(lockPath, async () => {
-        const absolutePath = await resolveExistingNote(config, path, execution);
-        const original = await readTextFile(absolutePath, execution);
+    const { before: original, after: updated } = await updateTextFileExclusively({
+        absolutePath,
+        update: (content) => {
+            assertExpectedHash(content, expectedHash, 'note');
 
-        assertExpectedHash(original, expectedHash, 'note');
+            const current = readEditableReminder(content, line);
+            const next = applyChanges(current, changes);
+            const fieldsError = findReminderFieldsError(next);
 
-        const current = readEditableReminder(original, line);
-        const next = applyChanges(current, changes);
-        const fieldsError = findReminderFieldsError(next);
+            if (fieldsError !== null) {
+                throw invalidArguments(fieldsError);
+            }
 
-        if (fieldsError !== null) {
-            throw invalidArguments(fieldsError);
-        }
+            nextOccurrence = getNextOccurrence(current, next);
 
-        const nextOccurrence = getNextOccurrence(current, next);
-        const updated = replaceLine(original, line, [
-            serializeReminder(next),
-            ...nextOccurrence === null ? [] : [serializeReminder(nextOccurrence)],
-        ]);
-        const isChanged = updated !== original;
-        const diff = await createFileDiffAsync(path, original, updated, execution);
+            return replaceLine(content, line, [
+                serializeReminder(next),
+                ...nextOccurrence === null ? [] : [serializeReminder(nextOccurrence)],
+            ]);
+        },
+        execution,
+    });
+    const diff = await createFileDiffAsync(path, original, updated, execution);
 
-        if (isChanged) {
-            const currentContent = await readTextFile(absolutePath, execution);
+    const hash = hashContent(updated);
 
-            assertExpectedHash(currentContent, expectedHash, 'note');
-            await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
-        }
-
-        const hash = hashContent(updated);
-
-        return {
-            path,
-            hash,
-            changed: isChanged,
-            reminder: readWrittenReminder(path, hash, updated, line),
-            nextOccurrence: nextOccurrence === null ? null : readWrittenReminder(path, hash, updated, line + 1),
-            ...diff,
-        };
-    }, execution);
+    return {
+        path,
+        hash,
+        changed: updated !== original,
+        reminder: readWrittenReminder(path, hash, updated, line),
+        nextOccurrence: nextOccurrence === null ? null : readWrittenReminder(path, hash, updated, line + 1),
+        ...diff,
+    };
 }
 
 export type RemindersUpdateCommandResult = Awaited<ReturnType<typeof remindersUpdateCommand>>;

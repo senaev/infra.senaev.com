@@ -9,6 +9,7 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 import { isNotePath } from './vaultAccess';
 import { type PathError, walkVault } from './walkVault';
+import { MAX_FILE_BYTES } from './vaultFiles';
 
 const MAX_REPORTED_ERRORS = 20;
 
@@ -39,7 +40,11 @@ export async function readVaultNotes(config: VaultToolsConfig, execution: Comman
         try {
             const absolutePath = join(config.root, notePath);
 
-            const content = await readTextFile(absolutePath, execution);
+            const content = await readTextFile({
+                path: absolutePath,
+                execution,
+                maxBytes: MAX_FILE_BYTES,
+            });
 
             contents.set(notePath, content);
             const aliases = readAliases(splitNote(content).frontmatter);

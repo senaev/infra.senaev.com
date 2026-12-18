@@ -896,7 +896,7 @@ describe('deadline and cooperative cancellation', () => {
                 firstReady.resolve();
                 await firstGate.promise;
                 execution.throwIfAborted();
-                execution.changedPath('first.md');
+                execution.updateChangedFilesList('first.md');
 
                 return {};
             },
@@ -910,7 +910,7 @@ describe('deadline and cooperative cancellation', () => {
                 secondReady.resolve();
                 await secondGate.promise;
                 execution.throwIfAborted();
-                execution.changedPath('second.md');
+                execution.updateChangedFilesList('second.md');
 
                 return { value: 'second' };
             },

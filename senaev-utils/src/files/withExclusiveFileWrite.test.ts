@@ -17,26 +17,38 @@ describe('withExclusiveFileWrites', () => {
             release = resolve;
         });
         const commandExecution4 = createCommandExecution();
-        const running = withExclusiveFileWrites([
-            'a',
-            'b',
-            'a',
-        ], async () => {
-            started();
-            await gate;
-            throw new Error('write failed');
-        }, commandExecution4);
+        const running = withExclusiveFileWrites({
+            paths: [
+                'a',
+                'b',
+                'a',
+            ],
+            execution: commandExecution4,
+            run: async () => {
+                started();
+                await gate;
+                throw new Error('write failed');
+            },
+        });
 
         await ready;
         const commandExecution3 = createCommandExecution();
-        const overlappingWrite = withExclusiveFileWrites([
-            'c',
-            'b',
-        ], () => Promise.resolve('overlap'), commandExecution3);
+        const overlappingWrite = withExclusiveFileWrites({
+            paths: [
+                'c',
+                'b',
+            ],
+            execution: commandExecution3,
+            run: () => Promise.resolve('overlap'),
+        });
 
         await expect(overlappingWrite).rejects.toMatchObject({ code: 'conflict' });
         const commandExecution = createCommandExecution();
-        const exclusiveWriteResult = await withExclusiveFileWrite('c', () => Promise.resolve('independent'), commandExecution);
+        const exclusiveWriteResult = await withExclusiveFileWrite({
+            path: 'c',
+            execution: commandExecution,
+            run: () => Promise.resolve('independent'),
+        });
 
         expect(exclusiveWriteResult).toBe('independent');
         const failure = expect(running).rejects.toThrow('write failed');
@@ -44,11 +56,52 @@ describe('withExclusiveFileWrites', () => {
         release();
         await failure;
         const commandExecution2 = createCommandExecution();
-        const releasedWrites = await withExclusiveFileWrites([
-            'a',
-            'b',
-        ], () => Promise.resolve('released'), commandExecution2);
+        const releasedWrites = await withExclusiveFileWrites({
+            paths: [
+                'a',
+                'b',
+            ],
+            execution: commandExecution2,
+            run: () => Promise.resolve('released'),
+        });
 
         expect(releasedWrites).toBe('released');
+    });
+
+    it('lets the execution that holds a path write it again, and keeps the path until the outer write ends', async () => {
+        const execution = createCommandExecution();
+        const other = createCommandExecution();
+
+        const result = await withExclusiveFileWrites({
+            paths: [
+                'd',
+                'e',
+            ],
+            execution,
+            run: async () => {
+                const inner = await withExclusiveFileWrite({
+                    path: 'd',
+                    execution,
+                    run: () => Promise.resolve('inner'),
+                });
+                const otherWrite = withExclusiveFileWrite({
+                    path: 'd',
+                    execution: other,
+                    run: () => Promise.resolve('other'),
+                });
+
+                await expect(otherWrite).rejects.toMatchObject({ code: 'conflict' });
+
+                return inner;
+            },
+        });
+        const afterwards = await withExclusiveFileWrite({
+            path: 'd',
+            execution: other,
+            run: () => Promise.resolve('afterwards'),
+        });
+
+        expect(result).toBe('inner');
+        expect(afterwards).toBe('afterwards');
     });
 });

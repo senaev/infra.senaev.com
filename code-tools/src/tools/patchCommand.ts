@@ -1,13 +1,12 @@
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { replaceExactlyOnceAsync as replaceText } from 'senaev-utils/src/files/textEdits';
 
 import type { CodeToolsConfig } from './codeToolsConfig';
 import {
-    normalizeAbsolutePath, readTextFile, resolveExistingFile,
+    normalizeAbsolutePath, resolveExistingFile,
 } from './fileAccess';
 
 export type Replacement = {
@@ -27,38 +26,33 @@ export async function patchCommand(_config: CodeToolsConfig, input: PatchCommand
 
     const target = await resolveExistingFile(path, execution);
 
-    return await withExclusiveFileWrite(target, async () => {
-        const original = await readTextFile(target, execution);
+    const { before, after } = await updateTextFileExclusively({
+        absolutePath: target,
+        update: async (original) => {
+            assertExpectedHash(original, expectedHash, 'file');
 
-        assertExpectedHash(original, expectedHash, 'file');
+            let updated = original;
 
-        let updated = original;
+            for (const operation of operations) {
+                await execution.checkpoint();
+                updated = await replaceText(updated, operation.find, operation.replace, { execution });
+            }
 
-        for (const operation of operations) {
-            await execution.checkpoint();
-            updated = await replaceText(updated, operation.find, operation.replace, { execution });
-        }
+            return updated;
+        },
+        execution,
+    });
 
-        const diff = await createFileDiffAsync(path, original, updated, execution);
+    const diff = await createFileDiffAsync(path, before, after, execution);
 
-        execution.throwIfAborted();
+    await execution.checkpoint();
 
-        if (updated !== original) {
-            const textFile = await readTextFile(target, execution);
-
-            assertExpectedHash(textFile, expectedHash, 'file');
-            await replaceFileAtomically(target, updated, execution.signal, () => execution.changedPath(target));
-        }
-
-        await execution.checkpoint();
-
-        return {
-            path,
-            changed: updated !== original,
-            hash: hashContent(updated),
-            ...diff,
-        };
-    }, execution);
+    return {
+        path,
+        changed: after !== before,
+        hash: hashContent(after),
+        ...diff,
+    };
 }
 
 export type PatchCommandResult = Awaited<ReturnType<typeof patchCommand>>;

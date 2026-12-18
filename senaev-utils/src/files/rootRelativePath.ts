@@ -8,14 +8,21 @@ import {
 import type { CommandExecution } from '../commands/CommandExecution';
 import { isNotFoundError } from '../utils/Error/isNotFoundError/isNotFoundError';
 import { invalidArguments, CommandError } from '../commands/CommandError';
+import type { AbsolutePath } from '../types/Path/AbsolutePath';
+import type { RelativePath } from '../types/Path/RelativePath';
 
 /**
  * Turns a path from a tool argument into a clean root-relative POSIX path, `''` for the
  * root. A leading `/` is read as the root, preserving the root-relative convention. Anything that climbs out of the root is rejected.
- *
- * @param rootName what the root is called in the error message, e.g. "vault" or "project"
  */
-export function normalizeRootRelativePath(input: string, field: string, rootName: string): string {
+export function normalizeRootRelativePath({
+    input, field, rootName,
+}: {
+    input: string;
+    field: string;
+    /** What the root is called in the error message, e.g. "vault" or "project". */
+    rootName: string;
+}): RelativePath {
     if (input.includes('\0') || input.includes('\\')) {
         throw invalidArguments(`"${field}" contains a forbidden character`);
     }
@@ -34,7 +41,13 @@ export function normalizeRootRelativePath(input: string, field: string, rootName
  * on the way, and returns it. Comparing real paths is the only check that catches a symlink
  * placed inside the root, because the requested path looks innocent either way.
  */
-export async function assertNoSymlinkOnPath(root: string, relativePath: string, execution: CommandExecution): Promise<string> {
+export async function assertNoSymlinkOnPath({
+    root, relativePath, execution,
+}: {
+    root: AbsolutePath;
+    relativePath: RelativePath;
+    execution: CommandExecution;
+}): Promise<AbsolutePath> {
     await execution.checkpoint();
     const realRoot = await realpath(root);
     const absolutePath = join(root, relativePath);
@@ -48,7 +61,7 @@ export async function assertNoSymlinkOnPath(root: string, relativePath: string, 
     return absolutePath;
 }
 
-function parentOf(relativePath: string): string {
+function parentOf(relativePath: RelativePath): RelativePath {
     const parent = posix.dirname(relativePath);
 
     return parent === '.' ? '' : parent;
@@ -60,14 +73,24 @@ function parentOf(relativePath: string): string {
  * file. Whether the file itself already exists is left to the exclusive write, which is the
  * only race-free check.
  */
-export async function prepareNewFilePath(root: string, relativePath: string, execution: CommandExecution): Promise<string> {
+export async function prepareNewFilePath({
+    root, relativePath, execution,
+}: {
+    root: AbsolutePath;
+    relativePath: RelativePath;
+    execution: CommandExecution;
+}): Promise<AbsolutePath> {
     const parent = parentOf(relativePath);
     let existingAncestor = parent;
 
     for (;;) {
         await execution.checkpoint();
         try {
-            const absolutePath = await assertNoSymlinkOnPath(root, existingAncestor, execution);
+            const absolutePath = await assertNoSymlinkOnPath({
+                root,
+                relativePath: existingAncestor,
+                execution,
+            });
 
             if (!(await stat(absolutePath)).isDirectory()) {
                 throw new CommandError('forbidden_path', `"${existingAncestor}" is a file, not a folder`);
@@ -90,7 +113,7 @@ export async function prepareNewFilePath(root: string, relativePath: string, exe
     if (created !== undefined) {
         const createdRelativePath = relative(root, created);
 
-        execution.changedPath(createdRelativePath);
+        execution.updateChangedFilesList(createdRelativePath);
     }
 
     execution.throwIfAborted();

@@ -10,7 +10,7 @@ import {
 
 import { isAlreadyExistsError } from '../../Error/isAlreadyExistsError/isAlreadyExistsError';
 
-import { createFileExclusively, replaceFileAtomically } from './atomicFileWrite';
+import { createFileIfNotExists, replaceFileAtomically } from './atomicFileWrite';
 
 let folder: string;
 
@@ -33,7 +33,11 @@ describe('replaceFileAtomically', () => {
         const path = join(folder, 'note.md');
 
         await writeFile(path, 'old');
-        await replaceFileAtomically(path, 'new');
+        await replaceFileAtomically({
+            absolutePath: path,
+            content: 'new',
+            signal: undefined,
+        });
 
         const contents = await readFile(path, 'utf8');
 
@@ -52,17 +56,25 @@ describe('replaceFileAtomically', () => {
 
         expect(before & 0o100).toBe(0o100);
 
-        await replaceFileAtomically(path, 'new');
+        await replaceFileAtomically({
+            absolutePath: path,
+            content: 'new',
+            signal: undefined,
+        });
 
         expect((await stat(path)).mode & 0o777).toBe(before);
     });
 });
 
-describe('createFileExclusively', () => {
+describe('createFileIfNotExists', () => {
     test('creates a new file and leaves no temporary file', async () => {
         const path = join(folder, 'note.md');
 
-        await createFileExclusively(path, 'content');
+        await createFileIfNotExists({
+            absolutePath: path,
+            content: 'content',
+            signal: undefined,
+        });
 
         const contents = await readFile(path, 'utf8');
 
@@ -77,7 +89,12 @@ describe('createFileExclusively', () => {
 
         await writeFile(path, 'existing');
 
-        const error: unknown = await createFileExclusively(path, 'new').catch((caught: unknown) => caught);
+        const created = createFileIfNotExists({
+            absolutePath: path,
+            content: 'new',
+            signal: undefined,
+        });
+        const error: unknown = await created.catch((caught: unknown) => caught);
 
         const isAlreadyExistsErrorResult = isAlreadyExistsError(error);
 

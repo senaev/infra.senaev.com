@@ -13,7 +13,7 @@ function fixture() {
         const args = readToolArguments(input, ['value']);
 
         execution.log('stdout', 'host output');
-        execution.changedPath('published.txt');
+        execution.updateChangedFilesList('published.txt');
 
         return Promise.resolve({
             value: args.value,

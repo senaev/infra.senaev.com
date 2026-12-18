@@ -40,6 +40,7 @@
   type and have callers pass `undefined` explicitly.
 - Keep production function parameters limited to what production callers need. Mock
   dependencies such as timers in tests.
+- A function with more than two parameters takes one object with named properties instead.
 
 ## Optional properties
 

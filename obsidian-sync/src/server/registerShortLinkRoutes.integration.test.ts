@@ -117,9 +117,13 @@ describe('short link routes', () => {
     it('answers 409 while another tool edits the table', async () => {
         let release!: () => void;
         const commandExecution = createCommandExecution();
-        const editing = withExclusiveFileWrite(paths.csv, () => new Promise<void>((done) => {
-            release = done;
-        }), commandExecution);
+        const editing = withExclusiveFileWrite({
+            path: paths.csv,
+            execution: commandExecution,
+            run: () => new Promise<void>((done) => {
+                release = done;
+            }),
+        });
 
         expect((await create('https://example.com/a')).statusCode).toBe(409);
         release();
