@@ -91,4 +91,34 @@ describe('approval message', () => {
         expect(text).toContain('Approve before 29\\-11\\-2026 01:10:00 UTC');
         expect(endsWithOutcome).toBe(true);
     });
+
+    it('puts a visible empty line after the title and between the sections', () => {
+        const text = formatApprovalMessage({
+            request: {
+                host: 'senaev-madrid',
+                command: 'ls',
+                context: 'Context.',
+                actionDescription: 'Action.',
+                expectedOutcome: 'Outcome.',
+            },
+            expiresAt: new Date('2026-11-29T01:10:00.000Z'),
+            outcome: undefined,
+            stdout: undefined,
+        });
+        const paragraphs = text.split('\n\n');
+
+        expect(paragraphs).toEqual([
+            '🖥️ **Command for ==senaev\\-madrid==**',
+            '​',
+            '**Context:** Context\\.',
+            '​',
+            '**Action:** Action\\.',
+            '​',
+            '**Expected outcome:** Outcome\\.',
+            '​',
+            '```\nls\n```',
+            '​',
+            'Approve before 29\\-11\\-2026 01:10:00 UTC\\.',
+        ]);
+    });
 });

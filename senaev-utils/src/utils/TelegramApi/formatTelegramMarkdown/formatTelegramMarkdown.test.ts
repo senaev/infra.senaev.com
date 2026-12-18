@@ -4,10 +4,20 @@ import {
 
 import {
     escapeTelegramMarkdown, telegramBold, telegramCode, telegramCodeBlock,
-    telegramExpandableBlockquote, telegramLink,
+    telegramExpandableBlockquote, telegramLink, telegramSpacedParagraphs,
 } from './formatTelegramMarkdown';
 
 describe('formatTelegramMarkdown', () => {
+    it('separates paragraphs with a zero-width space paragraph, shown as an empty line', () => {
+        const text = telegramSpacedParagraphs([
+            'a',
+            'b',
+            'c',
+        ]);
+
+        expect(text).toBe('a\n\n​\n\nb\n\n​\n\nc');
+    });
+
     it('escapes user text, including GFM block and inline delimiters', () => {
         const escapeTelegramMarkdownResult = escapeTelegramMarkdown('A *[test](x) | # <b> $10 \\');
 
