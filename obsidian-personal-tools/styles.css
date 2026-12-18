@@ -372,10 +372,15 @@ a.senaev-calendar-cell:hover {
 	justify-content: center;
 	gap: 2px;
 	width: 100%;
+	min-width: 0;
 }
 
+/* Up to 52px each, and narrower in a narrow header (mobile, a split), so all seven days fit. */
 .senaev-week-navbar button.senaev-week-navbar-day {
-	min-width: 52px;
+	flex: 0 1 52px;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
 	padding-block: 0;
 	padding-inline: var(--size-4-1);
 	background: transparent;
