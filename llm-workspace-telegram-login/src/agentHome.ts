@@ -4,14 +4,12 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { isObject } from 'senaev-utils/src/types/Object/Object';
+
 // This container has a HOME of its own, apart from the agents, which have no approvals and can
 // write anything in theirs: `claude` and `codex` run here with the bot token next to them, so
 // they must not read settings, hooks or MCP commands that an agent wrote. Only the credential
 // files are shared, each in a folder of its own on the node.
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 // `claude mcp list` and `claude mcp login` need the servers of the workspace in the user config.
 // The list comes from the Helm values, as in the claude-code container; the rest of the file is
@@ -19,7 +17,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 export async function writeClaudeMcpServers(homeFolder: string, mcpServersJson: string): Promise<void> {
     const mcpServers: unknown = JSON.parse(mcpServersJson);
 
-    if (!isPlainObject(mcpServers)) {
+    if (!isObject(mcpServers)) {
         throw new Error('WORKSPACE_MCP_SERVERS must be a JSON object');
     }
 
@@ -30,7 +28,7 @@ export async function writeClaudeMcpServers(homeFolder: string, mcpServersJson: 
         const text = await readFile(configPath, 'utf8');
         const parsed: unknown = JSON.parse(text);
 
-        if (isPlainObject(parsed)) {
+        if (isObject(parsed)) {
             config = parsed;
         }
     } catch (error) {
@@ -97,7 +95,13 @@ const CONTROL_SOCKET = join('app-server-control', 'app-server-control.sock');
 // The daemon of the codex container binds the real socket in the shared socket folder, named by
 // the SHA-256 of that path in its own CODEX_HOME, and puts only a link in CODEX_HOME (codex 0.170.0,
 // codex-rs/uds). The same link here reaches it without mounting the HOME of the agent.
-export async function linkCodexDaemonSocket(codexHome: string, agentCodexHome: string, socketFolder: string): Promise<void> {
+export async function linkCodexDaemonSocket({
+    codexHome, agentCodexHome, socketFolder,
+}: {
+    codexHome: string;
+    agentCodexHome: string;
+    socketFolder: string;
+}): Promise<void> {
     const agentSocketPath = join(agentCodexHome, CONTROL_SOCKET);
     const socketName = createHash('sha256').update(agentSocketPath).digest('hex');
     const socketPath = join(socketFolder, socketName);

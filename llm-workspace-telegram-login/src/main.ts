@@ -228,7 +228,11 @@ async function main(): Promise<void> {
         await linkCodexAuth(codexHome, codexSharedAuthPath);
 
         if (codexAgentHome !== undefined && codexDaemonSocketFolder !== undefined) {
-            await linkCodexDaemonSocket(codexHome, codexAgentHome, codexDaemonSocketFolder);
+            await linkCodexDaemonSocket({
+                codexHome,
+                agentCodexHome: codexAgentHome,
+                socketFolder: codexDaemonSocketFolder,
+            });
         }
     }
 

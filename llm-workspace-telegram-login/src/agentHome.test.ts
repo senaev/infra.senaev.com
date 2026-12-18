@@ -97,7 +97,11 @@ describe('linkCodexAuth', () => {
 
 describe('linkCodexDaemonSocket', () => {
     it('links the socket that the daemon of the agent binds for its CODEX_HOME', async () => {
-        await linkCodexDaemonSocket('/home/g/.codex', '/root/tmp.IV3fgQ9QVg/.codex', '/tmp/codex-daemon-0');
+        await linkCodexDaemonSocket({
+            codexHome: '/home/g/.codex',
+            agentCodexHome: '/root/tmp.IV3fgQ9QVg/.codex',
+            socketFolder: '/tmp/codex-daemon-0',
+        });
 
         const target = await readlink('/home/g/.codex/app-server-control/app-server-control.sock');
 
@@ -109,7 +113,11 @@ describe('linkCodexDaemonSocket', () => {
         await mkdir('/home/h/.codex/app-server-control', { recursive: true });
         await writeFile('/home/h/.codex/app-server-control/app-server-control.sock', '');
 
-        await linkCodexDaemonSocket('/home/h/.codex', '/home/codex/.codex', '/tmp/codex-daemon-0');
+        await linkCodexDaemonSocket({
+            codexHome: '/home/h/.codex',
+            agentCodexHome: '/home/codex/.codex',
+            socketFolder: '/tmp/codex-daemon-0',
+        });
 
         const linked = await isSymbolicLink('/home/h/.codex/app-server-control/app-server-control.sock');
 
