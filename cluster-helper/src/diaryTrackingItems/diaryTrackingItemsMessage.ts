@@ -4,7 +4,7 @@ import {
     DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import type { DiaryTrackingItemState, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
-import { escapeTelegramMarkdown, telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
+import { escapeTelegramMarkdown } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
 export const DIARY_TRACKING_ITEM_CALLBACK_PREFIX = 'diary-tracking-item:';
@@ -80,14 +80,9 @@ export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTr
 export function formatDiaryTrackingItemsMessage(state: DiaryTrackingItemsState): { text: string; replyMarkup: InlineKeyboardMarkup } {
     const empty = emptyDiaryTrackingItems(state);
     const lines = empty.map((score) => `- ${escapeTelegramMarkdown(score.name)}`);
-    const title = telegramBold(`❓ Diary tracking, ${state.date}:`);
 
     return {
-        text: [
-            title,
-            '',
-            ...lines,
-        ].join('\n'),
+        text: lines.join('\n'),
         replyMarkup: { inline_keyboard: empty.flatMap((score) => scoreButtons(state.date, score)) },
     };
 }
