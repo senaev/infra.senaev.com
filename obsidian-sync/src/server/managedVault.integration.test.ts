@@ -255,7 +255,11 @@ describe('managed vault routes', { timeout: 60000 }, () => {
             ],
         });
 
-        expect(patched.operation.state).toBe('completed');
+        // patch writes through updateTextFileExclusively, which reports the absolute path.
+        expect(patched.operation).toMatchObject({
+            state: 'completed',
+            changedPaths: ['New.md'],
+        });
         expect((await call('patch', {
             path: 'New.md',
             expectedHash: read.notes[0].hash,

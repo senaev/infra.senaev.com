@@ -11,6 +11,7 @@ import {
 } from '../noteScope';
 import { compileTextQuery } from '../textQuery';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
+import { MAX_FILE_BYTES } from '../access/vaultFiles';
 
 const SNIPPET_MAX_CHARS = 300;
 
@@ -166,7 +167,11 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
         try {
             const absolutePath = join(config.root, path);
 
-            content = await readTextFile(absolutePath, execution);
+            content = await readTextFile({
+                path: absolutePath,
+                execution,
+                maxBytes: MAX_FILE_BYTES,
+            });
         } catch (error) {
             execution.throwIfAborted();
             readErrors.push({

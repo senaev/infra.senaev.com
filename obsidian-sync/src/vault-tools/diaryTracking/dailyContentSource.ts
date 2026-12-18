@@ -13,6 +13,7 @@ import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import { isNotePath } from '../access/vaultAccess';
 import { walkVault } from '../access/walkVault';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
+import { MAX_FILE_BYTES } from '../access/vaultFiles';
 
 /**
  * The notes outside the diary whose frontmatter adds something to a daily note: reminders, diary
@@ -35,7 +36,11 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
         await execution.checkpoint();
         try {
             const absolutePath = join(config.root, path);
-            const content = await readTextFile(absolutePath, execution);
+            const content = await readTextFile({
+                path: absolutePath,
+                execution,
+                maxBytes: MAX_FILE_BYTES,
+            });
             const frontmatter = parseNoteFrontmatter(content);
 
             if (frontmatter && definesDailyNoteContent(frontmatter)) {

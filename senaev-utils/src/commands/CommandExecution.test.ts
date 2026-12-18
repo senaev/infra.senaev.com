@@ -24,17 +24,17 @@ describe('neutral command execution', () => {
         const first = createCommandExecution({
             signal: controller.signal,
             log: firstLog,
-            changedPath: firstChange,
+            updateChangedFilesList: firstChange,
         });
         const second = createCommandExecution({
             log: secondLog,
-            changedPath: secondChange,
+            updateChangedFilesList: secondChange,
         });
 
         first.log('stdout', 'first');
         second.log('stderr', 'second');
-        first.changedPath('first.md');
-        second.changedPath('second.md');
+        first.updateChangedFilesList('first.md');
+        second.updateChangedFilesList('second.md');
         controller.abort(new Error('first only'));
         expect(() => first.throwIfAborted()).toThrow('first only');
         await second.checkpoint();
