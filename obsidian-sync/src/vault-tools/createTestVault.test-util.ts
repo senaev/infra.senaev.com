@@ -16,7 +16,7 @@ export type TestVault = {
 };
 
 /** A real vault folder on disk with the given files, for tests only. */
-export async function createTestVault(files: Record<string, string>): Promise<TestVault> {
+export async function createTestVault(files: Record<string, string | Uint8Array>): Promise<TestVault> {
     const tempDirectory = tmpdir();
     const directoryPrefix = join(tempDirectory, 'vault-tools-test-');
 
