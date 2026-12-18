@@ -2,6 +2,7 @@ import { App, Editor, Notice, TFile } from 'obsidian';
 import { changeReminderLineStatus } from 'senaev-utils/src/obsidianReminders/reminderStatusChange';
 import type { ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
 import { stripCarriageReturn } from './noteReminders';
 
@@ -44,15 +45,12 @@ export async function processReminderLine(
 			return lines.join('\n');
 		});
 	} catch (error) {
-		return errorMessage(error);
+		return stringifyUnknownError(error);
 	}
 
 	return null;
 }
 
-export function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
 
 /** Shows `message` when there is one. */
 export function showError(message: string | null): void {

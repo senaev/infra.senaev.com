@@ -1,9 +1,9 @@
 import { App, Editor, Notice, Plugin, TFile } from 'obsidian';
 import { parseReminderLine } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { readReminderLineForEdit, writeEditedReminder } from 'senaev-utils/src/obsidianReminders/reminderLineEdit';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { ReminderModal, type ReminderModalChanges } from './reminderModal';
 import {
-	errorMessage,
 	expectLine,
 	processReminderLine,
 	replaceEditorLine,
@@ -37,7 +37,7 @@ function openReminderModal(
 			try {
 				lines = writeEditedReminder({ edit, changes, today: todayReminderDay() });
 			} catch (error) {
-				return errorMessage(error);
+				return stringifyUnknownError(error);
 			}
 
 			return write(lines);
@@ -84,7 +84,7 @@ function toggleReminderAtCursor(editor: Editor, target: 'done' | 'cancelled'): v
 		const lines = statusChangedLines(text, toggledStatus(parsed.reminder.status, target));
 		replaceEditorLine({ editor, line, lines });
 	} catch (error) {
-		showError(errorMessage(error));
+		showError(stringifyUnknownError(error));
 	}
 }
 

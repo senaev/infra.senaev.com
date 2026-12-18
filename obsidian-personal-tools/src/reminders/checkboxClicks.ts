@@ -2,13 +2,14 @@ import { MarkdownRenderChild, Plugin, TFile, editorInfoField } from 'obsidian';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
 import { parseReminderLine } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import {
 	clickedStatus,
-	errorMessage,
 	processReminderLine,
 	showError,
 	statusChangedLines,
 } from './reminderLineWrites';
+import { stripCarriageReturn } from './noteReminders';
 
 const CHECKBOX_SELECTOR = 'input.task-list-item-checkbox';
 
@@ -44,7 +45,7 @@ function createLivePreviewClicks(): ViewPlugin<{ destroy(): void }> {
 				lines = clickedLines(line.text);
 			} catch (error) {
 				event.preventDefault();
-				showError(errorMessage(error));
+				showError(stringifyUnknownError(error));
 				return;
 			}
 
@@ -76,14 +77,19 @@ function registerReadingViewClicks(plugin: Plugin): void {
 			const item = isReminderCheckbox(target) ? target.closest<HTMLElement>('li[data-line]') : null;
 			const section = item ? ctx.getSectionInfo(el) : null;
 			const file = plugin.app.vault.getAbstractFileByPath(ctx.sourcePath);
+			const itemLine = Number(item?.dataset.line);
+			const text = stripCarriageReturn(section?.text.split('\n')[itemLine]);
 
-			if (!item || !section || !(file instanceof TFile)) return;
+			// A line that is not a supported reminder, `📅 2026-02-30` for example, toggles as Obsidian does.
+			if (!section || !(file instanceof TFile) || text === undefined || parseReminderLine(text)?.ok !== true) {
+				return;
+			}
 
 			event.preventDefault();
 			event.stopPropagation();
 			void processReminderLine(plugin.app, {
 				file,
-				line: section.lineStart + Number(item.dataset.line),
+				line: section.lineStart + itemLine,
 				transform: (text) => clickedLines(text) ?? [text],
 			}).then(showError);
 		}, { capture: true });
