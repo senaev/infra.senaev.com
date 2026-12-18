@@ -61,7 +61,11 @@ export function watchDiaryTrackingItemsMessages({ config, clusterHelper }: {
 
     async function hasMessage(date: DateString): Promise<boolean> {
         const execution = createCommandExecution();
-        const messageId = await readDiaryTrackingItemsMessageIdOfDay(config, date, execution);
+        const messageId = await readDiaryTrackingItemsMessageIdOfDay({
+            config,
+            date,
+            execution,
+        });
 
         return messageId !== null;
     }

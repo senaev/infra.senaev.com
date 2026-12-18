@@ -66,7 +66,13 @@ function createFakeChat() {
 let chat: ReturnType<typeof createFakeChat>;
 
 /** A day with a message `messageId` (or none) and the scores Mood and Energy. */
-function setUpDay(messageId: PositiveInteger | null, mood: Integer | null, energy: Integer | null) {
+function setUpDay({
+    messageId, mood, energy,
+}: {
+    messageId: PositiveInteger | null;
+    mood: Integer | null;
+    energy: Integer | null;
+}) {
     const vault = createFakeVault({
         date: DATE,
         messageId,
@@ -108,7 +114,11 @@ beforeEach(() => {
 
 describe('send', () => {
     it('sends the message for the empty scores and keeps its id in the daily note', async () => {
-        const { vault, reminder } = setUpDay(null, null, 4);
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: 4,
+        });
 
         const result = await reminder.send(DATE);
         const text = sentText();
@@ -124,7 +134,11 @@ describe('send', () => {
     });
 
     it('sends nothing when every score is set', async () => {
-        const { vault, reminder } = setUpDay(null, 7, 4);
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: 7,
+            energy: 4,
+        });
 
         const result = await reminder.send(DATE);
 
@@ -151,7 +165,11 @@ describe('send', () => {
     });
 
     it('only updates the message when the day already has one, so a retry sends no second message', async () => {
-        const { reminder } = setUpDay(5, null, null);
+        const { reminder } = setUpDay({
+            messageId: 5,
+            mood: null,
+            energy: null,
+        });
 
         const result = await reminder.send(DATE);
 
@@ -162,7 +180,11 @@ describe('send', () => {
     });
 
     it('deletes the sent message when its id cannot be kept, so no message is left that nothing updates', async () => {
-        const { vault, reminder } = setUpDay(null, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: null,
+        });
 
         vault.setDiaryTrackingItemsMessage.mockRejectedValueOnce(new Error('conflict'));
         const sending = reminder.send(DATE);
@@ -172,7 +194,11 @@ describe('send', () => {
     });
 
     it('keeps the message when its id was kept but the answer was lost', async () => {
-        const { vault, reminder } = setUpDay(null, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: null,
+        });
         const error = new Error('socket hang up');
 
         vault.setDiaryTrackingItemsMessage.mockImplementationOnce(async ({ messageId }) => {
@@ -189,7 +215,11 @@ describe('send', () => {
     });
 
     it('keeps the message and fails when it cannot tell whether the id was kept', async () => {
-        const { vault, reminder } = setUpDay(null, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: null,
+        });
         const setError = new Error('socket hang up');
         const readError = new Error('obsidian-sync is down');
 
@@ -208,7 +238,11 @@ describe('send', () => {
 
 describe('pressButton', () => {
     it('sets the score, updates the message without it and answers the press', async () => {
-        const { vault, reminder } = setUpDay(77, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
 
         await reminder.pressButton({
             id: 'press-1',
@@ -228,7 +262,11 @@ describe('pressButton', () => {
     });
 
     it('deletes the message once the last score is set, and keeps its id, so no second message comes that day', async () => {
-        const { vault, reminder } = setUpDay(77, 3, null);
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: 3,
+            energy: null,
+        });
 
         await reminder.pressButton({
             id: 'press-1',
@@ -244,7 +282,11 @@ describe('pressButton', () => {
     });
 
     it('answers the name button with a hint and changes nothing', async () => {
-        const { vault, reminder } = setUpDay(77, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
 
         await reminder.pressButton({
             id: 'press-1',
@@ -256,7 +298,11 @@ describe('pressButton', () => {
     });
 
     it('answers a malformed button and changes nothing', async () => {
-        const { vault, reminder } = setUpDay(77, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
 
         await reminder.pressButton({
             id: 'press-1',
@@ -268,7 +314,11 @@ describe('pressButton', () => {
     });
 
     it('shows the error in the answer when the score cannot be set', async () => {
-        const { vault, reminder } = setUpDay(77, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
         const error = new Error('"diary_score-mood" is not a diary tracking item of 2026-12-13');
 
         vault.setDiaryTrackingItem.mockRejectedValueOnce(error);
@@ -283,7 +333,11 @@ describe('pressButton', () => {
     });
 
     it('handles two quick presses one after another, so the message ends with the newer state', async () => {
-        const { vault, reminder } = setUpDay(77, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
 
         await Promise.all([
             reminder.pressButton({
@@ -304,7 +358,11 @@ describe('pressButton', () => {
 
 describe('noteChanged', () => {
     it('updates the message after a score was set in Obsidian', async () => {
-        const { reminder } = setUpDay(77, 5, null);
+        const { reminder } = setUpDay({
+            messageId: 77,
+            mood: 5,
+            energy: null,
+        });
 
         await reminder.noteChanged(DATE);
         const text = editedText();
@@ -315,7 +373,11 @@ describe('noteChanged', () => {
     });
 
     it('does nothing for a day without a message', async () => {
-        const { reminder } = setUpDay(null, null, null);
+        const { reminder } = setUpDay({
+            messageId: null,
+            mood: null,
+            energy: null,
+        });
 
         await reminder.noteChanged(DATE);
 
@@ -324,7 +386,11 @@ describe('noteChanged', () => {
     });
 
     it('leaves alone a message that the owner deleted in Telegram, and sends no new one', async () => {
-        const { vault, reminder } = setUpDay(77, null, null);
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
         const error = new Error('Bad Request: message to edit not found');
 
         chat.edit.mockRejectedValueOnce(error);
@@ -338,7 +404,11 @@ describe('noteChanged', () => {
     });
 
     it('fails when Telegram cannot delete the message for another reason, so a later change retries', async () => {
-        const { reminder } = setUpDay(77, 5, 5);
+        const { reminder } = setUpDay({
+            messageId: 77,
+            mood: 5,
+            energy: 5,
+        });
         const error = new Error('Too Many Requests: retry after 5');
 
         chat.delete.mockRejectedValueOnce(error);
@@ -352,7 +422,11 @@ describe('noteChanged', () => {
     });
 
     it('does nothing more when Telegram says the message is already deleted', async () => {
-        const { vault, reminder } = setUpDay(77, 5, 5);
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: 5,
+            energy: 5,
+        });
         const error = new Error('Bad Request: message to delete not found');
 
         chat.delete.mockRejectedValueOnce(error);

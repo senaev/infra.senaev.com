@@ -28,7 +28,13 @@ function sendBadRequest(reply: FastifyReply, message: string) {
     });
 }
 
-function sendError(reply: FastifyReply, error: unknown, action: string) {
+function sendError({
+    reply, error, action,
+}: {
+    reply: FastifyReply;
+    error: unknown;
+    action: string;
+}) {
     const status = error instanceof CommandError ? ERROR_STATUS[error.code] : undefined;
 
     if (status !== undefined && error instanceof CommandError) {
@@ -72,11 +78,19 @@ export function registerDiaryTrackingItemsRoutes(
 
         try {
             const execution = createCommandExecution();
-            const state = await readDiaryTrackingItemsState(config, date, execution);
+            const state = await readDiaryTrackingItemsState({
+                config,
+                date,
+                execution,
+            });
 
             return reply.code(200).send(state);
         } catch (error) {
-            return sendError(reply, error, 'read the diary tracking items');
+            return sendError({
+                reply,
+                error,
+                action: 'read the diary tracking items',
+            });
         }
     });
 
@@ -98,15 +112,21 @@ export function registerDiaryTrackingItemsRoutes(
         try {
             const execution = createCommandExecution();
 
-            await setDiaryTrackingItem(config, {
+            await setDiaryTrackingItem({
+                config,
                 date,
                 id,
                 value,
-            }, execution);
+                execution,
+            });
 
             return reply.code(204).send();
         } catch (error) {
-            return sendError(reply, error, 'set a diary tracking item');
+            return sendError({
+                reply,
+                error,
+                action: 'set a diary tracking item',
+            });
         }
     });
 
@@ -126,12 +146,18 @@ export function registerDiaryTrackingItemsRoutes(
         try {
             const execution = createCommandExecution();
 
-            await setDiaryTrackingItemsMessageId(config, {
+            await setDiaryTrackingItemsMessageId({
+                config,
                 date,
                 messageId,
-            }, execution);
+                execution,
+            });
         } catch (error) {
-            return sendError(reply, error, 'keep the diary tracking items message id');
+            return sendError({
+                reply,
+                error,
+                action: 'keep the diary tracking items message id',
+            });
         }
 
         watch.track(date);

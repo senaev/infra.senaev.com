@@ -21,7 +21,13 @@ import { diaryTrackingSetCommand } from '../vault-tools/tools/diaryTrackingSetCo
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 /** The frontmatter of the daily note of `date`, or `undefined` when there is no daily note. */
-async function readDailyNoteFrontmatter(config: VaultToolsConfig, date: DateString, execution: CommandExecution) {
+async function readDailyNoteFrontmatter({
+    config, date, execution,
+}: {
+    config: VaultToolsConfig;
+    date: DateString;
+    execution: CommandExecution;
+}) {
     const path = dailyNotePath(date);
     const absolutePath = await findExistingNote(config, path, execution);
 
@@ -39,8 +45,18 @@ async function readDailyNoteFrontmatter(config: VaultToolsConfig, date: DateStri
 }
 
 /** The scores that the daily note of `date` has, with their values, and the id of its message. */
-export async function readDiaryTrackingItemsState(config: VaultToolsConfig, date: DateString, execution: CommandExecution): Promise<DiaryTrackingItemsState> {
-    const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
+export async function readDiaryTrackingItemsState({
+    config, date, execution,
+}: {
+    config: VaultToolsConfig;
+    date: DateString;
+    execution: CommandExecution;
+}): Promise<DiaryTrackingItemsState> {
+    const frontmatter = await readDailyNoteFrontmatter({
+        config,
+        date,
+        execution,
+    });
 
     if (frontmatter === undefined) {
         return {
@@ -79,21 +95,37 @@ export async function readDiaryTrackingItemsState(config: VaultToolsConfig, date
 }
 
 /** The id of the message of `date`, or `null` when there is none or no daily note. */
-export async function readDiaryTrackingItemsMessageIdOfDay(config: VaultToolsConfig, date: DateString, execution: CommandExecution): Promise<PositiveInteger | null> {
-    const frontmatter = await readDailyNoteFrontmatter(config, date, execution);
+export async function readDiaryTrackingItemsMessageIdOfDay({
+    config, date, execution,
+}: {
+    config: VaultToolsConfig;
+    date: DateString;
+    execution: CommandExecution;
+}): Promise<PositiveInteger | null> {
+    const frontmatter = await readDailyNoteFrontmatter({
+        config,
+        date,
+        execution,
+    });
 
     return readDiaryTrackingItemsMessageId(frontmatter);
 }
 
 /** Sets a score of the daily note of `date`. Only a score that the daily note has can be set. */
-export async function setDiaryTrackingItem(
-    config: VaultToolsConfig,
-    {
-        date, id, value,
-    }: { date: DateString; id: string; value: Integer },
-    execution: CommandExecution
-): Promise<void> {
-    const state = await readDiaryTrackingItemsState(config, date, execution);
+export async function setDiaryTrackingItem({
+    config, date, id, value, execution,
+}: {
+    config: VaultToolsConfig;
+    date: DateString;
+    id: string;
+    value: Integer;
+    execution: CommandExecution;
+}): Promise<void> {
+    const state = await readDiaryTrackingItemsState({
+        config,
+        date,
+        execution,
+    });
 
     if (!state.items.some((score) => score.id === id)) {
         throw invalidArguments(`"${id}" is not a diary tracking item of ${date}`);
@@ -111,11 +143,14 @@ export async function setDiaryTrackingItem(
 }
 
 /** Keeps `messageId` in the daily note of `date`, for good: the message of a day is sent once. */
-export async function setDiaryTrackingItemsMessageId(
-    config: VaultToolsConfig,
-    { date, messageId }: { date: DateString; messageId: PositiveInteger },
-    execution: CommandExecution
-): Promise<void> {
+export async function setDiaryTrackingItemsMessageId({
+    config, date, messageId, execution,
+}: {
+    config: VaultToolsConfig;
+    date: DateString;
+    messageId: PositiveInteger;
+    execution: CommandExecution;
+}): Promise<void> {
     const path = dailyNotePath(date);
     const absolutePath = await findExistingNote(config, path, execution);
 
