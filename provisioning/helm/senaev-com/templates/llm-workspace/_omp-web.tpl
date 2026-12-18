@@ -72,7 +72,6 @@ spec:
       labels:
         app: {{ printf "%s-omp-web" .Values.name }}
         vps: {{ .Values.vps }}
-        admission.datadoghq.com/enabled: "true"
         tags.datadoghq.com/service: omp-web
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest

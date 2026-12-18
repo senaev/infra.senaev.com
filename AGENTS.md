@@ -330,6 +330,9 @@ Secrets are managed using HashiCorp Vault and the External Secrets Operator.
 2.  **External Secrets Operator:** The External Secrets Operator is configured to read secrets from Vault and create corresponding Kubernetes secrets.
 3.  **Kubernetes Secrets:** The applications running in the cluster can then mount these Kubernetes secrets as environment variables or files.
 
+Logs hold no secrets. We never mask them; a secret in a log is a bug of the service that wrote it:
+fix it there, then rotate the secret.
+
 GitHub Actions secrets are in the environment `production`, which only `main` can use. A job that
 needs a secret must name `environment: production` and run only on `main`.
 
@@ -391,10 +394,10 @@ there; `values.yaml` lists the current ones.
   and cluster-helper runs the round with the JSON Schema of the answer
   (`cluster-helper/src/jobSearchRound/`).
 
-## Datadog APM whitelist
+## Telemetry
 
-The Datadog node agent runs only on the nodes in the `agents` node affinity of
-`provisioning/helm/datadog/values.yaml`. APM injection uses the same node list as a whitelist
-in `apm.instrumentation.targets`. The admission webhook runs before scheduling and selects
-pods only by labels, so a pod with `admission.datadoghq.com/enabled: "true"` must also have a
-`vps` label equal to its `nodeSelector.vps`. To enable APM on a node, add it to both lists.
+- **Metrics and alerts:** VictoriaMetrics with vmalert and Alertmanager; alerts go to Telegram.
+- **Logs:** OpenTelemetry agents on every node send container logs to ClickHouse.
+- **Grafana:** dashboards over VictoriaMetrics and ClickHouse; LLM agents read it through the Grafana MCP.
+- **Datadog:** logs, metrics and Kubernetes data. Traces are off; never turn them on: they keep
+  every URL and error of a request, with any secret in them.
