@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-18 22:20 — PR #518, Codex review rounds 1–4
+
+Every finding was accepted, answered and resolved:
+
+1. `PRIORITY_EMOJI` was copied in the list: the shared export of `reminderLine.ts` is used. Helpers
+   with three positional parameters take one object.
+2. A renamed note or folder was not reindexed: `ReminderIndex.renamePath`. The Reading-view click
+   listener stayed after an unload: registered through `MarkdownRenderChild.registerDomEvent`.
+3. `renderItem`, `renderNoteLink` and `renderNoteCalendars` take one object.
+4. The note date of the list and the day helpers of the modal are `DateString`.
+
+Pre-release `0.0.0-pr518.362.1` holds rounds 1–3. CI passed at each push.
+
 ## 2026-12-18 21:56 — Plan steps 1–8 implemented, checks pass
 
 All on branch `own-reminders-replace-tasks`, plugin version 0.1.42:
