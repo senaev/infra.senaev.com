@@ -34,7 +34,7 @@ class NoteCalendarsWidget extends WidgetType {
 	override toDOM(): HTMLElement {
 		const el = activeDocument.createElement('div');
 		el.classList.add(WIDGET_CLASS);
-		renderNoteCalendars(this.context.app, el, { file: this.file, index: this.context.index });
+		renderNoteCalendars({ ...this.context, containerEl: el, file: this.file });
 
 		return el;
 	}
@@ -83,7 +83,7 @@ function updateReadingView({ app, index }: CalendarContext, view: MarkdownView):
 
 	const widget = existing ?? containerEl.createDiv({ cls: WIDGET_CLASS });
 	containerEl.prepend(widget);
-	renderNoteCalendars(app, widget, { file: view.file, index });
+	renderNoteCalendars({ app, containerEl: widget, file: view.file, index });
 }
 
 function refreshAll(plugin: Plugin, context: CalendarContext): void {

@@ -51,11 +51,12 @@ function getDailyNoteReminders(index: ReminderIndex): CalendarReminder[] | null 
  * Renders the calendars that the frontmatter of `file` asks for (`reminders-calendar`,
  * `mentions-calendar`) into `containerEl`, which is cleared first.
  */
-export function renderNoteCalendars(
-	app: App,
-	containerEl: HTMLElement,
-	{ file, index }: { file: TFile; index: ReminderIndex },
-): void {
+export function renderNoteCalendars({ app, containerEl, file, index }: {
+	app: App;
+	containerEl: HTMLElement;
+	file: TFile;
+	index: ReminderIndex;
+}): void {
 	containerEl.empty();
 
 	for (const kind of getNoteCalendarKinds(app, file)) {

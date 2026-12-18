@@ -91,10 +91,15 @@ export class DailyReminderList extends MarkdownRenderChild {
 		}
 
 		const listEl = this.containerEl.createEl('ul', { cls: 'contains-task-list' });
-		for (const reminder of reminders) this.renderItem(listEl, reminder, this.items);
+		for (const reminder of reminders) this.renderItem({ listEl, reminder, component: this.items });
 	}
 
-	private renderItem(listEl: HTMLElement, { path, line, raw, reminder }: IndexedReminder, component: Component): void {
+	private renderItem({ listEl, reminder: { path, line, raw, reminder }, component }: {
+		listEl: HTMLElement;
+		reminder: IndexedReminder;
+		/** Owns the rendered Markdown of the description. */
+		component: Component;
+	}): void {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) return;
 
@@ -120,7 +125,7 @@ export class DailyReminderList extends MarkdownRenderChild {
 		const fields = fieldsText(reminder);
 		if (fields !== '') itemEl.createSpan({ cls: `${LIST_CLASS}-fields`, text: fields });
 
-		this.renderNoteLink(itemEl, file, line);
+		this.renderNoteLink({ itemEl, file, line });
 
 		const editEl = itemEl.createEl('a', { cls: `${LIST_CLASS}-edit clickable-icon` });
 		editEl.setAttribute('aria-label', 'Edit reminder');
@@ -133,7 +138,7 @@ export class DailyReminderList extends MarkdownRenderChild {
 	}
 
 	/** The note of the reminder; a click opens it on the reminder line. */
-	private renderNoteLink(itemEl: HTMLElement, file: TFile, line: number): void {
+	private renderNoteLink({ itemEl, file, line }: { itemEl: HTMLElement; file: TFile; line: number }): void {
 		const linkEl = itemEl.createEl('a', { cls: `${LIST_CLASS}-note internal-link`, text: file.basename });
 		linkEl.addEventListener('click', (event) => {
 			event.preventDefault();
