@@ -22,10 +22,10 @@ export default class SenaevPersonalTools extends Plugin {
 		registerCommands(this);
 		registerDailyNoteCreation(this);
 		registerHeadingSync(this);
-		registerDailyNoteWidgets(this);
+		const definitions = registerDailyNoteWidgets(this);
 		registerRemindersGlobals(this);
 		registerNoteCalendars(this);
-		registerWeekNavbar(this);
+		registerWeekNavbar(this, definitions.checks);
 	}
 
 	async loadSettings() {

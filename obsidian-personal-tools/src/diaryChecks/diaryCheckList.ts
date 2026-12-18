@@ -6,13 +6,11 @@ import {
 	type DiaryCheckValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { renderNoteLabel } from '../dailyNote/noteLabel';
+import { DIARY_CHECK_DONE_COLOR, DIARY_CHECK_SKIPPED_COLOR } from './diaryCheckColors';
 
 const LIST_CLASS = 'senaev-diary-checks';
 const SELECTED_CLASS = 'is-selected';
 
-/** Done: green. Skipped: a dark yellow, not a failure. */
-const DONE_COLOR = '#1a9850';
-const SKIPPED_COLOR = '#7d6429';
 
 /**
  * The state for the CSS. Not `data-task`: themes strike through a whole cancelled task item, and here
@@ -47,8 +45,8 @@ export function renderDiaryCheckList(
 		const itemEl = listEl.createEl('li', { cls: `${LIST_CLASS}-item` });
 		const switchEl = itemEl.createDiv({ cls: `${LIST_CLASS}-switch` });
 		const options: { option: boolean; label: string; text: string; color: string }[] = [
-			{ option: true, label: 'Done', text: '✓', color: DONE_COLOR },
-			{ option: false, label: 'Skipped', text: '✕', color: SKIPPED_COLOR },
+			{ option: true, label: 'Done', text: '✓', color: DIARY_CHECK_DONE_COLOR },
+			{ option: false, label: 'Skipped', text: '✕', color: DIARY_CHECK_SKIPPED_COLOR },
 		];
 		const buttons = options.map(({ label, text, color }) => {
 			const button = switchEl.createEl('button', { text });

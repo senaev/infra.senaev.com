@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
-import { formatWeekdayName, getWeekDays } from './weekDays';
+import { getWeekDays } from './weekDays';
 
 const days = (date: Date): string[] => getWeekDays(date).map(formatDailyNoteBasename);
 
@@ -31,9 +31,4 @@ void test('getWeekDays crosses months and years', () => {
 		'2027-01-02',
 		'2027-01-03',
 	]);
-});
-
-void test('formatWeekdayName is the short name of the weekday', () => {
-	assert.equal(formatWeekdayName(new Date(2026, 11, 14)), 'Mon');
-	assert.equal(formatWeekdayName(new Date(2026, 11, 20)), 'Sun');
 });

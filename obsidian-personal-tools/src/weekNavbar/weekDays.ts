@@ -11,7 +11,3 @@ export function getWeekDays(date: Date): Date[] {
 	});
 }
 
-/** The short weekday name of `date`, e.g. `Mon`. */
-export function formatWeekdayName(date: Date): string {
-	return date.toLocaleString('en-US', { weekday: 'short' });
-}

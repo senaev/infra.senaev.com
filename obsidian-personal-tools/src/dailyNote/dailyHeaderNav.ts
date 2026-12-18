@@ -42,7 +42,15 @@ export async function findNoteUndesiredWords(app: App, path: string): Promise<st
  * Why `file` is not finished: it has unchecked (`- [ ]`) list items, or diary checks of `checks`
  * whose property is in its frontmatter but is neither `true` nor `false`.
  */
-function getNoteUndoneReasons(app: App, file: TFile, checks: readonly DiaryCheck[]): string[] {
+export function getNoteUndoneReasons({
+	app,
+	file,
+	checks,
+}: {
+	app: App;
+	file: TFile;
+	checks: readonly DiaryCheck[];
+}): string[] {
 	const cache = app.metadataCache.getFileCache(file);
 	const uncheckedCount = (cache?.listItems ?? []).filter((item) => item.task === ' ').length;
 	const frontmatter = cache?.frontmatter;
@@ -69,7 +77,7 @@ export function getDailyHeaderNav(app: App, noteDate: Date, checks: readonly Dia
 			? {
 				path: yesterdayPath,
 				day: formatDailyNoteBasename(yesterdayDate),
-				undoneReasons: getNoteUndoneReasons(app, yesterdayFile, checks),
+				undoneReasons: getNoteUndoneReasons({ app, file: yesterdayFile, checks }),
 			}
 			: null;
 
