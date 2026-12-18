@@ -22,12 +22,12 @@ export function renderDailyHeaderWidget(app: App, containerEl: HTMLElement, note
 	const nav = getDailyHeaderNav(app, noteDate, checks);
 
 	if (nav.yesterday) {
-		const { day, reasons } = nav.yesterday;
+		const { day, undoneReasons } = nav.yesterday;
 		const link = containerEl.createEl('a', {
 			cls: 'internal-link',
-			text: reasons.length > 0 ? '👈' : '⬅️',
+			text: undoneReasons.length > 0 ? '👈' : '⬅️',
 			// Obsidian shows `aria-label` as the hover tooltip.
-			attr: { 'aria-label': headerTooltip(day, reasons) },
+			attr: { 'aria-label': headerTooltip(day, undoneReasons) },
 		});
 		attachInternalLink(app, link, nav.yesterday.path);
 		containerEl.createSpan({ text: NBSP });
@@ -37,7 +37,7 @@ export function renderDailyHeaderWidget(app: App, containerEl: HTMLElement, note
 			.then((words) => {
 				if (words.length > 0) {
 					link.setText('👈');
-					link.setAttribute('aria-label', headerTooltip(day, [...reasons, undesiredWordsReason(words)]));
+					link.setAttribute('aria-label', headerTooltip(day, [...undoneReasons, undesiredWordsReason(words)]));
 				}
 			})
 			.catch(() => { /* keep the arrow as it is */ });

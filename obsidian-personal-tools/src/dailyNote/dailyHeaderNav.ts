@@ -10,7 +10,7 @@ export interface YesterdayNav {
 	/** `YYYY-MM-DD` of the note. */
 	day: string;
 	/** Why the note is not finished: its unchecked reminders and unmarked diary checks. Empty when it is. */
-	reasons: string[];
+	undoneReasons: string[];
 }
 
 /** Tomorrow's daily note (may not exist yet). */
@@ -69,7 +69,7 @@ export function getDailyHeaderNav(app: App, noteDate: Date, checks: readonly Dia
 			? {
 				path: yesterdayPath,
 				day: formatDailyNoteBasename(yesterdayDate),
-				reasons: getUndoneReasons(app, yesterdayFile, checks),
+				undoneReasons: getUndoneReasons(app, yesterdayFile, checks),
 			}
 			: null;
 
