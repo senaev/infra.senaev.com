@@ -8,6 +8,8 @@ import {
 } from 'senaev-utils/src/toolServer/toolArguments';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import { readVaultToolArguments } from '../toolArguments';
 
@@ -25,8 +27,8 @@ function readOperations(value: unknown): PatchOperation[] {
     return value.map((item: unknown, index): PatchOperation => {
         const type = isObjectOrArray(item) ? item.type : undefined;
 
-        if (!isString(type) || !Object.hasOwn(PATCH_OPERATION_FIELDS, type)) {
-            throw invalidArguments(`"operations[${index}].type" must be one of: ${Object.keys(PATCH_OPERATION_FIELDS).join(', ')}`);
+        if (!isString(type) || !hasOwnProperty(PATCH_OPERATION_FIELDS, type)) {
+            throw invalidArguments(`"operations[${index}].type" must be one of: ${getObjectKeys(PATCH_OPERATION_FIELDS).join(', ')}`);
         }
 
         const name = type as keyof typeof PATCH_OPERATION_FIELDS;
@@ -54,7 +56,7 @@ function readOperations(value: unknown): PatchOperation[] {
         case 'setFrontmatter': {
             const { properties } = args;
 
-            if (!isObject(properties) || Object.keys(properties).length === 0) {
+            if (!isObject(properties) || getObjectKeys(properties).length === 0) {
                 throw invalidArguments('"properties" must be a non-empty JSON object; use null as a value to delete a property');
             }
 

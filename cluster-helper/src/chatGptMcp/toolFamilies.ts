@@ -2,6 +2,8 @@ import { CODE_MCP_TOOL_DEFINITIONS, CODE_TOOL_PREFIX } from 'senaev-utils/src/co
 import { OBSIDIAN_TOOL_PREFIX, VAULT_MCP_TOOL_DEFINITIONS } from 'senaev-utils/src/obsidianVaultTools/vaultToolDefinitions';
 import type { ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 export type ToolReply = {
     isError: boolean;
@@ -49,7 +51,7 @@ export function createCodeToolFamily({ callCodeTool }: { callCodeTool: CallTool 
 }
 
 export function listMcpTools(families: readonly ToolFamily[]): McpTool[] {
-    return families.flatMap((family) => Object.entries(family.definitions).map(([
+    return families.flatMap((family) => getObjectEntries(family.definitions).map(([
         name,
         definition,
     ]) => {
@@ -69,7 +71,7 @@ export function findTool(families: readonly ToolFamily[], mcpToolName: unknown):
     for (const family of families) {
         const toolName = mcpToolName.slice(family.prefix.length);
 
-        if (mcpToolName.startsWith(family.prefix) && Object.hasOwn(family.definitions, toolName)) {
+        if (mcpToolName.startsWith(family.prefix) && hasOwnProperty(family.definitions, toolName)) {
             return {
                 family,
                 toolName,

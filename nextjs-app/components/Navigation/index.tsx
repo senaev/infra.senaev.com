@@ -2,6 +2,7 @@ import Link from 'next/link';
 import classNames from 'classnames';
 import { FONT_UBUNTU_CLASSNAMES } from 'const/FONT_UBUNTU_CLASSNAMES/FONT_UBUNTU_CLASSNAMES';
 import type { JSX } from 'react';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import styles from './index.module.css';
 
@@ -24,7 +25,7 @@ const PAGES = {
 export function Navigation (): JSX.Element {
     return <nav className={classNames(styles.Navigation, FONT_UBUNTU_CLASSNAMES)}>
         {
-            Object.entries(PAGES).map(([
+            getObjectEntries(PAGES).map(([
                 text,
                 {
                     href,

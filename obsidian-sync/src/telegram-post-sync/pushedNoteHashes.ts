@@ -6,6 +6,8 @@ import { dirname } from 'node:path';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
 
 import { logger } from '../logger';
 import { TELEGRAM_SYNC_HASHES_FILE_PATH } from '../vaultPaths';
@@ -14,7 +16,7 @@ const pushedNoteHashes = new Map<string, string>();
 
 function save(): void {
     try {
-        const hashesByNote = Object.fromEntries(pushedNoteHashes);
+        const hashesByNote = fromEntries(pushedNoteHashes);
 
         writeFileSync(
             TELEGRAM_SYNC_HASHES_FILE_PATH,
@@ -82,7 +84,7 @@ export function loadPushedNoteHashes(): void {
     for (const [
         relativePath,
         hash,
-    ] of Object.entries(parsed)) {
+    ] of getObjectEntries(parsed)) {
         if (isString(hash)) {
             pushedNoteHashes.set(relativePath, hash);
         }

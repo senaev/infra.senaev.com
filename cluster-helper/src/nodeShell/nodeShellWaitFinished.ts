@@ -5,6 +5,7 @@ import { isNodeShellExecutionId } from 'senaev-utils/src/nodeShell/nodeShellCont
 import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import { MAX_STATUS_WAIT_SECONDS, type NodeCommandRequests } from './nodeCommandRequests';
 
@@ -38,7 +39,7 @@ async function isFinished(
 
 /** The ID of a body that is exactly `{ "requestId": "<id>" }`, `undefined` for anything else. */
 function parseRequestId(body: unknown): string | undefined {
-    if (!isObject(body) || Object.keys(body).length !== 1) {
+    if (!isObject(body) || getObjectKeys(body).length !== 1) {
         return undefined;
     }
 

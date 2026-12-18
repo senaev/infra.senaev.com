@@ -1,6 +1,7 @@
 import { isNumber } from '../types/Number/Number';
 import { readToolArguments, requiredNonEmptyString } from '../toolServer/toolArguments';
 import { invalidArguments } from '../commands/CommandError';
+import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 
 export const OPERATION_COMMAND_ARGUMENTS = {
     operations: [],
@@ -19,7 +20,7 @@ export const OPERATION_COMMAND_ARGUMENTS = {
 export type OperationToolName = keyof typeof OPERATION_COMMAND_ARGUMENTS;
 
 export function isOperationToolName(name: string): name is OperationToolName {
-    return Object.hasOwn(OPERATION_COMMAND_ARGUMENTS, name);
+    return hasOwnProperty(OPERATION_COMMAND_ARGUMENTS, name);
 }
 
 /** Validate control arguments before looking up a record or cancelling any work. */

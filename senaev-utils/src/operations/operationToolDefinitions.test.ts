@@ -5,6 +5,8 @@ import {
 import {
     CODE_MCP_TOOL_DEFINITIONS, CODE_TOOL_DEFINITIONS, CODE_TOOL_NAMES,
 } from '../codeTools/codeToolDefinitions';
+import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
+import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
 
 import { OPERATION_COMMAND_ARGUMENTS } from './operationCommands';
 import { MANAGED_ARGUMENT_KEYS } from './managedArguments';
@@ -14,15 +16,15 @@ import {
 
 describe('operation tool contracts', () => {
     it('keeps transport schemas compatible with independent execution contracts', () => {
-        const managedToolProperties = Object.keys(MANAGED_TOOL_PROPERTIES).sort();
+        const managedToolProperties = getObjectKeys(MANAGED_TOOL_PROPERTIES).sort();
         const managedArgumentKeys = [...MANAGED_ARGUMENT_KEYS].sort();
 
         expect(managedToolProperties).toEqual(managedArgumentKeys);
         for (const [
             name,
             keys,
-        ] of Object.entries(OPERATION_COMMAND_ARGUMENTS)) {
-            const operationProperties = Object.keys(OPERATION_TOOL_DEFINITIONS[name as keyof typeof OPERATION_TOOL_DEFINITIONS].inputSchema.properties).sort();
+        ] of getObjectEntries(OPERATION_COMMAND_ARGUMENTS)) {
+            const operationProperties = getObjectKeys(OPERATION_TOOL_DEFINITIONS[name as keyof typeof OPERATION_TOOL_DEFINITIONS].inputSchema.properties).sort();
             const operationArgumentKeys = [...keys].sort();
 
             expect(operationProperties).toEqual(operationArgumentKeys);

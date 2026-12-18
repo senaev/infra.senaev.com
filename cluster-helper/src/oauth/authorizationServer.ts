@@ -4,6 +4,7 @@ import { jwtVerify, SignJWT } from 'jose';
 import { parseBearerToken } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import { sha256 } from 'senaev-utils/src/utils/crypto/sha256/sha256';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 // A minimal OAuth 2.1 authorization server for one user, shaped by what ChatGPT needs
 // from an MCP server: authorization code + PKCE S256, CIMD client ids, RFC 9207 `iss`
@@ -186,7 +187,7 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
             iss: issuer,
         };
 
-        for (const name of Object.keys(query)) {
+        for (const name of getObjectKeys(query)) {
             const value = query[name];
 
             if (value !== undefined) {

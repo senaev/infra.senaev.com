@@ -5,6 +5,8 @@ import { isString } from '../utils/String/isString';
 import { CommandError, invalidArguments } from '../commands/CommandError';
 import { scheduleDeadline } from '../utils/process/scheduleDeadline';
 import { createCommandExecution, type CommandExecution } from '../commands/CommandExecution';
+import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
+import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
 
 import { OperationError } from './OperationError';
 import { DEFAULT_TIMEOUT_SECONDS, OBSERVATION_MS } from './operationLimits';
@@ -80,7 +82,7 @@ function canonical(value: unknown): string {
     }
 
     if (value !== null && typeof value === 'object') {
-        return `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b))
+        return `{${getObjectEntries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))
             .map(([
                 key,
                 item,
@@ -524,7 +526,7 @@ export class OperationManager {
             data.resultJson = serializeResult(result, (error) => this.reportFailure(error, data));
             const retained = JSON.parse(data.resultJson) as Record<string, unknown>;
 
-            data.state = retained.status === 'error' || Object.hasOwn(retained, 'exitCode') && retained.exitCode !== 0 ? 'failed' : 'completed';
+            data.state = retained.status === 'error' || hasOwnProperty(retained, 'exitCode') && retained.exitCode !== 0 ? 'failed' : 'completed';
         } catch (error) {
             if (controller.signal.aborted) {
                 const { reason } = controller.signal;

@@ -12,6 +12,8 @@ import {
     READ_ONLY_ANNOTATIONS,
     type ToolDefinition,
 } from '../toolServer/toolDefinition';
+import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
+import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 import type { CodeCommandName } from './codeCommands';
 import {
@@ -330,10 +332,10 @@ export const CODE_TOOL_DEFINITIONS = {
 
 export type CodeToolName = CodeCommandName;
 
-export const CODE_TOOL_NAMES = Object.keys(CODE_TOOL_DEFINITIONS) as CodeToolName[];
+export const CODE_TOOL_NAMES = getObjectKeys(CODE_TOOL_DEFINITIONS) as CodeToolName[];
 
 export function isCodeToolName(name: unknown): name is CodeToolName {
-    return isString(name) && Object.hasOwn(CODE_TOOL_DEFINITIONS, name);
+    return isString(name) && hasOwnProperty(CODE_TOOL_DEFINITIONS, name);
 }
 
 export function getCodeToolArgumentKeys(name: CodeToolName): string[] {

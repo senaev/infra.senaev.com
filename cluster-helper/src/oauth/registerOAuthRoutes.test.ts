@@ -5,6 +5,7 @@ import { httpRateLimit } from 'senaev-utils/src/utils/http/httpRateLimit';
 import {
     afterEach, beforeAll, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import { createAuthorizationServer, LoginAttempt } from './authorizationServer';
 import { createGoogleLogin } from './googleLogin';
@@ -178,7 +179,7 @@ describe('registerOAuthRoutes', () => {
         for (const [
             url,
             resource,
-        ] of Object.entries(resourceByPath)) {
+        ] of getObjectEntries(resourceByPath)) {
             const response = await server.inject({
                 url,
                 headers: { host: MCP_DOMAIN },

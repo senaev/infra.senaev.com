@@ -57,6 +57,31 @@ describe('fromEntries', () => {
         });
     });
 
+    test('takes any iterable of entries', () => {
+        const map = new Map([
+            [
+                'prop1',
+                1,
+            ],
+            [
+                'prop2',
+                2,
+            ],
+        ]);
+        const searchParams = new URLSearchParams('a=1&b=2');
+        const fromMap = fromEntries(map);
+        const fromSearchParams = fromEntries(searchParams);
+
+        expect(fromMap).to.eql({
+            prop1: 1,
+            prop2: 2,
+        });
+        expect(fromSearchParams).to.eql({
+            a: '1',
+            b: '2',
+        });
+    });
+
     test('reverse logic', () => {
         class TestClass {
             public constructor(public readonly prop1: unknown, public readonly prop2: unknown) {}

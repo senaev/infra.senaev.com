@@ -2,6 +2,7 @@ import { validateHeaderValue } from 'node:http';
 
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 export type ValueSource = () => Promise<string>;
 /** host → the headers that the proxy sets on each request to it. */
@@ -38,7 +39,7 @@ export function createApiKeyRules(json: string, env: Readonly<Record<string, str
     for (const [
         host,
         variable,
-    ] of Object.entries(parsed)) {
+    ] of getObjectEntries(parsed)) {
         if (!HOST.test(host)) {
             throw new Error(`LLM_SECRETS_API_KEYS: "${host}" is not a lower-case host name`);
         }

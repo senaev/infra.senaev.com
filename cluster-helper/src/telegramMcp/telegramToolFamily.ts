@@ -2,6 +2,7 @@ import type { ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition'
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 
@@ -97,7 +98,7 @@ function parseSendMessageArguments(args: unknown, channels: readonly TelegramMcp
         return 'The arguments must be an object with "channel" and "text"';
     }
 
-    const unknownKey = Object.keys(args).find((key) => !ARGUMENT_KEYS.has(key));
+    const unknownKey = getObjectKeys(args).find((key) => !ARGUMENT_KEYS.has(key));
 
     if (unknownKey !== undefined) {
         return `Unknown argument "${unknownKey}"`;

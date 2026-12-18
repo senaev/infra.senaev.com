@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 
 import { promiseTimeout } from '../timers/promiseTimeout/promiseTimeout';
+import { getObjectEntries } from '../Object/getObjectEntries/getObjectEntries';
 
 import { createTelegramApiBaseUrl } from './createTelegramApiBaseUrl';
 import { TelegramApiResponse, TelegramRichMessageMedia } from './types';
@@ -30,7 +31,7 @@ async function buildForm(
     for (const [
         key,
         value,
-    ] of Object.entries(base)) {
+    ] of getObjectEntries(base)) {
         form.append(key, value);
     }
 

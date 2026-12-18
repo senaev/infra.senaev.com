@@ -9,6 +9,7 @@ import {
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import { isFunction } from 'senaev-utils/src/utils/Function/isFunction';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import { type ClusterHelperTelegramApi, createClusterHelperTelegramApi } from './clusterHelperTelegramApi';
 import { createMtlsServer } from './createMtlsServer';
@@ -179,7 +180,7 @@ function getSubscription(request: SecretRequest, reply: FastifyReply) {
 
     if (isVpnApp) {
         configRequestsCount++;
-        Object.entries(HAPP_SUBSCRIPTION_HEADERS).forEach(([
+        getObjectEntries(HAPP_SUBSCRIPTION_HEADERS).forEach(([
             header,
             value,
         ]) => {

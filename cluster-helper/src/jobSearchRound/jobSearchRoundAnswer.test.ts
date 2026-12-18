@@ -1,6 +1,7 @@
 import {
     describe, expect, it,
 } from 'vitest';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import {
     formatJobSearchRoundAnswer, JOB_SEARCH_ROUND_ANSWER_SCHEMA, parseJobSearchRoundAnswer,
@@ -133,7 +134,7 @@ describe('parseJobSearchRoundAnswer', () => {
     it('gives the CLI a strict schema with every field of the answer', () => {
         expect(JOB_SEARCH_ROUND_ANSWER_SCHEMA).toMatchObject({
             type: 'object',
-            required: Object.keys(fullAnswer),
+            required: getObjectKeys(fullAnswer),
             additionalProperties: false,
         });
     });
