@@ -193,6 +193,24 @@ describe('transcriber routes', () => {
         expect(transcribeAudio).toHaveBeenCalledTimes(1);
     });
 
+    it('refuses a parallel transcription', async () => {
+        const response = await server.inject({
+            method: 'POST',
+            url: '/tools/transcribe',
+            payload: {
+                uploadId: 'any',
+                executionPolicy: 'parallel',
+            },
+        });
+        const reply: unknown = response.json();
+
+        expect(reply).toMatchObject({
+            status: 'error',
+            code: 'invalid_arguments',
+        });
+        expect(transcribeAudio).not.toHaveBeenCalled();
+    });
+
     it('refuses an unknown upload before it queues the transcription', async () => {
         const response = await server.inject({
             method: 'POST',

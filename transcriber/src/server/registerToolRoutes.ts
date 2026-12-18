@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
+import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { domainArguments, MANAGED_ARGUMENT_KEYS } from 'senaev-utils/src/operations/managedArguments';
 import { createManagedToolService } from 'senaev-utils/src/toolServer/createManagedToolService';
 import { runToolCall } from 'senaev-utils/src/toolServer/runToolCall';
@@ -67,6 +68,13 @@ async function launchTranscription({
         ...TRANSCRIBER_COMMAND_ARGUMENTS.transcribe,
         ...MANAGED_ARGUMENT_KEYS,
     ]);
+    const { executionPolicy } = toolArguments;
+
+    // Parallel runs would bypass the queue: the disk and memory hold one running transcription.
+    if (executionPolicy !== undefined && executionPolicy !== 'queued') {
+        throw invalidArguments('Transcriptions always run one at a time; omit executionPolicy');
+    }
+
     const transcribeArguments = domainArguments(toolArguments);
     const { source } = parseTranscribeArguments(transcribeArguments);
     const requestId = isString(toolArguments.requestId) ? toolArguments.requestId : undefined;

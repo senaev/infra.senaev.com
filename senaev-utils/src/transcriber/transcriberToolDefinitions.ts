@@ -51,6 +51,7 @@ const TRANSCRIBER_TOOL_DEFINITIONS: Record<TranscriberCommandName, ToolDefinitio
             'It takes about a tenth of the audio length, plus waits for the free speech-to-text limit of about 2 hours of audio per hour: about 10 minutes for a 1-hour recording.',
             'Usually returns an operation handle at once: poll transcriber-operation_status, then read transcriber-operation_result. Its logs show the progress.',
             createManagedToolDescription(TRANSCRIBER_TOOL_PREFIX),
+            'Transcriptions always run one at a time; executionPolicy is not accepted.',
         ].join(' '),
         inputSchema: {
             type: 'object',
@@ -71,11 +72,13 @@ const TRANSCRIBER_TOOL_DEFINITIONS: Record<TranscriberCommandName, ToolDefinitio
                     pattern: '^[a-z]{2}$',
                     description: 'ISO 639-1 code of the spoken language, such as "en". Omit it to detect the language.',
                 },
-                ...MANAGED_TOOL_PROPERTIES,
+                // No executionPolicy: transcriptions always run one at a time, as the disk and
+                // memory of the service hold only one running transcription.
                 timeoutSeconds: {
                     ...MANAGED_TOOL_PROPERTIES.timeoutSeconds,
                     description: `Execution timeout in seconds, excluding queue waiting. Default: ${TRANSCRIBER_DEFAULT_TIMEOUT_SECONDS}.`,
                 },
+                requestId: MANAGED_TOOL_PROPERTIES.requestId,
             },
             additionalProperties: false,
         },
