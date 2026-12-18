@@ -360,6 +360,7 @@ function classifyAndPrepare(db, input, sources) {
         '_rowid_',
         'oid',
     ]);
+    // eslint-disable-next-line no-restricted-properties -- standalone CommonJS child runs without application modules
     const canCreate = input.tables.some((table) => !table.headers && Object.hasOwn(table, 'expectedHash'));
     const alter = parseColumnAlter(input.sql);
     let mutation;
@@ -374,6 +375,7 @@ function classifyAndPrepare(db, input, sources) {
             const targetsExistingTable = alter && first === 'main' && target?.headers;
             const matchesAlter = targetsExistingTable && target.name.toLowerCase() === alter.table.toLowerCase() && target.sources.length === 1;
 
+            // eslint-disable-next-line no-restricted-properties -- standalone CommonJS child runs without application modules
             if (matchesAlter && Object.hasOwn(target, 'expectedHash')) {
                 mutation = target;
                 altering = true;
@@ -406,6 +408,7 @@ function classifyAndPrepare(db, input, sources) {
             constants.SQLITE_DELETE,
             constants.SQLITE_CREATE_TABLE,
         ].includes(action)) {
+            // eslint-disable-next-line no-restricted-properties -- standalone CommonJS child runs without application modules
             const invalidTarget = !table || table.sources.length !== 1 || !Object.hasOwn(table, 'expectedHash');
 
             if (invalidTarget || (database !== 'main' && database !== null)) {
@@ -752,6 +755,7 @@ function parseSort(text) {
     }
 
     const invalidParams = !params || typeof params !== 'object' || Array.isArray(params);
+    // eslint-disable-next-line no-restricted-properties -- standalone CommonJS child runs without application modules
     const invalidSortParams = invalidParams || Object.keys(params).some((key) => key !== 'sort');
 
     if (invalidSortParams || !Array.isArray(params.sort) || params.sort.length > 16) {
@@ -760,6 +764,7 @@ function parseSort(text) {
 
     return params.sort.map((item) => {
         const invalidItem = !item || typeof item !== 'object' || Array.isArray(item);
+        // eslint-disable-next-line no-restricted-properties -- standalone CommonJS child runs without application modules
         const invalidFields = invalidItem || Object.keys(item).some((key) => key !== 'expression' && key !== 'direction');
         // eslint-disable-next-line no-restricted-syntax -- This standalone CommonJS worker runs without application modules.
         const invalidExpression = invalidFields || typeof item.expression !== 'string' || !item.expression.trim();

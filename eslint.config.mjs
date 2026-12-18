@@ -654,13 +654,8 @@ export default [
     {
         // The native Object helpers lose key and value types; senaev-utils has typed ones.
         files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
-        ignores: [
-            // The typed helpers themselves wrap the native ones.
-            'senaev-utils/src/utils/Object/**',
-            // Standalone scripts run without application modules.
-            'obsidian-sync/src/vault-tools/csv/queryWorker.cjs',
-            'projects/**',
-        ],
+        // Standalone scripts run without application modules.
+        ignores: ['projects/**'],
         rules: {
             'no-restricted-properties': [
                 'error',
