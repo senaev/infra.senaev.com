@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import {
     lstat, mkdir, readFile, readlink, rm, symlink, writeFile,
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { sha256Hex } from 'senaev-utils/src/utils/crypto/sha256/sha256';
 
 // This container has a HOME of its own, apart from the agents, which have no approvals and can
 // write anything in theirs: `claude` and `codex` run here with the bot token next to them, so
@@ -103,7 +103,7 @@ export async function linkCodexDaemonSocket({
     socketFolder: string;
 }): Promise<void> {
     const agentSocketPath = join(agentCodexHome, CONTROL_SOCKET);
-    const socketName = createHash('sha256').update(agentSocketPath).digest('hex');
+    const socketName = sha256Hex(agentSocketPath);
     const socketPath = join(socketFolder, socketName);
     const linkPath = join(codexHome, CONTROL_SOCKET);
 
