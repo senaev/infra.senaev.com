@@ -60,8 +60,10 @@ workspace pods' dropped capabilities and seccomp.
    `templates/_media.tpl`), which both apps mount once at `/data`. One mount, not one per folder:
    a move between folders is a rename, which fails across mounts (`EXDEV`). Filebrowser's init
    container chowns only its own config.
-3. [ ] **LLM workspaces:** run the agents as non-root; give the Telegram login only the credential
-   files, with its own config; per-workspace HOME paths.
+3. [ ] **LLM workspaces**, one pull request each:
+   - [x] every node folder named `volumes/<workspace>-<folder>` (#500, verified on 2026-12-18);
+   - [ ] the agents run as uid 1000, after a one-time `chown` of `/code` and their HOME folders;
+   - [ ] the Telegram login gets its own HOME with only the credential files.
 4. [ ] **Traefik and xray-hysteria:** Traefik non-root with `NET_BIND_SERVICE` only; a certificate
    for xray-hysteria's own hostname instead of all of `acme.json`.
 5. [ ] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped

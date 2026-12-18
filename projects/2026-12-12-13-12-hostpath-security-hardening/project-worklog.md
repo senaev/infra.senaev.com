@@ -1,5 +1,35 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-18 13:18 UTC — Workspace folders renamed (#500)
+
+The user approved #500. After its CI passed, node-shell on senaev-madrid renamed the four folders
+(checks first: real folders, new names free, one file system), then #500 was merged:
+
+```
+drwxr-xr-x 10 root root   4096 Dec 18 13:10 senaev-claude-code
+drwxrwxrwx  4 root root   4096 Nov 14 21:22 senaev-code
+drwxr-xr-x  7 root root   4096 Nov 20 21:09 senaev-codex
+drwx------  2 root root   4096 Dec 18 11:55 senaev-codex-daemon-socket
+drwx------  7 root root   4096 Dec 16 20:57 senaev-omp-web-state
+drwxr-xr-x  6 root root   4096 Nov 14 21:21 senaev-opencode-data
+```
+
+After the deploy: claude-code, codex, opencode-telegram and the Telegram login started on the new
+paths, Ready with 0 restarts (kube-state-metrics). `claude auth status` in claude-code shows
+`"loggedIn": true`; Codex logged `reusing persisted remote control enrollment` and `connected to
+app-server remote control websocket`. On senaev-madrid none of the old names came back:
+
+```
+absent: /k3s-cluster/volumes/claude-code
+absent: /k3s-cluster/volumes/codex
+absent: /k3s-cluster/volumes/codex-daemon-socket
+absent: /k3s-cluster/volumes/opencode-data
+```
+
+The listing also shows `claude-code-spike` (Nov 15), used by no template; left as it is. At the
+user's request, AGENTS.md lost the separate Claude Code and Codex sections and every host folder
+path; each is one line under Components.
+
 ## 2026-12-17 20:00 UTC — Step 3 starts with per-workspace folders
 
 Plan for step 3, agreed in chat: three pull requests. First, every node folder of a workspace gets
