@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { headerTooltip, undesiredWordsReason, undoneReasons } from './headerTooltip';
+import { getHeaderTooltip, getUndesiredWordsReason, getUndoneReasons } from './headerTooltip';
 
-void test('undoneReasons counts reminders and names the unmarked checks', () => {
-	assert.deepEqual(undoneReasons(0, []), []);
-	assert.deepEqual(undoneReasons(1, []), ['1 unchecked reminder']);
-	assert.deepEqual(undoneReasons(3, ['Cold shower', 'Call Mom']), [
+void test('getUndoneReasons counts reminders and names the unmarked checks', () => {
+	assert.deepEqual(getUndoneReasons(0, []), []);
+	assert.deepEqual(getUndoneReasons(1, []), ['1 unchecked reminder']);
+	assert.deepEqual(getUndoneReasons(3, ['Cold shower', 'Call Mom']), [
 		'3 unchecked reminders',
 		'not marked: Cold shower, Call Mom',
 	]);
 });
 
-void test('undesiredWordsReason quotes each word', () => {
-	assert.equal(undesiredWordsReason(['sex']), 'mentions "sex"');
-	assert.equal(undesiredWordsReason(['beer', 'wine']), 'mentions "beer", "wine"');
+void test('getUndesiredWordsReason quotes each word', () => {
+	assert.equal(getUndesiredWordsReason(['sex']), 'mentions "sex"');
+	assert.equal(getUndesiredWordsReason(['beer', 'wine']), 'mentions "beer", "wine"');
 });
 
-void test('headerTooltip is the day alone, or the day with the reasons', () => {
-	assert.equal(headerTooltip('2026-12-17', []), '2026-12-17');
+void test('getHeaderTooltip is the day alone, or the day with the reasons', () => {
+	assert.equal(getHeaderTooltip('2026-12-17', []), '2026-12-17');
 	assert.equal(
-		headerTooltip('2026-12-17', ['1 unchecked reminder', 'mentions "sex"']),
+		getHeaderTooltip('2026-12-17', ['1 unchecked reminder', 'mentions "sex"']),
 		'2026-12-17: 1 unchecked reminder; mentions "sex"',
 	);
 });

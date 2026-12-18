@@ -1,7 +1,7 @@
 import { App } from 'obsidian';
 import type { DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { findNoteUndesiredWords, getDailyHeaderNav } from './dailyHeaderNav';
-import { headerTooltip, undesiredWordsReason } from './headerTooltip';
+import { getHeaderTooltip, getUndesiredWordsReason } from './headerTooltip';
 import { attachInternalLink } from './internalLink';
 
 const NBSP = '\u00A0';
@@ -27,7 +27,7 @@ export function renderDailyHeaderWidget(app: App, containerEl: HTMLElement, note
 			cls: 'internal-link',
 			text: undoneReasons.length > 0 ? '👈' : '⬅️',
 			// Obsidian shows `aria-label` as the hover tooltip.
-			attr: { 'aria-label': headerTooltip(day, undoneReasons) },
+			attr: { 'aria-label': getHeaderTooltip(day, undoneReasons) },
 		});
 		attachInternalLink(app, link, nav.yesterday.path);
 		containerEl.createSpan({ text: NBSP });
@@ -37,7 +37,7 @@ export function renderDailyHeaderWidget(app: App, containerEl: HTMLElement, note
 			.then((words) => {
 				if (words.length > 0) {
 					link.setText('👈');
-					link.setAttribute('aria-label', headerTooltip(day, [...undoneReasons, undesiredWordsReason(words)]));
+					link.setAttribute('aria-label', getHeaderTooltip(day, [...undoneReasons, getUndesiredWordsReason(words)]));
 				}
 			})
 			.catch(() => { /* keep the arrow as it is */ });

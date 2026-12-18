@@ -1,5 +1,5 @@
 /** The reasons why a day is not finished, from what its note has in the metadata cache. */
-export function undoneReasons(uncheckedCount: number, unmarkedCheckLabels: readonly string[]): string[] {
+export function getUndoneReasons(uncheckedCount: number, unmarkedCheckLabels: readonly string[]): string[] {
 	const reasons: string[] = [];
 
 	if (uncheckedCount > 0) {
@@ -14,11 +14,11 @@ export function undoneReasons(uncheckedCount: number, unmarkedCheckLabels: reado
 }
 
 /** The reason that the body of the note has undesired words, e.g. `mentions "sex"`. */
-export function undesiredWordsReason(words: readonly string[]): string {
+export function getUndesiredWordsReason(words: readonly string[]): string {
 	return `mentions ${words.map((word) => `"${word}"`).join(', ')}`;
 }
 
 /** The hover text of an arrow: the day it opens, then why that day is not finished, if it is not. */
-export function headerTooltip(day: string, reasons: readonly string[]): string {
+export function getHeaderTooltip(day: string, reasons: readonly string[]): string {
 	return reasons.length === 0 ? day : `${day}: ${reasons.join('; ')}`;
 }

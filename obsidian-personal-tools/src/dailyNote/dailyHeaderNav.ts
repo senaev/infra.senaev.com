@@ -1,7 +1,7 @@
 import { App, TFile } from 'obsidian';
 import { readDiaryCheckValue, type DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { formatDailyNoteBasename, getDailyNotePath } from './dailyNotePath';
-import { undoneReasons } from './headerTooltip';
+import { getUndoneReasons } from './headerTooltip';
 import { findUndesiredWords, UNDESIRED_WORDS } from './undesiredWords';
 
 /** Yesterday's daily note, if it exists. */
@@ -42,7 +42,7 @@ export async function findNoteUndesiredWords(app: App, path: string): Promise<st
  * Why `file` is not finished: it has unchecked (`- [ ]`) list items, or diary checks of `checks`
  * whose property is in its frontmatter but is neither `true` nor `false`.
  */
-function getUndoneReasons(app: App, file: TFile, checks: readonly DiaryCheck[]): string[] {
+function getNoteUndoneReasons(app: App, file: TFile, checks: readonly DiaryCheck[]): string[] {
 	const cache = app.metadataCache.getFileCache(file);
 	const uncheckedCount = (cache?.listItems ?? []).filter((item) => item.task === ' ').length;
 	const frontmatter = cache?.frontmatter;
@@ -50,7 +50,7 @@ function getUndoneReasons(app: App, file: TFile, checks: readonly DiaryCheck[]):
 		.filter((check) => readDiaryCheckValue(check, frontmatter) === null)
 		.map((check) => check.label);
 
-	return undoneReasons(uncheckedCount, unmarkedLabels);
+	return getUndoneReasons(uncheckedCount, unmarkedLabels);
 }
 
 /**
@@ -69,7 +69,7 @@ export function getDailyHeaderNav(app: App, noteDate: Date, checks: readonly Dia
 			? {
 				path: yesterdayPath,
 				day: formatDailyNoteBasename(yesterdayDate),
-				undoneReasons: getUndoneReasons(app, yesterdayFile, checks),
+				undoneReasons: getNoteUndoneReasons(app, yesterdayFile, checks),
 			}
 			: null;
 
