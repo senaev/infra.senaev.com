@@ -65,6 +65,22 @@ spec:
   {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
 ---
 {{- end }}
+{{- if .Values.transcriber.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: transcriber-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: transcriber-tls
+  dnsNames:
+    - transcriber.{{ .Release.Namespace }}.svc.cluster.local
+  usages:
+    - digital signature
+    - server auth
+  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+---
+{{- end }}
 {{- if .Values.qbittorrent.enabled }}
 apiVersion: cert-manager.io/v1
 kind: Certificate

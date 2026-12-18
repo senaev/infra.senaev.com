@@ -214,6 +214,14 @@ and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndp
 | `/grafana` | proxied to `mcp-grafana` (`provisioning/helm/telemetry/vm-stack/templates/mcp-grafana.yaml`) |
 | `/telegram` | cluster-helper itself: `telegram-send_message`, posted by the senaev.com bot |
 | `/node-shell` | Request commands on cluster nodes with Telegram approval |
+| `/transcriber` | cluster-helper itself: the transcriber-* tools, forwarded to the transcriber |
+
+The transcriber (`transcriber/`, senaev-madrid) transcribes a recording as a dialogue with
+`Speaker N` labels: speaker separation with sherpa-onnx in the pod, speech-to-text with Whisper
+on the free Groq tier (`GROQ_API_KEY`). A file comes either as a ChatGPT file reference or
+through `transcriber-create_upload`, a one-time URL for `curl --upload-file`; Traefik routes
+`mcp.senaev.com/transcriber/uploads/` straight to the transcriber, not through cluster-helper.
+Limits are in `senaev-utils/src/transcriber/transcriberContract.ts`.
 
 The Telegram MCP has one tool, `telegram-send_message(channel, text)`: `text` is Telegram Rich
 Markdown (`sendRichMessage`, up to 32000 characters), sent unchanged. `channel` is a name from

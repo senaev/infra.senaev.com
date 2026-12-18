@@ -1,6 +1,7 @@
 import { CODE_MCP_TOOL_DEFINITIONS, CODE_TOOL_PREFIX } from 'senaev-utils/src/codeTools/codeToolDefinitions';
 import { OBSIDIAN_TOOL_PREFIX, VAULT_MCP_TOOL_DEFINITIONS } from 'senaev-utils/src/obsidianVaultTools/vaultToolDefinitions';
 import type { ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition';
+import { TRANSCRIBER_MCP_TOOL_DEFINITIONS, TRANSCRIBER_TOOL_PREFIX } from 'senaev-utils/src/transcriber/transcriberToolDefinitions';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
@@ -47,6 +48,15 @@ export function createCodeToolFamily({ callCodeTool }: { callCodeTool: CallTool 
         definitions: CODE_MCP_TOOL_DEFINITIONS,
         backendName: 'The code tools server',
         call: callCodeTool,
+    };
+}
+
+export function createTranscriberToolFamily({ callTranscriberTool }: { callTranscriberTool: CallTool }): ToolFamily {
+    return {
+        prefix: TRANSCRIBER_TOOL_PREFIX,
+        definitions: TRANSCRIBER_MCP_TOOL_DEFINITIONS,
+        backendName: 'The transcriber',
+        call: callTranscriberTool,
     };
 }
 

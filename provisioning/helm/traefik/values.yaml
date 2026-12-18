@@ -51,6 +51,13 @@ ingressRoutes:
         service: cluster-helper
         port: 8443
         mtls: true
+      # Audio uploads go straight to the transcriber, which checks their one-time tokens; the
+      # longer rule wins over the cluster-helper route above.
+      - host: mcp.senaev.com
+        path: /transcriber/uploads/
+        service: transcriber
+        port: 8443
+        mtls: true
       - host: n8n.senaev.com
         service: n8n
         port: 5678

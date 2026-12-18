@@ -38,6 +38,8 @@ spec:
             - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
             - "--entrypoints.web.http.redirections.entrypoint.permanent=true"
             - "--entrypoints.websecure.address=:443"
+            # The default 60 s cuts large uploads, such as audio for the transcriber (500 MiB).
+            - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=15m"
             - "--entrypoints.websecure-xray.address=:8443"
             - {{ printf "--certificatesresolvers.letsencrypt.acme.email=%s" $.Values.global.owner.email | quote }}
             - "--certificatesresolvers.letsencrypt.acme.storage=/acme-data/acme.json"

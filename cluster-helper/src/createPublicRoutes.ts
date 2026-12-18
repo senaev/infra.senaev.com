@@ -12,7 +12,7 @@ import {
     describeMcpExchange, handleMcpMessage, McpServerOptions,
 } from './chatGptMcp/handleMcpMessage';
 import {
-    createCodeToolFamily, createObsidianToolFamily, type ToolFamily,
+    createCodeToolFamily, createObsidianToolFamily, createTranscriberToolFamily, type ToolFamily,
 } from './chatGptMcp/toolFamilies';
 import type { CodeToolsApi } from './codeToolsApi';
 import { describeTelegramUpdate } from './describeTelegramUpdate';
@@ -41,6 +41,7 @@ import { createGoogleLogin, parseGoogleAdminEmails } from './oauth/googleLogin';
 import { GOOGLE_CALLBACK_PATH } from './oauth/registerOAuthRoutes';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
+import type { TranscriberApi } from './transcriberApi';
 import { processTelegramWebhookData } from './processTelegramWebhookData';
 import { proxyPublicStaticFile } from './publicStaticProxy';
 import { TELEGRAM_MCP_CHANNELS } from './telegramMcp/telegramMcpChannels';
@@ -105,10 +106,11 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, nodeCommandRequests, diaryTrackingItemsReminder, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, transcriberApi, nodeCommandRequests, diaryTrackingItemsReminder, botUser, webhookSecretToken,
 }: {
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
+    transcriberApi: TranscriberApi;
     nodeCommandRequests: NodeCommandRequests;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
     botUser: TelegramUser;
@@ -116,7 +118,7 @@ export function createPublicRoutes({
 }): FastifyPluginAsync {
     const alisaAllowedUserIds = parseAlisaAllowedUserIds(ALISA_ALLOWED_USER_IDS);
 
-    // Four MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
+    // The MCP servers that cluster-helper serves itself, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
     // which does all vault work, the code-* tools to code-tools, and the
     // telegram-* tools post with the senaev.com bot to the chats of TELEGRAM_MCP_CHANNELS.
     const obsidianMcpServer: LocalMcpServer = {
@@ -164,6 +166,15 @@ export function createPublicRoutes({
             securitySchemes: MCP_SECURITY_SCHEMES,
         },
         logMessage: '🖥️ Node shell MCP message',
+    };
+    // The transcriber-* tools are forwarded to the transcriber, which receives uploads directly.
+    const transcriberMcpServer: LocalMcpServer = {
+        families: [createTranscriberToolFamily({ callTranscriberTool: transcriberApi.callTranscriberTool })],
+        options: {
+            serverName: 'senaev-transcriber',
+            securitySchemes: MCP_SECURITY_SCHEMES,
+        },
+        logMessage: '🎙️ Transcriber MCP message',
     };
     const resourceReads = new ResourceReadGate();
 
@@ -367,6 +378,7 @@ export function createPublicRoutes({
             replyToCodeMessage: (message, reply) => replyToMcpMessage(message, reply, codeMcpServer),
             replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
             replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
+            replyToTranscriberMessage: (message, reply) => replyToMcpMessage(message, reply, transcriberMcpServer),
             grafanaUpstreamUrl: MCP_GRAFANA_URL,
         });
 

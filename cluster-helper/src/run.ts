@@ -36,11 +36,13 @@ import {
     MEDIA_SERVER_HELPER_URL,
     NODE_SHELL_URL,
     OBSIDIAN_SYNC_URL,
+    TRANSCRIBER_URL,
 } from './mtlsServiceUrls';
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createObsidianSyncApi } from './obsidianSyncApi';
 import { logStartupStep } from './startupTimer';
 import { startTorrentOutboxProcessor } from './torrentOutbox';
+import { createTranscriberApi } from './transcriberApi';
 
 const HOST = '0.0.0.0';
 
@@ -95,6 +97,8 @@ export async function run(): Promise<void> {
     const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
     const codeToolsClient = createServiceClient(CODE_TOOLS_URL, undefined);
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
+    const transcriberClient = createServiceClient(TRANSCRIBER_URL, undefined);
+    const transcriberApi = createTranscriberApi(transcriberClient);
     const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL, undefined);
     const nodeShellClient = createServiceClient(NODE_SHELL_URL, undefined);
     // They answer only when the prompt ends, which can take up to an hour.
@@ -133,6 +137,7 @@ export async function run(): Promise<void> {
     const publicRoutes = createPublicRoutes({
         obsidianSyncApi,
         codeToolsApi,
+        transcriberApi,
         nodeCommandRequests,
         diaryTrackingItemsReminder,
         botUser,

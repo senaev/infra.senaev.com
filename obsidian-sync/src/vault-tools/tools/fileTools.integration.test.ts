@@ -6,11 +6,12 @@ import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { validateDownloadUrl } from 'senaev-utils/src/files/downloadChatGptFile';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
 import { hashBytes, MAX_FILE_BYTES } from '../access/vaultFiles';
 
-import { uploadTool, validateDownloadUrl } from './uploadTool';
+import { uploadTool } from './uploadTool';
 import { deleteTool } from './deleteTool';
 import { readTool } from './readTool';
 import { listTool } from './listTool';
