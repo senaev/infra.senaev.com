@@ -3,14 +3,15 @@ import {
 	buildMentionCalendar,
 	buildReminderCalendar,
 	checkCalendarEntries,
+	type CalendarReminder,
 } from 'senaev-utils/src/obsidianCalendar/noteCalendar';
 import type { CalendarEntry } from 'senaev-utils/src/obsidianCalendar/calendarModel';
 import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
-import { dailyDateFromPath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { DAILY_NOTE_FOLDER, dailyDateFromPath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import type { ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import type { ReminderIndex } from '../reminders/reminderIndex';
 import { getNoteCalendarKinds } from './calendarProperties';
 import { renderCalendar } from './renderCalendar';
-import { getDailyNoteReminders } from './tasksPluginAdapter';
 
 const REMINDER_STYLES = {
 	open: { emoji: '👉', label: 'To do' },
@@ -37,22 +38,35 @@ function readCheckEntries(app: App, file: TFile): CalendarEntry<ReminderStatus>[
 	return checkCalendarEntries(dailyNotes, habit);
 }
 
+/** The reminders of daily notes, or `null` until the index has read the vault. */
+function getDailyNoteReminders(index: ReminderIndex): CalendarReminder[] | null {
+	if (!index.isReady) return null;
+
+	return index.all()
+		.filter(({ path }) => path.startsWith(DAILY_NOTE_FOLDER))
+		.map(({ path, reminder }) => ({ path, description: reminder.description, status: reminder.status }));
+}
+
 /**
  * Renders the calendars that the frontmatter of `file` asks for (`reminders-calendar`,
  * `mentions-calendar`) into `containerEl`, which is cleared first.
  */
-export function renderNoteCalendars(app: App, containerEl: HTMLElement, file: TFile): void {
+export function renderNoteCalendars(
+	app: App,
+	containerEl: HTMLElement,
+	{ file, index }: { file: TFile; index: ReminderIndex },
+): void {
 	containerEl.empty();
 
 	for (const kind of getNoteCalendarKinds(app, file)) {
 		const sectionEl = containerEl.createDiv();
 
 		if (kind === 'reminders') {
-			const reminders = getDailyNoteReminders(app);
+			const reminders = getDailyNoteReminders(index);
 
 			if (reminders === null) {
-				// The Tasks plugin is not ready yet; its cache-update event renders this again.
-				sectionEl.createSpan({ cls: 'senaev-calendar-note', text: 'Waiting for the Tasks plugin…' });
+				// The index draws the calendars again when it has read the vault.
+				sectionEl.createSpan({ cls: 'senaev-calendar-note', text: 'Loading reminders…' });
 				continue;
 			}
 

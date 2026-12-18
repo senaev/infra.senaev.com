@@ -6,7 +6,7 @@ import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateStri
 import {
     findReminderEditBlocker, findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
-import { getNextRecurrenceDueDate } from 'senaev-utils/src/obsidianReminders/reminderRecurrence';
+import { applyReminderChanges, getNextReminderOccurrence } from 'senaev-utils/src/obsidianReminders/reminderStatusChange';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 
@@ -54,54 +54,6 @@ function readEditableReminder(content: string, line: number): ReminderFields {
     return parsed.reminder;
 }
 
-/** The new fields: a closed reminder always has a closed date, an open reminder never has one. */
-function applyChanges(current: ReminderFields, changes: Partial<ReminderFields>): ReminderFields {
-    const next = {
-        ...current,
-        ...changes,
-    };
-
-    if (next.status === 'open') {
-        if (changes.closedDate !== undefined && changes.closedDate !== null) {
-            throw invalidArguments('"closedDate" can be set only for a done or cancelled reminder');
-        }
-
-        return {
-            ...next,
-            closedDate: null,
-        };
-    }
-
-    const isNewlyClosed = current.status !== next.status && changes.closedDate === undefined;
-
-    return {
-        ...next,
-        closedDate: isNewlyClosed || next.closedDate === null ? todayDateString(REMINDERS_TIME_ZONE) : next.closedDate,
-    };
-}
-
-/** The open reminder that follows a completed recurring reminder, as the Tasks plugin adds it. */
-function getNextOccurrence(current: ReminderFields, next: ReminderFields): ReminderFields | null {
-    if (current.status === 'done' || next.status !== 'done' || next.recurrence === null) {
-        return null;
-    }
-
-    if (next.date === null || next.closedDate === null) {
-        throw invalidArguments('A recurring reminder needs "date" to be completed');
-    }
-
-    return {
-        ...next,
-        status: 'open',
-        closedDate: null,
-        date: getNextRecurrenceDueDate({
-            recurrence: next.recurrence,
-            date: next.date,
-            completedOn: next.closedDate,
-        }),
-    };
-}
-
 /** Changes the fields of one reminder line; completing a recurring reminder adds the next one below. */
 export async function remindersUpdateCommand(config: VaultToolsConfig, input: RemindersUpdateCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
@@ -120,14 +72,18 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
             assertExpectedHash(content, expectedHash, 'note');
 
             const current = readEditableReminder(content, line);
-            const next = applyChanges(current, changes);
+            const next = applyReminderChanges({
+                current,
+                changes,
+                today: todayDateString(REMINDERS_TIME_ZONE),
+            });
             const fieldsError = findReminderFieldsError(next);
 
             if (fieldsError !== null) {
                 throw invalidArguments(fieldsError);
             }
 
-            nextOccurrence = getNextOccurrence(current, next);
+            nextOccurrence = getNextReminderOccurrence(current, next);
 
             return replaceLine(content, line, [
                 serializeReminder(next),

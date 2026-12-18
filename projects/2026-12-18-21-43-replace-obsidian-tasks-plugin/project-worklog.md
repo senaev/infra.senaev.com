@@ -1,0 +1,48 @@
+# Worklog
+
+## 2026-12-18 21:56 — Plan steps 1–8 implemented, checks pass
+
+All on branch `own-reminders-replace-tasks`, plugin version 0.1.42:
+
+- senaev-utils `obsidianReminders/`: `reminderStatusChange.ts` (closing rules moved from
+  obsidian-sync, and `changeReminderLineStatus`, which edits only the checkbox and the ✅/❌ day),
+  `reminderLineEdit.ts` (the edit window's read and write), `splitReminderLine` in `reminderLine.ts`.
+  The daily-note template has no ```` ```tasks ```` block.
+- Plugin `src/reminders/`: index, checkbox clicks, three commands, edit window, daily list. The
+  global API and `tasksPluginAdapter.ts` are removed; the calendars read the index.
+- Decision (agent, while implementing): old daily notes show the list in place of their
+  ```` ```tasks ```` block, because in notes from 2024 the block is under its own heading, far from
+  the first `---`; newer notes show it above the first `---`. A ```` ```tasks ```` block in any other
+  note shows nothing, which meets "hide it" and "the Tasks plugin note stops working".
+- Decision (agent): the edit window refuses a line with a field it would drop (🛫 ⏳ ➕ 🏁 ⛔ 🆔);
+  checkbox clicks and the toggle commands work on any reminder line, as they change nothing else.
+
+`npm run simple-checks` at the root, and lint, typecheck, test and build of the plugin, pass.
+Not tested in Obsidian yet: that is the owner's test from the PR pre-release, with the Tasks plugin
+disabled first (both plugins register the ```` ```tasks ```` block language).
+
+## 2026-12-18 21:43 — Project created, decisions from the owner
+
+The owner asked, in the Claude Code chat, to create this project and to start the implementation.
+Their decisions in the same chat:
+
+- Hide the old ```` ```tasks ```` blocks; do not edit the 772 daily notes.
+- Keep `tools/Obsidian/Obsidian Tasks Plugin.md` unchanged and unsupported.
+- The only Tasks hotkey in use opens the create/edit window for the cursor line. Re-implement it,
+  plus "toggle done" and "toggle cancelled"; no other commands. The owner sets the hotkeys.
+
+Branch `own-reminders-replace-tasks`, one PR.
+
+## 2026-12-15 — Survey of the current state
+
+Read the plugin, senaev-utils and obsidian-sync code, and the vault through the MCP tools.
+`obsidian-reminders_list` with `status: open`:
+
+```
+"total":49, ..., "parseErrors":{"count":0,"items":[]}
+```
+
+Without filters: `"total":1491`, `parseErrors` 0. A search for 🛫 ⏳ ➕ 🆔 ⛔ 🏁 ⌛ found them
+only in prose, not in reminder lines, so the parser's supported fields cover every reminder.
+A search for ```` ```tasks ```` found 773 files: `AGENTS.md`, 772 daily notes and
+`tools/Obsidian/Obsidian Tasks Plugin.md`.

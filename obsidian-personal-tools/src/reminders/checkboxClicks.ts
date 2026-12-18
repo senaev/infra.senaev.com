@@ -1,0 +1,94 @@
+import { Plugin, TFile, editorInfoField } from 'obsidian';
+import { EditorView, ViewPlugin } from '@codemirror/view';
+import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
+import { parseReminderLine } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import {
+	clickedStatus,
+	errorMessage,
+	processReminderLine,
+	showError,
+	statusChangedLines,
+} from './reminderLineWrites';
+
+const CHECKBOX_SELECTOR = 'input.task-list-item-checkbox';
+
+/** The lines that a click on the checkbox of `text` writes, or `null` to leave the click to Obsidian. */
+function clickedLines(text: string): string[] | null {
+	const parsed = parseReminderLine(text);
+
+	return parsed?.ok ? statusChangedLines(text, clickedStatus(parsed.reminder.status)) : null;
+}
+
+function isReminderCheckbox(target: EventTarget | null): target is HTMLInputElement {
+	const node = target as Node | null;
+
+	return node?.instanceOf(HTMLElement) === true && node.matches(CHECKBOX_SELECTOR) && !node.closest('.callout-content');
+}
+
+/**
+ * Live Preview: a click on the checkbox of a reminder closes or reopens it with its ✅/❌ day and adds
+ * the next occurrence of a recurring one, instead of Obsidian's plain `[ ]` ↔ `[x]`.
+ */
+function createLivePreviewClicks(): ViewPlugin<{ destroy(): void }> {
+	return ViewPlugin.define((view: EditorView) => {
+		const onClick = (event: MouseEvent): void => {
+			const { target } = event;
+			const file = view.state.field(editorInfoField, false)?.file;
+
+			if (!isReminderCheckbox(target) || !file || isReminderPathExcluded(file.path)) return;
+
+			const line = view.state.doc.lineAt(view.posAtDOM(target));
+			let lines: string[] | null;
+
+			try {
+				lines = clickedLines(line.text);
+			} catch (error) {
+				event.preventDefault();
+				showError(errorMessage(error));
+				return;
+			}
+
+			if (lines === null) return;
+
+			event.preventDefault();
+			view.dispatch({ changes: { from: line.from, to: line.to, insert: lines.join('\n') } });
+		};
+
+		view.dom.addEventListener('click', onClick);
+
+		return { destroy: () => view.dom.removeEventListener('click', onClick) };
+	});
+}
+
+/**
+ * Reading view: the same for the checkboxes of a rendered section. The listener runs in the capture
+ * phase on the section, so it stops the click before Obsidian's own handler on the checkbox.
+ */
+function registerReadingViewClicks(plugin: Plugin): void {
+	plugin.registerMarkdownPostProcessor((el, ctx) => {
+		if (!el.querySelector(CHECKBOX_SELECTOR) || isReminderPathExcluded(ctx.sourcePath)) return;
+
+		el.addEventListener('click', (event) => {
+			const { target } = event;
+			const item = isReminderCheckbox(target) ? target.closest<HTMLElement>('li[data-line]') : null;
+			const section = item ? ctx.getSectionInfo(el) : null;
+			const file = plugin.app.vault.getAbstractFileByPath(ctx.sourcePath);
+
+			if (!item || !section || !(file instanceof TFile)) return;
+
+			event.preventDefault();
+			event.stopPropagation();
+			void processReminderLine(plugin.app, {
+				file,
+				line: section.lineStart + Number(item.dataset.line),
+				transform: (text) => clickedLines(text) ?? [text],
+			}).then(showError);
+		}, { capture: true });
+	});
+}
+
+/** Takes over the checkbox clicks of reminders, in Live Preview and in Reading view. */
+export function registerCheckboxClicks(plugin: Plugin): void {
+	plugin.registerEditorExtension(createLivePreviewClicks());
+	registerReadingViewClicks(plugin);
+}
