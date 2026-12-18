@@ -1,6 +1,7 @@
 import {
     beforeAll, beforeEach, describe, expect, it,
 } from 'vitest';
+import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
 
 import type { AuthorizeRequest } from './authorizationServer';
 import {
@@ -104,7 +105,7 @@ describe('start', () => {
         const url = new URL(start.authorizationUrl);
 
         expect(`${url.origin}${url.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
-        const record = Object.fromEntries(url.searchParams);
+        const record = fromEntries([...url.searchParams]);
 
         expect(record).toMatchObject({
             client_id: CLIENT_ID,

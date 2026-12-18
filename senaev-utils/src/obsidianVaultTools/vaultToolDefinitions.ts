@@ -15,6 +15,8 @@ import {
 import { REMINDER_PRIORITIES, REMINDER_STATUSES } from '../obsidianReminders/reminderLine';
 import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from '../obsidianDailyNotes/diaryScores';
 import { DIARY_DAY_STARTS_AT_HOUR, DIARY_EVENING_STARTS_AT_HOUR } from '../obsidianDailyNotes/diaryTracking';
+import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
+import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 import { PATCH_OPERATION_FIELDS, type VaultCommandName } from './vaultCommands';
 import {
@@ -322,7 +324,7 @@ const patch: ToolDefinition = {
                     properties: {
                         type: {
                             type: 'string',
-                            enum: Object.keys(PATCH_OPERATION_FIELDS),
+                            enum: getObjectKeys(PATCH_OPERATION_FIELDS),
                         },
                         text: {
                             type: 'string',
@@ -1084,10 +1086,10 @@ export const VAULT_TOOL_DEFINITIONS = {
 
 export type VaultToolName = VaultCommandName;
 
-export const VAULT_TOOL_NAMES = Object.keys(VAULT_TOOL_DEFINITIONS) as VaultToolName[];
+export const VAULT_TOOL_NAMES = getObjectKeys(VAULT_TOOL_DEFINITIONS) as VaultToolName[];
 
 export function isVaultToolName(name: unknown): name is VaultToolName {
-    return isString(name) && Object.hasOwn(VAULT_TOOL_DEFINITIONS, name);
+    return isString(name) && hasOwnProperty(VAULT_TOOL_DEFINITIONS, name);
 }
 
 /** The argument keys a tool accepts: exactly the properties of its input schema. */

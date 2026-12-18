@@ -1,6 +1,7 @@
 import {
     BinCmdOperator, parse, print,
 } from 'sh-syntax/sync';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 /** Operator lengths in bytes, by the BinaryCmd operator. */
 const OPERATOR_LENGTHS: Record<BinCmdOperator, number> = {
@@ -112,7 +113,7 @@ function collectLineStarts(node: unknown, key: string, lineStarts: number[]): vo
     for (const [
         childKey,
         child,
-    ] of Object.entries(record)) {
+    ] of getObjectEntries(record)) {
         collectLineStarts(child, childKey, lineStarts);
     }
 }

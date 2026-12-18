@@ -1,6 +1,7 @@
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 import { getHashFromString } from 'utils/Script/getHashFromString';
 import type { JSX } from 'react';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import styles from './index.module.css';
 
@@ -57,7 +58,7 @@ export default async function Page ({ searchParams }: { searchParams: Promise<{ 
     const todayString = `${year}-${month}-${day}`;
     const hashFromString = getHashFromString(todayString);
     const absResult = Math.abs(hashFromString);
-    const hash = String(absResult).padStart(Object.keys(GROCCERY).length, String(day)[0]).split('').reverse();
+    const hash = String(absResult).padStart(getObjectKeys(GROCCERY).length, String(day)[0]).split('').reverse();
 
     const randoms = getObjectEntries(GROCCERY).map(([
         name,

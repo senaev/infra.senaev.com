@@ -4,6 +4,8 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+
 import { createCodeToolsConfig, type CodeToolsConfig } from './codeToolsConfig';
 
 export type TestRepositories = {
@@ -29,7 +31,7 @@ export async function createTestRepositories(repos: Record<string, Record<string
     for (const [
         repository,
         files,
-    ] of Object.entries(repos)) {
+    ] of getObjectEntries(repos)) {
         const repositoryFiles = {
             '.git/HEAD': 'ref: refs/heads/main\n',
             ...files,
@@ -38,7 +40,7 @@ export async function createTestRepositories(repos: Record<string, Record<string
         for (const [
             relativePath,
             content,
-        ] of Object.entries(repositoryFiles)) {
+        ] of getObjectEntries(repositoryFiles)) {
             const filePath = join(root, repository, relativePath);
             const directory = dirname(filePath);
 

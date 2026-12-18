@@ -1,4 +1,5 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import { callLlmJson, type LlmAttempt } from '../llm/callLlmJson';
 import { OPENROUTER_PROVIDER } from '../llm/llmProviders';
@@ -61,7 +62,7 @@ export function buildActionRequest(action: TrickyDadAction): LlmRequest<PlannedT
             schema: {
                 type: 'object',
                 properties: action.argsProperties,
-                required: Object.keys(action.argsProperties),
+                required: getObjectKeys(action.argsProperties),
                 additionalProperties: false,
             },
         },

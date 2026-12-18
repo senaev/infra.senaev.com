@@ -5,6 +5,8 @@ import type { Duplex } from 'node:stream';
 import tls from 'node:tls';
 
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
 
 import type { Certificates } from './certificates';
 import {
@@ -153,16 +155,16 @@ function createForwarder(host: string, ruleHeaders: Readonly<Record<string, Valu
 }
 
 async function resolveHeaders(ruleHeaders: Readonly<Record<string, ValueSource>>): Promise<Record<string, string>> {
-    const pending = Object.entries(ruleHeaders).map(async ([
+    const pending = getObjectEntries(ruleHeaders).map(async ([
         name,
         value,
-    ]) => [
+    ]): Promise<[string, string]> => [
         name,
         await value(),
-    ] as const);
+    ]);
     const entries = await Promise.all(pending);
 
-    return Object.fromEntries(entries);
+    return fromEntries(entries);
 }
 
 type Forward = {
@@ -286,7 +288,7 @@ function withoutHopByHop<T extends http.IncomingHttpHeaders>(headers: T): T {
     const nominated = new Set((headers.connection ?? '')
         .split(',')
         .map((name) => name.trim().toLowerCase()));
-    const kept = Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.has(name) && !nominated.has(name));
+    const kept = getObjectEntries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.has(name) && !nominated.has(name));
 
-    return Object.fromEntries(kept) as T;
+    return fromEntries(kept) as T;
 }

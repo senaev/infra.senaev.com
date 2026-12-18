@@ -2,6 +2,7 @@ import { basename } from 'path';
 
 import isNumber from 'is-number';
 import { type Tokens } from 'marked';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import { checkIfItIsNoteRelativeLink } from './checkIfItIsNoteRelativeLink';
 
@@ -104,12 +105,11 @@ export function processMarkdownImage(input: Tokens.Image): string {
         annotation: text,
     });
 
-    const attributes = Object
-        .entries({
-            src,
-            width,
-            height,
-        })
+    const attributes = getObjectEntries({
+        src,
+        width,
+        height,
+    })
         .filter(([
             , value,
         ]) => Boolean(value));

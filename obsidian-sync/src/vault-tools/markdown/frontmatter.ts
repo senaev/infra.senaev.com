@@ -6,6 +6,8 @@ import {
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 
@@ -137,7 +139,7 @@ export function setFrontmatterProperties(content: string, properties: Record<str
     for (const [
         key,
         value,
-    ] of Object.entries(properties)) {
+    ] of getObjectEntries(properties)) {
         if (value === null) {
             deleteKeepingComments(document, key);
         } else {
@@ -147,7 +149,7 @@ export function setFrontmatterProperties(content: string, properties: Record<str
 
     const updated: unknown = document.toJS();
     const hasComments = Boolean(document.comment) || Boolean(document.commentBefore);
-    const isEmpty = (!isObjectOrArray(updated) || Object.keys(updated).length === 0) && !hasComments;
+    const isEmpty = (!isObjectOrArray(updated) || getObjectKeys(updated).length === 0) && !hasComments;
 
     return isEmpty ? body : `---\n${document.toString()}---\n${body}`;
 }
@@ -159,7 +161,7 @@ export function setFrontmatterValues(content: string, values: Record<string, unk
     for (const [
         key,
         value,
-    ] of Object.entries(values)) {
+    ] of getObjectEntries(values)) {
         // A repeated key reads as its last occurrence, but `set` changes the first: drop the earlier ones.
         while (countKey(document, key) > 1) {
             deleteKeepingComments(document, key);

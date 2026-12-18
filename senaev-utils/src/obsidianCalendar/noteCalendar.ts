@@ -1,6 +1,7 @@
 import { DAILY_NOTE_FOLDER, dailyDateFromPath } from '../obsidianDailyNotes/dailyNoteTemplate';
 import { type ReminderStatus } from '../obsidianReminders/reminderLine';
 import { type DiaryCheck, readDiaryCheckValue } from '../obsidianDailyNotes/diaryChecks';
+import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
 
 import { type CalendarEntry, buildCalendarModel } from './calendarModel';
 
@@ -98,7 +99,7 @@ export function mentionCalendarEntries(
     for (const [
         sourcePath,
         targets,
-    ] of Object.entries(resolvedLinks)) {
+    ] of getObjectEntries(resolvedLinks)) {
         if (!sourcePath.startsWith(DAILY_NOTE_FOLDER) || (targets[notePath] ?? 0) === 0) {
             continue;
         }

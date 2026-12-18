@@ -9,6 +9,10 @@ import {
     optionalEnum, optionalInteger, optionalObject, optionalString, readToolArguments, requiredNonEmptyString, type ToolArguments,
 } from 'senaev-utils/src/toolServer/toolArguments';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
+import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
 
 import { optionalIsoDay, readVaultToolArguments } from '../toolArguments';
 
@@ -16,7 +20,7 @@ import { type RemindersUpdateCommandInput, remindersUpdateCommand } from './remi
 
 /** `undefined` keeps the value, `null` clears it. */
 function nullable<T>(args: ToolArguments, key: string, read: () => T | undefined): T | null | undefined {
-    if (!Object.hasOwn(args, key)) {
+    if (!hasOwnProperty(args, key)) {
         return undefined;
     }
 
@@ -24,7 +28,7 @@ function nullable<T>(args: ToolArguments, key: string, read: () => T | undefined
 }
 
 function required<T>(args: ToolArguments, key: string, read: () => T | undefined): T | undefined {
-    if (Object.hasOwn(args, key) && args[key] === null) {
+    if (hasOwnProperty(args, key) && args[key] === null) {
         throw invalidArguments(`"changes.${key}" cannot be null`);
     }
 
@@ -34,14 +38,14 @@ function required<T>(args: ToolArguments, key: string, read: () => T | undefined
 function readChanges(args: ToolArguments): Partial<ReminderFields> {
     const object = optionalObject(args, 'changes');
 
-    if (object === undefined || Object.keys(object).length === 0) {
+    if (object === undefined || getObjectKeys(object).length === 0) {
         throw invalidArguments('"changes" must be a non-empty object');
     }
 
     const changes = readToolArguments(object, REMINDER_CHANGE_FIELDS);
     const values: { [Key in keyof ReminderFields]: ReminderFields[Key] | undefined } = {
         status: required(changes, 'status', () => optionalEnum(changes, 'status', REMINDER_STATUSES)),
-        description: required(changes, 'description', () => Object.hasOwn(changes, 'description')
+        description: required(changes, 'description', () => hasOwnProperty(changes, 'description')
             ? requiredNonEmptyString(changes, 'description', REMINDER_WRITE_LIMITS.maxDescriptionLength)
             : undefined),
         source: nullable(changes, 'source', () => optionalString(changes, 'source', REMINDER_WRITE_LIMITS.maxSourceLength)),
@@ -51,11 +55,11 @@ function readChanges(args: ToolArguments): Partial<ReminderFields> {
         recurrence: nullable(changes, 'recurrence', () => optionalString(changes, 'recurrence', REMINDER_WRITE_LIMITS.maxRecurrenceLength)),
     };
 
-    const definedEntries = Object.entries(values).filter(([
+    const definedEntries = getObjectEntries(values).filter(([
         , value,
     ]) => value !== undefined);
 
-    return Object.fromEntries(definedEntries) as Partial<ReminderFields>;
+    return fromEntries(definedEntries) as Partial<ReminderFields>;
 }
 
 function parseRemindersUpdateInput(input: unknown): RemindersUpdateCommandInput {

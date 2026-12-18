@@ -2,6 +2,7 @@ import { isString } from '../utils/String/isString';
 import { isInteger } from '../types/Number/Integer';
 import { isNumber } from '../types/Number/Number';
 import { isBoolean } from '../types/Boolean';
+import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 
 import type { ReminderNote } from './dailyReminders';
 
@@ -154,7 +155,7 @@ export function diaryScoresOfNote(
     // Object.hasOwn needs ES2022, newer than the plugin's target.
     return frontmatter === undefined
         ? []
-        : metrics.filter((metric) => Object.prototype.hasOwnProperty.call(frontmatter, metric.property));
+        : metrics.filter((metric) => hasOwnProperty(frontmatter, metric.property));
 }
 
 /** A table row whose first cell is a whole number, e.g. `| 7 | Good. Generally felt well. |`. */

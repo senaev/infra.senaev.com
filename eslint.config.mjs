@@ -38,6 +38,30 @@ const TEST_CODE_IMPORT_PATTERN = {
     message: 'Only *.test.* and *.test-util.* files may import a test or a test utility.',
 };
 
+// Native `Object.*` helpers and their typed senaev-utils replacements.
+const UNTYPED_OBJECT_HELPERS = [
+    [
+        'keys',
+        'getObjectKeys',
+    ],
+    [
+        'values',
+        'getObjectValues',
+    ],
+    [
+        'entries',
+        'getObjectEntries',
+    ],
+    [
+        'fromEntries',
+        'fromEntries',
+    ],
+    [
+        'hasOwn',
+        'hasOwnProperty',
+    ],
+];
+
 /** @type {import('eslint').Linter.Config[]} */
 export default [
     includeIgnoreFile(gitIgnorePath),
@@ -623,6 +647,36 @@ export default [
                     blocks: 'never',
                     classes: 'never',
                     switches: 'never',
+                },
+            ],
+        },
+    },
+    {
+        // The native Object helpers lose key and value types; senaev-utils has typed ones.
+        files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+        ignores: [
+            // The typed helpers themselves wrap the native ones.
+            'senaev-utils/src/utils/Object/**',
+            // Standalone scripts run without application modules.
+            'obsidian-sync/src/vault-tools/csv/queryWorker.cjs',
+            'projects/**',
+        ],
+        rules: {
+            'no-restricted-properties': [
+                'error',
+                ...UNTYPED_OBJECT_HELPERS.map(([
+                    property,
+                    replacement,
+                ]) => {
+                    return {
+                        object: 'Object',
+                        property,
+                        message: `Use the typed \`${replacement}\` from senaev-utils/src/utils/Object.`,
+                    };
+                }),
+                {
+                    property: 'hasOwnProperty',
+                    message: 'Use the typed `hasOwnProperty` from senaev-utils/src/utils/Object.',
                 },
             ],
         },
