@@ -16,20 +16,40 @@ import {
 
 describe('normalizeRootRelativePath', () => {
     it('reads a leading slash as the root and drops "./" and trailing slashes', () => {
-        const normalizeRootRelativePathResult3 = normalizeRootRelativePath('/src/a.ts', 'path', 'project');
+        const normalizeRootRelativePathResult3 = normalizeRootRelativePath({
+            input: '/src/a.ts',
+            field: 'path',
+            rootName: 'project',
+        });
 
         expect(normalizeRootRelativePathResult3).toBe('src/a.ts');
-        const normalizeRootRelativePathResult2 = normalizeRootRelativePath('./src/', 'path', 'project');
+        const normalizeRootRelativePathResult2 = normalizeRootRelativePath({
+            input: './src/',
+            field: 'path',
+            rootName: 'project',
+        });
 
         expect(normalizeRootRelativePathResult2).toBe('src');
-        const normalizeRootRelativePathResult = normalizeRootRelativePath('', 'path', 'project');
+        const normalizeRootRelativePathResult = normalizeRootRelativePath({
+            input: '',
+            field: 'path',
+            rootName: 'project',
+        });
 
         expect(normalizeRootRelativePathResult).toBe('');
     });
 
     it('names the root in the error for a path that climbs out of it', () => {
-        expect(() => normalizeRootRelativePath('src/../../x', 'path', 'project')).toThrow('"path" points outside the project');
-        expect(() => normalizeRootRelativePath('a\\b', 'path', 'project')).toThrow('forbidden character');
+        expect(() => normalizeRootRelativePath({
+            input: 'src/../../x',
+            field: 'path',
+            rootName: 'project',
+        })).toThrow('"path" points outside the project');
+        expect(() => normalizeRootRelativePath({
+            input: 'a\\b',
+            field: 'path',
+            rootName: 'project',
+        })).toThrow('forbidden character');
     });
 });
 
@@ -55,7 +75,11 @@ describe('file system checks', () => {
 
     it('returns the absolute path when there is no symlink on the way', async () => {
         const commandExecution = createCommandExecution();
-        const assertNoSymlinkOnPathResult = assertNoSymlinkOnPath(root, 'src', commandExecution);
+        const assertNoSymlinkOnPathResult = assertNoSymlinkOnPath({
+            root,
+            relativePath: 'src',
+            execution: commandExecution,
+        });
         const joined = join(root, 'src');
 
         await expect(assertNoSymlinkOnPathResult).resolves.toBe(joined);
@@ -68,14 +92,22 @@ describe('file system checks', () => {
         await symlink(joined, joined2);
 
         const commandExecution = createCommandExecution();
-        const assertNoSymlinkOnPathResult = assertNoSymlinkOnPath(root, 'link', commandExecution);
+        const assertNoSymlinkOnPathResult = assertNoSymlinkOnPath({
+            root,
+            relativePath: 'link',
+            execution: commandExecution,
+        });
 
         await expect(assertNoSymlinkOnPathResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });
 
     it('creates the missing folders for a new file', async () => {
         const commandExecution = createCommandExecution();
-        const prepareNewFilePathResult = prepareNewFilePath(root, 'src/a/b/c.ts', commandExecution);
+        const prepareNewFilePathResult = prepareNewFilePath({
+            root,
+            relativePath: 'src/a/b/c.ts',
+            execution: commandExecution,
+        });
         const joined2 = join(root, 'src/a/b/c.ts');
 
         await expect(prepareNewFilePathResult).resolves.toBe(joined2);
@@ -92,7 +124,11 @@ describe('file system checks', () => {
         await symlink(joined, joined2);
 
         const commandExecution = createCommandExecution();
-        const prepareNewFilePathResult = prepareNewFilePath(root, 'link/new/c.ts', commandExecution);
+        const prepareNewFilePathResult = prepareNewFilePath({
+            root,
+            relativePath: 'link/new/c.ts',
+            execution: commandExecution,
+        });
 
         await expect(prepareNewFilePathResult).rejects.toMatchObject({ code: 'forbidden_path' });
     });

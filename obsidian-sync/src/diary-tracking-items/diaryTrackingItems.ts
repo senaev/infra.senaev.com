@@ -4,16 +4,16 @@ import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateStri
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState, type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
+import { MAX_FILE_BYTES } from '../vault-tools/access/vaultFiles';
 import { readDailyContentSource, readTrackingItems } from '../vault-tools/diaryTracking/dailyContentSource';
 import { findExistingNote } from '../vault-tools/diaryTracking/findExistingNote';
 import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';
@@ -29,7 +29,11 @@ async function readDailyNoteFrontmatter(config: VaultToolsConfig, date: DateStri
         return undefined;
     }
 
-    const content = await readTextFile(absolutePath, execution);
+    const content = await readTextFile({
+        path: absolutePath,
+        execution,
+        maxBytes: MAX_FILE_BYTES,
+    });
 
     return parseNoteFrontmatter(content) ?? {};
 }
@@ -119,14 +123,9 @@ export async function setDiaryTrackingItemsMessageId(
         throw new CommandError('not_found', `There is no daily note for ${date}`);
     }
 
-    await withExclusiveFileWrite(absolutePath, async () => {
-        const before = await readTextFile(absolutePath, execution);
-        const after = setFrontmatterProperties(before, { [DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY]: messageId });
-
-        if (after === before) {
-            return;
-        }
-
-        await replaceFileAtomically(absolutePath, after, execution.signal, () => execution.changedPath(path));
-    }, execution);
+    await updateTextFileExclusively({
+        absolutePath,
+        update: (content) => setFrontmatterProperties(content, { [DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY]: messageId }),
+        execution,
+    });
 }

@@ -1,5 +1,46 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-17 16:55 UTC — Step 2 done: media in `/mnt/sdb1/media`, moves work
+
+#469 (merged 2026-12-12) gave Filebrowser and WebDAV three separate mounts: `downloads`,
+`never_remove`, `converted-for-mobile`. The user then reported that moving a folder from
+`downloads/completed` to `never_remove` failed in both apps: a move across two mounts is a
+`rename()` that the kernel refuses (`EXDEV`), and neither app falls back to copy. A single mount
+of the qBittorrent volume would have exposed its `config` (WebUI password hash, and settings that
+can run a program on torrent completion), so the user chose to move the media out of it (#492).
+
+The data moved on senaev-media before the merge, by node-shell, as a rename on one file system
+(the user rejected the first version, which left symlinks at the old paths). Output:
+
+```
+/mnt/sdb1/media:
+drwxr-xr-x 4 root root 4096 Dec 17 16:37 .
+drwxr-xr-x 7 1000 1000 4096 Jun  6  2026 downloads
+drwxr-xr-x 7 1000 1000 4096 Dec  7 16:09 never_remove
+...
+/mnt/sdb1/volumes/qbittorrent:
+drwxr-xr-x 4 1000 1000 4096 Apr 20  2026 config
+```
+
+After the deploy of #492, on hetzner:
+
+```
+filebrowser-85888b5fb4-grhhw          1/1   Running   0   10m   senaev-media
+jellyfin-767689c6d6-vgz62             1/1   Running   0   10m   senaev-media
+media-server-helper-65bf7c4656-4q2pf  1/1   Running   0   10m   senaev-media
+qbittorrent-787f6d6b4b-s7q7v          2/2   Running   0   10m   senaev-media
+webdav-senaev-ru-8df9d458f-z62vx      1/1   Running   0   10m   senaev-media
+== filebrowser /data
+drwxr-xr-x    7 1000     1000          4096 Jun  6  2026 downloads
+drwxr-xr-x    7 1000     1000          4096 Dec  7 16:09 never_remove
+== old paths on senaev-media (should be only config)
+/mnt/sdb1/volumes/filebrowser/config /mnt/sdb1/media
+```
+
+qBittorrent and Jellyfin listed the same files at their old container paths, and the recent logs
+had no errors. The last line lists Filebrowser's host paths: its config and the media folder. The
+user then moved a folder from `downloads/completed` to `never_remove` in both apps: it works.
+
 ## 2026-12-12 13:10 UTC — Jellyfin transcodes with QSV without privileged mode
 
 A forced transcode on the phone started ffmpeg with the Intel GPU from the device plugin. The

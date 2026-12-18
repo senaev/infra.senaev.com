@@ -12,18 +12,17 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
 }
 
 /**
- * Reads the reply of an API that answers `{ status: "ok", ... }` or
- * `{ status: "error", message }`. Returns the JSON body of a successful reply, or `{}` when
- * it has no JSON object body (such as `204`, or a plain-text `201 Created`). Throws for an
- * HTTP error or `status: "error"`; the error text is the `message` of the reply when it has
- * one, so it can be shown to a person as it is.
+ * Reads the reply of one of our APIs. The HTTP status alone tells success from failure: the
+ * `status` field of the body is not checked. Returns the JSON body of a successful reply, or `{}`
+ * when it has no JSON object body (such as `204`, or a plain-text `201 Created`). Throws for an
+ * HTTP error; the error text is the `message` of the reply when it has one, so it can be shown
+ * to a person as it is.
  */
 export async function readStatusResponse(response: Response): Promise<Record<string, unknown>> {
     const text = await response.text();
     const body = parseJsonObject(text);
-    const isSuccess = response.ok && body?.status !== 'error';
 
-    if (isSuccess) {
+    if (response.ok) {
         return body ?? {};
     }
 

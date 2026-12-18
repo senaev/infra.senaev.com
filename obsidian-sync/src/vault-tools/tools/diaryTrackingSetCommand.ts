@@ -1,10 +1,12 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import {
+    assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
+} from 'senaev-utils/src/files/readTextFile';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
@@ -13,7 +15,6 @@ import {
     invalidDiaryTrackingValue,
     readDiaryTrackingValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import { readDailyContentSource, readTrackingItems } from '../diaryTracking/dailyContentSource';
@@ -80,7 +81,11 @@ async function planNote(
         throw new CommandError('not_found', `There is no daily note for ${date}: nothing was expected that day`);
     }
 
-    const before = await readTextFile(absolutePath, execution);
+    const before = await readTextFile({
+        path: absolutePath,
+        execution,
+        maxBytes: MAX_TEXT_FILE_BYTES,
+    });
     const frontmatter = parseNoteFrontmatter(before) ?? undefined;
     const changes: Change[] = [];
 
@@ -108,6 +113,9 @@ async function planNote(
     }
 
     const after = changes.length === 0 ? before : setFrontmatterValues(before, newValues);
+
+    // Checked while planning, so an invalid note fails the call before any note is written.
+    assertWritableText(after);
 
     return {
         date,
@@ -149,52 +157,60 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
     }
 
     const dates = [...valuesByDate.keys()];
-    const absolutePaths = dates.map((date) => {
+    // Every note is reserved before it is read for the plan, so no other write of this process
+    // changes it between the plan and the write, and a note that another write holds fails the call
+    // before any value is written.
+    const lockPaths = dates.map((date) => {
         const path = dailyNotePath(date);
 
         return join(config.root, path);
     });
+    const results = await withExclusiveFileWrites({
+        paths: lockPaths,
+        execution,
+        run: async () => {
+            const notes: PlannedNote[] = [];
 
-    return await withExclusiveFileWrites(absolutePaths, async () => {
-        const notes: PlannedNote[] = [];
-
-        for (const date of dates) {
-            await execution.checkpoint();
-            const values = valuesByDate.get(date) ?? [];
-            const note = await planNote(config, date, values, execution);
-
-            notes.push(note);
-        }
-
-        const results = [];
-
-        for (const note of notes) {
-            const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
-
-            if (note.changes.length > 0) {
+            for (const date of dates) {
                 await execution.checkpoint();
-                const current = await readFile(note.absolutePath, {
-                    encoding: 'utf8',
-                    signal: execution.signal,
-                });
+                const values = valuesByDate.get(date) ?? [];
+                const note = await planNote(config, date, values, execution);
 
-                if (current !== note.before) {
-                    throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
-                }
-
-                await replaceFileAtomically(note.absolutePath, note.after, execution.signal, () => execution.changedPath(note.path));
+                notes.push(note);
             }
 
-            results.push({
-                date: note.date,
-                path: note.path,
-                changes: note.changes,
-                ...diff,
-            });
-        }
+            const writtenNotes = [];
 
-        return { notes: results };
-    }, execution);
+            for (const note of notes) {
+                const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
+
+                if (note.changes.length > 0) {
+                    await updateTextFileExclusively({
+                        absolutePath: note.absolutePath,
+                        update: (current) => {
+                            if (current !== note.before) {
+                                throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
+                            }
+
+                            return note.after;
+                        },
+                        execution,
+                    });
+                }
+
+                writtenNotes.push({
+                    date: note.date,
+                    path: note.path,
+                    changes: note.changes,
+                    ...diff,
+                });
+            }
+
+            return writtenNotes;
+        },
+    });
+
+    return { notes: results };
 }
 
 export type DiaryTrackingSetCommandResult = Awaited<ReturnType<typeof diaryTrackingSetCommand>>;

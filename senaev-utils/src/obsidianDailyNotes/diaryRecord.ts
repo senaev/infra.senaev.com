@@ -23,7 +23,10 @@ export function formatRecordTimestamp(now: Date, timeZone: string = RECORD_TIME_
     return `${read('year')}-${read('month')}-${read('day')} ${read('hour')}:${read('minute')}`;
 }
 
-/** The timestamp link that starts the first diary record of `day` written in one call. */
+/** The mark that starts every diary record except the first one of a call, which has the timestamp link. */
+export const DIARY_RECORD_MIC = '🎙️ ';
+
+/** The timestamp link that starts the first diary record written in one call. */
 export function formatDiaryRecordStart(day: string, now: Date): string {
     return `[[${day}|🎙️ ${formatRecordTimestamp(now)}]]: `;
 }

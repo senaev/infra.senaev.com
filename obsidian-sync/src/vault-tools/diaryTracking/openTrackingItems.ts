@@ -16,6 +16,7 @@ import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultTo
 import { logger } from '../../logger';
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
+import { MAX_FILE_BYTES } from '../access/vaultFiles';
 
 import { findExistingNote } from './findExistingNote';
 
@@ -45,7 +46,11 @@ async function readDailyFrontmatter(config: VaultToolsConfig, path: string, exec
             return undefined;
         }
 
-        const content = await readTextFile(absolutePath, execution);
+        const content = await readTextFile({
+            path: absolutePath,
+            execution,
+            maxBytes: MAX_FILE_BYTES,
+        });
 
         return parseNoteFrontmatter(content) ?? undefined;
     } catch {

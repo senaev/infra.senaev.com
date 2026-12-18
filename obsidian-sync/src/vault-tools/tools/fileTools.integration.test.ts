@@ -224,7 +224,7 @@ describe('file upload', () => {
 
 describe('file lifecycle', () => {
     it('classifies text by case-insensitive extension and preserves control characters', async () => {
-        const text = '\u001b[31mred\u001b[0m\u0000';
+        const text = '\u001b[31mred\u001b[0m\u0007';
 
         vault = await createTestVault({
             'a.TXT': text,
@@ -232,6 +232,8 @@ describe('file lifecycle', () => {
             'a.CSV': text,
             'a.unknown': 'plain ASCII text',
             'no-extension': 'plain ASCII text',
+            // A NUL byte makes a file binary whatever its extension, as in code-tools.
+            'nul.md': 'text\u0000',
         });
         for (const path of [
             'a.TXT',
@@ -249,6 +251,7 @@ describe('file lifecycle', () => {
         for (const path of [
             'a.unknown',
             'no-extension',
+            'nul.md',
         ]) {
             const result = await readTool(vault.config, { paths: [path] });
 
