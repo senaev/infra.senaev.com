@@ -1,5 +1,13 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-18 — Step 3(b) skipped: the agents stay root
+
+#508 added a per-workspace `runAsUser` (1000 for `senaev`), moved HOME out of `/root`, and planned a
+one-time `chown -R 1000:1000` of the workspace folders on senaev-madrid. CI and the Codex review
+were clean. Before the merge the user decided to skip this step: the agents keep running as root,
+and a non-root uid stays the decision of whoever runs a workspace. #508 was closed without the
+merge; nothing changed on the node.
+
 ## 2026-12-18 13:18 UTC — Workspace folders renamed (#500)
 
 The user approved #500. After its CI passed, node-shell on senaev-madrid renamed the four folders
