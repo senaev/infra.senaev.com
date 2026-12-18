@@ -2,7 +2,7 @@ import { App, TFile } from 'obsidian';
 import { readDiaryCheckValue, type DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { formatDailyNoteBasename, getDailyNotePath } from './dailyNotePath';
 import { undoneReasons } from './headerTooltip';
-import { hasSexMention } from './noteBodyMentions';
+import { findUndesiredWords } from './undesiredWords';
 
 /** Yesterday's daily note, if it exists. */
 export interface YesterdayNav {
@@ -32,10 +32,10 @@ export interface DailyHeaderNav {
 	tomorrow: TomorrowNav;
 }
 
-/** Whether the daily note at `path` mentions "sex" in its body. */
-export async function noteMentionsSex(app: App, path: string): Promise<boolean> {
+/** The undesired words (`UNDESIRED_WORDS`) that the body of the daily note at `path` has. */
+export async function findNoteUndesiredWords(app: App, path: string): Promise<string[]> {
 	const file = app.vault.getAbstractFileByPath(path);
-	return file instanceof TFile && hasSexMention(await app.vault.cachedRead(file));
+	return file instanceof TFile ? findUndesiredWords(await app.vault.cachedRead(file)) : [];
 }
 
 /**

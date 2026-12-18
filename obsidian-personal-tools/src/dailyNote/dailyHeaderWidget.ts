@@ -1,7 +1,7 @@
 import { App } from 'obsidian';
 import type { DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
-import { getDailyHeaderNav, noteMentionsSex } from './dailyHeaderNav';
-import { headerTooltip, SEX_MENTION_REASON } from './headerTooltip';
+import { findNoteUndesiredWords, getDailyHeaderNav } from './dailyHeaderNav';
+import { headerTooltip, undesiredWordsReason } from './headerTooltip';
 import { attachInternalLink } from './internalLink';
 
 const NBSP = '\u00A0';
@@ -9,7 +9,7 @@ const NBSP = '\u00A0';
 /**
  * Renders the previous/current/next-day navigation row for `noteDate` into
  * `containerEl`: `⬅️ Weekday ➡️` (or `👈` if yesterday has an unchecked
- * reminder or a diary check of `checks` that is not marked, or mentions "sex" in its body, `⏺️` if tomorrow's note doesn't exist yet). Clicking the weekday
+ * reminder or a diary check of `checks` that is not marked, or has an undesired word (`UNDESIRED_WORDS`) in its body, `⏺️` if tomorrow's note doesn't exist yet). Clicking the weekday
  * name always jumps to today's actual daily note. Each link has the day it opens as its tooltip,
  * and `👈` also says why that day is not finished.
  *
@@ -33,11 +33,11 @@ export function renderDailyHeaderWidget(app: App, containerEl: HTMLElement, note
 		containerEl.createSpan({ text: NBSP });
 
 		// Reading the note is async, so the arrow is upgraded once the answer is in.
-		noteMentionsSex(app, nav.yesterday.path)
-			.then((mentionsSex) => {
-				if (mentionsSex) {
+		findNoteUndesiredWords(app, nav.yesterday.path)
+			.then((words) => {
+				if (words.length > 0) {
 					link.setText('👈');
-					link.setAttribute('aria-label', headerTooltip(day, [...reasons, SEX_MENTION_REASON]));
+					link.setAttribute('aria-label', headerTooltip(day, [...reasons, undesiredWordsReason(words)]));
 				}
 			})
 			.catch(() => { /* keep the arrow as it is */ });

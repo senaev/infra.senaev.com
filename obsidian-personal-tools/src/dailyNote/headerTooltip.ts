@@ -13,8 +13,10 @@ export function undoneReasons(uncheckedCount: number, unmarkedCheckLabels: reado
 	return reasons;
 }
 
-/** The reason that the body of the note mentions "sex". */
-export const SEX_MENTION_REASON = 'mentions "sex"';
+/** The reason that the body of the note has undesired words, e.g. `mentions "sex"`. */
+export function undesiredWordsReason(words: readonly string[]): string {
+	return `mentions ${words.map((word) => `"${word}"`).join(', ')}`;
+}
 
 /** The hover text of an arrow: the day it opens, then why that day is not finished, if it is not. */
 export function headerTooltip(day: string, reasons: readonly string[]): string {
