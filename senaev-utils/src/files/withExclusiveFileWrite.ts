@@ -8,8 +8,18 @@ import type { AbsolutePath } from '../types/Path/AbsolutePath';
 const reserved = new Map<AbsolutePath, CommandExecution>();
 
 /** Runs `run` as the only write to `path` in this process; see `withExclusiveFileWrites`. */
-export async function withExclusiveFileWrite<T>(path: AbsolutePath, run: () => Promise<T>, execution: CommandExecution): Promise<T> {
-    return await withExclusiveFileWrites([path], run, execution);
+export async function withExclusiveFileWrite<T>({
+    path, execution, run,
+}: {
+    path: AbsolutePath;
+    execution: CommandExecution;
+    run: () => Promise<T>;
+}): Promise<T> {
+    return await withExclusiveFileWrites({
+        paths: [path],
+        execution,
+        run,
+    });
 }
 
 /**
@@ -20,7 +30,13 @@ export async function withExclusiveFileWrite<T>(path: AbsolutePath, run: () => P
  * A path that the same execution already holds is used as it is, so a command can reserve all its
  * files first and then write each one with a helper that takes the lock itself.
  */
-export async function withExclusiveFileWrites<T>(paths: readonly AbsolutePath[], run: () => Promise<T>, execution: CommandExecution): Promise<T> {
+export async function withExclusiveFileWrites<T>({
+    paths, execution, run,
+}: {
+    paths: readonly AbsolutePath[];
+    execution: CommandExecution;
+    run: () => Promise<T>;
+}): Promise<T> {
     await execution.checkpoint();
     if (paths.some((path) => reserved.has(path) && reserved.get(path) !== execution)) {
         throw new CommandError('conflict', 'Another write of this file is in progress');

@@ -17,21 +17,25 @@ import { hasRecord, insertRecordAfterHeader } from './insertRecordAfterHeader';
 export async function prependRecommendationsRecord(heading: string, text: string): Promise<boolean> {
     const execution = createCommandExecution();
 
-    return await withExclusiveFileWrite(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, async () => {
-        const content = await readFile(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, 'utf8');
+    return await withExclusiveFileWrite({
+        path: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
+        execution,
+        run: async () => {
+            const content = await readFile(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, 'utf8');
 
-        if (hasRecord(content, heading)) {
-            return false;
-        }
+            if (hasRecord(content, heading)) {
+                return false;
+            }
 
-        const updatedContent = insertRecordAfterHeader(content, heading, text);
+            const updatedContent = insertRecordAfterHeader(content, heading, text);
 
-        await replaceFileAtomically({
-            absolutePath: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
-            content: updatedContent,
-            signal: undefined,
-        });
+            await replaceFileAtomically({
+                absolutePath: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
+                content: updatedContent,
+                signal: undefined,
+            });
 
-        return true;
-    }, execution);
+            return true;
+        },
+    });
 }

@@ -47,31 +47,39 @@ describe('explicit file execution capabilities', () => {
         const execution = createCommandExecution({ updateChangedFilesList: (path) => ownChanges.add(path) });
 
         await writeFile(file, 'before');
-        const result = await withExclusiveFileWrite(file, async () => {
-            const before = await readTextFile({
-                path: file,
-                execution,
-                maxBytes: MAX_TEXT_FILE_BYTES,
-            });
-            const after = await replaceExactlyOnceAsync(before, 'before', 'after', { execution });
-            const diff = await createFileDiffAsync('sample.md', before, after, execution);
+        const result = await withExclusiveFileWrite({
+            path: file,
+            execution,
+            run: async () => {
+                const before = await readTextFile({
+                    path: file,
+                    execution,
+                    maxBytes: MAX_TEXT_FILE_BYTES,
+                });
+                const after = await replaceExactlyOnceAsync(before, 'before', 'after', { execution });
+                const diff = await createFileDiffAsync('sample.md', before, after, execution);
 
-            await replaceFileAtomically({
-                absolutePath: file,
-                content: after,
-                signal: execution.signal,
-            });
-            execution.updateChangedFilesList('sample.md');
+                await replaceFileAtomically({
+                    absolutePath: file,
+                    content: after,
+                    signal: execution.signal,
+                });
+                execution.updateChangedFilesList('sample.md');
 
-            return diff;
-        }, execution);
+                return diff;
+            },
+        });
 
         const contents2 = await readFile(file, 'utf8');
 
         expect(contents2).toBe('after');
         expect(result.diff).toContain('+after');
         expect([...ownChanges]).toEqual(['sample.md']);
-        const newPath = await prepareNewFilePath(root, 'new/child.md', execution);
+        const newPath = await prepareNewFilePath({
+            root,
+            relativePath: 'new/child.md',
+            execution,
+        });
 
         const joined = join(root, 'new/child.md');
 
@@ -128,12 +136,20 @@ describe('explicit file execution capabilities', () => {
         const fileDiffAsync = createFileDiffAsync('note', 'old', 'new', execution);
 
         await expect(fileDiffAsync).rejects.toBe(reason);
-        const exclusiveWriteResult = withExclusiveFileWrite('reserved', run, execution);
+        const exclusiveWriteResult = withExclusiveFileWrite({
+            path: 'reserved',
+            execution,
+            run,
+        });
 
         await expect(exclusiveWriteResult).rejects.toBe(reason);
         expect(run).not.toHaveBeenCalled();
         const commandExecution = createCommandExecution();
-        const laterWrite = await withExclusiveFileWrite('reserved', () => Promise.resolve('available'), commandExecution);
+        const laterWrite = await withExclusiveFileWrite({
+            path: 'reserved',
+            execution: commandExecution,
+            run: () => Promise.resolve('available'),
+        });
 
         expect(laterWrite).toBe('available');
     });
@@ -146,11 +162,15 @@ describe('explicit file execution capabilities', () => {
             started = resolve;
         });
         const execution = createCommandExecution({ signal: controller.signal });
-        const running = withExclusiveFileWrite('active', async () => {
-            started();
-            await new Promise<void>((resolve) => execution.signal.addEventListener('abort', () => resolve(), { once: true }));
-            execution.throwIfAborted();
-        }, execution);
+        const running = withExclusiveFileWrite({
+            path: 'active',
+            execution,
+            run: async () => {
+                started();
+                await new Promise<void>((resolve) => execution.signal.addEventListener('abort', () => resolve(), { once: true }));
+                execution.throwIfAborted();
+            },
+        });
         const observed = running.catch((error: unknown) => error);
 
         try {
@@ -158,7 +178,11 @@ describe('explicit file execution capabilities', () => {
             controller.abort(reason);
             expect(await observed).toBe(reason);
             const commandExecution = createCommandExecution();
-            const exclusiveWriteResult = await withExclusiveFileWrite('active', () => Promise.resolve('released'), commandExecution);
+            const exclusiveWriteResult = await withExclusiveFileWrite({
+                path: 'active',
+                execution: commandExecution,
+                run: () => Promise.resolve('released'),
+            });
 
             expect(exclusiveWriteResult).toBe('released');
         } finally {

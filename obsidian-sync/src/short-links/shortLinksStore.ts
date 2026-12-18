@@ -93,34 +93,38 @@ export async function createShortLink(targetUrl: string): Promise<string> {
     return await withWriteLock(() => {
         const execution = createCommandExecution();
 
-        return withExclusiveFileWrite(SHORT_LINKS_FILE_PATH, async () => {
-            // Read again: the cache may be older than the file, and the whole file is written back.
-            cache = null;
-            const current = await ensureCacheFresh();
-            const table = current?.table ?? parseShortLinksCsv('');
-            const id = generateUniqueShortLinkId(table.links);
-            const content = appendShortLinkRow(current?.content ?? '', table.headers, id, targetUrl);
+        return withExclusiveFileWrite({
+            path: SHORT_LINKS_FILE_PATH,
+            execution,
+            run: async () => {
+                // Read again: the cache may be older than the file, and the whole file is written back.
+                cache = null;
+                const current = await ensureCacheFresh();
+                const table = current?.table ?? parseShortLinksCsv('');
+                const id = generateUniqueShortLinkId(table.links);
+                const content = appendShortLinkRow(current?.content ?? '', table.headers, id, targetUrl);
 
-            if (current === null) {
-                const linksDirectory = dirname(SHORT_LINKS_FILE_PATH);
+                if (current === null) {
+                    const linksDirectory = dirname(SHORT_LINKS_FILE_PATH);
 
-                await mkdir(linksDirectory, { recursive: true });
-                await createFileIfNotExists({
-                    absolutePath: SHORT_LINKS_FILE_PATH,
-                    content,
-                    signal: undefined,
-                });
-            } else {
-                await replaceFileAtomically({
-                    absolutePath: SHORT_LINKS_FILE_PATH,
-                    content,
-                    signal: undefined,
-                });
-            }
+                    await mkdir(linksDirectory, { recursive: true });
+                    await createFileIfNotExists({
+                        absolutePath: SHORT_LINKS_FILE_PATH,
+                        content,
+                        signal: undefined,
+                    });
+                } else {
+                    await replaceFileAtomically({
+                        absolutePath: SHORT_LINKS_FILE_PATH,
+                        content,
+                        signal: undefined,
+                    });
+                }
 
-            cache = null;
+                cache = null;
 
-            return id;
-        }, execution);
+                return id;
+            },
+        });
     });
 }

@@ -198,7 +198,11 @@ describe('diaryAppendTool', () => {
             release = resolve;
         });
         const holder = createCommandExecution();
-        const held = withExclusiveFileWrite(otherDayPath, () => gate, holder);
+        const held = withExclusiveFileWrite({
+            path: otherDayPath,
+            execution: holder,
+            run: () => gate,
+        });
 
         const diaryAppendResult = diaryAppendTool(config, {
             records: [

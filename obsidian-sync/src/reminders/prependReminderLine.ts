@@ -29,24 +29,28 @@ async function readOrEmpty(path: string): Promise<string> {
 export async function prependReminderLine(line: string): Promise<void> {
     const execution = createCommandExecution();
 
-    await withExclusiveFileWrite(REMINDERS_FILE_PATH, async () => {
-        const remindersDirectory = dirname(REMINDERS_FILE_PATH);
+    await withExclusiveFileWrite({
+        path: REMINDERS_FILE_PATH,
+        execution,
+        run: async () => {
+            const remindersDirectory = dirname(REMINDERS_FILE_PATH);
 
-        await mkdir(remindersDirectory, { recursive: true });
+            await mkdir(remindersDirectory, { recursive: true });
 
-        const remindersContent = await readOrEmpty(REMINDERS_FILE_PATH);
+            const remindersContent = await readOrEmpty(REMINDERS_FILE_PATH);
 
-        const { content } = insertLines(remindersContent, {
-            afterLine: 0,
-            blankLinesBefore: 0,
-            blankLinesAfter: 1,
-            lines: [line],
-        });
+            const { content } = insertLines(remindersContent, {
+                afterLine: 0,
+                blankLinesBefore: 0,
+                blankLinesAfter: 1,
+                lines: [line],
+            });
 
-        await replaceFileAtomically({
-            absolutePath: REMINDERS_FILE_PATH,
-            content,
-            signal: undefined,
-        });
-    }, execution);
+            await replaceFileAtomically({
+                absolutePath: REMINDERS_FILE_PATH,
+                content,
+                signal: undefined,
+            });
+        },
+    });
 }

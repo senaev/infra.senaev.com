@@ -56,7 +56,11 @@ async function readNote(config: VaultToolsConfig, request: ReadRequest, maxChars
     let raw: string;
 
     try {
-        raw = decodeText(request.path, data, isNote ? MAX_FILE_BYTES : MAX_TEXT_FILE_BYTES);
+        raw = decodeText({
+            path: request.path,
+            data,
+            maxBytes: isNote ? MAX_FILE_BYTES : MAX_TEXT_FILE_BYTES,
+        });
     } catch (error) {
         if (!(error instanceof CommandError) || error.code !== 'binary_file') {
             throw error;

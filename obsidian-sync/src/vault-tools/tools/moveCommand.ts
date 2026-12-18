@@ -218,7 +218,11 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
     const attachment = isNote ? null : sourceBytes;
 
     if (isNote) {
-        decodeText(path, sourceBytes, MAX_FILE_BYTES);
+        decodeText({
+            path,
+            data: sourceBytes,
+            maxBytes: MAX_FILE_BYTES,
+        });
     }
 
     if (isNote) {
@@ -237,113 +241,117 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
         throw new Error(`Could not read "${path}"`);
     }
 
-    return withExclusiveFileWrites([
-        oldAbsolutePath,
-        join(config.root, newPath),
-        ...updates.flatMap((update) => [
-            join(config.root, update.source),
-            join(config.root, update.target),
-        ]),
-    ], async () => {
-        if (attachment !== null) {
-            const existingBytes = await readFileBytes(oldAbsolutePath, execution);
-            const attachmentHash = hashBytes(attachment);
+    return withExclusiveFileWrites({
+        paths: [
+            oldAbsolutePath,
+            join(config.root, newPath),
+            ...updates.flatMap((update) => [
+                join(config.root, update.source),
+                join(config.root, update.target),
+            ]),
+        ],
+        execution,
+        run: async () => {
+            if (attachment !== null) {
+                const existingBytes = await readFileBytes(oldAbsolutePath, execution);
+                const attachmentHash = hashBytes(attachment);
 
-            assertByteHash(existingBytes, attachmentHash);
-        }
-
-        const diffResult = await collectDiffs(updates, execution);
-
-        for (const update of updates) {
-            const sourcePath = join(config.root, update.source);
-            const sourceText = await readTextFile({
-                path: sourcePath,
-                execution,
-                maxBytes: MAX_FILE_BYTES,
-            });
-            const priorHash = hashContent(update.before);
-
-            assertExpectedHash(sourceText, priorHash, 'note');
-        }
-
-        const newAbsolutePath = isNote
-            ? await prepareNewNote(config, newPath, execution)
-            : await prepareNewVaultFile(config, newPath, execution);
-        const movedContent = attachment ?? movedNote?.after;
-
-        if (movedContent === undefined) {
-            throw new Error('Missing move source');
-        }
-
-        const created = createFileIfNotExists({
-            absolutePath: newAbsolutePath,
-            content: movedContent,
-            signal: execution.signal,
-        });
-
-        await created.catch((error: unknown) => {
-            execution.throwIfAborted();
-            if (isAlreadyExistsError(error)) {
-                throw new CommandError('already_exists', `"${newPath}" already exists; choose another "newPath"`);
+                assertByteHash(existingBytes, attachmentHash);
             }
 
-            throw error;
-        });
-        execution.updateChangedFilesList(newPath);
+            const diffResult = await collectDiffs(updates, execution);
 
-        for (const update of updates) {
-            if (update !== movedNote) {
-                await execution.checkpoint();
-                const absolutePath = await resolveExistingNote(config, update.source, execution);
-
-                const currentText = await readTextFile({
-                    path: absolutePath,
+            for (const update of updates) {
+                const sourcePath = join(config.root, update.source);
+                const sourceText = await readTextFile({
+                    path: sourcePath,
                     execution,
                     maxBytes: MAX_FILE_BYTES,
                 });
-                const updateHash = hashContent(update.before);
+                const priorHash = hashContent(update.before);
 
-                assertExpectedHash(currentText, updateHash, 'note');
-                await replaceFileAtomically({
-                    absolutePath,
-                    content: update.after,
-                    signal: execution.signal,
-                });
-                execution.updateChangedFilesList(update.source);
+                assertExpectedHash(sourceText, priorHash, 'note');
             }
-        }
 
-        await execution.checkpoint();
-        if (attachment !== null) {
-            const currentAttachmentBytes = await readFileBytes(oldAbsolutePath, execution);
-            const expectedAttachmentHash = hashBytes(attachment);
+            const newAbsolutePath = isNote
+                ? await prepareNewNote(config, newPath, execution)
+                : await prepareNewVaultFile(config, newPath, execution);
+            const movedContent = attachment ?? movedNote?.after;
 
-            assertByteHash(currentAttachmentBytes, expectedAttachmentHash);
-        } else if (movedNote !== undefined) {
-            const sourceContent = await readTextFile({
-                path: oldAbsolutePath,
-                execution,
-                maxBytes: MAX_FILE_BYTES,
+            if (movedContent === undefined) {
+                throw new Error('Missing move source');
+            }
+
+            const created = createFileIfNotExists({
+                absolutePath: newAbsolutePath,
+                content: movedContent,
+                signal: execution.signal,
             });
-            const expectedMovedHash = hashContent(movedNote.before);
 
-            assertExpectedHash(sourceContent, expectedMovedHash, 'note');
-        }
+            await created.catch((error: unknown) => {
+                execution.throwIfAborted();
+                if (isAlreadyExistsError(error)) {
+                    throw new CommandError('already_exists', `"${newPath}" already exists; choose another "newPath"`);
+                }
 
-        await unlink(oldAbsolutePath);
-        execution.updateChangedFilesList(path);
+                throw error;
+            });
+            execution.updateChangedFilesList(newPath);
 
-        return {
-            path,
-            newPath,
-            changedNotes: updates.filter((update) => update.before !== update.after).length,
-            rewrittenLinks: updates.reduce((sum, update) => sum + update.rewrittenLinks, 0),
-            ...diffResult,
-            skippedLinkCount: skippedLinks.length,
-            skippedLinks: skippedLinks.slice(0, MAX_REPORTED_SKIPPED_LINKS),
-            ...notes.scan,
-        };
-    }, execution);
+            for (const update of updates) {
+                if (update !== movedNote) {
+                    await execution.checkpoint();
+                    const absolutePath = await resolveExistingNote(config, update.source, execution);
+
+                    const currentText = await readTextFile({
+                        path: absolutePath,
+                        execution,
+                        maxBytes: MAX_FILE_BYTES,
+                    });
+                    const updateHash = hashContent(update.before);
+
+                    assertExpectedHash(currentText, updateHash, 'note');
+                    await replaceFileAtomically({
+                        absolutePath,
+                        content: update.after,
+                        signal: execution.signal,
+                    });
+                    execution.updateChangedFilesList(update.source);
+                }
+            }
+
+            await execution.checkpoint();
+            if (attachment !== null) {
+                const currentAttachmentBytes = await readFileBytes(oldAbsolutePath, execution);
+                const expectedAttachmentHash = hashBytes(attachment);
+
+                assertByteHash(currentAttachmentBytes, expectedAttachmentHash);
+            } else if (movedNote !== undefined) {
+                const sourceContent = await readTextFile({
+                    path: oldAbsolutePath,
+                    execution,
+                    maxBytes: MAX_FILE_BYTES,
+                });
+                const expectedMovedHash = hashContent(movedNote.before);
+
+                assertExpectedHash(sourceContent, expectedMovedHash, 'note');
+            }
+
+            await unlink(oldAbsolutePath);
+            execution.updateChangedFilesList(path);
+
+            return {
+                path,
+                newPath,
+                changedNotes: updates.filter((update) => update.before !== update.after).length,
+                rewrittenLinks: updates.reduce((sum, update) => sum + update.rewrittenLinks, 0),
+                ...diffResult,
+                skippedLinkCount: skippedLinks.length,
+                skippedLinks: skippedLinks.slice(0, MAX_REPORTED_SKIPPED_LINKS),
+                ...notes.scan,
+            };
+        },
+    });
 }
 
 export type MoveCommandResult = Awaited<ReturnType<typeof moveCommand>>;

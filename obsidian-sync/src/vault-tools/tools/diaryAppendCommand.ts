@@ -184,17 +184,21 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
     // Every note is reserved before the first write, so a note that another write holds fails the
     // call before any record is written, and a retry does not add the records twice.
     const lockPaths = notes.map((note) => note.absolutePath ?? join(config.root, note.path));
-    const written = await withExclusiveFileWrites(lockPaths, async () => {
-        const writtenNotes = [];
+    const written = await withExclusiveFileWrites({
+        paths: lockPaths,
+        execution,
+        run: async () => {
+            const writtenNotes = [];
 
-        for (const note of notes) {
-            const writtenNote = await writeNote(config, note, execution);
+            for (const note of notes) {
+                const writtenNote = await writeNote(config, note, execution);
 
-            writtenNotes.push(writtenNote);
-        }
+                writtenNotes.push(writtenNote);
+            }
 
-        return writtenNotes;
-    }, execution);
+            return writtenNotes;
+        },
+    });
 
     const recordDates = input.records.map(({ date }) => date);
     const items = readTrackingItems(source);

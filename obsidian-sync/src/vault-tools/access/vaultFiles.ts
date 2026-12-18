@@ -48,7 +48,11 @@ export async function resolveExistingFile(config: VaultToolsConfig, input: strin
 
     assertFilePath(config, path);
     try {
-        const absolute = await assertNoSymlinkOnPath(config.root, path, execution);
+        const absolute = await assertNoSymlinkOnPath({
+            root: config.root,
+            relativePath: path,
+            execution,
+        });
 
         if (!(await stat(absolute)).isFile()) {
             throw new CommandError('not_found', 'Path is not a regular file');
@@ -68,7 +72,11 @@ export async function resolveExistingFile(config: VaultToolsConfig, input: strin
 export function prepareNewVaultFile(config: VaultToolsConfig, path: string, execution: CommandExecution): Promise<string> {
     assertFilePath(config, path);
 
-    return prepareNewFilePath(config.root, path, execution);
+    return prepareNewFilePath({
+        root: config.root,
+        relativePath: path,
+        execution,
+    });
 }
 
 export function hashBytes(data: Uint8Array): string {
@@ -128,7 +136,13 @@ export function assertTextFileType(path: string): void {
  * Decodes a text file of the vault with the checks of `decodeTextFile`. Edits allow
  * `MAX_TEXT_FILE_BYTES`; reading and moving a note allow up to `MAX_FILE_BYTES`.
  */
-export function decodeText(path: string, data: Uint8Array, maxBytes: Bytes): string {
+export function decodeText({
+    path, data, maxBytes,
+}: {
+    path: string;
+    data: Uint8Array;
+    maxBytes: Bytes;
+}): string {
     assertTextFileType(path);
 
     return decodeTextFile(data, maxBytes);

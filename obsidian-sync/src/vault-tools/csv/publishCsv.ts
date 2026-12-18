@@ -20,64 +20,68 @@ export type CsvPublication = { path: string; expectedHash: string | null; origin
 export function publishCsv(config: VaultToolsConfig, input: CsvPublication, execution: CommandExecution) {
     const absolutePath = join(config.root, input.path);
 
-    return withExclusiveFileWrite(absolutePath, async () => {
-        const target = input.expectedHash === null
-            ? await prepareNewVaultFile(config, input.path, execution)
-            : await resolveExistingFile(config, input.path, execution);
-        const changed = input.expectedHash === null || input.csv !== input.original;
+    return withExclusiveFileWrite({
+        path: absolutePath,
+        execution,
+        run: async () => {
+            const target = input.expectedHash === null
+                ? await prepareNewVaultFile(config, input.path, execution)
+                : await resolveExistingFile(config, input.path, execution);
+            const changed = input.expectedHash === null || input.csv !== input.original;
 
-        if (input.expectedHash !== null) {
-            const fresh = await readDownloadFile(config, input.path, execution, {
-                offset: 0,
-                length: 0,
-                maxBytes: 10485760,
-            });
-
-            if (fresh.hash !== input.expectedHash) {
-                throw new CommandError('conflict', 'CSV changed; read it again before retrying', {
-                    currentHash: fresh.hash,
-                    hash: fresh.hash,
+            if (input.expectedHash !== null) {
+                const fresh = await readDownloadFile(config, input.path, execution, {
+                    offset: 0,
+                    length: 0,
+                    maxBytes: 10485760,
                 });
-            }
-        }
 
-        if (input.paramsHash !== undefined && (await readCsvParams(config, input.path, execution)).hash !== input.paramsHash) {
-            throw new CommandError('conflict', 'CSV params changed; retry with the current settings');
-        }
-
-        execution.throwIfAborted();
-        if (changed) {
-            try {
-                if (input.expectedHash === null) {
-                    await createFileIfNotExists({
-                        absolutePath: target,
-                        content: input.csv,
-                        signal: execution.signal,
-                    });
-                } else {
-                    await replaceFileAtomically({
-                        absolutePath: target,
-                        content: input.csv,
-                        signal: execution.signal,
+                if (fresh.hash !== input.expectedHash) {
+                    throw new CommandError('conflict', 'CSV changed; read it again before retrying', {
+                        currentHash: fresh.hash,
+                        hash: fresh.hash,
                     });
                 }
-            } catch (error) {
-                if (isAlreadyExistsError(error)) {
-                    throw new CommandError('conflict', 'CSV already exists; read its current hash before editing');
-                }
-
-                throw error;
             }
 
-            execution.updateChangedFilesList(input.path);
-        }
+            if (input.paramsHash !== undefined && (await readCsvParams(config, input.path, execution)).hash !== input.paramsHash) {
+                throw new CommandError('conflict', 'CSV params changed; retry with the current settings');
+            }
 
-        const csvBytes = Buffer.from(input.csv);
+            execution.throwIfAborted();
+            if (changed) {
+                try {
+                    if (input.expectedHash === null) {
+                        await createFileIfNotExists({
+                            absolutePath: target,
+                            content: input.csv,
+                            signal: execution.signal,
+                        });
+                    } else {
+                        await replaceFileAtomically({
+                            absolutePath: target,
+                            content: input.csv,
+                            signal: execution.signal,
+                        });
+                    }
+                } catch (error) {
+                    if (isAlreadyExistsError(error)) {
+                        throw new CommandError('conflict', 'CSV already exists; read its current hash before editing');
+                    }
 
-        return {
-            changed,
-            hash: hashBytes(csvBytes),
-            size: Buffer.byteLength(input.csv),
-        };
-    }, execution);
+                    throw error;
+                }
+
+                execution.updateChangedFilesList(input.path);
+            }
+
+            const csvBytes = Buffer.from(input.csv);
+
+            return {
+                changed,
+                hash: hashBytes(csvBytes),
+                size: Buffer.byteLength(input.csv),
+            };
+        },
+    });
 }

@@ -94,7 +94,11 @@ export async function writeCommand(_config: CodeToolsConfig, input: WriteCommand
 
     // A replacement takes the lock of the file inside updateTextFileExclusively.
     const { original, diff } = expectedHash === undefined
-        ? await withExclusiveFileWrite(target, () => createFile(path, content, execution), execution)
+        ? await withExclusiveFileWrite({
+            path: target,
+            execution,
+            run: () => createFile(path, content, execution),
+        })
         : await replaceFile({
             path,
             target,

@@ -155,44 +155,48 @@ export async function downloadFile(input: string, target: string, execution: Com
 async function upload(config: VaultToolsConfig, input: Input, execution: CommandExecution) {
     const absolute = await prepareNewVaultFile(config, input.path, execution);
 
-    return withExclusiveFileWrite(absolute, async () => {
-        const existing = await lstat(absolute).catch((error: unknown) => {
-            if (isNotFoundError(error)) {
-                return null;
-            }
+    return withExclusiveFileWrite({
+        path: absolute,
+        execution,
+        run: async () => {
+            const existing = await lstat(absolute).catch((error: unknown) => {
+                if (isNotFoundError(error)) {
+                    return null;
+                }
 
-            throw error;
-        });
+                throw error;
+            });
 
-        if (existing !== null) {
-            throw new CommandError('already_exists', 'Destination exists; upload to a different path');
-        }
-
-        const targetDirectory = dirname(absolute);
-
-        const temporary = join(targetDirectory, `.upload-${randomUUID()}.tmp`);
-
-        try {
-            const result = await downloadFile(input.downloadUrl, temporary, execution);
-
-            execution.throwIfAborted();
-            await link(temporary, absolute);
-            execution.updateChangedFilesList(input.path);
-
-            return {
-                path: input.path,
-                ...result,
-            };
-        } catch (error) {
-            if (isAlreadyExistsError(error)) {
+            if (existing !== null) {
                 throw new CommandError('already_exists', 'Destination exists; upload to a different path');
             }
 
-            throw error;
-        } finally {
-            await rm(temporary, { force: true });
-        }
-    }, execution);
+            const targetDirectory = dirname(absolute);
+
+            const temporary = join(targetDirectory, `.upload-${randomUUID()}.tmp`);
+
+            try {
+                const result = await downloadFile(input.downloadUrl, temporary, execution);
+
+                execution.throwIfAborted();
+                await link(temporary, absolute);
+                execution.updateChangedFilesList(input.path);
+
+                return {
+                    path: input.path,
+                    ...result,
+                };
+            } catch (error) {
+                if (isAlreadyExistsError(error)) {
+                    throw new CommandError('already_exists', 'Destination exists; upload to a different path');
+                }
+
+                throw error;
+            } finally {
+                await rm(temporary, { force: true });
+            }
+        },
+    });
 }
 
 export const uploadTool = createCommandAdapter(parse, upload);

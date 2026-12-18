@@ -168,36 +168,40 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
     // Every note is reserved before the first write, so a note that another write holds fails the
     // call before any value is written.
     const lockPaths = notes.map((note) => note.absolutePath);
-    const results = await withExclusiveFileWrites(lockPaths, async () => {
-        const writtenNotes = [];
+    const results = await withExclusiveFileWrites({
+        paths: lockPaths,
+        execution,
+        run: async () => {
+            const writtenNotes = [];
 
-        for (const note of notes) {
-            const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
+            for (const note of notes) {
+                const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
 
-            if (note.changes.length > 0) {
-                await updateTextFileExclusively({
-                    absolutePath: note.absolutePath,
-                    update: (current) => {
-                        if (current !== note.before) {
-                            throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
-                        }
+                if (note.changes.length > 0) {
+                    await updateTextFileExclusively({
+                        absolutePath: note.absolutePath,
+                        update: (current) => {
+                            if (current !== note.before) {
+                                throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
+                            }
 
-                        return note.after;
-                    },
-                    execution,
+                            return note.after;
+                        },
+                        execution,
+                    });
+                }
+
+                writtenNotes.push({
+                    date: note.date,
+                    path: note.path,
+                    changes: note.changes,
+                    ...diff,
                 });
             }
 
-            writtenNotes.push({
-                date: note.date,
-                path: note.path,
-                changes: note.changes,
-                ...diff,
-            });
-        }
-
-        return writtenNotes;
-    }, execution);
+            return writtenNotes;
+        },
+    });
 
     return { notes: results };
 }
