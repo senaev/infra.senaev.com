@@ -74,7 +74,7 @@ spec:
 {{- if .Values.codex.remoteControl }}
             # The control socket of the Codex daemon, for /codex_pair (see _codex.tpl).
             - name: codex-daemon-socket
-              mountPath: /tmp/codex-daemon-0
+              mountPath: /tmp/codex-daemon-{{ include "senaev-com.llmWorkspace.uid" . }}
 {{- end }}
 {{- end }}
       volumes:

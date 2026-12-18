@@ -103,6 +103,9 @@ spec:
               value: placeholder-llm-secrets-adds-the-real-key
             - name: OMP_DEFAULT_MODEL
               value: {{ printf "%s/%s" $agent.defaultModel.provider $agent.defaultModel.id | quote }}
+            # Not /root, which another uid cannot enter (runAsUser of the workspace).
+            - name: HOME
+              value: /home/omp
 {{- include "senaev-com.llmWorkspace.gitEnv" . | nindent 12 }}
 {{ include "senaev-com.llmWorkspace.llmSecrets.apiKeyPlaceholders" $agent | indent 12 }}
           startupProbe:
@@ -124,8 +127,11 @@ spec:
             failureThreshold: 6
           volumeMounts:
 {{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "gitTools" true) | nindent 12 }}
+            # A writable HOME for caches and tools; .omp keeps the state.
+            - name: home
+              mountPath: /home/omp
             - name: state
-              mountPath: /root/.omp
+              mountPath: /home/omp/.omp
             - name: defaults
               mountPath: /defaults
               readOnly: true
@@ -160,6 +166,8 @@ spec:
               mountPath: /tmp
       volumes:
 {{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
+        - name: home
+          emptyDir: {}
         # Logins, sessions and settings of OMP: a folder on the node of the workspace.
         - name: state
           hostPath:

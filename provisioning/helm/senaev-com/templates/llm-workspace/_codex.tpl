@@ -95,7 +95,7 @@ spec:
             # The daemon binds its control socket here, and CODEX_HOME has only a symlink to it:
             # the LLM workspace Telegram login mounts the same folder to reach it.
             - name: daemon-socket
-              mountPath: /tmp/codex-daemon-0
+              mountPath: /tmp/codex-daemon-{{ include "senaev-com.llmWorkspace.uid" . }}
 {{- end }}
             # The whole directory, never subPath or env: only a directory mount follows renewals.
             # The path is MTLS_DIRECTORY in senaev-utils, which the prompt API reads. The agent runs

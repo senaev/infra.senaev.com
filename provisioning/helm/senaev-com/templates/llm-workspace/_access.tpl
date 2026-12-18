@@ -7,6 +7,18 @@ automountServiceAccountToken: false
 securityContext:
   seccompProfile:
     type: RuntimeDefault
+{{- with .Values.runAsUser }}
+  # Every container, unless it sets its own user (the nginx sidecars). The containers drop all
+  # capabilities, so they reach only the files of this uid.
+  runAsUser: {{ . }}
+  runAsGroup: {{ . }}
+  runAsNonRoot: true
+{{- end }}
+{{- end -}}
+
+{{/* The uid of the workspace containers: .Values.runAsUser, or 0 (root) without it. */}}
+{{- define "senaev-com.llmWorkspace.uid" -}}
+{{ .Values.runAsUser | default 0 }}
 {{- end -}}
 
 {{- define "senaev-com.llmWorkspace.egress" -}}

@@ -226,6 +226,9 @@ llmWorkspaces:
   senaev:
     enabled: true
     vps: senaev-madrid
+    # Every container of the workspace runs as this uid and gid; the node folders of the
+    # workspace (/code and the HOME folders) must be owned by it.
+    runAsUser: 1000
     traefik: hetzner
     instructionsPath: config/senaev-llm-instructions-path
     agent:

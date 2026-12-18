@@ -25,7 +25,14 @@ RUN apt-get update \
 RUN npm install --global --no-audit --no-fund @openai/codex@0.170.0 \
     && codex --version
 
-ENV HOME=/home/codex
+# The run folder of the prompt API, writable by any uid (runAsUser of the workspace).
+RUN install -d -m 1777 /prompt-api
+
+# The agent cannot write /usr/local, so `npm install -g` and its own tools go to HOME, which keeps
+# them across restarts.
+ENV HOME=/home/codex \
+    NPM_CONFIG_PREFIX=/home/codex/.npm-global \
+    PATH=/home/codex/bin:/home/codex/.npm-global/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 COPY codex/package*.json /app/codex/
 WORKDIR /app/codex

@@ -92,19 +92,25 @@ spec:
 {{- $_ := set $providers $name (dict "npm" "@ai-sdk/openai-compatible" "name" $name "options" (dict "baseURL" (include "senaev-com.llmWorkspace.llmSecrets.localUrl" (dict "context" $ "url" $connector.baseUrl)) "apiKey" (printf "{env:%s}" $connector.apiKeyVaultKey))) }}
 {{- end }}
               value: {{ dict "mcp" (dict "servers" $servers) "model" (printf "%s/%s" $agent.defaultModel.provider $agent.defaultModel.id) "provider" $providers "permissions" (list (dict "action" "external_directory" "resource" "*" "effect" "ask")) | toJson | quote }}
+            # Not /root, which another uid cannot enter (runAsUser of the workspace).
+            - name: HOME
+              value: /home/opencode
           volumeMounts:
 {{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "claudeMd" true "gitTools" true) | nindent 12 }}
+            # A writable HOME for caches and tools; the folders below keep the state.
+            - name: opencode-home
+              mountPath: /home/opencode
             - name: opencode-data
-              mountPath: /root/.local/share/opencode
+              mountPath: /home/opencode/.local/share/opencode
               subPath: opencode-sessions
             - name: opencode-data
-              mountPath: /root/.config/opencode
+              mountPath: /home/opencode/.config/opencode
               subPath: opencode-config
             - name: opencode-data
-              mountPath: /root/.local/state/opencode
+              mountPath: /home/opencode/.local/state/opencode
               subPath: opencode-state
             - name: instructions
-              mountPath: /root/.config/opencode/AGENTS.md
+              mountPath: /home/opencode/.config/opencode/AGENTS.md
               subPath: AGENTS.md
 
         - name: mcp-oauth-proxy
@@ -140,10 +146,15 @@ spec:
           imagePullPolicy: Always
           volumeMounts:
 {{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "claudeMd" true) | nindent 12 }}
+            - name: telegram-bot-home
+              mountPath: /home/opencode-telegram-bot
             - name: opencode-data
-              mountPath: /root/.config/opencode-telegram-bot
+              mountPath: /home/opencode-telegram-bot/.config/opencode-telegram-bot
               subPath: telegram-bot
           env:
+            # Not /root, which another uid cannot enter (runAsUser of the workspace).
+            - name: HOME
+              value: /home/opencode-telegram-bot
             - name: OPENCODE_SERVER_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -179,6 +190,10 @@ spec:
           configMap:
             name: {{ printf "%s-opencode-mcp-oauth" .Values.name }}
         - name: mcp-oauth-tmp
+          emptyDir: {}
+        - name: opencode-home
+          emptyDir: {}
+        - name: telegram-bot-home
           emptyDir: {}
         - name: opencode-data
           hostPath:

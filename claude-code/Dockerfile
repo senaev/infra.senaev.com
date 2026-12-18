@@ -24,8 +24,15 @@ RUN apt-get update \
 RUN npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.325 \
     && claude --version
 
+# The run folder of the prompt API, writable by any uid (runAsUser of the workspace).
+RUN install -d -m 1777 /prompt-api
+
+# The agent cannot write /usr/local, so `npm install -g` and its own tools go to HOME, which keeps
+# them across restarts.
 ENV HOME=/home/claude \
-    DISABLE_UPDATES=1
+    DISABLE_UPDATES=1 \
+    NPM_CONFIG_PREFIX=/home/claude/.npm-global \
+    PATH=/home/claude/bin:/home/claude/.npm-global/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 COPY claude-code/package*.json /app/claude-code/
 WORKDIR /app/claude-code

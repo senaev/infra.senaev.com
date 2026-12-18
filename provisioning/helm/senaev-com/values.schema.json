@@ -231,6 +231,11 @@
             "type": "string",
             "minLength": 1
           },
+          "runAsUser": {
+            "description": "uid and gid of every container of the workspace. Without it they run as root.",
+            "type": "integer",
+            "minimum": 1
+          },
           "traefik": {
             "type": "string",
             "minLength": 1

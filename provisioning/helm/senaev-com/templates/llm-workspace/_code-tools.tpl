@@ -66,6 +66,10 @@ spec:
             requests:
               memory: 256Mi
           env:
+            # The image has no user for the uid of the workspace, so HOME is set: the shell
+            # tools (npm, git) write their caches there.
+            - name: HOME
+              value: /home/code-tools
 {{- include "senaev-com.llmWorkspace.gitEnv" . | nindent 12 }}
           startupProbe:
             httpGet:
@@ -87,10 +91,14 @@ spec:
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true
+            - name: home
+              mountPath: /home/code-tools
       volumes:
         - name: mtls
           secret:
             secretName: {{ printf "%s-code-tools-tls" .Values.name }}
+        - name: home
+          emptyDir: {}
 {{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 ---
 apiVersion: v1
