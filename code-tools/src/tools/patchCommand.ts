@@ -26,9 +26,7 @@ export async function patchCommand(_config: CodeToolsConfig, input: PatchCommand
 
     const target = await resolveExistingFile(path, execution);
 
-    const {
-        before, after, changed,
-    } = await updateTextFileExclusively({
+    const { before, after } = await updateTextFileExclusively({
         absolutePath: target,
         update: async (original) => {
             assertExpectedHash(original, expectedHash, 'file');
@@ -51,7 +49,7 @@ export async function patchCommand(_config: CodeToolsConfig, input: PatchCommand
 
     return {
         path,
-        changed,
+        changed: after !== before,
         hash: hashContent(after),
         ...diff,
     };

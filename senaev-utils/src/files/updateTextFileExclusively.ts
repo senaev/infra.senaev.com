@@ -10,7 +10,6 @@ import { withExclusiveFileWrite } from './withExclusiveFileWrite';
 export type UpdatedTextFile = {
     before: string;
     after: string;
-    changed: boolean;
 };
 
 /**
@@ -37,13 +36,11 @@ export async function updateTextFileExclusively({
     return await withExclusiveFileWrite(absolutePath, async () => {
         const before = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
         const after = await update(before);
-        const changed = after !== before;
 
-        if (!changed) {
+        if (after === before) {
             return {
                 before,
                 after,
-                changed,
             };
         }
 
@@ -73,7 +70,6 @@ export async function updateTextFileExclusively({
         return {
             before,
             after,
-            changed,
         };
     }, execution);
 }

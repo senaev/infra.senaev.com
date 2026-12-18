@@ -51,7 +51,6 @@ describe('updateTextFileExclusively', () => {
         expect(result).toEqual({
             before: 'old\n',
             after: 'old\nnew\n',
-            changed: true,
         });
         expect(content).toBe('old\nnew\n');
         expect(changedPaths).toEqual([PATH]);
@@ -75,7 +74,10 @@ describe('updateTextFileExclusively', () => {
         });
 
         await expect(failed).rejects.toThrow('invalid edit');
-        expect(result.changed).toBe(false);
+        expect(result).toEqual({
+            before: 'same\n',
+            after: 'same\n',
+        });
         expect(changedPaths).toEqual([]);
     });
 

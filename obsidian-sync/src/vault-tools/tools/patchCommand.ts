@@ -99,9 +99,7 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
     assertTextFileType(path);
     const isNote = isNotePath(config, path);
 
-    const {
-        before, after, changed,
-    } = await updateTextFileExclusively({
+    const { before, after } = await updateTextFileExclusively({
         absolutePath,
         update: async (original) => {
             assertExpectedHash(original, expectedHash, 'note');
@@ -134,7 +132,7 @@ export async function patchCommand(config: VaultToolsConfig, input: PatchCommand
     // No new hash on purpose: the next edit must start from a fresh read.
     return {
         path,
-        changed,
+        changed: after !== before,
         ...diff,
     };
 }

@@ -114,9 +114,7 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
     // Set by `update`, which runs once inside updateTextFileExclusively.
     let nextOccurrence = null as ReminderFields | null;
 
-    const {
-        before: original, after: updated, changed: isChanged,
-    } = await updateTextFileExclusively({
+    const { before: original, after: updated } = await updateTextFileExclusively({
         absolutePath,
         update: (content) => {
             assertExpectedHash(content, expectedHash, 'note');
@@ -145,7 +143,7 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
     return {
         path,
         hash,
-        changed: isChanged,
+        changed: updated !== original,
         reminder: readWrittenReminder(path, hash, updated, line),
         nextOccurrence: nextOccurrence === null ? null : readWrittenReminder(path, hash, updated, line + 1),
         ...diff,
