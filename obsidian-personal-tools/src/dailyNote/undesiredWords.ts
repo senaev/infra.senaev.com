@@ -13,7 +13,7 @@ const WORD_PATTERN = /[\p{L}\p{N}]+/gu;
  * The items of `undesiredWords` that the body of a note has, in the order of the list. The frontmatter
  * is not looked at.
  */
-export function findUndesiredWords(content: string, undesiredWords: readonly string[] = UNDESIRED_WORDS): string[] {
+export function findUndesiredWords(content: string, undesiredWords: readonly string[]): string[] {
 	// `stripFrontmatter` reads `\n` fences only.
 	const { body } = stripFrontmatter(content.replaceAll('\r\n', '\n'));
 	const words = new Set(body.toLowerCase().match(WORD_PATTERN));

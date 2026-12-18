@@ -2,7 +2,7 @@ import { App, TFile } from 'obsidian';
 import { readDiaryCheckValue, type DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { formatDailyNoteBasename, getDailyNotePath } from './dailyNotePath';
 import { undoneReasons } from './headerTooltip';
-import { findUndesiredWords } from './undesiredWords';
+import { findUndesiredWords, UNDESIRED_WORDS } from './undesiredWords';
 
 /** Yesterday's daily note, if it exists. */
 export interface YesterdayNav {
@@ -35,7 +35,7 @@ export interface DailyHeaderNav {
 /** The undesired words (`UNDESIRED_WORDS`) that the body of the daily note at `path` has. */
 export async function findNoteUndesiredWords(app: App, path: string): Promise<string[]> {
 	const file = app.vault.getAbstractFileByPath(path);
-	return file instanceof TFile ? findUndesiredWords(await app.vault.cachedRead(file)) : [];
+	return file instanceof TFile ? findUndesiredWords(await app.vault.cachedRead(file), UNDESIRED_WORDS) : [];
 }
 
 /**
