@@ -7,6 +7,7 @@ import {
 	type ReminderStatus,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { validateRecurrence } from 'senaev-utils/src/obsidianReminders/reminderRecurrence';
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { parseReminderDate } from './reminderDate';
 
 const PRIORITY_LABELS: Record<ReminderPriority, string> = {
@@ -132,13 +133,13 @@ export class ReminderModal extends Modal {
 	}
 
 	/** The date of the date field: a day, `null` when empty, `undefined` when it names no day. */
-	private readDate(): string | null | undefined {
+	private readDate(): DateString | null | undefined {
 		const text = this.dateText.trim();
 
 		return text === '' ? null : parseReminderDate(text, new Date()) ?? undefined;
 	}
 
-	private describeDay(day: string): string {
+	private describeDay(day: DateString): string {
 		const [year, month, date] = day.split('-').map(Number);
 
 		return `${day}, ${DAY_FORMAT.format(new Date(year ?? 0, (month ?? 1) - 1, date ?? 1))}`;

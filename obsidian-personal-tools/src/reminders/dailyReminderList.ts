@@ -1,5 +1,6 @@
 import { App, Component, Keymap, MarkdownRenderChild, MarkdownRenderer, TFile, setIcon } from 'obsidian';
 import { PRIORITY_EMOJI, type ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { isActiveDailyDateFromToday } from './activeDailyDate';
 import { selectDailyReminders } from './dailyReminderSelection';
 import type { IndexedReminder } from './noteReminders';
@@ -43,14 +44,14 @@ export class DailyReminderList extends MarkdownRenderChild {
 	private items: Component | null = null;
 	private readonly app: App;
 	private readonly index: ReminderIndex;
-	private readonly noteDate: string;
+	private readonly noteDate: DateString;
 
 	constructor({ app, index, containerEl, noteDate }: {
 		app: App;
 		index: ReminderIndex;
 		containerEl: HTMLElement;
 		/** `YYYY-MM-DD` of the daily note. */
-		noteDate: string;
+		noteDate: DateString;
 	}) {
 		super(containerEl);
 		this.app = app;

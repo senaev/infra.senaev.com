@@ -1,4 +1,5 @@
 import { compareReminders, isReminderInDailyNote } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { IndexedReminder } from './noteReminders';
 
 function sortable({ path, line, reminder }: IndexedReminder) {
@@ -11,7 +12,7 @@ function sortable({ path, line, reminder }: IndexedReminder) {
  */
 export function selectDailyReminders(
 	reminders: readonly IndexedReminder[],
-	{ noteDate, isActiveNote }: { noteDate: string; isActiveNote: boolean },
+	{ noteDate, isActiveNote }: { noteDate: DateString; isActiveNote: boolean },
 ): IndexedReminder[] {
 	return reminders
 		.filter(({ path, reminder }) => isReminderInDailyNote({ ...reminder, path }, { noteDate, isActiveNote }))

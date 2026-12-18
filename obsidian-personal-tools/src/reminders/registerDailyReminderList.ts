@@ -2,6 +2,7 @@ import { App, Plugin, editorInfoField } from 'obsidian';
 import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { dailyDateFromPath, dailyNoteDayChecksLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { keepTapsFromEditor } from '../dailyNote/keepTapsFromEditor';
 import { DailyReminderList } from './dailyReminderList';
 import type { ReminderIndex } from './reminderIndex';
@@ -61,7 +62,7 @@ class DailyReminderListWidget extends WidgetType {
 
 	constructor(
 		private readonly context: ListContext,
-		private readonly noteDate: string,
+		private readonly noteDate: DateString,
 	) {
 		super();
 	}
