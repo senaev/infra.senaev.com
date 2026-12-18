@@ -74,7 +74,16 @@ fi
 # Telegram login) talks only to it, through the control socket in CODEX_HOME, which both
 # pods mount. The foreground server (--no-daemon) has no such socket.
 daemon_dir="$codex_home/app-server-daemon"
-mkdir -p "$daemon_dir"
+# The daemon folder is a link to a host folder of its own, which the LLM workspace Telegram login
+# mounts read-only for the daemon log. It is not a folder inside this HOME, which the agent could
+# replace with a link to any host folder before that pod starts. A folder from before moves there.
+shared_daemon_dir=/codex-daemon
+if [ -d "$daemon_dir" ] && [ ! -L "$daemon_dir" ]; then
+    cp -a "$daemon_dir/." "$shared_daemon_dir/"
+    rm -rf "$daemon_dir"
+    echo "Moved the daemon folder to $shared_daemon_dir."
+fi
+ln -sfn "$shared_daemon_dir" "$daemon_dir"
 # No automatic updates: the version is pinned in the image.
 echo '{"remoteControlEnabled":true,"shutdownGraceSeconds":10,"updater":{"autoUpdateEnabled":false}}' > "$daemon_dir/settings.json"
 # The daemon runs a copy of the CLI that it makes on its first start and keeps. It makes a new

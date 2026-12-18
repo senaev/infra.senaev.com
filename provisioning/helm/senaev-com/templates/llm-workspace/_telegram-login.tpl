@@ -124,11 +124,11 @@ spec:
           hostPath:
             path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-credentials") }}
             type: DirectoryOrCreate
-        # A folder in the HOME of the codex container, which the agent can write: read-only, and the
-        # bot does not follow a link there.
+        # The daemon folder of the codex container (_codex.tpl), which the agent can write: read-only,
+        # and the bot does not follow a link there.
         - name: codex-daemon-log
           hostPath:
-            path: {{ printf "%s/.codex/app-server-daemon" (include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex")) }}
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-daemon") }}
             type: DirectoryOrCreate
 {{- if .Values.codex.remoteControl }}
         - name: codex-daemon-socket
