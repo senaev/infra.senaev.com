@@ -1063,9 +1063,87 @@ const csv_query: ToolDefinition = {
     },
 };
 
+const sqlite_query: ToolDefinition = {
+    title: 'Read and edit vault SQLite databases with SQL',
+    description: [
+        'Runs one SQLite statement against SQLite database files of the vault (.sqlite, .sqlite3 or .db). Each file is loaded in memory under the schema name you give it; refer to its tables as name.table, e.g. SELECT * FROM y2025.transactions. Column types, constraints, indexes, views and triggers of the files apply as stored. Read the schema with SELECT name, sql FROM name.sqlite_schema.',
+        'databases is an array of {name, path, expectedHash?}: 1..10 files (SQLite attaches at most 10 per connection), 25 MiB in total. A statement that returns rows (SELECT, or anything with RETURNING) never writes. INSERT, UPDATE and DELETE change only the one database that has expectedHash, its latest SHA-256; the edited file is saved atomically after a passing quick_check, and the hash is checked again just before saving. Edits that change no rows keep the file and its hash.',
+        'Schema changes (CREATE, DROP, ALTER), PRAGMA, ATTACH, DETACH, VACUUM, transactions, extensions and non-built-in functions are denied; only approved built-in analytical functions are allowed. Files must use journal_mode=DELETE: WAL files are rejected.',
+        'Results contain columns and positional rows; integers outside the JavaScript safe range are decimal strings, BLOBs are rejected (use hex()). Every result includes databases [{name,path,hash,size}] and hashes [{path,hash}]; a single-file result also has hash. Edits return affectedRows, changed and the new hash.',
+        'Limits: 16000 SQL characters, 100 bound positional parameters (strings or null, 64 KiB serialized total), 1000 output rows and 256 KiB serialized result; maxRows defaults to 200. Query subprocess: 5 second deadline, one active query, SQLite 64 MiB allocation cap and V8 64 MiB old-space cap; the subprocess has no file access.',
+        VAULT_RULES,
+    ].join(' '),
+    inputSchema: {
+        type: 'object',
+        properties: {
+            ...MANAGED_TOOL_PROPERTIES,
+            databases: {
+                type: 'array',
+                minItems: 1,
+                maxItems: 10,
+                items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    required: [
+                        'name',
+                        'path',
+                    ],
+                    properties: {
+                        name: {
+                            type: 'string',
+                            pattern: '^[A-Za-z][A-Za-z0-9_]{0,47}$',
+                            description: 'Schema name of this file in SQL; not main, temp or sqlite_*.',
+                        },
+                        path: {
+                            type: 'string',
+                            description: 'Vault-relative .sqlite, .sqlite3 or .db file.',
+                        },
+                        expectedHash: {
+                            type: 'string',
+                            description: 'Latest SHA-256 of the file. Marks the one database that INSERT/UPDATE/DELETE may change.',
+                        },
+                    },
+                },
+            },
+            sql: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 16000,
+            },
+            params: {
+                type: 'array',
+                maxItems: 100,
+                items: {
+                    type: [
+                        'string',
+                        'null',
+                    ],
+                },
+            },
+            maxRows: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 1000,
+            },
+        },
+        required: [
+            'databases',
+            'sql',
+        ],
+        additionalProperties: false,
+    },
+    annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+    },
+};
+
 /** In the order that `tools/list` shows them. */
 export const VAULT_TOOL_DEFINITIONS = {
     csv_query,
+    sqlite_query,
     download,
     download_chunk,
     upload,
