@@ -1,4 +1,4 @@
-import { Plugin, TFile, editorInfoField } from 'obsidian';
+import { MarkdownRenderChild, Plugin, TFile, editorInfoField } from 'obsidian';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
 import { parseReminderLine } from 'senaev-utils/src/obsidianReminders/reminderLine';
@@ -68,7 +68,10 @@ function registerReadingViewClicks(plugin: Plugin): void {
 	plugin.registerMarkdownPostProcessor((el, ctx) => {
 		if (!el.querySelector(CHECKBOX_SELECTOR) || isReminderPathExcluded(ctx.sourcePath)) return;
 
-		el.addEventListener('click', (event) => {
+		// A render child removes the listener when the section or the plugin unloads.
+		const child = new MarkdownRenderChild(el);
+		ctx.addChild(child);
+		child.registerDomEvent(el, 'click', (event) => {
 			const { target } = event;
 			const item = isReminderCheckbox(target) ? target.closest<HTMLElement>('li[data-line]') : null;
 			const section = item ? ctx.getSectionInfo(el) : null;

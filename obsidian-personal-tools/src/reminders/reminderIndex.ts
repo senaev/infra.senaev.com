@@ -1,4 +1,4 @@
-import { CachedMetadata, Plugin, TFile } from 'obsidian';
+import { CachedMetadata, Plugin, TAbstractFile, TFile, TFolder, Vault } from 'obsidian';
 import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
 import { readNoteReminders, type IndexedReminder } from './noteReminders';
 
@@ -44,11 +44,31 @@ export class ReminderIndex {
 		this.plugin.registerEvent(app.metadataCache.on('deleted', (file) => {
 			if (this.byPath.delete(file.path)) this.emit();
 		}));
-		this.plugin.registerEvent(app.vault.on('rename', (file, oldPath) => {
-			if (!this.byPath.delete(oldPath) || !(file instanceof TFile)) return;
-			void this.readNote(file).then(() => this.emit());
-		}));
+		this.plugin.registerEvent(app.vault.on('rename', (file, oldPath) => void this.renamePath(file, oldPath)));
 		this.plugin.register(() => this.listeners.clear());
+	}
+
+	/**
+	 * A renamed note or folder: the notes under the old path leave the index, and the notes under the
+	 * new one are read again, also those that leave an excluded folder.
+	 */
+	private async renamePath(file: TAbstractFile, oldPath: string): Promise<void> {
+		for (const path of [...this.byPath.keys()]) {
+			if (path === oldPath || path.startsWith(`${oldPath}/`)) this.byPath.delete(path);
+		}
+
+		const notes: TFile[] = [];
+		const collect = (child: TAbstractFile): void => {
+			if (child instanceof TFile && child.extension === 'md') notes.push(child);
+		};
+
+		if (file instanceof TFolder) {
+			Vault.recurseChildren(file, collect);
+		} else {
+			collect(file);
+		}
+		await Promise.all(notes.map((note) => this.readNote(note)));
+		this.emit();
 	}
 
 	private async readVault(): Promise<void> {

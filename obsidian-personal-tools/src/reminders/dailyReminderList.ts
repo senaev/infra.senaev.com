@@ -64,6 +64,11 @@ export class DailyReminderList extends MarkdownRenderChild {
 		this.register(this.index.onChange(() => this.render()));
 	}
 
+	/** The list and its listeners leave the page with the plugin. */
+	override onunload(): void {
+		this.containerEl.empty();
+	}
+
 	private render(): void {
 		const reminders = this.index.isReady
 			? selectDailyReminders(this.index.all(), {
