@@ -4,6 +4,7 @@ import { open } from 'node:fs/promises';
 import { CommandError, invalidArguments } from '../commands/CommandError';
 import type { CommandExecution } from '../commands/CommandExecution';
 import type { Bytes } from '../types/Bytes/Bytes';
+import type { Milliseconds } from '../types/Time/Milliseconds';
 
 /** Only OpenAI-controlled domains; cloud account name prefixes do not prove ownership. */
 export function validateDownloadUrl(input: string): URL {
@@ -43,7 +44,7 @@ export async function downloadChatGptFile({
     target: string;
     execution: CommandExecution;
     maxBytes: Bytes;
-    timeoutMs: number;
+    timeoutMs: Milliseconds;
 }): Promise<{ size: Bytes; hash: string }> {
     const tooLarge = () => new CommandError('file_too_large', `Files are limited to ${formatMebibytes(maxBytes)}`);
     const signal = AbortSignal.any([

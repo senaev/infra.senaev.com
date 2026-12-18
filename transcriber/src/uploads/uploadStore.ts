@@ -6,12 +6,16 @@ import { join } from 'node:path';
 
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
+import type { ISODateString } from 'senaev-utils/src/types/Time/ISODateString/ISODateString';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
+import type { Timestamp } from 'senaev-utils/src/types/Time/Timestamp';
 
-type UploadState = 'waiting' | 'receiving' | 'ready';
+/** `claimed`: a queued transcription holds the file until it starts and takes it. */
+type UploadState = 'waiting' | 'receiving' | 'ready' | 'claimed';
 
 type Upload = {
     tokenHash: Buffer;
-    expiresAt: number;
+    expiresAt: Timestamp;
     state: UploadState;
     path: string;
 };
@@ -19,8 +23,14 @@ type Upload = {
 export type CreatedUpload = {
     uploadId: string;
     uploadToken: string;
-    expiresAt: string;
+    expiresAt: ISODateString;
 };
+
+/**
+ * How long a claimed file waits for its transcription to start. Only a transcription cancelled in
+ * the queue never takes its file, so this only bounds how long such a file stays on the disk.
+ */
+const CLAIM_TTL_MS: Milliseconds = 24 * 60 * 60 * 1000;
 
 export type ReceiveResult =
     | { kind: 'stored'; size: Bytes }
@@ -37,17 +47,17 @@ function hashToken(token: string): Buffer {
 /**
  * One-time upload slots, in memory: a restart forgets them, and the start of the service removes
  * their files. A slot takes one file, authenticated with its token, and gives it to one
- * transcription. A slot that is not taken within `ttlMs` is removed with its file.
+ * transcription. A slot that is not claimed within `ttlMs` is removed with its file.
  */
 export class UploadStore {
     private readonly uploads = new Map<string, Upload>();
     private readonly directory: string;
-    private readonly ttlMs: number;
+    private readonly ttlMs: Milliseconds;
     private readonly maxBytes: Bytes;
 
     public constructor({
         directory, ttlMs, maxBytes,
-    }: { directory: string; ttlMs: number; maxBytes: Bytes }) {
+    }: { directory: string; ttlMs: Milliseconds; maxBytes: Bytes }) {
         this.directory = directory;
         this.ttlMs = ttlMs;
         this.maxBytes = maxBytes;
@@ -139,16 +149,43 @@ export class UploadStore {
         };
     }
 
-    /** Gives the uploaded file to its only transcription, which removes the file when it ends. */
-    public take(uploadId: string): string {
-        const upload = this.uploads.get(uploadId);
+    /**
+     * Reserves the uploaded file for one transcription when it is queued, so that the upload TTL
+     * cannot remove the file while the transcription waits for its turn.
+     */
+    public claim(uploadId: string): void {
+        const upload = this.findUpload(uploadId);
 
-        if (upload === undefined || upload.expiresAt <= Date.now()) {
-            throw new CommandError('not_found', 'Unknown or expired uploadId; call create_upload again');
+        if (upload.state === 'claimed') {
+            throw new CommandError('conflict', 'Another transcription already uses this uploadId; call create_upload again');
         }
 
         if (upload.state !== 'ready') {
             throw new CommandError('conflict', 'The file is not uploaded yet; run the upload command of create_upload first');
+        }
+
+        upload.state = 'claimed';
+        upload.expiresAt = Date.now() + CLAIM_TTL_MS;
+    }
+
+    /** Gives back the claim of a transcription that could not be queued, with a fresh TTL. */
+    public release(uploadId: string): void {
+        const upload = this.uploads.get(uploadId);
+
+        if (upload?.state !== 'claimed') {
+            return;
+        }
+
+        upload.state = 'ready';
+        upload.expiresAt = Date.now() + this.ttlMs;
+    }
+
+    /** Gives the claimed file to its transcription, which removes the file when it ends. */
+    public take(uploadId: string): string {
+        const upload = this.findUpload(uploadId);
+
+        if (upload.state !== 'claimed') {
+            throw new CommandError('conflict', 'The file is not claimed by a transcription');
         }
 
         this.uploads.delete(uploadId);
@@ -156,7 +193,10 @@ export class UploadStore {
         return upload.path;
     }
 
-    /** Removes the expired slots and their files, except one that is still receiving. */
+    /**
+     * Removes the expired slots and their files, except one that is still receiving. A claimed
+     * slot expires only after `CLAIM_TTL_MS`.
+     */
     public async removeExpired(): Promise<number> {
         const now = Date.now();
         const expired = [...this.uploads].filter(([
@@ -172,5 +212,15 @@ export class UploadStore {
         }
 
         return expired.length;
+    }
+
+    private findUpload(uploadId: string): Upload {
+        const upload = this.uploads.get(uploadId);
+
+        if (upload === undefined || upload.expiresAt <= Date.now()) {
+            throw new CommandError('not_found', 'Unknown or expired uploadId; call create_upload again');
+        }
+
+        return upload;
     }
 }

@@ -2,11 +2,11 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { mergeRanges, planChunks } from './planChunks';
+import { mergeTimeRanges, planChunks } from './planChunks';
 
-describe('mergeRanges', () => {
+describe('mergeTimeRanges', () => {
     it('sorts the ranges and merges the overlapping ones', () => {
-        const merged = mergeRanges([
+        const merged = mergeTimeRanges([
             {
                 start: 10,
                 end: 12,

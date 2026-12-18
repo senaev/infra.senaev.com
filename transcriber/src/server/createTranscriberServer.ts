@@ -21,7 +21,7 @@ export async function createTranscriberServer({
 }: {
     credentials: Signal<TlsCredentials>;
     config: TranscriberConfig;
-    uploads: Pick<UploadStore, 'create' | 'receive'>;
+    uploads: Pick<UploadStore, 'create' | 'receive' | 'claim' | 'release'>;
     mcpDomain: string;
 }) {
     const server = createMtlsFastifyServer({

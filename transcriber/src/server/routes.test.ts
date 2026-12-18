@@ -2,14 +2,19 @@ import { mkdir, rm } from 'node:fs/promises';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
-    afterEach, beforeEach, describe, expect, it,
+    afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
 import { logger } from '../logger';
+import { transcribeAudio } from '../pipeline/transcribeAudio';
 import { UploadStore } from '../uploads/uploadStore';
 
 import { registerToolRoutes } from './registerToolRoutes';
 import { registerUploadRoute } from './registerUploadRoute';
+
+vi.mock('../pipeline/transcribeAudio', () => {
+    return { transcribeAudio: vi.fn() };
+});
 
 const UPLOADS = '/work/uploads';
 
@@ -22,6 +27,13 @@ beforeEach(async () => {
         force: true,
     });
     await mkdir(UPLOADS, { recursive: true });
+    vi.mocked(transcribeAudio).mockReset();
+    vi.mocked(transcribeAudio).mockResolvedValue({
+        transcript: '[00:00:00] Speaker 1: Hi.',
+        speakerCount: 1,
+        durationSeconds: 1,
+        language: 'english',
+    });
     uploads = new UploadStore({
         directory: UPLOADS,
         ttlMs: 60_000,
@@ -117,23 +129,51 @@ describe('transcriber routes', () => {
     });
 
     it('runs a transcription as an operation with the long default timeout', async () => {
+        const { uploadId, uploadToken } = await createUpload();
+
+        await server.inject({
+            method: 'PUT',
+            url: `/transcriber/uploads/${uploadId}`,
+            headers: {
+                'content-type': 'application/octet-stream',
+                authorization: `Bearer ${uploadToken}`,
+            },
+            payload: Buffer.from('audio'),
+        });
+
+        const response = await server.inject({
+            method: 'POST',
+            url: '/tools/transcribe',
+            payload: { uploadId },
+        });
+        const reply: unknown = response.json();
+
+        // The operation ends at once, so its result comes with the launch reply.
+        expect(reply).toMatchObject({
+            status: 'ok',
+            transcript: '[00:00:00] Speaker 1: Hi.',
+            operation: {
+                tool: 'transcribe',
+                state: 'completed',
+                timeoutSeconds: 3 * 60 * 60,
+            },
+        });
+        expect(transcribeAudio).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses an unknown upload before it queues the transcription', async () => {
         const response = await server.inject({
             method: 'POST',
             url: '/tools/transcribe',
             payload: { uploadId: 'unknown' },
         });
-
         const reply: unknown = response.json();
 
-        // The operation fails at once, so its result comes with the launch reply.
         expect(reply).toMatchObject({
             status: 'error',
             code: 'not_found',
-            operation: {
-                tool: 'transcribe',
-                state: 'failed',
-                timeoutSeconds: 3 * 60 * 60,
-            },
         });
+        expect(reply).not.toHaveProperty('operation');
+        expect(transcribeAudio).not.toHaveBeenCalled();
     });
 });

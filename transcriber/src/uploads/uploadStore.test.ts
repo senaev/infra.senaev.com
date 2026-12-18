@@ -52,6 +52,8 @@ describe('UploadStore', () => {
             size: 6,
         });
 
+        store.claim(uploadId);
+
         const path = store.take(uploadId);
         const content = await readFile(path, 'utf8');
 
@@ -62,7 +64,7 @@ describe('UploadStore', () => {
     it('refuses a wrong token, a second upload and a file not uploaded yet', async () => {
         const { uploadId, uploadToken } = store.create();
 
-        expect(() => store.take(uploadId)).toThrow('not uploaded yet');
+        expect(() => store.claim(uploadId)).toThrow('not uploaded yet');
 
         const wrongToken = await store.receive({
             uploadId,
@@ -132,11 +134,52 @@ describe('UploadStore', () => {
         });
         vi.advanceTimersByTime(TTL_MS);
 
-        expect(() => store.take(uploadId)).toThrow('Unknown or expired uploadId');
+        expect(() => store.claim(uploadId)).toThrow('Unknown or expired uploadId');
         const removed = await store.removeExpired();
         const files = await readdir(DIRECTORY);
 
         expect(removed).toBe(1);
         expect(files).toEqual([]);
+    });
+
+    it('keeps a claimed file past the upload TTL for one transcription only', async () => {
+        const { uploadId, uploadToken } = store.create();
+
+        await store.receive({
+            uploadId,
+            token: uploadToken,
+            declaredBytes: undefined,
+            body: body('abc'),
+        });
+        store.claim(uploadId);
+        expect(() => store.claim(uploadId)).toThrow('Another transcription already uses this uploadId');
+        vi.advanceTimersByTime(TTL_MS * 2);
+
+        const removed = await store.removeExpired();
+        const path = store.take(uploadId);
+
+        expect(removed).toBe(0);
+        expect(path).toBe(`${DIRECTORY}/${uploadId}`);
+    });
+
+    it('gives a released claim a fresh upload TTL', async () => {
+        const { uploadId, uploadToken } = store.create();
+
+        await store.receive({
+            uploadId,
+            token: uploadToken,
+            declaredBytes: undefined,
+            body: body('abc'),
+        });
+        store.claim(uploadId);
+        vi.advanceTimersByTime(TTL_MS * 2);
+        store.release(uploadId);
+
+        expect(() => store.take(uploadId)).toThrow('not claimed');
+        store.claim(uploadId);
+
+        const path = store.take(uploadId);
+
+        expect(path).toBe(`${DIRECTORY}/${uploadId}`);
     });
 });

@@ -1,31 +1,33 @@
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
+import { mergeRanges } from 'senaev-utils/src/utils/Ranges/mergeRanges/mergeRanges';
 
 import type { TimeRange } from './timedText';
 
 /** Sorted, with the overlapping ranges merged: two speakers can talk at once. */
-export function mergeRanges(ranges: readonly TimeRange[]): TimeRange[] {
-    const sorted = [...ranges].sort((a, b) => a.start - b.start);
-    const merged: TimeRange[] = [];
+export function mergeTimeRanges(ranges: readonly TimeRange[]): TimeRange[] {
+    const pairs = ranges.map(({ start, end }): [Seconds, Seconds] => [
+        start,
+        end,
+    ]);
+    const merged = mergeRanges(pairs);
 
-    for (const range of sorted) {
-        const last = merged.at(-1);
-
-        if (last !== undefined && range.start <= last.end) {
-            last.end = Math.max(last.end, range.end);
-            continue;
-        }
-
-        merged.push({ ...range });
-    }
-
-    return merged;
+    return merged.map(([
+        start,
+        end,
+    ]) => {
+        return {
+            start,
+            end,
+        };
+    });
 }
 
 function findPauses(durationSeconds: Seconds, speech: readonly TimeRange[]): TimeRange[] {
     const pauses: TimeRange[] = [];
     let previousEnd = 0;
+    const mergedSpeech = mergeTimeRanges(speech);
 
-    for (const range of mergeRanges(speech)) {
+    for (const range of mergedSpeech) {
         if (range.start > previousEnd) {
             pauses.push({
                 start: previousEnd,

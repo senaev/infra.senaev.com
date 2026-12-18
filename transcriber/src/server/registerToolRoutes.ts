@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
+import { domainArguments, MANAGED_ARGUMENT_KEYS } from 'senaev-utils/src/operations/managedArguments';
 import { createManagedToolService } from 'senaev-utils/src/toolServer/createManagedToolService';
 import { runToolCall } from 'senaev-utils/src/toolServer/runToolCall';
 import { readToolArguments } from 'senaev-utils/src/toolServer/toolArguments';
@@ -11,7 +12,9 @@ import {
 } from 'senaev-utils/src/transcriber/transcriberContract';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 
-import { type TranscriberConfig, transcribeTool } from '../tools/transcribeTool';
+import {
+    parseTranscribeArguments, type TranscriberConfig, transcribeTool,
+} from '../tools/transcribeTool';
 import type { UploadStore } from '../uploads/uploadStore';
 
 /** The managed default of 60 seconds is far too short for a transcription. */
@@ -46,6 +49,41 @@ function createUpload({
     });
 }
 
+/**
+ * Queues a transcription. An uploaded file is claimed now, not when the transcription starts, so
+ * that the upload TTL cannot remove it while the transcription waits in the queue.
+ */
+async function launchTranscription({
+    service, uploads, body,
+}: {
+    service: { call: (name: string, input: unknown) => Promise<Record<string, unknown>> };
+    uploads: Pick<UploadStore, 'claim' | 'release'>;
+    body: unknown;
+}) {
+    const args = withDefaultTimeout(body);
+    const toolArguments = readToolArguments(args, [
+        ...TRANSCRIBER_COMMAND_ARGUMENTS.transcribe,
+        ...MANAGED_ARGUMENT_KEYS,
+    ]);
+    const transcribeArguments = domainArguments(toolArguments);
+    const { source } = parseTranscribeArguments(transcribeArguments);
+    const uploadId = source.kind === 'upload' ? source.uploadId : undefined;
+
+    if (uploadId !== undefined) {
+        uploads.claim(uploadId);
+    }
+
+    try {
+        return await service.call('transcribe', args);
+    } catch (error) {
+        if (uploadId !== undefined) {
+            uploads.release(uploadId);
+        }
+
+        throw error;
+    }
+}
+
 /** Only for the mTLS scope of `TOOL_CALLERS`. */
 export function registerToolRoutes(
     server: Pick<FastifyInstance, 'addHook' | 'post'>,
@@ -53,7 +91,7 @@ export function registerToolRoutes(
         config, uploads, mcpDomain, logger,
     }: {
         config: TranscriberConfig;
-        uploads: Pick<UploadStore, 'create'>;
+        uploads: Pick<UploadStore, 'create' | 'claim' | 'release'>;
         mcpDomain: string;
         logger: FastifyBaseLogger;
     }
@@ -71,17 +109,30 @@ export function registerToolRoutes(
 
     server.post<{ Params: { tool: string }; Body: unknown }>(`${TRANSCRIBER_TOOLS_PATH}/:tool`, async (request, reply) => {
         const { tool: name } = request.params;
-        const { statusCode, body } = await runToolCall({
-            name,
-            logger,
+        const run = () => {
             // Outside the operation queue: an upload must not wait for a running transcription.
-            run: () => name === 'create_upload'
-                ? createUpload({
+            if (name === 'create_upload') {
+                return createUpload({
                     uploads,
                     mcpDomain,
                     args: request.body,
-                })
-                : service.call(name, name === 'transcribe' ? withDefaultTimeout(request.body) : request.body),
+                });
+            }
+
+            if (name === 'transcribe') {
+                return launchTranscription({
+                    service,
+                    uploads,
+                    body: request.body,
+                });
+            }
+
+            return service.call(name, request.body);
+        };
+        const { statusCode, body } = await runToolCall({
+            name,
+            logger,
+            run,
         });
 
         return reply.code(statusCode).send(body);

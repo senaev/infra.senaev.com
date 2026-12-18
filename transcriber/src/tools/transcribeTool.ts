@@ -13,11 +13,12 @@ import {
 import {
     TRANSCRIBER_COMMAND_ARGUMENTS, TRANSCRIBER_MAX_FILE_BYTES, TRANSCRIBER_MAX_SPEAKERS,
 } from 'senaev-utils/src/transcriber/transcriberContract';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 
 import { transcribeAudio, type TranscriptionConfig } from '../pipeline/transcribeAudio';
 import type { UploadStore } from '../uploads/uploadStore';
 
-const CHATGPT_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+const CHATGPT_DOWNLOAD_TIMEOUT_MS: Milliseconds = 10 * 60 * 1000;
 const LOWERCASE_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 
 export type TranscriberConfig = TranscriptionConfig & {
@@ -42,7 +43,8 @@ function readLanguage(value: string | undefined): string | undefined {
     return value;
 }
 
-function parse(input: unknown) {
+/** Also run when the transcription is queued, to claim its upload before it waits for its turn. */
+export function parseTranscribeArguments(input: unknown) {
     const args = readToolArguments(input, TRANSCRIBER_COMMAND_ARGUMENTS.transcribe);
     const uploadId = optionalString(args, 'uploadId', 64);
     const hasFile = args.file !== undefined && args.file !== null;
@@ -73,7 +75,7 @@ function parse(input: unknown) {
     };
 }
 
-type Input = ReturnType<typeof parse>;
+type Input = ReturnType<typeof parseTranscribeArguments>;
 
 async function transcribe(config: TranscriberConfig, {
     source, speakerCount, language,
@@ -117,4 +119,4 @@ async function transcribe(config: TranscriberConfig, {
     }
 }
 
-export const transcribeTool = createCommandAdapter(parse, transcribe);
+export const transcribeTool = createCommandAdapter(parseTranscribeArguments, transcribe);
