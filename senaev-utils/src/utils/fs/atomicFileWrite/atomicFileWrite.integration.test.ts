@@ -33,7 +33,12 @@ describe('replaceFileAtomically', () => {
         const path = join(folder, 'note.md');
 
         await writeFile(path, 'old');
-        await replaceFileAtomically(path, 'new');
+        await replaceFileAtomically({
+            absolutePath: path,
+            content: 'new',
+            signal: undefined,
+            published: undefined,
+        });
 
         const contents = await readFile(path, 'utf8');
 
@@ -52,7 +57,12 @@ describe('replaceFileAtomically', () => {
 
         expect(before & 0o100).toBe(0o100);
 
-        await replaceFileAtomically(path, 'new');
+        await replaceFileAtomically({
+            absolutePath: path,
+            content: 'new',
+            signal: undefined,
+            published: undefined,
+        });
 
         expect((await stat(path)).mode & 0o777).toBe(before);
     });

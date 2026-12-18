@@ -43,6 +43,11 @@ export async function prependReminderLine(line: string): Promise<void> {
             lines: [line],
         });
 
-        await replaceFileAtomically(REMINDERS_FILE_PATH, content);
+        await replaceFileAtomically({
+            absolutePath: REMINDERS_FILE_PATH,
+            content,
+            signal: undefined,
+            published: undefined,
+        });
     }, execution);
 }

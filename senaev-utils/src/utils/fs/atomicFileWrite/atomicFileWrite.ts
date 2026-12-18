@@ -62,7 +62,16 @@ async function copyFileMode(fromPath: string, toPath: string): Promise<void> {
  * Swaps the new content in with a rename, so a crash never leaves a half-written file.
  * The file keeps its permission bits.
  */
-export async function replaceFileAtomically(absolutePath: string, content: string | Uint8Array, signal?: AbortSignal, published?: () => void): Promise<void> {
+export async function replaceFileAtomically({
+    absolutePath, content, signal, published,
+}: {
+    absolutePath: string;
+    content: string | Uint8Array;
+    /** Cancels the write; checked before the rename, so a cancelled write leaves the file as it was. */
+    signal: AbortSignal | undefined;
+    /** Called right after the rename, once the new content is in place. */
+    published: (() => void) | undefined;
+}): Promise<void> {
     const temporaryPath = await writeTemporaryFile(absolutePath, content, signal);
 
     try {

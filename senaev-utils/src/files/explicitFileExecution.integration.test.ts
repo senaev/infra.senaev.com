@@ -52,7 +52,12 @@ describe('explicit file execution capabilities', () => {
             const after = await replaceExactlyOnceAsync(before, 'before', 'after', { execution });
             const diff = await createFileDiffAsync('sample.md', before, after, execution);
 
-            await replaceFileAtomically(file, after, execution.signal, () => execution.changedPath('sample.md'));
+            await replaceFileAtomically({
+                absolutePath: file,
+                content: after,
+                signal: execution.signal,
+                published: () => execution.changedPath('sample.md'),
+            });
 
             return diff;
         }, execution);

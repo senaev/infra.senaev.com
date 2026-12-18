@@ -26,7 +26,12 @@ export async function prependRecommendationsRecord(heading: string, text: string
 
         const updatedContent = insertRecordAfterHeader(content, heading, text);
 
-        await replaceFileAtomically(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, updatedContent);
+        await replaceFileAtomically({
+            absolutePath: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
+            content: updatedContent,
+            signal: undefined,
+            published: undefined,
+        });
 
         return true;
     }, execution);

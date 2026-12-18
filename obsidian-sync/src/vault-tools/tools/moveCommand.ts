@@ -289,7 +289,12 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
                 const updateHash = hashContent(update.before);
 
                 assertExpectedHash(currentText, updateHash, 'note');
-                await replaceFileAtomically(absolutePath, update.after, execution.signal, () => execution.changedPath(update.source));
+                await replaceFileAtomically({
+                    absolutePath,
+                    content: update.after,
+                    signal: execution.signal,
+                    published: () => execution.changedPath(update.source),
+                });
             }
         }
 

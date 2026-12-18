@@ -107,7 +107,12 @@ export async function createShortLink(targetUrl: string): Promise<string> {
                 await mkdir(linksDirectory, { recursive: true });
                 await createFileExclusively(SHORT_LINKS_FILE_PATH, content);
             } else {
-                await replaceFileAtomically(SHORT_LINKS_FILE_PATH, content);
+                await replaceFileAtomically({
+                    absolutePath: SHORT_LINKS_FILE_PATH,
+                    content,
+                    signal: undefined,
+                    published: undefined,
+                });
             }
 
             cache = null;

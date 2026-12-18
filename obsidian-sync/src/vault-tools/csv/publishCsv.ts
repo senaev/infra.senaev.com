@@ -53,7 +53,12 @@ export function publishCsv(config: VaultToolsConfig, input: CsvPublication, exec
                 if (input.expectedHash === null) {
                     await createFileExclusively(target, input.csv, execution.signal, published);
                 } else {
-                    await replaceFileAtomically(target, input.csv, execution.signal, published);
+                    await replaceFileAtomically({
+                        absolutePath: target,
+                        content: input.csv,
+                        signal: execution.signal,
+                        published,
+                    });
                 }
             } catch (error) {
                 if (isAlreadyExistsError(error)) {

@@ -57,7 +57,12 @@ export async function updateTextFileExclusively({
 
         // Recorded the moment the new content is in place, so the operation reports the change even
         // when the check below fails or the call is cancelled.
-        await replaceFileAtomically(absolutePath, after, execution.signal, () => execution.changedPath(absolutePath));
+        await replaceFileAtomically({
+            absolutePath,
+            content: after,
+            signal: execution.signal,
+            published: () => execution.changedPath(absolutePath),
+        });
 
         const written = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
 
