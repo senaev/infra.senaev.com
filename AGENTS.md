@@ -363,8 +363,8 @@ there; `values.yaml` lists the current ones. Every node folder of a workspace is
 ### Claude Code
 
 - `claude remote-control` runs in `/code`, so the Claude app (tab Code) and claude.ai/code drive
-  it. The model and the auto-compact level come from `claudeCode.*`. HOME is
-  `volumes/<name>-claude-code`: the login and the sessions.
+  it. The model and the auto-compact level come from `claudeCode.*`. HOME holds the login and the
+  sessions.
 - The login is the claude.ai subscription. Remote Control does not accept a token, so the login
   is not in Vault. It expires after about 30 days.
 - The LLM workspace Telegram login logs it in (`/claude_auth`). By hand:
@@ -377,8 +377,8 @@ there; `values.yaml` lists the current ones. Every node folder of a workspace is
 
 - Remote control runs in the Codex app-server daemon. `start.sh` restarts the daemon when it is
   gone. The ChatGPT account needs MFA for pairing.
-- The login is the ChatGPT subscription. HOME is `volumes/<name>-codex`: the login, the pairing and the
-  sessions. By hand: `kubectl -n senaev-com exec -it deploy/<name>-codex -c codex -- codex login --device-auth`.
+- The login is the ChatGPT subscription. HOME holds the login, the pairing and the sessions. By
+  hand: `kubectl -n senaev-com exec -it deploy/<name>-codex -c codex -- codex login --device-auth`.
 - `start.sh` rewrites `~/.codex/config.toml` on each start, which replaces edits made by hand:
   - no approvals and no sandbox;
   - `model_auto_compact_token_limit` and `model_reasoning_effort` from `codex.*`.
