@@ -71,7 +71,6 @@ async function planNote(
  * that change, and the note is read back after the write to check it.
  */
 async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution: CommandExecution) {
-    const published = () => execution.changedPath(note.path);
     const result = async () => {
         return {
             path: note.path,
@@ -103,7 +102,13 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
     // The folders of a new note are created only now, after every note of the call is ready.
     const absolutePath = await prepareNewNote(config, note.path, execution);
 
-    await createFileExclusively(absolutePath, note.after, execution.signal, published).catch((error: unknown) => {
+    const created = createFileExclusively({
+        absolutePath,
+        content: note.after,
+        signal: execution.signal,
+    });
+
+    await created.catch((error: unknown) => {
         execution.throwIfAborted();
         if (isAlreadyExistsError(error)) {
             throw new CommandError('conflict', `The daily note "${note.path}" was created by someone else meanwhile; nothing was written to it, retry`);
@@ -111,6 +116,7 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
 
         throw error;
     });
+    execution.changedPath(note.path);
 
     return diff;
 }

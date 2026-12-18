@@ -65,7 +65,12 @@ async function trash(config: VaultToolsConfig, input: ReturnType<typeof parse>, 
 
         const target = await prepareNewFilePath(config.root, trashPath, execution);
 
-        await createFileExclusively(target, data, execution.signal, () => execution.changedPath(trashPath));
+        await createFileExclusively({
+            absolutePath: target,
+            content: data,
+            signal: execution.signal,
+        });
+        execution.changedPath(trashPath);
         await execution.checkpoint();
         const fileBytes = await readFileBytes(source, execution);
 

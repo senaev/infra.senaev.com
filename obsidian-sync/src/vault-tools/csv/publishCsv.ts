@@ -47,17 +47,18 @@ export function publishCsv(config: VaultToolsConfig, input: CsvPublication, exec
 
         execution.throwIfAborted();
         if (changed) {
-            const published = () => execution.changedPath(input.path);
-
             try {
                 if (input.expectedHash === null) {
-                    await createFileExclusively(target, input.csv, execution.signal, published);
+                    await createFileExclusively({
+                        absolutePath: target,
+                        content: input.csv,
+                        signal: execution.signal,
+                    });
                 } else {
                     await replaceFileAtomically({
                         absolutePath: target,
                         content: input.csv,
                         signal: execution.signal,
-                        published,
                     });
                 }
             } catch (error) {
@@ -67,6 +68,8 @@ export function publishCsv(config: VaultToolsConfig, input: CsvPublication, exec
 
                 throw error;
             }
+
+            execution.changedPath(input.path);
         }
 
         const csvBytes = Buffer.from(input.csv);

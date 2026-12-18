@@ -37,7 +37,6 @@ describe('replaceFileAtomically', () => {
             absolutePath: path,
             content: 'new',
             signal: undefined,
-            published: undefined,
         });
 
         const contents = await readFile(path, 'utf8');
@@ -61,7 +60,6 @@ describe('replaceFileAtomically', () => {
             absolutePath: path,
             content: 'new',
             signal: undefined,
-            published: undefined,
         });
 
         expect((await stat(path)).mode & 0o777).toBe(before);
@@ -72,7 +70,11 @@ describe('createFileExclusively', () => {
     test('creates a new file and leaves no temporary file', async () => {
         const path = join(folder, 'note.md');
 
-        await createFileExclusively(path, 'content');
+        await createFileExclusively({
+            absolutePath: path,
+            content: 'content',
+            signal: undefined,
+        });
 
         const contents = await readFile(path, 'utf8');
 
@@ -87,7 +89,12 @@ describe('createFileExclusively', () => {
 
         await writeFile(path, 'existing');
 
-        const error: unknown = await createFileExclusively(path, 'new').catch((caught: unknown) => caught);
+        const created = createFileExclusively({
+            absolutePath: path,
+            content: 'new',
+            signal: undefined,
+        });
+        const error: unknown = await created.catch((caught: unknown) => caught);
 
         const isAlreadyExistsErrorResult = isAlreadyExistsError(error);
 

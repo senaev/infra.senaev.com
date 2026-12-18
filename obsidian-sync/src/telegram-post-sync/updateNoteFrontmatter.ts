@@ -58,6 +58,5 @@ export async function updateNoteFrontmatter(
         absolutePath,
         content: updatedContent,
         signal: undefined,
-        published: undefined,
     });
 }

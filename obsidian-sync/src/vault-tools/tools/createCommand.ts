@@ -47,7 +47,13 @@ export async function createCommand(config: VaultToolsConfig, input: CreateComma
         const diff = await createFileDiffAsync(path, '', fullContent, execution);
         const absolutePath = await prepareNewNote(config, path, execution);
 
-        await createFileExclusively(absolutePath, fullContent, execution.signal, () => execution.changedPath(path)).catch((error: unknown) => {
+        const created = createFileExclusively({
+            absolutePath,
+            content: fullContent,
+            signal: execution.signal,
+        });
+
+        await created.catch((error: unknown) => {
             execution.throwIfAborted();
             if (isAlreadyExistsError(error)) {
                 throw new CommandError('already_exists', `"${path}" already exists; use patch to change it`);
@@ -55,6 +61,7 @@ export async function createCommand(config: VaultToolsConfig, input: CreateComma
 
             throw error;
         });
+        execution.changedPath(path);
 
         return {
             path,

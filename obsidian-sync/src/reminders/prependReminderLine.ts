@@ -47,7 +47,6 @@ export async function prependReminderLine(line: string): Promise<void> {
             absolutePath: REMINDERS_FILE_PATH,
             content,
             signal: undefined,
-            published: undefined,
         });
     }, execution);
 }

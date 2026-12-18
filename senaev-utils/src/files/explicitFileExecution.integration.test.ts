@@ -56,8 +56,8 @@ describe('explicit file execution capabilities', () => {
                 absolutePath: file,
                 content: after,
                 signal: execution.signal,
-                published: () => execution.changedPath('sample.md'),
             });
+            execution.changedPath('sample.md');
 
             return diff;
         }, execution);
@@ -75,8 +75,17 @@ describe('explicit file execution capabilities', () => {
         const hasItem = ownChanges.has('new');
 
         expect(hasItem).toBe(true);
-        await createFileExclusively(newPath, 'created', execution.signal, () => execution.changedPath('new/child.md'));
-        const fileExclusively = createFileExclusively(file, 'overwrite', execution.signal);
+        await createFileExclusively({
+            absolutePath: newPath,
+            content: 'created',
+            signal: execution.signal,
+        });
+        execution.changedPath('new/child.md');
+        const fileExclusively = createFileExclusively({
+            absolutePath: file,
+            content: 'overwrite',
+            signal: execution.signal,
+        });
 
         await expect(fileExclusively).rejects.toMatchObject({ code: 'EEXIST' });
         const contents = await readFile(file, 'utf8');

@@ -271,7 +271,13 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
             throw new Error('Missing move source');
         }
 
-        await createFileExclusively(newAbsolutePath, movedContent, execution.signal, () => execution.changedPath(newPath)).catch((error: unknown) => {
+        const created = createFileExclusively({
+            absolutePath: newAbsolutePath,
+            content: movedContent,
+            signal: execution.signal,
+        });
+
+        await created.catch((error: unknown) => {
             execution.throwIfAborted();
             if (isAlreadyExistsError(error)) {
                 throw new CommandError('already_exists', `"${newPath}" already exists; choose another "newPath"`);
@@ -279,6 +285,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
 
             throw error;
         });
+        execution.changedPath(newPath);
 
         for (const update of updates) {
             if (update !== movedNote) {
@@ -293,8 +300,8 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
                     absolutePath,
                     content: update.after,
                     signal: execution.signal,
-                    published: () => execution.changedPath(update.source),
                 });
+                execution.changedPath(update.source);
             }
         }
 

@@ -30,7 +30,6 @@ export async function prependRecommendationsRecord(heading: string, text: string
             absolutePath: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
             content: updatedContent,
             signal: undefined,
-            published: undefined,
         });
 
         return true;

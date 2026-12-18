@@ -55,14 +55,14 @@ export async function updateTextFileExclusively({
             throw new CommandError('conflict', 'The file changed while the edit was prepared; nothing was written, read it again and retry');
         }
 
-        // Recorded the moment the new content is in place, so the operation reports the change even
-        // when the check below fails or the call is cancelled.
         await replaceFileAtomically({
             absolutePath,
             content: after,
             signal: execution.signal,
-            published: () => execution.changedPath(absolutePath),
         });
+        // Recorded the moment the new content is in place, so the operation reports the change even
+        // when the check below fails or the call is cancelled.
+        execution.changedPath(absolutePath);
 
         const written = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
 
