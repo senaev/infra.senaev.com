@@ -77,8 +77,9 @@ function registerReadingViewClicks(plugin: Plugin): void {
 			const item = isReminderCheckbox(target) ? target.closest<HTMLElement>('li[data-line]') : null;
 			const section = item ? ctx.getSectionInfo(el) : null;
 			const file = plugin.app.vault.getAbstractFileByPath(ctx.sourcePath);
-			const itemLine = Number(item?.dataset.line);
-			const text = stripCarriageReturn(section?.text.split('\n')[itemLine]);
+			// `data-line` counts from the section; `section.text` is the whole note.
+			const line = (section?.lineStart ?? 0) + Number(item?.dataset.line);
+			const text = stripCarriageReturn(section?.text.split('\n')[line]);
 
 			// A line that is not a supported reminder, `📅 2026-02-30` for example, toggles as Obsidian does.
 			if (!section || !(file instanceof TFile) || text === undefined || parseReminderLine(text)?.ok !== true) {
@@ -89,8 +90,8 @@ function registerReadingViewClicks(plugin: Plugin): void {
 			event.stopPropagation();
 			void processReminderLine(plugin.app, {
 				file,
-				line: section.lineStart + itemLine,
-				transform: (text) => clickedLines(text) ?? [text],
+				line,
+				transform: (current) => clickedLines(current) ?? [current],
 			}).then(showError);
 		}, { capture: true });
 	});
