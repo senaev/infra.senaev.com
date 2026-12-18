@@ -1,0 +1,157 @@
+import { Keymap, MarkdownView, TFile, type App, type Plugin } from 'obsidian';
+import type { DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import { getNoteUndoneReasons } from '../dailyNote/dailyHeaderNav';
+import { formatDailyNoteBasename, getDailyNoteDate, getDailyNotePath } from '../dailyNote/dailyNotePath';
+import type { DefinitionStore } from '../dailyNote/definitionStore';
+import { DIARY_CHECK_SKIPPED_COLOR } from '../diaryChecks/diaryCheckColors';
+import { getNavbarDayGroups } from './weekDays';
+
+const NAVBAR_CLASS = 'senaev-week-navbar';
+/** Hides the title of the tab while the navbar takes its place. */
+const HIDDEN_CLASS = 'senaev-week-navbar-hidden';
+
+function getTitleContainer(view: MarkdownView): HTMLElement | null {
+	return view.containerEl.querySelector<HTMLElement>('.view-header-title-container');
+}
+
+/** Removes the navbar from the title container and shows the title again. */
+function removeNavbar(container: HTMLElement): void {
+	container.querySelectorAll(`:scope > .${NAVBAR_CLASS}`).forEach((el) => el.remove());
+	for (const child of Array.from(container.children)) {
+		child.removeClass(HIDDEN_CLASS);
+	}
+}
+
+/** Shows the days of the week of the daily note in `view` in place of its title. */
+function renderNavbar({
+	app,
+	view,
+	checks,
+}: {
+	app: App;
+	view: MarkdownView;
+	checks: DefinitionStore<DiaryCheck>;
+}): void {
+	const container = getTitleContainer(view);
+	if (!container) {
+		return;
+	}
+
+	removeNavbar(container);
+	const noteDate = getDailyNoteDate(view.file);
+	if (noteDate === null) {
+		return;
+	}
+
+	for (const child of Array.from(container.children)) {
+		child.addClass(HIDDEN_CLASS);
+	}
+
+	const navbar = container.createDiv({ cls: NAVBAR_CLASS });
+	const noteDay = formatDailyNoteBasename(noteDate);
+	const today = formatDailyNoteBasename(new Date());
+
+	// The week of the note, between the Sunday before it and the Monday after it, with a thicker border
+	// where a week starts. Opening one of those two shows its own week here, with the note's week on its side.
+	getNavbarDayGroups(noteDate).forEach((group, groupIndex) => {
+		group.forEach((date, index) => {
+			const button = renderDayButton({ app, bar: navbar, date, noteDay, today, checks });
+			button.toggleClass('is-week-start', groupIndex > 0 && index === 0);
+		});
+	});
+}
+
+/** One day of the navbar: its day of the month, and a click that opens its note. */
+function renderDayButton({
+	app,
+	bar,
+	date,
+	noteDay,
+	today,
+	checks,
+}: {
+	app: App;
+	bar: HTMLElement;
+	date: Date;
+	noteDay: string;
+	today: string;
+	checks: DefinitionStore<DiaryCheck>;
+}): HTMLButtonElement {
+	const day = formatDailyNoteBasename(date);
+	const path = getDailyNotePath(date);
+	const file = app.vault.getAbstractFileByPath(path);
+	const button = bar.createEl('button', {
+		cls: 'senaev-week-navbar-day',
+		text: String(date.getDate()),
+		attr: { 'aria-label': day },
+	});
+
+	button.toggleClass('is-active', day === noteDay);
+	button.toggleClass('is-today', day === today);
+	if (file instanceof TFile) {
+		// A yellow dot in the corner while the note has something left to do.
+		if (getNoteUndoneReasons({ app, file, checks: checks.items }).length > 0) {
+			button.addClass('is-undone');
+			button.style.setProperty('--senaev-week-navbar-dot', DIARY_CHECK_SKIPPED_COLOR);
+		}
+	} else {
+		button.addClass('is-missing');
+	}
+
+	button.addEventListener('click', (event) => {
+		const inNewTab = Keymap.isModEvent(event) !== false;
+		if (day === noteDay && !inNewTab) {
+			return;
+		}
+
+		// Opens the note like a `[[periodic/day/YYYY-MM-DD]]` link, which creates a missing one.
+		void app.workspace.openLinkText(path, '', inNewTab);
+	});
+
+	return button;
+}
+
+/**
+ * Shows a navbar with the days of the week, from Monday to Sunday, in place of the title of every
+ * daily note: the open note filled blue, today in bold blue, a missing note faint, and a yellow dot
+ * in the top right corner of a day whose note has something left to do (`getNoteUndoneReasons`).
+ * A click opens the note of that day, creating a missing one; with Ctrl or Cmd, in a new tab.
+ */
+export function registerWeekNavbar(plugin: Plugin, checks: DefinitionStore<DiaryCheck>): void {
+	const { app } = plugin;
+	const refresh = (): void => {
+		for (const leaf of app.workspace.getLeavesOfType('markdown')) {
+			if (leaf.view instanceof MarkdownView) {
+				renderNavbar({ app, view: leaf.view, checks });
+			}
+		}
+	};
+
+	// The plugin can unload before the layout is ready; then the navbar never appears.
+	let stopped = false;
+	app.workspace.onLayoutReady(() => {
+		if (stopped) {
+			return;
+		}
+
+		refresh();
+		plugin.registerEvent(app.workspace.on('file-open', refresh));
+		plugin.registerEvent(app.workspace.on('active-leaf-change', refresh));
+		plugin.registerEvent(app.workspace.on('layout-change', refresh));
+		// A note of the week that appears or disappears, or a task or check marked in it, changes its day.
+		plugin.registerEvent(app.vault.on('create', refresh));
+		plugin.registerEvent(app.vault.on('delete', refresh));
+		plugin.registerEvent(app.vault.on('rename', refresh));
+		plugin.registerEvent(app.metadataCache.on('changed', refresh));
+	});
+
+	plugin.register(() => {
+		stopped = true;
+		for (const leaf of app.workspace.getLeavesOfType('markdown')) {
+			const container = leaf.view instanceof MarkdownView ? getTitleContainer(leaf.view) : null;
+			if (container) {
+				removeNavbar(container);
+			}
+		}
+	});
+}

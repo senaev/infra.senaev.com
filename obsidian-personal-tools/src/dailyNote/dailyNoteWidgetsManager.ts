@@ -110,7 +110,7 @@ function refreshAllReadingViews(plugin: Plugin, definitions: DailyDefinitions, b
  * daily notes, and the day habits below the first `---` of the body, in both Reading view and Live
  * Preview/Source mode, without requiring any content to be present in the note itself.
  */
-export function registerDailyNoteWidgets(plugin: Plugin): void {
+export function registerDailyNoteWidgets(plugin: Plugin): DailyDefinitions {
 	const dayBlocks: DayBlocks = new Map();
 	const refresh = (): void => refreshAllReadingViews(plugin, definitions, dayBlocks);
 	const onDefinitionsChange = (): void => {
@@ -158,4 +158,6 @@ export function registerDailyNoteWidgets(plugin: Plugin): void {
 		dayBlocks.forEach((_file, block) => block.remove());
 		dayBlocks.clear();
 	});
+
+	return definitions;
 }
