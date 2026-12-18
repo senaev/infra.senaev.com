@@ -79,9 +79,15 @@ export function parseTranscribeArguments(input: unknown) {
 
 type Input = ReturnType<typeof parseTranscribeArguments>;
 
-async function transcribe(config: TranscriberConfig, {
-    source, speakerCount, language,
-}: Input, execution: CommandExecution) {
+async function transcribe({
+    config, input: {
+        source, speakerCount, language,
+    }, execution,
+}: {
+    config: TranscriberConfig;
+    input: Input;
+    execution: CommandExecution;
+}) {
     const folderName = randomUUID();
     const workDirectory = join(config.workDirectory, folderName);
     // From here on this transcription owns the uploaded file and removes it at the end.
@@ -123,4 +129,9 @@ async function transcribe(config: TranscriberConfig, {
     }
 }
 
-export const transcribeTool = createCommandAdapter(parseTranscribeArguments, transcribe);
+// The shared command interface is positional; the adapter keeps it at the boundary.
+export const transcribeTool = createCommandAdapter(parseTranscribeArguments, (config: TranscriberConfig, input: Input, execution) => transcribe({
+    config,
+    input,
+    execution,
+}));
