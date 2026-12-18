@@ -1,5 +1,3 @@
-const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
 /** The seven days of the week of `date`, from Monday to Sunday, each at noon local time. */
 export function getWeekDays(date: Date): Date[] {
 	const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
@@ -13,7 +11,7 @@ export function getWeekDays(date: Date): Date[] {
 	});
 }
 
-/** The label of `date` in the week navbar, e.g. `Mon 15`. */
-export function formatWeekDayLabel(date: Date): string {
-	return `${WEEKDAY_LABELS[date.getDay()]} ${date.getDate()}`;
+/** The short weekday name of `date`, e.g. `Mon`. */
+export function formatWeekdayName(date: Date): string {
+	return date.toLocaleString('en-US', { weekday: 'short' });
 }

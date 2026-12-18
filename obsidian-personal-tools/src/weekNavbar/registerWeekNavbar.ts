@@ -1,7 +1,8 @@
 import { Keymap, MarkdownView, TFile, type App, type Plugin } from 'obsidian';
 import { formatDailyNoteBasename, getDailyNoteDate, getDailyNotePath } from '../dailyNote/dailyNotePath';
-import { formatWeekDayLabel, getWeekDays } from './weekDays';
+import { formatWeekdayName, getWeekDays } from './weekDays';
 
+const WRAPPER_CLASS = 'senaev-week-navbar-wrapper';
 const NAVBAR_CLASS = 'senaev-week-navbar';
 /** Hides the title of the tab while the navbar takes its place. */
 const HIDDEN_CLASS = 'senaev-week-navbar-hidden';
@@ -12,7 +13,7 @@ function getTitleContainer(view: MarkdownView): HTMLElement | null {
 
 /** Removes the navbar from the title container and shows the title again. */
 function removeNavbar(container: HTMLElement): void {
-	container.querySelectorAll(`:scope > .${NAVBAR_CLASS}`).forEach((el) => el.remove());
+	container.querySelectorAll(`:scope > .${WRAPPER_CLASS}`).forEach((el) => el.remove());
 	for (const child of Array.from(container.children)) {
 		child.removeClass(HIDDEN_CLASS);
 	}
@@ -35,7 +36,9 @@ function renderNavbar(app: App, view: MarkdownView): void {
 		child.addClass(HIDDEN_CLASS);
 	}
 
-	const navbar = container.createDiv({ cls: NAVBAR_CLASS });
+	// The wrapper is the size container that decides whether the weekday names fit.
+	const wrapper = container.createDiv({ cls: WRAPPER_CLASS });
+	const navbar = wrapper.createDiv({ cls: NAVBAR_CLASS });
 	const noteDay = formatDailyNoteBasename(noteDate);
 	const today = formatDailyNoteBasename(new Date());
 
@@ -44,9 +47,11 @@ function renderNavbar(app: App, view: MarkdownView): void {
 		const path = getDailyNotePath(date);
 		const button = navbar.createEl('button', {
 			cls: 'senaev-week-navbar-day',
-			text: formatWeekDayLabel(date),
 			attr: { 'aria-label': day },
 		});
+		// The weekday name is hidden when the header is narrow (mobile), leaving the day of the month.
+		button.createSpan({ cls: 'senaev-week-navbar-weekday', text: `${formatWeekdayName(date)} ` });
+		button.createSpan({ text: String(date.getDate()) });
 
 		button.toggleClass('is-active', day === noteDay);
 		button.toggleClass('is-today', day === today);
