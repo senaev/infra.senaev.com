@@ -21,6 +21,11 @@ export function getNavbarDayGroups(date: Date): Date[][] {
 	return [[addDays(monday, -1)], week, [addDays(monday, 7)]];
 }
 
+/** The same day of the week, `weeks` weeks later (earlier when negative). */
+export function addWeeks(date: Date, weeks: number): Date {
+	return addDays(date, weeks * 7);
+}
+
 function addDays(date: Date, days: number): Date {
 	const day = new Date(date);
 	day.setDate(date.getDate() + days);
