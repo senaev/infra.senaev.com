@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
-import { getWeekDays } from './weekDays';
+import { getNavbarDayGroups, getWeekDays } from './weekDays';
 
 const days = (date: Date): string[] => getWeekDays(date).map(formatDailyNoteBasename);
 
@@ -30,5 +30,14 @@ void test('getWeekDays crosses months and years', () => {
 		'2027-01-01',
 		'2027-01-02',
 		'2027-01-03',
+	]);
+});
+
+void test('getNavbarDayGroups adds the Sunday before the week and the Monday after it', () => {
+	const groups = getNavbarDayGroups(new Date(2026, 11, 31)).map((group) => group.map(formatDailyNoteBasename));
+	assert.deepEqual(groups, [
+		['2026-12-27'],
+		['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'],
+		['2027-01-04'],
 	]);
 });

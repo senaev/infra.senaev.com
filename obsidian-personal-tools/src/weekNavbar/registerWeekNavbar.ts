@@ -4,7 +4,7 @@ import { getNoteUndoneReasons } from '../dailyNote/dailyHeaderNav';
 import { formatDailyNoteBasename, getDailyNoteDate, getDailyNotePath } from '../dailyNote/dailyNotePath';
 import type { DefinitionStore } from '../dailyNote/definitionStore';
 import { DIARY_CHECK_SKIPPED_COLOR } from '../diaryChecks/diaryCheckColors';
-import { getWeekDays } from './weekDays';
+import { getNavbarDayGroups } from './weekDays';
 
 const NAVBAR_CLASS = 'senaev-week-navbar';
 /** Hides the title of the tab while the navbar takes its place. */
@@ -51,38 +51,62 @@ function renderNavbar({
 	const noteDay = formatDailyNoteBasename(noteDate);
 	const today = formatDailyNoteBasename(new Date());
 
-	for (const date of getWeekDays(noteDate)) {
-		const day = formatDailyNoteBasename(date);
-		const path = getDailyNotePath(date);
-		const file = app.vault.getAbstractFileByPath(path);
-		const button = navbar.createEl('button', {
-			cls: 'senaev-week-navbar-day',
-			text: String(date.getDate()),
-			attr: { 'aria-label': day },
-		});
+	// The week of the note, between the Sunday before it and the Monday after it, each its own bar.
+	// Opening one of those two shows its own week here, with the note's week on its side.
+	for (const group of getNavbarDayGroups(noteDate)) {
+		const bar = navbar.createDiv({ cls: 'senaev-week-navbar-group' });
+		for (const date of group) {
+			renderDayButton({ app, bar, date, noteDay, today, checks });
+		}
+	}
+}
 
-		button.toggleClass('is-active', day === noteDay);
-		button.toggleClass('is-today', day === today);
-		if (file instanceof TFile) {
-			// A yellow dot in the corner while the note has something left to do.
-			if (getNoteUndoneReasons({ app, file, checks: checks.items }).length > 0) {
-				button.addClass('is-undone');
-				button.style.setProperty('--senaev-week-navbar-dot', DIARY_CHECK_SKIPPED_COLOR);
-			}
-		} else {
-			button.addClass('is-missing');
+/** One day of the navbar: its day of the month, and a click that opens its note. */
+function renderDayButton({
+	app,
+	bar,
+	date,
+	noteDay,
+	today,
+	checks,
+}: {
+	app: App;
+	bar: HTMLElement;
+	date: Date;
+	noteDay: string;
+	today: string;
+	checks: DefinitionStore<DiaryCheck>;
+}): void {
+	const day = formatDailyNoteBasename(date);
+	const path = getDailyNotePath(date);
+	const file = app.vault.getAbstractFileByPath(path);
+	const button = bar.createEl('button', {
+		cls: 'senaev-week-navbar-day',
+		text: String(date.getDate()),
+		attr: { 'aria-label': day },
+	});
+
+	button.toggleClass('is-active', day === noteDay);
+	button.toggleClass('is-today', day === today);
+	if (file instanceof TFile) {
+		// A yellow dot in the corner while the note has something left to do.
+		if (getNoteUndoneReasons({ app, file, checks: checks.items }).length > 0) {
+			button.addClass('is-undone');
+			button.style.setProperty('--senaev-week-navbar-dot', DIARY_CHECK_SKIPPED_COLOR);
+		}
+	} else {
+		button.addClass('is-missing');
+	}
+
+	button.addEventListener('click', (event) => {
+		const inNewTab = Keymap.isModEvent(event) !== false;
+		if (day === noteDay && !inNewTab) {
+			return;
 		}
 
-		button.addEventListener('click', (event) => {
-			const inNewTab = Keymap.isModEvent(event) !== false;
-			if (day === noteDay && !inNewTab) {
-				return;
-			}
-
-			// Opens the note like a `[[periodic/day/YYYY-MM-DD]]` link, which creates a missing one.
-			void app.workspace.openLinkText(path, '', inNewTab);
-		});
-	}
+		// Opens the note like a `[[periodic/day/YYYY-MM-DD]]` link, which creates a missing one.
+		void app.workspace.openLinkText(path, '', inNewTab);
+	});
 }
 
 /**
