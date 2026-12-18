@@ -174,8 +174,8 @@ clusterHelper:
   # Telegram at startup, so it must keep matching the ingress.
   apiDomain: api.senaev.com
   # OAuth authorization server for the MCP endpoints at https://<mcpDomain>/obsidian,
-  # https://<mcpDomain>/code-tools, https://<mcpDomain>/grafana and
-  # https://<mcpDomain>/telegram. It is the token issuer, so changing it makes every issued token invalid.
+  # https://<mcpDomain>/code-tools, https://<mcpDomain>/grafana, https://<mcpDomain>/telegram,
+  # https://<mcpDomain>/node-shell and https://<mcpDomain>/transcriber. It is the token issuer, so changing it makes every issued token invalid.
   authDomain: auth.senaev.com
   # Host of the OAuth-protected MCP endpoints. The tokens are issued for it, so changing it
   # makes every issued token invalid too.
@@ -196,6 +196,14 @@ mediaServerHelper:
 nodeShell:
   enabled: true
   vps: hetzner
+
+# The MCP at https://<clusterHelper.mcpDomain>/transcriber: Groq Whisper and local speaker separation.
+transcriber:
+  enabled: true
+  vps: senaev-madrid
+  diarizationThreads: 4
+  # An upload of up to 500 MiB and its 16 kHz audio, about 350 MiB for 3 hours.
+  workSizeLimit: 3Gi
 
 obsidianSync:
   enabled: true
@@ -291,6 +299,8 @@ llmWorkspaces:
           url: https://mcp.senaev.com/obsidian
         telegram:
           url: https://mcp.senaev.com/telegram
+        transcriber:
+          url: https://mcp.senaev.com/transcriber
         vas3k:
           url: https://vas3k-mcp.rmbk.me/mcp
     # Codex with the ChatGPT login. The LLM workspace Telegram login logs it in (/codex_auth)

@@ -1,0 +1,96 @@
+import type { TimeRange } from './timedText';
+
+/** Sorted, with the overlapping ranges merged: two speakers can talk at once. */
+export function mergeRanges(ranges: readonly TimeRange[]): TimeRange[] {
+    const sorted = [...ranges].sort((a, b) => a.start - b.start);
+    const merged: TimeRange[] = [];
+
+    for (const range of sorted) {
+        const last = merged.at(-1);
+
+        if (last !== undefined && range.start <= last.end) {
+            last.end = Math.max(last.end, range.end);
+            continue;
+        }
+
+        merged.push({ ...range });
+    }
+
+    return merged;
+}
+
+function findPauses(durationSeconds: number, speech: readonly TimeRange[]): TimeRange[] {
+    const pauses: TimeRange[] = [];
+    let previousEnd = 0;
+
+    for (const range of mergeRanges(speech)) {
+        if (range.start > previousEnd) {
+            pauses.push({
+                start: previousEnd,
+                end: range.start,
+            });
+        }
+
+        previousEnd = Math.max(previousEnd, range.end);
+    }
+
+    if (durationSeconds > previousEnd) {
+        pauses.push({
+            start: previousEnd,
+            end: durationSeconds,
+        });
+    }
+
+    return pauses;
+}
+
+/**
+ * Splits the recording into parts of at most `maxChunkSeconds` for the speech-to-text API. Each
+ * cut is in the middle of the longest pause in the last `searchSeconds` before the limit, so no
+ * word is cut in two; without a pause there, it is at the limit.
+ */
+export function planChunks({
+    durationSeconds, speech, maxChunkSeconds, searchSeconds,
+}: {
+    durationSeconds: number;
+    speech: readonly TimeRange[];
+    maxChunkSeconds: number;
+    /** Less than `maxChunkSeconds`, so every chunk moves forward. */
+    searchSeconds: number;
+}): TimeRange[] {
+    const pauses = findPauses(durationSeconds, speech);
+    const chunks: TimeRange[] = [];
+    let start = 0;
+
+    while (durationSeconds - start > maxChunkSeconds) {
+        const limit = start + maxChunkSeconds;
+        const from = limit - searchSeconds;
+        let best: TimeRange | undefined;
+
+        for (const pause of pauses) {
+            const overlap = {
+                start: Math.max(pause.start, from),
+                end: Math.min(pause.end, limit),
+            };
+
+            if (overlap.end - overlap.start > (best === undefined ? 0 : best.end - best.start)) {
+                best = overlap;
+            }
+        }
+
+        const cut = best === undefined ? limit : (best.start + best.end) / 2;
+
+        chunks.push({
+            start,
+            end: cut,
+        });
+        start = cut;
+    }
+
+    chunks.push({
+        start,
+        end: durationSeconds,
+    });
+
+    return chunks;
+}

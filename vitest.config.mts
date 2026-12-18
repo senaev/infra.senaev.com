@@ -18,6 +18,7 @@ const PACKAGES = [
     'node-shell',
     'obsidian-sync',
     'senaev-utils',
+    'transcriber',
     'vpn-subscription',
 ];
 

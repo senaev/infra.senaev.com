@@ -1,0 +1,139 @@
+import { mkdir, rm } from 'node:fs/promises';
+
+import Fastify, { type FastifyInstance } from 'fastify';
+import {
+    afterEach, beforeEach, describe, expect, it,
+} from 'vitest';
+
+import { logger } from '../logger';
+import { UploadStore } from '../uploads/uploadStore';
+
+import { registerToolRoutes } from './registerToolRoutes';
+import { registerUploadRoute } from './registerUploadRoute';
+
+const UPLOADS = '/work/uploads';
+
+let uploads: UploadStore;
+let server: FastifyInstance;
+
+beforeEach(async () => {
+    await rm('/work', {
+        recursive: true,
+        force: true,
+    });
+    await mkdir(UPLOADS, { recursive: true });
+    uploads = new UploadStore({
+        directory: UPLOADS,
+        ttlMs: 60_000,
+        maxBytes: 1000,
+    });
+    // The routes without mTLS: the caller allowlists are tested with the mTLS helpers.
+    server = Fastify();
+    registerToolRoutes(server, {
+        config: {
+            uploads,
+            workDirectory: '/work/transcriptions',
+            groqApiKey: 'test-key',
+            diarization: {
+                modelsDirectory: '/models',
+                threads: 1,
+            },
+        },
+        uploads,
+        mcpDomain: 'mcp.example.com',
+        logger,
+    });
+    await server.register((scope, _options, done) => {
+        registerUploadRoute(scope, {
+            uploads,
+            logger,
+        });
+        done();
+    });
+});
+
+afterEach(async () => {
+    await server.close();
+});
+
+async function createUpload() {
+    const response = await server.inject({
+        method: 'POST',
+        url: '/tools/create_upload',
+        payload: {},
+    });
+
+    return response.json<{ uploadId: string; uploadToken: string; uploadUrl: string; command: string }>();
+}
+
+describe('transcriber routes', () => {
+    it('creates an upload with a ready command for the public URL', async () => {
+        const upload = await createUpload();
+
+        expect(upload.uploadUrl).toBe(`https://mcp.example.com/transcriber/uploads/${upload.uploadId}`);
+        expect(upload.command).toContain(`Authorization: Bearer ${upload.uploadToken}`);
+        expect(upload.command).toContain(upload.uploadUrl);
+    });
+
+    it.each([
+        { 'content-type': 'application/octet-stream' },
+        { 'content-type': 'audio/mpeg' },
+        {},
+    ])('stores an upload with the headers %j', async (headers) => {
+        const { uploadId, uploadToken } = await createUpload();
+        const response = await server.inject({
+            method: 'PUT',
+            url: `/transcriber/uploads/${uploadId}`,
+            headers: {
+                ...headers,
+                authorization: `Bearer ${uploadToken}`,
+            },
+            payload: Buffer.from('audio bytes'),
+        });
+
+        const reply: unknown = response.json();
+
+        expect(response.statusCode).toBe(201);
+        expect(reply).toEqual({
+            status: 'ok',
+            uploadId,
+            size: 11,
+        });
+    });
+
+    it('refuses an upload without its token', async () => {
+        const { uploadId } = await createUpload();
+        const response = await server.inject({
+            method: 'PUT',
+            url: `/transcriber/uploads/${uploadId}`,
+            headers: { 'content-type': 'application/octet-stream' },
+            payload: Buffer.from('audio'),
+        });
+
+        const reply: unknown = response.json();
+
+        expect(response.statusCode).toBe(401);
+        expect(reply).toMatchObject({ code: 'unauthorized' });
+    });
+
+    it('runs a transcription as an operation with the long default timeout', async () => {
+        const response = await server.inject({
+            method: 'POST',
+            url: '/tools/transcribe',
+            payload: { uploadId: 'unknown' },
+        });
+
+        const reply: unknown = response.json();
+
+        // The operation fails at once, so its result comes with the launch reply.
+        expect(reply).toMatchObject({
+            status: 'error',
+            code: 'not_found',
+            operation: {
+                tool: 'transcribe',
+                state: 'failed',
+                timeoutSeconds: 3 * 60 * 60,
+            },
+        });
+    });
+});
