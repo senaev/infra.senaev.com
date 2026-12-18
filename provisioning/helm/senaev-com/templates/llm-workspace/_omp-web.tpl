@@ -163,7 +163,7 @@ spec:
         # Logins, sessions and settings of OMP: a folder on the node of the workspace.
         - name: state
           hostPath:
-            path: {{ printf "%s/volumes/%s-omp-web-state" .Values.global.clusterRootPath .Values.name }}
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "omp-web-state") }}
             type: DirectoryOrCreate
         - name: defaults
           configMap:

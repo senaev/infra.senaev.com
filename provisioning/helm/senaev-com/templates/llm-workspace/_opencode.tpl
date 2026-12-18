@@ -182,7 +182,7 @@ spec:
           emptyDir: {}
         - name: opencode-data
           hostPath:
-            path: {{ .Values.global.clusterRootPath }}/volumes/opencode-data
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "opencode-data") }}
             type: DirectoryOrCreate
 {{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 ---

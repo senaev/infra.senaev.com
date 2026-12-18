@@ -82,19 +82,19 @@ spec:
         # The HOME of the claude-code container (_claude-code.tpl): the login and the MCP tokens.
         - name: claude-code-data
           hostPath:
-            path: {{ .Values.global.clusterRootPath }}/volumes/claude-code
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "claude-code") }}
             type: DirectoryOrCreate
 {{- end }}
 {{- if .Values.codex.enabled }}
         # The HOME of the codex container (_codex.tpl), for the Codex login only.
         - name: codex-data
           hostPath:
-            path: {{ .Values.global.clusterRootPath }}/volumes/codex
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex") }}
             type: DirectoryOrCreate
 {{- if .Values.codex.remoteControl }}
         - name: codex-daemon-socket
           hostPath:
-            path: {{ .Values.global.clusterRootPath }}/volumes/codex-daemon-socket
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-daemon-socket") }}
             type: DirectoryOrCreate
 {{- end }}
 {{- end }}

@@ -109,7 +109,7 @@ spec:
         # The login, the trust answers and the session history.
         - name: data
           hostPath:
-            path: {{ .Values.global.clusterRootPath }}/volumes/claude-code
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "claude-code") }}
             type: DirectoryOrCreate
 {{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 ---
