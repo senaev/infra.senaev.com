@@ -356,7 +356,8 @@ there; `values.yaml` lists the current ones. Every node folder of a workspace is
   Deployment. MCP servers: `opencode.mcp`.
 - **OMP** (`_omp-web.tpl`): a web UI. Keys come from its own `<name>-omp-web-env` secret. No MCP
   servers.
-- **Claude Code** and **Codex** (`_claude-code.tpl`, `_codex.tpl`): the CLIs in remote control.
+- **Claude Code** (`_claude-code.tpl`): `claude remote-control` in `/code`, driven from the Claude app.
+- **Codex** (`_codex.tpl`): the Codex daemon with remote control, driven from the ChatGPT app.
 - **LLM workspace Telegram login** (`llm-workspace-telegram-login/`, `_telegram-login.tpl`): one
   bot that logs in the agents of the workspace. Below.
 
