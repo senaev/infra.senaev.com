@@ -2,7 +2,7 @@ import { join, posix } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
-import { createFileExclusively } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { createFileIfNotExists } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { invalidArguments, CommandError } from 'senaev-utils/src/commands/CommandError';
@@ -43,25 +43,36 @@ export async function createCommand(config: VaultToolsConfig, input: CreateComma
 
     const lockPath = join(config.root, path);
 
-    return await withExclusiveFileWrite(lockPath, async () => {
-        assertNotePath(config, path);
-        const diff = await createFileDiffAsync(path, '', fullContent, execution);
-        const absolutePath = await prepareNewNote(config, path, execution);
+    return await withExclusiveFileWrite({
+        path: lockPath,
+        execution,
+        run: async () => {
+            assertNotePath(config, path);
+            const diff = await createFileDiffAsync(path, '', fullContent, execution);
+            const absolutePath = await prepareNewNote(config, path, execution);
 
-        await createFileExclusively(absolutePath, fullContent, execution.signal, () => execution.changedPath(path)).catch((error: unknown) => {
-            execution.throwIfAborted();
-            if (isAlreadyExistsError(error)) {
-                throw new CommandError('already_exists', `"${path}" already exists; use patch to change it`);
-            }
+            const created = createFileIfNotExists({
+                absolutePath,
+                content: fullContent,
+                signal: execution.signal,
+            });
 
-            throw error;
-        });
+            await created.catch((error: unknown) => {
+                execution.throwIfAborted();
+                if (isAlreadyExistsError(error)) {
+                    throw new CommandError('already_exists', `"${path}" already exists; use patch to change it`);
+                }
 
-        return {
-            path,
-            ...diff,
-        };
-    }, execution);
+                throw error;
+            });
+            execution.updateChangedFilesList(path);
+
+            return {
+                path,
+                ...diff,
+            };
+        },
+    });
 }
 
 export type CreateCommandResult = Awaited<ReturnType<typeof createCommand>>;

@@ -13,6 +13,7 @@ import { isNotePath } from '../access/vaultAccess';
 import { type PathError, walkVault } from '../access/walkVault';
 import { matchesNoteScope, type NoteScope } from '../noteScope';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
+import { MAX_FILE_BYTES } from '../access/vaultFiles';
 
 import { findReminderLines, type ReminderLine } from './findReminderLines';
 
@@ -58,7 +59,11 @@ export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteSc
     const readNote = async (path: string) => {
         try {
             const absolutePath = join(config.root, path);
-            const content = await readTextFile(absolutePath, execution);
+            const content = await readTextFile({
+                path: absolutePath,
+                execution,
+                maxBytes: MAX_FILE_BYTES,
+            });
 
             return {
                 path,

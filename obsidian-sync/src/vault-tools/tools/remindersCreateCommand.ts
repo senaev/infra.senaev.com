@@ -1,11 +1,7 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import {
     findReminderFieldsError, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
@@ -39,36 +35,38 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
         throw invalidArguments(fieldsError);
     }
 
-    const lockPath = join(config.root, path);
+    const absolutePath = await resolveExistingNote(config, path, execution);
+    // Set by `update`, which runs once inside updateTextFileExclusively.
+    let reminderLine = 0;
 
-    return await withExclusiveFileWrite(lockPath, async () => {
-        const absolutePath = await resolveExistingNote(config, path, execution);
-        const original = await readTextFile(absolutePath, execution);
+    const { before: original, after: updated } = await updateTextFileExclusively({
+        absolutePath,
+        update: (content) => {
+            assertExpectedHash(content, expectedHash, 'note');
+            assertReminderInsertPosition(content, afterLine);
 
-        assertExpectedHash(original, expectedHash, 'note');
-        assertReminderInsertPosition(original, afterLine);
+            const inserted = insertLines(content, {
+                ...input,
+                lines: [serializeReminder(reminder)],
+            });
 
-        const { content: updated, firstInsertedLine: reminderLine } = insertLines(original, {
-            ...input,
-            lines: [serializeReminder(reminder)],
-        });
-        const diff = await createFileDiffAsync(path, original, updated, execution);
+            reminderLine = inserted.firstInsertedLine;
 
-        const currentContent = await readTextFile(absolutePath, execution);
+            return inserted.content;
+        },
+        execution,
+    });
+    const diff = await createFileDiffAsync(path, original, updated, execution);
 
-        assertExpectedHash(currentContent, expectedHash, 'note');
-        await replaceFileAtomically(absolutePath, updated, execution.signal, () => execution.changedPath(path));
+    const hash = hashContent(updated);
 
-        const hash = hashContent(updated);
-
-        return {
-            path,
-            hash,
-            reminder: readWrittenReminder(path, hash, updated, reminderLine),
-            nextOccurrence: null,
-            ...diff,
-        };
-    }, execution);
+    return {
+        path,
+        hash,
+        reminder: readWrittenReminder(path, hash, updated, reminderLine),
+        nextOccurrence: null,
+        ...diff,
+    };
 }
 
 export type RemindersCreateCommandResult = Awaited<ReturnType<typeof remindersCreateCommand>>;

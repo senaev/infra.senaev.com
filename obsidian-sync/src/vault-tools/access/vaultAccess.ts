@@ -11,7 +11,11 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 /** A clean vault-relative path from a tool argument, `''` for the root; see `normalizeRootRelativePath`. */
 export function normalizeVaultPath(input: string, field: string): string {
-    return normalizeRootRelativePath(input, field, 'vault');
+    return normalizeRootRelativePath({
+        input,
+        field,
+        rootName: 'vault',
+    });
 }
 
 function segmentsOf(relativePath: string): string[] {
@@ -45,7 +49,11 @@ export async function resolveExistingFolder(config: VaultToolsConfig, relativePa
     }
 
     try {
-        const absolutePath = await assertNoSymlinkOnPath(config.root, relativePath, execution);
+        const absolutePath = await assertNoSymlinkOnPath({
+            root: config.root,
+            relativePath,
+            execution,
+        });
 
         if (!(await stat(absolutePath)).isDirectory()) {
             throw new CommandError('not_found', `"${relativePath}" is not a folder`);
@@ -78,7 +86,11 @@ export async function resolveExistingNote(config: VaultToolsConfig, relativePath
     assertNotePath(config, relativePath);
 
     try {
-        const absolutePath = await assertNoSymlinkOnPath(config.root, relativePath, execution);
+        const absolutePath = await assertNoSymlinkOnPath({
+            root: config.root,
+            relativePath,
+            execution,
+        });
 
         if (!(await stat(absolutePath)).isFile()) {
             throw new CommandError('not_found', `"${relativePath}" is not a file`);
@@ -101,5 +113,9 @@ export function prepareNewNote(config: VaultToolsConfig, relativePath: string, e
     relativePath = normalizeVaultPath(relativePath, 'path');
     assertNotePath(config, relativePath);
 
-    return prepareNewFilePath(config.root, relativePath, execution);
+    return prepareNewFilePath({
+        root: config.root,
+        relativePath,
+        execution,
+    });
 }

@@ -49,7 +49,7 @@ describe('standalone typed code commands', () => {
         const ownLog = vi.fn();
         const execution = createCommandExecution({
             log: ownLog,
-            changedPath: (path) => ownChanges.push(path),
+            updateChangedFilesList: (path) => ownChanges.push(path),
         });
         const listed = await listCommand(repos.config, {
             folder: repos.path('demo'),
@@ -177,13 +177,13 @@ describe('standalone typed code commands', () => {
     it('pre-aborted execution starts none of the six business commands', async () => {
         const controller = new AbortController();
         const reason = new Error('cancel before business work');
-        const changedPath = vi.fn();
+        const updateChangedFilesList = vi.fn();
         const log = vi.fn();
 
         controller.abort(reason);
         const execution = createCommandExecution({
             signal: controller.signal,
-            changedPath,
+            updateChangedFilesList,
             log,
         });
         const commands = [
@@ -237,7 +237,7 @@ describe('standalone typed code commands', () => {
 
         expect(allMatch).toBe(true);
         expect(runProcess).not.toHaveBeenCalled();
-        expect(changedPath).not.toHaveBeenCalled();
+        expect(updateChangedFilesList).not.toHaveBeenCalled();
         expect(log).not.toHaveBeenCalled();
         const sortedItems = (await readdir(repos.root)).sort();
 
