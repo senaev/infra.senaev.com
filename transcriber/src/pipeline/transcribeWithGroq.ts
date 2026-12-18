@@ -1,6 +1,7 @@
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
+import type { ISOLang } from 'senaev-utils/src/types/ISOLang';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
@@ -99,7 +100,7 @@ export async function transcribeWithGroq({
 }: {
     /** Ogg Opus, at most 25 MB. */
     audio: Buffer;
-    language: string | undefined;
+    language: ISOLang | undefined;
     apiKey: string;
     execution: CommandExecution;
 }): Promise<WhisperResult> {

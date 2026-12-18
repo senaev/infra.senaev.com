@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
+import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { ISODateString } from 'senaev-utils/src/types/Time/ISODateString/ISODateString';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Timestamp } from 'senaev-utils/src/types/Time/Timestamp';
@@ -20,7 +21,7 @@ type Upload = {
     tokenHash: Buffer;
     expiresAt: Timestamp;
     state: UploadState;
-    path: string;
+    path: AbsolutePath;
     /** The `requestId` of the transcription that claimed the file, when it sent one. */
     requestId: string | undefined;
 };
@@ -59,13 +60,13 @@ function hashToken(token: string): Buffer {
  */
 export class UploadStore {
     private readonly uploads = new Map<string, Upload>();
-    private readonly directory: string;
+    private readonly directory: AbsolutePath;
     private readonly ttlMs: Milliseconds;
     private readonly maxBytes: Bytes;
 
     public constructor({
         directory, ttlMs, maxBytes,
-    }: { directory: string; ttlMs: Milliseconds; maxBytes: Bytes }) {
+    }: { directory: AbsolutePath; ttlMs: Milliseconds; maxBytes: Bytes }) {
         this.directory = directory;
         this.ttlMs = ttlMs;
         this.maxBytes = maxBytes;
@@ -124,7 +125,7 @@ export class UploadStore {
         upload.state = 'receiving';
 
         const handle = await open(upload.path, 'w');
-        let size = 0;
+        let size: Bytes = 0;
         let result: ReceiveResult | undefined;
 
         try {
@@ -199,7 +200,7 @@ export class UploadStore {
     }
 
     /** Gives the claimed file to its transcription, which removes the file when it ends. */
-    public take(uploadId: string): string {
+    public take(uploadId: string): AbsolutePath {
         const upload = this.findUpload(uploadId);
 
         if (upload.state !== 'claimed') {

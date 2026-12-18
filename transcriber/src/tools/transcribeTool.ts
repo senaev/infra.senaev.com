@@ -13,6 +13,8 @@ import {
 import {
     TRANSCRIBER_COMMAND_ARGUMENTS, TRANSCRIBER_MAX_FILE_BYTES, TRANSCRIBER_MAX_SPEAKERS,
 } from 'senaev-utils/src/transcriber/transcriberContract';
+import type { ISOLang } from 'senaev-utils/src/types/ISOLang';
+import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 
 import { transcribeAudio, type TranscriptionConfig } from '../pipeline/transcribeAudio';
@@ -24,14 +26,14 @@ const LOWERCASE_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 export type TranscriberConfig = TranscriptionConfig & {
     uploads: Pick<UploadStore, 'take'>;
     /** Each transcription works in a folder of its own here. */
-    workDirectory: string;
+    workDirectory: AbsolutePath;
 };
 
 type Source =
     | { kind: 'upload'; uploadId: string }
     | { kind: 'chatgpt'; file: ChatGptFile };
 
-function readLanguage(value: string | undefined): string | undefined {
+function readLanguage(value: string | undefined): ISOLang | undefined {
     if (value === undefined) {
         return undefined;
     }

@@ -4,6 +4,7 @@ import { open } from 'node:fs/promises';
 import { CommandError, invalidArguments } from '../commands/CommandError';
 import type { CommandExecution } from '../commands/CommandExecution';
 import type { Bytes } from '../types/Bytes/Bytes';
+import type { AbsolutePath } from '../types/Path/AbsolutePath';
 import type { Milliseconds } from '../types/Time/Milliseconds';
 
 /** Only OpenAI-controlled domains; cloud account name prefixes do not prove ownership. */
@@ -41,7 +42,7 @@ export async function downloadChatGptFile({
     url: input, target, execution, maxBytes, timeoutMs,
 }: {
     url: string;
-    target: string;
+    target: AbsolutePath;
     execution: CommandExecution;
     maxBytes: Bytes;
     timeoutMs: Milliseconds;
@@ -54,7 +55,7 @@ export async function downloadChatGptFile({
     let url = validateDownloadUrl(input);
     const handle = await open(target, 'wx');
     const digest = createHash('sha256');
-    let size = 0;
+    let size: Bytes = 0;
 
     try {
         for (let redirects = 0; redirects <= 3; redirects += 1) {

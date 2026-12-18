@@ -2,6 +2,7 @@ import type { IncomingMessage } from 'node:http';
 
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { TRANSCRIBER_UPLOADS_PATH, type TranscriberUploadReply } from 'senaev-utils/src/transcriber/transcriberContract';
+import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { ReceiveResult, UploadStore } from '../uploads/uploadStore';
@@ -31,7 +32,7 @@ const ERRORS: Record<Exclude<ReceiveResult['kind'], 'stored'>, { statusCode: num
     },
 };
 
-function readDeclaredBytes(header: string | undefined): number | undefined {
+function readDeclaredBytes(header: string | undefined): Bytes | undefined {
     const bytes = Number(header);
 
     return header === undefined || !Number.isSafeInteger(bytes) ? undefined : bytes;

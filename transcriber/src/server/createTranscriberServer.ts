@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
@@ -13,7 +14,7 @@ import { registerToolRoutes } from './registerToolRoutes';
 import { registerUploadRoute } from './registerUploadRoute';
 
 // The tool arguments are small: a file comes through the upload route, which streams its body.
-const BODY_LIMIT_BYTES = 1024 * 1024;
+const BODY_LIMIT_BYTES: Bytes = 1024 * 1024;
 
 /** The tool routes for cluster-helper and the upload route for Traefik, on one mTLS port. */
 export async function createTranscriberServer({

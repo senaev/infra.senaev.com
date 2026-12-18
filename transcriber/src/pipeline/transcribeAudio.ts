@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { TRANSCRIBER_MAX_AUDIO_SECONDS } from 'senaev-utils/src/transcriber/transcriberContract';
+import type { ISOLang } from 'senaev-utils/src/types/ISOLang';
+import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 
 import { decodeToPcm, encodeChunk } from './audioFiles';
@@ -37,10 +39,11 @@ export type Transcription = {
 export async function transcribeAudio({
     input, workDirectory, speakerCount, language, config, execution,
 }: {
-    input: string;
-    workDirectory: string;
+    input: AbsolutePath;
+    workDirectory: AbsolutePath;
     speakerCount: number | undefined;
-    language: string | undefined;
+    /** `undefined` to let Whisper detect the language. */
+    language: ISOLang | undefined;
     config: TranscriptionConfig;
     execution: CommandExecution;
 }): Promise<Transcription> {

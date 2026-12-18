@@ -3,8 +3,10 @@ import { join } from 'node:path';
 
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 
 import { runProcess } from './runProcess';
 import type { SpeakerSegment } from './timedText';
@@ -14,7 +16,7 @@ const SEGMENTATION_MODEL = 'sherpa-onnx-pyannote-segmentation-3-0/model.onnx';
 const EMBEDDING_MODEL = '3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx';
 // The default of sherpa-onnx for this embedding model.
 const CLUSTERING_THRESHOLD = 0.5;
-const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+const MAX_OUTPUT_BYTES: Bytes = 64 * 1024 * 1024;
 
 /**
  * Runs in its own Node process: the native diarization call blocks its thread for minutes, and
@@ -41,7 +43,7 @@ process.stdout.write(JSON.stringify(segments));
 `;
 
 export type DiarizationConfig = {
-    modelsDirectory: string;
+    modelsDirectory: AbsolutePath;
     threads: number;
 };
 
@@ -57,7 +59,7 @@ function isSpeakerSegment(value: unknown): value is SpeakerSegment {
 export async function diarize({
     pcm, speakerCount, config, execution,
 }: {
-    pcm: string;
+    pcm: AbsolutePath;
     /** `undefined` to detect the number of speakers. */
     speakerCount: number | undefined;
     config: DiarizationConfig;

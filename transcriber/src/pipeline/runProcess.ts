@@ -31,7 +31,7 @@ export function runProcess({
             ],
         });
         const stdout: Buffer[] = [];
-        let stdoutBytes = 0;
+        let stdoutBytes: Bytes = 0;
         let stderrTail = '';
         let failure: Error | undefined;
         const kill = () => {
