@@ -330,10 +330,8 @@ Secrets are managed using HashiCorp Vault and the External Secrets Operator.
 2.  **External Secrets Operator:** The External Secrets Operator is configured to read secrets from Vault and create corresponding Kubernetes secrets.
 3.  **Kubernetes Secrets:** The applications running in the cluster can then mount these Kubernetes secrets as environment variables or files.
 
-Logs hold no secrets. We never mask secrets in logs (in the Datadog agent or anywhere after the
-service): a mask only catches the secrets we already know. Instead, each service makes sure that
-no secret reaches its logs, for example by logging an HTTP error without a URL that holds a token.
-A secret found in a log is a bug of the service that wrote it: fix it there, then rotate the secret.
+Logs hold no secrets. We never mask them; a secret in a log is a bug of the service that wrote it:
+fix it there, then rotate the secret.
 
 GitHub Actions secrets are in the environment `production`, which only `main` can use. A job that
 needs a secret must name `environment: production` and run only on `main`.
