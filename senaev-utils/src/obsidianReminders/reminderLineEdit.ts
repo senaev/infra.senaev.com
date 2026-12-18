@@ -80,7 +80,9 @@ export function readReminderLineForEdit(line: string): ReminderLineForEdit | { e
     };
 }
 
-function writeLine(prefix: string, reminder: ReminderFields, blockLink: string): string {
+function writeLine({
+    prefix, reminder, blockLink,
+}: { prefix: string; reminder: ReminderFields; blockLink: string }): string {
     // `serializeReminder` starts the line with `- `.
     return `${prefix}${serializeReminder(reminder).slice(2)}${blockLink}`;
 }
@@ -106,7 +108,19 @@ export function writeEditedReminder({
     const nextOccurrence = getNextReminderOccurrence(edit.current, next);
 
     return [
-        writeLine(edit.prefix, next, edit.blockLink),
-        ...nextOccurrence === null ? [] : [writeLine(edit.prefix, nextOccurrence, '')],
+        writeLine({
+            prefix: edit.prefix,
+            reminder: next,
+            blockLink: edit.blockLink,
+        }),
+        ...nextOccurrence === null
+            ? []
+            : [
+                writeLine({
+                    prefix: edit.prefix,
+                    reminder: nextOccurrence,
+                    blockLink: '',
+                }),
+            ],
     ];
 }

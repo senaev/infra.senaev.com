@@ -64,7 +64,7 @@ function editReminderAtCursor(app: App, editor: Editor): void {
 				return 'The line has changed in the meantime. Close the window and try again.';
 			}
 
-			replaceEditorLine(editor, line, lines);
+			replaceEditorLine({ editor, line, lines });
 			return null;
 		},
 	});
@@ -81,7 +81,8 @@ function toggleReminderAtCursor(editor: Editor, target: 'done' | 'cancelled'): v
 	}
 
 	try {
-		replaceEditorLine(editor, line, statusChangedLines(text, toggledStatus(parsed.reminder.status, target)));
+		const lines = statusChangedLines(text, toggledStatus(parsed.reminder.status, target));
+		replaceEditorLine({ editor, line, lines });
 	} catch (error) {
 		showError(errorMessage(error));
 	}

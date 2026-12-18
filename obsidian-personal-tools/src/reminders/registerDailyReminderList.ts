@@ -9,6 +9,11 @@ import type { ReminderIndex } from './reminderIndex';
 /** The language of the code blocks of the Tasks plugin, still in the daily notes made before. */
 const TASKS_LANGUAGE = 'tasks';
 
+interface ListContext {
+	readonly app: App;
+	readonly index: ReminderIndex;
+}
+
 /** Daily notes made with the Tasks plugin have a ```tasks``` block, which shows the list instead. */
 function hasTasksBlock(text: string): boolean {
 	return text.split('\n').some((line) => line.trimStart().startsWith(`\`\`\`${TASKS_LANGUAGE}`));
@@ -27,7 +32,7 @@ function registerTasksBlocks(plugin: Plugin, index: ReminderIndex): void {
 	try {
 		plugin.registerMarkdownCodeBlockProcessor(TASKS_LANGUAGE, (_source, el, ctx) => {
 			const noteDate = dailyDateFromPath(ctx.sourcePath);
-			if (noteDate !== null) ctx.addChild(new DailyReminderList(plugin.app, index, el.createDiv(), noteDate));
+			if (noteDate !== null) ctx.addChild(new DailyReminderList({ app: plugin.app, index, containerEl: el.createDiv(), noteDate }));
 		});
 	} catch (error) {
 		// While the Tasks plugin is enabled, it owns the ```tasks``` blocks.
@@ -47,7 +52,7 @@ function registerReadingView(plugin: Plugin, index: ReminderIndex): void {
 
 		const listEl = createDiv();
 		el.prepend(listEl);
-		ctx.addChild(new DailyReminderList(plugin.app, index, listEl, noteDate));
+		ctx.addChild(new DailyReminderList({ app: plugin.app, index, containerEl: listEl, noteDate }));
 	});
 }
 
@@ -55,8 +60,7 @@ class DailyReminderListWidget extends WidgetType {
 	private list: DailyReminderList | null = null;
 
 	constructor(
-		private readonly app: App,
-		private readonly index: ReminderIndex,
+		private readonly context: ListContext,
 		private readonly noteDate: string,
 	) {
 		super();
@@ -69,7 +73,7 @@ class DailyReminderListWidget extends WidgetType {
 	override toDOM(): HTMLElement {
 		const el = activeDocument.createElement('div');
 		keepTapsFromEditor(el);
-		this.list = new DailyReminderList(this.app, this.index, el, this.noteDate);
+		this.list = new DailyReminderList({ ...this.context, containerEl: el, noteDate: this.noteDate });
 		this.list.load();
 		return el;
 	}
@@ -84,7 +88,7 @@ class DailyReminderListWidget extends WidgetType {
 	}
 }
 
-function buildDecorations(state: EditorState, app: App, index: ReminderIndex): DecorationSet {
+function buildDecorations(state: EditorState, context: ListContext): DecorationSet {
 	const file = state.field(editorInfoField, false)?.file ?? null;
 	const noteDate = file ? dailyDateFromPath(file.path) : null;
 	const line = noteDate === null ? null : listLine(state.doc.toString());
@@ -94,7 +98,7 @@ function buildDecorations(state: EditorState, app: App, index: ReminderIndex): D
 	const builder = new RangeSetBuilder<Decoration>();
 	const { from } = state.doc.line(line + 1);
 	builder.add(from, from, Decoration.widget({
-		widget: new DailyReminderListWidget(app, index, noteDate),
+		widget: new DailyReminderListWidget(context, noteDate),
 		side: -1,
 		block: true,
 	}));
@@ -102,11 +106,11 @@ function buildDecorations(state: EditorState, app: App, index: ReminderIndex): D
 }
 
 /** Live Preview and Source mode: a block widget above the `---` line. Block widgets need a `StateField`. */
-function createEditorExtension(app: App, index: ReminderIndex): Extension {
+function createEditorExtension(context: ListContext): Extension {
 	return StateField.define<DecorationSet>({
-		create: (state) => buildDecorations(state, app, index),
+		create: (state) => buildDecorations(state, context),
 		update: (value, tr) => tr.docChanged || tr.startState.field(editorInfoField, false) !== tr.state.field(editorInfoField, false)
-			? buildDecorations(tr.state, app, index)
+			? buildDecorations(tr.state, context)
 			: value.map(tr.changes),
 		provide: (field) => EditorView.decorations.from(field),
 	});
@@ -120,5 +124,5 @@ function createEditorExtension(app: App, index: ReminderIndex): Extension {
 export function registerDailyReminderList(plugin: Plugin, index: ReminderIndex): void {
 	registerTasksBlocks(plugin, index);
 	registerReadingView(plugin, index);
-	plugin.registerEditorExtension(createEditorExtension(plugin.app, index));
+	plugin.registerEditorExtension(createEditorExtension({ app: plugin.app, index }));
 }

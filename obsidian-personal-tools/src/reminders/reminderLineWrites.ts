@@ -82,7 +82,9 @@ export function statusChangedLines(text: string, status: ReminderStatus): string
 }
 
 /** Replaces line `line` of the editor with `lines`, keeping the cursor on it. */
-export function replaceEditorLine(editor: Editor, line: number, lines: readonly string[]): void {
+export function replaceEditorLine(
+	{ editor, line, lines }: { editor: Editor; line: number; lines: readonly string[] },
+): void {
 	const cursor = editor.getCursor();
 	const text = editor.getLine(line);
 

@@ -1,5 +1,5 @@
 import { App, Component, Keymap, MarkdownRenderChild, MarkdownRenderer, TFile, setIcon } from 'obsidian';
-import type { ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import { PRIORITY_EMOJI, type ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { isActiveDailyDateFromToday } from './activeDailyDate';
 import { selectDailyReminders } from './dailyReminderSelection';
 import type { IndexedReminder } from './noteReminders';
@@ -8,15 +8,6 @@ import { editReminderInNote } from './reminderCommands';
 import { clickedStatus, expectLine, processReminderLine, showError, statusChangedLines } from './reminderLineWrites';
 
 const LIST_CLASS = 'senaev-reminder-list';
-
-const PRIORITY_EMOJI: Record<ReminderFields['priority'], string> = {
-	highest: '🔺',
-	high: '⏫',
-	medium: '🔼',
-	normal: '',
-	low: '🔽',
-	lowest: '⏬',
-};
 
 function fieldsText({ priority, recurrence, date, status, closedDate }: ReminderFields): string {
 	return [
@@ -28,7 +19,7 @@ function fieldsText({ priority, recurrence, date, status, closedDate }: Reminder
 }
 
 /** Links in the description open on click; the widgets of the editor do not handle them. */
-function openLinksOnClick(app: App, el: HTMLElement, sourcePath: string): void {
+function openLinksOnClick({ app, el, sourcePath }: { app: App; el: HTMLElement; sourcePath: string }): void {
 	el.addEventListener('click', (event) => {
 		const target = event.target as Node | null;
 		const link = target?.instanceOf(HTMLElement) ? target.closest<HTMLAnchorElement>('a.internal-link') : null;
@@ -50,14 +41,21 @@ function openLinksOnClick(app: App, el: HTMLElement, sourcePath: string): void {
 export class DailyReminderList extends MarkdownRenderChild {
 	private key: string | null = null;
 	private items: Component | null = null;
+	private readonly app: App;
+	private readonly index: ReminderIndex;
+	private readonly noteDate: string;
 
-	constructor(
-		private readonly app: App,
-		private readonly index: ReminderIndex,
-		containerEl: HTMLElement,
-		private readonly noteDate: string,
-	) {
+	constructor({ app, index, containerEl, noteDate }: {
+		app: App;
+		index: ReminderIndex;
+		containerEl: HTMLElement;
+		/** `YYYY-MM-DD` of the daily note. */
+		noteDate: string;
+	}) {
 		super(containerEl);
+		this.app = app;
+		this.index = index;
+		this.noteDate = noteDate;
 	}
 
 	override onload(): void {
@@ -112,7 +110,7 @@ export class DailyReminderList extends MarkdownRenderChild {
 
 		const descriptionEl = itemEl.createSpan({ cls: `${LIST_CLASS}-description` });
 		void MarkdownRenderer.render(this.app, reminder.description, descriptionEl, path, component);
-		openLinksOnClick(this.app, descriptionEl, path);
+		openLinksOnClick({ app: this.app, el: descriptionEl, sourcePath: path });
 
 		const fields = fieldsText(reminder);
 		if (fields !== '') itemEl.createSpan({ cls: `${LIST_CLASS}-fields`, text: fields });

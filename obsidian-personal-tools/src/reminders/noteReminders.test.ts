@@ -12,7 +12,7 @@ void describe('readNoteReminders', () => {
 			'Plain text',
 		].join('\n');
 
-		const reminders = readNoteReminders('a.md', content, [1, 2, 3, 4, 9]);
+		const reminders = readNoteReminders({ path: 'a.md', content, taskLines: [1, 2, 3, 4, 9] });
 
 		assert.deepEqual(
 			reminders.map(({ line, raw, reminder }) => [line, raw, reminder.status, reminder.priority]),

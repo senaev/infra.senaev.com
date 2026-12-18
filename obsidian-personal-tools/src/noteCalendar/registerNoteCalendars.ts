@@ -21,9 +21,8 @@ class NoteCalendarsWidget extends WidgetType {
 	private readonly revision = revision;
 
 	constructor(
-		private readonly app: App,
+		private readonly context: CalendarContext,
 		private readonly file: TFile,
-		private readonly index: ReminderIndex,
 	) {
 		super();
 	}
@@ -35,13 +34,14 @@ class NoteCalendarsWidget extends WidgetType {
 	override toDOM(): HTMLElement {
 		const el = activeDocument.createElement('div');
 		el.classList.add(WIDGET_CLASS);
-		renderNoteCalendars(this.app, el, { file: this.file, index: this.index });
+		renderNoteCalendars(this.context.app, el, { file: this.file, index: this.context.index });
 
 		return el;
 	}
 }
 
-function buildDecorations(state: EditorState, { app, index }: CalendarContext): DecorationSet {
+function buildDecorations(state: EditorState, context: CalendarContext): DecorationSet {
+	const { app } = context;
 	const file = state.field(editorInfoField, false)?.file ?? null;
 
 	if (!file || getNoteCalendarKinds(app, file).length === 0) {
@@ -49,7 +49,7 @@ function buildDecorations(state: EditorState, { app, index }: CalendarContext): 
 	}
 
 	const builder = new RangeSetBuilder<Decoration>();
-	builder.add(0, 0, Decoration.widget({ widget: new NoteCalendarsWidget(app, file, index), side: -1, block: true }));
+	builder.add(0, 0, Decoration.widget({ widget: new NoteCalendarsWidget(context, file), side: -1, block: true }));
 
 	return builder.finish();
 }

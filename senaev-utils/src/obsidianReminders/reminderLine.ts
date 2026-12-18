@@ -46,7 +46,7 @@ export type ReminderLineParseResult =
     | { ok: true; reminder: ReminderFields; isTopLevel: boolean }
     | { ok: false; error: string };
 
-const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
+export const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
     highest: '🔺',
     high: '⏫',
     medium: '🔼',

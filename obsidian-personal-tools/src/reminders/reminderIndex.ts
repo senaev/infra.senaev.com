@@ -69,7 +69,7 @@ export class ReminderIndex {
 
 	private setNote(path: string, content: string, cache: CachedMetadata | null): void {
 		const lines = isReminderPathExcluded(path) ? [] : taskLines(cache);
-		const reminders = lines.length === 0 ? [] : readNoteReminders(path, content, lines);
+		const reminders = lines.length === 0 ? [] : readNoteReminders({ path, content, taskLines: lines });
 
 		if (reminders.length === 0) {
 			this.byPath.delete(path);

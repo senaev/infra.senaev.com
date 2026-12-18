@@ -18,7 +18,9 @@ export function stripCarriageReturn(line: string | undefined): string | undefine
  * The reminders of a note: its checkbox list items (`taskLines`, from Obsidian's metadata cache,
  * which leaves out code blocks) that read as reminders. A line that cannot be read is left out.
  */
-export function readNoteReminders(path: string, content: string, taskLines: readonly number[]): IndexedReminder[] {
+export function readNoteReminders(
+	{ path, content, taskLines }: { path: string; content: string; taskLines: readonly number[] },
+): IndexedReminder[] {
 	const lines = content.split('\n');
 	const reminders: IndexedReminder[] = [];
 
