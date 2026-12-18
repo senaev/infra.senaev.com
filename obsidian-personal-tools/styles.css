@@ -360,3 +360,44 @@ a.senaev-calendar-cell:hover {
 	width: var(--icon-xs, 14px);
 	height: var(--icon-xs, 14px);
 }
+
+/* The week navbar of a daily note (`weekNavbar/`), in place of the title of the tab. */
+.senaev-week-navbar-hidden {
+	display: none !important;
+}
+
+.senaev-week-navbar {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	width: 100%;
+}
+
+.senaev-week-navbar button.senaev-week-navbar-day {
+	min-width: 52px;
+	padding-block: 0;
+	padding-inline: var(--size-4-1);
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.senaev-week-navbar button.senaev-week-navbar-day:hover {
+	background: var(--interactive-hover);
+}
+
+.senaev-week-navbar button.senaev-week-navbar-day.is-today {
+	color: var(--interactive-accent);
+}
+
+.senaev-week-navbar button.senaev-week-navbar-day.is-missing {
+	color: var(--text-faint);
+}
+
+.senaev-week-navbar button.senaev-week-navbar-day.is-active,
+.senaev-week-navbar button.senaev-week-navbar-day.is-active:hover {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+}
