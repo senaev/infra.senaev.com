@@ -3,7 +3,7 @@ import type { DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks
 import { getNoteUndoneReasons } from '../dailyNote/dailyHeaderNav';
 import { formatDailyNoteBasename, getDailyNoteDate, getDailyNotePath } from '../dailyNote/dailyNotePath';
 import type { DefinitionStore } from '../dailyNote/definitionStore';
-import { DIARY_CHECK_DONE_COLOR, DIARY_CHECK_SKIPPED_COLOR } from '../diaryChecks/diaryCheckColors';
+import { DIARY_CHECK_SKIPPED_COLOR } from '../diaryChecks/diaryCheckColors';
 import { getWeekDays } from './weekDays';
 
 const NAVBAR_CLASS = 'senaev-week-navbar';
@@ -64,13 +64,11 @@ function renderNavbar({
 		button.toggleClass('is-active', day === noteDay);
 		button.toggleClass('is-today', day === today);
 		if (file instanceof TFile) {
-			// A dot below the day: green when its note is done, yellow while something is left.
-			const isDone = getNoteUndoneReasons({ app, file, checks: checks.items }).length === 0;
-			button.addClass('has-dot');
-			button.style.setProperty(
-				'--senaev-week-navbar-dot',
-				isDone ? DIARY_CHECK_DONE_COLOR : DIARY_CHECK_SKIPPED_COLOR,
-			);
+			// A yellow dot in the corner while the note has something left to do.
+			if (getNoteUndoneReasons({ app, file, checks: checks.items }).length > 0) {
+				button.addClass('is-undone');
+				button.style.setProperty('--senaev-week-navbar-dot', DIARY_CHECK_SKIPPED_COLOR);
+			}
 		} else {
 			button.addClass('is-missing');
 		}
@@ -89,8 +87,8 @@ function renderNavbar({
 
 /**
  * Shows a navbar with the days of the week, from Monday to Sunday, in place of the title of every
- * daily note: the open note filled blue, today in bold blue, a missing note faint, and a dot below
- * a day with a note, green when it is done and yellow when it is not (`getNoteUndoneReasons`).
+ * daily note: the open note filled blue, today in bold blue, a missing note faint, and a yellow dot
+ * in the top right corner of a day whose note has something left to do (`getNoteUndoneReasons`).
  * A click opens the note of that day, creating a missing one; with Ctrl or Cmd, in a new tab.
  */
 export function registerWeekNavbar(plugin: Plugin, checks: DefinitionStore<DiaryCheck>): void {

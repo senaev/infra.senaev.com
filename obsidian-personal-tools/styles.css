@@ -363,8 +363,8 @@ a.senaev-calendar-cell:hover {
 
 /* The week navbar of a daily note (`weekNavbar/`), in place of the title of the tab: a segmented bar
    like the diary score scale, one section per day of the month, 20% wider and with a 20% smaller font.
-   The open note is filled blue, today is bold blue, a day without a note is faint, and a day with a
-   note has a dot below the number: green when done, yellow when not (`--senaev-week-navbar-dot`). */
+   The open note is filled blue, today is bold blue, a day without a note is faint, and a day whose
+   note has something left to do has a yellow dot in the top right corner (`--senaev-week-navbar-dot`). */
 .senaev-week-navbar-hidden {
 	display: none !important;
 }
@@ -382,7 +382,7 @@ a.senaev-calendar-cell:hover {
 	width: calc(var(--font-ui-small) * 1.9 * 1.2);
 	height: calc(var(--font-ui-small) * 1.7);
 	margin: 0;
-	padding: 0 0 2px;
+	padding: 0;
 	border: 0;
 	border-radius: 0;
 	font-size: calc(var(--font-ui-small) * 0.8);
@@ -397,16 +397,15 @@ a.senaev-calendar-cell:hover {
 	border-left: 1px solid var(--background-modifier-border);
 }
 
-.senaev-week-navbar button.senaev-week-navbar-day.has-dot::after {
+.senaev-week-navbar button.senaev-week-navbar-day.is-undone::after {
 	content: '';
 	position: absolute;
-	bottom: 2px;
-	left: 50%;
+	top: 2px;
+	right: 2px;
 	width: 4px;
 	height: 4px;
 	border-radius: 50%;
 	background-color: var(--senaev-week-navbar-dot);
-	transform: translateX(-50%);
 }
 
 /* Only on devices that hover: on a touch screen, :hover sticks to the last tapped section. */
