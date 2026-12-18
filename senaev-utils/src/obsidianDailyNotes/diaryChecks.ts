@@ -2,6 +2,7 @@ import { isNumber } from '../types/Number/Number';
 import { isBoolean } from '../types/Boolean';
 import { isString } from '../utils/String/isString';
 import { dateStringToUtcDate } from '../types/Time/DateString/DateString';
+import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 
 import { isDiaryName } from './diaryScores';
 import {
@@ -239,7 +240,7 @@ export function readDiaryCheckValue(
     frontmatter: Readonly<Record<string, unknown>> | undefined
 ): DiaryCheckValue | undefined {
     // Object.hasOwn needs ES2022, newer than the plugin's target.
-    if (frontmatter === undefined || !Object.prototype.hasOwnProperty.call(frontmatter, habit.property)) {
+    if (frontmatter === undefined || !hasOwnProperty(frontmatter, habit.property)) {
         return undefined;
     }
 

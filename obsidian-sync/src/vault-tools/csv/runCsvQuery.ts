@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
 
 export type CsvQueryInput = {
     tables: { name: string; expectedHash?: string | null; paramsText?: string; sources: { path: string; text: string; hash: string | null; size: number }[] }[];
@@ -35,7 +36,7 @@ export async function runCsvQuery(input: CsvQueryInput, execution: CommandExecut
     const csvStringifyDistPath = dirname(csvStringifyCjsPath);
 
     const stringifier = dirname(csvStringifyDistPath);
-    const writable = input.tables.some((table) => Object.hasOwn(table, 'expectedHash'));
+    const writable = input.tables.some((table) => hasOwnProperty(table, 'expectedHash'));
     const child = spawn(process.execPath, [
         '--permission',
         `--allow-fs-read=${worker}`,

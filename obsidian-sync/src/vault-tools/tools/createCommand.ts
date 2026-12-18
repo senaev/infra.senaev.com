@@ -6,6 +6,7 @@ import { createFileIfNotExists } from 'senaev-utils/src/utils/fs/atomicFileWrite
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { invalidArguments, CommandError } from 'senaev-utils/src/commands/CommandError';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import {
     prepareNewNote, normalizeVaultPath, assertNotePath,
@@ -36,7 +37,7 @@ export async function createCommand(config: VaultToolsConfig, input: CreateComma
         throw invalidArguments('Give the frontmatter either in "frontmatter" or inside "content", not both');
     }
 
-    const fullContent = frontmatter === undefined || Object.keys(frontmatter).length === 0
+    const fullContent = frontmatter === undefined || getObjectKeys(frontmatter).length === 0
         ? content
         : `${formatFrontmatterBlock(frontmatter)}${content}`;
 

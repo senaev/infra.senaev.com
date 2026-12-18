@@ -3,6 +3,8 @@ import { rm, writeFile } from 'node:fs/promises';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -42,14 +44,23 @@ async function startWatch(notes: Partial<Record<DateString, string>>): Promise<D
         [TODAY]: NOTE_WITHOUT_MESSAGE,
         ...notes,
     };
-    const entries = Object.entries(days).map(([
+    const dayEntries = getObjectEntries(days);
+    const entries = dayEntries.flatMap(([
         date,
         content,
-    ]) => [
-        dailyNotePath(date),
-        content,
-    ]);
-    const files = Object.fromEntries(entries) as Record<string, string>;
+    ]): [string, string][] => {
+        if (content === undefined) {
+            return [];
+        }
+
+        return [
+            [
+                dailyNotePath(date),
+                content,
+            ],
+        ];
+    });
+    const files = fromEntries(entries);
 
     vault = await createTestVault(files);
     watch = watchDiaryTrackingItemsMessages({

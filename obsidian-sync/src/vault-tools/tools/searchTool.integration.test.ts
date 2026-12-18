@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
+import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
 
@@ -33,11 +34,11 @@ afterEach(async () => {
 
 describe('searchTool', () => {
     it('scans the whole scope even when the response limit is reached', async () => {
-        const items = Array.from({ length: 30 }, (_, index) => [
+        const items = Array.from({ length: 30 }, (_, index): [string, string] => [
             `notes/note-${String(index).padStart(2, '0')}.md`,
             'climbing gym',
         ]);
-        const files = Object.fromEntries(items);
+        const files = fromEntries(items);
         const { config } = await vaultWith(files);
 
         const result = await searchTool(config, {
@@ -281,11 +282,11 @@ describe('searchTool', () => {
     });
 
     it('reduces a too-large limit to the maximum and reports the limit it used', async () => {
-        const items = Array.from({ length: 60 }, (_, index) => [
+        const items = Array.from({ length: 60 }, (_, index): [string, string] => [
             `n${String(index).padStart(2, '0')}.md`,
             'gym',
         ]);
-        const files = Object.fromEntries(items);
+        const files = fromEntries(items);
         const { config } = await vaultWith(files);
 
         const result = await searchTool(config, {

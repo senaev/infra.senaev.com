@@ -128,6 +128,7 @@ describe('forOwn', () => {
                 'c',
             ],
             [
+                // eslint-disable-next-line no-restricted-properties -- an own property named like the native method
                 testObj.hasOwnProperty,
                 'hasOwnProperty',
             ],

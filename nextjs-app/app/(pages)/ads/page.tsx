@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import type { JSX } from 'react';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
-const SUBPAGES = {
+const SUBPAGES: Record<string, Record<string, string>> = {
     Yandex: {
         'Standard formats': '/ads/yandex/standard-formats',
         'Adaptive size': '/ads/yandex/adaptive-size',
@@ -24,13 +25,13 @@ const SUBPAGES = {
 export default function Page (): JSX.Element {
     return <ul>
         {
-            Object.entries(SUBPAGES).map(([
+            getObjectEntries(SUBPAGES).map(([
                 chapter,
                 pages,
             ], chapterIndex) => <li key={chapterIndex}>
                 {chapter}
                 <ul>
-                    {Object.entries(pages).map(([
+                    {getObjectEntries(pages).map(([
                         page,
                         address,
                     ], pageIndex) => <li key={pageIndex}>

@@ -5,6 +5,7 @@ import { domainArguments, MANAGED_ARGUMENT_KEYS } from '../operations/managedArg
 import { OperationManager } from '../operations/OperationManager';
 import { isOperationToolName, readOperationArguments } from '../operations/operationCommands';
 import { OperationError } from '../operations/OperationError';
+import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 
 import { readToolArguments } from './toolArguments';
 
@@ -32,7 +33,7 @@ export function createManagedToolService<Name extends string, Config>(options: {
                 return manager.control(name, operationArguments);
             }
 
-            if (!Object.hasOwn(options.tools, name)) {
+            if (!hasOwnProperty(options.tools, name)) {
                 throw new OperationError('unknown_tool', `Unknown ${options.backend} tool "${name}"`);
             }
 

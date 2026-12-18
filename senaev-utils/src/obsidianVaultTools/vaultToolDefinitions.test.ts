@@ -3,6 +3,9 @@ import {
 } from 'vitest';
 
 import { MANAGED_ARGUMENT_KEYS } from '../operations/managedArguments';
+import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
+import { getObjectValues } from '../utils/Object/getObjectValues';
+import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
 
 import { VAULT_COMMAND_ARGUMENTS } from './vaultCommands';
 import {
@@ -18,10 +21,10 @@ describe('vault tool definitions', () => {
         for (const [
             name,
             keys,
-        ] of Object.entries(VAULT_COMMAND_ARGUMENTS)) {
+        ] of getObjectEntries(VAULT_COMMAND_ARGUMENTS)) {
             const definition = VAULT_TOOL_DEFINITIONS[name as keyof typeof VAULT_TOOL_DEFINITIONS];
 
-            const sortedItems = Object.keys(definition.inputSchema.properties).sort();
+            const sortedItems = getObjectKeys(definition.inputSchema.properties).sort();
             const sortedItems2 = [
                 ...keys,
                 ...MANAGED_ARGUMENT_KEYS,
@@ -80,7 +83,7 @@ describe('vault tool definitions', () => {
     });
 
     test('all eight tools expose the common execution contract', () => {
-        for (const definition of Object.values(VAULT_TOOL_DEFINITIONS)) {
+        for (const definition of getObjectValues(VAULT_TOOL_DEFINITIONS)) {
             expect(definition.inputSchema.properties).toMatchObject({
                 executionPolicy: {
                     enum: [

@@ -3,6 +3,8 @@ import {
 } from 'vitest';
 
 import { MANAGED_ARGUMENT_KEYS } from '../operations/managedArguments';
+import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
+import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
 
 import { CODE_COMMAND_ARGUMENTS } from './codeCommands';
 import {
@@ -20,10 +22,10 @@ describe('code tool definitions', () => {
         for (const [
             name,
             keys,
-        ] of Object.entries(CODE_COMMAND_ARGUMENTS)) {
+        ] of getObjectEntries(CODE_COMMAND_ARGUMENTS)) {
             const definition = CODE_TOOL_DEFINITIONS[name as keyof typeof CODE_TOOL_DEFINITIONS];
 
-            const sortedItems = Object.keys(definition.inputSchema.properties).sort();
+            const sortedItems = getObjectKeys(definition.inputSchema.properties).sort();
             const sortedItems2 = [
                 ...keys,
                 ...MANAGED_ARGUMENT_KEYS,

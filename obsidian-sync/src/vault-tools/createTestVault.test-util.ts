@@ -4,6 +4,8 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+
 import { createVaultToolsConfig, type VaultToolsConfig } from './vaultToolsConfig';
 
 export type TestVault = {
@@ -23,7 +25,7 @@ export async function createTestVault(files: Record<string, string>): Promise<Te
     for (const [
         relativePath,
         content,
-    ] of Object.entries(files)) {
+    ] of getObjectEntries(files)) {
         const targetPath = join(root, relativePath);
         const targetDirectory = dirname(targetPath);
 

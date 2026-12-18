@@ -1,4 +1,5 @@
 import { type DateString, isDateString } from '../types/Time/DateString/DateString';
+import { fromEntries } from '../utils/Object/fromEntries/fromEntries';
 
 /**
  * One occurrence on a calendar day: a reminder linking to a note, a daily note mentioning it, …
@@ -34,12 +35,12 @@ export type CalendarModel<Kind extends string> = {
 };
 
 function emptyCounts<Kind extends string>(kinds: readonly Kind[]): KindCounts<Kind> {
-    const mappedItems = kinds.map((kind) => [
+    const mappedItems = kinds.map((kind): [Kind, number] => [
         kind,
         0,
     ]);
 
-    return Object.fromEntries(mappedItems) as KindCounts<Kind>;
+    return fromEntries(mappedItems) as KindCounts<Kind>;
 }
 
 /**

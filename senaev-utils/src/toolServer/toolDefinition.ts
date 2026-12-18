@@ -1,3 +1,4 @@
+import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 /** An MCP tool as ChatGPT sees it in `tools/list`, without its name. */
 export type ToolDefinition = {
     _meta?: Record<string, unknown>;
@@ -52,5 +53,5 @@ export function pagingProperties(
 
 /** The argument keys a tool accepts: exactly the properties of its input schema. */
 export function getToolArgumentKeys(definition: ToolDefinition): string[] {
-    return Object.keys(definition.inputSchema.properties);
+    return getObjectKeys(definition.inputSchema.properties);
 }

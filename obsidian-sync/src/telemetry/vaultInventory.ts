@@ -3,6 +3,8 @@ import {
     extname, join, relative, sep,
 } from 'node:path';
 
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+
 /** Obsidian Sync does not sync hidden/trash/dependency files. Keep the report scoped to vault content. */
 const EXCLUDED_DIR_NAMES = new Set([
     'plugins',
@@ -186,7 +188,7 @@ export function renderVaultMetrics(inventory: VaultInventory): string {
     for (const [
         type,
         group,
-    ] of Object.entries(inventory.byType).sort(([a], [b]) => a.localeCompare(b))) {
+    ] of getObjectEntries(inventory.byType).sort(([a], [b]) => a.localeCompare(b))) {
         lines.push(`obsidian_vault_files_by_type{type="${type}"} ${group.files}`);
         lines.push(`obsidian_vault_bytes_by_type{type="${type}"} ${group.bytes}`);
     }

@@ -3,6 +3,7 @@ import { isBoolean } from '../types/Boolean';
 import { isNumber } from '../types/Number/Number';
 import { isObject } from '../types/Object/Object';
 import { invalidArguments } from '../commands/CommandError';
+import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 export type ToolArguments = Record<string, unknown>;
 
@@ -17,7 +18,7 @@ export function readToolArguments(value: unknown, allowedKeys: readonly string[]
         throw invalidArguments('Arguments must be a JSON object');
     }
 
-    const unknownKeys = Object.keys(args).filter((key) => !allowedKeys.includes(key));
+    const unknownKeys = getObjectKeys(args).filter((key) => !allowedKeys.includes(key));
 
     if (unknownKeys.length > 0) {
         throw invalidArguments(`Unknown argument(s): ${unknownKeys.join(', ')}. Allowed: ${allowedKeys.join(', ')}`);

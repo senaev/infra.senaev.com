@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 const EXAMPLE_PLACEHOLDER = '<span style="font-size: 40px;">😅</span>';
 const EXAMPLE_HEADERS = {
     'First-Header': 'first header value',
     'Second-Header': 'second header value',
 };
-const exampleHeadersString = Object.entries(EXAMPLE_HEADERS)
+const exampleHeadersString = getObjectEntries(EXAMPLE_HEADERS)
     .map(([
         key,
         value,

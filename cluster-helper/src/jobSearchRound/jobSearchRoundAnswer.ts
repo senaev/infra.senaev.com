@@ -1,6 +1,7 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 /**
  * The answer of a job search round, as step 5 of the "LLM Job Search Playbook" note asks for it.
@@ -59,7 +60,7 @@ function objectSchema(properties: Record<string, Record<string, unknown>>) {
     return {
         type: 'object',
         properties,
-        required: Object.keys(properties),
+        required: getObjectKeys(properties),
         additionalProperties: false,
     };
 }
