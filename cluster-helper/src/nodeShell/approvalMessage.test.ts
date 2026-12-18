@@ -1,6 +1,7 @@
 import {
     describe, expect, it,
 } from 'vitest';
+import { TELEGRAM_EMPTY_LINE } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
 import {
     approvalButtons, formatApprovalMessage, isNodeShellApprovalButton, parseApprovalCallback,
@@ -105,19 +106,17 @@ describe('approval message', () => {
             outcome: undefined,
             stdout: undefined,
         });
-        const paragraphs = text.split('\n\n');
+        const blocks = text.split('\n\n');
+        const emptyLine = `  \n${TELEGRAM_EMPTY_LINE}  \n`;
 
-        expect(paragraphs).toEqual([
-            '🖥️ **Command for ==senaev\\-madrid==**',
-            '​',
-            '**Context:** Context\\.',
-            '​',
-            '**Action:** Action\\.',
-            '​',
-            '**Expected outcome:** Outcome\\.',
-            '​',
+        expect(blocks).toEqual([
+            [
+                '🖥️ **Command for ==senaev\\-madrid==**',
+                '**Context:** Context\\.',
+                '**Action:** Action\\.',
+                '**Expected outcome:** Outcome\\.',
+            ].join(emptyLine),
             '```\nls\n```',
-            '​',
             'Approve before 29\\-11\\-2026 01:10:00 UTC\\.',
         ]);
     });

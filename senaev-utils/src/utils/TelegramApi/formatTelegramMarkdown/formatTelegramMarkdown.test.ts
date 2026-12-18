@@ -4,18 +4,18 @@ import {
 
 import {
     escapeTelegramMarkdown, telegramBold, telegramCode, telegramCodeBlock,
-    telegramExpandableBlockquote, telegramLink, telegramSpacedParagraphs,
+    telegramExpandableBlockquote, telegramLink, telegramSpacedLines,
 } from './formatTelegramMarkdown';
 
 describe('formatTelegramMarkdown', () => {
-    it('separates paragraphs with a zero-width space paragraph, shown as an empty line', () => {
-        const text = telegramSpacedParagraphs([
+    it('separates lines with a hard-broken zero-width space line, shown as one empty line', () => {
+        const text = telegramSpacedLines([
             'a',
             'b',
             'c',
         ]);
 
-        expect(text).toBe('a\n\n​\n\nb\n\n​\n\nc');
+        expect(text).toBe('a  \n​  \nb  \n​  \nc');
     });
 
     it('escapes user text, including GFM block and inline delimiters', () => {

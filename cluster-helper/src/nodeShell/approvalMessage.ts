@@ -1,7 +1,7 @@
 import { isNodeShellExecutionId, NODE_SHELL_STDOUT_PREVIEW_CHARACTERS } from 'senaev-utils/src/nodeShell/nodeShellContract';
 import { formatUtcDateTime } from 'senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime';
 import {
-    escapeTelegramMarkdown, telegramBold, telegramCodeBlock, telegramSpacedParagraphs,
+    escapeTelegramMarkdown, telegramBold, telegramCodeBlock, telegramSpacedLines,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
@@ -80,14 +80,19 @@ export function formatApprovalMessage({
 
     const displayedCommand = formatCommandForDisplay(request.command);
 
-    return telegramSpacedParagraphs([
-        `🖥️ **Command for ==${escapeTelegramMarkdown(request.host)}==**`,
-        `${telegramBold('Context:')} ${escapeTelegramMarkdown(request.context)}`,
-        `${telegramBold('Action:')} ${escapeTelegramMarkdown(request.actionDescription)}`,
-        `${telegramBold('Expected outcome:')} ${escapeTelegramMarkdown(request.expectedOutcome)}`,
+    // A code block cannot be inside a paragraph, so it stays its own block.
+    return [
+        telegramSpacedLines([
+            `🖥️ **Command for ==${escapeTelegramMarkdown(request.host)}==**`,
+            `${telegramBold('Context:')} ${escapeTelegramMarkdown(request.context)}`,
+            `${telegramBold('Action:')} ${escapeTelegramMarkdown(request.actionDescription)}`,
+            `${telegramBold('Expected outcome:')} ${escapeTelegramMarkdown(request.expectedOutcome)}`,
+        ]),
         telegramCodeBlock(displayedCommand),
-        escapeTelegramMarkdown(`Approve before ${formatUtcDateTime(expiresAt, { withSeconds: true })} UTC.`),
-        ...outcome === undefined ? [] : [escapeTelegramMarkdown(outcome)],
+        telegramSpacedLines([
+            escapeTelegramMarkdown(`Approve before ${formatUtcDateTime(expiresAt, { withSeconds: true })} UTC.`),
+            ...outcome === undefined ? [] : [escapeTelegramMarkdown(outcome)],
+        ]),
         ...preview === '' ? [] : [telegramCodeBlock(preview)],
-    ]);
+    ].join('\n\n');
 }

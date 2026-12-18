@@ -59,15 +59,18 @@ export function telegramLink({ text, url }: { text: string; url: string }): stri
 }
 
 /**
- * Telegram shows Rich Markdown paragraphs with no gap between them. A paragraph of only a
- * zero-width space renders as one empty line; a non-breaking space renders as nothing and
- * `<br>` as two lines (checked in Telegram on 2026-12-18).
+ * A line of only a zero-width space. Telegram drops an empty line and a non-breaking space,
+ * but shows this one as an empty line (checked in Telegram on 2026-12-18).
  */
 export const TELEGRAM_EMPTY_LINE = '​';
 
-/** Paragraphs with a visible empty line between each two of them. */
-export function telegramSpacedParagraphs(paragraphs: string[]): string {
-    return paragraphs.join(`\n\n${TELEGRAM_EMPTY_LINE}\n\n`);
+/**
+ * One paragraph whose lines are separated by exactly one visible empty line: hard breaks
+ * (two trailing spaces) around a zero-width-space line. Separate paragraphs with a
+ * zero-width-space paragraph between them show about two empty lines instead.
+ */
+export function telegramSpacedLines(lines: string[]): string {
+    return lines.join(`  \n${TELEGRAM_EMPTY_LINE}  \n`);
 }
 
 /** Rich Markdown has no pure-Markdown collapsible syntax; its supported details block does. */

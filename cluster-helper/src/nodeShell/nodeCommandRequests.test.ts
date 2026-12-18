@@ -156,7 +156,7 @@ describe('NodeCommandRequests', () => {
         requests.decide(requestId, 'approve');
         expect(nodeShell.startExecution).toHaveBeenCalledOnce();
         expect(approvalMessage.edit).toHaveBeenLastCalledWith({
-            text: expect.stringContaining('Completed, exit code 0\\.\n\n​\n\n```\nhetzner\n\n```'),
+            text: expect.stringContaining('Completed, exit code 0\\.\n\n```\nhetzner\n\n```'),
             replyMarkup: { inline_keyboard: [] },
         });
     });
@@ -180,8 +180,6 @@ describe('NodeCommandRequests', () => {
         const state = await requests.status(requestId, 0);
         const completionText = [
             'Completed, exit code 0\\.',
-            '',
-            '​',
             '',
             '````',
             preview,
