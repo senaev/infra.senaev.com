@@ -177,7 +177,7 @@ async function upload(config: VaultToolsConfig, input: Input, execution: Command
 
             execution.throwIfAborted();
             await link(temporary, absolute);
-            execution.changedPath(input.path);
+            execution.updateChangedFilesList(input.path);
 
             return {
                 path: input.path,

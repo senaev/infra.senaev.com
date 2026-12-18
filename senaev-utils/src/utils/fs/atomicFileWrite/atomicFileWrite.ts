@@ -7,6 +7,7 @@ import {
 } from 'node:path';
 
 import { isNotFoundError } from '../../Error/isNotFoundError/isNotFoundError';
+import type { AbsolutePath } from '../../../types/Path/AbsolutePath';
 
 const PERMISSION_BITS = 0o7777;
 
@@ -18,10 +19,10 @@ const PERMISSION_BITS = 0o7777;
 async function writeTemporaryFile({
     absolutePath, content, signal,
 }: {
-    absolutePath: string;
+    absolutePath: AbsolutePath;
     content: string | Uint8Array;
     signal: AbortSignal | undefined;
-}): Promise<string> {
+}): Promise<AbsolutePath> {
     signal?.throwIfAborted();
     const directory = dirname(absolutePath);
     const temporaryPath = join(
@@ -57,8 +58,8 @@ async function writeTemporaryFile({
 async function copyFileMode({
     fromPath, toPath,
 }: {
-    fromPath: string;
-    toPath: string;
+    fromPath: AbsolutePath;
+    toPath: AbsolutePath;
 }): Promise<void> {
     try {
         await chmod(toPath, (await stat(fromPath)).mode & PERMISSION_BITS);
@@ -76,7 +77,7 @@ async function copyFileMode({
 export async function replaceFileAtomically({
     absolutePath, content, signal,
 }: {
-    absolutePath: string;
+    absolutePath: AbsolutePath;
     content: string | Uint8Array;
     /** Cancels the write; checked before the rename, so a cancelled write leaves the file as it was. */
     signal: AbortSignal | undefined;
@@ -108,7 +109,7 @@ export async function replaceFileAtomically({
 export async function createFileIfNotExists({
     absolutePath, content, signal,
 }: {
-    absolutePath: string;
+    absolutePath: AbsolutePath;
     content: string | Uint8Array;
     /** Cancels the write; checked before the link, so a cancelled write creates nothing. */
     signal: AbortSignal | undefined;

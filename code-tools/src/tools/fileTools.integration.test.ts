@@ -568,7 +568,7 @@ describe('writeTool', () => {
             content: 'new rules\n',
             expectedHash: hashContent('rules\n'),
         };
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({ updateChangedFilesList: (path) => changedPaths.push(path) });
         const written = await writeTool(repos.config, writeArgs, execution);
 
         expect(written).toMatchObject({
@@ -618,7 +618,7 @@ describe('writeTool', () => {
             path: demo('README.md/x.txt'),
             content: 'x',
         };
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({ updateChangedFilesList: (path) => changedPaths.push(path) });
         const write = writeTool(repos.config, writeArgs, execution);
 
         await expect(write).rejects.toMatchObject({ code: 'command_failed' });
@@ -636,7 +636,7 @@ describe('writeTool', () => {
             path: repos.path('plain', 'deep/new.txt'),
             content: 'x',
         };
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({ updateChangedFilesList: (path) => changedPaths.push(path) });
 
         await writeTool(repos.config, writeArgs, execution);
 
@@ -701,7 +701,7 @@ describe('patchTool', () => {
                 },
             ],
         };
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({ updateChangedFilesList: (path) => changedPaths.push(path) });
         const patched = await patchTool(repos.config, patchArgs, execution);
 
         expect(patched).toMatchObject({

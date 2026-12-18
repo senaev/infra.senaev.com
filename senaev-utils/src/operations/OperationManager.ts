@@ -513,7 +513,7 @@ export class OperationManager {
             stopDeadline = scheduleDeadline(data.timeoutSeconds, () => controller.abort(new Error('timed_out')));
             const execution = createCommandExecution({
                 signal: controller.signal,
-                changedPath: (path) => changedPaths.add(path),
+                updateChangedFilesList: (path) => changedPaths.add(path),
                 log: (stream, text) => {
                     OperationManager.appendLog(data, stream, text);
                 },

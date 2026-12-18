@@ -24,7 +24,7 @@ const readText = (path: string) => readFile(path, 'utf8');
 function recordingExecution(onChanged: () => void) {
     const changedPaths: string[] = [];
     const execution = createCommandExecution({
-        changedPath: (path) => {
+        updateChangedFilesList: (path) => {
             changedPaths.push(path);
             onChanged();
         },

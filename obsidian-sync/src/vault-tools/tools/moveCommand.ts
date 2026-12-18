@@ -285,7 +285,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
 
             throw error;
         });
-        execution.changedPath(newPath);
+        execution.updateChangedFilesList(newPath);
 
         for (const update of updates) {
             if (update !== movedNote) {
@@ -301,7 +301,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
                     content: update.after,
                     signal: execution.signal,
                 });
-                execution.changedPath(update.source);
+                execution.updateChangedFilesList(update.source);
             }
         }
 
@@ -319,7 +319,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
         }
 
         await unlink(oldAbsolutePath);
-        execution.changedPath(path);
+        execution.updateChangedFilesList(path);
 
         return {
             path,

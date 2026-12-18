@@ -41,7 +41,7 @@ async function createFile(path: string, content: string, execution: CommandExecu
             content,
             signal: execution.signal,
         });
-        execution.changedPath(path);
+        execution.updateChangedFilesList(path);
     } catch (error) {
         execution.throwIfAborted();
         if (isAlreadyExistsError(error)) {

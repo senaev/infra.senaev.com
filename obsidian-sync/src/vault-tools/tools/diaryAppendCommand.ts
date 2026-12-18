@@ -116,7 +116,7 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
 
         throw error;
     });
-    execution.changedPath(note.path);
+    execution.updateChangedFilesList(note.path);
 
     return diff;
 }

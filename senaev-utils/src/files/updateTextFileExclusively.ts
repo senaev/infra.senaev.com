@@ -1,5 +1,6 @@
 import type { CommandExecution } from '../commands/CommandExecution';
 import { CommandError } from '../commands/CommandError';
+import type { AbsolutePath } from '../types/Path/AbsolutePath';
 import { replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
 import {
@@ -19,7 +20,7 @@ export type UpdatedTextFile = {
  * 1. reads the file and passes its content to `update`, which returns the desired content;
  * 2. reads the file again and fails with `conflict` when another process (Obsidian, Obsidian
  *    Sync) changed it while `update` ran;
- * 3. writes the new content atomically and reports `absolutePath` with `execution.changedPath`;
+ * 3. writes the new content atomically and reports `absolutePath` with `execution.updateChangedFilesList`;
  * 4. reads the file back and fails with `conflict` when it does not hold exactly that content.
  *
  * Every read is `readTextFile`, so a file that is too large, binary or not valid UTF-8 fails, and
@@ -29,7 +30,7 @@ export type UpdatedTextFile = {
 export async function updateTextFileExclusively({
     absolutePath, update, execution,
 }: {
-    absolutePath: string;
+    absolutePath: AbsolutePath;
     update: (content: string) => string | Promise<string>;
     execution: CommandExecution;
 }): Promise<UpdatedTextFile> {
@@ -59,7 +60,7 @@ export async function updateTextFileExclusively({
         });
         // Recorded the moment the new content is in place, so the operation reports the change even
         // when the check below fails or the call is cancelled.
-        execution.changedPath(absolutePath);
+        execution.updateChangedFilesList(absolutePath);
 
         const written = await readTextFile(absolutePath, execution, MAX_TEXT_FILE_BYTES);
 

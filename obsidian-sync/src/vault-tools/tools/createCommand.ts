@@ -61,7 +61,7 @@ export async function createCommand(config: VaultToolsConfig, input: CreateComma
 
             throw error;
         });
-        execution.changedPath(path);
+        execution.updateChangedFilesList(path);
 
         return {
             path,

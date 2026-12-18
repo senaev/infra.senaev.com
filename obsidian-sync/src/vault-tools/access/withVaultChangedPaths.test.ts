@@ -8,13 +8,13 @@ import { withVaultChangedPaths } from './withVaultChangedPaths';
 describe('withVaultChangedPaths', () => {
     it('reports an absolute path inside the vault by its vault path and keeps any other path', () => {
         const changedPaths: string[] = [];
-        const execution = createCommandExecution({ changedPath: (path) => changedPaths.push(path) });
+        const execution = createCommandExecution({ updateChangedFilesList: (path) => changedPaths.push(path) });
         const vaultExecution = withVaultChangedPaths('/vault', execution);
 
-        vaultExecution.changedPath('/vault/periodic/day/2026-12-17.md');
-        vaultExecution.changedPath('Notes/Idea.md');
-        vaultExecution.changedPath('/elsewhere/file.md');
-        vaultExecution.changedPath('/vault');
+        vaultExecution.updateChangedFilesList('/vault/periodic/day/2026-12-17.md');
+        vaultExecution.updateChangedFilesList('Notes/Idea.md');
+        vaultExecution.updateChangedFilesList('/elsewhere/file.md');
+        vaultExecution.updateChangedFilesList('/vault');
 
         expect(changedPaths).toEqual([
             'periodic/day/2026-12-17.md',

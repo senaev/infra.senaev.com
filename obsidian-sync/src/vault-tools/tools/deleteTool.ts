@@ -70,13 +70,13 @@ async function trash(config: VaultToolsConfig, input: ReturnType<typeof parse>, 
             content: data,
             signal: execution.signal,
         });
-        execution.changedPath(trashPath);
+        execution.updateChangedFilesList(trashPath);
         await execution.checkpoint();
         const fileBytes = await readFileBytes(source, execution);
 
         assertByteHash(fileBytes, input.expectedHash);
         await unlink(source);
-        execution.changedPath(input.path);
+        execution.updateChangedFilesList(input.path);
 
         return {
             path: input.path,

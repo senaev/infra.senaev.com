@@ -44,7 +44,7 @@ describe('explicit file execution capabilities', () => {
     it('reads, edits, computes a diff and publishes using only explicit capabilities', async () => {
         const file = join(root, 'sample.md');
         const ownChanges = new Set<string>();
-        const execution = createCommandExecution({ changedPath: (path) => ownChanges.add(path) });
+        const execution = createCommandExecution({ updateChangedFilesList: (path) => ownChanges.add(path) });
 
         await writeFile(file, 'before');
         const result = await withExclusiveFileWrite(file, async () => {
@@ -57,7 +57,7 @@ describe('explicit file execution capabilities', () => {
                 content: after,
                 signal: execution.signal,
             });
-            execution.changedPath('sample.md');
+            execution.updateChangedFilesList('sample.md');
 
             return diff;
         }, execution);
@@ -80,7 +80,7 @@ describe('explicit file execution capabilities', () => {
             content: 'created',
             signal: execution.signal,
         });
-        execution.changedPath('new/child.md');
+        execution.updateChangedFilesList('new/child.md');
         const fileExclusively = createFileIfNotExists({
             absolutePath: file,
             content: 'overwrite',

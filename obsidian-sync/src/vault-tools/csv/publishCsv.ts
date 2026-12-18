@@ -69,7 +69,7 @@ export function publishCsv(config: VaultToolsConfig, input: CsvPublication, exec
                 throw error;
             }
 
-            execution.changedPath(input.path);
+            execution.updateChangedFilesList(input.path);
         }
 
         const csvBytes = Buffer.from(input.csv);

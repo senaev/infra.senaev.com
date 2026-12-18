@@ -73,7 +73,7 @@ export async function createParentFolders(path: string, execution: CommandExecut
         const created = await mkdir(directory, { recursive: true });
 
         if (created !== undefined) {
-            execution.changedPath(created);
+            execution.updateChangedFilesList(created);
         }
     } catch (error) {
         execution.throwIfAborted();

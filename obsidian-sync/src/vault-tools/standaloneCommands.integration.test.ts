@@ -59,7 +59,7 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
         });
         const ownChanges: string[] = [];
 
-        const ownExecution = createCommandExecution({ changedPath: (path) => ownChanges.push(path) });
+        const ownExecution = createCommandExecution({ updateChangedFilesList: (path) => ownChanges.push(path) });
         // As the vault routes do: a command that reports an absolute path is listed by its vault path.
         const execution = withVaultChangedPaths(vault.config.root, ownExecution);
         const run = async () => {
@@ -223,10 +223,10 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
         const reason = Object.assign(new Error('cancelled'), { code: 'ENOENT' });
 
         controller.abort(reason);
-        const changedPath = vi.fn();
+        const updateChangedFilesList = vi.fn();
         const execution = createCommandExecution({
             signal: controller.signal,
-            changedPath,
+            updateChangedFilesList,
         });
         const commands = [
             () => listCommand(vault.config, {
@@ -279,7 +279,7 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
             await expect(runResult).rejects.toBe(reason);
         }
 
-        expect(changedPath).not.toHaveBeenCalled();
+        expect(updateChangedFilesList).not.toHaveBeenCalled();
         const entries = await readdir(vault.config.root);
 
         expect(entries).toEqual(['Source.md']);
@@ -299,7 +299,7 @@ describe('standalone typed Obsidian commands', { timeout: 30000 }, () => {
         const changes: string[] = [];
         const execution = createCommandExecution({
             signal: controller.signal,
-            changedPath: (path) => {
+            updateChangedFilesList: (path) => {
                 changes.push(path);
                 if (path === 'Target.md') {
                     controller.abort(reason);
