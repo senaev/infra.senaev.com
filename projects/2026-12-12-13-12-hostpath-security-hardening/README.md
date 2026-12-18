@@ -62,7 +62,8 @@ workspace pods' dropped capabilities and seccomp.
    container chowns only its own config.
 3. [ ] **LLM workspaces**, one pull request each:
    - [x] every node folder named `volumes/<workspace>-<folder>` (#500, verified on 2026-12-18);
-   - [ ] the agents run as uid 1000, after a one-time `chown` of `/code` and their HOME folders;
+   - [-] ~~the agents run as uid 1000~~: skipped on 2026-12-18. The agents keep running as root;
+     a non-root uid stays the decision of whoever runs a workspace (#508, closed);
    - [ ] the Telegram login gets its own HOME with only the credential files.
 4. [ ] **Traefik and xray-hysteria:** Traefik non-root with `NET_BIND_SERVICE` only; a certificate
    for xray-hysteria's own hostname instead of all of `acme.json`.
