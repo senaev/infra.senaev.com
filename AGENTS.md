@@ -396,7 +396,5 @@ there; `values.yaml` lists the current ones.
 
 ## Datadog
 
-The Datadog node agent runs on the nodes in the `agents` node affinity of
-`provisioning/helm/datadog/values.yaml` and collects logs, metrics and Kubernetes data; APM is off,
-so there are no traces and no pod gets dd-trace. Never turn traces on: they keep every URL and
-error of a request, with any secret in them (the Telegram Bot API URL holds the bot token).
+Datadog collects logs, metrics and Kubernetes data. Traces are off; never turn them on: they keep
+every URL and error of a request, with any secret in them.
