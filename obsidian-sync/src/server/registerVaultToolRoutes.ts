@@ -3,6 +3,7 @@ import { createCommandExecution, type CommandExecution } from 'senaev-utils/src/
 import { VAULT_COMMAND_ARGUMENTS, type VaultCommandName } from 'senaev-utils/src/obsidianVaultTools/vaultCommands';
 import { createManagedToolService } from 'senaev-utils/src/toolServer/createManagedToolService';
 import { runToolCall } from 'senaev-utils/src/toolServer/runToolCall';
+import { mapObjectValues } from 'senaev-utils/src/utils/Object/mapObjectValues/mapObjectValues';
 import type { FastifyInstance } from 'fastify';
 
 import { withVaultChangedPaths } from '../vault-tools/access/withVaultChangedPaths';
@@ -16,8 +17,7 @@ type ManagedVaultTool = (config: VaultToolsConfig, input: unknown, execution: Co
 
 /** The vault tools with operations that list each changed file by its vault path. */
 function reportingVaultPaths(): Record<VaultCommandName, ManagedVaultTool> {
-    const names = Object.keys(VAULT_TOOLS) as VaultCommandName[];
-    const entries = names.map((name) => {
+    return mapObjectValues<typeof VAULT_TOOLS, Record<VaultCommandName, ManagedVaultTool>>(VAULT_TOOLS, (_tool, name) => {
         // The tool is looked up on each call, not kept, so a replaced tool (e.g. in a test) is used.
         const reporting: ManagedVaultTool = (config, input, execution) => {
             const vaultExecution = withVaultChangedPaths(config.root, execution);
@@ -25,13 +25,8 @@ function reportingVaultPaths(): Record<VaultCommandName, ManagedVaultTool> {
             return VAULT_TOOLS[name](config, input, vaultExecution);
         };
 
-        return [
-            name,
-            reporting,
-        ];
+        return reporting;
     });
-
-    return Object.fromEntries(entries) as Record<VaultCommandName, ManagedVaultTool>;
 }
 
 /** The vault tools behind cluster-helper's Obsidian MCP endpoint (/obsidian). */
