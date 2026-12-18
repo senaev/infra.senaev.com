@@ -202,7 +202,8 @@ transcriber:
   enabled: true
   vps: senaev-madrid
   diarizationThreads: 4
-  # An upload of up to 500 MiB and its 16 kHz audio, about 350 MiB for 3 hours.
+  # 2 GiB of uploads, queued ones included (MAX_STORED_UPLOAD_BYTES in transcriber/src/index.ts),
+  # and the running transcription: a ChatGPT file of up to 500 MiB and its audio, about 330 MiB.
   workSizeLimit: 3Gi
 
 obsidianSync:

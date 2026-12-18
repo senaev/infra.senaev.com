@@ -66,6 +66,7 @@ beforeEach(async () => {
         directory: UPLOADS,
         ttlMs: 60_000,
         maxBytes: 1000,
+        maxStoredBytes: 2000,
     });
     config = {
         uploads,

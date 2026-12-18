@@ -38,6 +38,7 @@ beforeEach(async () => {
         directory: UPLOADS,
         ttlMs: 60_000,
         maxBytes: 1000,
+        maxStoredBytes: 2000,
     });
     // The routes without mTLS: the caller allowlists are tested with the mTLS helpers.
     server = Fastify();

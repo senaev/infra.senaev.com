@@ -22,6 +22,8 @@ type Upload = {
     expiresAt: Timestamp;
     state: UploadState;
     path: AbsolutePath;
+    /** What the file of the slot holds on the disk, while it is received and until it is removed. */
+    size: Bytes;
     /** The `requestId` of the transcription that claimed the file, when it sent one. */
     requestId: string | undefined;
 };
@@ -47,6 +49,7 @@ export type ReceiveResult =
     | { kind: 'unauthorized' }
     | { kind: 'conflict' }
     | { kind: 'too_large' }
+    | { kind: 'storage_full' }
     | { kind: 'interrupted' };
 
 function hashToken(token: string): Buffer {
@@ -56,20 +59,30 @@ function hashToken(token: string): Buffer {
 /**
  * One-time upload slots, in memory: a restart forgets them, and the start of the service removes
  * their files. A slot takes one file, authenticated with its token, and gives it to one
- * transcription. A slot that is not claimed within `ttlMs` is removed with its file.
+ * transcription. A slot that is not claimed within `ttlMs` is removed with its file. All the files
+ * together, queued ones included, stay within `maxStoredBytes`, so the disk never fills up.
  */
 export class UploadStore {
     private readonly uploads = new Map<string, Upload>();
     private readonly directory: AbsolutePath;
     private readonly ttlMs: Milliseconds;
     private readonly maxBytes: Bytes;
+    private readonly maxStoredBytes: Bytes;
 
     public constructor({
-        directory, ttlMs, maxBytes,
-    }: { directory: AbsolutePath; ttlMs: Milliseconds; maxBytes: Bytes }) {
+        directory, ttlMs, maxBytes, maxStoredBytes,
+    }: {
+        directory: AbsolutePath;
+        ttlMs: Milliseconds;
+        /** For one file. */
+        maxBytes: Bytes;
+        /** For all the files of the slots together. */
+        maxStoredBytes: Bytes;
+    }) {
         this.directory = directory;
         this.ttlMs = ttlMs;
         this.maxBytes = maxBytes;
+        this.maxStoredBytes = maxStoredBytes;
     }
 
     public create(): CreatedUpload {
@@ -82,6 +95,7 @@ export class UploadStore {
             expiresAt,
             state: 'waiting',
             path: join(this.directory, uploadId),
+            size: 0,
             requestId: undefined,
         });
 
@@ -122,20 +136,31 @@ export class UploadStore {
             return { kind: 'too_large' };
         }
 
+        const isOverBudget = (bytes: Bytes) => this.storedBytes() + bytes > this.maxStoredBytes;
+
+        if (declaredBytes !== undefined && isOverBudget(declaredBytes)) {
+            return { kind: 'storage_full' };
+        }
+
         upload.state = 'receiving';
 
         const handle = await open(upload.path, 'w');
-        let size: Bytes = 0;
         let result: ReceiveResult | undefined;
 
         try {
             for await (const chunk of body) {
-                size += chunk.byteLength;
-                if (size > this.maxBytes) {
+                if (upload.size + chunk.byteLength > this.maxBytes) {
                     result = { kind: 'too_large' };
                     break;
                 }
 
+                if (isOverBudget(chunk.byteLength)) {
+                    result = { kind: 'storage_full' };
+                    break;
+                }
+
+                // Counted before the write, so that concurrent uploads see it.
+                upload.size += chunk.byteLength;
                 await handle.write(chunk);
             }
         } catch {
@@ -147,6 +172,7 @@ export class UploadStore {
         if (result !== undefined) {
             // Still `receiving` while the file is removed, so a retry cannot open it before that.
             await rm(upload.path, { force: true });
+            upload.size = 0;
             upload.state = 'waiting';
 
             return result;
@@ -156,7 +182,7 @@ export class UploadStore {
 
         return {
             kind: 'stored',
-            size,
+            size: upload.size,
         };
     }
 
@@ -213,6 +239,15 @@ export class UploadStore {
         return upload.path;
     }
 
+    /** The transcription removed the taken file: it no longer counts, but the slot still knows retries. */
+    public forgetFile(uploadId: string): void {
+        const upload = this.uploads.get(uploadId);
+
+        if (upload?.state === 'taken') {
+            upload.size = 0;
+        }
+    }
+
     /**
      * Removes the expired slots and their files, except one that is still receiving. A claimed
      * slot expires only after `CLAIM_TTL_MS`; the file of a taken one belongs to its transcription.
@@ -234,6 +269,16 @@ export class UploadStore {
         }
 
         return expired.length;
+    }
+
+    private storedBytes(): Bytes {
+        let total: Bytes = 0;
+
+        for (const upload of this.uploads.values()) {
+            total += upload.size;
+        }
+
+        return total;
     }
 
     private findUpload(uploadId: string): Upload {

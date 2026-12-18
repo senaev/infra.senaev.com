@@ -26,6 +26,10 @@ const ERRORS: Record<Exclude<ReceiveResult['kind'], 'stored'>, { statusCode: num
         statusCode: 413,
         message: 'The file is too large',
     },
+    storage_full: {
+        statusCode: 507,
+        message: 'The queued uploads fill the storage; retry after a transcription finishes',
+    },
     interrupted: {
         statusCode: 400,
         message: 'The upload was interrupted; run the same command again',

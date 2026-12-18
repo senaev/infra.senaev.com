@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import {
     TRANSCRIBER_MAX_FILE_BYTES, TRANSCRIBER_UPLOAD_TTL_SECONDS,
 } from 'senaev-utils/src/transcriber/transcriberContract';
+import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
@@ -21,6 +22,12 @@ const HOST = '0.0.0.0';
 const MTLS_PORT = 8443;
 const HEALTH_PORT = 8081;
 const CLEANUP_INTERVAL_MS: Milliseconds = 5 * 60 * 1000;
+/**
+ * The uploads, queued ones included, within the `workSizeLimit` of 3 GiB (Helm values), which
+ * also holds the files of the running transcription: a ChatGPT file of up to 500 MiB and its
+ * decoded audio, about 330 MiB for 3 hours. A volume over its limit would evict the pod.
+ */
+const MAX_STORED_UPLOAD_BYTES: Bytes = 2 * 1024 * 1024 * 1024;
 
 const subscribeShutdown = createShutdownController(
     process,
@@ -47,6 +54,7 @@ async function main(): Promise<void> {
         directory: uploadsDirectory,
         ttlMs: TRANSCRIBER_UPLOAD_TTL_SECONDS * 1000,
         maxBytes: TRANSCRIBER_MAX_FILE_BYTES,
+        maxStoredBytes: MAX_STORED_UPLOAD_BYTES,
     });
     const cleanupTimer = setInterval(() => {
         uploads.removeExpired().then(

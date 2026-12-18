@@ -50,6 +50,7 @@ beforeEach(async () => {
         directory: DIRECTORY,
         ttlMs: TTL_MS,
         maxBytes: 10,
+        maxStoredBytes: 15,
     });
 });
 
@@ -222,6 +223,58 @@ describe('UploadStore', () => {
 
         expect(removed).toBe(1);
         expect(files).toEqual([uploadId]);
+    });
+
+    it('refuses an upload over the storage budget until a transcription removes its file', async () => {
+        const first = store.create();
+        const second = store.create();
+        const upload = (uploadId: string, uploadToken: string) => store.receive({
+            uploadId,
+            token: uploadToken,
+            declaredBytes: undefined,
+            body: body('12345678'),
+        });
+
+        await upload(first.uploadId, first.uploadToken);
+
+        const full = await upload(second.uploadId, second.uploadToken);
+        const files = await readdir(DIRECTORY);
+
+        expect(full).toEqual({ kind: 'storage_full' });
+        expect(files).toEqual([first.uploadId]);
+
+        // A queued file still counts; one that its transcription removed does not.
+        claimWithoutRequestId(first.uploadId);
+        store.take(first.uploadId);
+        store.forgetFile(first.uploadId);
+
+        const retry = await upload(second.uploadId, second.uploadToken);
+
+        expect(retry).toEqual({
+            kind: 'stored',
+            size: 8,
+        });
+    });
+
+    it('refuses an upload whose declared size is over the storage budget', async () => {
+        const first = store.create();
+        const second = store.create();
+
+        await store.receive({
+            uploadId: first.uploadId,
+            token: first.uploadToken,
+            declaredBytes: undefined,
+            body: body('12345678'),
+        });
+
+        const result = await store.receive({
+            uploadId: second.uploadId,
+            token: second.uploadToken,
+            declaredBytes: 8,
+            body: body(),
+        });
+
+        expect(result).toEqual({ kind: 'storage_full' });
     });
 
     it('gives a released claim a fresh upload TTL', async () => {

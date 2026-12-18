@@ -24,7 +24,7 @@ const CHATGPT_DOWNLOAD_TIMEOUT_MS: Milliseconds = 10 * 60 * 1000;
 const LOWERCASE_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 
 export type TranscriberConfig = TranscriptionConfig & {
-    uploads: Pick<UploadStore, 'take'>;
+    uploads: Pick<UploadStore, 'take' | 'forgetFile'>;
     /** Each transcription works in a folder of its own here. */
     workDirectory: AbsolutePath;
 };
@@ -85,7 +85,8 @@ async function transcribe(config: TranscriberConfig, {
     const folderName = randomUUID();
     const workDirectory = join(config.workDirectory, folderName);
     // From here on this transcription owns the uploaded file and removes it at the end.
-    const uploaded = source.kind === 'upload' ? config.uploads.take(source.uploadId) : undefined;
+    const uploadId = source.kind === 'upload' ? source.uploadId : undefined;
+    const uploaded = uploadId === undefined ? undefined : config.uploads.take(uploadId);
     const input = uploaded ?? join(workDirectory, 'input');
 
     try {
@@ -115,8 +116,9 @@ async function transcribe(config: TranscriberConfig, {
             recursive: true,
             force: true,
         });
-        if (uploaded !== undefined) {
+        if (uploadId !== undefined && uploaded !== undefined) {
             await rm(uploaded, { force: true });
+            config.uploads.forgetFile(uploadId);
         }
     }
 }
