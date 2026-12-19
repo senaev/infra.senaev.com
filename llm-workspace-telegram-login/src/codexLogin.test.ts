@@ -62,16 +62,16 @@ function createDeviceLogin(prompt: Promise<CodexDevicePrompt> = Promise.resolve(
 type PairingSetup = {
     pairing?: CodexPairing | Error;
     connectionError?: string;
-    devices?: PairedCodexDevice[];
+    devices: PairedCodexDevice[];
 };
 
-function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: PairingSetup = {}) {
+function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: PairingSetup = { devices: [] }) {
     let loggedIn = initiallyLoggedIn;
     const logins: ReturnType<typeof createDeviceLogin>[] = [];
     const sent: string[] = [];
     const keyboards: (InlineKeyboardMarkup | undefined)[] = [];
     const edits: { messageId: number; markdown: string }[] = [];
-    const listPairedDevices = vi.fn(() => Promise.resolve(pairingSetup.devices ?? []));
+    const listPairedDevices = vi.fn(() => Promise.resolve(pairingSetup.devices));
     const unpairDevice = vi.fn(() => Promise.resolve());
     const startPairing = vi.fn(() => {
         const { pairing } = pairingSetup;
@@ -391,6 +391,7 @@ describe('the /codex_pair command', () => {
 
     it('sends the pairing code with its expiry and where to enter it', async () => {
         const { codexLogin, sent } = setup(true, true, {
+            devices: [],
             pairing: {
                 code: 'ABCD-EFGH',
                 expiresAt: new Date('2026-11-20T19:10:00.000Z'),
@@ -495,6 +496,7 @@ describe('the /codex_pair command', () => {
 
     it('says why there is no code, with the last error of the remote control connection', async () => {
         const { codexLogin, sent } = setup(true, true, {
+            devices: [],
             pairing: new Error('remoteControl/pairing/start failed: remote control pairing is unavailable until enrollment completes'),
             connectionError: 'remote control server enrollment failed: HTTP 403 Forbidden, body: {"detail":"Multi-factor authentication required"}',
         });
@@ -510,7 +512,10 @@ describe('the /codex_pair command', () => {
     });
 
     it('says that remote control does not run when the daemon socket is missing', async () => {
-        const { codexLogin, sent } = setup(true, true, { pairing: new Error('failed to connect to /home/codex/.codex/app-server-control/app-server-control.sock') });
+        const { codexLogin, sent } = setup(true, true, {
+            devices: [],
+            pairing: new Error('failed to connect to /home/codex/.codex/app-server-control/app-server-control.sock'),
+        });
 
         await codexLogin.handlePairCommand();
 
@@ -521,6 +526,7 @@ describe('the /codex_pair command', () => {
 
     it('asks for a login first when Codex is logged out', async () => {
         const { codexLogin, sent } = setup(false, true, {
+            devices: [],
             pairing: {
                 code: 'ABCD-EFGH',
                 expiresAt: new Date(),
