@@ -1,10 +1,11 @@
 import {
-    lstat, mkdir, readFile, readlink, rm, symlink, writeFile,
+    readFile, rm, writeFile,
 } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { sha256Hex } from 'senaev-utils/src/utils/crypto/sha256/sha256';
+import { isLinkTo, replaceWithLink } from 'senaev-utils/src/utils/fs/symlink/symlink';
 
 // This container has a HOME of its own, apart from the agents, which have no approvals and can
 // write anything in theirs: `claude` and `codex` run here with the bot token next to them, so
@@ -43,38 +44,6 @@ export async function writeClaudeMcpServers(homeFolder: string, mcpServersJson: 
     }, null, 2);
 
     await writeFile(configPath, serialized, { mode: 0o600 });
-}
-
-async function isLinkTo(path: string, target: string): Promise<boolean> {
-    try {
-        const stats = await lstat(path);
-
-        if (!stats.isSymbolicLink()) {
-            return false;
-        }
-
-        const linkTarget = await readlink(path);
-
-        return linkTarget === target;
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-            return false;
-        }
-
-        throw error;
-    }
-}
-
-// Replaces whatever is at the path (a file or another link) with a link to the target.
-async function replaceWithLink(path: string, target: string): Promise<void> {
-    const folder = dirname(path);
-
-    await mkdir(folder, {
-        recursive: true,
-        mode: 0o700,
-    });
-    await rm(path, { force: true });
-    await symlink(target, path);
 }
 
 // Codex has no setting for the path of its login, only CODEX_HOME. Its auth.json here is a link
