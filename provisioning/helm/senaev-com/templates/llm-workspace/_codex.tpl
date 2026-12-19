@@ -92,10 +92,9 @@ spec:
             # Telegram login, which logs in there.
             - name: credentials
               mountPath: /codex-credentials
-            # start.sh links ~/.codex/app-server-daemon here; the LLM workspace Telegram login reads
-            # the daemon log from the same host folder.
+            # A separate host folder keeps the Telegram bot's log mount independent of the Codex HOME.
             - name: daemon
-              mountPath: /codex-daemon
+              mountPath: /home/codex/.codex/app-server-daemon
             # start.sh links /AGENTS.md as ~/.codex/AGENTS.md: Codex does not read the AGENTS.md of
             # a parent folder of /code, which is not a repository.
 {{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "gitTools" true) | nindent 12 }}

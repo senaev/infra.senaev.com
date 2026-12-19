@@ -10,16 +10,8 @@ workdir=/code
 codex_home="${CODEX_HOME:-$HOME/.codex}"
 mkdir -p "$codex_home"
 
-# Codex has no setting for the path of its login, so auth.json is a link to the file in a folder
-# shared with the LLM workspace Telegram login, which has a HOME of its own; Codex writes through
-# the link. A login from the time when it was in CODEX_HOME moves there.
-shared_auth=/codex-credentials/auth.json
-auth="$codex_home/auth.json"
-if [ -f "$auth" ] && [ ! -L "$auth" ] && [ ! -e "$shared_auth" ]; then
-    mv "$auth" "$shared_auth"
-    echo "Moved the login to $(dirname "$shared_auth")."
-fi
-ln -sfn "$shared_auth" "$auth"
+# Codex writes through the auth.json link to the credentials folder shared with the Telegram bot.
+ln -sfnT /codex-credentials/auth.json "$codex_home/auth.json"
 
 # Written on each start, so a setting changed by hand is replaced. The container is the sandbox:
 # Codex runs every command without approval and without its own sandbox (bubblewrap does not run
@@ -71,20 +63,9 @@ if [ "${CODEX_REMOTE_CONTROL:-false}" != "true" ]; then
     exit 1
 fi
 
-# The managed daemon: `codex remote-control pair` (the /codex_pair command of the LLM workspace
-# Telegram login) talks only to it, through the control socket in CODEX_HOME, which both
-# pods mount. The foreground server (--no-daemon) has no such socket.
+# The managed daemon shares its control socket with the Telegram login pod for /codex_pair.
 daemon_dir="$codex_home/app-server-daemon"
-# The daemon folder is a link to a host folder of its own, which the LLM workspace Telegram login
-# mounts read-only for the daemon log. It is not a folder inside this HOME, which the agent could
-# replace with a link to any host folder before that pod starts. A folder from before moves there.
-shared_daemon_dir=/codex-daemon
-if [ -d "$daemon_dir" ] && [ ! -L "$daemon_dir" ]; then
-    cp -a "$daemon_dir/." "$shared_daemon_dir/"
-    rm -rf "$daemon_dir"
-    echo "Moved the daemon folder to $shared_daemon_dir."
-fi
-ln -sfn "$shared_daemon_dir" "$daemon_dir"
+mkdir -p "$daemon_dir"
 # No automatic updates: the version is pinned in the image.
 echo '{"remoteControlEnabled":true,"shutdownGraceSeconds":10,"updater":{"autoUpdateEnabled":false}}' > "$daemon_dir/settings.json"
 # The daemon runs a copy of the CLI that it makes on its first start and keeps. It makes a new
