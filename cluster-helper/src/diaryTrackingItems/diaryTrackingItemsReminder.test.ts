@@ -100,14 +100,6 @@ function setUpDay({
     };
 }
 
-function sentText(): string {
-    return chat.send.mock.calls[0]?.[0].text ?? '';
-}
-
-function editedText(): string {
-    return chat.edit.mock.calls[0]?.[1].text ?? '';
-}
-
 beforeEach(() => {
     chat = createFakeChat();
 });
@@ -121,15 +113,15 @@ describe('send', () => {
         });
 
         const result = await reminder.send(DATE);
-        const text = sentText();
+        const keyboard = chat.send.mock.calls[0]?.[0].replyMarkup.inline_keyboard;
 
         expect(result).toEqual({
             status: 'sent',
             date: DATE,
         });
         expect(chat.send).toHaveBeenCalledOnce();
-        expect(text).toContain('- Mood');
-        expect(text).not.toContain('Energy');
+        expect(keyboard).toHaveLength(3);
+        expect(keyboard?.[0]?.[0]?.text).toBe('Mood');
         expect(vault.state().messageId).toBe(77);
     });
 
@@ -248,7 +240,7 @@ describe('pressButton', () => {
             id: 'press-1',
             data: `diary-tracking-item:${DATE}:mood:8`,
         });
-        const text = editedText();
+        const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
 
         expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
             date: DATE,
@@ -256,8 +248,8 @@ describe('pressButton', () => {
             value: 8,
         });
         expect(chat.edit).toHaveBeenCalledOnce();
-        expect(text).not.toContain('Mood');
-        expect(text).toContain('- Energy');
+        expect(keyboard).toHaveLength(3);
+        expect(keyboard?.[0]?.[0]?.text).toBe('Energy');
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '✅ 8');
     });
 
@@ -365,11 +357,11 @@ describe('noteChanged', () => {
         });
 
         await reminder.noteChanged(DATE);
-        const text = editedText();
+        const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
 
         expect(chat.edit).toHaveBeenCalledOnce();
-        expect(text).toContain('- Energy');
-        expect(text).not.toContain('Mood');
+        expect(keyboard).toHaveLength(3);
+        expect(keyboard?.[0]?.[0]?.text).toBe('Energy');
     });
 
     it('does nothing for a day without a message', async () => {

@@ -29,11 +29,11 @@ const STATE = {
 };
 
 describe('formatDiaryTrackingItemsMessage', () => {
-    it('lists only the empty scores, each with its name button and the values 0 to 10 in two rows', () => {
+    it('shows a dated heading and puts each empty score and its values 0 to 10 in the keyboard', () => {
         const { text, replyMarkup } = formatDiaryTrackingItemsMessage(STATE);
         const labels = replyMarkup.inline_keyboard.map((row) => row.map((button) => button.text));
 
-        expect(text).toBe('**Diary tracking, 2026\\-12\\-13:**\n\n- 🙂 Mood\n- 😴 Sleep quality');
+        expect(text).toBe('**Diary tracking, 2026\\-12\\-13:**');
         expect(labels).toEqual([
             ['🙂 Mood'],
             [
