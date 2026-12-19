@@ -34,6 +34,7 @@ export type ReminderModalChanges = Pick<ReminderFields, 'status' | 'description'
 export type SaveReminder = (changes: ReminderModalChanges) => string | null | Promise<string | null>;
 
 const DAY_FORMAT = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+let nextRadioGroupId = 0;
 
 /**
  * The window to create or edit one reminder: description, priority, the date in words ("next week",
@@ -71,11 +72,12 @@ export class ReminderModal extends Modal {
 			window.setTimeout(() => text.inputEl.focus(), 0);
 		});
 
-		new Setting(contentEl).setName('Priority').addDropdown((dropdown) => {
-			for (const priority of REMINDER_PRIORITIES) dropdown.addOption(priority, PRIORITY_LABELS[priority]);
-			dropdown.setValue(this.changes.priority).onChange((value) => {
-				this.changes.priority = REMINDER_PRIORITIES.find((priority) => priority === value) ?? 'normal';
-			});
+		this.addRadioGroup({
+			name: 'Priority',
+			values: REMINDER_PRIORITIES,
+			labels: PRIORITY_LABELS,
+			selected: this.changes.priority,
+			onChange: (priority) => { this.changes.priority = priority; },
 		});
 
 		const dateSetting = new Setting(contentEl).setName('Date');
@@ -106,11 +108,12 @@ export class ReminderModal extends Modal {
 		});
 		showRecurrence();
 
-		new Setting(contentEl).setName('Status').addDropdown((dropdown) => {
-			for (const status of REMINDER_STATUSES) dropdown.addOption(status, STATUS_LABELS[status]);
-			dropdown.setValue(this.changes.status).onChange((value) => {
-				this.changes.status = REMINDER_STATUSES.find((status) => status === value) ?? 'open';
-			});
+		this.addRadioGroup({
+			name: 'Status',
+			values: REMINDER_STATUSES,
+			labels: STATUS_LABELS,
+			selected: this.changes.status,
+			onChange: (status) => { this.changes.status = status; },
 		});
 
 		const errorEl = contentEl.createDiv({ cls: 'senaev-reminder-modal-error' });
@@ -127,6 +130,29 @@ export class ReminderModal extends Modal {
 	}
 
 	private showError: (message: string) => void = () => {};
+
+	private addRadioGroup<Value extends string>({ name, values, labels, selected, onChange }: {
+		name: string;
+		values: readonly Value[];
+		labels: Record<Value, string>;
+		selected: Value;
+		onChange: (value: Value) => void;
+	}): void {
+		const setting = new Setting(this.contentEl).setName(name);
+		const groupName = `senaev-reminder-option-${nextRadioGroupId++}`;
+		setting.nameEl.id = `${groupName}-label`;
+		const groupEl = setting.controlEl.createDiv({
+			cls: 'senaev-reminder-modal-radios',
+			attr: { role: 'radiogroup', 'aria-labelledby': setting.nameEl.id },
+		});
+		for (const value of values) {
+			const labelEl = groupEl.createEl('label');
+			const inputEl = labelEl.createEl('input', { type: 'radio', attr: { name: groupName, value } });
+			inputEl.checked = value === selected;
+			labelEl.append(labels[value]);
+			this.listeners.registerDomEvent(inputEl, 'change', () => onChange(value));
+		}
+	}
 
 	private submitOnEnter(inputEl: HTMLInputElement): void {
 		this.listeners.registerDomEvent(inputEl, 'keydown', (event) => {
