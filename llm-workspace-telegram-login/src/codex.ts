@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -9,8 +10,8 @@ import {
     type LoginProcess, type LoginResult, wrapChildProcess,
 } from './login';
 
-// The Codex login of the codex container: its CODEX_HOME is mounted in this container, and the
-// `codex` command reads it from the CODEX_HOME env variable.
+// The Codex login of the codex container: `codex` runs with a CODEX_HOME of this container, whose
+// auth.json is a link to the shared file (agentHome.ts).
 
 export type CodexDevicePrompt = {
     url: string;
@@ -211,8 +212,8 @@ export function describeCliError(stderr: string, exitCode: number): string {
     return parts.length === 0 ? `exit code ${exitCode}` : parts.join(': ').slice(0, 2 * MAX_REASON_LENGTH);
 }
 
-// Talks to the daemon of the codex container through the control socket in CODEX_HOME; it never
-// starts a daemon.
+// Talks to the daemon of the codex container through the control socket that CODEX_HOME links to;
+// it never starts a daemon.
 export async function startCodexPairing(run: CommandRunner): Promise<CodexPairing> {
     const {
         stdout, stderr, exitCode,
@@ -256,13 +257,15 @@ export function findLastConnectionError(log: string): string | undefined {
     return undefined;
 }
 
-export async function readLastConnectionError(codexHome: string): Promise<string | undefined> {
+// The daemon folder of the codex container is mounted read-only. The agent can write there, so
+// the log is not followed when it is a link.
+export async function readLastConnectionError(daemonFolder: string): Promise<string | undefined> {
     let file;
 
     try {
-        const joinedPath = join(codexHome, 'app-server-daemon', 'daemon.stderr.log');
+        const joinedPath = join(daemonFolder, 'daemon.stderr.log');
 
-        file = await open(joinedPath, 'r');
+        file = await open(joinedPath, constants.O_RDONLY | constants.O_NOFOLLOW);
     } catch {
         return undefined;
     }

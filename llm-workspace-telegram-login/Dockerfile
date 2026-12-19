@@ -7,16 +7,16 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates procps tini \
     && rm -rf /var/lib/apt/lists/*
 
-# The bot runs `claude auth`, `claude mcp` and `codex login` against the login folders of the
-# claude-code and codex pods. Keep each pin equal to the one in claude-code/Dockerfile and
+# The bot runs `claude auth`, `claude mcp` and `codex login` with a HOME of its own; only the
+# credential files are shared with the claude-code and codex pods. Keep each pin equal to the one in claude-code/Dockerfile and
 # codex/Dockerfile: raise them together in a pull request.
 RUN npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.325 \
     && claude --version
 RUN npm install --global --no-audit --no-fund @openai/codex@0.170.0 \
     && codex --version
 
-# The HOME of the claude-code container, mounted when the workspace enables Claude Code.
-ENV HOME=/home/claude \
+# A folder of this container on the node, apart from the HOME of the agents.
+ENV HOME=/home/telegram-login \
     DISABLE_UPDATES=1
 
 # Built from the repository root: it links senaev-utils with a file: dependency, as the other

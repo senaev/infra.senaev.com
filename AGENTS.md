@@ -365,17 +365,10 @@ there; `values.yaml` lists the current ones.
 
 ### LLM workspace Telegram login
 
-- Its own Deployment, `<name>-llm-workspace-telegram-login`, rendered when Claude Code or Codex is
-  enabled. A bot from `telegramLogin` of the workspace that answers only its owner:
-  - `/claude_auth` logs Claude Code in, and the bot warns before the login expires;
-  - `/claude_mcp` logs in to the MCP servers;
-  - `/codex_auth` logs Codex in, and `/codex_pair` pairs it with the ChatGPT app.
-- It holds the bot token, so it runs apart from the agents, which have no approvals. It mounts the
-  HOME of each enabled agent (and the Codex daemon socket) from the node of the workspace; the
-  commands of a disabled agent are ignored.
-- One process reads the updates of a bot, so there is one replica (`Recreate`). Its image pins the
-  same `claude` and `codex` versions as `claude-code/Dockerfile` and `codex/Dockerfile`: raise them
-  together.
+- A Telegram bot of the workspace owner that logs the agents in and warns before a login expires.
+- It holds a secret and the agents run without approvals, so it runs apart from them and shares
+  only what a login needs, never an agent's HOME.
+- Its image pins the same agent CLI versions as the agent images: raise them together.
 
 ### Prompt API
 

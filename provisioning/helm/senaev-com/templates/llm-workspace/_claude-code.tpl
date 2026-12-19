@@ -1,9 +1,15 @@
-{{- define "senaev-com.llmWorkspace.claudeCode" -}}
-{{- if .Values.claudeCode.enabled }}
+{{/* The MCP servers of Claude Code, as JSON: start.sh and the LLM workspace Telegram login write
+them into the user config. */}}
+{{- define "senaev-com.llmWorkspace.claudeMcpServers" -}}
 {{- $mcpServers := dict }}
 {{- range $name, $server := .Values.claudeCode.mcp }}
 {{- $_ := set $mcpServers $name (dict "type" "http" "url" $server.url) }}
 {{- end }}
+{{- $mcpServers | toJson }}
+{{- end -}}
+
+{{- define "senaev-com.llmWorkspace.claudeCode" -}}
+{{- if .Values.claudeCode.enabled }}
 {{- $keys := include "senaev-com.llmWorkspace.vaultKeys" .Values.git | fromJsonArray }}
 {{- $secretName := printf "%s-claude-code-env" .Values.name }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
@@ -88,11 +94,17 @@ spec:
               value: {{ .Values.name | quote }}
             # start.sh writes them into the user config; the LLM workspace Telegram login logs in to them.
             - name: WORKSPACE_MCP_SERVERS
-              value: {{ $mcpServers | toJson | quote }}
+              value: {{ include "senaev-com.llmWorkspace.claudeMcpServers" . | quote }}
+            # Only .credentials.json (the login and the MCP tokens), in a folder shared with the LLM
+            # workspace Telegram login, which logs in there.
+            - name: CLAUDE_SECURESTORAGE_CONFIG_DIR
+              value: /claude-credentials
 {{- include "senaev-com.llmWorkspace.gitEnv" . | nindent 12 }}
           volumeMounts:
             - name: data
               mountPath: /home/claude
+            - name: credentials
+              mountPath: /claude-credentials
             # Claude Code reads the CLAUDE.md of a parent folder of /code.
 {{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "claudeMd" true "gitTools" true) | nindent 12 }}
             # The whole directory, never subPath or env: only a directory mount follows renewals.
@@ -106,10 +118,14 @@ spec:
         - name: mtls
           secret:
             secretName: {{ printf "%s-claude-code-tls" .Values.name }}
-        # The login, the trust answers and the session history.
+        # The trust answers, the settings and the session history.
         - name: data
           hostPath:
             path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "claude-code") }}
+            type: DirectoryOrCreate
+        - name: credentials
+          hostPath:
+            path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "claude-code-credentials") }}
             type: DirectoryOrCreate
 {{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
 ---

@@ -299,7 +299,6 @@ llmWorkspaces:
     # 2026-11-20 (without MFA on the account): /codex_pair shows the current error.
     codex:
       enabled: true
-      remoteControl: true
       autoCompactTokenLimit: 175000
       # The default of every Codex session, also of the job search round when Claude is out of quota.
       reasoningEffort: high

@@ -179,7 +179,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
                 const lines = [`❌ Could not create a pairing code: ${reason}`];
 
                 if (reason.includes('app-server-control.sock')) {
-                    lines.push('The helper cannot reach the Codex daemon: remote control does not run in the codex container (codex.remoteControl), it is still starting, or the shared socket folder is missing.');
+                    lines.push('The helper cannot reach the Codex daemon. It may still be starting, or the shared socket may be missing.');
                 }
 
                 const connectionError = await dependencies.readLastConnectionError().catch(() => undefined);
