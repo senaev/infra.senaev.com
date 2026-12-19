@@ -10,7 +10,9 @@ workdir=/code
 codex_home="${CODEX_HOME:-$HOME/.codex}"
 mkdir -p "$codex_home"
 
-# Codex writes through the auth.json link to the credentials folder shared with the Telegram bot.
+# Codex looks for its login at $CODEX_HOME/auth.json. The Telegram bot and the agent
+# each have their own CODEX_HOME and link auth.json to the same shared file.
+# When /codex_auth writes the login, the agent can read it through this link.
 ln -sfnT /codex-credentials/auth.json "$codex_home/auth.json"
 
 # Written on each start, so a setting changed by hand is replaced. The container is the sandbox:
