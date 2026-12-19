@@ -5,8 +5,9 @@
 The daily-note template lives in the `senaev-utils` npm package
 (`src/obsidianDailyNotes/dailyNoteTemplate.ts` in infra.senaev.com), shared with obsidian-sync,
 which creates a missing daily note the same way before it writes a diary record into it. It
-renders reminders from vault note properties alongside the Tasks query and the
-`⬆️ Daily Note ⬆️` line, above which diary records are inserted. Use
+renders reminders from vault note properties and the
+`⬆️ Daily Note ⬆️` line, above which diary records are inserted; the plugin draws the reminder
+list above the first `---` (see `src/reminders/`). Use
 `morning-reminder`, `day-reminder`, or `evening-reminder` for checkbox text. The matching
 `*-reminder-order` property sets ascending numeric order. A daytime reminder can specify an
 RRULE in `day-reminder-schedule`. The daily note filename supplies the calendar date.
