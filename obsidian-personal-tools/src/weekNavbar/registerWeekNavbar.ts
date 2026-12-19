@@ -46,6 +46,11 @@ function renderNavbar({
 	}
 
 	removeNavbar(container);
+	// Another note in the view, daily or not, forgets the shown week: coming back shows the note's own week.
+	if (shownWeeks.get(view)?.notePath !== view.file?.path) {
+		shownWeeks.delete(view);
+	}
+
 	const noteDate = getDailyNoteDate(view.file);
 	if (view.file === null || noteDate === null) {
 		return;
@@ -56,8 +61,7 @@ function renderNavbar({
 	}
 
 	const notePath = view.file.path;
-	const shown = shownWeeks.get(view);
-	const weekOffset = shown?.notePath === notePath ? shown.weekOffset : 0;
+	const weekOffset = shownWeeks.get(view)?.weekOffset ?? 0;
 	const navbar = container.createDiv({ cls: NAVBAR_CLASS });
 	const noteDay = formatDailyNoteBasename(noteDate);
 	const today = formatDailyNoteBasename(new Date());
