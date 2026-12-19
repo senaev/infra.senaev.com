@@ -390,6 +390,9 @@ there; `values.yaml` lists the current ones.
     caller drops the request, the run stops.
   - Behind mTLS, and only cluster-helper may call it; `/health` is on plain HTTP 8081. It starts
     before the login check, so the readiness probe does not wait for a login.
+- To add a turn to an existing chat, run `prompt-api/resumeSession.ts <session UUID> <message>`
+  with `tsx` in the container (for example through node-shell and `kubectl exec`). See
+  [`projects/2026-12-19-12-03-notify-agent-chat-on-pr-merge`](projects/2026-12-19-12-03-notify-agent-chat-on-pr-merge/README.md).
 - The job search round uses it: n8n calls `POST /job-search/round` of cluster-helper on schedule,
   and cluster-helper runs the round with the JSON Schema of the answer
   (`cluster-helper/src/jobSearchRound/`).

@@ -6,6 +6,8 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
+import type { ResumeSessionRequest } from './resumeSessionArgs';
+
 /** The `--output-format json` line that `claude -p` prints at the end of a run. */
 export function parsePromptResult(stdout: string): PromptRunResult {
     const parsed: unknown = JSON.parse(stdout);
@@ -86,43 +88,40 @@ export const spawnClaude: ClaudeSpawner = (args) => {
     };
 };
 
+/** The arguments of every run: `claude -p` without approvals (the container is the sandbox). */
+function getPrintArgs(model: string): string[] {
+    return [
+        '--print',
+        '--output-format',
+        'json',
+        '--permission-mode',
+        'bypassPermissions',
+        '--model',
+        model,
+    ];
+}
+
 /**
- * Runs one prompt with `claude -p`, without approvals (the container is the sandbox), and
- * returns the final answer. The prompt goes through stdin, so its length is not limited by
- * the command line.
+ * Runs `claude` with the arguments and returns the final answer. The prompt goes through stdin,
+ * so its length is not limited by the command line.
  */
-export function createPromptRunner({
-    spawnClaude: spawnProcess,
-    model,
-    timeoutMs,
+function runClaude({
+    spawnProcess, args, prompt, timeoutMs, signal,
 }: {
-    spawnClaude: ClaudeSpawner;
-    model: string;
+    spawnProcess: ClaudeSpawner;
+    args: string[];
+    prompt: string;
     timeoutMs: number;
-}): PromptRunner {
-    return ({ prompt, jsonSchema }, signal) => new Promise((resolve, reject) => {
+    signal: AbortSignal;
+}): Promise<PromptRunResult> {
+    return new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
 
             return;
         }
 
-        const schemaArgs = jsonSchema === undefined
-            ? []
-            : [
-                '--json-schema',
-                JSON.stringify(jsonSchema),
-            ];
-        const child = spawnProcess([
-            '--print',
-            '--output-format',
-            'json',
-            '--permission-mode',
-            'bypassPermissions',
-            '--model',
-            model,
-            ...schemaArgs,
-        ]);
+        const child = spawnProcess(args);
         let settled = false;
         // Why the run was stopped, when it was.
         let stopReason: string | undefined;
@@ -171,5 +170,67 @@ export function createPromptRunner({
             }
         }));
         child.writeStdin(prompt);
+    });
+}
+
+export type SessionResumer = (
+    request: ResumeSessionRequest,
+    signal: AbortSignal,
+) => Promise<PromptRunResult>;
+
+/** Runs one prompt in a new session and returns the final answer. */
+export function createPromptRunner({
+    spawnClaude: spawnProcess,
+    model,
+    timeoutMs,
+}: {
+    spawnClaude: ClaudeSpawner;
+    model: string;
+    timeoutMs: number;
+}): PromptRunner {
+    return ({ prompt, jsonSchema }, signal) => {
+        const schemaArgs = jsonSchema === undefined
+            ? []
+            : [
+                '--json-schema',
+                JSON.stringify(jsonSchema),
+            ];
+
+        return runClaude({
+            spawnProcess,
+            args: [
+                ...getPrintArgs(model),
+                ...schemaArgs,
+            ],
+            prompt,
+            timeoutMs,
+            signal,
+        });
+    };
+}
+
+/**
+ * Adds one turn with the message to an existing session, by its ID (`$CLAUDE_CODE_SESSION_ID`
+ * in the session), and returns the answer. The session keeps its ID.
+ */
+export function createSessionResumer({
+    spawnClaude: spawnProcess,
+    model,
+    timeoutMs,
+}: {
+    spawnClaude: ClaudeSpawner;
+    model: string;
+    timeoutMs: number;
+}): SessionResumer {
+    return ({ sessionId, message }, signal) => runClaude({
+        spawnProcess,
+        args: [
+            ...getPrintArgs(model),
+            '--resume',
+            sessionId,
+        ],
+        prompt: message,
+        timeoutMs,
+        signal,
     });
 }

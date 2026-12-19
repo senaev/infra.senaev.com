@@ -6,8 +6,10 @@ import {
 import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 
 import {
-    CodexSpawner, createPromptRunner, parseCodexEvents,
+    CodexSpawner, createPromptRunner, createSessionResumer, parseCodexEvents,
 } from './runCodex';
+
+const SESSION_ID = '019b2f6e-5c4d-7a10-9e3b-2f1c0d8a6b42';
 
 const WEATHER_REQUEST: PromptApiRequest = {
     prompt: 'Weather in Madrid?',
@@ -269,5 +271,36 @@ describe('createPromptRunner', () => {
         fake.fail(new Error('spawn codex ENOENT'));
 
         await expect(run).rejects.toThrow('ENOENT');
+    });
+});
+
+describe('createSessionResumer', () => {
+    it('resumes the session with codex exec resume, with the message on stdin', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const { signal } = new AbortController();
+        const run = createSessionResumer({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })({
+            sessionId: SESSION_ID,
+            message: 'PR #1 was merged',
+        }, signal);
+
+        fake.close(SUCCESS, '', 0);
+
+        await expect(run).resolves.toMatchObject({
+            result: '## Report',
+            isError: false,
+        });
+        expect(fake.args).toEqual([
+            'exec',
+            'resume',
+            '--json',
+            '--skip-git-repo-check',
+            '--dangerously-bypass-approvals-and-sandbox',
+            SESSION_ID,
+            '-',
+        ]);
+        expect(fake.stdin).toBe('PR #1 was merged');
     });
 });
