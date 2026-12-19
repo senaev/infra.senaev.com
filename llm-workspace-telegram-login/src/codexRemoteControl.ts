@@ -1,0 +1,184 @@
+import { on, once } from 'node:events';
+
+import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
+import { isString } from 'senaev-utils/src/utils/String/isString';
+import WebSocket from 'ws';
+
+export type PairedCodexDevice = {
+    environmentId: string;
+    clientId: string;
+    name: string;
+};
+
+export type CodexRemoteControl = {
+    listPairedDevices(): Promise<PairedCodexDevice[]>;
+    unpairDevice(device: PairedCodexDevice): Promise<void>;
+};
+
+type DaemonMethod = 'initialize' | 'remoteControl/status/read' | 'remoteControl/client/list' | 'remoteControl/client/revoke';
+
+type DaemonRequest = (method: DaemonMethod, params: Record<string, unknown> | undefined) => Promise<unknown>;
+
+async function withDaemonRequests<T>(socketPath: string, run: (request: DaemonRequest) => Promise<T>): Promise<T> {
+    // The local app server speaks WebSocket over the same Unix socket used by the pairing CLI.
+    const signal = AbortSignal.timeout(10_000);
+    const socket = new WebSocket(`ws+unix:${socketPath}:/`, {
+        handshakeTimeout: 3000,
+        maxPayload: 1024 * 1024,
+    });
+
+    // Terminating an unfinished handshake can emit an error after the iterator is closed.
+    socket.on('error', () => undefined);
+    const messages = on(socket, 'message', {
+        signal,
+        close: ['close'],
+    });
+    let requestId = 0;
+
+    async function request(method: DaemonMethod, params: Record<string, unknown> | undefined): Promise<unknown> {
+        requestId += 1;
+        const id = requestId;
+
+        const payload = JSON.stringify({
+            id,
+            method,
+            params,
+        });
+
+        signal.throwIfAborted();
+        socket.send(payload);
+
+        while (true) {
+            const message = await messages.next();
+
+            if (message.done) {
+                throw new Error('The Codex daemon closed the connection');
+            }
+
+            const args: unknown[] = message.value;
+            const [
+                data,
+                isBinary,
+            ] = args;
+
+            if (isBinary || !Buffer.isBuffer(data)) {
+                continue;
+            }
+
+            const text = data.toString('utf8');
+            const reply: unknown = JSON.parse(text);
+
+            if (!isObject(reply) || reply.id !== id || hasOwnProperty(reply, 'method')) {
+                continue;
+            }
+
+            if (!hasOwnProperty(reply, 'result')) {
+                throw new Error(`The Codex daemon rejected ${method}`);
+            }
+
+            return reply.result;
+        }
+    }
+
+    try {
+        await once(socket, 'open', { signal });
+        await request('initialize', {
+            clientInfo: {
+                name: 'senaev-telegram-login',
+                version: '1.0.0',
+            },
+            capabilities: { experimentalApi: true },
+        });
+        const initialized = JSON.stringify({ method: 'initialized' });
+
+        socket.send(initialized);
+
+        return await run(request);
+    } finally {
+        await messages.return?.();
+        socket.terminate();
+    }
+}
+
+async function readEnvironmentId(request: DaemonRequest): Promise<string> {
+    const status = await request('remoteControl/status/read', undefined);
+
+    if (!isObject(status) || !isString(status.environmentId) || status.environmentId === '') {
+        throw new Error('Codex Remote Control is still unavailable');
+    }
+
+    return status.environmentId;
+}
+
+function readDevice(value: unknown, environmentId: string): PairedCodexDevice {
+    if (!isObject(value) || !isString(value.clientId) || value.clientId === '') {
+        throw new Error('Invalid paired device from the Codex daemon');
+    }
+
+    const name = [
+        value.displayName,
+        value.deviceModel,
+        value.deviceType,
+    ]
+        .find((label) => isString(label) && label.trim() !== '');
+
+    return {
+        environmentId,
+        clientId: value.clientId,
+        name: isString(name) ? name.trim() : 'Unnamed device',
+    };
+}
+
+export function createCodexRemoteControl(socketPath: string): CodexRemoteControl {
+    return {
+        listPairedDevices: () => withDaemonRequests(socketPath, async (request) => {
+            const environmentId = await readEnvironmentId(request);
+            const devices = new Map<string, PairedCodexDevice>();
+            const seenCursors = new Set<string>();
+            let cursor: string | undefined;
+
+            do {
+                const page = await request('remoteControl/client/list', {
+                    environmentId,
+                    cursor,
+                    limit: 100,
+                });
+
+                if (!isObject(page) || !Array.isArray(page.data)) {
+                    throw new Error('Invalid paired device list from the Codex daemon');
+                }
+
+                for (const value of page.data) {
+                    const device = readDevice(value, environmentId);
+
+                    devices.set(device.clientId, device);
+                }
+
+                if (page.nextCursor == null) {
+                    break;
+                }
+
+                if (!isString(page.nextCursor) || seenCursors.has(page.nextCursor)) {
+                    throw new Error('Invalid paired device cursor from the Codex daemon');
+                }
+
+                cursor = page.nextCursor;
+                seenCursors.add(cursor);
+            } while (cursor !== undefined);
+
+            return [...devices.values()];
+        }),
+
+        unpairDevice: (device) => withDaemonRequests(socketPath, async (request) => {
+            if (await readEnvironmentId(request) !== device.environmentId) {
+                throw new Error('The Codex Remote Control environment changed');
+            }
+
+            await request('remoteControl/client/revoke', {
+                environmentId: device.environmentId,
+                clientId: device.clientId,
+            });
+        }),
+    };
+}

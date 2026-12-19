@@ -4,32 +4,26 @@ import {
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
-import type { CodexDeviceLogin, CodexPairing } from './codex';
+import type { CodexDeviceLogin } from './codex';
+import {
+    type CodexPairingActions, type CodexPairingDependencies, createCodexPairing,
+} from './codexPairing';
 import { logger } from './logger';
 import type { LoginResult } from './login';
 
-export type CodexLoginDependencies = {
-    isLoggedIn(): Promise<boolean>;
+export type CodexLoginDependencies = CodexPairingDependencies & {
     enqueue(description: string, step: () => Promise<void>): Promise<void>;
     publishAuth(): Promise<void>;
     startLogin(): CodexDeviceLogin;
     logout(): Promise<void>;
-    // `codex remote-control pair` against the daemon of the codex container.
-    startPairing(): Promise<CodexPairing>;
-    // The reason of the last failed remote control connection, from the daemon log, if any.
-    readLastConnectionError(): Promise<string | undefined>;
-    sendMarkdown(markdown: string, replyMarkup?: InlineKeyboardMarkup): Promise<void>;
-    editMarkdown(messageId: number, markdown: string, replyMarkup?: InlineKeyboardMarkup): Promise<void>;
 };
 
-export type CodexLogin = {
+export type CodexLogin = CodexPairingActions & {
     // Logged in: the status with a logout button. Logged out: starts a device login and sends the
     // link and the code; a running one is stopped first.
     handleAuthCommand(): Promise<void>;
     // The logout button of the status message. Returns the short notice for the button press.
     handleLogoutButton(messageId: number | undefined): Promise<string>;
-    // Sends a short-lived code for Pair manually in the ChatGPT app, or why there is none.
-    handlePairCommand(): Promise<void>;
     // When Codex is logged out, starts a login by itself, once for each time the login is lost.
     checkLogin(): Promise<void>;
     stop(): void;
@@ -143,6 +137,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
     }
 
     return {
+        ...createCodexPairing(dependencies),
         async handleAuthCommand() {
             if (running === null && await dependencies.isLoggedIn()) {
                 const escapeTelegramMarkdownResult = escapeTelegramMarkdown('✅ Codex is logged in.');
@@ -180,52 +175,6 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
             }
 
             return '🚪 Logged out';
-        },
-
-        async handlePairCommand() {
-            if (!await dependencies.isLoggedIn()) {
-                await sendText('Codex is logged out. Send /codex_auth first, then /codex_pair.');
-
-                return;
-            }
-
-            let pairing: CodexPairing;
-
-            try {
-                pairing = await dependencies.startPairing();
-            } catch (error) {
-                const reason = stringifyUnknownError(error);
-                const lines = [`❌ Could not create a pairing code: ${reason}`];
-
-                if (reason.includes('app-server-control.sock')) {
-                    lines.push('The helper cannot reach the Codex daemon. The shared login is present. Retry /codex_pair in 30 seconds while the daemon starts. If it still fails, check the daemon logs and shared socket.');
-                }
-
-                const connectionError = await dependencies.readLastConnectionError().catch(() => undefined);
-
-                if (connectionError !== undefined) {
-                    lines.push(`The last error of the remote control connection: ${connectionError}`);
-                }
-
-                logger.warn({
-                    reason,
-                    connectionError,
-                }, '⚠️ Could not create a Codex pairing code');
-                const joinedPath = lines.join('\n\n');
-
-                await sendText(joinedPath);
-
-                return;
-            }
-
-            logger.info({ expiresAt: pairing.expiresAt.toISOString() }, '👉 Sending a Codex pairing code');
-            const joinedPath2 = [
-                escapeTelegramMarkdown('🔗 Pairing code for Codex on the server:'),
-                telegramCode(pairing.code),
-                escapeTelegramMarkdown(`In the ChatGPT app: Codex → Connect computer → Start pairing → Pair manually. The code is valid until ${pairing.expiresAt.toISOString().slice(11, 16)} UTC.`),
-            ].join('\n\n');
-
-            await dependencies.sendMarkdown(joinedPath2);
         },
 
         async checkLogin() {

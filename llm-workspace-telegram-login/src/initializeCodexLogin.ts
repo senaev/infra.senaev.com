@@ -10,6 +10,7 @@ import {
 import {
     type CodexLogin, type CodexLoginDependencies, createCodexLogin,
 } from './codexLogin';
+import { createCodexRemoteControl } from './codexRemoteControl';
 
 export async function initializeCodexLogin(telegramMessages: Pick<CodexLoginDependencies, 'sendMarkdown' | 'editMarkdown'>, enqueue: CodexLoginDependencies['enqueue']): Promise<CodexLogin | undefined> {
     const codexHome = process.env.CODEX_HOME;
@@ -24,7 +25,7 @@ export async function initializeCodexLogin(telegramMessages: Pick<CodexLoginDepe
     const socketFolder = requireEnv('CODEX_DAEMON_SOCKET_FOLDER');
 
     await linkCodexAuth(codexHome, sharedAuthPath);
-    await linkCodexDaemonSocket({
+    const socketPath = await linkCodexDaemonSocket({
         codexHome,
         agentCodexHome,
         socketFolder,
@@ -40,6 +41,7 @@ export async function initializeCodexLogin(telegramMessages: Pick<CodexLoginDepe
             await removeSharedCodexAuth(codexHome, sharedAuthPath);
         },
         startPairing: () => startCodexPairing(runCommand),
+        remoteControl: createCodexRemoteControl(socketPath),
         readLastConnectionError: () => readLastConnectionError(daemonLogFolder),
         sendMarkdown: telegramMessages.sendMarkdown,
         editMarkdown: telegramMessages.editMarkdown,
