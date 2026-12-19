@@ -448,22 +448,29 @@ body:not(.is-mobile) .senaev-week-navbar {
 }
 
 /* The reminder list of a daily note, which replaces the ```tasks``` block of the Tasks plugin. */
-.senaev-reminder-list ul {
+.senaev-reminder-list > ul {
 	margin: 0;
 	padding-inline-start: 0;
 	list-style: none;
 }
 
 .senaev-reminder-list-item {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0 var(--size-4-2);
+	display: flow-root;
+	overflow-wrap: anywhere;
 	padding: var(--size-2-1) 0;
 }
 
 .senaev-reminder-list-checkbox {
-	flex: none;
+	float: left;
+	float: inline-start;
+	display: flex;
+	align-items: center;
+	block-size: 1.5em;
+	block-size: 1lh;
+	margin-inline-end: var(--size-4-2);
+}
+
+.senaev-reminder-list-checkbox > input {
 	margin: 0;
 }
 
@@ -488,11 +495,14 @@ body:not(.is-mobile) .senaev-week-navbar {
 	content: '📝 ';
 }
 
-.senaev-reminder-list-edit {
+.senaev-reminder-list .senaev-reminder-list-edit {
+	display: inline-block;
 	padding: 0 var(--size-2-1);
+	vertical-align: middle;
 }
 
 .senaev-reminder-list-edit svg {
+	display: block;
 	width: var(--icon-xs);
 	height: var(--icon-xs);
 }

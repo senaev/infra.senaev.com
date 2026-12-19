@@ -112,7 +112,8 @@ export class DailyReminderList extends MarkdownRenderChild {
 		const itemEl = listEl.createEl('li', { cls: `${LIST_CLASS}-item task-list-item` });
 		itemEl.dataset.status = reminder.status;
 
-		const checkbox = itemEl.createEl('input', { cls: `${LIST_CLASS}-checkbox`, type: 'checkbox' });
+		const checkboxEl = itemEl.createSpan({ cls: `${LIST_CLASS}-checkbox` });
+		const checkbox = checkboxEl.createEl('input', { type: 'checkbox' });
 		checkbox.checked = reminder.status !== 'open';
 		component.registerDomEvent(checkbox, 'click', (event) => {
 			event.preventDefault();
@@ -129,10 +130,15 @@ export class DailyReminderList extends MarkdownRenderChild {
 		openLinksOnClick({ app: this.app, component, el: descriptionEl, sourcePath: path });
 
 		const fields = fieldsText(reminder);
-		if (fields !== '') itemEl.createSpan({ cls: `${LIST_CLASS}-fields`, text: fields });
+		if (fields !== '') {
+			itemEl.append(' ');
+			itemEl.createSpan({ cls: `${LIST_CLASS}-fields`, text: fields });
+		}
 
+		itemEl.append(' ');
 		this.renderNoteLink({ component, itemEl, file, line });
 
+		itemEl.append(' ');
 		const editEl = itemEl.createEl('a', { cls: `${LIST_CLASS}-edit clickable-icon` });
 		editEl.setAttribute('aria-label', 'Edit reminder');
 		setIcon(editEl, 'pencil');
