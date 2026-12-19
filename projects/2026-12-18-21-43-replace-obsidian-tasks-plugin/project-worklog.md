@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-19 — Review rounds 5–7, owner's decision on skipped recurring reminders
+
+5. `errorMessage` duplicated senaev-utils `stringifyUnknownError`: removed. In Reading view a
+   checkbox line that does not parse (`📅 2026-02-30`) was cancelled and never toggled: it is left
+   to Obsidian now, as in Live Preview.
+6. That check read `section.text` at the section-relative `data-line`, but the text is the whole
+   note: it reads `section.lineStart + data-line` now.
+7. No findings at 423a4e37; CI passed. Pre-release `0.0.0-pr518.366.1`.
+
+The owner decided in the chat that skipping a recurring reminder does not add its next occurrence,
+which is the current behavior.
+
 ## 2026-12-18 22:20 — PR #518, Codex review rounds 1–4
 
 Every finding was accepted, answered and resolved:

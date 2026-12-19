@@ -14,6 +14,7 @@ What the owner uses and keeps:
 - One date per reminder, 📅, the day from which the reminder shows in the daily note.
 - Recurrence 🔁 (`every month`, `every 3 months`, `every 90 days when done`, …).
 - Three statuses: open `[ ]`, done `[x]` with ✅ date, skipped (cancelled) `[-]` with ❌ date.
+  Only done adds the next occurrence of a recurring reminder; skipped does not (owner's decision).
 - Priority, all six levels (🔺 ⏫ 🔼 normal 🔽 ⏬).
 - The reminder list of each daily note (the ```` ```tasks ```` block today).
 - A window to create or edit a reminder, with a date typed in words ("next week",
