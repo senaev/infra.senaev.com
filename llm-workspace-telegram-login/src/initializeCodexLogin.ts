@@ -1,7 +1,7 @@
 import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 
 import {
-    linkCodexAuth, linkCodexDaemonSocket, removeSharedCodexAuth,
+    hasSharedCodexAuth, linkCodexAuth, linkCodexDaemonSocket, publishCodexAuth, removeSharedCodexAuth,
 } from './agentHome';
 import { runCommand } from './claude';
 import {
@@ -11,7 +11,7 @@ import {
     type CodexLogin, type CodexLoginDependencies, createCodexLogin,
 } from './codexLogin';
 
-export async function initializeCodexLogin(telegramMessages: Pick<CodexLoginDependencies, 'sendMarkdown' | 'editMarkdown'>): Promise<CodexLogin | undefined> {
+export async function initializeCodexLogin(telegramMessages: Pick<CodexLoginDependencies, 'sendMarkdown' | 'editMarkdown'>, enqueue: CodexLoginDependencies['enqueue']): Promise<CodexLogin | undefined> {
     const codexHome = process.env.CODEX_HOME;
 
     if (codexHome === undefined) {
@@ -31,7 +31,9 @@ export async function initializeCodexLogin(telegramMessages: Pick<CodexLoginDepe
     });
 
     return createCodexLogin({
-        isLoggedIn: () => isCodexLoggedIn(runCommand),
+        enqueue,
+        isLoggedIn: async () => await hasSharedCodexAuth(codexHome, sharedAuthPath) && isCodexLoggedIn(runCommand),
+        publishAuth: () => publishCodexAuth(codexHome, sharedAuthPath),
         startLogin: () => startCodexDeviceLogin(spawnCodexDeviceLogin),
         logout: async () => {
             await logoutCodex(runCommand);

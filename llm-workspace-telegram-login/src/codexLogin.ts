@@ -10,6 +10,8 @@ import type { LoginResult } from './login';
 
 export type CodexLoginDependencies = {
     isLoggedIn(): Promise<boolean>;
+    enqueue(description: string, step: () => Promise<void>): Promise<void>;
+    publishAuth(): Promise<void>;
     startLogin(): CodexDeviceLogin;
     logout(): Promise<void>;
     // `codex remote-control pair` against the daemon of the codex container.
@@ -61,6 +63,23 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
 
     async function reportResult(login: CodexDeviceLogin, result: LoginResult): Promise<void> {
         // A login that was replaced or stopped reports nothing.
+        if (running !== login) {
+            return;
+        }
+
+        if (result.ok) {
+            try {
+                await dependencies.publishAuth();
+            } catch {
+                if (running === login) {
+                    running = null;
+                    await sendText('❌ Could not share the Codex login with the agent. Send /codex_auth to retry.');
+                }
+
+                return;
+            }
+        }
+
         if (running !== login) {
             return;
         }
@@ -117,7 +136,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
         await dependencies.sendMarkdown(joinedPath);
 
         void login.result
-            .then((result) => reportResult(login, result))
+            .then((result) => dependencies.enqueue('Completing Codex login', () => reportResult(login, result)))
             .catch((error: unknown) => {
                 logger.error(error, '❌ Could not report the result of the Codex login');
             });
@@ -179,7 +198,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
                 const lines = [`❌ Could not create a pairing code: ${reason}`];
 
                 if (reason.includes('app-server-control.sock')) {
-                    lines.push('The helper cannot reach the Codex daemon. It may still be starting, or the shared socket may be missing.');
+                    lines.push('The helper cannot reach the Codex daemon. The shared login is present. Retry /codex_pair in 30 seconds while the daemon starts. If it still fails, check the daemon logs and shared socket.');
                 }
 
                 const connectionError = await dependencies.readLastConnectionError().catch(() => undefined);

@@ -1,13 +1,14 @@
 import {
-    lstat, mkdir, readFile, readlink, writeFile,
+    lstat, mkdir, readFile, readlink, unlink, writeFile,
 } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import {
     describe, expect, it,
 } from 'vitest';
 
 import {
-    linkCodexAuth, linkCodexDaemonSocket, removeSharedCodexAuth, writeClaudeMcpServers,
+    hasSharedCodexAuth, linkCodexAuth, linkCodexDaemonSocket, publishCodexAuth, removeSharedCodexAuth, writeClaudeMcpServers,
 } from './agentHome';
 
 const SERVERS = {
@@ -73,6 +74,34 @@ describe('writeClaudeMcpServers', () => {
 });
 
 describe('linkCodexAuth', () => {
+    it('shares a device login that unlinked auth.json before saving', async () => {
+        const home = '/home/device/.codex';
+        const local = join(home, 'auth.json');
+        const shared = '/shared-device/auth.json';
+
+        await mkdir('/shared-device');
+        await linkCodexAuth(home, shared);
+        const before = await hasSharedCodexAuth(home, shared);
+
+        expect(before).toBe(false);
+        await unlink(local);
+        await writeFile(local, '{}', { mode: 0o600 });
+        const privateOnly = await hasSharedCodexAuth(home, shared);
+
+        expect(privateOnly).toBe(false);
+        await publishCodexAuth(home, shared);
+        const published = await hasSharedCodexAuth(home, shared);
+
+        expect(published).toBe(true);
+        const target = await readlink(local);
+
+        expect(target).toBe(shared);
+        const saved = await readJson(shared);
+
+        expect(saved).toEqual({});
+        expect((await lstat(shared)).mode & 0o777).toBe(0o600);
+    });
+
     it('creates the folder and links auth.json to the shared file', async () => {
         await linkCodexAuth('/home/d/.codex', '/codex-credentials/auth.json');
 

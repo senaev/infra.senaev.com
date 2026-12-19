@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
-    chmod, link, open, rename, rm, stat,
+    chmod, constants, copyFile, link, open, rename, rm, stat,
 } from 'node:fs/promises';
 import {
     basename, dirname, join,
@@ -12,10 +12,30 @@ import type { AbsolutePath } from '../../../types/Path/AbsolutePath';
 const PERMISSION_BITS = 0o7777;
 
 /**
- * Writes the content to a new file next to the target. Dot-prefixed with a `.tmp` extension,
+ * Dot-prefixed with a `.tmp` extension,
  * so file watchers and sync tools that look for a known extension ignore it during the brief
  * moment it exists. Random, so two writes never share one.
  */
+function temporaryFilePath(absolutePath: AbsolutePath): AbsolutePath {
+    const directory = dirname(absolutePath);
+
+    return join(directory, `.${basename(absolutePath)}.${randomBytes(6).toString('hex')}.tmp`);
+}
+
+/** Publish a copy with the source permissions, even across mounts. */
+export async function copyFileAtomically(fromPath: AbsolutePath, toPath: AbsolutePath): Promise<void> {
+    const temporaryPath = temporaryFilePath(toPath);
+
+    await copyFile(fromPath, temporaryPath, constants.COPYFILE_EXCL);
+
+    try {
+        await rename(temporaryPath, toPath);
+    } catch (error) {
+        await rm(temporaryPath, { force: true });
+        throw error;
+    }
+}
+
 async function writeTemporaryFile({
     absolutePath, content, signal,
 }: {
@@ -24,11 +44,7 @@ async function writeTemporaryFile({
     signal: AbortSignal | undefined;
 }): Promise<AbsolutePath> {
     signal?.throwIfAborted();
-    const directory = dirname(absolutePath);
-    const temporaryPath = join(
-        directory,
-        `.${basename(absolutePath)}.${randomBytes(6).toString('hex')}.tmp`
-    );
+    const temporaryPath = temporaryFilePath(absolutePath);
 
     // Reserve exclusively before writing: cleanup never removes another writer's file.
     const handle = await open(temporaryPath, 'wx');
@@ -72,7 +88,7 @@ async function copyFileMode({
 
 /**
  * Swaps the new content in with a rename, so a crash never leaves a half-written file.
- * The file keeps its permission bits.
+ * By default the file keeps its permission bits.
  */
 export async function replaceFileAtomically({
     absolutePath, content, signal,
@@ -93,6 +109,7 @@ export async function replaceFileAtomically({
             fromPath: absolutePath,
             toPath: temporaryPath,
         });
+
         signal?.throwIfAborted();
         await rename(temporaryPath, absolutePath);
     } catch (error) {
