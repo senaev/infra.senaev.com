@@ -77,11 +77,15 @@ export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTr
 }
 
 /** The dated prompt and keyboard for the empty scores in `state`. */
-export function formatDiaryTrackingItemsMessage(state: DiaryTrackingItemsState): { text: string; replyMarkup: InlineKeyboardMarkup } {
+export function formatDiaryTrackingItemsMessage(
+    state: DiaryTrackingItemsState,
+    explanation: string | undefined
+): { text: string; replyMarkup: InlineKeyboardMarkup } {
     const empty = emptyDiaryTrackingItems(state);
+    const heading = telegramBold(`Diary tracking, ${state.date}:`);
 
     return {
-        text: telegramBold(`Diary tracking, ${state.date}:`),
+        text: explanation === undefined ? heading : `${heading}\n\n${explanation}`,
         replyMarkup: { inline_keyboard: empty.flatMap((score) => scoreButtons(state.date, score)) },
     };
 }

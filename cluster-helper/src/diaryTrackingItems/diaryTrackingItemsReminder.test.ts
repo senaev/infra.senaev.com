@@ -5,6 +5,7 @@ import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
+import { formatDiaryTrackingItemsMessage } from './diaryTrackingItemsMessage';
 import {
     createDiaryTrackingItemsReminder, type DiaryTrackingItemsChat, type DiaryTrackingItemsVault,
 } from './diaryTrackingItemsReminder';
@@ -114,7 +115,7 @@ describe('send', () => {
         });
 
         const result = await reminder.send(DATE);
-        const keyboard = chat.send.mock.calls[0]?.[0].replyMarkup?.inline_keyboard;
+        const keyboard = chat.send.mock.calls[0]?.[0].replyMarkup.inline_keyboard;
 
         expect(result).toEqual({
             status: 'sent',
@@ -274,13 +275,15 @@ describe('pressButton', () => {
         expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
     });
 
-    it('posts the score explanation in the same chat and leaves the reminder and score alone', async () => {
+    it('adds the score explanation to the original reminder and keeps its rating buttons', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
             energy: null,
         });
         const explanation = '# Mood\n\nRate how you felt across the day.\n\n| Score | Description |\n| --- | --- |\n| 10 | Great. |';
+        const state = vault.state();
+        const originalMessage = formatDiaryTrackingItemsMessage(state, undefined);
 
         vault.getDiaryTrackingItemExplanation.mockResolvedValueOnce(explanation);
 
@@ -293,15 +296,47 @@ describe('pressButton', () => {
             date: DATE,
             id: MOOD,
         });
-        expect(chat.send).toHaveBeenCalledExactlyOnceWith({
-            text: explanation,
-            replyMarkup: undefined,
+        expect(chat.edit).toHaveBeenCalledExactlyOnceWith(77, {
+            text: `${originalMessage.text}\n\n${explanation}`,
+            replyMarkup: originalMessage.replyMarkup,
         });
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', undefined);
         expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
         expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
-        expect(chat.edit).not.toHaveBeenCalled();
+        expect(chat.send).not.toHaveBeenCalled();
         expect(chat.delete).not.toHaveBeenCalled();
+    });
+
+    it('returns to the dated prompt after recording a rating while an explanation is open', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: null,
+        });
+
+        vault.getDiaryTrackingItemExplanation.mockResolvedValueOnce('How you felt across the day.');
+
+        await Promise.all([
+            reminder.pressButton({
+                id: 'press-1',
+                data: `diary-tracking-item:${DATE}:mood`,
+            }),
+            reminder.pressButton({
+                id: 'press-2',
+                data: `diary-tracking-item:${DATE}:mood:8`,
+            }),
+        ]);
+
+        expect(chat.edit).toHaveBeenCalledTimes(2);
+        const [
+            explanationEdit,
+            ratingEdit,
+        ] = chat.edit.mock.calls;
+
+        expect(explanationEdit?.[1].text).toContain('How you felt across the day.');
+        expect(ratingEdit?.[1].text).toBe('**Diary tracking, 2026\\-12\\-13:**');
+        expect(ratingEdit?.[1].replyMarkup.inline_keyboard[0]?.[0]?.text).toBe('Energy');
+        expect(chat.send).not.toHaveBeenCalled();
     });
 
     it('answers a name button when the definition has no explanation', async () => {
@@ -316,7 +351,7 @@ describe('pressButton', () => {
             data: `diary-tracking-item:${DATE}:mood`,
         });
 
-        expect(chat.send).not.toHaveBeenCalled();
+        expect(chat.edit).not.toHaveBeenCalled();
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'No explanation is available for this score');
     });
 

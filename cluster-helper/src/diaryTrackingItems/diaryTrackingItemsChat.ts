@@ -16,7 +16,7 @@ export function createDiaryTrackingItemsChat({ chatId, token }: { chatId: string
             token,
             markdown: text,
             media: [],
-            ...(replyMarkup !== undefined && { replyMarkup }),
+            replyMarkup,
         }),
         edit: async (messageId, { text, replyMarkup }) => {
             await editTelegramRichMessage({

@@ -15,7 +15,7 @@ type Message = { text: string; replyMarkup: InlineKeyboardMarkup };
 
 /** The owner's chat with the bot, where the message lives. */
 export type DiaryTrackingItemsChat = {
-    send: (message: { text: string; replyMarkup: InlineKeyboardMarkup | undefined }) => Promise<PositiveInteger>;
+    send: (message: Message) => Promise<PositiveInteger>;
     edit: (messageId: PositiveInteger, message: Message) => Promise<void>;
     delete: (messageId: PositiveInteger) => Promise<void>;
     /** Answers a button press; `text` shows a short notice. */
@@ -100,7 +100,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
             return;
         }
 
-        const message = formatDiaryTrackingItemsMessage(state);
+        const message = formatDiaryTrackingItemsMessage(state, undefined);
 
         try {
             await chat.edit(messageId, message);
@@ -143,7 +143,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
                 };
             }
 
-            const message = formatDiaryTrackingItemsMessage(state);
+            const message = formatDiaryTrackingItemsMessage(state, undefined);
             const messageId = await chat.send(message);
 
             try {
@@ -179,27 +179,39 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     }
 
     async function explainScore(callbackQueryId: string, score: { date: DateString; id: string }): Promise<void> {
-        let notice: string | undefined;
+        const notice = await runInOrder(score.date, async () => {
+            const state = await vault.getDiaryTrackingItems(score.date);
+            const { messageId } = state;
+            const pending = emptyDiaryTrackingItems(state);
 
-        try {
+            if (messageId === null || !pending.some((item) => item.id === score.id)) {
+                return 'This score is no longer available on the reminder';
+            }
+
             const explanation = await vault.getDiaryTrackingItemExplanation(score);
 
             if (explanation === undefined) {
-                notice = 'No explanation is available for this score';
-            } else {
-                await chat.send({
-                    text: explanation,
-                    replyMarkup: undefined,
-                });
+                return 'No explanation is available for this score';
             }
-        } catch (error) {
+
+            const message = formatDiaryTrackingItemsMessage(state, explanation);
+
+            await chat.edit(messageId, message);
+
+            return undefined;
+        }).catch((error: unknown) => {
+            if (isError(error, MESSAGE_TO_EDIT_GONE)) {
+                return 'This reminder is no longer available';
+            }
+
             logger.error({
                 err: wrapError(error),
                 date: score.date,
                 id: score.id,
-            }, '❌ Failed to send a diary score explanation');
-            notice = 'Could not send the score explanation. Try again.';
-        }
+            }, '❌ Failed to show a diary score explanation');
+
+            return 'Could not show the score explanation. Try again.';
+        });
 
         await chat.answerButton(callbackQueryId, notice);
     }
