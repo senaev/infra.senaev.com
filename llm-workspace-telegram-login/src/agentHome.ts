@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import {
-    readFile, rm, writeFile,
+    lstat, open, readFile, readlink, rename, rm, writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -54,6 +55,51 @@ export async function linkCodexAuth(codexHome: string, sharedAuthPath: string): 
     const authPath = join(codexHome, 'auth.json');
 
     await ensureSymlink(authPath, sharedAuthPath);
+}
+
+// Device login first logs out, unlinking auth.json. Publish the new private file on
+// the shared mount before replacing it with the link. A rename across mounts fails.
+export async function publishCodexAuth(codexHome: string, sharedAuthPath: string): Promise<void> {
+    const authPath = join(codexHome, 'auth.json');
+    const stats = await lstat(authPath);
+
+    if (stats.isFile()) {
+        const credentials = await readFile(authPath);
+        const temporaryPath = `${sharedAuthPath}.${randomUUID()}.tmp`;
+
+        // The shared directory is writable by the agent. Never follow a pre-existing link.
+        const handle = await open(temporaryPath, 'wx', 0o600);
+
+        try {
+            try {
+                await handle.writeFile(credentials);
+            } finally {
+                await handle.close();
+            }
+
+            await rename(temporaryPath, sharedAuthPath);
+        } finally {
+            await rm(temporaryPath, { force: true });
+        }
+
+        await linkCodexAuth(codexHome, sharedAuthPath);
+    }
+}
+
+export async function hasSharedCodexAuth(codexHome: string, sharedAuthPath: string): Promise<boolean> {
+    const authPath = join(codexHome, 'auth.json');
+
+    try {
+        const local = await lstat(authPath);
+
+        return local.isSymbolicLink() && await readlink(authPath) === sharedAuthPath && (await lstat(sharedAuthPath)).isFile();
+    } catch (error) {
+        if (isNotFoundError(error)) {
+            return false;
+        }
+
+        throw error;
+    }
 }
 
 const CONTROL_SOCKET = join('app-server-control', 'app-server-control.sock');

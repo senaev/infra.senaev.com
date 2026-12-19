@@ -76,6 +76,7 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
         return Promise.resolve();
     });
     const codexLogin = createCodexLogin({
+        publishAuth: () => Promise.resolve(),
         isLoggedIn: () => Promise.resolve(loggedIn),
         startLogin: () => {
             const deviceLogin = createDeviceLogin();
@@ -209,6 +210,7 @@ describe('createCodexLogin', () => {
     it('says when the login cannot start', async () => {
         const sent: string[] = [];
         const codexLogin = createCodexLogin({
+            publishAuth: () => Promise.resolve(),
             isLoggedIn: () => Promise.resolve(false),
             startLogin: () => {
                 const rejected = Promise.reject(new Error('the login command did not print a link and a code in time'));
