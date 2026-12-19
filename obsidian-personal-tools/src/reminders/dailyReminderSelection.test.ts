@@ -4,21 +4,21 @@ import { parseReminderLine } from 'senaev-utils/src/obsidianReminders/reminderLi
 import { selectDailyReminders } from './dailyReminderSelection';
 import type { IndexedReminder } from './noteReminders';
 
-function indexed(path: string, line: number, raw: string): IndexedReminder {
+function indexed({ path, line, raw }: Pick<IndexedReminder, 'path' | 'line' | 'raw'>): IndexedReminder {
 	const parsed = parseReminderLine(raw);
 	assert.ok(parsed?.ok);
 	return { path, line, raw, reminder: parsed.reminder };
 }
 
 const REMINDERS = [
-	indexed('b.md', 0, '- [ ] Undated normal'),
-	indexed('a.md', 9, '- [ ] Undated low 🔽'),
-	indexed('a.md', 3, '- [ ] Due today 📅 2026-12-18'),
-	indexed('a.md', 1, '- [ ] Due later 🔺 📅 2026-12-20'),
-	indexed('z.md', 5, '- [ ] Highest 🔺'),
-	indexed('a.md', 7, '- [x] Done today ✅ 2026-12-18'),
-	indexed('a.md', 8, '- [-] Skipped yesterday ❌ 2026-12-17'),
-	indexed('periodic/day/2026-12-18.md', 2, '- [ ] In a daily note'),
+	indexed({ path: 'b.md', line: 0, raw: '- [ ] Undated normal' }),
+	indexed({ path: 'a.md', line: 9, raw: '- [ ] Undated low 🔽' }),
+	indexed({ path: 'a.md', line: 3, raw: '- [ ] Due today 📅 2026-12-18' }),
+	indexed({ path: 'a.md', line: 1, raw: '- [ ] Due later 🔺 📅 2026-12-20' }),
+	indexed({ path: 'z.md', line: 5, raw: '- [ ] Highest 🔺' }),
+	indexed({ path: 'a.md', line: 7, raw: '- [x] Done today ✅ 2026-12-18' }),
+	indexed({ path: 'a.md', line: 8, raw: '- [-] Skipped yesterday ❌ 2026-12-17' }),
+	indexed({ path: 'periodic/day/2026-12-18.md', line: 2, raw: '- [ ] In a daily note' }),
 ];
 
 const titles = (reminders: IndexedReminder[]): string[] => reminders.map(({ reminder }) => reminder.description);

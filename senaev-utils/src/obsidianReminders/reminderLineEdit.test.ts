@@ -39,22 +39,22 @@ describe('readReminderLineForEdit', () => {
     });
 
     test.each([
-        [
-            'Buy milk',
-            '- ',
-            'Buy milk',
-        ],
-        [
-            '  * Buy milk',
-            '  * ',
-            'Buy milk',
-        ],
-        [
-            '\t',
-            '\t- ',
-            '',
-        ],
-    ])('makes a new reminder of "%s"', (line, prefix, description) => {
+        {
+            line: 'Buy milk',
+            prefix: '- ',
+            description: 'Buy milk',
+        },
+        {
+            line: '  * Buy milk',
+            prefix: '  * ',
+            description: 'Buy milk',
+        },
+        {
+            line: '\t',
+            prefix: '\t- ',
+            description: '',
+        },
+    ])('makes a new reminder of "$line"', ({ line, prefix, description }) => {
         const edit = readEditable(line);
 
         expect(edit.isNew).toBe(true);

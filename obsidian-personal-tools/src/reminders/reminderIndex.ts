@@ -41,7 +41,7 @@ export class ReminderIndex {
 		});
 		this.plugin.registerEvent(app.metadataCache.on('changed', (file, data, cache) => {
 			this.pendingReads.delete(file);
-			this.setNote(file.path, data, cache);
+			this.setNote({ path: file.path, content: data, cache });
 			this.emit();
 		}));
 		this.plugin.registerEvent(app.metadataCache.on('deleted', (file) => {
@@ -99,7 +99,7 @@ export class ReminderIndex {
 		try {
 			const content = await vault.cachedRead(file);
 			if (this.pendingReads.get(file) === read && file.path === path && vault.getAbstractFileByPath(path) === file) {
-				this.setNote(path, content, cache);
+				this.setNote({ path, content, cache });
 			}
 		} catch {
 			if (this.pendingReads.get(file) === read) {
@@ -110,7 +110,7 @@ export class ReminderIndex {
 		}
 	}
 
-	private setNote(path: string, content: string, cache: CachedMetadata | null): void {
+	private setNote({ path, content, cache }: { path: string; content: string; cache: CachedMetadata | null }): void {
 		const lines = isReminderPathExcluded(path) ? [] : taskLines(cache);
 		const reminders = lines.length === 0 ? [] : readNoteReminders({ path, content, taskLines: lines });
 
