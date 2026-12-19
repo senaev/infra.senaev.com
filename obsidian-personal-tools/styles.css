@@ -275,17 +275,17 @@ a.senaev-calendar-cell:hover {
    in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. The
    name is plain text and a small link icon after it opens the habit note. */
 
-.senaev-diary-checks {
+ul.senaev-diary-checks {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-2-1);
 	margin-block: var(--size-4-3);
-	padding-inline-start: 0;
+	padding-inline: 0;
 	list-style: none;
 }
 
-/* Explicit margins and line height: the theme's list item spacing would make the rows tall. */
-.senaev-diary-checks-item {
+/* Override Obsidian's list item margins and line height for the diary checks. */
+.senaev-diary-checks > .senaev-diary-checks-item {
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-2);
@@ -450,14 +450,16 @@ body:not(.is-mobile) .senaev-week-navbar {
 /* The reminder list of a daily note, which replaces the ```tasks``` block of the Tasks plugin. */
 .senaev-reminder-list > ul {
 	margin: 0;
-	padding-inline-start: 0;
+	padding-inline: 0;
 	list-style: none;
 }
 
-.senaev-reminder-list-item {
+.senaev-reminder-list > ul > .senaev-reminder-list-item {
 	display: flow-root;
 	overflow-wrap: anywhere;
-	padding: var(--size-2-1) 0;
+	margin-inline: 0;
+	padding-block: var(--size-2-1);
+	padding-inline: 0;
 }
 
 .senaev-reminder-list-checkbox {
