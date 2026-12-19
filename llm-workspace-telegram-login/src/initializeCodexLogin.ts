@@ -20,18 +20,15 @@ export async function initializeCodexLogin(telegramMessages: Pick<CodexLoginDepe
 
     const sharedAuthPath = requireEnv('CODEX_SHARED_AUTH_PATH');
     const daemonLogFolder = requireEnv('CODEX_DAEMON_LOG_FOLDER');
-    const agentCodexHome = process.env.CODEX_AGENT_HOME;
-    const socketFolder = process.env.CODEX_DAEMON_SOCKET_FOLDER;
+    const agentCodexHome = requireEnv('CODEX_AGENT_HOME');
+    const socketFolder = requireEnv('CODEX_DAEMON_SOCKET_FOLDER');
 
     await linkCodexAuth(codexHome, sharedAuthPath);
-
-    if (agentCodexHome !== undefined && socketFolder !== undefined) {
-        await linkCodexDaemonSocket({
-            codexHome,
-            agentCodexHome,
-            socketFolder,
-        });
-    }
+    await linkCodexDaemonSocket({
+        codexHome,
+        agentCodexHome,
+        socketFolder,
+    });
 
     return createCodexLogin({
         isLoggedIn: () => isCodexLoggedIn(runCommand),

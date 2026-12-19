@@ -1,6 +1,6 @@
 #!/bin/bash
-# Two processes: the prompt API for n8n and, with codex.remoteControl, the Codex app-server
-# daemon. When the prompt API exits, the script exits and Kubernetes restarts the container.
+# Runs the prompt API for n8n and the Codex app-server daemon for Remote Control.
+# When the prompt API exits, the script exits and Kubernetes restarts the container.
 set -euo pipefail
 umask 077
 
@@ -55,14 +55,6 @@ if ! codex login status > /dev/null 2>&1; then
         wait $! || true
     done
     echo "Codex is logged in."
-fi
-
-# When off, the container keeps the login and runs the prompt API only.
-if [ "${CODEX_REMOTE_CONTROL:-false}" != "true" ]; then
-    echo "Remote control is off (codex.remoteControl). Only the prompt API runs."
-    wait "$prompt_api_pid" || true
-    echo "The prompt API exited."
-    exit 1
 fi
 
 # The managed daemon shares its control socket with the Telegram login pod for /codex_pair.

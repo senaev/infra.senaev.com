@@ -76,14 +76,12 @@ spec:
               value: /codex-credentials/auth.json
             - name: CODEX_DAEMON_LOG_FOLDER
               value: /codex-daemon-log
-{{- if .Values.codex.remoteControl }}
             # The bot links the control socket of the daemon, which is named by the CODEX_HOME of
             # the codex container (/home/codex/.codex, see _codex.tpl).
             - name: CODEX_AGENT_HOME
               value: /home/codex/.codex
             - name: CODEX_DAEMON_SOCKET_FOLDER
               value: /tmp/codex-daemon-0
-{{- end }}
 {{- end }}
           volumeMounts:
             - name: home
@@ -99,11 +97,9 @@ spec:
             - name: codex-daemon-log
               mountPath: /codex-daemon-log
               readOnly: true
-{{- if .Values.codex.remoteControl }}
             # The control socket of the Codex daemon, for /codex_pair (see _codex.tpl).
             - name: codex-daemon-socket
               mountPath: /tmp/codex-daemon-0
-{{- end }}
 {{- end }}
       volumes:
         # The HOME of this container: its user configs and the MCP notices. No agent mounts it.
@@ -130,12 +126,10 @@ spec:
           hostPath:
             path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-daemon") }}
             type: DirectoryOrCreate
-{{- if .Values.codex.remoteControl }}
         - name: codex-daemon-socket
           hostPath:
             path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-daemon-socket") }}
             type: DirectoryOrCreate
-{{- end }}
 {{- end }}
 ---
 # Long polling of Telegram and the logins make outbound connections only: no ingress.

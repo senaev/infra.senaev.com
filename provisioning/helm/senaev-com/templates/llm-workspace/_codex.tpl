@@ -74,8 +74,6 @@ spec:
             requests:
               memory: 512Mi
           env:
-            - name: CODEX_REMOTE_CONTROL
-              value: {{ .Values.codex.remoteControl | quote }}
             - name: CODEX_AUTO_COMPACT_TOKEN_LIMIT
               value: {{ .Values.codex.autoCompactTokenLimit | quote }}
             - name: CODEX_REASONING_EFFORT
@@ -100,12 +98,10 @@ spec:
             # start.sh links /AGENTS.md as ~/.codex/AGENTS.md: Codex does not read the AGENTS.md of
             # a parent folder of /code, which is not a repository.
 {{- include "senaev-com.llmWorkspace.agentVolumeMounts" (dict "context" . "gitTools" true) | nindent 12 }}
-{{- if .Values.codex.remoteControl }}
             # The daemon binds its control socket here, and CODEX_HOME has only a symlink to it:
             # the LLM workspace Telegram login mounts the same folder to reach it.
             - name: daemon-socket
               mountPath: /tmp/codex-daemon-0
-{{- end }}
             # The whole directory, never subPath or env: only a directory mount follows renewals.
             # The path is MTLS_DIRECTORY in senaev-utils, which the prompt API reads. The agent runs
             # in this container, so it can read the server key (accepted, as in Code Tools): the
@@ -131,13 +127,11 @@ spec:
             path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-daemon") }}
             type: DirectoryOrCreate
 {{- include "senaev-com.llmWorkspace.agentVolumes" . | nindent 8 }}
-{{- if .Values.codex.remoteControl }}
         # /tmp/codex-daemon-<uid> of the daemon (codex-rs/uds); start.sh makes it 0700.
         - name: daemon-socket
           hostPath:
             path: {{ include "senaev-com.llmWorkspace.hostPath" (dict "context" . "folder" "codex-daemon-socket") }}
             type: DirectoryOrCreate
-{{- end }}
 ---
 apiVersion: v1
 kind: Service
