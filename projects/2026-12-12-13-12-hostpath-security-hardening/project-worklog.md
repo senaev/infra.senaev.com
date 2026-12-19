@@ -1,5 +1,49 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-19 20:09 UTC — Private Codex credential publication deployed
+
+The [senaev-com deployment](https://github.com/senaev/infra.senaev.com/actions/runs/50533446348/job/155926049031)
+for #524 succeeded. Kubernetes metrics showed one available Telegram login replica, Ready with
+zero restarts. The new pod's log aggregate recorded a clean startup:
+
+```json
+{"error":null,"fields":["pod","log_lines","starts","warnings_or_errors","pair_commands","pair_list_errors"],"values":[["senaev-llm-workspace-telegram-login-6dbd649b99-d7v26"],[1],[1],[0],[0],[0]]}
+```
+
+All five public smoke checks passed. Checking the mode of a newly published credential file
+still requires a fresh production device login.
+
+## 2026-12-19 20:03 UTC — Private Codex credential publication merged
+
+The user merged [#524](https://github.com/senaev/infra.senaev.com/pull/524/changes) and asked to
+update the documentation PR. The writer sets the exact `0600` mode before writing, including
+under a restrictive umask, and atomically replaces any existing shared file on publication. The
+regression test starts with a CLI file at `0644` and checks the new shared file and restored
+symlink. Files already on the mount get the new mode when a fresh device login republishes them.
+Production verification still needs a fresh device login and a metadata check of the shared file.
+
+## 2026-12-19 19:26 UTC — Telegram manages paired Codex devices
+
+At the user's request, [#526](https://github.com/senaev/infra.senaev.com/pull/526/changes) made
+`/codex_pair` list existing paired devices, with a separate **Unpair** button for each and a
+**Pair another device** button. With no paired devices it sends a code immediately. Run
+`/codex_pair` again after claiming a code to refresh the list.
+
+Listing and revoking use the existing Codex daemon Unix socket. Pairing code creation uses the
+Codex CLI. The bot checks the owner's private chat and confirms the device is still paired in the
+current environment before revoking it. The helper keeps its isolated HOME.
+
+The [deployment](https://github.com/senaev/infra.senaev.com/actions/runs/50529310868) completed.
+Kubernetes metrics showed one available replica and zero restarts. The new pod's log aggregate
+recorded a startup and a live `/codex_pair` invocation:
+
+```json
+{"error":null,"fields":["pod","log_lines","starts","warnings_or_errors","pair_commands","pair_list_errors"],"values":[["senaev-llm-workspace-telegram-login-8594f8c477-rnkqn"],[3],[1],[0],[1],[0]]}
+```
+
+All five public smoke checks passed. Unpairing was exercised with simulated devices over the
+Unix socket.
+
 ## 2026-12-19 18:51 UTC — Telegram login isolation and Codex credential permissions
 
 #515 gave the Telegram login helper its own HOME, keeping agent-written settings away from the
@@ -10,7 +54,8 @@ Codex CLI 0.170.0 unlinks `auth.json` during the implicit logout before device l
 writes a regular file in the helper's private HOME. The CLI could report success while the agent
 was still waiting for the shared credentials and the remote-control daemon had yet to start.
 #523 publishes the local file atomically, restores the symlink, and verifies shared login before
-reporting success. The deployment succeeded and the user confirmed `/codex_pair` worked.
+reporting success. Normal token refresh writes through the symlink to the shared file. The
+deployment succeeded and the user confirmed `/codex_pair` worked.
 
 The copy in #523 inherited the CLI file's permissions. #524 creates the temporary file with
 owner-only permissions (`0600`) before writing credentials and then renames it into place. A
