@@ -10,6 +10,8 @@ import type {
     CodexDeviceLogin, CodexDevicePrompt, CodexPairing,
 } from './codex';
 import { CODEX_LOGOUT_BUTTON_DATA, createCodexLogin } from './codexLogin';
+import { ADD_CODEX_DEVICE_BUTTON_DATA } from './codexPairing';
+import type { PairedCodexDevice } from './codexRemoteControl';
 import type { LoginResult } from './login';
 
 vi.mock('./logger', () => {
@@ -60,6 +62,7 @@ function createDeviceLogin(prompt: Promise<CodexDevicePrompt> = Promise.resolve(
 type PairingSetup = {
     pairing?: CodexPairing | Error;
     connectionError?: string;
+    devices?: PairedCodexDevice[];
 };
 
 function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: PairingSetup = {}) {
@@ -68,6 +71,15 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
     const sent: string[] = [];
     const keyboards: (InlineKeyboardMarkup | undefined)[] = [];
     const edits: { messageId: number; markdown: string }[] = [];
+    const listPairedDevices = vi.fn(() => Promise.resolve(pairingSetup.devices ?? []));
+    const unpairDevice = vi.fn(() => Promise.resolve());
+    const startPairing = vi.fn(() => {
+        const { pairing } = pairingSetup;
+
+        return pairing instanceof Error || pairing === undefined
+            ? Promise.reject(pairing ?? new Error('no pairing in this test'))
+            : Promise.resolve(pairing);
+    });
     const logout = vi.fn(() => {
         if (logoutWorks) {
             loggedIn = false;
@@ -87,12 +99,10 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
             return deviceLogin.login;
         },
         logout,
-        startPairing: () => {
-            const { pairing } = pairingSetup;
-
-            return pairing instanceof Error || pairing === undefined
-                ? Promise.reject(pairing ?? new Error('no pairing in this test'))
-                : Promise.resolve(pairing);
+        startPairing,
+        remoteControl: {
+            listPairedDevices,
+            unpairDevice,
         },
         readLastConnectionError: () => Promise.resolve(pairingSetup.connectionError),
         sendMarkdown: (markdown, replyMarkup) => {
@@ -118,6 +128,9 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
         keyboards,
         edits,
         logout,
+        listPairedDevices,
+        unpairDevice,
+        startPairing,
         setLoggedIn: (value: boolean) => {
             loggedIn = value;
         },
@@ -221,6 +234,10 @@ describe('createCodexLogin', () => {
             },
             logout: () => Promise.resolve(),
             startPairing: () => Promise.reject(new Error('not used')),
+            remoteControl: {
+                listPairedDevices: () => Promise.resolve([]),
+                unpairDevice: () => Promise.resolve(),
+            },
             readLastConnectionError: () => Promise.resolve(undefined),
             sendMarkdown: (markdown) => {
                 sent.push(markdown);
@@ -359,6 +376,19 @@ describe('createCodexLogin', () => {
 });
 
 describe('the /codex_pair command', () => {
+    const devices: PairedCodexDevice[] = [
+        {
+            environmentId: 'environment',
+            clientId: 'phone',
+            name: 'Phone',
+        },
+        {
+            environmentId: 'environment',
+            clientId: 'tablet',
+            name: 'Tablet',
+        },
+    ];
+
     it('sends the pairing code with its expiry and where to enter it', async () => {
         const { codexLogin, sent } = setup(true, true, {
             pairing: {
@@ -371,11 +401,96 @@ describe('the /codex_pair command', () => {
 
         expect(sent).toEqual([
             [
-                escapeTelegramMarkdown('🔗 Pairing code for Codex on the server:'),
+                escapeTelegramMarkdown('No Codex devices are paired. Use this code to pair your first device.'),
                 telegramCode('ABCD-EFGH'),
                 escapeTelegramMarkdown('In the ChatGPT app: Codex → Connect computer → Start pairing → Pair manually. The code is valid until 19:10 UTC.'),
             ].join('\n\n'),
         ]);
+    });
+
+    it('shows each paired device and lets the owner request another code', async () => {
+        const {
+            codexLogin, sent, keyboards, startPairing, unpairDevice,
+        } = setup(true, true, {
+            devices,
+            pairing: {
+                code: 'ABCD-EFGH',
+                expiresAt: new Date('2026-11-20T19:10:00.000Z'),
+            },
+        });
+
+        await codexLogin.handlePairCommand();
+
+        expect(sent).toEqual(['Paired Codex devices']);
+        const labels = keyboards[0]?.inline_keyboard.flat().map((button) => button.text);
+
+        expect(labels).toEqual([
+            'Unpair Phone',
+            'Unpair Tablet',
+            'Pair another device',
+        ]);
+        expect(startPairing).not.toHaveBeenCalled();
+
+        const notice = await codexLogin.handlePairingButton(ADD_CODEX_DEVICE_BUTTON_DATA, 7);
+
+        expect(notice).toBe('Pairing code sent');
+        const code = telegramCode('ABCD-EFGH');
+
+        expect(sent[1]).toContain(code);
+        expect(startPairing).toHaveBeenCalledTimes(1);
+        expect(unpairDevice).not.toHaveBeenCalled();
+    });
+
+    it('unpairs only the selected device and rejects a button from an old environment', async () => {
+        const {
+            codexLogin, keyboards, edits, unpairDevice, listPairedDevices,
+        } = setup(true, true, { devices });
+
+        await codexLogin.handlePairCommand();
+        const button = keyboards[0]?.inline_keyboard[1]?.[0];
+
+        if (button === undefined || !('callback_data' in button)) {
+            throw new Error('Expected an unpair button');
+        }
+
+        const callbackBytes = Buffer.byteLength(button.callback_data);
+
+        expect(callbackBytes).toBeLessThanOrEqual(64);
+        const notice = await codexLogin.handlePairingButton(button.callback_data, 9);
+
+        expect(notice).toBe('Device unpaired');
+        expect(unpairDevice).toHaveBeenCalledExactlyOnceWith(devices[1]);
+        expect(edits).toEqual([
+            {
+                messageId: 9,
+                markdown: escapeTelegramMarkdown('✅ Unpaired Tablet.\n\nPaired Codex devices'),
+            },
+        ]);
+
+        const otherEnvironment = devices.map((device) => {
+            return {
+                ...device,
+                environmentId: 'other-environment',
+            };
+        });
+
+        listPairedDevices.mockResolvedValue(otherEnvironment);
+        const staleNotice = await codexLogin.handlePairingButton(button.callback_data, 9);
+
+        expect(staleNotice).toBe('Device is no longer paired here. Send /codex_pair to refresh.');
+        expect(unpairDevice).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports an unavailable list without assuming that there are no pairings', async () => {
+        const {
+            codexLogin, sent, listPairedDevices, startPairing,
+        } = setup(true);
+
+        listPairedDevices.mockRejectedValue(new Error('daemon unavailable'));
+        await codexLogin.handlePairCommand();
+
+        expect(sent[0]).toContain('Could not check paired Codex devices');
+        expect(startPairing).not.toHaveBeenCalled();
     });
 
     it('says why there is no code, with the last error of the remote control connection', async () => {
