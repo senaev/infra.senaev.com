@@ -14,11 +14,12 @@ mkdir -p "$codex_home"
 # shared with the LLM workspace Telegram login, which has a HOME of its own; Codex writes through
 # the link. A login from the time when it was in CODEX_HOME moves there.
 shared_auth=/codex-credentials/auth.json
-if [ -f "$codex_home/auth.json" ] && [ ! -L "$codex_home/auth.json" ] && [ ! -e "$shared_auth" ]; then
-    mv "$codex_home/auth.json" "$shared_auth"
+auth="$codex_home/auth.json"
+if [ -f "$auth" ] && [ ! -L "$auth" ] && [ ! -e "$shared_auth" ]; then
+    mv "$auth" "$shared_auth"
     echo "Moved the login to $(dirname "$shared_auth")."
 fi
-ln -sfn "$shared_auth" "$codex_home/auth.json"
+ln -sfn "$shared_auth" "$auth"
 
 # Written on each start, so a setting changed by hand is replaced. The container is the sandbox:
 # Codex runs every command without approval and without its own sandbox (bubblewrap does not run

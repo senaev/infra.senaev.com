@@ -18,8 +18,9 @@ mkdir -p "$HOME/.claude"
 # folder shared with the LLM workspace Telegram login, which has a HOME of its own. A login from
 # the time when it was in HOME moves there.
 credentials="$CLAUDE_SECURESTORAGE_CONFIG_DIR/.credentials.json"
-if [ -f "$HOME/.claude/.credentials.json" ] && [ ! -e "$credentials" ]; then
-    mv "$HOME/.claude/.credentials.json" "$credentials"
+old_credentials="$HOME/.claude/.credentials.json"
+if [ -f "$old_credentials" ] && [ ! -e "$credentials" ]; then
+    mv "$old_credentials" "$credentials"
     echo "Moved the login to $CLAUDE_SECURESTORAGE_CONFIG_DIR."
 fi
 
