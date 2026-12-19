@@ -15,14 +15,17 @@ type Message = { text: string; replyMarkup: InlineKeyboardMarkup };
 
 /** The owner's chat with the bot, where the message lives. */
 export type DiaryTrackingItemsChat = {
-    send: (message: Message) => Promise<PositiveInteger>;
+    send: (message: { text: string; replyMarkup: InlineKeyboardMarkup | undefined }) => Promise<PositiveInteger>;
     edit: (messageId: PositiveInteger, message: Message) => Promise<void>;
     delete: (messageId: PositiveInteger) => Promise<void>;
     /** Answers a button press; `text` shows a short notice. */
-    answerButton: (callbackQueryId: string, text: string) => Promise<void>;
+    answerButton: (callbackQueryId: string, text: string | undefined) => Promise<void>;
 };
 
-export type DiaryTrackingItemsVault = Pick<ObsidianSyncApi, 'getDiaryTrackingItems' | 'setDiaryTrackingItem' | 'setDiaryTrackingItemsMessage'>;
+export type DiaryTrackingItemsVault = Pick<
+    ObsidianSyncApi,
+    'getDiaryTrackingItems' | 'getDiaryTrackingItemExplanation' | 'setDiaryTrackingItem' | 'setDiaryTrackingItemsMessage'
+>;
 
 export type SendDiaryTrackingItemsResult = {
     status: 'sent' | 'already_sent' | 'nothing_to_ask';
@@ -175,6 +178,32 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         });
     }
 
+    async function explainScore(callbackQueryId: string, score: { date: DateString; id: string }): Promise<void> {
+        let notice: string | undefined;
+
+        try {
+            const explanation = await vault.getDiaryTrackingItemExplanation(score);
+
+            if (explanation === undefined) {
+                notice = 'No explanation is available for this score';
+            } else {
+                await chat.send({
+                    text: explanation,
+                    replyMarkup: undefined,
+                });
+            }
+        } catch (error) {
+            logger.error({
+                err: wrapError(error),
+                date: score.date,
+                id: score.id,
+            }, '❌ Failed to send a diary score explanation');
+            notice = 'Could not send the score explanation. Try again.';
+        }
+
+        await chat.answerButton(callbackQueryId, notice);
+    }
+
     /** Handles a button of the message; the caller routes only these buttons here. */
     async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<void> {
         const press = parseDiaryTrackingItemButton(data);
@@ -186,7 +215,10 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         }
 
         if (press.kind === 'name') {
-            await chat.answerButton(callbackQueryId, 'Choose a value below');
+            await explainScore(callbackQueryId, {
+                date: press.date,
+                id: press.id,
+            });
 
             return;
         }

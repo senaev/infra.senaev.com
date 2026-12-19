@@ -9,7 +9,7 @@ import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import {
-    readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
+    readDiaryTrackingItemExplanation, readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
 } from '../diary-tracking-items/diaryTrackingItems';
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { logger } from '../logger';
@@ -90,6 +90,38 @@ export function registerDiaryTrackingItemsRoutes(
                 reply,
                 error,
                 action: 'read the diary tracking items',
+            });
+        }
+    });
+
+    server.get<{ Querystring: { date?: string; id?: string } }>('/diary-tracking-items/explanation', async (request, reply) => {
+        const { date, id } = request.query;
+
+        if (!isDateString(date) || !isString(id) || id === '') {
+            return sendBadRequest(reply, 'Expected query parameters date (YYYY-MM-DD) and id (a diary score property)');
+        }
+
+        try {
+            const markdown = await readDiaryTrackingItemExplanation({
+                config,
+                date,
+                id,
+                execution: createCommandExecution(),
+            });
+
+            if (markdown === undefined) {
+                return reply.code(404).send({
+                    status: 'error',
+                    message: 'No explanation is available for this score',
+                });
+            }
+
+            return reply.code(200).send({ markdown });
+        } catch (error) {
+            return sendError({
+                reply,
+                error,
+                action: 'read the diary score explanation',
             });
         }
     });

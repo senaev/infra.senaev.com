@@ -10,7 +10,9 @@ import {
     DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState, type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
 import { MAX_FILE_BYTES } from '../vault-tools/access/vaultFiles';
@@ -92,6 +94,49 @@ export async function readDiaryTrackingItemsState({
         messageId: readDiaryTrackingItemsMessageId(frontmatter),
         items: scores,
     };
+}
+
+/** The defining note's explanation for a score on the day's diary. */
+export async function readDiaryTrackingItemExplanation({
+    config, date, id, execution,
+}: {
+    config: VaultToolsConfig;
+    date: DateString;
+    id: string;
+    execution: CommandExecution;
+}): Promise<string | undefined> {
+    const frontmatter = await readDailyNoteFrontmatter({
+        config,
+        date,
+        execution,
+    });
+
+    if (frontmatter === undefined || !hasOwnProperty(frontmatter, id)) {
+        return undefined;
+    }
+
+    const source = await readDailyContentSource(config, execution);
+    const score = readTrackingItems(source).find((item) => item.kind === 'score' && item.id === id);
+
+    if (score === undefined) {
+        return undefined;
+    }
+
+    const path = await findExistingNote(config, score.notePath, execution);
+
+    if (path === undefined) {
+        return undefined;
+    }
+
+    const content = await readTextFile({
+        path,
+        execution,
+        maxBytes: MAX_FILE_BYTES,
+    });
+    const normalizedContent = content.replaceAll('\r\n', '\n');
+    const { body } = stripFrontmatter(normalizedContent);
+
+    return body.trim() || undefined;
 }
 
 /** The id of the message of `date`, or `null` when there is none or no daily note. */

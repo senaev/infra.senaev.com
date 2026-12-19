@@ -120,6 +120,54 @@ describe('GET /diary-tracking-items', () => {
     });
 });
 
+describe('GET /diary-tracking-items/explanation', () => {
+    it('returns the definition including the full rating scale and excludes its frontmatter', async () => {
+        const scale = Array.from({ length: 11 }, (_, value) => `| ${value} | Meaning of ${value}. |`);
+        const explanation = [
+            '# Mood',
+            '',
+            'Rate your overall mood throughout the day.',
+            '',
+            '| Score | Meaning |',
+            '| --- | --- |',
+            ...scale,
+        ].join('\n');
+        const { server: app } = await serverWith({
+            [DAY]: dailyNoteWith('diary_score-mood: 5\n'),
+            'habits/Mood.md': `---\ndiary_score: mood\n---\n\n${explanation}\n`.replaceAll('\n', '\r\n'),
+        });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: `/diary-tracking-items/explanation?date=${DATE}&id=diary_score-mood`,
+        });
+        const body: unknown = response.json();
+
+        expect(response.statusCode).toBe(200);
+        expect(body).toEqual({ markdown: explanation });
+    });
+
+    it.each([
+        {
+            id: 'diary_check-shower',
+            frontmatter: 'diary_check-shower: true\n',
+        },
+        {
+            id: 'diary_score-mood',
+            frontmatter: 'diary_score-other:\n',
+        },
+    ])('does not return an explanation for $id with daily frontmatter $frontmatter', async ({ id, frontmatter }) => {
+        const { server: app } = await serverWith({ [DAY]: dailyNoteWith(frontmatter) });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: `/diary-tracking-items/explanation?date=${DATE}&id=${id}`,
+        });
+
+        expect(response.statusCode).toBe(404);
+    });
+});
+
 describe('POST /diary-tracking-items/value', () => {
     it('sets a score of the daily note', async () => {
         const { server: app } = await serverWith({

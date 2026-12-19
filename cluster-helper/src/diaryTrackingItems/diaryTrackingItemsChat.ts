@@ -16,7 +16,7 @@ export function createDiaryTrackingItemsChat({ chatId, token }: { chatId: string
             token,
             markdown: text,
             media: [],
-            replyMarkup,
+            ...(replyMarkup !== undefined && { replyMarkup }),
         }),
         edit: async (messageId, { text, replyMarkup }) => {
             await editTelegramRichMessage({
@@ -37,7 +37,7 @@ export function createDiaryTrackingItemsChat({ chatId, token }: { chatId: string
             await answerTelegramCallbackQuery({
                 token,
                 callbackQueryId,
-                text,
+                ...(text !== undefined && { text }),
             }).catch((error: unknown) => {
                 logger.warn({
                     err: wrapError(error),

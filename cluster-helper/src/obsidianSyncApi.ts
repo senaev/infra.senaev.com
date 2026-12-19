@@ -163,6 +163,22 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         return body as DiaryTrackingItemsState;
     }
 
+    async function getDiaryTrackingItemExplanation({ date, id }: { date: DateString; id: string }): Promise<string | undefined> {
+        const query = new URLSearchParams({
+            date,
+            id,
+        });
+        const response = await fetchObsidianSync(`/diary-tracking-items/explanation?${query}`);
+
+        if (response.status === 404) {
+            return undefined;
+        }
+
+        const body = await readStatusResponse(response) as { markdown: string };
+
+        return body.markdown;
+    }
+
     /** Sets a diary tracking item of the daily note of `date`. */
     async function setDiaryTrackingItem(value: { date: DateString; id: string; value: Integer }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/value', {
@@ -208,6 +224,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         addObsidianReminders,
         addJobSearchRecommendations,
         getDiaryTrackingItems,
+        getDiaryTrackingItemExplanation,
         setDiaryTrackingItem,
         setDiaryTrackingItemsMessage,
         readVaultResource,
