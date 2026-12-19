@@ -8,6 +8,10 @@
   },
   "dependencies": {
     "senaev-utils": "file:../senaev-utils",
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
   }
 }

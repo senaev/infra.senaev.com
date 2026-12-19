@@ -97,13 +97,15 @@ export async function linkCodexDaemonSocket({
     codexHome: string;
     agentCodexHome: string;
     socketFolder: string;
-}): Promise<void> {
+}): Promise<string> {
     const agentSocketPath = join(agentCodexHome, CONTROL_SOCKET);
     const socketName = sha256Hex(agentSocketPath);
     const socketPath = join(socketFolder, socketName);
     const symlinkPath = join(codexHome, CONTROL_SOCKET);
 
     await ensureSymlink(symlinkPath, socketPath);
+
+    return symlinkPath;
 }
 
 // After `codex logout`: it removed only the link, so the shared file, which the codex container
