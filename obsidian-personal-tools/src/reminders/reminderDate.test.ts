@@ -15,6 +15,7 @@ void describe('parseReminderDate', () => {
 		['monday', '2026-12-21'],
 		['1 Jan', '2027-01-01'],
 		['2027-03-05', '2027-03-05'],
+		['0099-03-05', '0099-03-05'],
 	] as const) {
 		void it(`reads "${text}"`, () => {
 			assert.equal(parseReminderDate(text, TODAY), expected);
@@ -23,5 +24,9 @@ void describe('parseReminderDate', () => {
 
 	void it('returns null for text that names no day', () => {
 		assert.equal(parseReminderDate('whenever', TODAY), null);
+	});
+
+	void it('rejects a date in YYYY-MM-DD format when the calendar day is invalid', () => {
+		assert.equal(parseReminderDate('2026-02-29', TODAY), null);
 	});
 });

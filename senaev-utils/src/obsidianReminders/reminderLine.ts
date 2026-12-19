@@ -1,4 +1,7 @@
-import { type DateString, isDateString } from '../types/Time/DateString/DateString';
+import {
+    DATE_STRING_PATTERN, type DateString, isDateString,
+} from '../types/Time/DateString/DateString';
+import { getObjectValues } from '../utils/Object/getObjectValues';
 
 import { validateRecurrence } from './reminderRecurrence';
 
@@ -55,6 +58,8 @@ export const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
     lowest: '⏬',
 };
 
+const PRIORITY_MARKERS = getObjectValues(PRIORITY_EMOJI).filter((emoji) => emoji !== '');
+
 export const STATUS_SYMBOL: Record<ReminderStatus, string> = {
     open: ' ',
     done: 'x',
@@ -65,6 +70,31 @@ export const CLOSED_EMOJI: Record<Exclude<ReminderStatus, 'open'>, string> = {
     done: '✅',
     cancelled: '❌',
 };
+
+export const DUE_DATE_EMOJI = '📅';
+
+export const DUE_DATE_EMOJIS = [
+    DUE_DATE_EMOJI,
+    '📆',
+    '🗓',
+] as const;
+
+export const RECURRENCE_EMOJI = '🔁';
+
+const UNSUPPORTED_FIELD_MARKERS = {
+    start: '🛫',
+    scheduled: [
+        '⏳',
+        '⌛',
+    ],
+    created: '➕',
+    onCompletion: '🏁',
+    dependsOn: '⛔',
+    id: '🆔',
+} as const;
+
+/** Fields whose values the reminder model does not keep. */
+export const UNSUPPORTED_FIELD_EMOJIS = getObjectValues(UNSUPPORTED_FIELD_MARKERS).flat();
 
 const STATUS_BY_SYMBOL: Readonly<Record<string, ReminderStatus>> = {
     ' ': 'open',
@@ -82,7 +112,14 @@ const BLOCK_LINK = / \^[a-zA-Z0-9-]+$/u;
 
 const TRAILING_TAG = /(^|\s)(#[^\s!@#$%^&*(),.?":{}|<>]+)$/u;
 
-const DATE = '(\\d{4}-\\d{2}-\\d{2})';
+function emojiPattern(emojis: readonly string[]): string {
+    return `(?:${emojis.join('|')})\\uFE0F?`;
+}
+
+/** Matches a date field while capturing its written prefix, including whitespace. */
+export function reminderDateFieldPattern(emojis: readonly string[]): string {
+    return `(${emojiPattern(emojis)} *)(?<date>${DATE_STRING_PATTERN.source})`;
+}
 
 type FieldName = 'priority' | 'start' | 'scheduled' | 'due' | 'done' | 'cancelled' | 'created' | 'recurrence' | 'onCompletion' | 'dependsOn' | 'id';
 
@@ -90,53 +127,53 @@ type FieldName = 'priority' | 'start' | 'scheduled' | 'due' | 'done' | 'cancelle
 const FIELDS: ReadonlyArray<{ name: FieldName; pattern: RegExp; isDate?: true }> = [
     {
         name: 'priority',
-        pattern: /(🔺|⏫|🔼|🔽|⏬)\uFE0F?$/u,
+        pattern: new RegExp(`(${emojiPattern(PRIORITY_MARKERS)})$`, 'u'),
     },
     {
         name: 'start',
-        pattern: new RegExp(`🛫\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern([UNSUPPORTED_FIELD_MARKERS.start])}$`, 'u'),
         isDate: true,
     },
     {
         name: 'scheduled',
-        pattern: new RegExp(`[⏳⌛]\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern(UNSUPPORTED_FIELD_MARKERS.scheduled)}$`, 'u'),
         isDate: true,
     },
     {
         name: 'due',
-        pattern: new RegExp(`(?:📅|📆|🗓)\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern(DUE_DATE_EMOJIS)}$`, 'u'),
         isDate: true,
     },
     {
         name: 'done',
-        pattern: new RegExp(`✅\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern([CLOSED_EMOJI.done])}$`, 'u'),
         isDate: true,
     },
     {
         name: 'cancelled',
-        pattern: new RegExp(`❌\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern([CLOSED_EMOJI.cancelled])}$`, 'u'),
         isDate: true,
     },
     {
         name: 'created',
-        pattern: new RegExp(`➕\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern([UNSUPPORTED_FIELD_MARKERS.created])}$`, 'u'),
         isDate: true,
     },
     {
         name: 'recurrence',
-        pattern: /🔁\uFE0F? *([a-zA-Z0-9, !]+)$/u,
+        pattern: new RegExp(`${emojiPattern([RECURRENCE_EMOJI])} *([a-zA-Z0-9, !]+)$`, 'u'),
     },
     {
         name: 'onCompletion',
-        pattern: /🏁\uFE0F? *([a-zA-Z]+)$/u,
+        pattern: new RegExp(`${emojiPattern([UNSUPPORTED_FIELD_MARKERS.onCompletion])} *([a-zA-Z]+)$`, 'u'),
     },
     {
         name: 'dependsOn',
-        pattern: /⛔\uFE0F? *([a-zA-Z0-9-_]+( *, *[a-zA-Z0-9-_]+ *)*)$/u,
+        pattern: new RegExp(`${emojiPattern([UNSUPPORTED_FIELD_MARKERS.dependsOn])} *([a-zA-Z0-9-_]+( *, *[a-zA-Z0-9-_]+ *)*)$`, 'u'),
     },
     {
         name: 'id',
-        pattern: /🆔\uFE0F? *([a-zA-Z0-9-_]+)$/u,
+        pattern: new RegExp(`${emojiPattern([UNSUPPORTED_FIELD_MARKERS.id])} *([a-zA-Z0-9-_]+)$`, 'u'),
     },
 ];
 
@@ -155,7 +192,7 @@ function readFields(body: string): { rest: string; fields: Partial<Record<FieldN
             const match = pattern.exec(rest);
 
             if (match !== null) {
-                fields[name] = (match[1] ?? '').trim();
+                fields[name] = (match.groups?.date ?? match[1] ?? '').trim();
                 rest = rest.slice(0, match.index).trim();
                 isMatched = true;
             }
@@ -341,8 +378,8 @@ export function serializeReminder(reminder: ReminderFields): string {
         `- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
-        reminder.recurrence === null ? '' : ` 🔁 ${reminder.recurrence}`,
-        reminder.date === null ? '' : ` 📅 ${reminder.date}`,
+        reminder.recurrence === null ? '' : ` ${RECURRENCE_EMOJI} ${reminder.recurrence}`,
+        reminder.date === null ? '' : ` ${DUE_DATE_EMOJI} ${reminder.date}`,
         reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${CLOSED_EMOJI[reminder.status]} ${reminder.closedDate}`,
     ];
 
@@ -455,7 +492,7 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
     const reread = parseReminderLine(reminder2);
 
     if (reread === null || !reread.ok || !isSameReminder(reread.reminder, reminder)) {
-        return 'The reminder does not read back as the same fields: the description or source must not end with reminder fields (📅, 🔁, ⏫, ✅, #tags, …) or contain " 🌱 "';
+        return `The reminder does not read back as the same fields: the description or source must not end with reminder fields (${DUE_DATE_EMOJI}, ${RECURRENCE_EMOJI}, ${PRIORITY_EMOJI.high}, ${CLOSED_EMOJI.done}, #tags, …) or contain " ${SOURCE_EMOJI} "`;
     }
 
     return null;

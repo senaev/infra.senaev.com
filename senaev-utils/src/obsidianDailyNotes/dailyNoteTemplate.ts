@@ -1,4 +1,6 @@
-import { type DateString, isDateString } from '../types/Time/DateString/DateString';
+import {
+    DATE_STRING_PATTERN, type DateString, isDateString,
+} from '../types/Time/DateString/DateString';
 
 import {
     type ReminderNote, type ReminderSource, hasReminder, renderReminders,
@@ -32,7 +34,7 @@ export function dailyNotePath(day: DateString): string {
     return `${DAILY_NOTE_FOLDER}${day}.md`;
 }
 
-const DAILY_NOTE_FILE_NAME = /^(\d{4}-\d{2}-\d{2})\.md$/;
+const DAILY_NOTE_FILE_NAME = new RegExp(`^(${DATE_STRING_PATTERN.source})\\.md$`, 'u');
 
 /** Only direct children of the daily folder are daily notes. */
 export function dailyDateFromPath(path: string): string | null {

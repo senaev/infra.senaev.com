@@ -3,7 +3,11 @@ import { isString } from '../../../utils/String/isString';
 /** A calendar day as `YYYY-MM-DD`, e.g. `2026-12-18`; it compares chronologically as a string. */
 export type DateString = string;
 
-const DATE_STRING = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** The shape of a day, usable inside a larger pattern. */
+export const DATE_STRING_PATTERN = /(\d{4})-(\d{2})-(\d{2})/u;
+
+/** Matches the complete string by shape. Use `isDateString` to validate the calendar day. */
+export const DATE_STRING = new RegExp(`^${DATE_STRING_PATTERN.source}$`, 'u');
 
 /** A string with a strict `YYYY-MM-DD` of a day that exists, so `2027-03-00` and `2026-02-30` are not. */
 export function isDateString(value: unknown): value is DateString {

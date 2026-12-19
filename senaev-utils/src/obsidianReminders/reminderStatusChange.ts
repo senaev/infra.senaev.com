@@ -1,8 +1,16 @@
 import { invalidArguments } from '../commands/CommandError';
 import type { DateString } from '../types/Time/DateString/DateString';
+import { getObjectValues } from '../utils/Object/getObjectValues';
 
 import {
-    CLOSED_EMOJI, parseReminderLine, splitReminderLine, STATUS_SYMBOL, type ReminderFields, type ReminderStatus,
+    CLOSED_EMOJI,
+    DUE_DATE_EMOJIS,
+    STATUS_SYMBOL,
+    parseReminderLine,
+    reminderDateFieldPattern,
+    splitReminderLine,
+    type ReminderFields,
+    type ReminderStatus,
 } from './reminderLine';
 import { getNextRecurrenceDueDate } from './reminderRecurrence';
 
@@ -60,9 +68,11 @@ export function getNextReminderOccurrence(current: ReminderFields, next: Reminde
     };
 }
 
-const CLOSED_DATE_FIELDS = / *[✅❌]️? *\d{4}-\d{2}-\d{2}/gu;
+const CLOSED_DATE_MARKERS = getObjectValues(CLOSED_EMOJI);
 
-const DATE_FIELD = /((?:📅|📆|🗓)️? *)\d{4}-\d{2}-\d{2}/u;
+const CLOSED_DATE_FIELDS = new RegExp(` *${reminderDateFieldPattern(CLOSED_DATE_MARKERS)}`, 'gu');
+
+const DATE_FIELD = new RegExp(reminderDateFieldPattern(DUE_DATE_EMOJIS), 'u');
 
 /**
  * Sets the status of any reminder line, changing only its checkbox and its ✅/❌ date, so that
@@ -101,7 +111,7 @@ export function changeReminderLineStatus({
         completedOn: today,
     });
     // The next occurrence is a new reminder, so it does not take the block link of this one.
-    const nextFields = fields.replace(DATE_FIELD, (_match, emoji: string) => `${emoji}${nextDate}`);
+    const nextFields = fields.replace(DATE_FIELD, (_match, prefix: string) => `${prefix}${nextDate}`);
 
     return [
         changed,

@@ -9,7 +9,7 @@ import {
 	type ReminderStatus,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { validateRecurrence } from 'senaev-utils/src/obsidianReminders/reminderRecurrence';
-import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { dateStringToUtcDate, type DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { parseReminderDate } from './reminderDate';
 
 const PRIORITY_LABELS: Record<ReminderPriority, string> = {
@@ -33,7 +33,9 @@ export type ReminderModalChanges = Pick<ReminderFields, 'status' | 'description'
 /** Saves the changes; returns an error message to show in the window, or `null` to close it. */
 export type SaveReminder = (changes: ReminderModalChanges) => string | null | Promise<string | null>;
 
-const DAY_FORMAT = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
+	timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+});
 let nextRadioGroupId = 0;
 
 /**
@@ -171,9 +173,7 @@ export class ReminderModal extends Modal {
 	}
 
 	private describeDay(day: DateString): string {
-		const [year, month, date] = day.split('-').map(Number);
-
-		return `${day}, ${DAY_FORMAT.format(new Date(year ?? 0, (month ?? 1) - 1, date ?? 1))}`;
+		return `${day}, ${DAY_FORMAT.format(dateStringToUtcDate(day))}`;
 	}
 
 	private async submit(): Promise<void> {

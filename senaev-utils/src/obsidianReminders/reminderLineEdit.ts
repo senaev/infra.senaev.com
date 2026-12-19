@@ -2,23 +2,12 @@ import { invalidArguments } from '../commands/CommandError';
 import type { DateString } from '../types/Time/DateString/DateString';
 
 import {
-    findReminderFieldsError, parseReminderLine, serializeReminder, splitReminderLine, type ReminderFields,
+    UNSUPPORTED_FIELD_EMOJIS, findReminderFieldsError, parseReminderLine, serializeReminder, splitReminderLine, type ReminderFields,
 } from './reminderLine';
 import { applyReminderChanges, getNextReminderOccurrence } from './reminderStatusChange';
 
 // The create-or-edit window of the Obsidian plugin: it reads the line under the cursor and writes
 // it back with the fields the window changes, in the order the Tasks plugin writes them.
-
-/** Fields of the Tasks format that the model does not keep; a line with one cannot be rewritten. */
-const UNSUPPORTED_FIELD_EMOJI = [
-    '🛫',
-    '⏳',
-    '⌛',
-    '➕',
-    '🏁',
-    '⛔',
-    '🆔',
-] as const;
 
 const LIST_ITEM_PREFIX = /^[\s>]*(?:[-*+]|\d+[.)]) +/u;
 
@@ -66,7 +55,7 @@ export function readReminderLineForEdit(line: string): ReminderLineForEdit | { e
         return { error: `The reminder cannot be read: ${parsed.error}` };
     }
 
-    const unsupported = UNSUPPORTED_FIELD_EMOJI.filter((emoji) => parts.fields.includes(emoji));
+    const unsupported = UNSUPPORTED_FIELD_EMOJIS.filter((emoji) => parts.fields.includes(emoji));
 
     if (unsupported.length > 0) {
         return { error: `The reminder has fields that the edit window would drop: ${unsupported.join(' ')}` };

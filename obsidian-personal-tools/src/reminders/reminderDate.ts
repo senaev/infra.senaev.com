@@ -1,5 +1,5 @@
 import { parseDate } from 'chrono-node';
-import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { DATE_STRING, isDateString, type DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
 
 /**
@@ -8,7 +8,10 @@ import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
  * plugin, which reads dates with the same library. `null` when the text names no day.
  */
 export function parseReminderDate(text: string, today: Date): DateString | null {
-	const date = parseDate(text, today, { forwardDate: true });
+	if (DATE_STRING.test(text)) return isDateString(text) ? text : null;
 
-	return date === null ? null : formatDailyNoteBasename(date);
+	const date = parseDate(text, today, { forwardDate: true });
+	const day = date === null ? null : formatDailyNoteBasename(date);
+
+	return isDateString(day) ? day : null;
 }

@@ -90,6 +90,22 @@ describe('changeReminderLineStatus', () => {
         ]);
     });
 
+    test.each([
+        '📆',
+        '🗓\uFE0F',
+    ])('preserves the due-date marker %s and removes the old closed dates', (marker) => {
+        const lines = changeReminderLineStatus({
+            line: `- [-] Review 🔁 every month ${marker}  2026-12-01 ✅\uFE0F 2026-11-30 ❌\uFE0F  2026-12-02 ^review`,
+            status: 'done',
+            today: TODAY,
+        });
+
+        expect(lines).toEqual([
+            `- [x] Review 🔁 every month ${marker}  2026-12-01 ✅ 2026-12-18 ^review`,
+            `- [ ] Review 🔁 every month ${marker}  2027-01-01`,
+        ]);
+    });
+
     test('counts "when done" from today', () => {
         const lines = changeReminderLineStatus({
             line: '- [ ] Review 🔁 every 90 days when done 📅 2026-11-09',

@@ -1,4 +1,4 @@
-import type { DateString } from '../types/Time/DateString/DateString';
+import { DATE_STRING, type DateString } from '../types/Time/DateString/DateString';
 
 import {
     REMINDER_PRIORITIES, type ReminderPriority, type ReminderStatus,
@@ -19,8 +19,6 @@ export function isReminderPathExcluded(path: string): boolean {
     return path.split('/').some((part) => part.startsWith('.')) || REMINDER_EXCLUDED_ROOT_FOLDERS.some((folder) => path === folder || path.startsWith(`${folder}/`));
 }
 
-const DAILY_NOTE_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 /** Folder holding periodic notes, whose own reminders are never listed in a daily note. */
 const PERIODIC_FOLDER_PREFIX = 'periodic/';
 
@@ -39,7 +37,7 @@ const PRIORITIES_LISTED_WITHOUT_DUE_DATE: readonly ReminderPriority[] = [
  * instead of looking broken.
  */
 export function isActiveDailyDate({ noteDate, today }: { noteDate: string; today: DateString }): boolean {
-    if (!DAILY_NOTE_DATE.test(noteDate)) {
+    if (!DATE_STRING.test(noteDate)) {
         return true;
     }
 

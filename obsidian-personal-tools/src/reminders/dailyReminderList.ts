@@ -1,5 +1,11 @@
 import { App, Component, Keymap, MarkdownRenderChild, MarkdownRenderer, TFile, setIcon } from 'obsidian';
-import { CLOSED_EMOJI, PRIORITY_EMOJI, type ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import {
+	CLOSED_EMOJI,
+	DUE_DATE_EMOJI,
+	PRIORITY_EMOJI,
+	RECURRENCE_EMOJI,
+	type ReminderFields,
+} from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { isActiveDailyDateFromToday } from './activeDailyDate';
 import { selectDailyReminders } from './dailyReminderSelection';
@@ -13,8 +19,8 @@ const LIST_CLASS = 'senaev-reminder-list';
 function fieldsText({ priority, recurrence, date, status, closedDate }: ReminderFields): string {
 	return [
 		PRIORITY_EMOJI[priority],
-		recurrence === null ? '' : `🔁 ${recurrence}`,
-		date === null ? '' : `📅 ${date}`,
+		recurrence === null ? '' : `${RECURRENCE_EMOJI} ${recurrence}`,
+		date === null ? '' : `${DUE_DATE_EMOJI} ${date}`,
 		closedDate === null || status === 'open' ? '' : `${CLOSED_EMOJI[status]} ${closedDate}`,
 	].filter((part) => part !== '').join(' ');
 }
