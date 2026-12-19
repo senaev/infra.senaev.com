@@ -67,7 +67,7 @@ const DIARY_TRACKING_ITEMS_REQUESTS = [
     },
     {
         method: 'GET',
-        path: '/diary-tracking-items/explanation?date=not-a-day',
+        path: '/diary-tracking-items/explanation',
     },
     {
         method: 'POST',

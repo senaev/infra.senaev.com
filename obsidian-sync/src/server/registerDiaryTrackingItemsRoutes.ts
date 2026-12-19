@@ -94,17 +94,16 @@ export function registerDiaryTrackingItemsRoutes(
         }
     });
 
-    server.get<{ Querystring: { date?: string; id?: string } }>('/diary-tracking-items/explanation', async (request, reply) => {
-        const { date, id } = request.query;
+    server.get<{ Querystring: { id?: string } }>('/diary-tracking-items/explanation', async (request, reply) => {
+        const { id } = request.query;
 
-        if (!isDateString(date) || !isString(id) || id === '') {
-            return sendBadRequest(reply, 'Expected query parameters date (YYYY-MM-DD) and id (a diary score property)');
+        if (!isString(id) || id === '') {
+            return sendBadRequest(reply, 'Query parameter "id" must be a diary score property');
         }
 
         try {
             const markdown = await readDiaryTrackingItemExplanation({
                 config,
-                date,
                 id,
                 execution: createCommandExecution(),
             });

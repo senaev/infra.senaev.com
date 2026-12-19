@@ -188,7 +188,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
                 return 'This score is no longer available on the reminder';
             }
 
-            const explanation = await vault.getDiaryTrackingItemExplanation(score);
+            const explanation = await vault.getDiaryTrackingItemExplanation(score.id);
 
             if (explanation === undefined) {
                 return 'No explanation is available for this score';

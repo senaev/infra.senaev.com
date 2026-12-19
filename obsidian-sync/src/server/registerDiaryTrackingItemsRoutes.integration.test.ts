@@ -121,25 +121,24 @@ describe('GET /diary-tracking-items', () => {
 });
 
 describe('GET /diary-tracking-items/explanation', () => {
-    it('returns the definition including the full rating scale and excludes its frontmatter', async () => {
+    it('finds the defining note by score id alone and returns the full rating scale without frontmatter', async () => {
         const scale = Array.from({ length: 11 }, (_, value) => `| ${value} | Meaning of ${value}. |`);
         const explanation = [
-            '# Mood',
+            '# Daily focus',
             '',
-            'Rate your overall mood throughout the day.',
+            'Rate how focused you felt throughout the day.',
             '',
             '| Score | Meaning |',
             '| --- | --- |',
             ...scale,
         ].join('\n');
         const { server: app } = await serverWith({
-            [DAY]: dailyNoteWith('diary_score-mood: 5\n'),
-            'habits/Mood.md': `---\ndiary_score: mood\n---\n\n${explanation}\n`.replaceAll('\n', '\r\n'),
+            'metrics/Daily focus.md': `---\ndiary_score: focus\n---\n\n${explanation}\n`.replaceAll('\n', '\r\n'),
         });
 
         const response = await app.inject({
             method: 'GET',
-            url: `/diary-tracking-items/explanation?date=${DATE}&id=diary_score-mood`,
+            url: '/diary-tracking-items/explanation?id=diary_score-focus',
         });
         const body: unknown = response.json();
 
@@ -148,20 +147,14 @@ describe('GET /diary-tracking-items/explanation', () => {
     });
 
     it.each([
-        {
-            id: 'diary_check-shower',
-            frontmatter: 'diary_check-shower: true\n',
-        },
-        {
-            id: 'diary_score-mood',
-            frontmatter: 'diary_score-other:\n',
-        },
-    ])('does not return an explanation for $id with daily frontmatter $frontmatter', async ({ id, frontmatter }) => {
-        const { server: app } = await serverWith({ [DAY]: dailyNoteWith(frontmatter) });
+        'diary_check-shower',
+        'diary_score-missing',
+    ])('returns 404 when %s does not identify a defined score', async (id) => {
+        const { server: app } = await serverWith({});
 
         const response = await app.inject({
             method: 'GET',
-            url: `/diary-tracking-items/explanation?date=${DATE}&id=${id}`,
+            url: `/diary-tracking-items/explanation?id=${id}`,
         });
 
         expect(response.statusCode).toBe(404);

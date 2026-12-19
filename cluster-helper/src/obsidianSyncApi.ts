@@ -163,11 +163,8 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         return body as DiaryTrackingItemsState;
     }
 
-    async function getDiaryTrackingItemExplanation({ date, id }: { date: DateString; id: string }): Promise<string | undefined> {
-        const query = new URLSearchParams({
-            date,
-            id,
-        });
+    async function getDiaryTrackingItemExplanation(id: string): Promise<string | undefined> {
+        const query = new URLSearchParams({ id });
         const response = await fetchObsidianSync(`/diary-tracking-items/explanation?${query}`);
 
         if (response.status === 404) {

@@ -12,7 +12,6 @@ import {
 import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
-import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
 import { MAX_FILE_BYTES } from '../vault-tools/access/vaultFiles';
@@ -96,25 +95,14 @@ export async function readDiaryTrackingItemsState({
     };
 }
 
-/** The defining note's explanation for a score on the day's diary. */
+/** The explanation in the note that defines the score with this id. */
 export async function readDiaryTrackingItemExplanation({
-    config, date, id, execution,
+    config, id, execution,
 }: {
     config: VaultToolsConfig;
-    date: DateString;
     id: string;
     execution: CommandExecution;
 }): Promise<string | undefined> {
-    const frontmatter = await readDailyNoteFrontmatter({
-        config,
-        date,
-        execution,
-    });
-
-    if (frontmatter === undefined || !hasOwnProperty(frontmatter, id)) {
-        return undefined;
-    }
-
     const source = await readDailyContentSource(config, execution);
     const score = readTrackingItems(source).find((item) => item.kind === 'score' && item.id === id);
 

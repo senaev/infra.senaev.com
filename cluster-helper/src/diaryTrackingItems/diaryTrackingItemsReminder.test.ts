@@ -292,10 +292,7 @@ describe('pressButton', () => {
             data: `diary-tracking-item:${DATE}:mood`,
         });
 
-        expect(vault.getDiaryTrackingItemExplanation).toHaveBeenCalledExactlyOnceWith({
-            date: DATE,
-            id: MOOD,
-        });
+        expect(vault.getDiaryTrackingItemExplanation).toHaveBeenCalledExactlyOnceWith(MOOD);
         expect(chat.edit).toHaveBeenCalledExactlyOnceWith(77, {
             text: `${originalMessage.text}\n\n${explanation}`,
             replyMarkup: originalMessage.replyMarkup,
