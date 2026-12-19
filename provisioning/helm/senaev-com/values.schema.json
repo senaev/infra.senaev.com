@@ -331,13 +331,10 @@
           "codex": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["enabled", "remoteControl", "autoCompactTokenLimit", "reasoningEffort"],
+            "required": ["enabled", "autoCompactTokenLimit", "reasoningEffort"],
             "properties": {
               "enabled": {
-                "type": "boolean"
-              },
-              "remoteControl": {
-                "description": "Run codex remote-control for the ChatGPT app; when false, the container only keeps the login",
+                "description": "Deploy Codex with the prompt API and Remote Control",
                 "type": "boolean"
               },
               "autoCompactTokenLimit": {
