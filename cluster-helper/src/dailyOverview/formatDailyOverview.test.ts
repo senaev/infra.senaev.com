@@ -65,9 +65,6 @@ describe('formatDailyOverview', () => {
             '### Завтра',
             '- ==Mother\'s Day== 🔜',
             '',
-            '### Что приготовить',
-            '🍳 [mastereat.ru](https://mastereat.ru/)',
-            '',
             'Хорошего дня, ваш Умный Папа ❤️',
         ].join('\n');
 
@@ -120,9 +117,6 @@ describe('formatDailyOverview', () => {
             '## 🔔 Доброе утро субботы, 29 ноября',
             '',
             'Сегодня и завтра событий нет 🤷‍♂️',
-            '',
-            '### Что приготовить',
-            '🍳 [mastereat.ru](https://mastereat.ru/)',
             '',
             'Хорошего дня, ваш Умный Папа ❤️',
         ].join('\n');

@@ -107,13 +107,6 @@ function formatHeader(isoDate: string): string {
     return `## 🔔 Доброе утро ${formatGenitiveRussianDay(isoDate)}`;
 }
 
-function formatCookingSection(): string {
-    return [
-        '### Что приготовить',
-        '🍳 [mastereat.ru](https://mastereat.ru/)',
-    ].join('\n');
-}
-
 export function formatDailyOverview({ today, tomorrow }: MilestonesOverview): string {
     const sections = [
         formatSection('Сегодня', today.milestones),
@@ -123,7 +116,6 @@ export function formatDailyOverview({ today, tomorrow }: MilestonesOverview): st
     return [
         formatHeader(today.date),
         ...(sections.length === 0 ? ['Сегодня и завтра событий нет 🤷‍♂️'] : sections),
-        formatCookingSection(),
         'Хорошего дня, ваш Умный Папа ❤️',
     ].join('\n\n');
 }
