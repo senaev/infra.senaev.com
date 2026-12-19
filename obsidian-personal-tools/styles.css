@@ -365,12 +365,14 @@ a.senaev-calendar-cell:hover {
    like the diary score scale, one section per day of the month (the Sunday before, the week, the
    Monday after), in a font 20% smaller than the scale, with a thicker border where a week starts.
    The open note is filled blue, today is bold blue, a day without a note is faint, and a day whose
-   note has something left to do has a yellow dot in the top right corner (`--senaev-week-navbar-dot`). */
+   note has something left to do has a yellow dot in the top right corner (`--senaev-week-navbar-dot`).
+   « and » at the ends show the week before or after. On desktop every button is 1.5 times bigger. */
 .senaev-week-navbar-hidden {
 	display: none !important;
 }
 
 .senaev-week-navbar {
+	--senaev-week-navbar-scale: 1;
 	display: flex;
 	margin-inline: auto;
 	border: 1px solid var(--background-modifier-border);
@@ -380,13 +382,13 @@ a.senaev-calendar-cell:hover {
 
 .senaev-week-navbar button.senaev-week-navbar-day {
 	position: relative;
-	width: calc(var(--font-ui-small) * 1.7);
-	height: calc(var(--font-ui-small) * 1.7);
+	width: calc(var(--font-ui-small) * 1.7 * var(--senaev-week-navbar-scale));
+	height: calc(var(--font-ui-small) * 1.7 * var(--senaev-week-navbar-scale));
 	margin: 0;
 	padding: 0;
 	border: 0;
 	border-radius: 0;
-	font-size: calc(var(--font-ui-small) * 0.8);
+	font-size: calc(var(--font-ui-small) * 0.8 * var(--senaev-week-navbar-scale));
 	font-variant-numeric: tabular-nums;
 	cursor: pointer;
 	box-shadow: none;
@@ -398,8 +400,19 @@ a.senaev-calendar-cell:hover {
 	border-left: 1px solid var(--background-modifier-border);
 }
 
-.senaev-week-navbar button.senaev-week-navbar-day.is-week-start {
+body:not(.is-mobile) .senaev-week-navbar {
+	--senaev-week-navbar-scale: 1.5;
+}
+
+/* A thicker border where a week starts, and around the « and » buttons. */
+.senaev-week-navbar button.senaev-week-navbar-day.is-week-start,
+.senaev-week-navbar button.senaev-week-navbar-shift + button,
+.senaev-week-navbar button.senaev-week-navbar-shift:last-child {
 	border-left-width: 3px;
+}
+
+.senaev-week-navbar button.senaev-week-navbar-shift {
+	color: var(--text-muted);
 }
 
 .senaev-week-navbar button.senaev-week-navbar-day.is-undone::after {

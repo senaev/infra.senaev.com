@@ -4,7 +4,7 @@ import { getNoteUndoneReasons } from '../dailyNote/dailyHeaderNav';
 import { formatDailyNoteBasename, getDailyNoteDate, getDailyNotePath } from '../dailyNote/dailyNotePath';
 import type { DefinitionStore } from '../dailyNote/definitionStore';
 import { DIARY_CHECK_SKIPPED_COLOR } from '../diaryChecks/diaryCheckColors';
-import { getNavbarDayGroups } from './weekDays';
+import { addWeeks, getNavbarDayGroups } from './weekDays';
 
 const NAVBAR_CLASS = 'senaev-week-navbar';
 /** Hides the title of the tab while the navbar takes its place. */
@@ -22,15 +22,23 @@ function removeNavbar(container: HTMLElement): void {
 	}
 }
 
+/**
+ * The week that the navbar of a view shows, in weeks from the week of its note. The « and » buttons
+ * change it without opening a note; it starts again from the note's own week when another note opens.
+ */
+type ShownWeek = { notePath: string; weekOffset: number };
+
 /** Shows the days of the week of the daily note in `view` in place of its title. */
 function renderNavbar({
 	app,
 	view,
 	checks,
+	shownWeeks,
 }: {
 	app: App;
 	view: MarkdownView;
 	checks: DefinitionStore<DiaryCheck>;
+	shownWeeks: WeakMap<MarkdownView, ShownWeek>;
 }): void {
 	const container = getTitleContainer(view);
 	if (!container) {
@@ -38,8 +46,13 @@ function renderNavbar({
 	}
 
 	removeNavbar(container);
+	// Another note in the view, daily or not, forgets the shown week: coming back shows the note's own week.
+	if (shownWeeks.get(view)?.notePath !== view.file?.path) {
+		shownWeeks.delete(view);
+	}
+
 	const noteDate = getDailyNoteDate(view.file);
-	if (noteDate === null) {
+	if (view.file === null || noteDate === null) {
 		return;
 	}
 
@@ -47,18 +60,46 @@ function renderNavbar({
 		child.addClass(HIDDEN_CLASS);
 	}
 
+	const notePath = view.file.path;
+	const weekOffset = shownWeeks.get(view)?.weekOffset ?? 0;
 	const navbar = container.createDiv({ cls: NAVBAR_CLASS });
 	const noteDay = formatDailyNoteBasename(noteDate);
 	const today = formatDailyNoteBasename(new Date());
+	const shiftWeek = (weeks: number): void => {
+		shownWeeks.set(view, { notePath, weekOffset: weekOffset + weeks });
+		renderNavbar({ app, view, checks, shownWeeks });
+	};
 
-	// The week of the note, between the Sunday before it and the Monday after it, with a thicker border
+	renderShiftButton({ bar: navbar, text: '«', label: 'Previous week', onClick: () => shiftWeek(-1) });
+	// The shown week, between the Sunday before it and the Monday after it, with a thicker border
 	// where a week starts. Opening one of those two shows its own week here, with the note's week on its side.
-	getNavbarDayGroups(noteDate).forEach((group, groupIndex) => {
+	getNavbarDayGroups(addWeeks(noteDate, weekOffset)).forEach((group, groupIndex) => {
 		group.forEach((date, index) => {
 			const button = renderDayButton({ app, bar: navbar, date, noteDay, today, checks });
 			button.toggleClass('is-week-start', groupIndex > 0 && index === 0);
 		});
 	});
+	renderShiftButton({ bar: navbar, text: '»', label: 'Next week', onClick: () => shiftWeek(1) });
+}
+
+/** A « or » button that shows another week without opening a note. */
+function renderShiftButton({
+	bar,
+	text,
+	label,
+	onClick,
+}: {
+	bar: HTMLElement;
+	text: string;
+	label: string;
+	onClick: () => void;
+}): void {
+	const button = bar.createEl('button', {
+		cls: 'senaev-week-navbar-day senaev-week-navbar-shift',
+		text,
+		attr: { 'aria-label': label },
+	});
+	button.addEventListener('click', onClick);
 }
 
 /** One day of the navbar: its day of the month, and a click that opens its note. */
@@ -116,13 +157,15 @@ function renderDayButton({
  * daily note: the open note filled blue, today in bold blue, a missing note faint, and a yellow dot
  * in the top right corner of a day whose note has something left to do (`getNoteUndoneReasons`).
  * A click opens the note of that day, creating a missing one; with Ctrl or Cmd, in a new tab.
+ * « and » show the week before or after without opening a note.
  */
 export function registerWeekNavbar(plugin: Plugin, checks: DefinitionStore<DiaryCheck>): void {
 	const { app } = plugin;
+	const shownWeeks = new WeakMap<MarkdownView, ShownWeek>();
 	const refresh = (): void => {
 		for (const leaf of app.workspace.getLeavesOfType('markdown')) {
 			if (leaf.view instanceof MarkdownView) {
-				renderNavbar({ app, view: leaf.view, checks });
+				renderNavbar({ app, view: leaf.view, checks, shownWeeks });
 			}
 		}
 	};
