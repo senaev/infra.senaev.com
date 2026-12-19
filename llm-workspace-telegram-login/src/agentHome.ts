@@ -5,7 +5,8 @@ import { join } from 'node:path';
 
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { sha256Hex } from 'senaev-utils/src/utils/crypto/sha256/sha256';
-import { isLinkTo, replaceWithLink } from 'senaev-utils/src/utils/fs/symlink/symlink';
+import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
+import { ensureSymlink } from 'senaev-utils/src/utils/fs/symlink/symlink';
 
 // This container has a HOME of its own, apart from the agents, which have no approvals and can
 // write anything in theirs: `claude` and `codex` run here with the bot token next to them, so
@@ -33,7 +34,7 @@ export async function writeClaudeMcpServers(homeFolder: string, mcpServersJson: 
             config = parsed;
         }
     } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        if (!isNotFoundError(error)) {
             throw error;
         }
     }
@@ -51,11 +52,8 @@ export async function writeClaudeMcpServers(homeFolder: string, mcpServersJson: 
 // so it is made again after each logout.
 export async function linkCodexAuth(codexHome: string, sharedAuthPath: string): Promise<void> {
     const authPath = join(codexHome, 'auth.json');
-    const linked = await isLinkTo(authPath, sharedAuthPath);
 
-    if (!linked) {
-        await replaceWithLink(authPath, sharedAuthPath);
-    }
+    await ensureSymlink(authPath, sharedAuthPath);
 }
 
 const CONTROL_SOCKET = join('app-server-control', 'app-server-control.sock');
@@ -74,9 +72,9 @@ export async function linkCodexDaemonSocket({
     const agentSocketPath = join(agentCodexHome, CONTROL_SOCKET);
     const socketName = sha256Hex(agentSocketPath);
     const socketPath = join(socketFolder, socketName);
-    const linkPath = join(codexHome, CONTROL_SOCKET);
+    const symlinkPath = join(codexHome, CONTROL_SOCKET);
 
-    await replaceWithLink(linkPath, socketPath);
+    await ensureSymlink(symlinkPath, socketPath);
 }
 
 // After `codex logout`: it removed only the link, so the shared file, which the codex container

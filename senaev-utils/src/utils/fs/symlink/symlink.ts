@@ -1,22 +1,22 @@
 import {
-    lstat, mkdir, readlink, rm, symlink,
+    lstat, mkdir, readlink, symlink, unlink,
 } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import { isNotFoundError } from '../../Error/isNotFoundError/isNotFoundError';
 
 /** Checks the stored symlink target, even when the target is missing. */
-export async function isLinkTo(linkPath: string, target: string): Promise<boolean> {
+async function isSymlinkTo(symlinkPath: string, target: string): Promise<boolean> {
     try {
-        const stats = await lstat(linkPath);
+        const stats = await lstat(symlinkPath);
 
         if (!stats.isSymbolicLink()) {
             return false;
         }
 
-        const linkTarget = await readlink(linkPath);
+        const symlinkTarget = await readlink(symlinkPath);
 
-        return linkTarget === target;
+        return symlinkTarget === target;
     } catch (error) {
         if (isNotFoundError(error)) {
             return false;
@@ -26,14 +26,26 @@ export async function isLinkTo(linkPath: string, target: string): Promise<boolea
     }
 }
 
-/** Creates missing parent directories and replaces a file or symlink at the given path. */
-export async function replaceWithLink(linkPath: string, target: string): Promise<void> {
-    const parentDirectory = dirname(linkPath);
+/** Creates the symlink, replacing an existing file or symlink when needed. */
+export async function ensureSymlink(symlinkPath: string, target: string): Promise<void> {
+    if (await isSymlinkTo(symlinkPath, target)) {
+        return;
+    }
+
+    const parentDirectory = dirname(symlinkPath);
 
     await mkdir(parentDirectory, {
         recursive: true,
         mode: 0o700,
     });
-    await rm(linkPath, { force: true });
-    await symlink(target, linkPath);
+
+    try {
+        await unlink(symlinkPath);
+    } catch (error) {
+        if (!isNotFoundError(error)) {
+            throw error;
+        }
+    }
+
+    await symlink(target, symlinkPath);
 }
