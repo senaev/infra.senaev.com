@@ -54,7 +54,11 @@ describe('readReminderLineForEdit', () => {
             prefix: '\t- ',
             description: '',
         },
-    ])('makes a new reminder of "$line"', ({ line, prefix, description }) => {
+    ])('makes a new reminder of "$line"', ({
+        line,
+        prefix,
+        description,
+    }) => {
         const edit = readEditable(line);
 
         expect(edit.isNew).toBe(true);
