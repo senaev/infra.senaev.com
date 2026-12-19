@@ -281,9 +281,31 @@ describe('pressButton', () => {
             mood: null,
             energy: null,
         });
-        const explanation = '# Mood\n\nRate how you felt across the day.\n\n| Score | Description |\n| --- | --- |\n| 10 | Great. |';
+        const explanation = {
+            name: 'Mood',
+            description: 'Rate how you felt across the day.\n\n**Key question:** How did you feel?',
+            ratings: [
+                {
+                    value: 10,
+                    description: 'Great.',
+                },
+                {
+                    value: 0,
+                    description: 'Very low \\| hard to concentrate.',
+                },
+            ],
+            guidance: '## Assessment rules\n\n- Consider the whole day.',
+        };
         const state = vault.state();
         const originalMessage = formatDiaryTrackingItemsMessage(state, undefined);
+        const expectedText = [
+            originalMessage.text,
+            '# Mood',
+            'Rate how you felt across the day.',
+            '**Key question:** How did you feel?',
+            '| Score | Description |\n| --- | --- |\n| 10 | Great. |\n| 0 | Very low \\| hard to concentrate. |',
+            '## Assessment rules\n\n- Consider the whole day.',
+        ].join('\n\n');
 
         vault.getDiaryTrackingItemExplanation.mockResolvedValueOnce(explanation);
 
@@ -294,7 +316,7 @@ describe('pressButton', () => {
 
         expect(vault.getDiaryTrackingItemExplanation).toHaveBeenCalledExactlyOnceWith(MOOD);
         expect(chat.edit).toHaveBeenCalledExactlyOnceWith(77, {
-            text: `${originalMessage.text}\n\n${explanation}`,
+            text: expectedText,
             replyMarkup: originalMessage.replyMarkup,
         });
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', undefined);
@@ -311,7 +333,12 @@ describe('pressButton', () => {
             energy: null,
         });
 
-        vault.getDiaryTrackingItemExplanation.mockResolvedValueOnce('How you felt across the day.');
+        vault.getDiaryTrackingItemExplanation.mockResolvedValueOnce({
+            name: 'Mood',
+            description: 'How you felt across the day.',
+            ratings: [],
+            guidance: '',
+        });
 
         await Promise.all([
             reminder.pressButton({

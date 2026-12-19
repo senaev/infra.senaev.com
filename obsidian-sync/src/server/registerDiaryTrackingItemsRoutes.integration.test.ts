@@ -121,16 +121,26 @@ describe('GET /diary-tracking-items', () => {
 });
 
 describe('GET /diary-tracking-items/explanation', () => {
-    it('finds the defining note by score id alone and returns the full rating scale without frontmatter', async () => {
-        const scale = Array.from({ length: 11 }, (_, value) => `| ${value} | Meaning of ${value}. |`);
+    it('finds the note by score id and returns the description, full rating scale and guidance as fields', async () => {
+        const description = 'Rate how focused you felt throughout the day.\n\n**Key question:** How focused were you?';
+        const guidance = '## Assessment rules\n\n- Rate the whole day.';
+        const ratings = Array.from({ length: 11 }, (_, value) => {
+            return {
+                value,
+                description: `Meaning of ${value}.`,
+            };
+        });
+        const scale = ratings.map(({ value, description: ratingDescription }) => `| ${value} | ${ratingDescription} |`);
         const explanation = [
             '# Daily focus',
             '',
-            'Rate how focused you felt throughout the day.',
+            description,
             '',
             '| Score | Meaning |',
             '| --- | --- |',
             ...scale,
+            '',
+            guidance,
         ].join('\n');
         const { server: app } = await serverWith({
             'metrics/Daily focus.md': `---\ndiary_score: focus\n---\n\n${explanation}\n`.replaceAll('\n', '\r\n'),
@@ -143,7 +153,32 @@ describe('GET /diary-tracking-items/explanation', () => {
         const body: unknown = response.json();
 
         expect(response.statusCode).toBe(200);
-        expect(body).toEqual({ markdown: explanation });
+        expect(body).toEqual({
+            name: 'Daily focus',
+            description,
+            ratings,
+            guidance,
+        });
+    });
+
+    it('returns the definition prose when a score note has no rating table', async () => {
+        const { server: app } = await serverWith({
+            'metrics/Focus.md': '---\ndiary_score: focus\n---\n\nRate your focus across the day.\n',
+        });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/diary-tracking-items/explanation?id=diary_score-focus',
+        });
+        const body: unknown = response.json();
+
+        expect(response.statusCode).toBe(200);
+        expect(body).toEqual({
+            name: 'Focus',
+            description: 'Rate your focus across the day.',
+            ratings: [],
+            guidance: '',
+        });
     });
 
     it.each([

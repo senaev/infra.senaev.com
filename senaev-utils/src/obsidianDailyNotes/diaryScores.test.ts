@@ -17,6 +17,7 @@ describe('readDiaryScoreDescriptions', () => {
             '|1|Okay.|',
             '| 0 |  |',
             '| 1 | A second row of 1. |',
+            '4 | Both calm \\| alert.',
             'Not a | 3 | row',
         ].join('\n');
 
@@ -28,6 +29,10 @@ describe('readDiaryScoreDescriptions', () => {
             [
                 1,
                 'Okay.',
+            ],
+            [
+                4,
+                'Both calm \\| alert.',
             ],
         ]);
     });

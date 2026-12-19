@@ -159,7 +159,7 @@ export function diaryScoresOfNote(
 }
 
 /** A table row whose first cell is a whole number, e.g. `| 7 | Good. Generally felt well. |`. */
-const DESCRIPTION_ROW = /^\s*\|\s*(-?\d+)\s*\|([^|]*)\|/u;
+const DESCRIPTION_ROW = /^\s*\|?\s*(-?\d+)\s*\|((?:\\.|[^\\|])*)(?:\||$)/u;
 
 /**
  * The description of each value from the table in the text of the note that defines a score: a row

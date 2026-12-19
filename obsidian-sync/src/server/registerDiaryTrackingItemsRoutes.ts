@@ -102,20 +102,20 @@ export function registerDiaryTrackingItemsRoutes(
         }
 
         try {
-            const markdown = await readDiaryTrackingItemExplanation({
+            const explanation = await readDiaryTrackingItemExplanation({
                 config,
                 id,
                 execution: createCommandExecution(),
             });
 
-            if (markdown === undefined) {
+            if (explanation === undefined) {
                 return reply.code(404).send({
                     status: 'error',
                     message: 'No explanation is available for this score',
                 });
             }
 
-            return reply.code(200).send({ markdown });
+            return reply.code(200).send(explanation);
         } catch (error) {
             return sendError({
                 reply,

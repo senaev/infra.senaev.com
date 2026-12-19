@@ -7,10 +7,10 @@ import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
-    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState, type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
+    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemExplanation, type DiaryTrackingItemState,
+    type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
-import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
@@ -20,6 +20,8 @@ import { findExistingNote } from '../vault-tools/diaryTracking/findExistingNote'
 import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';
 import { diaryTrackingSetCommand } from '../vault-tools/tools/diaryTrackingSetCommand';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
+
+import { parseDiaryScoreExplanation } from './parseDiaryScoreExplanation';
 
 /** The frontmatter of the daily note of `date`, or `undefined` when there is no daily note. */
 async function readDailyNoteFrontmatter({
@@ -102,7 +104,7 @@ export async function readDiaryTrackingItemExplanation({
     config: VaultToolsConfig;
     id: string;
     execution: CommandExecution;
-}): Promise<string | undefined> {
+}): Promise<DiaryTrackingItemExplanation | undefined> {
     const source = await readDailyContentSource(config, execution);
     const score = readTrackingItems(source).find((item) => item.kind === 'score' && item.id === id);
 
@@ -121,10 +123,8 @@ export async function readDiaryTrackingItemExplanation({
         execution,
         maxBytes: MAX_FILE_BYTES,
     });
-    const normalizedContent = content.replaceAll('\r\n', '\n');
-    const { body } = stripFrontmatter(normalizedContent);
 
-    return body.trim() || undefined;
+    return parseDiaryScoreExplanation(content, score.name);
 }
 
 /** The id of the message of `date`, or `null` when there is none or no daily note. */
