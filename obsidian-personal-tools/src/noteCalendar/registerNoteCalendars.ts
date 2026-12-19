@@ -3,10 +3,15 @@ import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/v
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { getNoteCalendarKinds } from './calendarProperties';
 import { renderNoteCalendars } from './noteCalendarWidget';
-import { onTasksCacheUpdate } from './tasksPluginAdapter';
 import { getEditorView } from '../utils/editorView';
+import type { ReminderIndex } from '../reminders/reminderIndex';
 
 const WIDGET_CLASS = 'senaev-note-calendars';
+
+interface CalendarContext {
+	readonly app: App;
+	readonly index: ReminderIndex;
+}
 
 /** Each refresh bumps this, so the editor widgets that were already drawn are drawn again. */
 let revision = 0;
@@ -16,7 +21,7 @@ class NoteCalendarsWidget extends WidgetType {
 	private readonly revision = revision;
 
 	constructor(
-		private readonly app: App,
+		private readonly context: CalendarContext,
 		private readonly file: TFile,
 	) {
 		super();
@@ -29,13 +34,14 @@ class NoteCalendarsWidget extends WidgetType {
 	override toDOM(): HTMLElement {
 		const el = activeDocument.createElement('div');
 		el.classList.add(WIDGET_CLASS);
-		renderNoteCalendars(this.app, el, this.file);
+		renderNoteCalendars({ ...this.context, containerEl: el, file: this.file });
 
 		return el;
 	}
 }
 
-function buildDecorations(state: EditorState, app: App): DecorationSet {
+function buildDecorations(state: EditorState, context: CalendarContext): DecorationSet {
+	const { app } = context;
 	const file = state.field(editorInfoField, false)?.file ?? null;
 
 	if (!file || getNoteCalendarKinds(app, file).length === 0) {
@@ -43,7 +49,7 @@ function buildDecorations(state: EditorState, app: App): DecorationSet {
 	}
 
 	const builder = new RangeSetBuilder<Decoration>();
-	builder.add(0, 0, Decoration.widget({ widget: new NoteCalendarsWidget(app, file), side: -1, block: true }));
+	builder.add(0, 0, Decoration.widget({ widget: new NoteCalendarsWidget(context, file), side: -1, block: true }));
 
 	return builder.finish();
 }
@@ -52,16 +58,16 @@ function buildDecorations(state: EditorState, app: App): DecorationSet {
  * Block decorations must come from a `StateField`, not a `ViewPlugin`. The field is recomputed
  * on every transaction, so a flag typed into the frontmatter is picked up by the next one.
  */
-function createEditorExtension(app: App): Extension {
+function createEditorExtension(context: CalendarContext): Extension {
 	return StateField.define<DecorationSet>({
-		create: (state) => buildDecorations(state, app),
-		update: (_value, tr) => buildDecorations(tr.state, app),
+		create: (state) => buildDecorations(state, context),
+		update: (_value, tr) => buildDecorations(tr.state, context),
 		provide: (field) => EditorView.decorations.from(field),
 	});
 }
 
 /** Reading view: the calendars are a sibling of the rendered note, so re-rendering the note keeps them. */
-function updateReadingView(app: App, view: MarkdownView): void {
+function updateReadingView({ app, index }: CalendarContext, view: MarkdownView): void {
 	const containerEl = view.previewMode?.containerEl;
 
 	if (!containerEl) {
@@ -77,10 +83,10 @@ function updateReadingView(app: App, view: MarkdownView): void {
 
 	const widget = existing ?? containerEl.createDiv({ cls: WIDGET_CLASS });
 	containerEl.prepend(widget);
-	renderNoteCalendars(app, widget, view.file);
+	renderNoteCalendars({ app, containerEl: widget, file: view.file, index });
 }
 
-function refreshAll(plugin: Plugin): void {
+function refreshAll(plugin: Plugin, context: CalendarContext): void {
 	revision++;
 
 	for (const leaf of plugin.app.workspace.getLeavesOfType('markdown')) {
@@ -88,7 +94,7 @@ function refreshAll(plugin: Plugin): void {
 			continue;
 		}
 
-		updateReadingView(plugin.app, leaf.view);
+		updateReadingView(context, leaf.view);
 		// An empty transaction recomputes the field, which draws the widgets again.
 		getEditorView(leaf.view)?.dispatch({});
 	}
@@ -98,11 +104,12 @@ function refreshAll(plugin: Plugin): void {
  * Shows the reminder and mention calendars at the top of a note whose frontmatter has
  * `reminders-calendar: true` or `mentions-calendar: true`, in both Reading view and Live Preview.
  */
-export function registerNoteCalendars(plugin: Plugin): void {
-	plugin.registerEditorExtension(createEditorExtension(plugin.app));
+export function registerNoteCalendars(plugin: Plugin, index: ReminderIndex): void {
+	const context: CalendarContext = { app: plugin.app, index };
+	plugin.registerEditorExtension(createEditorExtension(context));
 
 	// Reminder and link data change often and a draw is cheap but not free, so batch the events.
-	const refresh = debounce(() => refreshAll(plugin), 300, true);
+	const refresh = debounce(() => refreshAll(plugin, context), 300, true);
 	let unloaded = false;
 
 	// `onLayoutReady` may run its callback after an unload, so it checks first.
@@ -116,10 +123,11 @@ export function registerNoteCalendars(plugin: Plugin): void {
 	plugin.registerEvent(plugin.app.workspace.on('layout-change', refresh));
 	plugin.registerEvent(plugin.app.metadataCache.on('changed', refresh));
 	plugin.registerEvent(plugin.app.metadataCache.on('resolved', refresh));
-	plugin.registerEvent(onTasksCacheUpdate(plugin.app.workspace, refresh));
+	const stopFollowingReminders = index.onChange(refresh);
 
 	plugin.register(() => {
 		unloaded = true;
+		stopFollowingReminders();
 		// A refresh still waiting in the debounce window would draw the calendars again.
 		refresh.cancel();
 

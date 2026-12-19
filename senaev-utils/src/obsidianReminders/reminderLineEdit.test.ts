@@ -1,0 +1,123 @@
+import {
+    describe, expect, test,
+} from 'vitest';
+
+import {
+    readReminderLineForEdit, writeEditedReminder, type ReminderLineForEdit,
+} from './reminderLineEdit';
+
+const TODAY = '2026-12-18';
+
+function readEditable(line: string): ReminderLineForEdit {
+    const edit = readReminderLineForEdit(line);
+
+    if ('error' in edit) {
+        throw new Error(edit.error);
+    }
+
+    return edit;
+}
+
+describe('readReminderLineForEdit', () => {
+    test('reads a reminder with its prefix and block link', () => {
+        const edit = readReminderLineForEdit('\t- [ ] Pay ⏫ 📅 2027-01-01 ^id');
+
+        expect(edit).toEqual({
+            prefix: '\t- ',
+            current: {
+                status: 'open',
+                description: 'Pay',
+                source: null,
+                priority: 'high',
+                date: '2027-01-01',
+                closedDate: null,
+                recurrence: null,
+            },
+            blockLink: ' ^id',
+            isNew: false,
+        });
+    });
+
+    test.each([
+        [
+            'Buy milk',
+            '- ',
+            'Buy milk',
+        ],
+        [
+            '  * Buy milk',
+            '  * ',
+            'Buy milk',
+        ],
+        [
+            '\t',
+            '\t- ',
+            '',
+        ],
+    ])('makes a new reminder of "%s"', (line, prefix, description) => {
+        const edit = readEditable(line);
+
+        expect(edit.isNew).toBe(true);
+        expect(edit.prefix).toBe(prefix);
+        expect(edit.current.description).toBe(description);
+    });
+
+    test('refuses a reminder with a field that would be lost', () => {
+        const edit = readReminderLineForEdit('- [ ] Start later 🛫 2027-01-01');
+
+        expect(edit).toHaveProperty('error');
+    });
+
+    test('refuses a reminder that cannot be read', () => {
+        const edit = readReminderLineForEdit('- [?] Odd status');
+
+        expect(edit).toHaveProperty('error');
+    });
+});
+
+describe('writeEditedReminder', () => {
+    test('writes the changed fields in the order of the Tasks plugin', () => {
+        const lines = writeEditedReminder({
+            edit: readEditable('\t- [ ] Pay 🌱 Agent ^id'),
+            changes: {
+                priority: 'highest',
+                date: '2027-01-01',
+                recurrence: 'every month',
+            },
+            today: TODAY,
+        });
+
+        expect(lines).toEqual(['\t- [ ] Pay 🌱 Agent 🔺 🔁 every month 📅 2027-01-01 ^id']);
+    });
+
+    test('creates a reminder from a plain line', () => {
+        const lines = writeEditedReminder({
+            edit: readEditable('Buy milk'),
+            changes: { description: 'Buy milk' },
+            today: TODAY,
+        });
+
+        expect(lines).toEqual(['- [ ] Buy milk']);
+    });
+
+    test('completes a recurring reminder and adds the next one', () => {
+        const lines = writeEditedReminder({
+            edit: readEditable('- [ ] Pay 🔁 every month 📅 2026-12-01 ^id'),
+            changes: { status: 'done' },
+            today: TODAY,
+        });
+
+        expect(lines).toEqual([
+            '- [x] Pay 🔁 every month 📅 2026-12-01 ✅ 2026-12-18 ^id',
+            '- [ ] Pay 🔁 every month 📅 2027-01-01',
+        ]);
+    });
+
+    test('refuses an empty description', () => {
+        expect(() => writeEditedReminder({
+            edit: readEditable(''),
+            changes: {},
+            today: TODAY,
+        })).toThrow('"description"');
+    });
+});

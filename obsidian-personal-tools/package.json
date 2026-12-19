@@ -1,6 +1,6 @@
 {
 	"name": "senaev-personal-tools",
-	"version": "0.1.43",
+	"version": "0.1.44",
 	"description": "Personal tools for Andrei Senaev's Obsidian vault.",
 	"main": "main.js",
 	"type": "module",
@@ -31,6 +31,7 @@
 		"esbuild@0.25.5": true
 	},
 	"dependencies": {
+		"chrono-node": "2.10.3",
 		"rrule": "^2.8.1",
 		"senaev-utils": "file:../senaev-utils"
 	}

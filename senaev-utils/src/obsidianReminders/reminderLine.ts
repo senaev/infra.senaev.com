@@ -46,7 +46,7 @@ export type ReminderLineParseResult =
     | { ok: true; reminder: ReminderFields; isTopLevel: boolean }
     | { ok: false; error: string };
 
-const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
+export const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
     highest: '🔺',
     high: '⏫',
     medium: '🔼',
@@ -55,10 +55,15 @@ const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
     lowest: '⏬',
 };
 
-const STATUS_SYMBOL: Record<ReminderStatus, string> = {
+export const STATUS_SYMBOL: Record<ReminderStatus, string> = {
     open: ' ',
     done: 'x',
     cancelled: '-',
+};
+
+export const CLOSED_EMOJI: Record<Exclude<ReminderStatus, 'open'>, string> = {
+    done: '✅',
+    cancelled: '❌',
 };
 
 const STATUS_BY_SYMBOL: Readonly<Record<string, ReminderStatus>> = {
@@ -283,16 +288,62 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
     };
 }
 
+/**
+ * A reminder line cut into its parts, as written: `beforeStatus + status + afterStatus + fields +
+ * blockLink` is the line. `fields` holds the fields and tags at the end of the line.
+ */
+export type ReminderLineParts = {
+    /** Indentation, list marker and `[`. */
+    beforeStatus: string;
+    status: string;
+    /** `]`, the spaces after it and the description. */
+    afterStatus: string;
+    fields: string;
+    /** ` ^block-id` or empty. */
+    blockLink: string;
+};
+
+/** `null` when the line is not a reminder line. */
+export function splitReminderLine(line: string): ReminderLineParts | null {
+    const match = REMINDER_LINE.exec(line);
+
+    if (match === null) {
+        return null;
+    }
+
+    const body = match[4] ?? '';
+    const beforeBody = line.slice(0, line.length - body.length);
+    const statusIndex = beforeBody.indexOf('[') + 1;
+    const blockLink = BLOCK_LINK.exec(body)?.[0] ?? '';
+    const bodyWithoutLink = body.slice(0, body.length - blockLink.length);
+    // `readFields` trims, so the description starts after any leading tab.
+    const restEnd = bodyWithoutLink.length - bodyWithoutLink.trimStart().length + readFields(body).rest.length;
+
+    return {
+        beforeStatus: beforeBody.slice(0, statusIndex),
+        status: beforeBody.slice(statusIndex, statusIndex + 1),
+        afterStatus: beforeBody.slice(statusIndex + 1) + bodyWithoutLink.slice(0, restEnd),
+        fields: bodyWithoutLink.slice(restEnd),
+        blockLink,
+    };
+}
+
+/** The indentation and list marker of a reminder line up to `[`, e.g. `\t- ` or `1. `. */
+export function getReminderLinePrefix(line: string): string | null {
+    const beforeStatus = splitReminderLine(line)?.beforeStatus;
+
+    return beforeStatus === undefined ? null : beforeStatus.slice(0, -1);
+}
+
 /** The line in the order the Tasks plugin itself writes the fields. */
 export function serializeReminder(reminder: ReminderFields): string {
-    const closedEmoji = reminder.status === 'cancelled' ? '❌' : '✅';
     const parts = [
         `- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
         reminder.recurrence === null ? '' : ` 🔁 ${reminder.recurrence}`,
         reminder.date === null ? '' : ` 📅 ${reminder.date}`,
-        reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${closedEmoji} ${reminder.closedDate}`,
+        reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${CLOSED_EMOJI[reminder.status]} ${reminder.closedDate}`,
     ];
 
     return parts.join('');

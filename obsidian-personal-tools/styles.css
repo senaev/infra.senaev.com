@@ -446,3 +446,61 @@ body:not(.is-mobile) .senaev-week-navbar {
 	background-color: var(--color-blue);
 	color: var(--text-on-accent);
 }
+
+/* The reminder list of a daily note, which replaces the ```tasks``` block of the Tasks plugin. */
+.senaev-reminder-list ul {
+	margin: 0;
+	padding-inline-start: 0;
+	list-style: none;
+}
+
+.senaev-reminder-list-item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 var(--size-4-2);
+	padding: var(--size-2-1) 0;
+}
+
+.senaev-reminder-list-checkbox {
+	flex: none;
+	margin: 0;
+}
+
+.senaev-reminder-list-description p {
+	display: inline;
+	margin: 0;
+}
+
+.senaev-reminder-list-item:not([data-status='open']) .senaev-reminder-list-description {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+
+.senaev-reminder-list-fields,
+.senaev-reminder-list-note,
+.senaev-reminder-list-loading {
+	color: var(--text-muted);
+	font-size: var(--font-smaller);
+}
+
+.senaev-reminder-list-note::before {
+	content: '📝 ';
+}
+
+.senaev-reminder-list-edit {
+	padding: 0 var(--size-2-1);
+}
+
+.senaev-reminder-list-edit svg {
+	width: var(--icon-xs);
+	height: var(--icon-xs);
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-description {
+	width: 100%;
+}
+
+.senaev-reminder-modal-error {
+	color: var(--text-error);
+}
