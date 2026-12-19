@@ -386,6 +386,7 @@ there; `values.yaml` lists the current ones.
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
   - With `jsonSchema`, the CLI makes the answer match the schema (`--json-schema`,
     `--output-schema`), and `result` is its JSON text.
+  - With `sessionId` (a UUID), the prompt is a new turn of that existing session.
   - 502 when the run fails, 409 while another run is going on, 60 minutes at most. When the
     caller drops the request, the run stops.
   - Behind mTLS, and only cluster-helper may call it; `/health` is on plain HTTP 8081. It starts

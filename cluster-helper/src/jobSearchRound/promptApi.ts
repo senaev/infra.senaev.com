@@ -32,7 +32,9 @@ export type PromptApi = (request: PromptApiRequest, signal: AbortSignal) => Prom
  * run is going on. A failed request (the pod is down, a timeout) is thrown.
  */
 export function createPromptApi(client: Pick<MtlsClient, 'fetch'>): PromptApi {
-    return async ({ prompt, jsonSchema }, signal) => {
+    return async ({
+        prompt, jsonSchema, sessionId,
+    }, signal) => {
         const response = await client.fetch(PROMPT_API_RUN_PATH, {
             method: 'POST',
             headers: {
@@ -41,6 +43,7 @@ export function createPromptApi(client: Pick<MtlsClient, 'fetch'>): PromptApi {
             body: JSON.stringify({
                 prompt,
                 jsonSchema,
+                sessionId,
             }),
             signal,
         });
