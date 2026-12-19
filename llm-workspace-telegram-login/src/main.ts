@@ -92,7 +92,7 @@ async function main(): Promise<void> {
     };
 
     const assistant = await initializeClaudeLogin(telegramMessages);
-    const codexLogin = await initializeCodexLogin(telegramMessages);
+    const codexLogin = await initializeCodexLogin(telegramMessages, enqueue);
 
     const routerDependencies = {
         allowedUserId,

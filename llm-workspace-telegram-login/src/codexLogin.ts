@@ -10,6 +10,7 @@ import type { LoginResult } from './login';
 
 export type CodexLoginDependencies = {
     isLoggedIn(): Promise<boolean>;
+    enqueue(description: string, step: () => Promise<void>): Promise<void>;
     publishAuth(): Promise<void>;
     startLogin(): CodexDeviceLogin;
     logout(): Promise<void>;
@@ -135,7 +136,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
         await dependencies.sendMarkdown(joinedPath);
 
         void login.result
-            .then((result) => reportResult(login, result))
+            .then((result) => dependencies.enqueue('Completing Codex login', () => reportResult(login, result)))
             .catch((error: unknown) => {
                 logger.error(error, '❌ Could not report the result of the Codex login');
             });

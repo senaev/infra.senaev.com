@@ -76,6 +76,7 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
         return Promise.resolve();
     });
     const codexLogin = createCodexLogin({
+        enqueue: (_description, step) => step(),
         publishAuth: () => Promise.resolve(),
         isLoggedIn: () => Promise.resolve(loggedIn),
         startLogin: () => {
@@ -210,6 +211,7 @@ describe('createCodexLogin', () => {
     it('says when the login cannot start', async () => {
         const sent: string[] = [];
         const codexLogin = createCodexLogin({
+            enqueue: (_description, step) => step(),
             publishAuth: () => Promise.resolve(),
             isLoggedIn: () => Promise.resolve(false),
             startLogin: () => {

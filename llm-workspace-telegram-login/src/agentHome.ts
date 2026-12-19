@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { sha256Hex } from 'senaev-utils/src/utils/crypto/sha256/sha256';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { copyFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { ensureSymlink } from 'senaev-utils/src/utils/fs/symlink/symlink';
 
 // This container has a HOME of its own, apart from the agents, which have no approvals and can
@@ -64,14 +64,7 @@ export async function publishCodexAuth(codexHome: string, sharedAuthPath: string
     const stats = await lstat(authPath);
 
     if (stats.isFile()) {
-        const credentials = await readFile(authPath);
-
-        await replaceFileAtomically({
-            absolutePath: sharedAuthPath,
-            content: credentials,
-            mode: 0o600,
-            signal: undefined,
-        });
+        await copyFileAtomically(authPath, sharedAuthPath);
         await linkCodexAuth(codexHome, sharedAuthPath);
     }
 }

@@ -85,7 +85,7 @@ describe('linkCodexAuth', () => {
 
         expect(before).toBe(false);
         await unlink(local);
-        await writeFile(local, '{}');
+        await writeFile(local, '{}', { mode: 0o600 });
         const privateOnly = await hasSharedCodexAuth(home, shared);
 
         expect(privateOnly).toBe(false);

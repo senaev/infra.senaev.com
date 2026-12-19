@@ -10,7 +10,9 @@ import {
 
 import { isAlreadyExistsError } from '../../Error/isAlreadyExistsError/isAlreadyExistsError';
 
-import { createFileIfNotExists, replaceFileAtomically } from './atomicFileWrite';
+import {
+    copyFileAtomically, createFileIfNotExists, replaceFileAtomically,
+} from './atomicFileWrite';
 
 let folder: string;
 
@@ -25,6 +27,21 @@ afterEach(async () => {
     await rm(folder, {
         recursive: true,
         force: true,
+    });
+});
+
+describe('copyFileAtomically', () => {
+    test('copies the source permissions and replaces the destination', async () => {
+        const source = join(folder, 'source');
+        const target = join(folder, 'target');
+
+        await writeFile(source, 'new', { mode: 0o600 });
+        await writeFile(target, 'old', { mode: 0o755 });
+        await copyFileAtomically(source, target);
+        const contents = await readFile(target, 'utf8');
+
+        expect(contents).toBe('new');
+        expect((await stat(target)).mode & 0o777).toBe(0o600);
     });
 });
 
@@ -45,20 +62,6 @@ describe('replaceFileAtomically', () => {
         const entries = await readdir(folder);
 
         expect(entries).toEqual(['note.md']);
-    });
-
-    test('uses the requested private mode even when replacing an executable file', async () => {
-        const path = join(folder, 'private');
-
-        await writeFile(path, 'old', { mode: 0o755 });
-        await replaceFileAtomically({
-            absolutePath: path,
-            content: 'new',
-            mode: 0o600,
-            signal: undefined,
-        });
-
-        expect((await stat(path)).mode & 0o777).toBe(0o600);
     });
 
     test('keeps the permission bits, so a script stays executable', async () => {
