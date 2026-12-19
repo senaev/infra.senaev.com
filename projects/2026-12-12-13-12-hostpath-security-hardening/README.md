@@ -35,8 +35,9 @@ Findings, most severe first (status in [Plan](#plan)):
 4. **The LLM workspace agents run as root** (no `USER` in their Dockerfiles), without approvals,
    with internet access, and write `/k3s-cluster/volumes/*` on senaev-madrid, which also holds the
    monitoring stack.
-5. **The LLM workspace Telegram login runs `claude` and `codex` with the agents' HOME**
-   (`_telegram-login.tpl`), whose config the agents can write, while it holds the bot token.
+5. **The LLM workspace Telegram login ran `claude` and `codex` with the agents' HOME**
+   (`_telegram-login.tpl`). The agents could write CLI config used by the helper, which holds
+   the bot token.
 6. **Agent HOME folders are not per workspace:** `volumes/claude-code`, `volumes/codex`,
    `volumes/opencode-data` lack the workspace name.
 7. **xray-hysteria reads Traefik's `acme.json`** (all TLS private keys) read-only.
@@ -64,7 +65,11 @@ workspace pods' dropped capabilities and seccomp.
    - [x] every node folder named `volumes/<workspace>-<folder>` (#500, verified on 2026-12-18);
    - [-] ~~the agents run as uid 1000~~: skipped on 2026-12-18. The agents keep running as root;
      a non-root uid stays the decision of whoever runs a workspace (#508, closed);
-   - [ ] the Telegram login gets its own HOME with only the credential files.
+   - [x] give the Telegram login helper its own HOME and share credentials through dedicated
+     mounts (#515). #523 fixed device login after this change, and the user verified Codex
+     pairing on 2026-12-19.
+   - [ ] enforce owner-only permissions (`0600`) when publishing shared Codex device credentials
+     (#524). Verify after deployment.
 4. [ ] **Traefik and xray-hysteria:** Traefik non-root with `NET_BIND_SERVICE` only; a certificate
    for xray-hysteria's own hostname instead of all of `acme.json`.
 5. [ ] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped
@@ -80,6 +85,12 @@ For each step: the deploy succeeds, the pods are Ready without restarts, the ser
 the user's side, and the rendered manifest no longer has the finding. For Jellyfin: playback with a
 forced transcode logs an ffmpeg command with `-init_hw_device qsv` and `h264_qsv`.
 
+After #524 deploys, complete a fresh `/codex_auth`, verify that the shared `auth.json` has mode
+`0600`, and confirm that `/codex_pair` works. The prompt API can make the pod Ready while the
+remote-control daemon still waits for credentials.
+
 ## Result
 
-Steps 1 and 2 are done; see [project-worklog.md](project-worklog.md). Open points: steps 3–6.
+Steps 1 and 2, workspace folder naming, and Telegram login HOME isolation are complete. Shared
+Codex credential permissions still need live verification, and steps 4–6 remain open. See
+[project-worklog.md](project-worklog.md).

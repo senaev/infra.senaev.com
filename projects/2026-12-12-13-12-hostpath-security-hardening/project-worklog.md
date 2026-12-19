@@ -1,5 +1,29 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-19 18:51 UTC — Telegram login isolation and Codex credential permissions
+
+#515 gave the Telegram login helper its own HOME, keeping agent-written settings away from the
+CLIs it runs alongside the bot token. The workspace shares credentials through dedicated mounts.
+The helper reaches the Codex daemon's control socket for pairing and mounts its logs read-only.
+
+Codex CLI 0.170.0 unlinks `auth.json` during the implicit logout before device login. It then
+writes a regular file in the helper's private HOME. The CLI could report success while the agent
+was still waiting for the shared credentials and the remote-control daemon had yet to start.
+#523 publishes the local file atomically, restores the symlink, and verifies shared login before
+reporting success. The deployment succeeded and the user confirmed `/codex_pair` worked.
+
+The copy in #523 inherited the CLI file's permissions. #524 creates the temporary file with
+owner-only permissions (`0600`) before writing credentials and then renames it into place. A
+local check with dummy data exercised the replacement of an existing permissive file:
+
+```
+Real filesystem: publication replaces a 0644 destination with a 0600 file and restores the symlink.
+```
+
+The user asked in chat to track these changes in the security hardening project and to put the
+documentation in a separate PR. Live verification of #524 will check the shared file mode
+after a fresh `/codex_auth` and confirm that `/codex_pair` works.
+
 ## 2026-12-18 — Step 3(b) skipped: the agents stay root
 
 #508 added a per-workspace `runAsUser` (1000 for `senaev`), moved HOME out of `/root`, and planned a
