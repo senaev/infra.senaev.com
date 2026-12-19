@@ -59,8 +59,6 @@ export function parsePromptApiRequest(body: unknown): PromptApiRequest | undefin
     };
 }
 
-export const RESUME_SESSION_USAGE = `Usage: resumeSession.ts <session UUID> <message up to ${MAX_PROMPT_LENGTH} characters>`;
-
 /**
  * The request of the resume command of an LLM workspace, from its command line arguments
  * `<session UUID> <message>`, or `undefined` when they are not valid.
