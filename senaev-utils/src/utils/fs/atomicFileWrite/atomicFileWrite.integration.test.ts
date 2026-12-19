@@ -47,6 +47,20 @@ describe('replaceFileAtomically', () => {
         expect(entries).toEqual(['note.md']);
     });
 
+    test('uses the requested private mode even when replacing an executable file', async () => {
+        const path = join(folder, 'private');
+
+        await writeFile(path, 'old', { mode: 0o755 });
+        await replaceFileAtomically({
+            absolutePath: path,
+            content: 'new',
+            mode: 0o600,
+            signal: undefined,
+        });
+
+        expect((await stat(path)).mode & 0o777).toBe(0o600);
+    });
+
     test('keeps the permission bits, so a script stays executable', async () => {
         const path = join(folder, 'run.sh');
 

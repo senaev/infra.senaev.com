@@ -17,10 +17,11 @@ const PERMISSION_BITS = 0o7777;
  * moment it exists. Random, so two writes never share one.
  */
 async function writeTemporaryFile({
-    absolutePath, content, signal,
+    absolutePath, content, signal, mode,
 }: {
     absolutePath: AbsolutePath;
     content: string | Uint8Array;
+    mode?: number | undefined;
     signal: AbortSignal | undefined;
 }): Promise<AbsolutePath> {
     signal?.throwIfAborted();
@@ -31,7 +32,7 @@ async function writeTemporaryFile({
     );
 
     // Reserve exclusively before writing: cleanup never removes another writer's file.
-    const handle = await open(temporaryPath, 'wx');
+    const handle = await open(temporaryPath, 'wx', mode);
 
     try {
         signal?.throwIfAborted();
@@ -72,27 +73,33 @@ async function copyFileMode({
 
 /**
  * Swaps the new content in with a rename, so a crash never leaves a half-written file.
- * The file keeps its permission bits.
+ * By default the file keeps its permission bits.
  */
 export async function replaceFileAtomically({
-    absolutePath, content, signal,
+    absolutePath, content, signal, mode,
 }: {
     absolutePath: AbsolutePath;
     content: string | Uint8Array;
+    /** Set permissions at creation (subject to umask) and skip copying the old mode. */
+    mode?: number;
     /** Cancels the write; checked before the rename, so a cancelled write leaves the file as it was. */
     signal: AbortSignal | undefined;
 }): Promise<void> {
     const temporaryPath = await writeTemporaryFile({
         absolutePath,
         content,
+        mode,
         signal,
     });
 
     try {
-        await copyFileMode({
-            fromPath: absolutePath,
-            toPath: temporaryPath,
-        });
+        if (mode === undefined) {
+            await copyFileMode({
+                fromPath: absolutePath,
+                toPath: temporaryPath,
+            });
+        }
+
         signal?.throwIfAborted();
         await rename(temporaryPath, absolutePath);
     } catch (error) {
