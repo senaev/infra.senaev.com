@@ -92,7 +92,9 @@ spec:
             # Telegram login, which logs in there.
             - name: credentials
               mountPath: /codex-credentials
-            # A separate host folder keeps the Telegram bot's log mount independent of the Codex HOME.
+            # Codex writes daemon.stderr.log here. The Telegram bot mounts the same host folder
+            # read-only and uses the log to explain why /codex_pair failed. The host folder is
+            # separate from the Codex HOME so the bot can mount it directly.
             - name: daemon
               mountPath: /home/codex/.codex/app-server-daemon
             # start.sh links /AGENTS.md as ~/.codex/AGENTS.md: Codex does not read the AGENTS.md of
