@@ -84,7 +84,8 @@ run through Bash, unless the change is special, for example a mass rename across
 
 When the code is ready and local checks passed, open the pull request and send its link to the user
 in the chat. Then, without waiting for an answer, run the Code Review Loop in the background (see
-[Waiting for checks and reviews](#waiting-for-checks-and-reviews)). When it is finished, tell the user to review the pull request; merging is their decision.
+[Waiting for checks and reviews](#waiting-for-checks-and-reviews)). Report the result when the loop
+finishes.
 
 ### Code Review
 
@@ -114,10 +115,10 @@ wait ends, report the result to the user.
 
 ### Merging
 
-Never merge a pull request without the user's approval of that exact pull request.
-
-After the Code Review Loop, with all comments resolved, turn on auto-merge
+After the Code Review Loop passes and all review threads are resolved, enable GitHub auto-merge
 (`gh pr merge <number> --auto --squash`).
+
+Get the user's explicit approval before you merge that pull request.
 
 ## Code Review Rules
 
