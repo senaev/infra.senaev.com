@@ -116,9 +116,10 @@ wait ends, report the result to the user.
 ### Merging
 
 After the Code Review Loop passes and all review threads are resolved, enable GitHub auto-merge
-(`gh pr merge <number> --auto --squash`).
+(`gh pr merge <number> --auto --squash`). GitHub merges the pull request once it has the required
+approval and all required checks pass.
 
-Get the user's explicit approval before you merge that pull request.
+If the user requests changes, make them and repeat the review and auto-merge steps.
 
 ## Code Review Rules
 
