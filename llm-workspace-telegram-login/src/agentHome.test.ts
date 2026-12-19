@@ -1,5 +1,5 @@
 import {
-    lstat, mkdir, readFile, readlink, unlink, writeFile,
+    chmod, lstat, mkdir, readFile, readlink, unlink, writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -74,7 +74,7 @@ describe('writeClaudeMcpServers', () => {
 });
 
 describe('linkCodexAuth', () => {
-    it('shares a device login that unlinked auth.json before saving', async () => {
+    it('shares a device login with owner-only permissions after the CLI replaces the symlink', async () => {
         const home = '/home/device/.codex';
         const local = join(home, 'auth.json');
         const shared = '/shared-device/auth.json';
@@ -85,7 +85,8 @@ describe('linkCodexAuth', () => {
 
         expect(before).toBe(false);
         await unlink(local);
-        await writeFile(local, '{}', { mode: 0o600 });
+        await writeFile(local, '{}');
+        await chmod(local, 0o644);
         const privateOnly = await hasSharedCodexAuth(home, shared);
 
         expect(privateOnly).toBe(false);

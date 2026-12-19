@@ -37,19 +37,25 @@ export async function copyFileAtomically(fromPath: AbsolutePath, toPath: Absolut
 }
 
 async function writeTemporaryFile({
-    absolutePath, content, signal,
+    absolutePath, content, mode, signal,
 }: {
     absolutePath: AbsolutePath;
     content: string | Uint8Array;
+    mode: number | undefined;
     signal: AbortSignal | undefined;
 }): Promise<AbsolutePath> {
     signal?.throwIfAborted();
     const temporaryPath = temporaryFilePath(absolutePath);
 
     // Reserve exclusively before writing: cleanup never removes another writer's file.
-    const handle = await open(temporaryPath, 'wx');
+    const handle = await open(temporaryPath, 'wx', mode);
 
     try {
+        if (mode !== undefined) {
+            // Apply the exact mode before writing, even if the umask removed owner permissions.
+            await handle.chmod(mode);
+        }
+
         signal?.throwIfAborted();
         await handle.writeFile(content, {
             encoding: 'utf8',
@@ -91,24 +97,29 @@ async function copyFileMode({
  * By default the file keeps its permission bits.
  */
 export async function replaceFileAtomically({
-    absolutePath, content, signal,
+    absolutePath, content, mode, signal,
 }: {
     absolutePath: AbsolutePath;
     content: string | Uint8Array;
+    /** Permissions from creation, so the temporary file also has the requested access. */
+    mode?: number;
     /** Cancels the write; checked before the rename, so a cancelled write leaves the file as it was. */
     signal: AbortSignal | undefined;
 }): Promise<void> {
     const temporaryPath = await writeTemporaryFile({
         absolutePath,
         content,
+        mode,
         signal,
     });
 
     try {
-        await copyFileMode({
-            fromPath: absolutePath,
-            toPath: temporaryPath,
-        });
+        if (mode === undefined) {
+            await copyFileMode({
+                fromPath: absolutePath,
+                toPath: temporaryPath,
+            });
+        }
 
         signal?.throwIfAborted();
         await rename(temporaryPath, absolutePath);
@@ -134,6 +145,7 @@ export async function createFileIfNotExists({
     const temporaryPath = await writeTemporaryFile({
         absolutePath,
         content,
+        mode: undefined,
         signal,
     });
 

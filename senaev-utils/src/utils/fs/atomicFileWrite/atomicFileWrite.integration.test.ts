@@ -1,5 +1,5 @@
 import {
-    mkdtemp, readdir, readFile, rm, stat, writeFile,
+    chmod, mkdtemp, readdir, readFile, rm, stat, writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -80,6 +80,24 @@ describe('replaceFileAtomically', () => {
         });
 
         expect((await stat(path)).mode & 0o777).toBe(before);
+    });
+
+    test('uses the requested permissions instead of the existing file mode', async () => {
+        const path = join(folder, 'auth.json');
+
+        await writeFile(path, 'old');
+        await chmod(path, 0o644);
+        await replaceFileAtomically({
+            absolutePath: path,
+            content: 'new',
+            mode: 0o600,
+            signal: undefined,
+        });
+
+        const contents = await readFile(path, 'utf8');
+
+        expect(contents).toBe('new');
+        expect((await stat(path)).mode & 0o777).toBe(0o600);
     });
 });
 
