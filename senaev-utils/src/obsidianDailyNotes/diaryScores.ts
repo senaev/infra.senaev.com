@@ -158,30 +158,6 @@ export function diaryScoresOfNote(
         : metrics.filter((metric) => hasOwnProperty(frontmatter, metric.property));
 }
 
-/** A table row whose first cell is a whole number, e.g. `| 7 | Good. Generally felt well. |`. */
-const DESCRIPTION_ROW = /^\s*\|\s*(-?\d+)\s*\|([^|]*)\|/u;
-
-/**
- * The description of each value from the table in the text of the note that defines a score: a row
- * whose first cell is the value and whose second cell is its description. Other rows and lines are
- * ignored; the first row of a value wins, and an empty description is skipped.
- */
-export function readDiaryScoreDescriptions(noteText: string): Map<number, string> {
-    const descriptions = new Map<number, string>();
-
-    for (const line of noteText.split('\n')) {
-        const match = DESCRIPTION_ROW.exec(line);
-        const value = Number(match?.[1]);
-        const description = match?.[2]?.trim() ?? '';
-
-        if (description !== '' && !descriptions.has(value)) {
-            descriptions.set(value, description);
-        }
-    }
-
-    return descriptions;
-}
-
 /** How good `value` is on the scale of `metric`: 0 for the worst value, 1 for the best. */
 export function diaryScoreValueQuality(metric: DiaryScore, value: number): number {
     const position = (value - DIARY_SCORE_MIN) / (DIARY_SCORE_MAX - DIARY_SCORE_MIN);

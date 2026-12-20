@@ -3,11 +3,13 @@ import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
-import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { DiaryScoreNoteError, parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import {
-    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState, type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
+    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState,
+    type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
@@ -37,7 +39,6 @@ async function readDailyNoteFrontmatter({
     const content = await readTextFile({
         path: absolutePath,
         execution,
-        maxBytes: MAX_FILE_BYTES,
     });
 
     return parseNoteFrontmatter(content) ?? {};
@@ -91,6 +92,46 @@ export async function readDiaryTrackingItemsState({
         messageId: readDiaryTrackingItemsMessageId(frontmatter),
         items: scores,
     };
+}
+
+/** The explanation in the note that defines the score with this id. */
+export async function readDiaryTrackingItemExplanation({
+    config, id, execution,
+}: {
+    config: VaultToolsConfig;
+    id: string;
+    execution: CommandExecution;
+}) {
+    const source = await readDailyContentSource(config, execution);
+    const score = readTrackingItems(source).find((item) => item.kind === 'score' && item.id === id);
+
+    if (score === undefined) {
+        return undefined;
+    }
+
+    const path = await findExistingNote(config, score.notePath, execution);
+
+    if (path === undefined) {
+        return undefined;
+    }
+
+    const content = await readTextFile({
+        path,
+        execution,
+    });
+
+    try {
+        return { explanation: parseDiaryScoreExplanation(content) };
+    } catch (error) {
+        if (error instanceof DiaryScoreNoteError) {
+            return {
+                error,
+                notePath: score.notePath,
+            };
+        }
+
+        throw error;
+    }
 }
 
 /** The id of the message of `date`, or `null` when there is none or no daily note. */
