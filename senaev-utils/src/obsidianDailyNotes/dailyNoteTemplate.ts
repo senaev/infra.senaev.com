@@ -97,14 +97,11 @@ function renderDailyNoteBody(day: string, source: ReminderSource, habitPaths: Re
     };
     const evening = renderReminders(day, 'evening', withoutHabits, path);
     const eveningSection = evening === '' ? '' : `\n---\n\n${evening}`;
+    const morning = renderReminders(day, 'morning', withoutHabits, path);
 
+    // The reminder list is not in the note: the plugin draws it above the first `---`.
     return `
-${renderReminders(day, 'morning', withoutHabits, path)}\`\`\`tasks
-filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})
-sort by function window.senaevPersonalTools.sortKeyForDaily({task})
-\`\`\`
-
----
+${morning === '' ? '' : `${morning}\n`}---
 
 ${renderReminders(day, 'day', withoutHabits, path)}
 ---
