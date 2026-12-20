@@ -34,9 +34,7 @@
 
 ## Conditions
 
-- Prefer straightforward conditions. Use a positive check when it makes the branch easier to
-  read. For example, handle `error instanceof KnownError` in the branch and rethrow other
-  errors afterward.
+- Use a positive check when it makes the branch easier to read.
 
 ## Regular expressions
 
