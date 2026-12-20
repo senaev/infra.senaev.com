@@ -32,6 +32,12 @@
 
 - Prefer early exits that simplify control flow, such as guard clauses that reduce nesting.
 
+## Conditions
+
+- Prefer straightforward conditions. Use a positive check when it makes the branch easier to
+  read. For example, handle `error instanceof KnownError` in the branch and rethrow other
+  errors afterward.
+
 ## Regular expressions
 
 - Prefer standard string methods when they can easily replace a regular expression.
