@@ -32,14 +32,14 @@ xrayVpn:
       profiles: []
 
 # Hysteria2 (QUIC over UDP) servers. One Deployment per enabled instance (xray-hysteria-<name>),
-# one inbound per port. The TLS certificate is the Let's Encrypt one that Traefik keeps on the
-# same node for serverName. `exit` is the node where traffic leaves: the instance's own node
+# one inbound per port. A separate pod exports the Let's Encrypt certificate for serverName
+# from Traefik on the same node. `exit` is the node where traffic leaves: the instance's own node
 # (freedom) or another xray-vpn instance's SOCKS inbound over the cluster network (Tailscale).
 # See projects/2026-06-10-debug-vpn-connection/README.md
 xrayHysteria:
   # Hysteria errors are logged only at info.
   logLevel: info
-  # Same as acmeStoragePath of the traefik chart, on every Traefik node; mounted read-only.
+  # Same as acmeStoragePath of the traefik chart. Only the certificate exporter mounts it.
   acmeStoragePath: /k3s-cluster/volumes/traefik/acme
   instances:
     # Off since 2026-11-26 (round 7): the home ISP drops Hysteria2 to Hetzner on UDP 47443

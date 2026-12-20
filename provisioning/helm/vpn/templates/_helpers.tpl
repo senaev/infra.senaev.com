@@ -181,8 +181,8 @@ node /tmp/render-config.mjs
 {{- end -}}
 
 {{- /*
-  Hysteria2 (QUIC over UDP) server of one xrayHysteria instance. It reuses the Let's Encrypt
-  certificate that Traefik keeps for serverName on the same node; clients verify it as usual.
+  Hysteria2 (QUIC over UDP) server of one xrayHysteria instance. The certificate exporter
+  provides the Let's Encrypt certificate and key for this instance's serverName.
   Unauthenticated QUIC requests get the website through the masquerade proxy, like a normal
   HTTP/3 site. Traffic leaves through `exit`: freedom on the instance's own node, otherwise the
   SOCKS inbound (1080) of the xray-vpn instance on that node, as the TCP Reality profile does.
@@ -209,8 +209,8 @@ node /tmp/render-config.mjs
       "serverName" $instance.serverName
       "alpn" (list "h3")
       "certificates" (list (dict
-        "certificateFile" "/tls/tls.crt"
-        "keyFile" "/tls/tls.key"
+        "certificateFile" "/tls/tls.pem"
+        "keyFile" "/tls/tls.pem"
       ))
     )
   -}}
@@ -292,33 +292,4 @@ node /tmp/render-config.mjs
   ))
 -}}
 {{- $config | toPrettyJson -}}
-{{- end -}}
-
-{{- /*
-  Copies the certificate for serverName from Traefik's acme.json (read-only) into /tls.
-  Writes only when the content changed, through a temporary file and rename.
-*/ -}}
-{{- define "vpn.acmeCertificateScript" -}}
-cat <<'EOF' >/tmp/acme-certificate.mjs
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-
-const name = process.env.SERVER_NAME;
-const acme = JSON.parse(readFileSync("/acme/acme.json", "utf8"));
-const certificates = Object.values(acme).flatMap((resolver) => resolver?.Certificates ?? []);
-const match = certificates.find(({ domain }) =>
-  domain?.main === name || (domain?.sans ?? []).includes(name));
-if (!match) {
-  throw new Error(`No certificate for ${name} in acme.json`);
-}
-for (const [file, value] of [["tls.crt", match.certificate], ["tls.key", match.key]]) {
-  const content = Buffer.from(value, "base64").toString("utf8");
-  const path = `/tls/${file}`;
-  if (existsSync(path) && readFileSync(path, "utf8") === content) {
-    continue;
-  }
-  writeFileSync(`${path}.tmp`, content, { mode: 0o600 });
-  renameSync(`${path}.tmp`, path);
-  console.log(`Updated ${file} for ${name}`);
-}
-EOF
 {{- end -}}

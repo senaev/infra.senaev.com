@@ -16,10 +16,11 @@ Inter-instance routing uses internal Socks proxies (port 1080). Instances chain 
 
 `xrayHysteria.instances` (`templates/xray-hysteria.yaml`): one Deployment `xray-hysteria-<name>` per
 enabled instance, on its node (`vps`), one Hysteria2 (QUIC) inbound per port through a UDP `hostPort`.
-TLS uses the Let's Encrypt certificate that Traefik keeps on the same node for `serverName`: the
-`certificate-init` init container and the `certificate-refresh` sidecar copy it from `acme.json`
-(hostPath `xrayHysteria.acmeStoragePath`, read-only) into an `emptyDir`; Xray reloads certificate files
-every hour. If the certificate is missing, only that pod fails. `hostNetwork: true` (on `firstvds`)
+A separate `xray-hysteria-<name>-certificate` Deployment on the same node reads Traefik's ACME
+store and publishes the certificate chain and matching key for `serverName` as one `0600` PEM
+file. Xray mounts only that instance's export directory read-only. It waits for the first export
+at startup and reloads the file every hour. A failed refresh keeps the last published bundle.
+`hostNetwork: true` (on `firstvds`)
 runs the pod on the node's network: the pod MTU (~1280, flannel VXLAN over tailscale0) is smaller
 than QUIC's handshake packets (1280 bytes of UDP payload, 1308 on the wire; Xray cannot lower it),
 so in the pod network the server never sent its certificate. On the host network the port goes
