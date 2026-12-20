@@ -4,7 +4,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import {
-    assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
+    assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES, readTextFile,
 } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
@@ -84,7 +84,7 @@ async function planNote(
     const before = await readTextFile({
         path: absolutePath,
         execution,
-        maxBytes: MAX_TEXT_FILE_BYTES,
+        maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
     });
     const frontmatter = parseNoteFrontmatter(before) ?? undefined;
     const changes: Change[] = [];

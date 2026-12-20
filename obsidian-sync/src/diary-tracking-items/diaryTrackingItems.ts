@@ -15,7 +15,6 @@ import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diar
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
-import { MAX_FILE_BYTES } from '../vault-tools/access/vaultFiles';
 import { readDailyContentSource, readTrackingItems } from '../vault-tools/diaryTracking/dailyContentSource';
 import { findExistingNote } from '../vault-tools/diaryTracking/findExistingNote';
 import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';
@@ -40,7 +39,6 @@ async function readDailyNoteFrontmatter({
     const content = await readTextFile({
         path: absolutePath,
         execution,
-        maxBytes: MAX_FILE_BYTES,
     });
 
     return parseNoteFrontmatter(content) ?? {};
@@ -120,7 +118,6 @@ export async function readDiaryTrackingItemExplanation({
     const content = await readTextFile({
         path,
         execution,
-        maxBytes: MAX_FILE_BYTES,
     });
 
     try {

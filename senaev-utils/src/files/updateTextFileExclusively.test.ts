@@ -8,7 +8,7 @@ import {
 
 import { createCommandExecution } from '../commands/CommandExecution';
 
-import { MAX_TEXT_FILE_BYTES } from './readTextFile';
+import { MAX_EDITABLE_TEXT_FILE_BYTES } from './readTextFile';
 import { updateTextFileExclusively } from './updateTextFileExclusively';
 
 const PATH = '/update-text-file/note.md';
@@ -121,7 +121,7 @@ describe('updateTextFileExclusively', () => {
     it.each([
         [
             'over the size limit',
-            'x'.repeat(MAX_TEXT_FILE_BYTES + 1),
+            'x'.repeat(MAX_EDITABLE_TEXT_FILE_BYTES + 1),
             'file_too_large',
         ],
         [

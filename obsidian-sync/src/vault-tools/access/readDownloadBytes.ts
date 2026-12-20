@@ -4,10 +4,11 @@ import { open } from 'node:fs/promises';
 
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-import { MAX_FILE_BYTES, resolveExistingFile } from './vaultFiles';
+import { resolveExistingFile } from './vaultFiles';
 
 let activeReads = 0;
 const MAX_ACTIVE_READS = 2;

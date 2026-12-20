@@ -3,6 +3,7 @@ import type { TelegramCallbackQuery, TelegramMessage } from 'senaev-utils/src/ut
 
 import { parseClaudeButtonData } from './claudeLogin';
 import { CODEX_LOGOUT_BUTTON_DATA, type CodexLogin } from './codexLogin';
+import { isCodexPairingButton } from './codexPairing';
 import { logger } from './logger';
 import type { LoginAssistant } from './loginAssistant';
 import { parseMcpButtonData } from './mcp';
@@ -191,6 +192,19 @@ export function createCallbackQueryRouter(dependencies: MessageRouterDependencie
                     callbackQueryId,
                     err: error,
                 }, '❌ Could not handle the Codex logout button');
+                await answer(callbackQueryId, '❌ Something went wrong, see the logs');
+            }
+
+            return;
+        }
+
+        if (dependencies.codexLogin !== undefined && isCodexPairingButton(data) && chatId === dependencies.allowedUserId) {
+            try {
+                const notice = await dependencies.codexLogin.handlePairingButton(data, callbackQuery.message?.message_id);
+
+                await answer(callbackQueryId, notice);
+            } catch {
+                logger.error({ callbackQueryId }, '❌ Could not handle a Codex pairing button');
                 await answer(callbackQueryId, '❌ Something went wrong, see the logs');
             }
 

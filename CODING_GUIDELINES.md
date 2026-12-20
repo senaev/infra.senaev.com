@@ -32,6 +32,10 @@
 
 - Prefer early exits that simplify control flow, such as guard clauses that reduce nesting.
 
+## Conditions
+
+- Use a positive check when it makes the branch easier to read.
+
 ## Regular expressions
 
 - Prefer standard string methods when they can easily replace a regular expression.

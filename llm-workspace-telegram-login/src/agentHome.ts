@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { sha256Hex } from 'senaev-utils/src/utils/crypto/sha256/sha256';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import { copyFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { ensureSymlink } from 'senaev-utils/src/utils/fs/symlink/symlink';
 
 // This container has a HOME of its own, apart from the agents, which have no approvals and can
@@ -64,7 +64,12 @@ export async function publishCodexAuth(codexHome: string, sharedAuthPath: string
     const stats = await lstat(authPath);
 
     if (stats.isFile()) {
-        await copyFileAtomically(authPath, sharedAuthPath);
+        await replaceFileAtomically({
+            absolutePath: sharedAuthPath,
+            content: await readFile(authPath),
+            mode: 0o600,
+            signal: undefined,
+        });
         await linkCodexAuth(codexHome, sharedAuthPath);
     }
 }
@@ -97,13 +102,15 @@ export async function linkCodexDaemonSocket({
     codexHome: string;
     agentCodexHome: string;
     socketFolder: string;
-}): Promise<void> {
+}): Promise<string> {
     const agentSocketPath = join(agentCodexHome, CONTROL_SOCKET);
     const socketName = sha256Hex(agentSocketPath);
     const socketPath = join(socketFolder, socketName);
     const symlinkPath = join(codexHome, CONTROL_SOCKET);
 
     await ensureSymlink(symlinkPath, socketPath);
+
+    return symlinkPath;
 }
 
 // After `codex logout`: it removed only the link, so the shared file, which the codex container

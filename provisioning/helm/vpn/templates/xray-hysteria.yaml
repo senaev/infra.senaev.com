@@ -2,6 +2,94 @@
 {{- range $instance := $hysteria.instances }}
 {{- if $instance.enabled }}
 {{- $name := printf "xray-hysteria-%s" $instance.name }}
+{{- $serverName := required (printf "%s requires serverName" $name) $instance.serverName }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" $serverName) }}
+{{- fail (printf "%s serverName must be a DNS hostname" $name) }}
+{{- end }}
+{{- $tlsPath := printf "/k3s-cluster/volumes/%s-tls/%s" $name $serverName }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-certificate
+  namespace: {{ $.Release.Namespace }}
+spec:
+  replicas: 1
+  # Only one pod writes each host directory.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ $name }}-certificate
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}-certificate
+    spec:
+      nodeSelector:
+        vps: {{ $instance.vps }}
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: certificate-export
+          image: node:22-alpine
+          securityContext:
+            # Traefik's ACME store is root-owned and mode 0600.
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          command:
+            - sh
+            - -c
+            - |
+              trap 'exit 0' TERM INT
+              while true; do
+                node --input-type=module - "$SERVER_NAME" /acme/acme.json /tls/tls.pem <<'JS'
+{{ $.Files.Get "files/export-hysteria-certificate.mjs" | trimSuffix "\n" | indent 14 }}
+              JS
+                sleep 60 &
+                wait "$!"
+              done
+          env:
+            - name: SERVER_NAME
+              value: {{ $serverName | quote }}
+          readinessProbe:
+            exec:
+              command: ["test", "-s", "/tls/tls.pem"]
+          resources:
+            requests:
+              cpu: 1m
+              memory: 16Mi
+          volumeMounts:
+            - name: acme
+              mountPath: /acme
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+      volumes:
+        - name: acme
+          hostPath:
+            path: {{ $hysteria.acmeStoragePath | quote }}
+            type: Directory
+        - name: tls
+          hostPath:
+            path: {{ $tlsPath | quote }}
+            type: DirectoryOrCreate
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-certificate
+  namespace: {{ $.Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $name }}-certificate
+  policyTypes: [Ingress, Egress]
 ---
 # Separate from xray-vpn-<vps>: a failure here (certificate, UDP port) cannot affect the
 # VLESS/Reality profiles.
@@ -54,6 +142,10 @@ spec:
             - sh
             - -c
             - |
+              # The exporter creates the directory before it publishes the first bundle.
+              until [ -s /tls/tls.pem ]; do
+                sleep 2
+              done
 {{ regexReplaceAll "(?m)^ +$" (include "vpn.renderXrayConfigScript" $ | indent 14) "" }}
           env:
             - name: XRAY_USER_UUID
@@ -67,23 +159,9 @@ spec:
               readOnly: true
             - name: config
               mountPath: /out
-        - name: certificate-init
-          image: node:22-alpine
-          command:
-            - sh
-            - -c
-            - |
-{{ regexReplaceAll "(?m)^ +$" (include "vpn.acmeCertificateScript" $ | indent 14) "" }}
-              node /tmp/acme-certificate.mjs
-          env:
-            - name: SERVER_NAME
-              value: {{ $instance.serverName | quote }}
-          volumeMounts:
-            - name: acme
-              mountPath: /acme
-              readOnly: true
             - name: tls
               mountPath: /tls
+              readOnly: true
       containers:
         - name: xray
           image: teddysun/xray:26.9.30
@@ -101,31 +179,6 @@ spec:
             - name: tls
               mountPath: /tls
               readOnly: true
-        # Traefik renews the certificate in acme.json; Xray reloads the files every hour.
-        - name: certificate-refresh
-          image: node:22-alpine
-          command:
-            - sh
-            - -c
-            - |
-{{ regexReplaceAll "(?m)^ +$" (include "vpn.acmeCertificateScript" $ | indent 14) "" }}
-              while true; do
-                sleep 3600
-                node /tmp/acme-certificate.mjs || echo "Certificate refresh failed; keeping the current files"
-              done
-          env:
-            - name: SERVER_NAME
-              value: {{ $instance.serverName | quote }}
-          resources:
-            requests:
-              cpu: 1m
-              memory: 16Mi
-          volumeMounts:
-            - name: acme
-              mountPath: /acme
-              readOnly: true
-            - name: tls
-              mountPath: /tls
       volumes:
         - name: config-template
           configMap:
@@ -133,10 +186,8 @@ spec:
         - name: config
           emptyDir: {}
         - name: tls
-          emptyDir: {}
-        - name: acme
           hostPath:
-            path: {{ $hysteria.acmeStoragePath }}
+            path: {{ $tlsPath | quote }}
             type: Directory
 {{- end }}
 {{- end }}
