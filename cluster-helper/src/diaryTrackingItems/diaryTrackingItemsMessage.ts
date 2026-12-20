@@ -3,8 +3,10 @@ import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateStri
 import {
     DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
-import type { DiaryTrackingItemState, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
-import { escapeTelegramMarkdown, telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
+import type {
+    DiaryTrackingItemExplanation, DiaryTrackingItemState, DiaryTrackingItemsState,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
+import { telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
 export const DIARY_TRACKING_ITEM_CALLBACK_PREFIX = 'diary-tracking-item:';
@@ -76,18 +78,35 @@ export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTr
     return state.items.filter((score) => score.value === null);
 }
 
-/** The message that asks for the empty scores of `state`: their names, and the values to press under each. */
-export function formatDiaryTrackingItemsMessage(state: DiaryTrackingItemsState): { text: string; replyMarkup: InlineKeyboardMarkup } {
+function formatScoreExplanation({
+    name, description, keyQuestion, ratings, guidance,
+}: DiaryTrackingItemExplanation): string {
+    const ratingRows = ratings.map((meaning, score) => `| ${score} | ${meaning} |`);
+    const scale = [
+        '| Score | Meaning |',
+        '| --- | --- |',
+        ...ratingRows,
+    ].join('\n');
+
+    return [
+        `# ${name}`,
+        description,
+        keyQuestion ? `**Key question:** ${keyQuestion}` : '',
+        ratings.length === 0 ? '' : scale,
+        keyQuestion && guidance ? `## Guidance\n\n${guidance}` : guidance,
+    ].filter((section) => section !== '').join('\n\n');
+}
+
+/** The dated prompt and keyboard for the empty scores in `state`. */
+export function formatDiaryTrackingItemsMessage(
+    state: DiaryTrackingItemsState,
+    explanation: DiaryTrackingItemExplanation | undefined
+): { text: string; replyMarkup: InlineKeyboardMarkup } {
     const empty = emptyDiaryTrackingItems(state);
-    const lines = empty.map((score) => `- ${escapeTelegramMarkdown(score.name)}`);
-    const title = telegramBold(`Diary tracking, ${state.date}:`);
+    const heading = telegramBold(`Diary tracking, ${state.date}:`);
 
     return {
-        text: [
-            title,
-            '',
-            ...lines,
-        ].join('\n'),
+        text: explanation === undefined ? heading : `${heading}\n\n${formatScoreExplanation(explanation)}`,
         replyMarkup: { inline_keyboard: empty.flatMap((score) => scoreButtons(state.date, score)) },
     };
 }
