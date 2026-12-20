@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 
 import {
-    findReminderEditBlocker, findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
+    findReminderEditBlocker, findReminderFieldsError, getReminderLineFormat, parseReminderLine, serializeReminder, type ReminderFields,
 } from './reminderLine';
 
 const OPEN: ReminderFields = {
@@ -25,6 +25,30 @@ function parse(line: string) {
 
     return result;
 }
+
+describe('reminder line formatting', () => {
+    test('preserves spaces and tabs before a standard dash and keeps the block link', () => {
+        const line = '  \t* [ ] Buy milk ^groceries';
+        const parsed = parse(line);
+        const format = getReminderLineFormat(line);
+        const serialized = serializeReminder(parsed.reminder, format);
+
+        expect(format).toEqual({
+            indentation: '  \t',
+            blockLink: ' ^groceries',
+        });
+        expect(serialized).toBe('  \t- [ ] Buy milk ^groceries');
+    });
+
+    test('reads indentation from a line before it becomes a reminder', () => {
+        const format = getReminderLineFormat('\tBuy milk');
+
+        expect(format).toEqual({
+            indentation: '\t',
+            blockLink: '',
+        });
+    });
+});
 
 // Verbatim lines from the vault, see "Examples from the vault" in
 // projects/2026-10-16-16-48-obsidian-reminder-manager-for-mcp/README.md.

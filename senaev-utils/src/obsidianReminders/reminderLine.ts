@@ -283,16 +283,37 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
     };
 }
 
+export type ReminderLineFormat = {
+    indentation: string;
+    /** ` ^block-id` or empty. */
+    blockLink: string;
+};
+
+export function getReminderLineFormat(line: string): ReminderLineFormat {
+    const body = REMINDER_LINE.exec(line)?.[4] ?? '';
+
+    return {
+        indentation: /^[ \t]*/u.exec(line)?.[0] ?? '',
+        blockLink: BLOCK_LINK.exec(body)?.[0] ?? '',
+    };
+}
+
 /** The line in the order the Tasks plugin itself writes the fields. */
-export function serializeReminder(reminder: ReminderFields): string {
+export function serializeReminder(reminder: ReminderFields, {
+    indentation, blockLink,
+}: ReminderLineFormat = {
+    indentation: '',
+    blockLink: '',
+}): string {
     const closedEmoji = reminder.status === 'cancelled' ? '❌' : '✅';
     const parts = [
-        `- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
+        `${indentation}- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
         reminder.recurrence === null ? '' : ` 🔁 ${reminder.recurrence}`,
         reminder.date === null ? '' : ` 📅 ${reminder.date}`,
         reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${closedEmoji} ${reminder.closedDate}`,
+        blockLink,
     ];
 
     return parts.join('');
