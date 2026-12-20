@@ -7,6 +7,7 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { type Integer, isInteger } from 'senaev-utils/src/types/Number/Integer';
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
 
 import {
     readDiaryTrackingItemExplanation, readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
@@ -97,7 +98,7 @@ export function registerDiaryTrackingItemsRoutes(
     server.get<{ Querystring: { id?: string } }>('/diary-tracking-items/explanation', async (request, reply) => {
         const { id } = request.query;
 
-        if (!isString(id) || id === '') {
+        if (!isNonEmptyString(id)) {
             return sendBadRequest(reply, 'Query parameter "id" must be a diary score property');
         }
 
