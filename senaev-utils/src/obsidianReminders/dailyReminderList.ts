@@ -4,11 +4,11 @@ import {
     REMINDER_PRIORITIES, type ReminderFields, type ReminderPriority,
 } from './reminderLine';
 
-// The reminder list of a daily note, shared by the senaev-personal-tools Obsidian plugin
-// (`filter by function` / `sort by function` in the daily note template) and the
-// obsidian-sync MCP tools, so both show the same reminders in the same order.
+// The reminder list of a daily note, shared by the senaev-personal-tools Obsidian plugin, which
+// draws it in the daily note, and the obsidian-sync MCP tools, so both show the same reminders
+// in the same order.
 
-/** Root folders whose reminders are never listed, as the vault's Tasks global query says. */
+/** Root folders whose reminders are never listed. */
 export const REMINDER_EXCLUDED_ROOT_FOLDERS = [
     '_templates',
     'plugins/senaev-personal-tools',
