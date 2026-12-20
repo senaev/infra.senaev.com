@@ -75,6 +75,8 @@ describe('remindersListTool', () => {
             line: 2,
             hash: hashContent('- [ ] B one\n- [ ] B urgent ⏫\n'),
             raw: '- [ ] B urgent ⏫',
+            indentation: '',
+            blockId: null,
             status: 'open',
             description: 'B urgent',
             source: null,
@@ -82,6 +84,10 @@ describe('remindersListTool', () => {
             date: null,
             closedDate: null,
             recurrence: null,
+        });
+        expect(result.reminders[2]).toMatchObject({
+            indentation: '\t',
+            blockId: 'test-block',
         });
     });
 
@@ -360,6 +366,8 @@ describe('remindersUpdateTool', () => {
         expect(wContents).toBe(joinResult);
         expect(result.reminder).toMatchObject({
             line: 2,
+            indentation: '',
+            blockId: null,
             status: 'done',
             closedDate: '2026-06-25',
         });

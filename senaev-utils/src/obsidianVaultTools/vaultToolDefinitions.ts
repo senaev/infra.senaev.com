@@ -564,6 +564,7 @@ const REMINDER_FORMAT_DESCRIPTION = [
     'A reminder has: "status" (open, done, cancelled); "description"; "source", who created it, written as "🌱 <source>" (null when absent);',
     '"priority" (highest 🔺, high ⏫, medium 🔼, normal (no emoji), low 🔽, lowest ⏬); "date" 📅, the day the reminder is for: from that day on, an open reminder shows in the daily note until it is closed;',
     '"closedDate", ✅ for done or ❌ for cancelled; "recurrence" 🔁 in the Tasks plugin wording, e.g. "every week", "every 3 months", "every 90 days when done".',
+    'Reminder results include "indentation" (leading spaces or tabs) and "blockId" (the block identifier without "^", or null).',
     `Dates are YYYY-MM-DD; "today" is the owner's day in ${REMINDERS_TIME_ZONE}.`,
 ].join(' ');
 

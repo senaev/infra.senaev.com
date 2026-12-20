@@ -7,7 +7,6 @@ import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/daily
 import type { ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
-import { omitKeys } from 'senaev-utils/src/utils/Object/omitKeys/omitKeys';
 import { parallelsLimitPromise } from 'senaev-utils/src/utils/parallelsLimitPromise';
 
 import { isNotePath } from '../access/vaultAccess';
@@ -29,7 +28,7 @@ export type VaultReminder = {
     hash: string;
     raw: string;
     date: ReminderFields['dueDate'];
-} & Omit<ReminderFields, 'indentation' | 'blockId' | 'dueDate'>;
+} & Omit<ReminderFields, 'dueDate'>;
 
 export type ReminderParseError = {
     path: string;
@@ -39,18 +38,14 @@ export type ReminderParseError = {
 };
 
 export function toVaultReminder(path: string, hash: string, reminderLine: ReminderLine & { reminder: ReminderFields }): VaultReminder {
-    const fields = omitKeys(reminderLine.reminder, [
-        'indentation',
-        'blockId',
-        'dueDate',
-    ]);
+    const { dueDate, ...fields } = reminderLine.reminder;
 
     return {
         path,
         line: reminderLine.line,
         hash,
         raw: reminderLine.raw,
-        date: reminderLine.reminder.dueDate,
+        date: dueDate,
         ...fields,
     };
 }
