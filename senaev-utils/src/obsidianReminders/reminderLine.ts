@@ -318,41 +318,29 @@ export function splitReminderLine(line: string): ReminderLineParts | null {
 }
 
 export type ReminderLineFormat = {
-    /** The indentation and list marker up to `[`, e.g. `\t- ` or `1. `. */
-    prefix: string;
+    indentation: string;
     /** ` ^block-id` or empty. */
     blockLink: string;
 };
 
-/** Reads the Markdown around the reminder fields without parsing the fields. */
-export function getReminderLineFormat(line: string): ReminderLineFormat | null {
-    const body = REMINDER_LINE.exec(line)?.[4];
-
-    if (body === undefined) {
-        return null;
-    }
-
-    const prefixEnd = line.indexOf('[');
+export function getReminderLineFormat(line: string): ReminderLineFormat {
+    const body = REMINDER_LINE.exec(line)?.[4] ?? '';
 
     return {
-        prefix: line.slice(0, prefixEnd),
+        indentation: /^[ \t]*/u.exec(line)?.[0] ?? '',
         blockLink: BLOCK_LINK.exec(body)?.[0] ?? '',
     };
 }
 
-export function getReminderLinePrefix(line: string): string | null {
-    return getReminderLineFormat(line)?.prefix ?? null;
-}
-
 /** The line in the order the Tasks plugin itself writes the fields. */
 export function serializeReminder(reminder: ReminderFields, {
-    prefix, blockLink,
+    indentation, blockLink,
 }: ReminderLineFormat = {
-    prefix: '- ',
+    indentation: '',
     blockLink: '',
 }): string {
     const parts = [
-        `${prefix}[${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
+        `${indentation}- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
         reminder.recurrence === null ? '' : ` ${RECURRENCE_EMOJI} ${reminder.recurrence}`,
