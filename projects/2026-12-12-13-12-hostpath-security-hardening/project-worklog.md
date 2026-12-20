@@ -1,5 +1,20 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-20 07:31 UTC — Existing shared Codex credentials verified
+
+The user asked to record the production credential check after #525 merged. The check ran in
+`senaev-codex`. The shared file's metadata and Codex login status were:
+
+```text
+Shared auth.json: regular file, mode=600, owner=0:0, created=2026-12-19 18:29:04.398554923 +0000, modified=2026-12-19 18:29:04.398554923 +0000
+Codex HOME auth.json is a symlink to the shared file.
+Logged in using ChatGPT
+```
+
+The current file is private and Codex can use it. Its creation predates the #524 rollout
+at 20:09 UTC on 2026-12-19. The next verification is to repeat the mode and login checks
+after a fresh Telegram device login publishes a new file.
+
 ## 2026-12-19 20:09 UTC — Private Codex credential publication deployed
 
 The [senaev-com deployment](https://github.com/senaev/infra.senaev.com/actions/runs/50533446348/job/155926049031)
