@@ -92,6 +92,7 @@ function getNextOccurrence(current: ReminderFields, next: ReminderFields): Remin
 
     return {
         ...next,
+        blockId: null,
         status: 'open',
         closedDate: null,
         date: getNextRecurrenceDueDate({

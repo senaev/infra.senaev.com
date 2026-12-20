@@ -1,5 +1,4 @@
 import { type DateString, isDateString } from '../types/Time/DateString/DateString';
-import { omitKeys } from '../utils/Object/omitKeys/omitKeys';
 
 import { validateRecurrence } from './reminderRecurrence';
 
@@ -30,6 +29,8 @@ export const REMINDER_PRIORITIES = [
 export type ReminderPriority = typeof REMINDER_PRIORITIES[number];
 
 export type ReminderFields = {
+    indentation: string;
+    blockId: string | null;
     status: ReminderStatus;
     description: string;
     /** Who created the reminder: `🌱 <source>` at the end of the description. */
@@ -43,13 +44,8 @@ export type ReminderFields = {
     recurrence: string | null;
 };
 
-export type ParsedReminder = ReminderFields & {
-    indentation: string;
-    blockId: string | null;
-};
-
 export type ReminderLineParseResult =
-    | { ok: true; reminder: ParsedReminder; isTopLevel: boolean }
+    | { ok: true; reminder: ReminderFields; isTopLevel: boolean }
     | { ok: false; error: string };
 
 const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
@@ -76,8 +72,10 @@ const STATUS_BY_SYMBOL: Readonly<Record<string, ReminderStatus>> = {
 
 const SOURCE_EMOJI = '🌱';
 
-/** The Tasks plugin reminder regex: indentation or callout `>`, a list marker, a checkbox. */
-const REMINDER_LINE = /^([\s\t>]*)([-*+]|[0-9]+[.)]) +\[(.)\] *(.*)$/u;
+/** A reminder starts with optional indentation, a dash and a checkbox. */
+export const REMINDER_LINE_START = /^([ \t]*)- +\[(.)\]/u;
+
+const REMINDER_LINE = new RegExp(`${REMINDER_LINE_START.source} *(.*)$`, 'u');
 
 const BLOCK_LINK = / \^([a-zA-Z0-9-]+)$/u;
 
@@ -229,8 +227,7 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
 
     const [
         ,
-        listContext = '',
-        listMarker = '',
+        indentation = '',
         statusSymbol = '',
         body = '',
     ] = match;
@@ -278,9 +275,9 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
 
     return {
         ok: true,
-        isTopLevel: listContext === '' && listMarker === '-',
+        isTopLevel: indentation === '',
         reminder: {
-            indentation: /^[ \t]*/u.exec(listContext)?.[0] ?? '',
+            indentation,
             blockId: blockLink?.[1] ?? null,
             status,
             description,
@@ -294,9 +291,8 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
 }
 
 /** The line in the order the Tasks plugin itself writes the fields. */
-export function serializeReminder(reminder: ReminderFields | ParsedReminder): string {
-    const indentation = 'indentation' in reminder ? reminder.indentation : '';
-    const blockId = 'blockId' in reminder ? reminder.blockId : null;
+export function serializeReminder(reminder: ReminderFields): string {
+    const { indentation, blockId } = reminder;
     const closedEmoji = reminder.status === 'cancelled' ? '❌' : '✅';
     const parts = [
         `${indentation}- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
@@ -323,15 +319,15 @@ export type ReminderEditBlocker = {
  * so that rewriting it cannot change or drop anything the owner wrote.
  */
 export function findReminderEditBlocker(line: string, parsed: Extract<ReminderLineParseResult, { ok: true }>): ReminderEditBlocker | null {
-    const fields = omitKeys(parsed.reminder, [
-        'indentation',
-        'blockId',
-    ]);
-    const expected = serializeReminder(fields);
+    const expected = serializeReminder({
+        ...parsed.reminder,
+        indentation: '',
+        blockId: null,
+    });
 
     if (!parsed.isTopLevel) {
         return {
-            reason: 'Only a top-level "- [ ]" reminder can be edited, not a nested, callout or numbered one',
+            reason: 'The edit tool requires a top-level "- [ ]" reminder',
             expected,
             actual: line,
         };
@@ -349,6 +345,8 @@ export function findReminderEditBlocker(line: string, parsed: Extract<ReminderLi
 }
 
 const REMINDER_FIELD_KEYS: ReadonlyArray<keyof ReminderFields> = [
+    'indentation',
+    'blockId',
     'status',
     'description',
     'source',

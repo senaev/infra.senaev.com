@@ -11,6 +11,8 @@ import {
 } from './reminderLine';
 
 const OPEN: ReminderFields = {
+    indentation: '',
+    blockId: null,
     status: 'open',
     description: '',
     source: null,
@@ -32,7 +34,7 @@ function parse(line: string) {
 
 describe('reminder line formatting', () => {
     test('preserves spaces and tabs before a standard dash and keeps the block link', () => {
-        const line = '  \t* [ ] Buy milk ^groceries';
+        const line = '  \t- [ ] Buy milk ^groceries';
         const parsed = parse(line);
         const serialized = serializeReminder(parsed.reminder);
 
@@ -42,7 +44,7 @@ describe('reminder line formatting', () => {
             indentation: '  \t',
             blockId: 'groceries',
         });
-        expect(serialized).toBe('  \t- [ ] Buy milk ^groceries');
+        expect(serialized).toBe(line);
     });
 });
 
@@ -119,8 +121,6 @@ describe('parseReminderLine', () => {
         expect(parsed.reminder).toEqual({
             ...OPEN,
             ...fields,
-            indentation: '',
-            blockId: null,
         });
         const serializedReminder = serializeReminder(parsed.reminder);
 
@@ -181,8 +181,6 @@ describe('parseReminderLine', () => {
             description: 'Pay #money',
             priority: 'high',
             date: '2026-11-01',
-            indentation: '',
-            blockId: null,
         });
         const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
 
@@ -203,19 +201,26 @@ describe('parseReminderLine', () => {
         });
     });
 
-    test('nested, callout and numbered reminders are listed but cannot be edited', () => {
-        for (const line of [
-            '\t- [ ] Nested',
-            '> - [ ] In a callout',
-            '1. [ ] Numbered',
-        ]) {
-            const parsed = parse(line);
+    test('reads indented reminders and requires a top-level reminder for tool edits', () => {
+        const line = '\t- [ ] Nested';
+        const parsed = parse(line);
+        const blocker = findReminderEditBlocker(line, parsed);
 
-            const updatedText = line.replace(/^.*\] /u, '');
+        expect(parsed.reminder.description).toBe('Nested');
+        expect(blocker?.expected).toBe('- [ ] Nested');
+    });
 
-            expect(parsed.reminder.description).toBe(updatedText);
-            expect(findReminderEditBlocker(line, parsed)?.expected).toBe(`- [ ] ${parsed.reminder.description}`);
-        }
+    test.each([
+        '* [ ] Asterisk bullet',
+        '  + [ ] Plus bullet',
+        '1. [ ] Numbered item',
+        '1) [ ] Numbered item',
+        '> - [ ] Quote',
+        '[ ] Checkbox alone',
+    ])('requires a dash after the indentation in %s', (line) => {
+        const parsed = parseReminderLine(line);
+
+        expect(parsed).toBeNull();
     });
 
     test('a double space before the source cannot be edited', () => {

@@ -4,7 +4,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
-import type { ParsedReminder, ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import type { ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { omitKeys } from 'senaev-utils/src/utils/Object/omitKeys/omitKeys';
@@ -28,7 +28,7 @@ export type VaultReminder = {
     /** The hash of the whole file, for `expectedHash` of the reminder write tools. */
     hash: string;
     raw: string;
-} & ReminderFields;
+} & Omit<ReminderFields, 'indentation' | 'blockId'>;
 
 export type ReminderParseError = {
     path: string;
@@ -37,7 +37,7 @@ export type ReminderParseError = {
     error: string;
 };
 
-export function toVaultReminder(path: string, hash: string, reminderLine: ReminderLine & { reminder: ParsedReminder }): VaultReminder {
+export function toVaultReminder(path: string, hash: string, reminderLine: ReminderLine & { reminder: ReminderFields }): VaultReminder {
     const fields = omitKeys(reminderLine.reminder, [
         'indentation',
         'blockId',

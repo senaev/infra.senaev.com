@@ -38,6 +38,8 @@ function parseRemindersCreateInput(input: unknown): RemindersCreateCommandInput 
         blankLinesBefore: readBlankLines(args, 'blankLinesBefore'),
         blankLinesAfter: readBlankLines(args, 'blankLinesAfter'),
         reminder: {
+            indentation: '',
+            blockId: null,
             status: 'open',
             description: requiredNonEmptyString(args, 'description', REMINDER_WRITE_LIMITS.maxDescriptionLength),
             source: optionalString(args, 'source', REMINDER_WRITE_LIMITS.maxSourceLength) ?? DEFAULT_SOURCE,

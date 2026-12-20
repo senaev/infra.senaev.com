@@ -1,4 +1,6 @@
-import { parseReminderLine, type ReminderLineParseResult } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import {
+    parseReminderLine, REMINDER_LINE_START, type ReminderLineParseResult,
+} from 'senaev-utils/src/obsidianReminders/reminderLine';
 
 import { findRawBlocks, isLineInRawBlock } from '../markdown/rawBlocks';
 
@@ -10,11 +12,10 @@ export type ReminderLine = {
 };
 
 /** A cheap test before the Markdown parse, which most notes without reminders can skip. */
-const MAYBE_REMINDER = /^[\s>]*(?:[-*+]|\d+[.)]) +\[.\]/mu;
+const MAYBE_REMINDER = new RegExp(REMINDER_LINE_START, 'mu');
 
 /**
- * Every reminder line of a note, as the Tasks plugin finds them: lines in frontmatter, code
- * and HTML blocks are not reminders.
+ * Every reminder line outside frontmatter and raw Markdown blocks.
  */
 export function findReminderLines(content: string): ReminderLine[] {
     if (!MAYBE_REMINDER.test(content)) {

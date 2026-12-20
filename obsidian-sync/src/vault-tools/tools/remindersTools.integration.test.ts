@@ -41,6 +41,8 @@ describe('remindersListTool', () => {
                 '```',
                 '> - [ ] in a callout',
                 '- [ ] Call mom 📅 2027-03-00',
+                '* [ ] with an asterisk',
+                '\t- [ ] nested ^test-block',
                 '',
             ].join('\n'),
             '_templates/Daily.md': '- [ ] template reminder\n',
@@ -54,7 +56,7 @@ describe('remindersListTool', () => {
         expect(remindersItems).toEqual([
             'b.md:2 B urgent',
             'a.md:4 A done',
-            'a.md:8 in a callout',
+            'a.md:11 nested',
             'b.md:1 B one',
         ]);
         expect(result.parseErrors).toEqual({
