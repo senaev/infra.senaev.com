@@ -37,9 +37,3 @@ Start every commit message and every pull request title with the GitMoji
 task description suggests one, use it; otherwise choose based on the diff.
 
 Example: `🐛 Fix login redirect loop`
-
-## Permissions
-
-- Within the user's requested scope, do not ask again to create or switch branches, commit,
-  push the working branch or open a pull request.
-- Ask the user before a command that deletes: `rm -r`, `git reset --hard`, `git branch -D`.
