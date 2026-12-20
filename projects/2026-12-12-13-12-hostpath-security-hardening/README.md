@@ -40,7 +40,8 @@ Findings, most severe first (status in [Plan](#plan)):
    the bot token.
 6. **Agent HOME folders are not per workspace:** `volumes/claude-code`, `volumes/codex`,
    `volumes/opencode-data` lack the workspace name.
-7. **xray-hysteria reads Traefik's `acme.json`** (all TLS private keys) read-only.
+7. **xray-hysteria mounted Traefik's `acme.json`** read-only, exposing all private keys in the
+   node's ACME store to the VPN pod.
 8. **Traefik runs as root** with default capabilities.
 9. **`DirectoryOrCreate` almost everywhere** silently creates a folder on a typo or a missing disk.
 10. **More root containers** with writable hostPaths: linuxserver images, MinIO, ClickHouse.
@@ -79,8 +80,13 @@ workspace pods' dropped capabilities and seccomp.
      the file into place, then restores its `auth.json` symlink.
    - [x] verify the shared file mode after a fresh production device login (2026-12-20).
    - [ ] verify that Remote Control recovers after logging out and back in through Telegram.
-4. [ ] **Traefik and xray-hysteria:** Traefik non-root with `NET_BIND_SERVICE` only; a certificate
-   for xray-hysteria's own hostname instead of all of `acme.json`.
+4. [ ] **Traefik and xray-hysteria**
+   - [x] Isolate xray-hysteria's TLS key ([#530](https://github.com/senaev/infra.senaev.com/pull/530/changes),
+     deployed and verified on 2026-12-20). A dedicated exporter on FirstVDS reads Traefik's ACME
+     store and atomically publishes a `0600` PEM bundle for `senaev.ru`. A NetworkPolicy denies
+     ingress and egress for the exporter, and service account token automount is disabled. Xray
+     mounts only the export directory, read-only. Traefik still issues and renews the certificate.
+   - [ ] Run Traefik as a non-root user with only `NET_BIND_SERVICE`.
 5. [ ] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped
    capabilities, `type: Directory` for paths that must exist.
 6. [ ] **Node level** (sensitive nodes: ask first, one node at a time): `nosuid,nodev` on the
@@ -102,11 +108,20 @@ existing devices or provides a code for the first device. The prompt API can mak
 Ready while the remote-control daemon still waits for credentials. Repeat these checks when
 upgrading the Codex CLI.
 
+For xray-hysteria, confirm that the rendered Xray pod mounts only its own export directory
+read-only and that both Xray and the exporter are Ready. Check profile 1 against its direct
+control in [Grafana](https://grafana.senaev.com/d/vpn-probes/vpn-probes-e28094-russia), including
+requests after the first hourly certificate reread is due.
+
 ## Result
 
 Steps 1 and 2, workspace folder naming, and Telegram login HOME isolation are complete. The
 Telegram bot handled a live `/codex_pair` after #526. On 2026-12-20, a fresh Telegram login
 published a new shared `auth.json` with mode `0600`, the Codex agent's symlink resolved to it,
 and `codex login status` confirmed a ChatGPT login. The running daemon reported Remote Control
-as `disabled` after the login. Recovery of pairing after re-login and steps 4–6 remain open.
-See [project-worklog.md](project-worklog.md).
+as `disabled` after the login. Recovery of pairing after re-login remains open.
+
+Xray's TLS key isolation is deployed. In the first 70 minutes, FirstVDS Hysteria2 passed all 25 VPN
+probes, including three after the first hourly reread was due. Xray and the exporter stayed Ready
+with zero restarts. A production certificate renewal remains unverified. Traefik's non-root
+migration and steps 5–6 remain open. See [project-worklog.md](project-worklog.md).
