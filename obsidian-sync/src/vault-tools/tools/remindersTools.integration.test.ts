@@ -415,7 +415,7 @@ describe('remindersUpdateTool', () => {
     });
 
     it('refuses a reminder that is not in our format and returns the expected and actual line', async () => {
-        const content = '- [ ] Plan ⏳ 2026-11-01\n\t- [ ] Nested\ntext\n- [ ] Recurring 🔁 every week\n- [ ] Plain\n';
+        const content = '- [ ] Plan 📅 2026-11-01 ⏫\n\t- [ ] Nested\ntext\n- [ ] Recurring 🔁 every week\n- [ ] Plain\n';
         const testVault = await vaultWith({ 't.md': content });
         const base = {
             path: 't.md',
@@ -431,8 +431,8 @@ describe('remindersUpdateTool', () => {
         await expect(remindersUpdateResult7).rejects.toMatchObject({
             code: 'invalid_arguments',
             details: {
-                expected: '- [ ] Plan',
-                actual: '- [ ] Plan ⏳ 2026-11-01',
+                expected: '- [ ] Plan ⏫ 📅 2026-11-01',
+                actual: '- [ ] Plan 📅 2026-11-01 ⏫',
             },
         });
         const remindersUpdateResult4 = remindersUpdateTool(testVault.config, {

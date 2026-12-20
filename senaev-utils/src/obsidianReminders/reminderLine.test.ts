@@ -187,18 +187,28 @@ describe('parseReminderLine', () => {
         expect(findReminderEditBlockerResult).toMatchObject({ expected: '- [ ] Pay #money ⏫ 📅 2026-11-01' });
     });
 
-    test('a line with an unsupported field cannot be edited', () => {
-        const line = '- [ ] Plan the trip ⏳ 2026-11-01 📅 2026-11-05';
+    test.each([
+        '🛫 2026-11-01',
+        '⏳ 2026-11-01',
+        '⌛ 2026-11-01',
+        '📆 2026-11-01',
+        '🗓️ 2026-11-01',
+        '➕ 2026-11-01',
+        '🏁 delete',
+        '⛔ other-reminder',
+        '🆔 trip',
+    ])('keeps %s in the description', (text) => {
+        const line = `- [ ] Plan the trip ${text} 📅 2026-11-05`;
         const parsed = parse(line);
 
-        expect(parsed.reminder.dueDate).toBe('2026-11-05');
-        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
-
-        expect(findReminderEditBlockerResult).toEqual({
-            reason: expect.any(String),
-            expected: '- [ ] Plan the trip 📅 2026-11-05',
-            actual: line,
+        expect(parsed.reminder).toEqual({
+            ...OPEN,
+            description: `Plan the trip ${text}`,
+            dueDate: '2026-11-05',
         });
+        const serialized = serializeReminder(parsed.reminder);
+
+        expect(serialized).toBe(line);
     });
 
     test('reads indented reminders and requires a top-level reminder for tool edits', () => {

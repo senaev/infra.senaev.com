@@ -1,15 +1,13 @@
 import type { TFile } from 'obsidian';
 import { DAILY_NOTE_FOLDER } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { DATE_STRING } from 'senaev-utils/src/types/Time/DateString/DateString';
 
 /** Vault-root folder that periodic daily notes live in; shared with obsidian-sync. */
 export { DAILY_NOTE_FOLDER };
 
-/** Matches daily note basenames such as `2026-08-01`. */
-const DAILY_NOTE_BASENAME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 /** Whether `value` is a bare `YYYY-MM-DD` daily note date, e.g. `2026-08-01`. */
 export function isDailyNoteDateString(value: string): boolean {
-	return DAILY_NOTE_BASENAME_PATTERN.test(value);
+	return DATE_STRING.test(value);
 }
 
 /** Formats `date` as `YYYY-MM-DD`, using local (not UTC) date parts. */
@@ -39,7 +37,7 @@ export function getDailyNoteDate(file: TFile | null): Date | null {
 		return null;
 	}
 
-	const match = DAILY_NOTE_BASENAME_PATTERN.exec(file.basename);
+	const match = DATE_STRING.exec(file.basename);
 	if (!match) {
 		return null;
 	}
