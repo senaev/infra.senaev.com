@@ -8,7 +8,8 @@ import type { Bytes } from '../types/Bytes/Bytes';
 /** The largest text file that the tools edit. */
 export const MAX_TEXT_FILE_BYTES: Bytes = 5 * 1024 * 1024;
 
-export const DEFAULT_READ_TEXT_FILE_MAX_BYTES: Bytes = 25 * 1024 * 1024;
+/** Default size limit for reading files. */
+export const MAX_FILE_BYTES: Bytes = 25 * 1024 * 1024;
 
 /**
  * Decodes the bytes of a text file, or fails when they are not one: larger than `maxBytes`, not
@@ -60,7 +61,7 @@ export function assertWritableText(text: string): void {
 
 /** Reads a text file with the checks of `decodeTextFile` and a default size limit of 25 MiB. */
 export async function readTextFile({
-    path, execution, maxBytes = DEFAULT_READ_TEXT_FILE_MAX_BYTES,
+    path, execution, maxBytes = MAX_FILE_BYTES,
 }: {
     path: AbsolutePath;
     execution: CommandExecution;

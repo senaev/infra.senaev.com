@@ -13,7 +13,9 @@ import { walkDirectory } from '../utils/fs/walkDirectory/walkDirectory';
 import { createFileIfNotExists, replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { createFileDiffAsync } from './createFileDiffAsync';
-import { MAX_TEXT_FILE_BYTES, readTextFile } from './readTextFile';
+import {
+    MAX_FILE_BYTES, MAX_TEXT_FILE_BYTES, readTextFile,
+} from './readTextFile';
 import { prepareNewFilePath } from './rootRelativePath';
 import { replaceExactlyOnceAsync } from './textEdits';
 import { withExclusiveFileWrite } from './withExclusiveFileWrite';
@@ -118,7 +120,7 @@ describe('explicit file execution capabilities', () => {
         const execution = createCommandExecution();
 
         await writeFile(path, '');
-        await truncate(path, 25 * 1024 * 1024 + 1);
+        await truncate(path, MAX_FILE_BYTES + 1);
 
         const text = readTextFile({
             path,

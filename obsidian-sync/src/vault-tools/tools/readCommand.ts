@@ -1,10 +1,10 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { READ_LIMITS } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
-import { MAX_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
+import { MAX_FILE_BYTES, MAX_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import {
-    decodeText, hashBytes, MAX_FILE_BYTES, readFileBytes, resolveExistingFile,
+    decodeText, hashBytes, readFileBytes, resolveExistingFile,
 } from '../access/vaultFiles';
 import { normalizeVaultPath, isNotePath } from '../access/vaultAccess';
 import { walkVault } from '../access/walkVault';
