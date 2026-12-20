@@ -123,7 +123,7 @@ describe('GET /diary-tracking-items', () => {
 describe('GET /diary-tracking-items/explanation', () => {
     const notePath = 'metrics/Daily focus.md';
     const description = 'Rate how focused you felt throughout the day.';
-    const keyQuestion = 'How focused were you?';
+    const keyQuestion = 'Which tasks held your [attention](https://example.com/focus)?';
     const guidance = '- Rate the whole day.';
     const ratings = Array.from({ length: 11 }, (_, value) => {
         return {
@@ -158,9 +158,26 @@ describe('GET /diary-tracking-items/explanation', () => {
         '',
     ].join('\n');
 
-    it('finds the note by score id and returns the description, full rating scale and guidance as fields', async () => {
+    it.each([
+        {
+            format: 'plain Markdown',
+            input: note,
+            name: 'Daily focus',
+        },
+        {
+            format: 'formatted headings and rating values',
+            input: note.replace('# Daily focus', '# **Daily focus**')
+                .replace('## Description', '## **Description**')
+                .replace('## Key question', '## *Key* question')
+                .replace('## Ratings', '## `Ratings`')
+                .replace('Score | Meaning', '**Score** | Mean&#105;ng')
+                .replace('7 | Meaning of 7.', '**7** | Meaning of 7.')
+                .replace('5 | Meaning of 5.', '`5` | Meaning of 5.'),
+            name: '**Daily focus**',
+        },
+    ])('finds the note by score id and returns the explanation for $format', async ({ input, name }) => {
         const { server: app } = await serverWith({
-            [notePath]: note.replaceAll('\n', '\r\n'),
+            [notePath]: input.replaceAll('\n', '\r\n'),
         });
 
         const response = await app.inject({
@@ -171,7 +188,7 @@ describe('GET /diary-tracking-items/explanation', () => {
 
         expect(response.statusCode).toBe(200);
         expect(body).toEqual({
-            name: 'Daily focus',
+            name,
             description,
             keyQuestion,
             ratings,
@@ -247,8 +264,13 @@ describe('GET /diary-tracking-items/explanation', () => {
         },
         {
             find: '10 | Meaning of 10.',
-            replace: '11 | Out of range.',
+            replace: '**11** | Out of range.',
             message: 'A rating must be a whole number from 0 to 10',
+        },
+        {
+            find: '10 | Meaning of 10.',
+            replace: '10 | <!-- TODO: describe this rating -->',
+            message: 'Rating 10 has no meaning',
         },
     ])('rejects a note when $message', async ({
         find, replace, message,

@@ -1,5 +1,5 @@
 import type {
-    Heading, Node, RootContent,
+    Heading, Node, Paragraph, PhrasingContent, RootContent, TableCell,
 } from 'mdast';
 import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import type { DiaryTrackingItemExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
@@ -11,7 +11,23 @@ type Section = { heading: Heading; blocks: RootContent[] };
 
 type ParseResult = { explanation: DiaryTrackingItemExplanation } | { issues: ValidationIssue[] };
 
-function sourceText(note: string, nodes: readonly Node[]): string {
+function parsedText(node: Heading | Paragraph | PhrasingContent | TableCell): string {
+    if ('children' in node) {
+        return node.children.map(parsedText).join('');
+    }
+
+    if (node.type === 'text' || node.type === 'inlineCode') {
+        return node.value;
+    }
+
+    return 'alt' in node ? node.alt ?? '' : '';
+}
+
+function isNonemptyParagraph(node: RootContent | undefined): boolean {
+    return node?.type === 'paragraph' && parsedText(node).trim() !== '';
+}
+
+function originalMarkdown(note: string, nodes: readonly Node[]): string {
     const start = nodes[0]?.position?.start.offset;
     const end = nodes.at(-1)?.position?.end.offset;
 
@@ -44,7 +60,7 @@ function readRatings({
         header,
         ...rows
     ] = table.children;
-    const columns = header?.children.map((cell) => sourceText(note, cell.children));
+    const columns = header?.children.map((cell) => parsedText(cell).trim());
 
     if (columns?.length !== 2 || columns[0] !== 'Score' || columns[1] !== 'Meaning') {
         addIssue(issues, 'The ratings table must have Score and Meaning columns', header ?? table);
@@ -64,7 +80,7 @@ function readRatings({
             continue;
         }
 
-        const scoreText = sourceText(note, score.children);
+        const scoreText = parsedText(score).trim();
         const value = Number(scoreText);
         const inRange = value >= DIARY_SCORE_MIN && value <= DIARY_SCORE_MAX;
 
@@ -79,16 +95,14 @@ function readRatings({
         }
 
         seen.add(value);
-        const description = sourceText(note, meaning.children);
-
-        if (description === '') {
+        if (parsedText(meaning).trim() === '') {
             addIssue(issues, `Rating ${value} has no meaning`, row);
             continue;
         }
 
         ratings.push({
             value,
-            description,
+            description: originalMarkdown(note, meaning.children),
         });
     }
 
@@ -106,12 +120,12 @@ export function parseDiaryScoreExplanation(content: string): ParseResult {
     const note = content.replaceAll('\r\n', '\n');
     const { children } = parseMarkdown(note);
     const blocks = children[0]?.type === 'yaml' ? children.slice(1) : children;
-    const [title] = blocks;
+    const [firstBlock] = blocks;
+    const title = firstBlock?.type === 'heading' && firstBlock.depth === 1 ? firstBlock : undefined;
     const issues: ValidationIssue[] = [];
-    const name = title?.type === 'heading' && title.depth === 1 ? sourceText(note, title.children) : '';
 
-    if (name === '') {
-        addIssue(issues, 'The note must start with a level-one title', title);
+    if (title === undefined || parsedText(title).trim() === '') {
+        addIssue(issues, 'The note must start with a level-one title', firstBlock);
     }
 
     const headings = blocks.flatMap((block, index) => block.type === 'heading' && block.depth < 3
@@ -136,7 +150,7 @@ export function parseDiaryScoreExplanation(content: string): ParseResult {
             continue;
         }
 
-        const heading = sourceText(note, block.children);
+        const heading = parsedText(block).trim();
         const matches = sections.get(heading) ?? [];
 
         matches.push({
@@ -166,16 +180,16 @@ export function parseDiaryScoreExplanation(content: string): ParseResult {
     const scale = requiredSection('Ratings');
     const guidance = requiredSection('Guidance');
 
-    if (description !== undefined && !description.blocks.some((block) => block.type === 'paragraph')) {
+    if (description !== undefined && !description.blocks.some(isNonemptyParagraph)) {
         addIssue(issues, 'Description must contain a paragraph', description.heading);
     }
 
-    if (question !== undefined && (question.blocks.length !== 1 || question.blocks[0]?.type !== 'paragraph')) {
+    if (question !== undefined && (question.blocks.length !== 1 || !isNonemptyParagraph(question.blocks[0]))) {
         addIssue(issues, 'Key question must contain one paragraph', question.heading);
     }
 
     const hasGuidanceBullet = guidance?.blocks.some((block) =>
-        block.type === 'list' && block.ordered !== true && block.children.some((item) => item.children.some((child) => child.type === 'paragraph')));
+        block.type === 'list' && block.ordered !== true && block.children.some((item) => item.children.some(isNonemptyParagraph)));
 
     if (guidance !== undefined && !hasGuidanceBullet) {
         addIssue(issues, 'Guidance must contain at least one nonempty bullet', guidance.heading);
@@ -195,11 +209,11 @@ export function parseDiaryScoreExplanation(content: string): ParseResult {
 
     return {
         explanation: {
-            name,
-            description: sourceText(note, description?.blocks ?? []),
-            keyQuestion: sourceText(note, question?.blocks ?? []),
+            name: originalMarkdown(note, title?.children ?? []),
+            description: originalMarkdown(note, description?.blocks ?? []),
+            keyQuestion: originalMarkdown(note, question?.blocks ?? []),
             ratings,
-            guidance: sourceText(note, guidance?.blocks ?? []),
+            guidance: originalMarkdown(note, guidance?.blocks ?? []),
         },
     };
 }
