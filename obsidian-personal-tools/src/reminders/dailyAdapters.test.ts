@@ -31,7 +31,7 @@ void describe('toDailyReminder', () => {
 				path: 'notes/a.md',
 				status: 'cancelled',
 				priority: 'high',
-				date: '2026-10-01',
+				dueDate: '2026-10-01',
 				closedDate: '2026-10-02',
 			},
 		);

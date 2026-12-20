@@ -27,8 +27,7 @@ export type VaultReminder = {
     /** The hash of the whole file, for `expectedHash` of the reminder write tools. */
     hash: string;
     raw: string;
-    date: ReminderFields['dueDate'];
-} & Omit<ReminderFields, 'dueDate'>;
+} & ReminderFields;
 
 export type ReminderParseError = {
     path: string;
@@ -38,15 +37,12 @@ export type ReminderParseError = {
 };
 
 export function toVaultReminder(path: string, hash: string, reminderLine: ReminderLine & { reminder: ReminderFields }): VaultReminder {
-    const { dueDate, ...fields } = reminderLine.reminder;
-
     return {
         path,
         line: reminderLine.line,
         hash,
         raw: reminderLine.raw,
-        date: dueDate,
-        ...fields,
+        ...reminderLine.reminder,
     };
 }
 

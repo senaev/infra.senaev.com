@@ -81,8 +81,8 @@ export const VAULT_COMMAND_ARGUMENTS = {
         'queries',
         'match',
         'wholeWord',
-        'dateFrom',
-        'dateTo',
+        'dueDateFrom',
+        'dueDateTo',
         'closedFrom',
         'closedTo',
         'folder',
@@ -99,7 +99,7 @@ export const VAULT_COMMAND_ARGUMENTS = {
         'description',
         'source',
         'priority',
-        'date',
+        'dueDate',
         'recurrence',
     ],
     reminders_update: [
@@ -116,7 +116,7 @@ export const REMINDER_CHANGE_FIELDS = [
     'description',
     'source',
     'priority',
-    'date',
+    'dueDate',
     'closedDate',
     'recurrence',
 ] as const;

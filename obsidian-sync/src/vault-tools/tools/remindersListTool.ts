@@ -63,7 +63,7 @@ function parseRemindersListInput(input: unknown): RemindersListCommandInput {
         statuses: optionalEnumArray(args, 'status', REMINDER_STATUSES),
         priorities: optionalEnumArray(args, 'priority', REMINDER_PRIORITIES),
         textQuery: readTextQuery(args),
-        dates: readDayRange(args, 'dateFrom', 'dateTo'),
+        dueDates: readDayRange(args, 'dueDateFrom', 'dueDateTo'),
         closed: readDayRange(args, 'closedFrom', 'closedTo'),
         ...readPageArguments(args, REMINDERS_LIST_LIMITS),
     };

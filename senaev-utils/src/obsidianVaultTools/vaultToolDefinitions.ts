@@ -562,7 +562,7 @@ const diary_tracking_set: ToolDefinition = {
 const REMINDER_FORMAT_DESCRIPTION = [
     'Reminders are "- [ ]" lines in the emoji format of the Obsidian Tasks plugin.',
     'A reminder has: "status" (open, done, cancelled); "description"; "source", who created it, written as "🌱 <source>" (null when absent);',
-    '"priority" (highest 🔺, high ⏫, medium 🔼, normal (no emoji), low 🔽, lowest ⏬); "date" 📅, the day the reminder is for: from that day on, an open reminder shows in the daily note until it is closed;',
+    '"priority" (highest 🔺, high ⏫, medium 🔼, normal (no emoji), low 🔽, lowest ⏬); "dueDate" 📅, the day the reminder is for: from that day on, an open reminder shows in the daily note until it is closed;',
     '"closedDate", ✅ for done or ❌ for cancelled; "recurrence" 🔁 in the Tasks plugin wording, e.g. "every week", "every 3 months", "every 90 days when done".',
     'Reminder results include "indentation" (leading spaces or tabs) and "blockId" (the block identifier without "^", or null).',
     `Dates are YYYY-MM-DD; "today" is the owner's day in ${REMINDERS_TIME_ZONE}.`,
@@ -653,15 +653,15 @@ const reminders_list: ToolDefinition = {
                 type: 'boolean',
                 description: 'Match whole words only. Default: false.',
             },
-            dateFrom: {
+            dueDateFrom: {
                 type: 'string',
                 pattern: ISO_DAY_PATTERN,
-                description: 'Only reminders dated on or after this day; reminders without a date are left out.',
+                description: 'Only reminders due on or after this day. Reminders without a due date are excluded.',
             },
-            dateTo: {
+            dueDateTo: {
                 type: 'string',
                 pattern: ISO_DAY_PATTERN,
-                description: 'Only reminders dated on or before this day; reminders without a date are left out.',
+                description: 'Only reminders due on or before this day. Reminders without a due date are excluded.',
             },
             closedFrom: {
                 type: 'string',
@@ -690,7 +690,7 @@ const reminders_create: ToolDefinition = {
         `When the user names no note, follow the vault rule: path "${DEFAULT_REMINDERS_NOTE_PATH}", "afterLine": 0 and "blankLinesAfter": 1, so the reminder is the first line, separated by a blank line.`,
         'For another note, read it with obsidian-read and "lineNumbers": true, and choose the line to insert after. The reminder cannot go inside frontmatter, a code block, an HTML block or a table.',
         'Pass the note "hash" (from obsidian-read, obsidian-reminders_list or the previous reminder write) as "expectedHash"; if the note changed, the call fails with a conflict and you must read it again.',
-        'Set "date" only when the user gives a date or deadline. A recurring reminder needs "date".',
+        'Set "dueDate" only when the user gives a date or deadline. A recurring reminder needs "dueDate".',
         REMINDER_WRITE_RESULT_DESCRIPTION,
         VAULT_RULES,
     ].join(' '),
@@ -738,7 +738,7 @@ const reminders_create: ToolDefinition = {
                 ...PRIORITY_PROPERTY,
                 description: 'Default: "normal".',
             },
-            date: {
+            dueDate: {
                 type: 'string',
                 pattern: ISO_DAY_PATTERN,
                 description: 'The day the reminder is for, YYYY-MM-DD.',
@@ -767,7 +767,7 @@ const reminders_update: ToolDefinition = {
         REMINDER_FORMAT_DESCRIPTION,
         '"changes" is partial: a given field replaces the value, null clears it, and an omitted field stays.',
         'Done or cancelled without "closedDate" sets it to today; back to open clears it.',
-        'Completing a recurring reminder (it needs "date") adds its next occurrence on the line below, like the Tasks plugin: the next date counts from the current one, or from the completion day with "when done".',
+        'Completing a recurring reminder requires "dueDate" and adds its next occurrence on the line below. The next due date counts from the current one, or from the completion day with "when done".',
         'Only a top-level "- [ ]" reminder written exactly in this tool\'s format can be changed; otherwise the call fails and returns the line as written ("actual") and as this tool would write it ("expected"). Tell the user, do not edit it with obsidian-patch.',
         'Pass the note "hash" as "expectedHash"; if the note changed, the call fails with a conflict: list or read again to get the new line and hash.',
         'There is no delete: mark a reminder done or cancelled instead.',
@@ -812,7 +812,7 @@ const reminders_update: ToolDefinition = {
                         maxLength: REMINDER_WRITE_LIMITS.maxSourceLength,
                     },
                     priority: PRIORITY_PROPERTY,
-                    date: NULLABLE_DAY,
+                    dueDate: NULLABLE_DAY,
                     closedDate: NULLABLE_DAY,
                     recurrence: {
                         type: [

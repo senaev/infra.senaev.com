@@ -57,7 +57,7 @@ export function toDailyReminder(task: DailyFilterReminder): DailyReminder {
 		path: task.file.path,
 		status,
 		priority: toReminderPriority(task.priorityName),
-		date: task.dueDate?.format('YYYY-MM-DD') ?? null,
+		dueDate: task.dueDate?.format('YYYY-MM-DD') ?? null,
 		closedDate: closedOn?.format('YYYY-MM-DD') ?? null,
 	};
 }

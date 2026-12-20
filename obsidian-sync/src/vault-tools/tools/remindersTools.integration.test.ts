@@ -81,7 +81,7 @@ describe('remindersListTool', () => {
             description: 'B urgent',
             source: null,
             priority: 'high',
-            date: null,
+            dueDate: null,
             closedDate: null,
             recurrence: null,
         });
@@ -131,7 +131,10 @@ describe('remindersListTool', () => {
         });
 
         expect(listDescriptionsResult6).toEqual(['Pay rent']);
-        const listDescriptionsResult3 = await listDescriptions({ dateTo: '2026-11-15' });
+        const listDescriptionsResult3 = await listDescriptions({
+            dueDateFrom: '2026-11-01',
+            dueDateTo: '2026-11-15',
+        });
 
         expect(listDescriptionsResult3).toEqual(['Pay rent']);
         const listDescriptionsResult4 = await listDescriptions({ closedFrom: '2026-10-11' });
@@ -210,7 +213,7 @@ describe('remindersCreateTool', () => {
             afterLine: 0,
             blankLinesAfter: 1,
             description: 'Buy a [[Travel scale]]',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
         });
 
         const written = '- [ ] Buy a [[Travel scale]] 🌱 Agent 📅 2026-11-01\n\n- [ ] Old reminder 🌱 Alisa\n';
@@ -227,6 +230,7 @@ describe('remindersCreateTool', () => {
                 line: 1,
                 raw: '- [ ] Buy a [[Travel scale]] 🌱 Agent 📅 2026-11-01',
                 source: 'Agent',
+                dueDate: '2026-11-01',
                 hash: hashContent(written),
             },
         });
@@ -256,7 +260,7 @@ describe('remindersCreateTool', () => {
             afterLine: 4,
             description: 'Second',
             recurrence: 'every week',
-            date: '2026-11-02',
+            dueDate: '2026-11-02',
         });
 
         const nPath = testVault.path('n.md');
@@ -374,7 +378,7 @@ describe('remindersUpdateTool', () => {
         expect(result.nextOccurrence).toMatchObject({
             line: 3,
             status: 'open',
-            date: '2026-08-01',
+            dueDate: '2026-08-01',
         });
     });
 
@@ -402,7 +406,7 @@ describe('remindersUpdateTool', () => {
             expectedHash: done.hash,
             changes: {
                 status: 'open',
-                date: null,
+                dueDate: null,
                 description: 'Renamed reminder',
             },
         });
