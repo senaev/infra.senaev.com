@@ -14,7 +14,7 @@ import { createFileIfNotExists, replaceFileAtomically } from '../utils/fs/atomic
 
 import { createFileDiffAsync } from './createFileDiffAsync';
 import {
-    MAX_FILE_BYTES, MAX_TEXT_FILE_BYTES, readTextFile,
+    MAX_FILE_BYTES, MAX_EDITABLE_TEXT_FILE_BYTES, readTextFile,
 } from './readTextFile';
 import { prepareNewFilePath } from './rootRelativePath';
 import { replaceExactlyOnceAsync } from './textEdits';
@@ -145,7 +145,7 @@ describe('explicit file execution capabilities', () => {
         const textFile = readTextFile({
             path: joined,
             execution,
-            maxBytes: MAX_TEXT_FILE_BYTES,
+            maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
         });
 
         await expect(textFile).rejects.toBe(reason);

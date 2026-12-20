@@ -132,8 +132,8 @@ export function assertTextFileType(path: string): void {
 }
 
 /**
- * Decodes a text file of the vault with the checks of `decodeTextFile`. Edits allow
- * `MAX_TEXT_FILE_BYTES`; reading and moving a note allow up to `MAX_FILE_BYTES`.
+ * Decodes a vault text file with the checks of `decodeTextFile`. Edits use
+ * `MAX_EDITABLE_TEXT_FILE_BYTES`. Reading and moving a note allow up to `MAX_FILE_BYTES`.
  */
 export function decodeText({
     path, data, maxBytes,
