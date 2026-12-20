@@ -52,17 +52,18 @@ export function getNextReminderOccurrence(current: ReminderFields, next: Reminde
         return null;
     }
 
-    if (next.date === null || next.closedDate === null) {
-        throw invalidArguments('A recurring reminder needs "date" to be completed');
+    if (next.dueDate === null || next.closedDate === null) {
+        throw invalidArguments('A recurring reminder needs a due date to be completed');
     }
 
     return {
         ...next,
+        blockId: null,
         status: 'open',
         closedDate: null,
-        date: getNextRecurrenceDueDate({
+        dueDate: getNextRecurrenceDueDate({
             recurrence: next.recurrence,
-            date: next.date,
+            date: next.dueDate,
             completedOn: next.closedDate,
         }),
     };
@@ -99,15 +100,15 @@ export function changeReminderLineStatus({
     const fields = parts.fields.replace(CLOSED_DATE_FIELDS, '');
     const closedField = status === 'open' ? '' : ` ${CLOSED_EMOJI[status]} ${today}`;
     const changed = `${parts.beforeStatus}${STATUS_SYMBOL[status]}${parts.afterStatus}${fields}${closedField}${parts.blockLink}`;
-    const { recurrence, date } = current;
+    const { recurrence, dueDate } = current;
 
-    if (status !== 'done' || recurrence === null || date === null) {
+    if (status !== 'done' || recurrence === null || dueDate === null) {
         return [changed];
     }
 
     const nextDate = getNextRecurrenceDueDate({
         recurrence,
-        date,
+        date: dueDate,
         completedOn: today,
     });
     // The next occurrence is a new reminder, so it does not take the block link of this one.

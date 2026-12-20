@@ -1,7 +1,7 @@
 import { DATE_STRING, type DateString } from '../types/Time/DateString/DateString';
 
 import {
-    REMINDER_PRIORITIES, type ReminderPriority, type ReminderStatus,
+    REMINDER_PRIORITIES, type ReminderFields, type ReminderPriority,
 } from './reminderLine';
 
 // The reminder list of a daily note, shared by the senaev-personal-tools Obsidian plugin, which
@@ -46,18 +46,14 @@ export function isActiveDailyDate({ noteDate, today }: { noteDate: string; today
 
 export type DailyReminder = {
     path: string;
-    status: ReminderStatus;
-    priority: ReminderPriority;
-    date: DateString | null;
-    closedDate: DateString | null;
-};
+} & Pick<ReminderFields, 'status' | 'priority' | 'dueDate' | 'closedDate'>;
 
 /**
  * Whether a reminder belongs in the reminder list of the daily note for `noteDate`.
  *
  * A closed reminder is listed on the note of the day it was closed on. An open reminder is
- * listed only on the active note, when its date is on or before the note's day, or has no
- * date and normal or higher priority. Reminders in periodic notes are never listed.
+ * listed only on the active note, when its due date is on or before the note's day, or it has
+ * no due date and normal or higher priority. Reminders in periodic notes are never listed.
  */
 export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isActiveNote }: { noteDate: string; isActiveNote: boolean }): boolean {
     if (reminder.path.startsWith(PERIODIC_FOLDER_PREFIX)) {
@@ -72,8 +68,8 @@ export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isAct
         return false;
     }
 
-    if (reminder.date !== null) {
-        return reminder.date <= noteDate;
+    if (reminder.dueDate !== null) {
+        return reminder.dueDate <= noteDate;
     }
 
     return PRIORITIES_LISTED_WITHOUT_DUE_DATE.includes(reminder.priority);

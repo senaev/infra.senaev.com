@@ -6,7 +6,10 @@ import type { AbsolutePath } from '../types/Path/AbsolutePath';
 import type { Bytes } from '../types/Bytes/Bytes';
 
 /** The largest text file that the tools edit. */
-export const MAX_TEXT_FILE_BYTES: Bytes = 5 * 1024 * 1024;
+export const MAX_EDITABLE_TEXT_FILE_BYTES: Bytes = 5 * 1024 * 1024;
+
+/** Default read limit and size limit for vault file transfers. */
+export const MAX_FILE_BYTES: Bytes = 25 * 1024 * 1024;
 
 /**
  * Decodes the bytes of a text file, or fails when they are not one: larger than `maxBytes`, not
@@ -38,13 +41,12 @@ export function decodeTextFile(data: Uint8Array, maxBytes: Bytes): string {
 }
 
 /**
- * Fails like `decodeTextFile` would on reading `text` back: over `MAX_TEXT_FILE_BYTES`, with a NUL
- * character, or with a lone surrogate, which UTF-8 cannot encode. Check new content with it before
- * writing, so the write never leaves a file that the tools cannot read as text.
+ * Checks text before writing so the tools can read it back. Rejects text over
+ * `MAX_EDITABLE_TEXT_FILE_BYTES`, NUL characters, and lone surrogates that UTF-8 cannot encode.
  */
 export function assertWritableText(text: string): void {
-    if (Buffer.byteLength(text) > MAX_TEXT_FILE_BYTES) {
-        throw new CommandError('file_too_large', `The text file would be larger than ${MAX_TEXT_FILE_BYTES / 1024 / 1024} MB`);
+    if (Buffer.byteLength(text) > MAX_EDITABLE_TEXT_FILE_BYTES) {
+        throw new CommandError('file_too_large', `The text file would be larger than ${MAX_EDITABLE_TEXT_FILE_BYTES / 1024 / 1024} MB`);
     }
 
     if (!text.isWellFormed()) {
@@ -56,13 +58,13 @@ export function assertWritableText(text: string): void {
     }
 }
 
-/** Reads a text file of at most `maxBytes` with the checks of `decodeTextFile`. */
+/** Reads a text file with the checks of `decodeTextFile` and a default size limit of 25 MiB. */
 export async function readTextFile({
-    path, execution, maxBytes,
+    path, execution, maxBytes = MAX_FILE_BYTES,
 }: {
     path: AbsolutePath;
     execution: CommandExecution;
-    maxBytes: Bytes;
+    maxBytes?: Bytes;
 }): Promise<string> {
     await execution.checkpoint();
     try {

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
 import type { ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
@@ -13,7 +13,6 @@ import { isNotePath } from '../access/vaultAccess';
 import { type PathError, walkVault } from '../access/walkVault';
 import { matchesNoteScope, type NoteScope } from '../noteScope';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
-import { MAX_FILE_BYTES } from '../access/vaultFiles';
 
 import { findReminderLines, type ReminderLine } from './findReminderLines';
 

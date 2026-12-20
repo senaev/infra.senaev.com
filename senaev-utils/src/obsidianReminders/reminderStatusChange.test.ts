@@ -13,7 +13,6 @@ describe('splitReminderLine', () => {
     test.each([
         '- [ ] Pay the rent 🔺 🔁 every month 📅 2027-01-01',
         '\t\t- [x] Nested #tag ✅ 2026-12-01 ^abc-1',
-        '> 1. [-] In a callout ❌ 2026-12-01',
         '- [ ]\tTab after the checkbox',
         '- [ ] ',
     ])('cuts "%s" into parts that join back into it', (line) => {
@@ -136,6 +135,7 @@ describe('changeReminderLineStatus', () => {
 
     test.each([
         'Not a reminder',
+        '> 1. [-] In a callout ❌ 2026-12-01',
         '- [?] Unknown status',
         '- [ ] Bad date 📅 2026-02-30',
     ])('returns null for "%s"', (line) => {
@@ -151,11 +151,13 @@ describe('changeReminderLineStatus', () => {
 
 describe('applyReminderChanges', () => {
     const open = {
+        indentation: '',
+        blockId: null,
         status: 'open' as const,
         description: 'Something',
         source: null,
         priority: 'normal' as const,
-        date: null,
+        dueDate: null,
         closedDate: null,
         recurrence: null,
     };

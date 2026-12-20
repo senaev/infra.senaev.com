@@ -3,15 +3,21 @@ import {
 } from 'vitest';
 
 import {
-    findReminderEditBlocker, findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
+    findReminderEditBlocker,
+    findReminderFieldsError,
+    parseReminderLine,
+    serializeReminder,
+    type ReminderFields,
 } from './reminderLine';
 
 const OPEN: ReminderFields = {
+    indentation: '',
+    blockId: null,
     status: 'open',
     description: '',
     source: null,
     priority: 'normal',
-    date: null,
+    dueDate: null,
     closedDate: null,
     recurrence: null,
 };
@@ -25,6 +31,22 @@ function parse(line: string) {
 
     return result;
 }
+
+describe('reminder line formatting', () => {
+    test('preserves spaces and tabs before a standard dash and keeps the block link', () => {
+        const line = '  \t- [ ] Buy milk ^groceries';
+        const parsed = parse(line);
+        const serialized = serializeReminder(parsed.reminder);
+
+        expect(parsed.reminder).toEqual({
+            ...OPEN,
+            description: 'Buy milk',
+            indentation: '  \t',
+            blockId: 'groceries',
+        });
+        expect(serialized).toBe(line);
+    });
+});
 
 // Verbatim lines from the vault, see "Examples from the vault" in
 // projects/2026-10-16-16-48-obsidian-reminder-manager-for-mcp/README.md.
@@ -55,7 +77,7 @@ const VAULT_EXAMPLES: Array<[string, Partial<ReminderFields>]> = [
             status: 'cancelled',
             description: 'check if new tasks logic works at friday',
             source: 'Obsidian Tasks',
-            date: '2026-07-17',
+            dueDate: '2026-07-17',
             closedDate: '2026-07-11',
         },
     ],
@@ -65,7 +87,7 @@ const VAULT_EXAMPLES: Array<[string, Partial<ReminderFields>]> = [
             description: 'Reimburse mobile phone',
             priority: 'high',
             recurrence: 'every month',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
         },
     ],
     [
@@ -74,7 +96,7 @@ const VAULT_EXAMPLES: Array<[string, Partial<ReminderFields>]> = [
             status: 'done',
             description: 'Reimburse kindergarten',
             recurrence: 'every 3 months',
-            date: '2026-05-01',
+            dueDate: '2026-05-01',
             closedDate: '2026-06-25',
         },
     ],
@@ -83,7 +105,7 @@ const VAULT_EXAMPLES: Array<[string, Partial<ReminderFields>]> = [
         {
             description: 'Fill the last quarter [[My Career - raw, handwritten via Self Assessments]]',
             recurrence: 'every 90 days when done',
-            date: '2026-11-09',
+            dueDate: '2026-11-09',
         },
     ],
     [
@@ -117,12 +139,12 @@ describe('parseReminderLine', () => {
         expect(parsedReminderLine).toBeNull();
     });
 
-    test('an invalid date is an error', () => {
+    test('an invalid due date is an error', () => {
         const parsedReminderLine = parseReminderLine('- [ ] Call mom 📅 2027-03-00');
 
         expect(parsedReminderLine).toEqual({
             ok: false,
-            error: 'invalid date "2027-03-00"',
+            error: 'invalid due date "2027-03-00"',
         });
     });
 
@@ -158,26 +180,33 @@ describe('parseReminderLine', () => {
             ...OPEN,
             description: 'Pay #money',
             priority: 'high',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
         });
         const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
 
         expect(findReminderEditBlockerResult).toMatchObject({ expected: '- [ ] Pay #money ⏫ 📅 2026-11-01' });
     });
 
-    test('nested, callout and numbered reminders are listed but cannot be edited', () => {
-        for (const line of [
-            '\t- [ ] Nested',
-            '> - [ ] In a callout',
-            '1. [ ] Numbered',
-        ]) {
-            const parsed = parse(line);
+    test('reads indented reminders and requires a top-level reminder for tool edits', () => {
+        const line = '\t- [ ] Nested';
+        const parsed = parse(line);
+        const blocker = findReminderEditBlocker(line, parsed);
 
-            const updatedText = line.replace(/^.*\] /u, '');
+        expect(parsed.reminder.description).toBe('Nested');
+        expect(blocker?.expected).toBe('- [ ] Nested');
+    });
 
-            expect(parsed.reminder.description).toBe(updatedText);
-            expect(findReminderEditBlocker(line, parsed)?.expected).toBe(`- [ ] ${parsed.reminder.description}`);
-        }
+    test.each([
+        '* [ ] Asterisk bullet',
+        '  + [ ] Plus bullet',
+        '1. [ ] Numbered item',
+        '1) [ ] Numbered item',
+        '> - [ ] Quote',
+        '[ ] Checkbox alone',
+    ])('requires a dash after the indentation in %s', (line) => {
+        const parsed = parseReminderLine(line);
+
+        expect(parsed).toBeNull();
     });
 
     test('a double space before the source cannot be edited', () => {
@@ -190,7 +219,12 @@ describe('parseReminderLine', () => {
     });
 
     test('a block link and an uppercase X are read but not editable', () => {
-        expect(parse('- [ ] Reminder ^abc-1').reminder.description).toBe('Reminder');
+        const linkedLine = '- [ ] Reminder ^abc-1';
+        const linkedReminder = parse(linkedLine);
+        const linkedBlocker = findReminderEditBlocker(linkedLine, linkedReminder);
+
+        expect(linkedReminder.reminder.blockId).toBe('abc-1');
+        expect(linkedBlocker?.expected).toBe('- [ ] Reminder');
         expect(parse('- [X] Reminder ✅ 2026-01-01').reminder.status).toBe('done');
         const parsed = parse('- [X] Reminder ✅ 2026-01-01');
         const findReminderEditBlockerResult = findReminderEditBlocker('- [X] Reminder ✅ 2026-01-01', parsed);
@@ -205,7 +239,7 @@ describe('findReminderFieldsError', () => {
             ...OPEN,
             description: 'Buy milk',
             source: 'Agent',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
             recurrence: 'every week',
         });
 
@@ -221,14 +255,14 @@ describe('findReminderFieldsError', () => {
         expect(findReminderFieldsErrorResult).toMatch(/read back/u);
     });
 
-    test('a recurring reminder needs a date', () => {
+    test('a recurring reminder needs a due date', () => {
         const findReminderFieldsErrorResult = findReminderFieldsError({
             ...OPEN,
             description: 'Water plants',
             recurrence: 'every week',
         });
 
-        expect(findReminderFieldsErrorResult).toBe('A recurring reminder needs "date"');
+        expect(findReminderFieldsErrorResult).toBe('A recurring reminder needs a due date');
     });
 
     test('an invalid recurrence is refused', () => {
@@ -236,7 +270,7 @@ describe('findReminderFieldsError', () => {
             ...OPEN,
             description: 'Water plants',
             recurrence: 'sometimes',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
         });
 
         expect(findReminderFieldsErrorResult).toMatch(/invalid recurrence/u);

@@ -16,11 +16,11 @@ import { clickedStatus, expectLine, processReminderLine, showError, statusChange
 
 const LIST_CLASS = 'senaev-reminder-list';
 
-function fieldsText({ priority, recurrence, date, status, closedDate }: ReminderFields): string {
+function fieldsText({ priority, recurrence, dueDate, status, closedDate }: ReminderFields): string {
 	return [
 		PRIORITY_EMOJI[priority],
 		recurrence === null ? '' : `${RECURRENCE_EMOJI} ${recurrence}`,
-		date === null ? '' : `${DUE_DATE_EMOJI} ${date}`,
+		dueDate === null ? '' : `${DUE_DATE_EMOJI} ${dueDate}`,
 		closedDate === null || status === 'open' ? '' : `${CLOSED_EMOJI[status]} ${closedDate}`,
 	].filter((part) => part !== '').join(' ');
 }

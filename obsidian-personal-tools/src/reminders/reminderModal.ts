@@ -28,7 +28,7 @@ const STATUS_LABELS: Record<ReminderStatus, string> = {
 };
 
 /** The fields that the window edits. */
-export type ReminderModalChanges = Pick<ReminderFields, 'status' | 'description' | 'priority' | 'date' | 'recurrence'>;
+export type ReminderModalChanges = Pick<ReminderFields, 'status' | 'description' | 'priority' | 'dueDate' | 'recurrence'>;
 
 /** Saves the changes; returns an error message to show in the window, or `null` to close it. */
 export type SaveReminder = (changes: ReminderModalChanges) => string | null | Promise<string | null>;
@@ -53,9 +53,9 @@ export class ReminderModal extends Modal {
 		private readonly options: { title: string; reminder: ReminderFields; save: SaveReminder },
 	) {
 		super(app);
-		const { status, description, priority, date, recurrence } = options.reminder;
-		this.changes = { status, description, priority, date, recurrence };
-		this.dateText = date ?? '';
+		const { status, description, priority, dueDate, recurrence } = options.reminder;
+		this.changes = { status, description, priority, dueDate, recurrence };
+		this.dateText = dueDate ?? '';
 		this.recurrenceText = recurrence ?? '';
 	}
 
@@ -177,17 +177,17 @@ export class ReminderModal extends Modal {
 	}
 
 	private async submit(): Promise<void> {
-		const date = this.readDate();
+		const dueDate = this.readDate();
 		const recurrence = this.recurrenceText.trim();
 
-		if (date === undefined) {
+		if (dueDate === undefined) {
 			this.showError(`"${this.dateText.trim()}" is not a date.`);
 			return;
 		}
 
 		const error = await this.options.save({
 			...this.changes,
-			date,
+			dueDate,
 			recurrence: recurrence === '' ? null : recurrence,
 		});
 

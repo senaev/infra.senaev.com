@@ -31,13 +31,15 @@ export const REMINDER_PRIORITIES = [
 export type ReminderPriority = typeof REMINDER_PRIORITIES[number];
 
 export type ReminderFields = {
+    indentation: string;
+    blockId: string | null;
     status: ReminderStatus;
     description: string;
     /** Who created the reminder: `🌱 <source>` at the end of the description. */
     source: string | null;
     priority: ReminderPriority;
     /** 📅 */
-    date: DateString | null;
+    dueDate: DateString | null;
     /** ✅ when done, ❌ when cancelled, `null` when open. */
     closedDate: DateString | null;
     /** 🔁, verbatim, including ` when done`. */
@@ -85,10 +87,12 @@ const STATUS_BY_SYMBOL: Readonly<Record<string, ReminderStatus>> = {
 
 const SOURCE_EMOJI = '🌱';
 
-/** The Tasks plugin reminder regex: indentation or callout `>`, a list marker, a checkbox. */
-const REMINDER_LINE = /^([\s\t>]*)([-*+]|[0-9]+[.)]) +\[(.)\] *(.*)$/u;
+/** A reminder starts with optional indentation, a dash and a checkbox. */
+export const REMINDER_LINE_START = /^([ \t]*)- +\[(.)\]/u;
 
-const BLOCK_LINK = / \^[a-zA-Z0-9-]+$/u;
+const REMINDER_LINE = new RegExp(`${REMINDER_LINE_START.source} *(.*)$`, 'u');
+
+const BLOCK_LINK = / \^([a-zA-Z0-9-]+)$/u;
 
 const TRAILING_TAG = /(^|\s)(#[^\s!@#$%^&*(),.?":{}|<>]+)$/u;
 
@@ -133,7 +137,7 @@ const MAX_FIELD_RUNS = 20;
 
 /** The plugin's loop: take fields and tags off the end until nothing matches. */
 function readFields(body: string): { rest: string; fields: Partial<Record<FieldName, string>>; tags: string[] } {
-    let rest = body.replace(BLOCK_LINK, '').trim();
+    let rest = body.trim();
     const fields: Partial<Record<FieldName, string>> = {};
     const tags: string[] = [];
 
@@ -191,8 +195,7 @@ function findInvalidDate(fields: Partial<Record<FieldName, string>>): string | n
         const value = fields[name];
 
         if (isDate === true && value !== undefined && !isDateString(value)) {
-            // 📅 is the Tasks plugin's due date, which this code calls just "date".
-            return `invalid ${name === 'due' ? '' : `${name} `}date "${value}"`;
+            return `invalid ${name} date "${value}"`;
         }
     }
 
@@ -218,7 +221,6 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
     const [
         ,
         indentation = '',
-        listMarker = '',
         statusSymbol = '',
         body = '',
     ] = match;
@@ -231,9 +233,11 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
         };
     }
 
+    const blockLink = BLOCK_LINK.exec(body);
+    const bodyWithoutBlockLink = body.slice(0, blockLink?.index ?? body.length);
     const {
         rest, fields, tags,
-    } = readFields(body);
+    } = readFields(bodyWithoutBlockLink);
     const invalidDate = findInvalidDate(fields);
 
     if (invalidDate !== null) {
@@ -264,13 +268,15 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
 
     return {
         ok: true,
-        isTopLevel: indentation === '' && listMarker === '-',
+        isTopLevel: indentation === '',
         reminder: {
+            indentation,
+            blockId: blockLink?.[1] ?? null,
             status,
             description,
             source,
             priority,
-            date: fields.due ?? null,
+            dueDate: fields.due ?? null,
             closedDate: readClosedDate(status, fields),
             recurrence: fields.recurrence ?? null,
         },
@@ -300,13 +306,13 @@ export function splitReminderLine(line: string): ReminderLineParts | null {
         return null;
     }
 
-    const body = match[4] ?? '';
+    const body = match[3] ?? '';
     const beforeBody = line.slice(0, line.length - body.length);
     const statusIndex = beforeBody.indexOf('[') + 1;
     const blockLink = BLOCK_LINK.exec(body)?.[0] ?? '';
     const bodyWithoutLink = body.slice(0, body.length - blockLink.length);
     // `readFields` trims, so the description starts after any leading tab.
-    const restEnd = bodyWithoutLink.length - bodyWithoutLink.trimStart().length + readFields(body).rest.length;
+    const restEnd = bodyWithoutLink.length - bodyWithoutLink.trimStart().length + readFields(bodyWithoutLink).rest.length;
 
     return {
         beforeStatus: beforeBody.slice(0, statusIndex),
@@ -317,48 +323,17 @@ export function splitReminderLine(line: string): ReminderLineParts | null {
     };
 }
 
-export type ReminderLineFormat = {
-    /** The indentation and list marker up to `[`, e.g. `\t- ` or `1. `. */
-    prefix: string;
-    /** ` ^block-id` or empty. */
-    blockLink: string;
-};
-
-/** Reads the Markdown around the reminder fields without parsing the fields. */
-export function getReminderLineFormat(line: string): ReminderLineFormat | null {
-    const body = REMINDER_LINE.exec(line)?.[4];
-
-    if (body === undefined) {
-        return null;
-    }
-
-    const prefixEnd = line.indexOf('[');
-
-    return {
-        prefix: line.slice(0, prefixEnd),
-        blockLink: BLOCK_LINK.exec(body)?.[0] ?? '',
-    };
-}
-
-export function getReminderLinePrefix(line: string): string | null {
-    return getReminderLineFormat(line)?.prefix ?? null;
-}
-
 /** The line in the order the Tasks plugin itself writes the fields. */
-export function serializeReminder(reminder: ReminderFields, {
-    prefix, blockLink,
-}: ReminderLineFormat = {
-    prefix: '- ',
-    blockLink: '',
-}): string {
+export function serializeReminder(reminder: ReminderFields): string {
+    const { indentation, blockId } = reminder;
     const parts = [
-        `${prefix}[${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
+        `${indentation}- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
         reminder.recurrence === null ? '' : ` ${RECURRENCE_EMOJI} ${reminder.recurrence}`,
-        reminder.date === null ? '' : ` ${DUE_DATE_EMOJI} ${reminder.date}`,
+        reminder.dueDate === null ? '' : ` ${DUE_DATE_EMOJI} ${reminder.dueDate}`,
         reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${CLOSED_EMOJI[reminder.status]} ${reminder.closedDate}`,
-        blockLink,
+        blockId === null ? '' : ` ^${blockId}`,
     ];
 
     return parts.join('');
@@ -376,11 +351,15 @@ export type ReminderEditBlocker = {
  * so that rewriting it cannot change or drop anything the owner wrote.
  */
 export function findReminderEditBlocker(line: string, parsed: Extract<ReminderLineParseResult, { ok: true }>): ReminderEditBlocker | null {
-    const expected = serializeReminder(parsed.reminder);
+    const expected = serializeReminder({
+        ...parsed.reminder,
+        indentation: '',
+        blockId: null,
+    });
 
     if (!parsed.isTopLevel) {
         return {
-            reason: 'Only a top-level "- [ ]" reminder can be edited, not a nested, callout or numbered one',
+            reason: 'The edit tool requires a top-level "- [ ]" reminder',
             expected,
             actual: line,
         };
@@ -398,11 +377,13 @@ export function findReminderEditBlocker(line: string, parsed: Extract<ReminderLi
 }
 
 const REMINDER_FIELD_KEYS: ReadonlyArray<keyof ReminderFields> = [
+    'indentation',
+    'blockId',
     'status',
     'description',
     'source',
     'priority',
-    'date',
+    'dueDate',
     'closedDate',
     'recurrence',
 ];
@@ -437,8 +418,8 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
         value,
     ] of [
             [
-                'date',
-                reminder.date,
+                'dueDate',
+                reminder.dueDate,
             ],
             [
                 'closedDate',
@@ -461,8 +442,8 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
             return `"recurrence": ${recurrenceError}`;
         }
 
-        if (reminder.date === null) {
-            return 'A recurring reminder needs "date"';
+        if (reminder.dueDate === null) {
+            return 'A recurring reminder needs a due date';
         }
     }
 
