@@ -1,5 +1,5 @@
 import {
-    mkdtemp, readFile, rm, writeFile,
+    mkdtemp, readFile, rm, truncate, writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,7 +54,6 @@ describe('explicit file execution capabilities', () => {
                 const before = await readTextFile({
                     path: file,
                     execution,
-                    maxBytes: MAX_TEXT_FILE_BYTES,
                 });
                 const after = await replaceExactlyOnceAsync(before, 'before', 'after', { execution });
                 const diff = await createFileDiffAsync('sample.md', before, after, execution);
@@ -112,6 +111,24 @@ describe('explicit file execution capabilities', () => {
             'sample.md',
         ]);
         expect(walk.errors).toEqual([]);
+    });
+
+    it('rejects a text file larger than 25 MiB when no limit is passed', async () => {
+        const path = join(root, 'large.md');
+        const execution = createCommandExecution();
+
+        await writeFile(path, '');
+        await truncate(path, 25 * 1024 * 1024 + 1);
+
+        const text = readTextFile({
+            path,
+            execution,
+        });
+
+        await expect(text).rejects.toMatchObject({
+            code: 'file_too_large',
+            message: 'The text file is larger than 25 MB',
+        });
     });
 
     it('rejects pre-aborted work without invoking a mutation handler or reserving its path', async () => {
