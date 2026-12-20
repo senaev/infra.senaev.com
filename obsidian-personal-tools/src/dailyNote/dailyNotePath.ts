@@ -5,11 +5,6 @@ import { DATE_STRING } from 'senaev-utils/src/types/Time/DateString/DateString';
 /** Vault-root folder that periodic daily notes live in; shared with obsidian-sync. */
 export { DAILY_NOTE_FOLDER };
 
-/** Whether `value` is a bare `YYYY-MM-DD` daily note date, e.g. `2026-08-01`. */
-export function isDailyNoteDateString(value: string): boolean {
-	return DATE_STRING.test(value);
-}
-
 /** Formats `date` as `YYYY-MM-DD`, using local (not UTC) date parts. */
 export function formatDailyNoteBasename(date: Date): string {
 	const year = date.getFullYear();
