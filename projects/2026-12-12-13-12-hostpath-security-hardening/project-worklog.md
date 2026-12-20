@@ -1,5 +1,32 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-20 07:50 UTC — Fresh Codex device login published private credentials
+
+After the user logged out and back in through Telegram, `senaev-codex` confirmed that the shared
+`auth.json` was newly created at 07:49:10 UTC. It was a regular file owned by `0:0` with mode
+`0600`. The agent's `$CODEX_HOME/auth.json` symlink resolved to the shared file and
+`codex login status` returned `Logged in using ChatGPT`. This verifies the deployed #524 fix.
+
+The app-server daemon was running and answered over its control socket. Its pairing API reported
+Remote Control as `disabled` without an environment ID, so the lookup used by `/codex_pair` could
+not return a device list. The daemon settings still had `remoteControlEnabled` set to `true`.
+Investigate why live Remote Control stays disabled after re-login and repeat the Telegram pairing
+check once it is available.
+
+## 2026-12-20 07:31 UTC — Existing shared Codex credentials verified
+
+The user asked to record the production credential check after #525 merged. The check ran in
+`senaev-codex`. The shared file's metadata and Codex login status were:
+
+```text
+Shared auth.json: regular file, mode=600, owner=0:0, created=2026-12-19 18:29:04.398554923 +0000, modified=2026-12-19 18:29:04.398554923 +0000
+Codex HOME auth.json is a symlink to the shared file.
+Logged in using ChatGPT
+```
+
+The file was private and Codex could use it. Its creation predated the #524 rollout at 20:09 UTC
+on 2026-12-19, so verifying #524 still required a fresh Telegram device login.
+
 ## 2026-12-19 20:09 UTC — Private Codex credential publication deployed
 
 The [senaev-com deployment](https://github.com/senaev/infra.senaev.com/actions/runs/50533446348/job/155926049031)
