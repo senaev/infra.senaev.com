@@ -6,9 +6,10 @@ import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
-import { hashBytes, MAX_FILE_BYTES } from '../access/vaultFiles';
+import { hashBytes } from '../access/vaultFiles';
 
 import { uploadTool, validateDownloadUrl } from './uploadTool';
 import { deleteTool } from './deleteTool';

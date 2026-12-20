@@ -3,7 +3,7 @@ import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
@@ -13,7 +13,6 @@ import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diar
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
-import { MAX_FILE_BYTES } from '../vault-tools/access/vaultFiles';
 import { readDailyContentSource, readTrackingItems } from '../vault-tools/diaryTracking/dailyContentSource';
 import { findExistingNote } from '../vault-tools/diaryTracking/findExistingNote';
 import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';

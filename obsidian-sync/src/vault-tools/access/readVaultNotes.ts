@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
 import { readAliases, splitNote } from '../markdown/frontmatter';
@@ -9,7 +9,6 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 import { isNotePath } from './vaultAccess';
 import { type PathError, walkVault } from './walkVault';
-import { MAX_FILE_BYTES } from './vaultFiles';
 
 const MAX_REPORTED_ERRORS = 20;
 

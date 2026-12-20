@@ -2,7 +2,7 @@ import { stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
@@ -14,7 +14,7 @@ import { invalidArguments, CommandError } from 'senaev-utils/src/commands/Comman
 import { extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
 import {
-    assertByteHash, assertFilePath, decodeText, hashBytes, MAX_FILE_BYTES, prepareNewVaultFile, readFileBytes, resolveExistingFile,
+    assertByteHash, assertFilePath, decodeText, hashBytes, prepareNewVaultFile, readFileBytes, resolveExistingFile,
 } from '../access/vaultFiles';
 import { readVaultNotes, type VaultNotes } from '../access/readVaultNotes';
 import {

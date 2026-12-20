@@ -1,5 +1,5 @@
 import {
-    mkdtemp, readFile, rm, writeFile,
+    mkdtemp, readFile, rm, truncate, writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +13,9 @@ import { walkDirectory } from '../utils/fs/walkDirectory/walkDirectory';
 import { createFileIfNotExists, replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
 import { createFileDiffAsync } from './createFileDiffAsync';
-import { MAX_TEXT_FILE_BYTES, readTextFile } from './readTextFile';
+import {
+    MAX_FILE_BYTES, MAX_EDITABLE_TEXT_FILE_BYTES, readTextFile,
+} from './readTextFile';
 import { prepareNewFilePath } from './rootRelativePath';
 import { replaceExactlyOnceAsync } from './textEdits';
 import { withExclusiveFileWrite } from './withExclusiveFileWrite';
@@ -54,7 +56,6 @@ describe('explicit file execution capabilities', () => {
                 const before = await readTextFile({
                     path: file,
                     execution,
-                    maxBytes: MAX_TEXT_FILE_BYTES,
                 });
                 const after = await replaceExactlyOnceAsync(before, 'before', 'after', { execution });
                 const diff = await createFileDiffAsync('sample.md', before, after, execution);
@@ -114,6 +115,24 @@ describe('explicit file execution capabilities', () => {
         expect(walk.errors).toEqual([]);
     });
 
+    it('rejects a text file larger than 25 MiB when no limit is passed', async () => {
+        const path = join(root, 'large.md');
+        const execution = createCommandExecution();
+
+        await writeFile(path, '');
+        await truncate(path, MAX_FILE_BYTES + 1);
+
+        const text = readTextFile({
+            path,
+            execution,
+        });
+
+        await expect(text).rejects.toMatchObject({
+            code: 'file_too_large',
+            message: 'The text file is larger than 25 MB',
+        });
+    });
+
     it('rejects pre-aborted work without invoking a mutation handler or reserving its path', async () => {
         const controller = new AbortController();
         const reason = Object.assign(new Error('cancelled'), { code: 'ENOENT' });
@@ -126,7 +145,7 @@ describe('explicit file execution capabilities', () => {
         const textFile = readTextFile({
             path: joined,
             execution,
-            maxBytes: MAX_TEXT_FILE_BYTES,
+            maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
         });
 
         await expect(textFile).rejects.toBe(reason);

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { type ReminderNote, type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { definesDailyNoteContent } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
@@ -13,7 +13,6 @@ import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import { isNotePath } from '../access/vaultAccess';
 import { walkVault } from '../access/walkVault';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
-import { MAX_FILE_BYTES } from '../access/vaultFiles';
 
 /**
  * The notes outside the diary whose frontmatter adds something to a daily note: reminders, diary

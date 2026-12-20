@@ -1,5 +1,5 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     DIARY_TRACKING_LOOKBACK_DAYS,
@@ -16,7 +16,6 @@ import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultTo
 import { logger } from '../../logger';
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
-import { MAX_FILE_BYTES } from '../access/vaultFiles';
 
 import { findExistingNote } from './findExistingNote';
 

@@ -4,7 +4,7 @@ import type { AbsolutePath } from '../types/Path/AbsolutePath';
 import { replaceFileAtomically } from '../utils/fs/atomicFileWrite/atomicFileWrite';
 
 import {
-    assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
+    assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES, readTextFile,
 } from './readTextFile';
 import { withExclusiveFileWrite } from './withExclusiveFileWrite';
 
@@ -41,7 +41,7 @@ export async function updateTextFileExclusively({
             const before = await readTextFile({
                 path: absolutePath,
                 execution,
-                maxBytes: MAX_TEXT_FILE_BYTES,
+                maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
             });
             const after = await update(before);
 
@@ -57,7 +57,7 @@ export async function updateTextFileExclusively({
             const current = await readTextFile({
                 path: absolutePath,
                 execution,
-                maxBytes: MAX_TEXT_FILE_BYTES,
+                maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
             });
 
             if (current !== before) {
@@ -76,7 +76,7 @@ export async function updateTextFileExclusively({
             const written = await readTextFile({
                 path: absolutePath,
                 execution,
-                maxBytes: MAX_TEXT_FILE_BYTES,
+                maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
             });
 
             if (written !== after) {
