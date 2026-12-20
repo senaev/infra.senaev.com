@@ -77,7 +77,8 @@ workspace pods' dropped capabilities and seccomp.
      ([#524](https://github.com/senaev/infra.senaev.com/pull/524/changes), deployed on 2026-12-19).
      The helper sets the mode before writing to a temporary file on the shared mount, renames
      the file into place, then restores its `auth.json` symlink.
-   - [ ] verify the shared file mode after a fresh production device login.
+   - [x] verify the shared file mode after a fresh production device login (2026-12-20).
+   - [ ] verify that Remote Control recovers after logging out and back in through Telegram.
 4. [ ] **Traefik and xray-hysteria:** Traefik non-root with `NET_BIND_SERVICE` only; a certificate
    for xray-hysteria's own hostname instead of all of `acme.json`.
 5. [ ] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped
@@ -93,16 +94,19 @@ For each step: the deploy succeeds, the pods are Ready without restarts, the ser
 the user's side, and the rendered manifest no longer has the finding. For Jellyfin: playback with a
 forced transcode logs an ffmpeg command with `-init_hw_device qsv` and `h264_qsv`.
 
-After a fresh device login through `/codex_auth`, check the shared file from the Telegram login
-container with `stat -Lc '%a' "$CODEX_SHARED_AUTH_PATH"`. The expected result is `600`, including
-when the login replaces a previous shared file. Check that the helper's `$CODEX_HOME/auth.json`
-points to that shared file again. Confirm that `/codex_pair` lists existing devices or provides
-a code for the first device. The prompt API can make the Codex pod Ready while the remote-control
-daemon still waits for credentials. Repeat these checks when upgrading the Codex CLI.
+After a fresh device login through `/codex_auth`, use `stat -c '%a' /codex-credentials/auth.json`
+from either container. The expected result is `600`, including when the login replaces a previous
+shared file. Check that the helper's `$CODEX_HOME/auth.json` points to the shared file again and
+that `codex login status` in the Codex container reports a login. Confirm that `/codex_pair` lists
+existing devices or provides a code for the first device. The prompt API can make the Codex pod
+Ready while the remote-control daemon still waits for credentials. Repeat these checks when
+upgrading the Codex CLI.
 
 ## Result
 
 Steps 1 and 2, workspace folder naming, and Telegram login HOME isolation are complete. The
-Telegram bot handled a live `/codex_pair` after #526. After #524, the new Telegram pod was Ready
-with zero restarts and logged a clean startup. A fresh production device login and shared file
-mode check remain open, along with steps 4–6. See [project-worklog.md](project-worklog.md).
+Telegram bot handled a live `/codex_pair` after #526. On 2026-12-20, a fresh Telegram login
+published a new shared `auth.json` with mode `0600`, the Codex agent's symlink resolved to it,
+and `codex login status` confirmed a ChatGPT login. The running daemon reported Remote Control
+as `disabled` after the login. Recovery of pairing after re-login and steps 4–6 remain open.
+See [project-worklog.md](project-worklog.md).
