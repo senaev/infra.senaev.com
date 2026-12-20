@@ -71,6 +71,7 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
     const sent: string[] = [];
     const keyboards: (InlineKeyboardMarkup | undefined)[] = [];
     const edits: { messageId: number; markdown: string }[] = [];
+    const ensureEnabled = vi.fn(() => Promise.resolve());
     const listPairedDevices = vi.fn(() => Promise.resolve(pairingSetup.devices));
     const unpairDevice = vi.fn(() => Promise.resolve());
     const startPairing = vi.fn(() => {
@@ -101,6 +102,7 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
         logout,
         startPairing,
         remoteControl: {
+            ensureEnabled,
             listPairedDevices,
             unpairDevice,
         },
@@ -128,6 +130,7 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
         keyboards,
         edits,
         logout,
+        ensureEnabled,
         listPairedDevices,
         unpairDevice,
         startPairing,
@@ -147,7 +150,7 @@ async function settle(): Promise<void> {
 describe('createCodexLogin', () => {
     it('sends the link and the code on /codex_auth, and confirms the login when the command succeeds', async () => {
         const {
-            codexLogin, logins, sent, setLoggedIn,
+            codexLogin, logins, sent, setLoggedIn, ensureEnabled,
         } = setup(false);
 
         await codexLogin.handleAuthCommand();
@@ -162,6 +165,20 @@ describe('createCodexLogin', () => {
         const escapeTelegramMarkdownResult = escapeTelegramMarkdown('✅ Codex is logged in.');
 
         expect(item).toBe(escapeTelegramMarkdownResult);
+        expect(ensureEnabled).toHaveBeenCalledOnce();
+    });
+
+    it('rechecks Remote Control after a delayed auth change and skips logged out sessions', async () => {
+        const {
+            codexLogin, ensureEnabled, setLoggedIn,
+        } = setup(true);
+
+        ensureEnabled.mockRejectedValueOnce(new Error('daemon starting'));
+        await codexLogin.checkLogin();
+        await codexLogin.checkLogin();
+        setLoggedIn(false);
+        await codexLogin.checkLogin();
+        expect(ensureEnabled).toHaveBeenCalledTimes(2);
     });
 
     it('reports a failed login with its reason', async () => {
@@ -235,6 +252,7 @@ describe('createCodexLogin', () => {
             logout: () => Promise.resolve(),
             startPairing: () => Promise.reject(new Error('not used')),
             remoteControl: {
+                ensureEnabled: () => Promise.resolve(),
                 listPairedDevices: () => Promise.resolve([]),
                 unpairDevice: () => Promise.resolve(),
             },

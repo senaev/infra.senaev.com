@@ -55,11 +55,84 @@ describe('the Codex daemon pairing API', () => {
         respond.mockReset();
     });
 
+    it('enables a disabled daemon before listing devices in the new environment', async () => {
+        respond
+            .mockReturnValueOnce({ result: {} })
+            .mockReturnValueOnce(undefined)
+            .mockReturnValueOnce({
+                result: {
+                    status: 'disabled',
+                    environmentId: null,
+                },
+            })
+            .mockReturnValueOnce({
+                result: {
+                    status: 'connected',
+                    environmentId: 'new',
+                },
+            })
+            .mockReturnValueOnce({ result: { data: [] } });
+
+        await remoteControl.listPairedDevices();
+        expect(respond).toHaveBeenNthCalledWith(4, {
+            id: 3,
+            method: 'remoteControl/enable',
+            params: {},
+        });
+        expect(respond).toHaveBeenLastCalledWith({
+            id: 4,
+            method: 'remoteControl/client/list',
+            params: {
+                environmentId: 'new',
+                limit: 100,
+            },
+        });
+    });
+
+    it('does not re-enable or use a stale environment while connecting', async () => {
+        respond
+            .mockReturnValueOnce({ result: {} })
+            .mockReturnValueOnce(undefined)
+            .mockReturnValueOnce({
+                result: {
+                    status: 'connecting',
+                    environmentId: 'old',
+                },
+            });
+
+        const operation = remoteControl.listPairedDevices();
+
+        await expect(operation).rejects.toThrow('connecting');
+        expect(respond).toHaveBeenCalledTimes(3);
+    });
+
+    it('reports the rejected enable method and code without the response body', async () => {
+        respond
+            .mockReturnValueOnce({ result: {} })
+            .mockReturnValueOnce(undefined)
+            .mockReturnValueOnce({ result: { status: 'disabled' } })
+            .mockReturnValueOnce({
+                error: {
+                    code: -32000,
+                    message: 'private detail',
+                },
+            });
+
+        const operation = remoteControl.ensureEnabled();
+
+        await expect(operation).rejects.toThrow(/^The Codex daemon rejected remoteControl\/enable \(code -32000\)$/);
+    });
+
     it('initializes the socket and reads all pages from the daemon environment', async () => {
         respond
             .mockReturnValueOnce({ result: {} })
             .mockReturnValueOnce(undefined)
-            .mockReturnValueOnce({ result: { environmentId: 'environment' } })
+            .mockReturnValueOnce({
+                result: {
+                    status: 'connected',
+                    environmentId: 'environment',
+                },
+            })
             .mockReturnValueOnce({
                 result: {
                     data: [
@@ -131,7 +204,12 @@ describe('the Codex daemon pairing API', () => {
         respond
             .mockReturnValueOnce({ result: {} })
             .mockReturnValueOnce(undefined)
-            .mockReturnValueOnce({ result: { environmentId: 'environment' } })
+            .mockReturnValueOnce({
+                result: {
+                    status: 'connected',
+                    environmentId: 'environment',
+                },
+            })
             .mockReturnValueOnce({ result: {} });
 
         await remoteControl.unpairDevice({
@@ -155,7 +233,12 @@ describe('the Codex daemon pairing API', () => {
         respond
             .mockReturnValueOnce({ result: {} })
             .mockReturnValueOnce(undefined)
-            .mockReturnValueOnce({ result: { environmentId: 'other-environment' } });
+            .mockReturnValueOnce({
+                result: {
+                    status: 'connected',
+                    environmentId: 'other-environment',
+                },
+            });
 
         const operation = remoteControl.unpairDevice({
             environmentId: 'environment',

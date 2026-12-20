@@ -1,5 +1,6 @@
 import { on, once } from 'node:events';
 
+import { isNumber } from 'senaev-utils/src/types/Number/Number';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -12,11 +13,23 @@ export type PairedCodexDevice = {
 };
 
 export type CodexRemoteControl = {
+    ensureEnabled(): Promise<void>;
     listPairedDevices(): Promise<PairedCodexDevice[]>;
     unpairDevice(device: PairedCodexDevice): Promise<void>;
 };
 
-type DaemonMethod = 'initialize' | 'remoteControl/status/read' | 'remoteControl/client/list' | 'remoteControl/client/revoke';
+class DaemonError extends Error {}
+
+// Socket and JSON parser errors can include untrusted fragments of a response.
+export function describeDaemonError(error: unknown): string {
+    if (error instanceof DaemonError) {
+        return error.message;
+    }
+
+    return error instanceof Error ? error.name : 'Unknown daemon error';
+}
+
+type DaemonMethod = 'initialize' | 'remoteControl/enable' | 'remoteControl/status/read' | 'remoteControl/client/list' | 'remoteControl/client/revoke';
 
 type DaemonRequest = (method: DaemonMethod, params: Record<string, unknown> | undefined) => Promise<unknown>;
 
@@ -53,7 +66,7 @@ async function withDaemonRequests<T>(socketPath: string, run: (request: DaemonRe
             const message = await messages.next();
 
             if (message.done) {
-                throw new Error('The Codex daemon closed the connection');
+                throw new DaemonError('The Codex daemon closed the connection');
             }
 
             const args: unknown[] = message.value;
@@ -74,7 +87,9 @@ async function withDaemonRequests<T>(socketPath: string, run: (request: DaemonRe
             }
 
             if (!hasOwnProperty(reply, 'result')) {
-                throw new Error(`The Codex daemon rejected ${method}`);
+                const code = isObject(reply.error) && isNumber(reply.error.code) ? reply.error.code : 'unknown';
+
+                throw new DaemonError(`The Codex daemon rejected ${method} (code ${code})`);
             }
 
             return reply.result;
@@ -101,11 +116,30 @@ async function withDaemonRequests<T>(socketPath: string, run: (request: DaemonRe
     }
 }
 
-async function readEnvironmentId(request: DaemonRequest): Promise<string> {
+// An auth owner change can disable Remote Control after a successful login.
+async function readStatus(request: DaemonRequest, recover: boolean): Promise<unknown> {
     const status = await request('remoteControl/status/read', undefined);
 
-    if (!isObject(status) || !isString(status.environmentId) || status.environmentId === '') {
-        throw new Error('Codex Remote Control is still unavailable');
+    if (recover && isObject(status) && status.status === 'disabled') {
+        return request('remoteControl/enable', {});
+    }
+
+    return status;
+}
+
+async function readEnvironmentId(request: DaemonRequest, recover: boolean): Promise<string> {
+    const status = await readStatus(request, recover);
+
+    if (!isObject(status)) {
+        throw new DaemonError('Invalid Remote Control status');
+    }
+
+    if (status.status === 'connecting' || status.status === 'disabled' || status.status === 'errored') {
+        throw new DaemonError(`Codex Remote Control is ${status.status}`);
+    }
+
+    if (status.status !== 'connected' || !isString(status.environmentId) || status.environmentId === '') {
+        throw new DaemonError('Missing connected Remote Control environment');
     }
 
     return status.environmentId;
@@ -113,7 +147,7 @@ async function readEnvironmentId(request: DaemonRequest): Promise<string> {
 
 function readDevice(value: unknown, environmentId: string): PairedCodexDevice {
     if (!isObject(value) || !isString(value.clientId) || value.clientId === '') {
-        throw new Error('Invalid paired device from the Codex daemon');
+        throw new DaemonError('Invalid paired device from the Codex daemon');
     }
 
     const name = [
@@ -132,8 +166,12 @@ function readDevice(value: unknown, environmentId: string): PairedCodexDevice {
 
 export function createCodexRemoteControl(socketPath: string): CodexRemoteControl {
     return {
+        ensureEnabled: () => withDaemonRequests(socketPath, async (request) => {
+            await readStatus(request, true);
+        }),
+
         listPairedDevices: () => withDaemonRequests(socketPath, async (request) => {
-            const environmentId = await readEnvironmentId(request);
+            const environmentId = await readEnvironmentId(request, true);
             const devices = new Map<string, PairedCodexDevice>();
             const seenCursors = new Set<string>();
             let cursor: string | undefined;
@@ -146,7 +184,7 @@ export function createCodexRemoteControl(socketPath: string): CodexRemoteControl
                 });
 
                 if (!isObject(page) || !Array.isArray(page.data)) {
-                    throw new Error('Invalid paired device list from the Codex daemon');
+                    throw new DaemonError('Invalid paired device list from the Codex daemon');
                 }
 
                 for (const value of page.data) {
@@ -160,7 +198,7 @@ export function createCodexRemoteControl(socketPath: string): CodexRemoteControl
                 }
 
                 if (!isString(page.nextCursor) || seenCursors.has(page.nextCursor)) {
-                    throw new Error('Invalid paired device cursor from the Codex daemon');
+                    throw new DaemonError('Invalid paired device cursor from the Codex daemon');
                 }
 
                 cursor = page.nextCursor;
@@ -171,8 +209,8 @@ export function createCodexRemoteControl(socketPath: string): CodexRemoteControl
         }),
 
         unpairDevice: (device) => withDaemonRequests(socketPath, async (request) => {
-            if (await readEnvironmentId(request) !== device.environmentId) {
-                throw new Error('The Codex Remote Control environment changed');
+            if (await readEnvironmentId(request, false) !== device.environmentId) {
+                throw new DaemonError('The Codex Remote Control environment changed');
             }
 
             await request('remoteControl/client/revoke', {
