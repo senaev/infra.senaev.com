@@ -78,11 +78,11 @@ export class DailyReminderList extends MarkdownRenderChild {
 		let timer: number | undefined;
 		const refresh = () => {
 			win.clearTimeout(timer);
-			this.render();
 			const now = new Date();
 			const midnight = new Date(now);
 			midnight.setHours(24, 0, 0, 0);
 			timer = win.setTimeout(refresh, midnight.getTime() - now.getTime());
+			this.render();
 		};
 
 		this.register(() => win.clearTimeout(timer));
