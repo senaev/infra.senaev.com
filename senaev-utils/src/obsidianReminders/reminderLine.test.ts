@@ -17,7 +17,7 @@ const OPEN: ReminderFields = {
     description: '',
     source: null,
     priority: 'normal',
-    date: null,
+    dueDate: null,
     closedDate: null,
     recurrence: null,
 };
@@ -77,7 +77,7 @@ const VAULT_EXAMPLES: Array<[string, Partial<ReminderFields>]> = [
             status: 'cancelled',
             description: 'check if new tasks logic works at friday',
             source: 'Obsidian Tasks',
-            date: '2026-07-17',
+            dueDate: '2026-07-17',
             closedDate: '2026-07-11',
         },
     ],
@@ -87,7 +87,7 @@ const VAULT_EXAMPLES: Array<[string, Partial<ReminderFields>]> = [
             description: 'Reimburse mobile phone',
             priority: 'high',
             recurrence: 'every month',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
         },
     ],
     [
@@ -96,7 +96,7 @@ const VAULT_EXAMPLES: Array<[string, Partial<ReminderFields>]> = [
             status: 'done',
             description: 'Reimburse kindergarten',
             recurrence: 'every 3 months',
-            date: '2026-05-01',
+            dueDate: '2026-05-01',
             closedDate: '2026-06-25',
         },
     ],
@@ -105,7 +105,7 @@ const VAULT_EXAMPLES: Array<[string, Partial<ReminderFields>]> = [
         {
             description: 'Fill the last quarter [[My Career - raw, handwritten via Self Assessments]]',
             recurrence: 'every 90 days when done',
-            date: '2026-11-09',
+            dueDate: '2026-11-09',
         },
     ],
     [
@@ -139,12 +139,12 @@ describe('parseReminderLine', () => {
         expect(parsedReminderLine).toBeNull();
     });
 
-    test('an invalid date is an error', () => {
+    test('an invalid due date is an error', () => {
         const parsedReminderLine = parseReminderLine('- [ ] Call mom 📅 2027-03-00');
 
         expect(parsedReminderLine).toEqual({
             ok: false,
-            error: 'invalid date "2027-03-00"',
+            error: 'invalid due date "2027-03-00"',
         });
     });
 
@@ -180,7 +180,7 @@ describe('parseReminderLine', () => {
             ...OPEN,
             description: 'Pay #money',
             priority: 'high',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
         });
         const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
 
@@ -191,7 +191,7 @@ describe('parseReminderLine', () => {
         const line = '- [ ] Plan the trip ⏳ 2026-11-01 📅 2026-11-05';
         const parsed = parse(line);
 
-        expect(parsed.reminder.date).toBe('2026-11-05');
+        expect(parsed.reminder.dueDate).toBe('2026-11-05');
         const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
 
         expect(findReminderEditBlockerResult).toEqual({
@@ -253,7 +253,7 @@ describe('findReminderFieldsError', () => {
             ...OPEN,
             description: 'Buy milk',
             source: 'Agent',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
             recurrence: 'every week',
         });
 
@@ -269,14 +269,14 @@ describe('findReminderFieldsError', () => {
         expect(findReminderFieldsErrorResult).toMatch(/read back/u);
     });
 
-    test('a recurring reminder needs a date', () => {
+    test('a recurring reminder needs a due date', () => {
         const findReminderFieldsErrorResult = findReminderFieldsError({
             ...OPEN,
             description: 'Water plants',
             recurrence: 'every week',
         });
 
-        expect(findReminderFieldsErrorResult).toBe('A recurring reminder needs "date"');
+        expect(findReminderFieldsErrorResult).toBe('A recurring reminder needs a due date');
     });
 
     test('an invalid recurrence is refused', () => {
@@ -284,7 +284,7 @@ describe('findReminderFieldsError', () => {
             ...OPEN,
             description: 'Water plants',
             recurrence: 'sometimes',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
         });
 
         expect(findReminderFieldsErrorResult).toMatch(/invalid recurrence/u);

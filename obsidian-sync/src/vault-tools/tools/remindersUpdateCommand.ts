@@ -86,8 +86,8 @@ function getNextOccurrence(current: ReminderFields, next: ReminderFields): Remin
         return null;
     }
 
-    if (next.date === null || next.closedDate === null) {
-        throw invalidArguments('A recurring reminder needs "date" to be completed');
+    if (next.dueDate === null || next.closedDate === null) {
+        throw invalidArguments('A recurring reminder needs a due date to be completed');
     }
 
     return {
@@ -95,9 +95,9 @@ function getNextOccurrence(current: ReminderFields, next: ReminderFields): Remin
         blockId: null,
         status: 'open',
         closedDate: null,
-        date: getNextRecurrenceDueDate({
+        dueDate: getNextRecurrenceDueDate({
             recurrence: next.recurrence,
-            date: next.date,
+            date: next.dueDate,
             completedOn: next.closedDate,
         }),
     };

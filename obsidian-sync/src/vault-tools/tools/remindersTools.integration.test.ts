@@ -66,7 +66,7 @@ describe('remindersListTool', () => {
                     path: 'a.md',
                     line: 9,
                     raw: '- [ ] Call mom 📅 2027-03-00',
-                    error: 'invalid date "2027-03-00"',
+                    error: 'invalid due date "2027-03-00"',
                 },
             ],
         });
@@ -312,7 +312,7 @@ describe('remindersCreateTool', () => {
             recurrence: 'every week',
         });
 
-        await expect(remindersCreateResult3).rejects.toThrow(/needs "date"/u);
+        await expect(remindersCreateResult3).rejects.toThrow(/needs a due date/u);
         const remindersCreateResult4 = remindersCreateTool(testVault.config, {
             ...base,
             path: 'missing.md',
@@ -440,7 +440,7 @@ describe('remindersUpdateTool', () => {
             line: 4,
         });
 
-        await expect(remindersUpdateResult).rejects.toThrow(/needs "date"/u);
+        await expect(remindersUpdateResult).rejects.toThrow(/needs a due date/u);
         const remindersUpdateResult2 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 9,

@@ -35,6 +35,8 @@ function required<T>(args: ToolArguments, key: string, read: () => T | undefined
     return read();
 }
 
+type ReminderChangeField = Exclude<typeof REMINDER_CHANGE_FIELDS[number], 'date'> | 'dueDate';
+
 function readChanges(args: ToolArguments): Partial<ReminderFields> {
     const object = optionalObject(args, 'changes');
 
@@ -43,14 +45,14 @@ function readChanges(args: ToolArguments): Partial<ReminderFields> {
     }
 
     const changes = readToolArguments(object, REMINDER_CHANGE_FIELDS);
-    const values: { [Key in typeof REMINDER_CHANGE_FIELDS[number]]: ReminderFields[Key] | undefined } = {
+    const values: { [Key in ReminderChangeField]: ReminderFields[Key] | undefined } = {
         status: required(changes, 'status', () => optionalEnum(changes, 'status', REMINDER_STATUSES)),
         description: required(changes, 'description', () => hasOwnProperty(changes, 'description')
             ? requiredNonEmptyString(changes, 'description', REMINDER_WRITE_LIMITS.maxDescriptionLength)
             : undefined),
         source: nullable(changes, 'source', () => optionalString(changes, 'source', REMINDER_WRITE_LIMITS.maxSourceLength)),
         priority: required(changes, 'priority', () => optionalEnum(changes, 'priority', REMINDER_PRIORITIES)),
-        date: nullable(changes, 'date', () => optionalIsoDay(changes, 'date')),
+        dueDate: nullable(changes, 'date', () => optionalIsoDay(changes, 'date')),
         closedDate: nullable(changes, 'closedDate', () => optionalIsoDay(changes, 'closedDate')),
         recurrence: nullable(changes, 'recurrence', () => optionalString(changes, 'recurrence', REMINDER_WRITE_LIMITS.maxRecurrenceLength)),
     };

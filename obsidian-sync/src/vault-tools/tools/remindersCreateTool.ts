@@ -44,7 +44,7 @@ function parseRemindersCreateInput(input: unknown): RemindersCreateCommandInput 
             description: requiredNonEmptyString(args, 'description', REMINDER_WRITE_LIMITS.maxDescriptionLength),
             source: optionalString(args, 'source', REMINDER_WRITE_LIMITS.maxSourceLength) ?? DEFAULT_SOURCE,
             priority: optionalEnum(args, 'priority', REMINDER_PRIORITIES) ?? 'normal',
-            date: optionalIsoDay(args, 'date') ?? null,
+            dueDate: optionalIsoDay(args, 'date') ?? null,
             closedDate: null,
             recurrence: optionalString(args, 'recurrence', REMINDER_WRITE_LIMITS.maxRecurrenceLength) ?? null,
         },

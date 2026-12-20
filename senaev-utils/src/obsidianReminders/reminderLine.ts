@@ -37,7 +37,7 @@ export type ReminderFields = {
     source: string | null;
     priority: ReminderPriority;
     /** 📅 */
-    date: DateString | null;
+    dueDate: DateString | null;
     /** ✅ when done, ❌ when cancelled, `null` when open. */
     closedDate: DateString | null;
     /** 🔁, verbatim, including ` when done`. */
@@ -201,8 +201,7 @@ function findInvalidDate(fields: Partial<Record<FieldName, string>>): string | n
         const value = fields[name];
 
         if (isDate === true && value !== undefined && !isDateString(value)) {
-            // 📅 is the Tasks plugin's due date, which this code calls just "date".
-            return `invalid ${name === 'due' ? '' : `${name} `}date "${value}"`;
+            return `invalid ${name} date "${value}"`;
         }
     }
 
@@ -283,7 +282,7 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
             description,
             source,
             priority,
-            date: fields.due ?? null,
+            dueDate: fields.due ?? null,
             closedDate: readClosedDate(status, fields),
             recurrence: fields.recurrence ?? null,
         },
@@ -299,7 +298,7 @@ export function serializeReminder(reminder: ReminderFields): string {
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
         reminder.recurrence === null ? '' : ` 🔁 ${reminder.recurrence}`,
-        reminder.date === null ? '' : ` 📅 ${reminder.date}`,
+        reminder.dueDate === null ? '' : ` 📅 ${reminder.dueDate}`,
         reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${closedEmoji} ${reminder.closedDate}`,
         blockId === null ? '' : ` ^${blockId}`,
     ];
@@ -351,7 +350,7 @@ const REMINDER_FIELD_KEYS: ReadonlyArray<keyof ReminderFields> = [
     'description',
     'source',
     'priority',
-    'date',
+    'dueDate',
     'closedDate',
     'recurrence',
 ];
@@ -386,8 +385,8 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
         value,
     ] of [
             [
-                'date',
-                reminder.date,
+                'dueDate',
+                reminder.dueDate,
             ],
             [
                 'closedDate',
@@ -410,8 +409,8 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
             return `"recurrence": ${recurrenceError}`;
         }
 
-        if (reminder.date === null) {
-            return 'A recurring reminder needs "date"';
+        if (reminder.dueDate === null) {
+            return 'A recurring reminder needs a due date';
         }
     }
 

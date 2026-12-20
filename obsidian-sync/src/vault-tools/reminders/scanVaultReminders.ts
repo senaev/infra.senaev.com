@@ -28,7 +28,8 @@ export type VaultReminder = {
     /** The hash of the whole file, for `expectedHash` of the reminder write tools. */
     hash: string;
     raw: string;
-} & Omit<ReminderFields, 'indentation' | 'blockId'>;
+    date: ReminderFields['dueDate'];
+} & Omit<ReminderFields, 'indentation' | 'blockId' | 'dueDate'>;
 
 export type ReminderParseError = {
     path: string;
@@ -41,6 +42,7 @@ export function toVaultReminder(path: string, hash: string, reminderLine: Remind
     const fields = omitKeys(reminderLine.reminder, [
         'indentation',
         'blockId',
+        'dueDate',
     ]);
 
     return {
@@ -48,6 +50,7 @@ export function toVaultReminder(path: string, hash: string, reminderLine: Remind
         line: reminderLine.line,
         hash,
         raw: reminderLine.raw,
+        date: reminderLine.reminder.dueDate,
         ...fields,
     };
 }
