@@ -120,6 +120,183 @@ describe('GET /diary-tracking-items', () => {
     });
 });
 
+describe('GET /diary-tracking-items/explanation', () => {
+    const notePath = 'metrics/Daily focus.md';
+    const description = 'Rate how focused you felt throughout the day.';
+    const keyQuestion = 'Which tasks held your [attention](https://example.com/focus)?';
+    const guidance = '- Rate the whole day.';
+    const ratings = Array.from({ length: 11 }, (_, value) => value === 0 ? '**No focus** \\| easily distracted.' : `Meaning of ${value}.`);
+    const note = [
+        '---',
+        'diary_score: focus',
+        '---',
+        '',
+        '# Daily focus',
+        '',
+        '## Description',
+        '',
+        description,
+        '',
+        '## Key question',
+        '',
+        keyQuestion,
+        '',
+        '## Ratings',
+        '',
+        'Score | Meaning',
+        '--- | ---',
+        ...ratings.map((meaning, value) => `${value} | ${meaning}`).reverse(),
+        '',
+        '## Guidance',
+        '',
+        guidance,
+        '',
+    ].join('\n');
+
+    it.each([
+        {
+            format: 'plain Markdown',
+            input: note,
+            name: 'Daily focus',
+        },
+        {
+            format: 'formatted headings and rating values',
+            input: note.replace('# Daily focus', '# **Daily focus**')
+                .replace('## Description', '## **Description**')
+                .replace('## Key question', '## *Key* question')
+                .replace('## Ratings', '## `Ratings`')
+                .replace('Score | Meaning', '**Score** | Mean&#105;ng')
+                .replace('7 | Meaning of 7.', '**7** | Meaning of 7.')
+                .replace('5 | Meaning of 5.', '`5` | Meaning of 5.'),
+            name: '**Daily focus**',
+        },
+    ])('finds the note by score id and returns the explanation for $format', async ({ input, name }) => {
+        const { server: app } = await serverWith({
+            [notePath]: input.replaceAll('\n', '\r\n'),
+        });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/diary-tracking-items/explanation?id=diary_score-focus',
+        });
+        const body: unknown = response.json();
+
+        expect(response.statusCode).toBe(200);
+        expect(body).toEqual({
+            name,
+            description,
+            keyQuestion,
+            ratings,
+            guidance,
+        });
+    });
+
+    it('returns 422 with only the first validation error and its location', async () => {
+        const { server: app } = await serverWith({
+            [notePath]: note.replace('4 | Meaning of 4.', '7 | Duplicate meaning.')
+                .replace('6 | Meaning of 6.', '| 6 | |')
+                .replace(guidance, 'Rate the whole day.'),
+        });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/diary-tracking-items/explanation?id=diary_score-focus',
+        });
+        const body: unknown = response.json();
+
+        expect(response.statusCode).toBe(422);
+        expect(body).toEqual({
+            status: 'error',
+            code: 'invalid_score_note',
+            message: 'Rating 6 has no meaning',
+            notePath,
+            line: 23,
+        });
+    });
+
+    it.each([
+        {
+            find: '# Daily focus',
+            replace: 'Daily focus',
+            message: 'The note must start with a level-one title',
+        },
+        {
+            find: description,
+            replace: '',
+            message: 'Description must contain a paragraph',
+        },
+        {
+            find: '## Key question',
+            replace: '## Prompt',
+            message: 'The Key question section is missing',
+        },
+        {
+            find: '## Ratings',
+            replace: '## Ratings\n\n## Ratings',
+            message: 'The Ratings section appears more than once',
+        },
+        {
+            find: 'Score | Meaning',
+            replace: 'Score | Description',
+            message: 'The ratings table must have Score and Meaning columns',
+        },
+        {
+            find: '10 | Meaning of 10.',
+            replace: '**11** | Out of range.',
+            message: 'A rating must be a whole number from 0 to 10',
+        },
+        {
+            find: '10 | Meaning of 10.',
+            replace: '10 | <!-- TODO: describe this rating -->',
+            message: 'Rating 10 has no meaning',
+        },
+        {
+            find: '4 | Meaning of 4.',
+            replace: '7 | Duplicate meaning.',
+            message: 'Rating 7 appears more than once',
+        },
+        {
+            find: '4 | Meaning of 4.\n',
+            replace: '',
+            message: 'Rating 4 is missing',
+        },
+        {
+            find: guidance,
+            replace: 'Rate the whole day.',
+            message: 'Guidance must contain at least one nonempty bullet',
+        },
+    ])('rejects a note when $message', async ({
+        find, replace, message,
+    }) => {
+        const { server: app } = await serverWith({ [notePath]: note.replace(find, replace) });
+        const response = await app.inject({
+            method: 'GET',
+            url: '/diary-tracking-items/explanation?id=diary_score-focus',
+        });
+        const body: unknown = response.json();
+
+        expect(response.statusCode).toBe(422);
+        expect(body).toMatchObject({
+            notePath,
+            message,
+        });
+    });
+
+    it.each([
+        'diary_check-shower',
+        'diary_score-missing',
+    ])('returns 404 when %s does not identify a defined score', async (id) => {
+        const { server: app } = await serverWith({});
+
+        const response = await app.inject({
+            method: 'GET',
+            url: `/diary-tracking-items/explanation?id=${id}`,
+        });
+
+        expect(response.statusCode).toBe(404);
+    });
+});
+
 describe('POST /diary-tracking-items/value', () => {
     it('sets a score of the daily note', async () => {
         const { server: app } = await serverWith({

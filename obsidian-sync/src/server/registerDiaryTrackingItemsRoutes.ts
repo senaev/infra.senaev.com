@@ -7,9 +7,10 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { type Integer, isInteger } from 'senaev-utils/src/types/Number/Integer';
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
 
 import {
-    readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
+    readDiaryTrackingItemExplanation, readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
 } from '../diary-tracking-items/diaryTrackingItems';
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { logger } from '../logger';
@@ -90,6 +91,47 @@ export function registerDiaryTrackingItemsRoutes(
                 reply,
                 error,
                 action: 'read the diary tracking items',
+            });
+        }
+    });
+
+    server.get<{ Querystring: { id?: string } }>('/diary-tracking-items/explanation', async (request, reply) => {
+        const { id } = request.query;
+
+        if (!isNonEmptyString(id)) {
+            return sendBadRequest(reply, 'Query parameter "id" must be a diary score property');
+        }
+
+        try {
+            const result = await readDiaryTrackingItemExplanation({
+                config,
+                id,
+                execution: createCommandExecution(),
+            });
+
+            if (result === undefined) {
+                return reply.code(404).send({
+                    status: 'error',
+                    message: 'No explanation is available for this score',
+                });
+            }
+
+            if (result.error !== undefined) {
+                return reply.code(422).send({
+                    status: 'error',
+                    code: 'invalid_score_note',
+                    message: result.error.message,
+                    notePath: result.notePath,
+                    line: result.error.line,
+                });
+            }
+
+            return reply.code(200).send(result.explanation);
+        } catch (error) {
+            return sendError({
+                reply,
+                error,
+                action: 'read the diary score explanation',
             });
         }
     });
