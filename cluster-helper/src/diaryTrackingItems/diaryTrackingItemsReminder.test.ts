@@ -286,25 +286,27 @@ describe('pressButton', () => {
             description: 'Rate how you felt across the day.',
             keyQuestion: 'How did you feel?',
             ratings: [
-                {
-                    value: 10,
-                    description: 'Great.',
-                },
-                {
-                    value: 0,
-                    description: 'Very low \\| hard to concentrate.',
-                },
+                'Very low \\| hard to concentrate.',
+                ...Array.from({ length: 9 }, (_, index) => `Meaning of ${index + 1}.`),
+                'Great.',
             ],
             guidance: '- Consider the whole day.',
         };
         const state = vault.state();
         const originalMessage = formatDiaryTrackingItemsMessage(state, undefined);
+        const ratingTable = [
+            '| Score | Meaning |',
+            '| --- | --- |',
+            '| 0 | Very low \\| hard to concentrate. |',
+            ...Array.from({ length: 9 }, (_, index) => `| ${index + 1} | Meaning of ${index + 1}. |`),
+            '| 10 | Great. |',
+        ].join('\n');
         const expectedText = [
             originalMessage.text,
             '# Mood',
             'Rate how you felt across the day.',
             '**Key question:** How did you feel?',
-            '| Score | Meaning |\n| --- | --- |\n| 10 | Great. |\n| 0 | Very low \\| hard to concentrate. |',
+            ratingTable,
             '## Guidance\n\n- Consider the whole day.',
         ].join('\n\n');
 

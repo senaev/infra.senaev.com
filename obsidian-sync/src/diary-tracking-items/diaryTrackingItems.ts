@@ -6,7 +6,7 @@ import { CommandError, invalidArguments } from 'senaev-utils/src/commands/Comman
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
-import { parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
+import { DiaryScoreNoteError, parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import {
     DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState,
     type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
@@ -123,16 +123,18 @@ export async function readDiaryTrackingItemExplanation({
         maxBytes: MAX_FILE_BYTES,
     });
 
-    const result = parseDiaryScoreExplanation(content);
+    try {
+        return { explanation: parseDiaryScoreExplanation(content) };
+    } catch (error) {
+        if (!(error instanceof DiaryScoreNoteError)) {
+            throw error;
+        }
 
-    if ('issues' in result) {
         return {
-            issues: result.issues,
+            error,
             notePath: score.notePath,
         };
     }
-
-    return result;
 }
 
 /** The id of the message of `date`, or `null` when there is none or no daily note. */

@@ -59,7 +59,6 @@ describe('readDiaryScoreDescriptions', () => {
         ].join('\n');
 
         const descriptions = readDiaryScoreDescriptions(text);
-        const explanation = parseDiaryScoreExplanation(text);
 
         expect(descriptions).toEqual(new Map([
             [
@@ -71,6 +70,6 @@ describe('readDiaryScoreDescriptions', () => {
                 'Calm | alert',
             ],
         ]));
-        expect(explanation).toHaveProperty('issues');
+        expect(() => parseDiaryScoreExplanation(text)).toThrow('Description must contain a paragraph');
     });
 });

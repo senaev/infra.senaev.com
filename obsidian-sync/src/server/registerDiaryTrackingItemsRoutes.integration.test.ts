@@ -125,12 +125,7 @@ describe('GET /diary-tracking-items/explanation', () => {
     const description = 'Rate how focused you felt throughout the day.';
     const keyQuestion = 'Which tasks held your [attention](https://example.com/focus)?';
     const guidance = '- Rate the whole day.';
-    const ratings = Array.from({ length: 11 }, (_, value) => {
-        return {
-            value,
-            description: value === 0 ? '**No focus** \\| easily distracted.' : `Meaning of ${value}.`,
-        };
-    });
+    const ratings = Array.from({ length: 11 }, (_, value) => value === 0 ? '**No focus** \\| easily distracted.' : `Meaning of ${value}.`);
     const note = [
         '---',
         'diary_score: focus',
@@ -150,7 +145,7 @@ describe('GET /diary-tracking-items/explanation', () => {
         '',
         'Score | Meaning',
         '--- | ---',
-        ...[...ratings].reverse().map(({ value, description: meaning }) => `${value} | ${meaning}`),
+        ...ratings.map((meaning, value) => `${value} | ${meaning}`).reverse(),
         '',
         '## Guidance',
         '',
@@ -196,10 +191,9 @@ describe('GET /diary-tracking-items/explanation', () => {
         });
     });
 
-    it('returns 422 with the note path and issues when the definition is malformed', async () => {
+    it('returns 422 with only the first validation error and its location', async () => {
         const { server: app } = await serverWith({
-            [notePath]: note.replace('## Key question', '## Prompt')
-                .replace('4 | Meaning of 4.', '7 | Duplicate meaning.')
+            [notePath]: note.replace('4 | Meaning of 4.', '7 | Duplicate meaning.')
                 .replace('6 | Meaning of 6.', '| 6 | |')
                 .replace(guidance, 'Rate the whole day.'),
         });
@@ -214,30 +208,9 @@ describe('GET /diary-tracking-items/explanation', () => {
         expect(body).toEqual({
             status: 'error',
             code: 'invalid_score_note',
-            message: 'The diary score note has an invalid format',
+            message: 'Rating 6 has no meaning',
             notePath,
-            issues: [
-                {
-                    message: 'The Key question section is missing',
-                    line: null,
-                },
-                {
-                    message: 'Guidance must contain at least one nonempty bullet',
-                    line: 31,
-                },
-                {
-                    message: 'Rating 6 has no meaning',
-                    line: 23,
-                },
-                {
-                    message: 'Rating 7 appears more than once',
-                    line: 25,
-                },
-                {
-                    message: 'Rating 4 is missing',
-                    line: 17,
-                },
-            ],
+            line: 23,
         });
     });
 
@@ -251,6 +224,11 @@ describe('GET /diary-tracking-items/explanation', () => {
             find: description,
             replace: '',
             message: 'Description must contain a paragraph',
+        },
+        {
+            find: '## Key question',
+            replace: '## Prompt',
+            message: 'The Key question section is missing',
         },
         {
             find: '## Ratings',
@@ -272,6 +250,21 @@ describe('GET /diary-tracking-items/explanation', () => {
             replace: '10 | <!-- TODO: describe this rating -->',
             message: 'Rating 10 has no meaning',
         },
+        {
+            find: '4 | Meaning of 4.',
+            replace: '7 | Duplicate meaning.',
+            message: 'Rating 7 appears more than once',
+        },
+        {
+            find: '4 | Meaning of 4.\n',
+            replace: '',
+            message: 'Rating 4 is missing',
+        },
+        {
+            find: guidance,
+            replace: 'Rate the whole day.',
+            message: 'Guidance must contain at least one nonempty bullet',
+        },
     ])('rejects a note when $message', async ({
         find, replace, message,
     }) => {
@@ -285,7 +278,7 @@ describe('GET /diary-tracking-items/explanation', () => {
         expect(response.statusCode).toBe(422);
         expect(body).toMatchObject({
             notePath,
-            issues: expect.arrayContaining([expect.objectContaining({ message })]),
+            message,
         });
     });
 

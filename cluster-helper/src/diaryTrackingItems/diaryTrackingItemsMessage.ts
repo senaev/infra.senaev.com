@@ -81,7 +81,7 @@ export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTr
 function formatScoreExplanation({
     name, description, keyQuestion, ratings, guidance,
 }: DiaryTrackingItemExplanation): string {
-    const ratingRows = ratings.map(({ value, description: ratingDescription }) => `| ${value} | ${ratingDescription} |`);
+    const ratingRows = ratings.map((meaning, score) => `| ${score} | ${meaning} |`);
     const scale = [
         '| Score | Meaning |',
         '| --- | --- |',

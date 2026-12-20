@@ -24,7 +24,8 @@ export type DiaryTrackingItemExplanation = {
     name: string;
     description: string;
     keyQuestion: string;
-    ratings: { value: Integer; description: string }[];
+    /** The meaning of each rating from 0 to 10, indexed by score. */
+    ratings: string[];
     guidance: string;
 };
 

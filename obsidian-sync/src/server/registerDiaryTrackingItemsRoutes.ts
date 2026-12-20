@@ -115,13 +115,13 @@ export function registerDiaryTrackingItemsRoutes(
                 });
             }
 
-            if ('issues' in result) {
+            if (result.error !== undefined) {
                 return reply.code(422).send({
                     status: 'error',
                     code: 'invalid_score_note',
-                    message: 'The diary score note has an invalid format',
+                    message: result.error.message,
                     notePath: result.notePath,
-                    issues: result.issues,
+                    line: result.error.line,
                 });
             }
 
