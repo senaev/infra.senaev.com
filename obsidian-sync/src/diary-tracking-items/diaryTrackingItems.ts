@@ -126,14 +126,14 @@ export async function readDiaryTrackingItemExplanation({
     try {
         return { explanation: parseDiaryScoreExplanation(content) };
     } catch (error) {
-        if (!(error instanceof DiaryScoreNoteError)) {
-            throw error;
+        if (error instanceof DiaryScoreNoteError) {
+            return {
+                error,
+                notePath: score.notePath,
+            };
         }
 
-        return {
-            error,
-            notePath: score.notePath,
-        };
+        throw error;
     }
 }
 
