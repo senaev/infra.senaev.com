@@ -19,6 +19,16 @@ export type DiaryTrackingItemState = {
     value: Integer | null;
 };
 
+/** A score definition returned by obsidian-sync. The prose preserves the note's Markdown formatting. */
+export type DiaryTrackingItemExplanation = {
+    name: string;
+    description: string;
+    keyQuestion: string;
+    /** The meaning of each rating from 0 to 10, indexed by score. */
+    ratings: string[];
+    guidance: string;
+};
+
 /** The scores of a day and its message, the answer of obsidian-sync's `GET /diary-tracking-items`. */
 export type DiaryTrackingItemsState = {
     date: DateString;
