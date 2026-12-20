@@ -121,29 +121,46 @@ describe('GET /diary-tracking-items', () => {
 });
 
 describe('GET /diary-tracking-items/explanation', () => {
+    const notePath = 'metrics/Daily focus.md';
+    const description = 'Rate how focused you felt throughout the day.';
+    const keyQuestion = 'How focused were you?';
+    const guidance = '- Rate the whole day.';
+    const ratings = Array.from({ length: 11 }, (_, value) => {
+        return {
+            value,
+            description: value === 0 ? '**No focus** \\| easily distracted.' : `Meaning of ${value}.`,
+        };
+    });
+    const note = [
+        '---',
+        'diary_score: focus',
+        '---',
+        '',
+        '# Daily focus',
+        '',
+        '## Description',
+        '',
+        description,
+        '',
+        '## Key question',
+        '',
+        keyQuestion,
+        '',
+        '## Ratings',
+        '',
+        'Score | Meaning',
+        '--- | ---',
+        ...[...ratings].reverse().map(({ value, description: meaning }) => `${value} | ${meaning}`),
+        '',
+        '## Guidance',
+        '',
+        guidance,
+        '',
+    ].join('\n');
+
     it('finds the note by score id and returns the description, full rating scale and guidance as fields', async () => {
-        const description = 'Rate how focused you felt throughout the day.\n\n**Key question:** How focused were you?';
-        const guidance = '## Assessment rules\n\n- Rate the whole day.';
-        const ratings = Array.from({ length: 11 }, (_, value) => {
-            return {
-                value,
-                description: `Meaning of ${value}.`,
-            };
-        });
-        const scale = ratings.map(({ value, description: ratingDescription }) => `| ${value} | ${ratingDescription} |`);
-        const explanation = [
-            '# Daily focus',
-            '',
-            description,
-            '',
-            '| Score | Meaning |',
-            '| --- | --- |',
-            ...scale,
-            '',
-            guidance,
-        ].join('\n');
         const { server: app } = await serverWith({
-            'metrics/Daily focus.md': `---\ndiary_score: focus\n---\n\n${explanation}\n`.replaceAll('\n', '\r\n'),
+            [notePath]: note.replaceAll('\n', '\r\n'),
         });
 
         const response = await app.inject({
@@ -156,14 +173,18 @@ describe('GET /diary-tracking-items/explanation', () => {
         expect(body).toEqual({
             name: 'Daily focus',
             description,
+            keyQuestion,
             ratings,
             guidance,
         });
     });
 
-    it('returns the definition prose when a score note has no rating table', async () => {
+    it('returns 422 with the note path and issues when the definition is malformed', async () => {
         const { server: app } = await serverWith({
-            'metrics/Focus.md': '---\ndiary_score: focus\n---\n\nRate your focus across the day.\n',
+            [notePath]: note.replace('## Key question', '## Prompt')
+                .replace('4 | Meaning of 4.', '7 | Duplicate meaning.')
+                .replace('6 | Meaning of 6.', '| 6 | |')
+                .replace(guidance, 'Rate the whole day.'),
         });
 
         const response = await app.inject({
@@ -172,12 +193,77 @@ describe('GET /diary-tracking-items/explanation', () => {
         });
         const body: unknown = response.json();
 
-        expect(response.statusCode).toBe(200);
+        expect(response.statusCode).toBe(422);
         expect(body).toEqual({
-            name: 'Focus',
-            description: 'Rate your focus across the day.',
-            ratings: [],
-            guidance: '',
+            status: 'error',
+            code: 'invalid_score_note',
+            message: 'The diary score note has an invalid format',
+            notePath,
+            issues: [
+                {
+                    message: 'The Key question section is missing',
+                    line: null,
+                },
+                {
+                    message: 'Guidance must contain at least one nonempty bullet',
+                    line: 31,
+                },
+                {
+                    message: 'Rating 6 has no meaning',
+                    line: 23,
+                },
+                {
+                    message: 'Rating 7 appears more than once',
+                    line: 25,
+                },
+                {
+                    message: 'Rating 4 is missing',
+                    line: 17,
+                },
+            ],
+        });
+    });
+
+    it.each([
+        {
+            find: '# Daily focus',
+            replace: 'Daily focus',
+            message: 'The note must start with a level-one title',
+        },
+        {
+            find: description,
+            replace: '',
+            message: 'Description must contain a paragraph',
+        },
+        {
+            find: '## Ratings',
+            replace: '## Ratings\n\n## Ratings',
+            message: 'The Ratings section appears more than once',
+        },
+        {
+            find: 'Score | Meaning',
+            replace: 'Score | Description',
+            message: 'The ratings table must have Score and Meaning columns',
+        },
+        {
+            find: '10 | Meaning of 10.',
+            replace: '11 | Out of range.',
+            message: 'A rating must be a whole number from 0 to 10',
+        },
+    ])('rejects a note when $message', async ({
+        find, replace, message,
+    }) => {
+        const { server: app } = await serverWith({ [notePath]: note.replace(find, replace) });
+        const response = await app.inject({
+            method: 'GET',
+            url: '/diary-tracking-items/explanation?id=diary_score-focus',
+        });
+        const body: unknown = response.json();
+
+        expect(response.statusCode).toBe(422);
+        expect(body).toMatchObject({
+            notePath,
+            issues: expect.arrayContaining([expect.objectContaining({ message })]),
         });
     });
 

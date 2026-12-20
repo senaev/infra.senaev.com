@@ -23,6 +23,7 @@ export type DiaryTrackingItemState = {
 export type DiaryTrackingItemExplanation = {
     name: string;
     description: string;
+    keyQuestion: string;
     ratings: { value: Integer; description: string }[];
     guidance: string;
 };

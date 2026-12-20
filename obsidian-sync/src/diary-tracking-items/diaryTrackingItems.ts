@@ -7,7 +7,7 @@ import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
-    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemExplanation, type DiaryTrackingItemState,
+    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState,
     type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
@@ -104,7 +104,7 @@ export async function readDiaryTrackingItemExplanation({
     config: VaultToolsConfig;
     id: string;
     execution: CommandExecution;
-}): Promise<DiaryTrackingItemExplanation | undefined> {
+}) {
     const source = await readDailyContentSource(config, execution);
     const score = readTrackingItems(source).find((item) => item.kind === 'score' && item.id === id);
 
@@ -124,7 +124,16 @@ export async function readDiaryTrackingItemExplanation({
         maxBytes: MAX_FILE_BYTES,
     });
 
-    return parseDiaryScoreExplanation(content, score.name);
+    const result = parseDiaryScoreExplanation(content);
+
+    if ('issues' in result) {
+        return {
+            issues: result.issues,
+            notePath: score.notePath,
+        };
+    }
+
+    return result;
 }
 
 /** The id of the message of `date`, or `null` when there is none or no daily note. */

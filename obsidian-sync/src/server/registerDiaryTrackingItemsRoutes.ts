@@ -102,20 +102,30 @@ export function registerDiaryTrackingItemsRoutes(
         }
 
         try {
-            const explanation = await readDiaryTrackingItemExplanation({
+            const result = await readDiaryTrackingItemExplanation({
                 config,
                 id,
                 execution: createCommandExecution(),
             });
 
-            if (explanation === undefined) {
+            if (result === undefined) {
                 return reply.code(404).send({
                     status: 'error',
                     message: 'No explanation is available for this score',
                 });
             }
 
-            return reply.code(200).send(explanation);
+            if ('issues' in result) {
+                return reply.code(422).send({
+                    status: 'error',
+                    code: 'invalid_score_note',
+                    message: 'The diary score note has an invalid format',
+                    notePath: result.notePath,
+                    issues: result.issues,
+                });
+            }
+
+            return reply.code(200).send(result.explanation);
         } catch (error) {
             return sendError({
                 reply,

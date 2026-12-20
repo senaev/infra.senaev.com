@@ -283,7 +283,8 @@ describe('pressButton', () => {
         });
         const explanation = {
             name: 'Mood',
-            description: 'Rate how you felt across the day.\n\n**Key question:** How did you feel?',
+            description: 'Rate how you felt across the day.',
+            keyQuestion: 'How did you feel?',
             ratings: [
                 {
                     value: 10,
@@ -294,7 +295,7 @@ describe('pressButton', () => {
                     description: 'Very low \\| hard to concentrate.',
                 },
             ],
-            guidance: '## Assessment rules\n\n- Consider the whole day.',
+            guidance: '- Consider the whole day.',
         };
         const state = vault.state();
         const originalMessage = formatDiaryTrackingItemsMessage(state, undefined);
@@ -303,8 +304,8 @@ describe('pressButton', () => {
             '# Mood',
             'Rate how you felt across the day.',
             '**Key question:** How did you feel?',
-            '| Score | Description |\n| --- | --- |\n| 10 | Great. |\n| 0 | Very low \\| hard to concentrate. |',
-            '## Assessment rules\n\n- Consider the whole day.',
+            '| Score | Meaning |\n| --- | --- |\n| 10 | Great. |\n| 0 | Very low \\| hard to concentrate. |',
+            '## Guidance\n\n- Consider the whole day.',
         ].join('\n\n');
 
         vault.getDiaryTrackingItemExplanation.mockResolvedValueOnce(explanation);
@@ -336,6 +337,7 @@ describe('pressButton', () => {
         vault.getDiaryTrackingItemExplanation.mockResolvedValueOnce({
             name: 'Mood',
             description: 'How you felt across the day.',
+            keyQuestion: 'How did you feel?',
             ratings: [],
             guidance: '',
         });

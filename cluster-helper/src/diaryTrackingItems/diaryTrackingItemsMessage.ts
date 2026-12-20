@@ -79,11 +79,11 @@ export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTr
 }
 
 function formatScoreExplanation({
-    name, description, ratings, guidance,
+    name, description, keyQuestion, ratings, guidance,
 }: DiaryTrackingItemExplanation): string {
     const ratingRows = ratings.map(({ value, description: ratingDescription }) => `| ${value} | ${ratingDescription} |`);
     const scale = [
-        '| Score | Description |',
+        '| Score | Meaning |',
         '| --- | --- |',
         ...ratingRows,
     ].join('\n');
@@ -91,8 +91,9 @@ function formatScoreExplanation({
     return [
         `# ${name}`,
         description,
+        keyQuestion ? `**Key question:** ${keyQuestion}` : '',
         ratings.length === 0 ? '' : scale,
-        guidance,
+        keyQuestion && guidance ? `## Guidance\n\n${guidance}` : guidance,
     ].filter((section) => section !== '').join('\n\n');
 }
 
