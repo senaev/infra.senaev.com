@@ -8,6 +8,7 @@ import type { CodexDeviceLogin } from './codex';
 import {
     type CodexPairingActions, type CodexPairingDependencies, createCodexPairing,
 } from './codexPairing';
+import { describeDaemonError } from './codexRemoteControl';
 import { logger } from './logger';
 import type { LoginResult } from './login';
 
@@ -55,6 +56,17 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
         return dependencies.sendMarkdown(escapeTelegramMarkdownResult);
     }
 
+    async function recoverRemoteControl(): Promise<void> {
+        try {
+            await dependencies.remoteControl.ensureEnabled();
+        } catch (error) {
+            // The daemon may still be waiting for its first login. Retry at the next check.
+            const reason = describeDaemonError(error);
+
+            logger.warn({ reason }, '⚠️ Could not check Codex Remote Control after login');
+        }
+    }
+
     async function reportResult(login: CodexDeviceLogin, result: LoginResult): Promise<void> {
         // A login that was replaced or stopped reports nothing.
         if (running !== login) {
@@ -84,6 +96,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
             autoLoginStarted = false;
             logger.info('✅ Codex is logged in');
             await sendText('✅ Codex is logged in.');
+            await recoverRemoteControl();
 
             return;
         }
@@ -180,6 +193,7 @@ export function createCodexLogin(dependencies: CodexLoginDependencies): CodexLog
         async checkLogin() {
             if (await dependencies.isLoggedIn()) {
                 autoLoginStarted = false;
+                await recoverRemoteControl();
 
                 return;
             }

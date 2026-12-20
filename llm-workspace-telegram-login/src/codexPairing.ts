@@ -4,7 +4,9 @@ import { escapeTelegramMarkdown, telegramCode } from 'senaev-utils/src/utils/Tel
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
 import type { CodexPairing } from './codex';
-import type { CodexRemoteControl, PairedCodexDevice } from './codexRemoteControl';
+import {
+    type CodexRemoteControl, describeDaemonError, type PairedCodexDevice,
+} from './codexRemoteControl';
 import { logger } from './logger';
 
 export type CodexPairingDependencies = {
@@ -139,8 +141,10 @@ export function createCodexPairing(dependencies: CodexPairingDependencies): Code
 
             try {
                 devices = await dependencies.remoteControl.listPairedDevices();
-            } catch {
-                logger.warn('⚠️ Could not list paired Codex devices');
+            } catch (error) {
+                const reason = describeDaemonError(error);
+
+                logger.warn({ reason }, '⚠️ Could not list paired Codex devices');
                 const text = '❌ Could not check paired Codex devices. Retry /codex_pair when Codex Remote Control is connected.';
                 const markdown = escapeTelegramMarkdown(text);
 
