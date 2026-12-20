@@ -4,7 +4,7 @@ import { getObjectValues } from '../utils/Object/getObjectValues';
 
 import {
     CLOSED_EMOJI,
-    DUE_DATE_EMOJIS,
+    DUE_DATE_EMOJI,
     STATUS_SYMBOL,
     parseReminderLine,
     reminderDateFieldPattern,
@@ -72,7 +72,7 @@ const CLOSED_DATE_MARKERS = getObjectValues(CLOSED_EMOJI);
 
 const CLOSED_DATE_FIELDS = new RegExp(` *${reminderDateFieldPattern(CLOSED_DATE_MARKERS)}`, 'gu');
 
-const DATE_FIELD = new RegExp(reminderDateFieldPattern(DUE_DATE_EMOJIS), 'u');
+const DATE_FIELD = new RegExp(reminderDateFieldPattern([DUE_DATE_EMOJI]), 'u');
 
 /**
  * Sets the status of any reminder line, changing only its checkbox and its ✅/❌ date, so that

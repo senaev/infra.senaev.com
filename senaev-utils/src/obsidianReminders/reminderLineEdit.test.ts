@@ -66,10 +66,19 @@ describe('readReminderLineForEdit', () => {
         expect(edit.current.description).toBe(description);
     });
 
-    test('refuses a reminder with a field that would be lost', () => {
-        const edit = readReminderLineForEdit('- [ ] Start later 🛫 2027-01-01');
+    test('keeps unused Tasks markers in the description', () => {
+        const line = '- [ ] Plan the trip 🛫 2027-01-01 📆 2027-01-02 📅 2027-01-03';
+        const edit = readEditable(line);
 
-        expect(edit).toHaveProperty('error');
+        expect(edit.current.description).toBe('Plan the trip 🛫 2027-01-01 📆 2027-01-02');
+        expect(edit.current.date).toBe('2027-01-03');
+        const lines = writeEditedReminder({
+            edit,
+            changes: {},
+            today: TODAY,
+        });
+
+        expect(lines).toEqual([line]);
     });
 
     test('refuses a reminder that cannot be read', () => {

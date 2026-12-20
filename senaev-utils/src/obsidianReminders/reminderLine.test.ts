@@ -165,20 +165,6 @@ describe('parseReminderLine', () => {
         expect(findReminderEditBlockerResult).toMatchObject({ expected: '- [ ] Pay #money ⏫ 📅 2026-11-01' });
     });
 
-    test('a line with an unsupported field cannot be edited', () => {
-        const line = '- [ ] Plan the trip ⏳ 2026-11-01 📅 2026-11-05';
-        const parsed = parse(line);
-
-        expect(parsed.reminder.date).toBe('2026-11-05');
-        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
-
-        expect(findReminderEditBlockerResult).toEqual({
-            reason: expect.any(String),
-            expected: '- [ ] Plan the trip 📅 2026-11-05',
-            actual: line,
-        });
-    });
-
     test('nested, callout and numbered reminders are listed but cannot be edited', () => {
         for (const line of [
             '\t- [ ] Nested',

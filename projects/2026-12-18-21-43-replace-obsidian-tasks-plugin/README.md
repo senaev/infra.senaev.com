@@ -46,6 +46,9 @@ The line format stays the same (the Tasks emoji format), so no reminder in the v
   `tools/Obsidian/Obsidian Tasks Plugin.md` (a priority list).
 - `.obsidian/` is not readable through the MCP tools, so the Tasks settings were not read.
 
+The 2026-12-20 follow-up checked 1493 reminders. All 209 due dates used 📅, and none of the task
+lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies, or on-completion actions.
+
 ### What depends on the Tasks plugin
 
 | What | Where |
@@ -88,8 +91,8 @@ All in one PR, tested from its pre-release before the merge. Steps 1–8 are imp
    cancelled → open, with the dates and the next occurrence.
 4. **Commands** as decided above.
 5. **Edit window**: description, priority, date in words (parsed with `chrono-node`, as Tasks does,
-   with the resolved date shown), recurrence (validated), status. It edits only a line in the
-   format the plugin writes (nested lines included) and refuses another one.
+   with the resolved date shown), recurrence (validated), status. It keeps the original list
+   prefix and block link when it saves the reminder.
 6. **Daily reminder list**: the same filter and sort, a checkbox, the description with links,
    priority, recurrence, date, a link to the note and an edit button. In notes made with the Tasks
    plugin it takes the place of their ```` ```tasks ```` block; in newer notes it is above the first

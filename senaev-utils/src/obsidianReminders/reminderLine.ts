@@ -1,15 +1,14 @@
 import {
     DATE_STRING_PATTERN, type DateString, isDateString,
 } from '../types/Time/DateString/DateString';
+import { filterObject } from '../utils/Object/filterObject/filterObject';
 import { getObjectValues } from '../utils/Object/getObjectValues';
 
 import { validateRecurrence } from './reminderRecurrence';
 
 // A reminder line in the emoji format of the Obsidian Tasks plugin, e.g.
 // `- [ ] Reimburse mobile phone 🌱 Agent ⏫ 🔁 every month 📅 2026-11-01`.
-// The parser reads every field the plugin reads, in the same way, so that a reminder means
-// the same here and in Obsidian. The model keeps only the fields we support; a line with
-// any other field does not serialize back to itself and therefore cannot be edited.
+// The parser reads the fields used in the vault from the end of the line.
 
 export const REMINDER_STATUSES = [
     'open',
@@ -58,7 +57,9 @@ export const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
     lowest: '⏬',
 };
 
-const PRIORITY_MARKERS = getObjectValues(PRIORITY_EMOJI).filter((emoji) => emoji !== '');
+const NON_EMPTY_PRIORITY_EMOJI = filterObject(PRIORITY_EMOJI, (emoji) => emoji !== '');
+
+const PRIORITY_MARKERS = getObjectValues(NON_EMPTY_PRIORITY_EMOJI);
 
 export const STATUS_SYMBOL: Record<ReminderStatus, string> = {
     open: ' ',
@@ -73,28 +74,7 @@ export const CLOSED_EMOJI: Record<Exclude<ReminderStatus, 'open'>, string> = {
 
 export const DUE_DATE_EMOJI = '📅';
 
-export const DUE_DATE_EMOJIS = [
-    DUE_DATE_EMOJI,
-    '📆',
-    '🗓',
-] as const;
-
 export const RECURRENCE_EMOJI = '🔁';
-
-const UNSUPPORTED_FIELD_MARKERS = {
-    start: '🛫',
-    scheduled: [
-        '⏳',
-        '⌛',
-    ],
-    created: '➕',
-    onCompletion: '🏁',
-    dependsOn: '⛔',
-    id: '🆔',
-} as const;
-
-/** Fields whose values the reminder model does not keep. */
-export const UNSUPPORTED_FIELD_EMOJIS = getObjectValues(UNSUPPORTED_FIELD_MARKERS).flat();
 
 const STATUS_BY_SYMBOL: Readonly<Record<string, ReminderStatus>> = {
     ' ': 'open',
@@ -121,27 +101,16 @@ export function reminderDateFieldPattern(emojis: readonly string[]): string {
     return `(${emojiPattern(emojis)} *)(?<date>${DATE_STRING_PATTERN.source})`;
 }
 
-type FieldName = 'priority' | 'start' | 'scheduled' | 'due' | 'done' | 'cancelled' | 'created' | 'recurrence' | 'onCompletion' | 'dependsOn' | 'id';
+type FieldName = 'priority' | 'due' | 'done' | 'cancelled' | 'recurrence';
 
-/** Every field of the plugin's emoji format; the plugin reads them from the end of the line. */
 const FIELDS: ReadonlyArray<{ name: FieldName; pattern: RegExp; isDate?: true }> = [
     {
         name: 'priority',
         pattern: new RegExp(`(${emojiPattern(PRIORITY_MARKERS)})$`, 'u'),
     },
     {
-        name: 'start',
-        pattern: new RegExp(`${reminderDateFieldPattern([UNSUPPORTED_FIELD_MARKERS.start])}$`, 'u'),
-        isDate: true,
-    },
-    {
-        name: 'scheduled',
-        pattern: new RegExp(`${reminderDateFieldPattern(UNSUPPORTED_FIELD_MARKERS.scheduled)}$`, 'u'),
-        isDate: true,
-    },
-    {
         name: 'due',
-        pattern: new RegExp(`${reminderDateFieldPattern(DUE_DATE_EMOJIS)}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern([DUE_DATE_EMOJI])}$`, 'u'),
         isDate: true,
     },
     {
@@ -155,25 +124,8 @@ const FIELDS: ReadonlyArray<{ name: FieldName; pattern: RegExp; isDate?: true }>
         isDate: true,
     },
     {
-        name: 'created',
-        pattern: new RegExp(`${reminderDateFieldPattern([UNSUPPORTED_FIELD_MARKERS.created])}$`, 'u'),
-        isDate: true,
-    },
-    {
         name: 'recurrence',
         pattern: new RegExp(`${emojiPattern([RECURRENCE_EMOJI])} *([a-zA-Z0-9, !]+)$`, 'u'),
-    },
-    {
-        name: 'onCompletion',
-        pattern: new RegExp(`${emojiPattern([UNSUPPORTED_FIELD_MARKERS.onCompletion])} *([a-zA-Z]+)$`, 'u'),
-    },
-    {
-        name: 'dependsOn',
-        pattern: new RegExp(`${emojiPattern([UNSUPPORTED_FIELD_MARKERS.dependsOn])} *([a-zA-Z0-9-_]+( *, *[a-zA-Z0-9-_]+ *)*)$`, 'u'),
-    },
-    {
-        name: 'id',
-        pattern: new RegExp(`${emojiPattern([UNSUPPORTED_FIELD_MARKERS.id])} *([a-zA-Z0-9-_]+)$`, 'u'),
     },
 ];
 
@@ -410,7 +362,7 @@ export function findReminderEditBlocker(line: string, parsed: Extract<ReminderLi
 
     if (expected !== line) {
         return {
-            reason: 'The reminder line is not in the format this tool writes (e.g. an unsupported field, another field order or extra spaces), so it cannot be edited safely',
+            reason: 'The reminder line is not in the format this tool writes (e.g. another field order or extra spaces), so it cannot be edited safely',
             expected,
             actual: line,
         };

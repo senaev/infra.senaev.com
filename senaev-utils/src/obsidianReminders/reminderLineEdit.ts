@@ -2,7 +2,7 @@ import { invalidArguments } from '../commands/CommandError';
 import type { DateString } from '../types/Time/DateString/DateString';
 
 import {
-    UNSUPPORTED_FIELD_EMOJIS, findReminderFieldsError, parseReminderLine, serializeReminder, splitReminderLine, type ReminderFields,
+    findReminderFieldsError, parseReminderLine, serializeReminder, splitReminderLine, type ReminderFields,
 } from './reminderLine';
 import { applyReminderChanges, getNextReminderOccurrence } from './reminderStatusChange';
 
@@ -53,12 +53,6 @@ export function readReminderLineForEdit(line: string): ReminderLineForEdit | { e
 
     if (!parsed.ok) {
         return { error: `The reminder cannot be read: ${parsed.error}` };
-    }
-
-    const unsupported = UNSUPPORTED_FIELD_EMOJIS.filter((emoji) => parts.fields.includes(emoji));
-
-    if (unsupported.length > 0) {
-        return { error: `The reminder has fields that the edit window would drop: ${unsupported.join(' ')}` };
     }
 
     return {
