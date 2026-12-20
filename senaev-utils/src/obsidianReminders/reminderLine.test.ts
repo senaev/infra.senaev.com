@@ -3,7 +3,13 @@ import {
 } from 'vitest';
 
 import {
-    findReminderEditBlocker, findReminderFieldsError, getReminderLineFormat, parseReminderLine, serializeReminder, type ReminderFields,
+    findReminderEditBlocker,
+    findReminderFieldsError,
+    getReminderLineFormat,
+    parseReminderLine,
+    serializeReminder,
+    serializeReminderWithFormat,
+    type ReminderFields,
 } from './reminderLine';
 
 const OPEN: ReminderFields = {
@@ -31,7 +37,7 @@ describe('reminder line formatting', () => {
         const line = '  \t* [ ] Buy milk ^groceries';
         const parsed = parse(line);
         const format = getReminderLineFormat(line);
-        const serialized = serializeReminder(parsed.reminder, format);
+        const serialized = serializeReminderWithFormat(parsed.reminder, format);
 
         expect(format).toEqual({
             indentation: '  \t',

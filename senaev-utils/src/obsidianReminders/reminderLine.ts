@@ -299,12 +299,16 @@ export function getReminderLineFormat(line: string): ReminderLineFormat {
 }
 
 /** The line in the order the Tasks plugin itself writes the fields. */
-export function serializeReminder(reminder: ReminderFields, {
+export function serializeReminder(reminder: ReminderFields): string {
+    return serializeReminderWithFormat(reminder, {
+        indentation: '',
+        blockLink: '',
+    });
+}
+
+export function serializeReminderWithFormat(reminder: ReminderFields, {
     indentation, blockLink,
-}: ReminderLineFormat = {
-    indentation: '',
-    blockLink: '',
-}): string {
+}: ReminderLineFormat): string {
     const closedEmoji = reminder.status === 'cancelled' ? '❌' : '✅';
     const parts = [
         `${indentation}- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
