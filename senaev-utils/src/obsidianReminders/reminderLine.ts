@@ -1,12 +1,14 @@
-import { type DateString, isDateString } from '../types/Time/DateString/DateString';
+import {
+    DATE_STRING_PATTERN, type DateString, isDateString,
+} from '../types/Time/DateString/DateString';
+import { filterObject } from '../utils/Object/filterObject/filterObject';
+import { getObjectValues } from '../utils/Object/getObjectValues';
 
 import { validateRecurrence } from './reminderRecurrence';
 
 // A reminder line in the emoji format of the Obsidian Tasks plugin, e.g.
 // `- [ ] Reimburse mobile phone 🌱 Agent ⏫ 🔁 every month 📅 2026-11-01`.
-// The parser reads every field the plugin reads, in the same way, so that a reminder means
-// the same here and in Obsidian. The model keeps only the fields we support; a line with
-// any other field does not serialize back to itself and therefore cannot be edited.
+// The parser reads the fields used in the vault from the end of the line.
 
 export const REMINDER_STATUSES = [
     'open',
@@ -48,7 +50,7 @@ export type ReminderLineParseResult =
     | { ok: true; reminder: ReminderFields; isTopLevel: boolean }
     | { ok: false; error: string };
 
-const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
+export const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
     highest: '🔺',
     high: '⏫',
     medium: '🔼',
@@ -57,11 +59,24 @@ const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
     lowest: '⏬',
 };
 
-const STATUS_SYMBOL: Record<ReminderStatus, string> = {
+const NON_EMPTY_PRIORITY_EMOJI = filterObject(PRIORITY_EMOJI, (emoji) => emoji !== '');
+
+const PRIORITY_MARKERS = getObjectValues(NON_EMPTY_PRIORITY_EMOJI);
+
+export const STATUS_SYMBOL: Record<ReminderStatus, string> = {
     open: ' ',
     done: 'x',
     cancelled: '-',
 };
+
+export const CLOSED_EMOJI: Record<Exclude<ReminderStatus, 'open'>, string> = {
+    done: '✅',
+    cancelled: '❌',
+};
+
+export const DUE_DATE_EMOJI = '📅';
+
+export const RECURRENCE_EMOJI = '🔁';
 
 const STATUS_BY_SYMBOL: Readonly<Record<string, ReminderStatus>> = {
     ' ': 'open',
@@ -81,61 +96,40 @@ const BLOCK_LINK = / \^([a-zA-Z0-9-]+)$/u;
 
 const TRAILING_TAG = /(^|\s)(#[^\s!@#$%^&*(),.?":{}|<>]+)$/u;
 
-const DATE = '(\\d{4}-\\d{2}-\\d{2})';
+function emojiPattern(emojis: readonly string[]): string {
+    return `(?:${emojis.join('|')})\\uFE0F?`;
+}
 
-type FieldName = 'priority' | 'start' | 'scheduled' | 'due' | 'done' | 'cancelled' | 'created' | 'recurrence' | 'onCompletion' | 'dependsOn' | 'id';
+/** Matches a date field while capturing its written prefix, including whitespace. */
+export function reminderDateFieldPattern(emojis: readonly string[]): string {
+    return `(${emojiPattern(emojis)} *)(?<date>${DATE_STRING_PATTERN.source})`;
+}
 
-/** Every field of the plugin's emoji format; the plugin reads them from the end of the line. */
+type FieldName = 'priority' | 'due' | 'done' | 'cancelled' | 'recurrence';
+
 const FIELDS: ReadonlyArray<{ name: FieldName; pattern: RegExp; isDate?: true }> = [
     {
         name: 'priority',
-        pattern: /(🔺|⏫|🔼|🔽|⏬)\uFE0F?$/u,
-    },
-    {
-        name: 'start',
-        pattern: new RegExp(`🛫\\uFE0F? *${DATE}$`, 'u'),
-        isDate: true,
-    },
-    {
-        name: 'scheduled',
-        pattern: new RegExp(`[⏳⌛]\\uFE0F? *${DATE}$`, 'u'),
-        isDate: true,
+        pattern: new RegExp(`(${emojiPattern(PRIORITY_MARKERS)})$`, 'u'),
     },
     {
         name: 'due',
-        pattern: new RegExp(`(?:📅|📆|🗓)\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern([DUE_DATE_EMOJI])}$`, 'u'),
         isDate: true,
     },
     {
         name: 'done',
-        pattern: new RegExp(`✅\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern([CLOSED_EMOJI.done])}$`, 'u'),
         isDate: true,
     },
     {
         name: 'cancelled',
-        pattern: new RegExp(`❌\\uFE0F? *${DATE}$`, 'u'),
-        isDate: true,
-    },
-    {
-        name: 'created',
-        pattern: new RegExp(`➕\\uFE0F? *${DATE}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern([CLOSED_EMOJI.cancelled])}$`, 'u'),
         isDate: true,
     },
     {
         name: 'recurrence',
-        pattern: /🔁\uFE0F? *([a-zA-Z0-9, !]+)$/u,
-    },
-    {
-        name: 'onCompletion',
-        pattern: /🏁\uFE0F? *([a-zA-Z]+)$/u,
-    },
-    {
-        name: 'dependsOn',
-        pattern: /⛔\uFE0F? *([a-zA-Z0-9-_]+( *, *[a-zA-Z0-9-_]+ *)*)$/u,
-    },
-    {
-        name: 'id',
-        pattern: /🆔\uFE0F? *([a-zA-Z0-9-_]+)$/u,
+        pattern: new RegExp(`${emojiPattern([RECURRENCE_EMOJI])} *([a-zA-Z0-9, !]+)$`, 'u'),
     },
 ];
 
@@ -154,7 +148,7 @@ function readFields(body: string): { rest: string; fields: Partial<Record<FieldN
             const match = pattern.exec(rest);
 
             if (match !== null) {
-                fields[name] = (match[1] ?? '').trim();
+                fields[name] = (match.groups?.date ?? match[1] ?? '').trim();
                 rest = rest.slice(0, match.index).trim();
                 isMatched = true;
             }
@@ -292,14 +286,13 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
 /** The line in the order the Tasks plugin itself writes the fields. */
 export function serializeReminder(reminder: ReminderFields): string {
     const { indentation, blockId } = reminder;
-    const closedEmoji = reminder.status === 'cancelled' ? '❌' : '✅';
     const parts = [
         `${indentation}- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
-        reminder.recurrence === null ? '' : ` 🔁 ${reminder.recurrence}`,
-        reminder.dueDate === null ? '' : ` 📅 ${reminder.dueDate}`,
-        reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${closedEmoji} ${reminder.closedDate}`,
+        reminder.recurrence === null ? '' : ` ${RECURRENCE_EMOJI} ${reminder.recurrence}`,
+        reminder.dueDate === null ? '' : ` ${DUE_DATE_EMOJI} ${reminder.dueDate}`,
+        reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${CLOSED_EMOJI[reminder.status]} ${reminder.closedDate}`,
         blockId === null ? '' : ` ^${blockId}`,
     ];
 
@@ -334,7 +327,7 @@ export function findReminderEditBlocker(line: string, parsed: Extract<ReminderLi
 
     if (expected !== line) {
         return {
-            reason: 'The reminder line is not in the format this tool writes (e.g. an unsupported field, another field order or extra spaces), so it cannot be edited safely',
+            reason: 'The reminder line is not in the format this tool writes (e.g. another field order or extra spaces), so it cannot be edited safely',
             expected,
             actual: line,
         };
@@ -418,7 +411,7 @@ export function findReminderFieldsError(reminder: ReminderFields): string | null
     const reread = parseReminderLine(reminder2);
 
     if (reread === null || !reread.ok || !isSameReminder(reread.reminder, reminder)) {
-        return 'The reminder does not read back as the same fields: the description or source must not end with reminder fields (📅, 🔁, ⏫, ✅, #tags, …) or contain " 🌱 "';
+        return `The reminder does not read back as the same fields: the description or source must not end with reminder fields (${DUE_DATE_EMOJI}, ${RECURRENCE_EMOJI}, ${PRIORITY_EMOJI.high}, ${CLOSED_EMOJI.done}, #tags, …) or contain " ${SOURCE_EMOJI} "`;
     }
 
     return null;
