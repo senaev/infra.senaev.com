@@ -6,6 +6,7 @@ import { CommandError, invalidArguments } from 'senaev-utils/src/commands/Comman
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import {
     DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState,
     type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
@@ -20,8 +21,6 @@ import { findExistingNote } from '../vault-tools/diaryTracking/findExistingNote'
 import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';
 import { diaryTrackingSetCommand } from '../vault-tools/tools/diaryTrackingSetCommand';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
-
-import { parseDiaryScoreExplanation } from './parseDiaryScoreExplanation';
 
 /** The frontmatter of the daily note of `date`, or `undefined` when there is no daily note. */
 async function readDailyNoteFrontmatter({

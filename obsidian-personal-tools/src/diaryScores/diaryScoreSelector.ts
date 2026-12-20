@@ -3,10 +3,10 @@ import {
 	DIARY_SCORE_MAX,
 	DIARY_SCORE_MIN,
 	diaryScoreValueQuality,
-	readDiaryScoreDescriptions,
 	type DiaryScore,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { diaryScoreQualityColor } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreColor';
+import { readDiaryScoreDescriptions } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import { renderNoteLabel } from '../dailyNote/noteLabel';
 
 const SELECTOR_CLASS = 'senaev-diary-score';

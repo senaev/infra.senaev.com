@@ -1,15 +1,19 @@
 import type {
-    Heading, Node, Paragraph, PhrasingContent, RootContent, TableCell,
+    Heading, Node, Paragraph, PhrasingContent, RootContent, Table, TableCell,
 } from 'mdast';
-import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
-import type { DiaryTrackingItemExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
-import { parseMarkdown } from 'senaev-utils/src/obsidianMarkdown/parseMarkdown';
+
+import { parseMarkdown } from '../obsidianMarkdown/parseMarkdown';
+
+import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from './diaryScores';
+import type { DiaryTrackingItemExplanation } from './diaryTrackingItemsMessage';
 
 type ValidationIssue = { message: string; line: number | null };
 
 type Section = { heading: Heading; blocks: RootContent[] };
 
 type ParseResult = { explanation: DiaryTrackingItemExplanation } | { issues: ValidationIssue[] };
+
+type Rating = DiaryTrackingItemExplanation['ratings'][number] & { label: string };
 
 function parsedText(node: Heading | Paragraph | PhrasingContent | TableCell): string {
     if ('children' in node) {
@@ -29,7 +33,7 @@ function isNonemptyParagraph(node: RootContent | undefined): boolean {
 
 function originalMarkdown(note: string, nodes: readonly Node[]): string {
     const start = nodes[0]?.position?.start.offset;
-    const end = nodes.at(-1)?.position?.end.offset;
+    const end = nodes[nodes.length - 1]?.position?.end.offset;
 
     return start === undefined || end === undefined ? '' : note.slice(start, end).trim();
 }
@@ -41,33 +45,25 @@ function addIssue(issues: ValidationIssue[], message: string, node: Node | undef
     });
 }
 
+function isRatingTable(table: Table, meaningColumn: string): boolean {
+    const columns = table.children[0]?.children.map((cell) => parsedText(cell).trim()) ?? [];
+
+    return columns.length === 2 && columns[0] === 'Score' && columns[1] === meaningColumn;
+}
+
 function readRatings({
-    note, section, issues,
+    note, table, issues,
 }: {
     note: string;
-    section: Section;
+    table: Table;
     issues: ValidationIssue[];
-}): DiaryTrackingItemExplanation['ratings'] {
-    const [table] = section.blocks;
-
-    if (section.blocks.length !== 1 || table?.type !== 'table') {
-        addIssue(issues, 'Ratings must contain one Markdown table', section.heading);
-
-        return [];
-    }
-
+}): Rating[] {
     const [
         header,
         ...rows
     ] = table.children;
-    const columns = header?.children.map((cell) => parsedText(cell).trim());
-
-    if (columns?.length !== 2 || columns[0] !== 'Score' || columns[1] !== 'Meaning') {
-        addIssue(issues, 'The ratings table must have Score and Meaning columns', header ?? table);
-    }
-
     const seen = new Set<number>();
-    const ratings: DiaryTrackingItemExplanation['ratings'] = [];
+    const ratings = new Map<number, Rating>();
 
     for (const row of rows) {
         const [
@@ -91,18 +87,23 @@ function readRatings({
 
         if (seen.has(value)) {
             addIssue(issues, `Rating ${value} appears more than once`, row);
-            continue;
+            if (ratings.has(value)) {
+                continue;
+            }
         }
 
         seen.add(value);
-        if (parsedText(meaning).trim() === '') {
+        const label = parsedText(meaning).trim();
+
+        if (label === '') {
             addIssue(issues, `Rating ${value} has no meaning`, row);
             continue;
         }
 
-        ratings.push({
+        ratings.set(value, {
             value,
             description: originalMarkdown(note, meaning.children),
+            label,
         });
     }
 
@@ -112,11 +113,10 @@ function readRatings({
         }
     }
 
-    return ratings.sort((left, right) => left.value - right.value);
+    return [...ratings.values()].sort((left, right) => left.value - right.value);
 }
 
-/** Reads the required sections of a score note, preserving its Markdown and full-file line numbers. */
-export function parseDiaryScoreExplanation(content: string): ParseResult {
+function readScoreNote(content: string) {
     const note = content.replaceAll('\r\n', '\n');
     const { children } = parseMarkdown(note);
     const blocks = children[0]?.type === 'yaml' ? children.slice(1) : children;
@@ -195,13 +195,52 @@ export function parseDiaryScoreExplanation(content: string): ParseResult {
         addIssue(issues, 'Guidance must contain at least one nonempty bullet', guidance.heading);
     }
 
-    const ratings = scale === undefined
-        ? []
-        : readRatings({
+    const table = scale?.blocks.find((block) => block.type === 'table');
+    let ratings: Rating[] = [];
+
+    if (scale === undefined) {
+        // The plugin can still label scores for notes written before the Ratings section was introduced.
+        const legacyTable = blocks.filter((block) => block.type === 'table')
+            .find((candidate) => isRatingTable(candidate, 'Meaning') || isRatingTable(candidate, 'Description'));
+
+        if (legacyTable !== undefined) {
+            ratings = readRatings({
+                note,
+                table: legacyTable,
+                issues: [],
+            });
+        }
+    } else if (table === undefined || scale.blocks.length !== 1) {
+        addIssue(issues, 'Ratings must contain one Markdown table', scale.heading);
+    }
+
+    if (table !== undefined) {
+        if (!isRatingTable(table, 'Meaning')) {
+            addIssue(issues, 'The ratings table must have Score and Meaning columns', table.children[0] ?? table);
+        }
+
+        ratings = readRatings({
             note,
-            section: scale,
+            table,
             issues,
         });
+    }
+
+    return {
+        name: originalMarkdown(note, title?.children ?? []),
+        description: originalMarkdown(note, description?.blocks ?? []),
+        keyQuestion: originalMarkdown(note, question?.blocks ?? []),
+        ratings,
+        guidance: originalMarkdown(note, guidance?.blocks ?? []),
+        issues,
+    };
+}
+
+/** Reads the required sections of a score note, preserving its Markdown and full-file line numbers. */
+export function parseDiaryScoreExplanation(content: string): ParseResult {
+    const {
+        ratings, issues, ...sections
+    } = readScoreNote(content);
 
     if (issues.length > 0) {
         return { issues };
@@ -209,11 +248,23 @@ export function parseDiaryScoreExplanation(content: string): ParseResult {
 
     return {
         explanation: {
-            name: originalMarkdown(note, title?.children ?? []),
-            description: originalMarkdown(note, description?.blocks ?? []),
-            keyQuestion: originalMarkdown(note, question?.blocks ?? []),
-            ratings,
-            guidance: originalMarkdown(note, guidance?.blocks ?? []),
+            ...sections,
+            ratings: ratings.map(({ value, description }) => {
+                return {
+                    value,
+                    description,
+                };
+            }),
         },
     };
+}
+
+/** Plain-text labels for the usable score buttons, including from incomplete or older notes. */
+export function readDiaryScoreDescriptions(content: string): Map<number, string> {
+    const { ratings } = readScoreNote(content);
+
+    return new Map(ratings.map(({ value, label }) => [
+        value,
+        label,
+    ]));
 }
