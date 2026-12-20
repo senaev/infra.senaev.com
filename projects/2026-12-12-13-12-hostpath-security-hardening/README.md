@@ -77,7 +77,8 @@ workspace pods' dropped capabilities and seccomp.
      ([#524](https://github.com/senaev/infra.senaev.com/pull/524/changes), deployed on 2026-12-19).
      The helper sets the mode before writing to a temporary file on the shared mount, renames
      the file into place, then restores its `auth.json` symlink.
-   - [ ] verify the shared file mode after a fresh production device login.
+   - [x] verify the shared file mode after a fresh production device login (2026-12-20).
+   - [ ] verify that Remote Control recovers after logging out and back in through Telegram.
 4. [ ] **Traefik and xray-hysteria:** Traefik non-root with `NET_BIND_SERVICE` only; a certificate
    for xray-hysteria's own hostname instead of all of `acme.json`.
 5. [ ] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped
@@ -104,8 +105,8 @@ upgrading the Codex CLI.
 ## Result
 
 Steps 1 and 2, workspace folder naming, and Telegram login HOME isolation are complete. The
-Telegram bot handled a live `/codex_pair` after #526. After #524, the new Telegram pod was Ready
-with zero restarts and logged a clean startup. On 2026-12-20, the Codex container confirmed that
-the current shared `auth.json` is `0600`, the agent's symlink targets it, and Codex is logged in.
-The file predates #524. Verification of a fresh device login and publication remains open, along
-with steps 4–6. See [project-worklog.md](project-worklog.md).
+Telegram bot handled a live `/codex_pair` after #526. On 2026-12-20, a fresh Telegram login
+published a new shared `auth.json` with mode `0600`, the Codex agent's symlink resolved to it,
+and `codex login status` confirmed a ChatGPT login. The running daemon reported Remote Control
+as `disabled` after the login. Recovery of pairing after re-login and steps 4–6 remain open.
+See [project-worklog.md](project-worklog.md).
