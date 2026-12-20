@@ -39,11 +39,13 @@ export function registerReminderRoutes(server: Pick<FastifyInstance, 'post'>): v
         }
 
         const reminder: ReminderFields = {
+            indentation: '',
+            blockId: null,
             status: 'open',
             description: title.trim(),
             source: source ?? null,
             priority: 'normal',
-            date: isString(date) && date.trim() !== '' ? date.trim() : null,
+            dueDate: isString(date) && date.trim() !== '' ? date.trim() : null,
             closedDate: null,
             recurrence: null,
         };

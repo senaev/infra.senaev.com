@@ -41,6 +41,8 @@ describe('remindersListTool', () => {
                 '```',
                 '> - [ ] in a callout',
                 '- [ ] Call mom 📅 2027-03-00',
+                '* [ ] with an asterisk',
+                '\t- [ ] nested ^test-block',
                 '',
             ].join('\n'),
             '_templates/Daily.md': '- [ ] template reminder\n',
@@ -54,7 +56,7 @@ describe('remindersListTool', () => {
         expect(remindersItems).toEqual([
             'b.md:2 B urgent',
             'a.md:4 A done',
-            'a.md:8 in a callout',
+            'a.md:11 nested',
             'b.md:1 B one',
         ]);
         expect(result.parseErrors).toEqual({
@@ -64,7 +66,7 @@ describe('remindersListTool', () => {
                     path: 'a.md',
                     line: 9,
                     raw: '- [ ] Call mom 📅 2027-03-00',
-                    error: 'invalid date "2027-03-00"',
+                    error: 'invalid due date "2027-03-00"',
                 },
             ],
         });
@@ -73,13 +75,19 @@ describe('remindersListTool', () => {
             line: 2,
             hash: hashContent('- [ ] B one\n- [ ] B urgent ⏫\n'),
             raw: '- [ ] B urgent ⏫',
+            indentation: '',
+            blockId: null,
             status: 'open',
             description: 'B urgent',
             source: null,
             priority: 'high',
-            date: null,
+            dueDate: null,
             closedDate: null,
             recurrence: null,
+        });
+        expect(result.reminders[2]).toMatchObject({
+            indentation: '\t',
+            blockId: 'test-block',
         });
     });
 
@@ -123,7 +131,10 @@ describe('remindersListTool', () => {
         });
 
         expect(listDescriptionsResult6).toEqual(['Pay rent']);
-        const listDescriptionsResult3 = await listDescriptions({ dateTo: '2026-11-15' });
+        const listDescriptionsResult3 = await listDescriptions({
+            dueDateFrom: '2026-11-01',
+            dueDateTo: '2026-11-15',
+        });
 
         expect(listDescriptionsResult3).toEqual(['Pay rent']);
         const listDescriptionsResult4 = await listDescriptions({ closedFrom: '2026-10-11' });
@@ -202,7 +213,7 @@ describe('remindersCreateTool', () => {
             afterLine: 0,
             blankLinesAfter: 1,
             description: 'Buy a [[Travel scale]]',
-            date: '2026-11-01',
+            dueDate: '2026-11-01',
         });
 
         const written = '- [ ] Buy a [[Travel scale]] 🌱 Agent 📅 2026-11-01\n\n- [ ] Old reminder 🌱 Alisa\n';
@@ -219,6 +230,7 @@ describe('remindersCreateTool', () => {
                 line: 1,
                 raw: '- [ ] Buy a [[Travel scale]] 🌱 Agent 📅 2026-11-01',
                 source: 'Agent',
+                dueDate: '2026-11-01',
                 hash: hashContent(written),
             },
         });
@@ -248,7 +260,7 @@ describe('remindersCreateTool', () => {
             afterLine: 4,
             description: 'Second',
             recurrence: 'every week',
-            date: '2026-11-02',
+            dueDate: '2026-11-02',
         });
 
         const nPath = testVault.path('n.md');
@@ -310,7 +322,7 @@ describe('remindersCreateTool', () => {
             recurrence: 'every week',
         });
 
-        await expect(remindersCreateResult3).rejects.toThrow(/needs "date"/u);
+        await expect(remindersCreateResult3).rejects.toThrow(/needs a due date/u);
         const remindersCreateResult4 = remindersCreateTool(testVault.config, {
             ...base,
             path: 'missing.md',
@@ -358,13 +370,15 @@ describe('remindersUpdateTool', () => {
         expect(wContents).toBe(joinResult);
         expect(result.reminder).toMatchObject({
             line: 2,
+            indentation: '',
+            blockId: null,
             status: 'done',
             closedDate: '2026-06-25',
         });
         expect(result.nextOccurrence).toMatchObject({
             line: 3,
             status: 'open',
-            date: '2026-08-01',
+            dueDate: '2026-08-01',
         });
     });
 
@@ -392,7 +406,7 @@ describe('remindersUpdateTool', () => {
             expectedHash: done.hash,
             changes: {
                 status: 'open',
-                date: null,
+                dueDate: null,
                 description: 'Renamed reminder',
             },
         });
@@ -438,7 +452,7 @@ describe('remindersUpdateTool', () => {
             line: 4,
         });
 
-        await expect(remindersUpdateResult).rejects.toThrow(/needs "date"/u);
+        await expect(remindersUpdateResult).rejects.toThrow(/needs a due date/u);
         const remindersUpdateResult2 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 9,
