@@ -4,9 +4,10 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
-import type { ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import type { ParsedReminder, ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+import { omitKeys } from 'senaev-utils/src/utils/Object/omitKeys/omitKeys';
 import { parallelsLimitPromise } from 'senaev-utils/src/utils/parallelsLimitPromise';
 
 import { isNotePath } from '../access/vaultAccess';
@@ -36,13 +37,18 @@ export type ReminderParseError = {
     error: string;
 };
 
-export function toVaultReminder(path: string, hash: string, reminderLine: ReminderLine & { reminder: ReminderFields }): VaultReminder {
+export function toVaultReminder(path: string, hash: string, reminderLine: ReminderLine & { reminder: ParsedReminder }): VaultReminder {
+    const fields = omitKeys(reminderLine.reminder, [
+        'indentation',
+        'blockId',
+    ]);
+
     return {
         path,
         line: reminderLine.line,
         hash,
         raw: reminderLine.raw,
-        ...reminderLine.reminder,
+        ...fields,
     };
 }
 

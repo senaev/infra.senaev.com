@@ -5,10 +5,8 @@ import {
 import {
     findReminderEditBlocker,
     findReminderFieldsError,
-    getReminderLineFormat,
     parseReminderLine,
     serializeReminder,
-    serializeReminderWithFormat,
     type ReminderFields,
 } from './reminderLine';
 
@@ -36,23 +34,15 @@ describe('reminder line formatting', () => {
     test('preserves spaces and tabs before a standard dash and keeps the block link', () => {
         const line = '  \t* [ ] Buy milk ^groceries';
         const parsed = parse(line);
-        const format = getReminderLineFormat(line);
-        const serialized = serializeReminderWithFormat(parsed.reminder, format);
+        const serialized = serializeReminder(parsed.reminder);
 
-        expect(format).toEqual({
+        expect(parsed.reminder).toEqual({
+            ...OPEN,
+            description: 'Buy milk',
             indentation: '  \t',
-            blockLink: ' ^groceries',
+            blockId: 'groceries',
         });
         expect(serialized).toBe('  \t- [ ] Buy milk ^groceries');
-    });
-
-    test('reads indentation from a line before it becomes a reminder', () => {
-        const format = getReminderLineFormat('\tBuy milk');
-
-        expect(format).toEqual({
-            indentation: '\t',
-            blockLink: '',
-        });
     });
 });
 
@@ -129,6 +119,8 @@ describe('parseReminderLine', () => {
         expect(parsed.reminder).toEqual({
             ...OPEN,
             ...fields,
+            indentation: '',
+            blockId: null,
         });
         const serializedReminder = serializeReminder(parsed.reminder);
 
@@ -189,6 +181,8 @@ describe('parseReminderLine', () => {
             description: 'Pay #money',
             priority: 'high',
             date: '2026-11-01',
+            indentation: '',
+            blockId: null,
         });
         const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
 
@@ -234,7 +228,12 @@ describe('parseReminderLine', () => {
     });
 
     test('a block link and an uppercase X are read but not editable', () => {
-        expect(parse('- [ ] Reminder ^abc-1').reminder.description).toBe('Reminder');
+        const linkedLine = '- [ ] Reminder ^abc-1';
+        const linkedReminder = parse(linkedLine);
+        const linkedBlocker = findReminderEditBlocker(linkedLine, linkedReminder);
+
+        expect(linkedReminder.reminder.blockId).toBe('abc-1');
+        expect(linkedBlocker?.expected).toBe('- [ ] Reminder');
         expect(parse('- [X] Reminder ✅ 2026-01-01').reminder.status).toBe('done');
         const parsed = parse('- [X] Reminder ✅ 2026-01-01');
         const findReminderEditBlockerResult = findReminderEditBlocker('- [X] Reminder ✅ 2026-01-01', parsed);
