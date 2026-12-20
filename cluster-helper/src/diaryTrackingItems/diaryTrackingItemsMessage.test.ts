@@ -29,11 +29,11 @@ const STATE = {
 };
 
 describe('formatDiaryTrackingItemsMessage', () => {
-    it('lists only the empty scores, each with its name button and the values 0 to 10 in two rows', () => {
-        const { text, replyMarkup } = formatDiaryTrackingItemsMessage(STATE);
+    it('shows a dated heading and puts each empty score and its values 0 to 10 in the keyboard', () => {
+        const { text, replyMarkup } = formatDiaryTrackingItemsMessage(STATE, undefined);
         const labels = replyMarkup.inline_keyboard.map((row) => row.map((button) => button.text));
 
-        expect(text).toBe('**Diary tracking, 2026\\-12\\-13:**\n\n- 🙂 Mood\n- 😴 Sleep quality');
+        expect(text).toBe('**Diary tracking, 2026\\-12\\-13:**');
         expect(labels).toEqual([
             ['🙂 Mood'],
             [
@@ -71,7 +71,7 @@ describe('formatDiaryTrackingItemsMessage', () => {
     });
 
     it('gives each button data that reads back as the same day, score and value', () => {
-        const { replyMarkup } = formatDiaryTrackingItemsMessage(STATE);
+        const { replyMarkup } = formatDiaryTrackingItemsMessage(STATE, undefined);
         const [
             nameRow,
             firstValues,
@@ -112,7 +112,7 @@ describe('formatDiaryTrackingItemsMessage', () => {
             ],
         };
 
-        expect(() => formatDiaryTrackingItemsMessage(longScore)).toThrow('longer than 64 bytes');
+        expect(() => formatDiaryTrackingItemsMessage(longScore, undefined)).toThrow('longer than 64 bytes');
     });
 });
 

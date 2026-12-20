@@ -19,10 +19,13 @@ export type DiaryTrackingItemsChat = {
     edit: (messageId: PositiveInteger, message: Message) => Promise<void>;
     delete: (messageId: PositiveInteger) => Promise<void>;
     /** Answers a button press; `text` shows a short notice. */
-    answerButton: (callbackQueryId: string, text: string) => Promise<void>;
+    answerButton: (callbackQueryId: string, text: string | undefined) => Promise<void>;
 };
 
-export type DiaryTrackingItemsVault = Pick<ObsidianSyncApi, 'getDiaryTrackingItems' | 'setDiaryTrackingItem' | 'setDiaryTrackingItemsMessage'>;
+export type DiaryTrackingItemsVault = Pick<
+    ObsidianSyncApi,
+    'getDiaryTrackingItems' | 'getDiaryTrackingItemExplanation' | 'setDiaryTrackingItem' | 'setDiaryTrackingItemsMessage'
+>;
 
 export type SendDiaryTrackingItemsResult = {
     status: 'sent' | 'already_sent' | 'nothing_to_ask';
@@ -97,7 +100,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
             return;
         }
 
-        const message = formatDiaryTrackingItemsMessage(state);
+        const message = formatDiaryTrackingItemsMessage(state, undefined);
 
         try {
             await chat.edit(messageId, message);
@@ -140,7 +143,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
                 };
             }
 
-            const message = formatDiaryTrackingItemsMessage(state);
+            const message = formatDiaryTrackingItemsMessage(state, undefined);
             const messageId = await chat.send(message);
 
             try {
@@ -175,6 +178,44 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         });
     }
 
+    async function explainScore(callbackQueryId: string, score: { date: DateString; id: string }): Promise<void> {
+        const notice = await runInOrder(score.date, async () => {
+            const state = await vault.getDiaryTrackingItems(score.date);
+            const { messageId } = state;
+            const pending = emptyDiaryTrackingItems(state);
+
+            if (messageId === null || !pending.some((item) => item.id === score.id)) {
+                return 'This score is no longer available on the reminder';
+            }
+
+            const explanation = await vault.getDiaryTrackingItemExplanation(score.id);
+
+            if (explanation === undefined) {
+                return 'No explanation is available for this score';
+            }
+
+            const message = formatDiaryTrackingItemsMessage(state, explanation);
+
+            await chat.edit(messageId, message);
+
+            return undefined;
+        }).catch((error: unknown) => {
+            if (isError(error, MESSAGE_TO_EDIT_GONE)) {
+                return 'This reminder is no longer available';
+            }
+
+            logger.error({
+                err: wrapError(error),
+                date: score.date,
+                id: score.id,
+            }, '❌ Failed to show a diary score explanation');
+
+            return 'Could not show the score explanation. Try again.';
+        });
+
+        await chat.answerButton(callbackQueryId, notice);
+    }
+
     /** Handles a button of the message; the caller routes only these buttons here. */
     async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<void> {
         const press = parseDiaryTrackingItemButton(data);
@@ -186,7 +227,10 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         }
 
         if (press.kind === 'name') {
-            await chat.answerButton(callbackQueryId, 'Choose a value below');
+            await explainScore(callbackQueryId, {
+                date: press.date,
+                id: press.id,
+            });
 
             return;
         }
