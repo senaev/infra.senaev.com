@@ -317,22 +317,48 @@ export function splitReminderLine(line: string): ReminderLineParts | null {
     };
 }
 
-/** The indentation and list marker of a reminder line up to `[`, e.g. `\t- ` or `1. `. */
-export function getReminderLinePrefix(line: string): string | null {
-    const beforeStatus = splitReminderLine(line)?.beforeStatus;
+export type ReminderLineFormat = {
+    /** The indentation and list marker up to `[`, e.g. `\t- ` or `1. `. */
+    prefix: string;
+    /** ` ^block-id` or empty. */
+    blockLink: string;
+};
 
-    return beforeStatus === undefined ? null : beforeStatus.slice(0, -1);
+/** Reads the Markdown around the reminder fields without parsing the fields. */
+export function getReminderLineFormat(line: string): ReminderLineFormat | null {
+    const body = REMINDER_LINE.exec(line)?.[4];
+
+    if (body === undefined) {
+        return null;
+    }
+
+    const prefixEnd = line.indexOf('[');
+
+    return {
+        prefix: line.slice(0, prefixEnd),
+        blockLink: BLOCK_LINK.exec(body)?.[0] ?? '',
+    };
+}
+
+export function getReminderLinePrefix(line: string): string | null {
+    return getReminderLineFormat(line)?.prefix ?? null;
 }
 
 /** The line in the order the Tasks plugin itself writes the fields. */
-export function serializeReminder(reminder: ReminderFields): string {
+export function serializeReminder(reminder: ReminderFields, {
+    prefix, blockLink,
+}: ReminderLineFormat = {
+    prefix: '- ',
+    blockLink: '',
+}): string {
     const parts = [
-        `- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
+        `${prefix}[${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
         reminder.recurrence === null ? '' : ` ${RECURRENCE_EMOJI} ${reminder.recurrence}`,
         reminder.date === null ? '' : ` ${DUE_DATE_EMOJI} ${reminder.date}`,
         reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${CLOSED_EMOJI[reminder.status]} ${reminder.closedDate}`,
+        blockLink,
     ];
 
     return parts.join('');

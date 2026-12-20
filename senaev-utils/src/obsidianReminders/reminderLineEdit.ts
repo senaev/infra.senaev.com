@@ -2,7 +2,7 @@ import { invalidArguments } from '../commands/CommandError';
 import type { DateString } from '../types/Time/DateString/DateString';
 
 import {
-    findReminderFieldsError, parseReminderLine, serializeReminder, splitReminderLine, type ReminderFields,
+    findReminderFieldsError, getReminderLineFormat, parseReminderLine, serializeReminder, type ReminderFields, type ReminderLineFormat,
 } from './reminderLine';
 import { applyReminderChanges, getNextReminderOccurrence } from './reminderStatusChange';
 
@@ -21,12 +21,8 @@ const EMPTY_REMINDER: ReminderFields = {
     recurrence: null,
 };
 
-export type ReminderLineForEdit = {
-    /** Indentation and list marker, kept when the line is written. */
-    prefix: string;
+export type ReminderLineForEdit = ReminderLineFormat & {
     current: ReminderFields;
-    /** ` ^block-id` or empty, kept at the end of the line. */
-    blockLink: string;
     /** The line is not a reminder yet: its text becomes the description of a new one. */
     isNew: boolean;
 };
@@ -34,9 +30,9 @@ export type ReminderLineForEdit = {
 /** Reads `line` for the edit window, or returns why it cannot be edited there. */
 export function readReminderLineForEdit(line: string): ReminderLineForEdit | { error: string } {
     const parsed = parseReminderLine(line);
-    const parts = splitReminderLine(line);
+    const format = getReminderLineFormat(line);
 
-    if (parsed === null || parts === null) {
+    if (parsed === null || format === null) {
         const indentation = line.slice(0, line.length - line.trimStart().length);
         const listPrefix = LIST_ITEM_PREFIX.exec(line)?.[0];
 
@@ -56,18 +52,10 @@ export function readReminderLineForEdit(line: string): ReminderLineForEdit | { e
     }
 
     return {
-        prefix: parts.beforeStatus.slice(0, -1),
+        ...format,
         current: parsed.reminder,
-        blockLink: parts.blockLink,
         isNew: false,
     };
-}
-
-function writeLine({
-    prefix, reminder, blockLink,
-}: { prefix: string; reminder: ReminderFields; blockLink: string }): string {
-    // `serializeReminder` starts the line with `- `.
-    return `${prefix}${serializeReminder(reminder).slice(2)}${blockLink}`;
 }
 
 /**
@@ -88,22 +76,20 @@ export function writeEditedReminder({
         throw invalidArguments(fieldsError);
     }
 
+    const line = serializeReminder(next, edit);
     const nextOccurrence = getNextReminderOccurrence(edit.current, next);
 
+    if (nextOccurrence === null) {
+        return [line];
+    }
+
+    const nextLine = serializeReminder(nextOccurrence, {
+        prefix: edit.prefix,
+        blockLink: '',
+    });
+
     return [
-        writeLine({
-            prefix: edit.prefix,
-            reminder: next,
-            blockLink: edit.blockLink,
-        }),
-        ...nextOccurrence === null
-            ? []
-            : [
-                writeLine({
-                    prefix: edit.prefix,
-                    reminder: nextOccurrence,
-                    blockLink: '',
-                }),
-            ],
+        line,
+        nextLine,
     ];
 }
