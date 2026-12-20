@@ -48,7 +48,7 @@ function openLinksOnClick({ app, component, el, sourcePath }: {
 /**
  * The reminder list of a daily note, the one that the ```tasks``` block of the Tasks plugin showed:
  * a checkbox, the description, the fields, the note it is in and an edit button for each reminder.
- * It draws again when the reminders it lists change.
+ * It draws again when the reminders it lists change or when a new local day begins.
  */
 export class DailyReminderList extends MarkdownRenderChild {
 	private key: string | null = null;
@@ -72,8 +72,25 @@ export class DailyReminderList extends MarkdownRenderChild {
 
 	override onload(): void {
 		this.containerEl.addClass(LIST_CLASS);
-		this.render();
 		this.register(this.index.onChange(() => this.render()));
+
+		const { win, doc } = this.containerEl;
+		let timer: number | undefined;
+		const refresh = () => {
+			win.clearTimeout(timer);
+			this.render();
+			const now = new Date();
+			const midnight = new Date(now);
+			midnight.setHours(24, 0, 0, 0);
+			timer = win.setTimeout(refresh, midnight.getTime() - now.getTime());
+		};
+
+		this.register(() => win.clearTimeout(timer));
+		this.registerDomEvent(win, 'focus', refresh);
+		this.registerDomEvent(doc, 'visibilitychange', () => {
+			if (doc.visibilityState === 'visible') refresh();
+		});
+		refresh();
 	}
 
 	/** The list and its listeners leave the page with the plugin. */
