@@ -92,7 +92,7 @@ All in one PR, tested from its pre-release before the merge. Steps 1–8 are imp
 4. **Commands** as decided above.
 5. **Edit window**: description, priority, date in words (parsed with `chrono-node`, as Tasks does,
    with the resolved date shown), recurrence (validated), status. It keeps the original list
-   indentation and block link when it saves the reminder.
+   prefix and block link when it saves the reminder.
 6. **Daily reminder list**: the same filter and sort, a checkbox, the description with links,
    priority, recurrence, date, a link to the note and an edit button. In notes made with the Tasks
    plugin it takes the place of their ```` ```tasks ```` block; in newer notes it is above the first

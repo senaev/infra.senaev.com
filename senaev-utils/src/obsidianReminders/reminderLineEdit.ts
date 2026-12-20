@@ -32,15 +32,17 @@ export function readReminderLineForEdit(line: string): ReminderLineForEdit | { e
     const parsed = parseReminderLine(line);
     const format = getReminderLineFormat(line);
 
-    if (parsed === null) {
+    if (parsed === null || format === null) {
+        const indentation = line.slice(0, line.length - line.trimStart().length);
         const listPrefix = LIST_ITEM_PREFIX.exec(line)?.[0];
 
         return {
-            ...format,
+            prefix: listPrefix ?? `${indentation}- `,
             current: {
                 ...EMPTY_REMINDER,
                 description: line.slice(listPrefix?.length ?? 0).trim(),
             },
+            blockLink: '',
             isNew: true,
         };
     }
@@ -82,7 +84,7 @@ export function writeEditedReminder({
     }
 
     const nextLine = serializeReminder(nextOccurrence, {
-        indentation: edit.indentation,
+        prefix: edit.prefix,
         blockLink: '',
     });
 

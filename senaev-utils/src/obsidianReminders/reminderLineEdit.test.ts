@@ -19,11 +19,11 @@ function readEditable(line: string): ReminderLineForEdit {
 }
 
 describe('readReminderLineForEdit', () => {
-    test('reads a reminder with its indentation and block link', () => {
+    test('reads a reminder with its prefix and block link', () => {
         const edit = readReminderLineForEdit('\t- [ ] Pay ⏫ 📅 2027-01-01 ^id');
 
         expect(edit).toEqual({
-            indentation: '\t',
+            prefix: '\t- ',
             current: {
                 status: 'open',
                 description: 'Pay',
@@ -41,28 +41,28 @@ describe('readReminderLineForEdit', () => {
     test.each([
         {
             line: 'Buy milk',
-            indentation: '',
+            prefix: '- ',
             description: 'Buy milk',
         },
         {
             line: '  * Buy milk',
-            indentation: '  ',
+            prefix: '  * ',
             description: 'Buy milk',
         },
         {
             line: '\t',
-            indentation: '\t',
+            prefix: '\t- ',
             description: '',
         },
     ])('makes a new reminder of "$line"', ({
         line,
-        indentation,
+        prefix,
         description,
     }) => {
         const edit = readEditable(line);
 
         expect(edit.isNew).toBe(true);
-        expect(edit.indentation).toBe(indentation);
+        expect(edit.prefix).toBe(prefix);
         expect(edit.current.description).toBe(description);
     });
 
@@ -103,26 +103,26 @@ describe('writeEditedReminder', () => {
         expect(lines).toEqual(['\t- [ ] Pay 🌱 Agent 🔺 🔁 every month 📅 2027-01-01 ^id']);
     });
 
-    test('creates a reminder using the indentation of an existing list item', () => {
+    test('creates a reminder from a plain line', () => {
         const lines = writeEditedReminder({
-            edit: readEditable('  * Buy milk'),
-            changes: {},
+            edit: readEditable('Buy milk'),
+            changes: { description: 'Buy milk' },
             today: TODAY,
         });
 
-        expect(lines).toEqual(['  - [ ] Buy milk']);
+        expect(lines).toEqual(['- [ ] Buy milk']);
     });
 
     test('completes a recurring reminder and adds the next one', () => {
         const lines = writeEditedReminder({
-            edit: readEditable('\t- [ ] Pay 🔁 every month 📅 2026-12-01 ^id'),
+            edit: readEditable('- [ ] Pay 🔁 every month 📅 2026-12-01 ^id'),
             changes: { status: 'done' },
             today: TODAY,
         });
 
         expect(lines).toEqual([
-            '\t- [x] Pay 🔁 every month 📅 2026-12-01 ✅ 2026-12-18 ^id',
-            '\t- [ ] Pay 🔁 every month 📅 2027-01-01',
+            '- [x] Pay 🔁 every month 📅 2026-12-01 ✅ 2026-12-18 ^id',
+            '- [ ] Pay 🔁 every month 📅 2027-01-01',
         ]);
     });
 
