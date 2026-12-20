@@ -53,16 +53,14 @@ describe('renderDailyNote', () => {
         const renderDailyNoteResult = renderDailyNote('2026-08-02', { notes });
 
         expect(renderDailyNoteResult).not.toContain('Weekly');
-        // The plugin draws the reminder list itself, above the first `---`.
-        expect(saturday).not.toContain('```');
-        expect(saturday).toContain('[[Alpha|Start]]\n\n---\n\n');
+        // The Tasks plugin gives each checkbox line to these expressions as `task`.
+        const joined = [
+            'filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})',
+            'sort by function window.senaevPersonalTools.sortKeyForDaily({task})',
+        ].join('\n');
+
+        expect(saturday).toContain(joined);
         expect(saturday).toContain('⬆️ Daily Note ⬆️');
-    });
-
-    it('starts the body with `---` when there are no morning reminders', () => {
-        const daily = renderDailyNote('2026-08-01');
-
-        expect(daily).toMatch(/^\n---\n\n/u);
     });
 
     it('uses short links and keeps paths when another note has the same name', () => {
@@ -302,7 +300,7 @@ describe('diary checks in a new daily note', () => {
     it('starts with empty properties of the active habits, morning first, instead of their checkboxes', () => {
         const daily = renderDailyNote('2026-12-13', { notes });
 
-        expect(daily).toMatch(/^---\ndiary_check-shower:\ndiary_check-journal:\n---\n\n---\n/u);
+        expect(daily).toMatch(/^---\ndiary_check-shower:\ndiary_check-journal:\n---\n\n```tasks\n/u);
         expect(daily).toContain('- [ ] [[Calendar|Check the calendar]]\n');
         expect(daily).not.toContain('Shower');
         expect(daily).not.toContain('Journal');
@@ -327,7 +325,7 @@ describe('diary checks in a new daily note', () => {
     it('adds the missing habit properties to existing frontmatter', () => {
         const initialized = initializeDailyNote(path, '---\ntags: [daily]\ndiary_check-shower: true\n---\n', { notes });
 
-        expect(initialized).toMatch(/^---\ntags: \[daily\]\ndiary_check-shower: true\ndiary_check-journal:\n---\n\n\n---\n/u);
+        expect(initialized).toMatch(/^---\ntags: \[daily\]\ndiary_check-shower: true\ndiary_check-journal:\n---\n\n\n```tasks\n/u);
     });
 
     it('adds an empty property for each diary score after the habits, in the order of the scores', () => {
@@ -383,9 +381,9 @@ describe('diary checks in a new daily note', () => {
         const lines = sunday.split('\n');
         const around = lines.slice(dayLine! - 2, dayLine! + 1);
 
-        // The first `---` of the body, where the day reminders were.
+        // Right after the reminders query, where the day reminders were.
         expect(around).toEqual([
-            '---',
+            '```',
             '',
             '---',
         ]);
@@ -394,7 +392,7 @@ describe('diary checks in a new daily note', () => {
     it('recognizes a quoted habit property in existing frontmatter', () => {
         const initialized = initializeDailyNote(path, '---\n"diary_check-shower": true\n\'diary_check-journal\': false\n---\n', { notes });
 
-        expect(initialized).toMatch(/^---\n"diary_check-shower": true\n'diary_check-journal': false\n---\n\n\n---\n/u);
+        expect(initialized).toMatch(/^---\n"diary_check-shower": true\n'diary_check-journal': false\n---\n\n\n```tasks\n/u);
     });
 });
 

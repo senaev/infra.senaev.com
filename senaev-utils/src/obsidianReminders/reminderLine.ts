@@ -283,46 +283,6 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
     };
 }
 
-/**
- * A reminder line cut into its parts, as written: `beforeStatus + status + afterStatus + fields +
- * blockLink` is the line. `fields` holds the fields and tags at the end of the line.
- */
-export type ReminderLineParts = {
-    /** Indentation, list marker and `[`. */
-    beforeStatus: string;
-    status: string;
-    /** `]`, the spaces after it and the description. */
-    afterStatus: string;
-    fields: string;
-    /** ` ^block-id` or empty. */
-    blockLink: string;
-};
-
-/** `null` when the line is not a reminder line. */
-export function splitReminderLine(line: string): ReminderLineParts | null {
-    const match = REMINDER_LINE.exec(line);
-
-    if (match === null) {
-        return null;
-    }
-
-    const body = match[3] ?? '';
-    const beforeBody = line.slice(0, line.length - body.length);
-    const statusIndex = beforeBody.indexOf('[') + 1;
-    const blockLink = BLOCK_LINK.exec(body)?.[0] ?? '';
-    const bodyWithoutLink = body.slice(0, body.length - blockLink.length);
-    // `readFields` trims, so the description starts after any leading tab.
-    const restEnd = bodyWithoutLink.length - bodyWithoutLink.trimStart().length + readFields(bodyWithoutLink).rest.length;
-
-    return {
-        beforeStatus: beforeBody.slice(0, statusIndex),
-        status: beforeBody.slice(statusIndex, statusIndex + 1),
-        afterStatus: beforeBody.slice(statusIndex + 1) + bodyWithoutLink.slice(0, restEnd),
-        fields: bodyWithoutLink.slice(restEnd),
-        blockLink,
-    };
-}
-
 /** The line in the order the Tasks plugin itself writes the fields. */
 export function serializeReminder(reminder: ReminderFields): string {
     const { indentation, blockId } = reminder;

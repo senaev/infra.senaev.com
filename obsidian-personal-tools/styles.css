@@ -275,17 +275,17 @@ a.senaev-calendar-cell:hover {
    in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. The
    name is plain text and a small link icon after it opens the habit note. */
 
-ul.senaev-diary-checks {
+.senaev-diary-checks {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-2-1);
 	margin-block: var(--size-4-3);
-	padding-inline: 0;
+	padding-inline-start: 0;
 	list-style: none;
 }
 
-/* Override Obsidian's list item margins and line height for the diary checks. */
-.senaev-diary-checks > .senaev-diary-checks-item {
+/* Explicit margins and line height: the theme's list item spacing would make the rows tall. */
+.senaev-diary-checks-item {
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-2);
@@ -445,93 +445,4 @@ body:not(.is-mobile) .senaev-week-navbar {
 .senaev-week-navbar button.senaev-week-navbar-day.is-active {
 	background-color: var(--color-blue);
 	color: var(--text-on-accent);
-}
-
-/* The reminder list of a daily note, which replaces the ```tasks``` block of the Tasks plugin. */
-.senaev-reminder-list > ul {
-	margin: 0;
-	padding-inline: 0;
-	list-style: none;
-}
-
-.senaev-reminder-list > ul > .senaev-reminder-list-item {
-	display: flow-root;
-	overflow-wrap: anywhere;
-	margin-inline: 0;
-	padding-block: var(--size-2-1);
-	padding-inline: 0;
-}
-
-.senaev-reminder-list-checkbox {
-	float: left;
-	float: inline-start;
-	display: flex;
-	align-items: center;
-	block-size: 1.5em;
-	block-size: 1lh;
-	margin-inline-end: var(--size-4-2);
-}
-
-.senaev-reminder-list-checkbox > input {
-	margin: 0;
-}
-
-.senaev-reminder-list-description p {
-	display: inline;
-	margin: 0;
-}
-
-.senaev-reminder-list-item:not([data-status='open']) .senaev-reminder-list-description {
-	color: var(--text-muted);
-	text-decoration: line-through;
-}
-
-.senaev-reminder-list-fields,
-.senaev-reminder-list-note,
-.senaev-reminder-list-loading {
-	color: var(--text-muted);
-	font-size: var(--font-smaller);
-}
-
-.senaev-reminder-list-note::before {
-	content: '📝 ';
-}
-
-.senaev-reminder-list .senaev-reminder-list-edit {
-	display: inline-block;
-	padding: 0 var(--size-2-1);
-	vertical-align: middle;
-}
-
-.senaev-reminder-list-edit svg {
-	display: block;
-	width: var(--icon-xs);
-	height: var(--icon-xs);
-}
-
-.senaev-reminder-modal .senaev-reminder-modal-description {
-	width: 100%;
-}
-
-.senaev-reminder-modal-radios {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--size-2-1) var(--size-4-3);
-}
-
-.senaev-reminder-modal-radios label {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--size-2-2);
-	padding-block: var(--size-2-2);
-	cursor: pointer;
-}
-
-.senaev-reminder-modal-radios input {
-	margin: 0;
-	accent-color: var(--interactive-accent);
-}
-
-.senaev-reminder-modal-error {
-	color: var(--text-error);
 }
