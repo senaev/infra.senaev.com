@@ -1,34 +1,8 @@
-import { countColumn } from '@codemirror/state';
 import { Notice, type Editor, type Plugin } from 'obsidian';
+import { getReminderEndLine } from 'senaev-utils/src/obsidianReminders/getReminderEndLine';
 import { toggleReminderLineStatus, type ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
-
-function reminderIndentation(text: string): number {
-	const leadingWhitespace = /^[ \t]*/u.exec(text)?.[0] ?? '';
-	return countColumn(leadingWhitespace, 4);
-}
-
-function endOfReminder(editor: Editor, line: number): number {
-	const indentation = reminderIndentation(editor.getLine(line));
-	let end = line;
-
-	for (let next = line + 1; next < editor.lineCount(); next++) {
-		const text = editor.getLine(next);
-
-		if (text.trim() === '') {
-			continue;
-		}
-
-		if (reminderIndentation(text) <= indentation) {
-			break;
-		}
-
-		end = next;
-	}
-
-	return end;
-}
 
 function toggleReminderAtCursor(editor: Editor, target: Exclude<ReminderStatus, 'open'>): void {
 	const cursor = editor.getCursor();
@@ -58,8 +32,8 @@ function toggleReminderAtCursor(editor: Editor, target: Exclude<ReminderStatus, 
 		}];
 
 		if (result.occurrence !== null) {
-			// Indented content must stay with the completed reminder.
-			const line = endOfReminder(editor, cursor.line);
+			// The shared Markdown helper numbers lines from 1.
+			const line = getReminderEndLine(editor.getValue(), cursor.line + 1) - 1;
 			const end = { line, ch: editor.getLine(line).length };
 			changes.push({ from: end, to: end, text: `\n${result.occurrence}` });
 		}

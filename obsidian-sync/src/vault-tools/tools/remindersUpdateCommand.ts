@@ -3,6 +3,7 @@ import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentH
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { getReminderEndLine } from 'senaev-utils/src/obsidianReminders/getReminderEndLine';
 import {
     findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
@@ -13,7 +14,7 @@ import { CommandError, invalidArguments } from 'senaev-utils/src/commands/Comman
 import { normalizeVaultPath, resolveExistingNote } from '../access/vaultAccess';
 import { findRawBlocks, isLineInRawBlock } from '../markdown/rawBlocks';
 import {
-    countLines, getLine, getReminderEndLine, insertLines, readWrittenReminder, replaceLine,
+    countLines, getLine, insertLines, readWrittenReminder, replaceLine,
 } from '../reminders/reminderFileEdits';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
