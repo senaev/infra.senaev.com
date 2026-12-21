@@ -8,7 +8,7 @@ import type { DiadyRemindersIndex } from '../reminders/diadyRemindersIndex';
 
 const WIDGET_CLASS = 'senaev-note-calendars';
 
-interface CalendarContext {
+interface DiaryReminderCalendarContext {
 	readonly plugin: Plugin;
 	readonly index: DiadyRemindersIndex;
 }
@@ -21,7 +21,7 @@ class NoteCalendarsWidget extends WidgetType {
 	private readonly revision = revision;
 
 	constructor(
-		private readonly context: CalendarContext,
+		private readonly context: DiaryReminderCalendarContext,
 		private readonly file: TFile,
 	) {
 		super();
@@ -41,7 +41,7 @@ class NoteCalendarsWidget extends WidgetType {
 	}
 }
 
-function buildDecorations(state: EditorState, context: CalendarContext): DecorationSet {
+function buildDecorations(state: EditorState, context: DiaryReminderCalendarContext): DecorationSet {
 	const { app } = context.plugin;
 	const file = state.field(editorInfoField, false)?.file ?? null;
 
@@ -59,7 +59,7 @@ function buildDecorations(state: EditorState, context: CalendarContext): Decorat
  * Block decorations must come from a `StateField`, not a `ViewPlugin`. The field is recomputed
  * on every transaction, so a flag typed into the frontmatter is picked up by the next one.
  */
-function createEditorExtension(context: CalendarContext): Extension {
+function createEditorExtension(context: DiaryReminderCalendarContext): Extension {
 	return StateField.define<DecorationSet>({
 		create: (state) => buildDecorations(state, context),
 		update: (_value, tr) => buildDecorations(tr.state, context),
@@ -68,7 +68,7 @@ function createEditorExtension(context: CalendarContext): Extension {
 }
 
 /** Reading view: the calendars are a sibling of the rendered note, so re-rendering the note keeps them. */
-function updateReadingView({ plugin, index }: CalendarContext, view: MarkdownView): void {
+function updateReadingView({ plugin, index }: DiaryReminderCalendarContext, view: MarkdownView): void {
 	const { app } = plugin;
 	const containerEl = view.previewMode?.containerEl;
 
@@ -88,7 +88,7 @@ function updateReadingView({ plugin, index }: CalendarContext, view: MarkdownVie
 	renderNoteCalendars({ app, containerEl: widget, file: view.file, index });
 }
 
-function refreshAll(context: CalendarContext): void {
+function refreshAll(context: DiaryReminderCalendarContext): void {
 	revision++;
 
 	for (const leaf of context.plugin.app.workspace.getLeavesOfType('markdown')) {
@@ -106,7 +106,7 @@ function refreshAll(context: CalendarContext): void {
  * Shows the reminder and mention calendars at the top of a note whose frontmatter has
  * `reminders-calendar: true` or `mentions-calendar: true`, in both Reading view and Live Preview.
  */
-export function registerReminderAndMentionCalendars(context: CalendarContext): void {
+export function registerReminderAndMentionCalendars(context: DiaryReminderCalendarContext): void {
 	const { plugin, index } = context;
 	plugin.registerEditorExtension(createEditorExtension(context));
 
