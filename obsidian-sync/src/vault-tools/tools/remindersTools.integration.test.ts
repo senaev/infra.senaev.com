@@ -344,7 +344,7 @@ describe('remindersCreateTool', () => {
 
 describe('remindersUpdateTool', () => {
     it('completes a recurring reminder and adds the next occurrence below it', async () => {
-        const content = 'Intro\n- [ ] Reimburse kindergarten 🔁 every 3 months 📅 2026-05-01\nEnd\n';
+        const content = 'Intro\n- [ ] Reimburse kindergarten 🔁 every 3 months 📅 2026-05-01\n\nEnd\n';
         const testVault = await vaultWith({ 'w.md': content });
 
         const result = await remindersUpdateTool(testVault.config, {
@@ -363,6 +363,7 @@ describe('remindersUpdateTool', () => {
             'Intro',
             '- [x] Reimburse kindergarten 🔁 every 3 months 📅 2026-05-01 ✅ 2026-06-25',
             '- [ ] Reimburse kindergarten 🔁 every 3 months 📅 2026-08-01',
+            '',
             'End',
             '',
         ].join('\n');
@@ -414,8 +415,52 @@ describe('remindersUpdateTool', () => {
         expect(reopened.reminder.raw).toBe('- [ ] Renamed reminder ⏫');
     });
 
-    it('refuses a reminder that is not in our format and returns the expected and actual line', async () => {
-        const content = '- [ ] Plan 📅 2026-11-01 ⏫\n\t- [ ] Nested\ntext\n- [ ] Recurring 🔁 every week\n- [ ] Plain\n';
+    it('normalizes a nested reminder and keeps its block ID and children when adding the next occurrence', async () => {
+        const content = [
+            '- Parent',
+            '\t- [ ] Plan [[Trip]]  🌱 Agent   📅2026-11-01 ⏫ 🔁 every week ^plan  ',
+            '\t  - Child',
+            '- Sibling',
+            '',
+        ].join('\n');
+        const testVault = await vaultWith({ 't.md': content });
+
+        const result = await remindersUpdateTool(testVault.config, {
+            path: 't.md',
+            line: 2,
+            expectedHash: hashContent(content),
+            changes: {
+                status: 'done',
+                closedDate: '2026-11-02',
+            },
+        });
+
+        const path = testVault.path('t.md');
+        const actual = await readFile(path, 'utf8');
+        const expected = [
+            '- Parent',
+            '\t- [x] Plan [[Trip]] 🌱 Agent ⏫ 🔁 every week 📅 2026-11-01 ✅ 2026-11-02 ^plan',
+            '\t  - Child',
+            '\t- [ ] Plan [[Trip]] 🌱 Agent ⏫ 🔁 every week 📅 2026-11-08',
+            '- Sibling',
+            '',
+        ].join('\n');
+
+        expect(actual).toBe(expected);
+        expect(result.reminder).toMatchObject({
+            line: 2,
+            indentation: '\t',
+            blockId: 'plan',
+        });
+        expect(result.nextOccurrence).toMatchObject({
+            line: 4,
+            indentation: '\t',
+            blockId: null,
+        });
+    });
+
+    it('rejects invalid reminder edits without changing the note', async () => {
+        const content = '- [ ] Plan\n\t- [ ] Nested\ntext\n- [ ] Recurring 🔁 every week\n- [ ] Plain\n';
         const testVault = await vaultWith({ 't.md': content });
         const base = {
             path: 't.md',
@@ -423,24 +468,6 @@ describe('remindersUpdateTool', () => {
             changes: { status: 'done' },
         };
 
-        const remindersUpdateResult7 = remindersUpdateTool(testVault.config, {
-            ...base,
-            line: 1,
-        });
-
-        await expect(remindersUpdateResult7).rejects.toMatchObject({
-            code: 'invalid_arguments',
-            details: {
-                expected: '- [ ] Plan ⏫ 📅 2026-11-01',
-                actual: '- [ ] Plan 📅 2026-11-01 ⏫',
-            },
-        });
-        const remindersUpdateResult4 = remindersUpdateTool(testVault.config, {
-            ...base,
-            line: 2,
-        });
-
-        await expect(remindersUpdateResult4).rejects.toMatchObject({ details: { expected: '- [ ] Nested' } });
         const remindersUpdateResult3 = remindersUpdateTool(testVault.config, {
             ...base,
             line: 3,
