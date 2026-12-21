@@ -17,7 +17,28 @@ export class DiadyRemindersIndex {
 	/** The first scan is complete. */
 	isReady = false;
 
-	constructor(private readonly plugin: Plugin) {}
+	/** Reads daily notes once the layout is ready, then follows changes to them. */
+	constructor(private readonly plugin: Plugin) {
+		const { app } = plugin;
+
+		app.workspace.onLayoutReady(() => {
+			if (!this.unloaded) void this.readVault();
+		});
+		plugin.registerEvent(app.metadataCache.on('changed', (file, data, cache) => {
+			this.pendingReads.delete(file);
+			this.setNote({ path: file.path, content: data, cache });
+			this.emit();
+		}));
+		plugin.registerEvent(app.metadataCache.on('deleted', (file) => {
+			if (this.removeNote(file, file.path)) this.emit();
+		}));
+		plugin.registerEvent(app.vault.on('rename', (file, oldPath) => void this.renamePath(file, oldPath)));
+		plugin.register(() => {
+			this.unloaded = true;
+			this.pendingReads.clear();
+			this.listeners.clear();
+		});
+	}
 
 	all(): IndexedReminder[] {
 		return [...this.byPath.values()].flat();
@@ -27,29 +48,6 @@ export class DiadyRemindersIndex {
 	onChange(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);
-	}
-
-	/** Reads daily notes once the layout is ready, then follows changes to them. */
-	register(): void {
-		const { app } = this.plugin;
-
-		app.workspace.onLayoutReady(() => {
-			if (!this.unloaded) void this.readVault();
-		});
-		this.plugin.registerEvent(app.metadataCache.on('changed', (file, data, cache) => {
-			this.pendingReads.delete(file);
-			this.setNote({ path: file.path, content: data, cache });
-			this.emit();
-		}));
-		this.plugin.registerEvent(app.metadataCache.on('deleted', (file) => {
-			if (this.removeNote(file, file.path)) this.emit();
-		}));
-		this.plugin.registerEvent(app.vault.on('rename', (file, oldPath) => void this.renamePath(file, oldPath)));
-		this.plugin.register(() => {
-			this.unloaded = true;
-			this.pendingReads.clear();
-			this.listeners.clear();
-		});
 	}
 
 	/** Remove each old entry and read the note at its new path. */

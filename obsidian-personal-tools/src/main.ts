@@ -26,7 +26,6 @@ export default class SenaevPersonalTools extends Plugin {
 		const definitions = registerDailyNoteWidgets(this);
 		registerRemindersGlobals(this);
 		const index = new DiadyRemindersIndex(this);
-		index.register();
 		registerReminderAndMentionCalendars(this, index);
 		registerWeekNavbar(this, definitions.checks);
 	}
