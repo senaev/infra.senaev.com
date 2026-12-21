@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseReminderDate } from './reminderDate';
+import { parseDueDateInput } from './parseDueDateInput';
 
 const TODAY = new Date(2026, 11, 18, 12);
 
@@ -13,6 +13,6 @@ for (const [text, expected] of [
 	['whenever', null],
 ] as const) {
 	void test(`reads the due date "${text}"`, () => {
-		assert.equal(parseReminderDate(text, TODAY), expected);
+		assert.equal(parseDueDateInput(text, TODAY), expected);
 	});
 }

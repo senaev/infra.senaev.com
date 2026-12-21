@@ -10,7 +10,7 @@ import {
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { validateRecurrence } from 'senaev-utils/src/obsidianReminders/reminderRecurrence';
 import { dateStringToUtcDate } from 'senaev-utils/src/types/Time/DateString/DateString';
-import { parseReminderDate } from './reminderDate';
+import { parseDueDateInput } from './parseDueDateInput';
 
 const PRIORITY_LABELS: Record<ReminderPriority, string> = {
 	highest: `${PRIORITY_EMOJI.highest} Highest`,
@@ -87,7 +87,7 @@ export class ReminderModal extends Modal {
 				dateSetting.setDesc('No due date');
 				return;
 			}
-			const day = parseReminderDate(text, new Date());
+			const day = parseDueDateInput(text, new Date());
 			dateSetting.setDesc(day === null ? 'Enter a valid date' : `${day}, ${DAY_FORMAT.format(dateStringToUtcDate(day))}`);
 		};
 		dateSetting.addText((text) => {
@@ -166,7 +166,7 @@ export class ReminderModal extends Modal {
 
 	private submit(errorEl: HTMLElement): void {
 		const dateText = this.dateText.trim();
-		const dueDate = dateText === '' ? null : parseReminderDate(dateText, new Date());
+		const dueDate = dateText === '' ? null : parseDueDateInput(dateText, new Date());
 		if (dateText !== '' && dueDate === null) {
 			errorEl.setText('Enter a valid due date.');
 			return;
