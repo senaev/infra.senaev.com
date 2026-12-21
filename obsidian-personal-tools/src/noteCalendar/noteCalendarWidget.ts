@@ -7,7 +7,7 @@ import {
 } from 'senaev-utils/src/obsidianCalendar/noteCalendar';
 import type { CalendarEntry } from 'senaev-utils/src/obsidianCalendar/calendarModel';
 import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
-import { dailyDateFromPath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { isDailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { CLOSED_EMOJI, type ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { ReminderIndex } from '../reminders/reminderIndex';
 import { getNoteCalendarKinds } from './calendarProperties';
@@ -32,7 +32,7 @@ function readCheckEntries(app: App, file: TFile): CalendarEntry<ReminderStatus>[
 	if (!habit) return [];
 
 	const dailyNotes = app.vault.getMarkdownFiles()
-		.filter(({ path }) => dailyDateFromPath(path) !== null)
+		.filter(({ path }) => isDailyNotePath(path))
 		.map(({ path }) => ({ path, frontmatter: app.metadataCache.getCache(path)?.frontmatter }));
 
 	return checkCalendarEntries(dailyNotes, habit);

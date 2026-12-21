@@ -1,5 +1,5 @@
 import { CachedMetadata, Plugin, TAbstractFile, TFile, TFolder, Vault } from 'obsidian';
-import { dailyDateFromPath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { isDailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { readNoteReminders, type IndexedReminder } from './noteReminders';
 
 function taskLines(cache: CachedMetadata | null): number[] {
@@ -88,7 +88,7 @@ export class ReminderIndex {
 		const { metadataCache, vault } = this.plugin.app;
 		const { path } = file;
 		this.pendingReads.delete(file);
-		if (dailyDateFromPath(path) === null) return;
+		if (!isDailyNotePath(path)) return;
 
 		const cache = metadataCache.getFileCache(file);
 		if (!cache?.listItems?.some((item) => item.task !== undefined)) return;
@@ -110,7 +110,7 @@ export class ReminderIndex {
 	}
 
 	private setNote({ path, content, cache }: { path: string; content: string; cache: CachedMetadata | null }): void {
-		const lines = dailyDateFromPath(path) === null ? [] : taskLines(cache);
+		const lines = isDailyNotePath(path) ? taskLines(cache) : [];
 		const reminders = lines.length === 0 ? [] : readNoteReminders({ path, content, taskLines: lines });
 
 		if (reminders.length === 0) {
