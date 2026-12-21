@@ -7,6 +7,7 @@ import {
     findReminderFieldsError,
     parseReminderLine,
     serializeReminder,
+    toggleReminderLineStatus,
     type ReminderFields,
 } from './reminderLine';
 
@@ -45,6 +46,74 @@ describe('reminder line formatting', () => {
             blockId: 'groceries',
         });
         expect(serialized).toBe(line);
+    });
+});
+
+describe('toggleReminderLineStatus', () => {
+    const today = '2026-12-21';
+
+    test('preserves description, indentation, field order, spacing and the block ID when changing status', () => {
+        const line = '  \t-  [x]  Read [[Notes ✅ 2026-12-19]]  📅2026-12-20   ✅ 2026-12-20 ⏫ #reading ^books\r\n';
+
+        const result = toggleReminderLineStatus({
+            line,
+            target: 'cancelled',
+            today,
+        });
+
+        expect(result).toEqual({
+            ok: true,
+            line: '  \t-  [-]  Read [[Notes ✅ 2026-12-19]]  📅2026-12-20 ⏫ #reading ❌ 2026-12-21 ^books',
+            occurrence: null,
+        });
+    });
+
+    test('removes parsed closed dates when reopening and preserves trailing whitespace', () => {
+        const line = '- [-] Pay ✅ 2026-12-19 #home ❌2026-12-20  ';
+
+        const result = toggleReminderLineStatus({
+            line,
+            target: 'cancelled',
+            today,
+        });
+
+        expect(result).toEqual({
+            ok: true,
+            line: '- [ ] Pay #home  ',
+            occurrence: null,
+        });
+    });
+
+    test('completing a recurring reminder creates an open occurrence without a block ID', () => {
+        const line = '  - [ ] Pay ⏫ 🔁 every week when done 📅 2026-12-19 ^bills';
+
+        const result = toggleReminderLineStatus({
+            line,
+            target: 'done',
+            today,
+        });
+
+        expect(result).toEqual({
+            ok: true,
+            line: '  - [x] Pay ⏫ 🔁 every week when done 📅 2026-12-19 ✅ 2026-12-21 ^bills',
+            occurrence: '  - [ ] Pay ⏫ 🔁 every week when done 📅 2026-12-28',
+        });
+    });
+
+    test('skipping a recurring reminder leaves it on the same due date', () => {
+        const line = '- [ ] Pay 🔁 every week 📅 2026-12-19';
+
+        const result = toggleReminderLineStatus({
+            line,
+            target: 'cancelled',
+            today,
+        });
+
+        expect(result).toEqual({
+            ok: true,
+            line: '- [-] Pay 🔁 every week 📅 2026-12-19 ❌ 2026-12-21',
+            occurrence: null,
+        });
     });
 });
 

@@ -5,6 +5,7 @@ import { searchSelectionInGoogle } from './searchSelectionInGoogle';
 import { translateSelection } from './translateSelection';
 import { insertCurrentDateLink } from './insertCurrentDateLink';
 import { openWorkAchievements } from './openWorkAchievements';
+import { registerReminderStatusCommands } from './registerReminderStatusCommands';
 
 /** Registers all user-facing commands for the plugin. */
 export function registerCommands(plugin: Plugin): void {
@@ -43,4 +44,6 @@ export function registerCommands(plugin: Plugin): void {
 		name: 'Open work achievements',
 		callback: () => void openWorkAchievements(plugin.app),
 	});
+
+	registerReminderStatusCommands(plugin);
 }
