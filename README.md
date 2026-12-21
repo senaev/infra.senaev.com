@@ -14,19 +14,14 @@ I run my own services: my website [senaev.com](nextjs-app/), n8n automations, LL
 
 ## LLM workspaces
 
-To use the `senaev` workspace from a laptop, paste these functions into a Bash or Zsh terminal
-or save them in `~/.bashrc` or `~/.zshrc`. SSH runs `kubectl` on the control plane, so the laptop
-only needs SSH access to `root@senaev.com`. Both containers share `/code`.
+**Codex session browser**
 
 ```bash
-rcodex() {
-  ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-codex -c codex -- codex agents --remote unix:// -C /code'
-}
-
-rclaude() {
-  ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-claude-code -c claude-code -- claude'
-}
+ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-codex -c codex -- codex agents --remote unix:// -C /code'
 ```
 
-Run `rcodex` to browse sessions on the running Codex daemon or start a new one.
-Run `rclaude` to start a new interactive Claude Code session in `/code`.
+**New Claude Code session**
+
+```bash
+ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-claude-code -c claude-code -- claude'
+```
