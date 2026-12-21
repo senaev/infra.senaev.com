@@ -9,11 +9,6 @@ export interface IndexedReminder {
 	readonly reminder: ReminderFields;
 }
 
-/** A line of a file split at `\n`, without the `\r` of a CRLF line end. */
-export function stripCarriageReturn(line: string | undefined): string | undefined {
-	return line?.endsWith('\r') ? line.slice(0, -1) : line;
-}
-
 /**
  * The reminders of a note: its checkbox list items (`taskLines`, from Obsidian's metadata cache,
  * which leaves out code blocks) that read as reminders. A line that cannot be read is left out.
@@ -21,11 +16,11 @@ export function stripCarriageReturn(line: string | undefined): string | undefine
 export function readNoteReminders(
 	{ path, content, taskLines }: { path: string; content: string; taskLines: readonly number[] },
 ): IndexedReminder[] {
-	const lines = content.split('\n');
+	const lines = content.split(/\r\n?|\n/u);
 	const reminders: IndexedReminder[] = [];
 
 	for (const line of taskLines) {
-		const raw = stripCarriageReturn(lines[line]);
+		const raw = lines[line];
 		const parsed = raw === undefined ? null : parseReminderLine(raw);
 
 		if (raw !== undefined && parsed?.ok) {
