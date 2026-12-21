@@ -32,9 +32,18 @@ function handleCheckboxClick(view: EditorView, event: MouseEvent): void {
 			return;
 		}
 
-		// Keep the native input's checked state and handle the Markdown edit here.
+		// Cancel the native activation so Obsidian cannot toggle the Markdown again on input.
+		event.preventDefault();
 		event.stopImmediatePropagation();
 		editor.transaction({ changes: getReminderEditorChanges({ editor, line: source.number - 1, update }) });
+
+		// The browser restores the old checked state after a cancelled click.
+		target.win.setTimeout(() => {
+			const task = target.dataset.task;
+			if (task !== undefined) {
+				target.checked = task.trim().length > 0;
+			}
+		}, 0);
 	} catch (error) {
 		event.preventDefault();
 		event.stopImmediatePropagation();
