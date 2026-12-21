@@ -28,7 +28,7 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
  * longer get it, and the daily notes that have it still show it.
  *
  * The name follows the rules of `isDiaryName`: words joined with `_`, and none of the settings.
- * In a daily note the property is `true` when the habit was done, `false` when it was skipped, and
+ * In a daily note the property is `true` when the habit was done, `false` when it was cancelled, and
  * empty while it is not marked yet. A new daily note gets the property only on the days of the
  * schedule. A daily note shows only the habits that its frontmatter has, so it keeps the habits that
  * were expected that day.
@@ -47,7 +47,7 @@ export type DiaryCheck = {
     heading: string | null;
 };
 
-/** `true` done, `false` skipped, `null` expected but not marked yet. */
+/** `true` done, `false` cancelled, `null` expected but not marked yet. */
 export type DiaryCheckValue = boolean | null;
 
 const HABIT_PROPERTY = 'diary_check';

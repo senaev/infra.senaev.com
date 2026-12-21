@@ -266,7 +266,7 @@ describe('readDiaryCheckValue and diaryChecksOfNote', () => {
         },
     ]);
 
-    it('reads done, skipped, not marked and not expected', () => {
+    it('reads done, cancelled, not marked and not expected', () => {
         const shower = habits.find(({ property }) => property === 'diary_check-shower')!;
         const values = [
             { 'diary_check-shower': true },

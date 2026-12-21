@@ -14,7 +14,7 @@ const SELECTED_CLASS = 'is-selected';
 
 /**
  * Gives each value button the description of its value from the table in the note of `metric` as a
- * tooltip (`aria-label`, as the diary checks have "Done" and "Skipped"). A value without a row gets none.
+ * tooltip (`aria-label`, as the diary checks have "Done" and "Cancelled"). A value without a row gets none.
  */
 function showDescriptions(app: App, metric: DiaryScore, values: readonly number[], buttons: readonly HTMLButtonElement[]): void {
 	const file = app.vault.getAbstractFileByPath(metric.notePath);

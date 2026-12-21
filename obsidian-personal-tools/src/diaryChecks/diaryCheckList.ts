@@ -6,7 +6,7 @@ import {
 	type DiaryCheckValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { renderNoteLabel } from '../dailyNote/noteLabel';
-import { DIARY_CHECK_DONE_COLOR, DIARY_CHECK_SKIPPED_COLOR } from './diaryCheckColors';
+import { DIARY_CHECK_CANCELLED_COLOR, DIARY_CHECK_DONE_COLOR } from './diaryCheckColors';
 
 const LIST_CLASS = 'senaev-diary-checks';
 const SELECTED_CLASS = 'is-selected';
@@ -18,13 +18,13 @@ const SELECTED_CLASS = 'is-selected';
  */
 function habitState(value: DiaryCheckValue): string {
 	if (value === true) return 'done';
-	if (value === false) return 'skipped';
+	if (value === false) return 'cancelled';
 	return 'open';
 }
 
 /**
  * Renders `habits` of `dailyNote` as a list. In front of each habit, a two-part bar like the metric
- * selector: ✓ marks it done, ✕ marks it skipped, and a click on the selected part clears it. The value
+ * selector: ✓ marks it done, ✕ marks it cancelled, and a click on the selected part clears it. The value
  * is written to the property of the habit in the frontmatter of `dailyNote`: `true`, `false`, or empty
  * (a cleared habit keeps its property). `day` is the `YYYY-MM-DD` of the daily note, for heading links.
  */
@@ -46,7 +46,7 @@ export function renderDiaryCheckList(
 		const switchEl = itemEl.createDiv({ cls: `${LIST_CLASS}-switch` });
 		const options: { option: boolean; label: string; text: string; color: string }[] = [
 			{ option: true, label: 'Done', text: '✓', color: DIARY_CHECK_DONE_COLOR },
-			{ option: false, label: 'Skipped', text: '✕', color: DIARY_CHECK_SKIPPED_COLOR },
+			{ option: false, label: 'Cancelled', text: '✕', color: DIARY_CHECK_CANCELLED_COLOR },
 		];
 		const buttons = options.map(({ label, text, color }) => {
 			const button = switchEl.createEl('button', { text });

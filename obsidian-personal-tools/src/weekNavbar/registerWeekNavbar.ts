@@ -3,7 +3,7 @@ import type { DiaryCheck } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks
 import { getNoteUndoneReasons } from '../dailyNote/dailyHeaderNav';
 import { formatDailyNoteBasename, getDailyNoteDate, getDailyNotePath } from '../dailyNote/dailyNotePath';
 import type { DefinitionStore } from '../dailyNote/definitionStore';
-import { DIARY_CHECK_SKIPPED_COLOR } from '../diaryChecks/diaryCheckColors';
+import { DIARY_CHECK_CANCELLED_COLOR } from '../diaryChecks/diaryCheckColors';
 import { addWeeks, getNavbarDayGroups } from './weekDays';
 
 const NAVBAR_CLASS = 'senaev-week-navbar';
@@ -133,7 +133,7 @@ function renderDayButton({
 		// A yellow dot in the corner while the note has something left to do.
 		if (getNoteUndoneReasons({ app, file, checks: checks.items }).length > 0) {
 			button.addClass('is-undone');
-			button.style.setProperty('--senaev-week-navbar-dot', DIARY_CHECK_SKIPPED_COLOR);
+			button.style.setProperty('--senaev-week-navbar-dot', DIARY_CHECK_CANCELLED_COLOR);
 		}
 	} else {
 		button.addClass('is-missing');
