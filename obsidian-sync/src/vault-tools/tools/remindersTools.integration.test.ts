@@ -343,8 +343,8 @@ describe('remindersCreateTool', () => {
 });
 
 describe('remindersUpdateTool', () => {
-    it('completes a recurring reminder and adds the next occurrence below it', async () => {
-        const content = 'Intro\n- [ ] Reimburse kindergarten 🔁 every 3 months 📅 2026-05-01\n\nEnd\n';
+    it('inserts the next occurrence after an unindented Markdown continuation', async () => {
+        const content = 'Intro\n- [ ] Reimburse kindergarten 🔁 every 3 months 📅 2026-05-01\nInclude the receipt.\n\nEnd\n';
         const testVault = await vaultWith({ 'w.md': content });
 
         const result = await remindersUpdateTool(testVault.config, {
@@ -362,6 +362,7 @@ describe('remindersUpdateTool', () => {
         const joinResult = [
             'Intro',
             '- [x] Reimburse kindergarten 🔁 every 3 months 📅 2026-05-01 ✅ 2026-06-25',
+            'Include the receipt.',
             '- [ ] Reimburse kindergarten 🔁 every 3 months 📅 2026-08-01',
             '',
             'End',
@@ -377,7 +378,7 @@ describe('remindersUpdateTool', () => {
             closedDate: '2026-06-25',
         });
         expect(result.nextOccurrence).toMatchObject({
-            line: 3,
+            line: 4,
             status: 'open',
             dueDate: '2026-08-01',
         });
