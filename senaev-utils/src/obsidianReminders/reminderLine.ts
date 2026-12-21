@@ -224,17 +224,48 @@ function readClosedDate(status: ReminderStatus, fields: Partial<Record<FieldName
     }
 }
 
-function matchReminderLine(line: string): RegExpExecArray | null {
-    return REMINDER_LINE.exec(line);
-}
+type ReminderLineMatch = {
+    indentation: string;
+    statusSymbol: string;
+    beforeStatus: string;
+    afterStatus: string;
+    content: string;
+    blockLink: string;
+    blockId: string | null;
+};
 
-function parseReminderMatch(match: RegExpExecArray, closedDates: TextRange[] | null): ReminderLineParseResult {
+function matchReminderLine(line: string): ReminderLineMatch | null {
+    const match = REMINDER_LINE.exec(line);
+
+    if (match === null) {
+        return null;
+    }
+
     const [
         ,
         indentation = '',
         statusSymbol = '',
         body = '',
+        ending = '',
     ] = match;
+    const blockLink = BLOCK_LINK.exec(body);
+    const blockLinkOffset = blockLink?.index ?? body.length;
+    const bodyOffset = line.length - body.length - ending.length;
+    const statusOffset = line.indexOf('[') + 1;
+
+    return {
+        indentation,
+        statusSymbol,
+        beforeStatus: line.slice(0, statusOffset),
+        afterStatus: line.slice(statusOffset + 1, bodyOffset),
+        content: body.slice(0, blockLinkOffset),
+        blockLink: body.slice(blockLinkOffset),
+        blockId: blockLink?.[1] ?? null,
+    };
+}
+
+function parseReminderMatch(match: ReminderLineMatch, closedDates: TextRange[] | null): ReminderLineParseResult {
+    const { indentation, statusSymbol } = match;
     const status = STATUS_BY_SYMBOL[statusSymbol];
 
     if (status === undefined) {
@@ -244,11 +275,9 @@ function parseReminderMatch(match: RegExpExecArray, closedDates: TextRange[] | n
         };
     }
 
-    const blockLink = BLOCK_LINK.exec(body);
-    const bodyWithoutBlockLink = body.slice(0, blockLink?.index ?? body.length);
     const {
         rest, fields, tags,
-    } = readFields(bodyWithoutBlockLink, closedDates);
+    } = readFields(match.content, closedDates);
     const invalidDate = findInvalidDate(fields);
 
     if (invalidDate !== null) {
@@ -282,7 +311,7 @@ function parseReminderMatch(match: RegExpExecArray, closedDates: TextRange[] | n
         isTopLevel: indentation === '',
         reminder: {
             indentation,
-            blockId: blockLink?.[1] ?? null,
+            blockId: match.blockId,
             status,
             description,
             source,
@@ -334,26 +363,21 @@ export function toggleReminderLineStatus({
         today,
     });
     const occurrence = getNextReminderOccurrence(current, next);
-    const body = match[3] ?? '';
-    const ending = match[4] ?? '';
-    const bodyOffset = line.length - body.length - ending.length;
-    const statusOffset = line.indexOf('[') + 1;
-    const blockLinkOffset = BLOCK_LINK.exec(body)?.index ?? body.length;
-    let content = body.slice(0, blockLinkOffset);
+    let { content } = match;
 
     // The parser reads suffix fields from right to left, so every remaining range stays valid.
     for (const { start, end } of closedDates) {
         content = content.slice(0, start) + content.slice(end);
     }
 
-    const prefix = `${line.slice(0, statusOffset)}${STATUS_SYMBOL[next.status]}${line.slice(statusOffset + 1, bodyOffset)}`;
+    const prefix = `${match.beforeStatus}${STATUS_SYMBOL[next.status]}${match.afterStatus}`;
     const text = prefix + content;
     const trimmed = text.trimEnd();
     const closedDate = next.status === 'open' || next.closedDate === null ? '' : ` ${CLOSED_EMOJI[next.status]} ${next.closedDate}`;
 
     return {
         ok: true,
-        line: `${trimmed}${closedDate}${text.slice(trimmed.length)}${body.slice(blockLinkOffset)}`,
+        line: `${trimmed}${closedDate}${text.slice(trimmed.length)}${match.blockLink}`,
         occurrence: occurrence === null ? null : serializeReminder(occurrence),
     };
 }
