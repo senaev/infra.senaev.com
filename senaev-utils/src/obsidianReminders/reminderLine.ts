@@ -224,7 +224,11 @@ function readClosedDate(status: ReminderStatus, fields: Partial<Record<FieldName
     }
 }
 
-function readReminderMatch(match: RegExpExecArray, closedDates: TextRange[] | null): ReminderLineParseResult {
+function matchReminderLine(line: string): RegExpExecArray | null {
+    return REMINDER_LINE.exec(line);
+}
+
+function parseReminderMatch(match: RegExpExecArray, closedDates: TextRange[] | null): ReminderLineParseResult {
     const [
         ,
         indentation = '',
@@ -292,13 +296,13 @@ function readReminderMatch(match: RegExpExecArray, closedDates: TextRange[] | nu
 
 /** Parses one reminder line with an optional line ending, or returns `null`. */
 export function parseReminderLine(line: string): ReminderLineParseResult | null {
-    const match = REMINDER_LINE.exec(line);
+    const match = matchReminderLine(line);
 
     if (match === null) {
         return null;
     }
 
-    return readReminderMatch(match, null);
+    return parseReminderMatch(match, null);
 }
 
 /**
@@ -309,14 +313,14 @@ export function toggleReminderLineStatus({
     line, target, today,
 }: { line: string; target: Exclude<ReminderStatus, 'open'>; today: DateString }):
     { ok: true; line: string; occurrence: string | null } | { ok: false; error: string } | null {
-    const match = REMINDER_LINE.exec(line);
+    const match = matchReminderLine(line);
 
     if (match === null) {
         return null;
     }
 
     const closedDates: TextRange[] = [];
-    const parsed = readReminderMatch(match, closedDates);
+    const parsed = parseReminderMatch(match, closedDates);
 
     if (!parsed.ok) {
         return parsed;
