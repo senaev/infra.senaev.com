@@ -48,6 +48,10 @@ export function dailyDateFromPath(path: string): string | null {
     return match?.[1] !== undefined && isDateString(match[1]) ? match[1] : null;
 }
 
+export function isDailyNotePath(path: string): boolean {
+    return dailyDateFromPath(path) !== null;
+}
+
 /**
  * Clicking an unresolved `[[YYYY-MM-DD]]` link creates the note in the vault root.
  * Returns the daily-folder path such a note belongs to, or `null` for any other path.

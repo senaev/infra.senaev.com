@@ -4,9 +4,9 @@ import { createDailyNoteInitializer } from './dailyNoteInitializer';
 import type { ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { readDefinitionNotes } from './definitionNotes';
 import {
-	dailyDateFromPath,
 	dailyNotePathForRootNote,
 	definesDailyNoteContent,
+	isDailyNotePath,
 } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { DAILY_NOTE_FOLDER, getDailyNotePath } from './dailyNotePath';
 
@@ -48,7 +48,7 @@ export function registerDailyNoteCreation(plugin: Plugin): void {
 	}, () => readReminders(app));
 	plugin.register(() => initializer.dispose());
 	const initialize = (file: unknown): void => {
-		if (!(file instanceof TFile) || !dailyDateFromPath(file.path)) return;
+		if (!(file instanceof TFile) || !isDailyNotePath(file.path)) return;
 		void initializer.initialize(file).catch((error: unknown) => {
 			console.error('Daily note initialization failed', error);
 			new Notice('Could not initialize daily note. Reopen it to retry.');

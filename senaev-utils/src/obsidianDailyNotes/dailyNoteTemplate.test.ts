@@ -9,6 +9,7 @@ import {
     dailyNotePathForRootNote,
     definesDailyNoteContent,
     initializeDailyNote,
+    isDailyNotePath,
     renderDailyNote,
 } from './dailyNoteTemplate';
 
@@ -180,9 +181,12 @@ describe('daily note paths', () => {
     });
 
     it('accepts only direct daily-folder children with real dates', () => {
-        const dailyDate = dailyDateFromPath('periodic/day/2026-10-29.md');
+        const dailyNote = 'periodic/day/2026-10-29.md';
+        const dailyDate = dailyDateFromPath(dailyNote);
+        const matchesDailyNotePath = isDailyNotePath(dailyNote);
 
         expect(dailyDate).toBe('2026-10-29');
+        expect(matchesDailyNotePath).toBe(true);
 
         for (const path of [
             '2026-10-29.md',
@@ -192,8 +196,10 @@ describe('daily note paths', () => {
             'periodic/day/2026-10-29.txt',
         ]) {
             const dailyDateFromPathResult = dailyDateFromPath(path);
+            const isDailyNote = isDailyNotePath(path);
 
             expect(dailyDateFromPathResult, path).toBeNull();
+            expect(isDailyNote, path).toBe(false);
             const initializeDailyNoteResult = initializeDailyNote(path, '');
 
             expect(initializeDailyNoteResult).toBe('');
