@@ -32,6 +32,8 @@ are in `senaev-utils/src/obsidianReminders/dailyReminderList.ts`, shared with th
 - Register every listener with the `this.register*` helpers, so unload leaves nothing behind.
 - No network calls and no telemetry.
 - senaev-utils is linked by path (`file:../senaev-utils`): a change there is in the next build.
+- Write edited reminders with `serializeReminder` to apply the default field order and spacing.
+  Preserve unchanged reminder data, including indentation and block IDs.
 
 ## Checks
 

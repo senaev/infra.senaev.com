@@ -47,7 +47,7 @@ export type ReminderFields = {
 };
 
 export type ReminderLineParseResult =
-    | { ok: true; reminder: ReminderFields; isTopLevel: boolean }
+    | { ok: true; reminder: ReminderFields }
     | { ok: false; error: string };
 
 export const PRIORITY_EMOJI: Record<ReminderPriority, string> = {
@@ -92,7 +92,7 @@ export const REMINDER_LINE_START = /^([ \t]*)- +\[(.)\]/u;
 
 const REMINDER_LINE = new RegExp(`${REMINDER_LINE_START.source} *(.*)\\r?\\n?$`, 'u');
 
-const BLOCK_LINK = / \^([a-zA-Z0-9-]+)$/u;
+const BLOCK_LINK = / \^([a-zA-Z0-9-]+)[ \t]*$/u;
 
 const TRAILING_TAG = /(^|\s)(#[^\s!@#$%^&*(),.?":{}|<>]+)$/u;
 
@@ -100,9 +100,8 @@ function emojiPattern(emojis: readonly string[]): string {
     return `(?:${emojis.join('|')})\\uFE0F?`;
 }
 
-/** Matches a date field while capturing its written prefix, including whitespace. */
-export function reminderDateFieldPattern(emojis: readonly string[]): string {
-    return `(${emojiPattern(emojis)} *)(?<date>${DATE_STRING_PATTERN.source})`;
+function reminderDateFieldPattern(emoji: string): string {
+    return `${emojiPattern([emoji])} *(?<date>${DATE_STRING_PATTERN.source})`;
 }
 
 type FieldName = 'priority' | 'due' | 'done' | 'cancelled' | 'recurrence';
@@ -114,17 +113,17 @@ const FIELDS: ReadonlyArray<{ name: FieldName; pattern: RegExp; isDate?: true }>
     },
     {
         name: 'due',
-        pattern: new RegExp(`${reminderDateFieldPattern([DUE_DATE_EMOJI])}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern(DUE_DATE_EMOJI)}$`, 'u'),
         isDate: true,
     },
     {
         name: 'done',
-        pattern: new RegExp(`${reminderDateFieldPattern([CLOSED_EMOJI.done])}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern(CLOSED_EMOJI.done)}$`, 'u'),
         isDate: true,
     },
     {
         name: 'cancelled',
-        pattern: new RegExp(`${reminderDateFieldPattern([CLOSED_EMOJI.cancelled])}$`, 'u'),
+        pattern: new RegExp(`${reminderDateFieldPattern(CLOSED_EMOJI.cancelled)}$`, 'u'),
         isDate: true,
     },
     {
@@ -268,7 +267,6 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
 
     return {
         ok: true,
-        isTopLevel: indentation === '',
         reminder: {
             indentation,
             blockId: blockLink?.[1] ?? null,
@@ -297,43 +295,6 @@ export function serializeReminder(reminder: ReminderFields): string {
     ];
 
     return parts.join('');
-}
-
-export type ReminderEditBlocker = {
-    reason: string;
-    /** The line as this tool would write the parsed reminder. */
-    expected: string;
-    actual: string;
-};
-
-/**
- * A reminder can be edited only when it is a top-level `- [ ]` line in exactly our format,
- * so that rewriting it cannot change or drop anything the owner wrote.
- */
-export function findReminderEditBlocker(line: string, parsed: Extract<ReminderLineParseResult, { ok: true }>): ReminderEditBlocker | null {
-    const expected = serializeReminder({
-        ...parsed.reminder,
-        indentation: '',
-        blockId: null,
-    });
-
-    if (!parsed.isTopLevel) {
-        return {
-            reason: 'The edit tool requires a top-level "- [ ]" reminder',
-            expected,
-            actual: line,
-        };
-    }
-
-    if (expected !== line) {
-        return {
-            reason: 'The reminder line is not in the format this tool writes (e.g. another field order or extra spaces), so it cannot be edited safely',
-            expected,
-            actual: line,
-        };
-    }
-
-    return null;
 }
 
 const REMINDER_FIELD_KEYS: ReadonlyArray<keyof ReminderFields> = [

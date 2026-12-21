@@ -3,7 +3,6 @@ import {
 } from 'vitest';
 
 import {
-    findReminderEditBlocker,
     findReminderFieldsError,
     parseReminderLine,
     serializeReminder,
@@ -125,9 +124,6 @@ describe('parseReminderLine', () => {
         const serializedReminder = serializeReminder(parsed.reminder);
 
         expect(serializedReminder).toBe(line);
-        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
-
-        expect(findReminderEditBlockerResult).toBeNull();
     });
 
     test('returns null for a line that is not a reminder', () => {
@@ -202,9 +198,9 @@ describe('parseReminderLine', () => {
             priority: 'high',
             dueDate: '2026-11-01',
         });
-        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
+        const serialized = serializeReminder(parsed.reminder);
 
-        expect(findReminderEditBlockerResult).toMatchObject({ expected: '- [ ] Pay #money ⏫ 📅 2026-11-01' });
+        expect(serialized).toBe('- [ ] Pay #money ⏫ 📅 2026-11-01');
     });
 
     test.each([
@@ -231,15 +227,6 @@ describe('parseReminderLine', () => {
         expect(serialized).toBe(line);
     });
 
-    test('reads indented reminders and requires a top-level reminder for tool edits', () => {
-        const line = '\t- [ ] Nested';
-        const parsed = parse(line);
-        const blocker = findReminderEditBlocker(line, parsed);
-
-        expect(parsed.reminder.description).toBe('Nested');
-        expect(blocker?.expected).toBe('- [ ] Nested');
-    });
-
     test.each([
         '* [ ] Asterisk bullet',
         '  + [ ] Plus bullet',
@@ -253,27 +240,16 @@ describe('parseReminderLine', () => {
         expect(parsed).toBeNull();
     });
 
-    test('a double space before the source cannot be edited', () => {
-        const line = '- [ ] Get a card [[Santander]]  🌱 Obsidian Tasks 📅 2026-10-29';
-
+    test('reads a block ID with trailing whitespace and normalizes an uppercase X', () => {
+        const line = '- [X] Reminder ✅ 2026-01-01 ^abc-1 \t';
         const parsed = parse(line);
-        const findReminderEditBlockerResult = findReminderEditBlocker(line, parsed);
+        const serialized = serializeReminder(parsed.reminder);
 
-        expect(findReminderEditBlockerResult).not.toBeNull();
-    });
-
-    test('a block link and an uppercase X are read but not editable', () => {
-        const linkedLine = '- [ ] Reminder ^abc-1';
-        const linkedReminder = parse(linkedLine);
-        const linkedBlocker = findReminderEditBlocker(linkedLine, linkedReminder);
-
-        expect(linkedReminder.reminder.blockId).toBe('abc-1');
-        expect(linkedBlocker?.expected).toBe('- [ ] Reminder');
-        expect(parse('- [X] Reminder ✅ 2026-01-01').reminder.status).toBe('done');
-        const parsed = parse('- [X] Reminder ✅ 2026-01-01');
-        const findReminderEditBlockerResult = findReminderEditBlocker('- [X] Reminder ✅ 2026-01-01', parsed);
-
-        expect(findReminderEditBlockerResult).not.toBeNull();
+        expect(parsed.reminder).toMatchObject({
+            status: 'done',
+            blockId: 'abc-1',
+        });
+        expect(serialized).toBe('- [x] Reminder ✅ 2026-01-01 ^abc-1');
     });
 });
 

@@ -4,7 +4,7 @@ import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync'
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import {
-    findReminderEditBlocker, findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
+    findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { applyReminderChanges, getNextReminderOccurrence } from 'senaev-utils/src/obsidianReminders/reminderStatusChange';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
@@ -13,7 +13,7 @@ import { CommandError, invalidArguments } from 'senaev-utils/src/commands/Comman
 import { normalizeVaultPath, resolveExistingNote } from '../access/vaultAccess';
 import { findRawBlocks, isLineInRawBlock } from '../markdown/rawBlocks';
 import {
-    countLines, getLine, readWrittenReminder, replaceLine,
+    countLines, getLine, getReminderEndLine, insertLines, readWrittenReminder, replaceLine,
 } from '../reminders/reminderFileEdits';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
@@ -42,19 +42,10 @@ function readEditableReminder(content: string, line: number): ReminderFields {
         throw new CommandError('invalid_arguments', `The reminder on line ${line} cannot be read: ${parsed.error}`, { actual: raw });
     }
 
-    const blocker = findReminderEditBlocker(raw, parsed);
-
-    if (blocker !== null) {
-        throw new CommandError('invalid_arguments', blocker.reason, {
-            expected: blocker.expected,
-            actual: blocker.actual,
-        });
-    }
-
     return parsed.reminder;
 }
 
-/** Changes the fields of one reminder line; completing a recurring reminder adds the next one below. */
+/** Changes one reminder. Completing a recurring reminder inserts the next one after its list item. */
 export async function remindersUpdateCommand(config: VaultToolsConfig, input: RemindersUpdateCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
     const path = normalizeVaultPath(input.path, 'path');
@@ -64,7 +55,7 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
 
     const absolutePath = await resolveExistingNote(config, path, execution);
     // Set by `update`, which runs once inside updateTextFileExclusively.
-    let nextOccurrence = null as ReminderFields | null;
+    let nextOccurrenceLine: number | null = null;
 
     const { before: original, after: updated } = await updateTextFileExclusively({
         absolutePath,
@@ -83,12 +74,23 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
                 throw invalidArguments(fieldsError);
             }
 
-            nextOccurrence = getNextReminderOccurrence(current, next);
+            const nextOccurrence = getNextReminderOccurrence(current, next);
+            const updatedReminder = replaceLine(content, line, [serializeReminder(next)]);
 
-            return replaceLine(content, line, [
-                serializeReminder(next),
-                ...nextOccurrence === null ? [] : [serializeReminder(nextOccurrence)],
-            ]);
+            if (nextOccurrence === null) {
+                return updatedReminder;
+            }
+
+            const inserted = insertLines(updatedReminder, {
+                afterLine: getReminderEndLine(content, line),
+                blankLinesBefore: 0,
+                blankLinesAfter: 0,
+                lines: [serializeReminder(nextOccurrence)],
+            });
+
+            nextOccurrenceLine = inserted.firstInsertedLine;
+
+            return inserted.content;
         },
         execution,
     });
@@ -101,7 +103,7 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
         hash,
         changed: updated !== original,
         reminder: readWrittenReminder(path, hash, updated, line),
-        nextOccurrence: nextOccurrence === null ? null : readWrittenReminder(path, hash, updated, line + 1),
+        nextOccurrence: nextOccurrenceLine === null ? null : readWrittenReminder(path, hash, updated, nextOccurrenceLine),
         ...diff,
     };
 }
