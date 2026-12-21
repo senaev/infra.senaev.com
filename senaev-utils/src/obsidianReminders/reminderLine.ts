@@ -5,6 +5,7 @@ import { filterObject } from '../utils/Object/filterObject/filterObject';
 import { getObjectValues } from '../utils/Object/getObjectValues';
 
 import { validateRecurrence } from './reminderRecurrence';
+import { applyReminderFieldChanges, createNextReminderOccurrenceOnCompletion } from './reminderStatusChange';
 
 // A reminder line in the emoji format of the Obsidian Tasks plugin, e.g.
 // `- [ ] Reimburse mobile phone 🌱 Agent ⏫ 🔁 every month 📅 2026-11-01`.
@@ -209,14 +210,11 @@ function readClosedDate(status: ReminderStatus, fields: Partial<Record<FieldName
     }
 }
 
-/** Parses one reminder line with an optional line ending, or returns `null`. */
-export function parseReminderLine(line: string): ReminderLineParseResult | null {
-    const match = REMINDER_LINE.exec(line);
+function matchReminderLine(line: string): RegExpExecArray | null {
+    return REMINDER_LINE.exec(line);
+}
 
-    if (match === null) {
-        return null;
-    }
-
+function parseReminderMatch(match: RegExpExecArray): ReminderLineParseResult {
     const [
         ,
         indentation = '',
@@ -278,6 +276,47 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
             closedDate: readClosedDate(status, fields),
             recurrence: fields.recurrence ?? null,
         },
+    };
+}
+
+/** Parses one reminder line with an optional line ending, or returns `null`. */
+export function parseReminderLine(line: string): ReminderLineParseResult | null {
+    const match = matchReminderLine(line);
+
+    if (match === null) {
+        return null;
+    }
+
+    return parseReminderMatch(match);
+}
+
+/**
+ * Toggles a reminder's checkbox and closed date. The result contains the edited line and
+ * the next occurrence, if one is due, without line endings.
+ */
+export function toggleReminderLineStatus({
+    line, target, today,
+}: { line: string; target: Exclude<ReminderStatus, 'open'>; today: DateString }):
+    { ok: true; line: string; nextOccurrence: string | null } | { ok: false; error: string } | null {
+    const parsed = parseReminderLine(line);
+
+    if (parsed === null || !parsed.ok) {
+        return parsed;
+    }
+
+    const current = parsed.reminder;
+    const status = current.status === target ? 'open' : target;
+    const next = applyReminderFieldChanges({
+        current,
+        changes: { status },
+        today,
+    });
+    const nextOccurrence = createNextReminderOccurrenceOnCompletion(current, next);
+
+    return {
+        ok: true,
+        line: serializeReminder(next),
+        nextOccurrence: nextOccurrence === null ? null : serializeReminder(nextOccurrence),
     };
 }
 
