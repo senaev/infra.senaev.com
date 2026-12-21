@@ -1,6 +1,11 @@
 import { CachedMetadata, Plugin, TAbstractFile, TFile, TFolder, Vault } from 'obsidian';
 import { isDailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
+import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+import { parallelsLimitPromise } from 'senaev-utils/src/utils/parallelsLimitPromise';
 import { readNoteReminders, type IndexedReminder } from './noteReminders';
+
+const PARALLEL_READS = 32 as PositiveInteger;
 
 function taskLines(cache: CachedMetadata | null): number[] {
 	return (cache?.listItems ?? [])
@@ -8,8 +13,8 @@ function taskLines(cache: CachedMetadata | null): number[] {
 		.map((item) => item.position.start.line);
 }
 
-/** Indexes reminders from daily notes for the calendars. */
-export class DiadyRemindersIndex {
+/** Indexes reminders from notes for the daily list and calendars. */
+export class VaultRemindersIndex {
 	private readonly byPath = new Map<string, IndexedReminder[]>();
 	private readonly listeners = new Set<() => void>();
 	private readonly pendingReads = new Map<TFile, symbol>();
@@ -17,7 +22,7 @@ export class DiadyRemindersIndex {
 	/** The first scan is complete. */
 	isReady = false;
 
-	/** Reads daily notes once the layout is ready, then follows changes to them. */
+	/** Reads notes with task items once the layout is ready, then follows changes to them. */
 	constructor(private readonly plugin: Plugin) {
 		const { app } = plugin;
 
@@ -26,8 +31,7 @@ export class DiadyRemindersIndex {
 		});
 		plugin.registerEvent(app.metadataCache.on('changed', (file, data, cache) => {
 			this.pendingReads.delete(file);
-			this.setNote({ path: file.path, content: data, cache });
-			this.emit();
+			if (this.setNote({ path: file.path, content: data, cache })) this.emit();
 		}));
 		plugin.registerEvent(app.metadataCache.on('deleted', (file) => {
 			if (this.removeNote(file, file.path)) this.emit();
@@ -42,6 +46,12 @@ export class DiadyRemindersIndex {
 
 	all(): IndexedReminder[] {
 		return [...this.byPath.values()].flat();
+	}
+
+	dailyNotes(): IndexedReminder[] {
+		return [...this.byPath.entries()]
+			.filter(([path]) => isDailyNotePath(path))
+			.flatMap(([, reminders]) => reminders);
 	}
 
 	/** Calls `listener` after each change, until the returned function is called. */
@@ -77,7 +87,8 @@ export class DiadyRemindersIndex {
 	private async readVault(): Promise<void> {
 		const files = this.plugin.app.vault.getMarkdownFiles();
 
-		await Promise.all(files.map((file) => this.readNote(file)));
+		await parallelsLimitPromise(files.map((file) => () => this.readNote(file)), PARALLEL_READS);
+		if (this.unloaded) return;
 		this.isReady = true;
 		this.emit();
 	}
@@ -86,7 +97,7 @@ export class DiadyRemindersIndex {
 		const { metadataCache, vault } = this.plugin.app;
 		const { path } = file;
 		this.pendingReads.delete(file);
-		if (!isDailyNotePath(path)) return;
+		if (this.unloaded || file.extension !== 'md' || isReminderPathExcluded(path)) return;
 
 		const cache = metadataCache.getFileCache(file);
 		if (!cache?.listItems?.some((item) => item.task !== undefined)) return;
@@ -107,15 +118,22 @@ export class DiadyRemindersIndex {
 		}
 	}
 
-	private setNote({ path, content, cache }: { path: string; content: string; cache: CachedMetadata | null }): void {
-		const lines = isDailyNotePath(path) ? taskLines(cache) : [];
+	private setNote({ path, content, cache }: { path: string; content: string; cache: CachedMetadata | null }): boolean {
+		const lines = isReminderPathExcluded(path) ? [] : taskLines(cache);
 		const reminders = lines.length === 0 ? [] : readNoteReminders({ path, content, taskLines: lines });
 
 		if (reminders.length === 0) {
-			this.byPath.delete(path);
-		} else {
-			this.byPath.set(path, reminders);
+			return this.byPath.delete(path);
 		}
+
+		const previous = this.byPath.get(path);
+		if (previous?.length === reminders.length && reminders.every(({ line, raw }, index) => {
+			const entry = previous[index];
+			return entry?.line === line && entry.raw === raw;
+		})) return false;
+
+		this.byPath.set(path, reminders);
+		return true;
 	}
 
 	private emit(): void {

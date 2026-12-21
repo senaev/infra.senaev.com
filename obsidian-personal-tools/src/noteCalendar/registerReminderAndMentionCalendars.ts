@@ -4,13 +4,13 @@ import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror
 import { getNoteCalendarKinds } from './calendarProperties';
 import { renderNoteCalendars } from './noteCalendarWidget';
 import { getEditorView } from '../utils/editorView';
-import type { DiadyRemindersIndex } from '../reminders/diadyRemindersIndex';
+import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
 
 const WIDGET_CLASS = 'senaev-note-calendars';
 
 interface DiaryReminderCalendarContext {
 	readonly plugin: Plugin;
-	readonly index: DiadyRemindersIndex;
+	readonly index: VaultRemindersIndex;
 }
 
 /** Each refresh bumps this, so the editor widgets that were already drawn are drawn again. */

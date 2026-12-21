@@ -483,3 +483,11 @@ body:not(.is-mobile) .senaev-week-navbar {
 .senaev-reminder-modal-error {
 	color: var(--text-error);
 }
+
+.senaev-daily-reminder-description > p {
+	display: inline;
+}
+
+.senaev-daily-reminder-fields {
+	color: var(--text-muted);
+}
