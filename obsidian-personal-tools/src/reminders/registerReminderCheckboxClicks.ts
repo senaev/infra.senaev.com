@@ -25,7 +25,7 @@ function handleCheckboxClick(view: EditorView, event: MouseEvent): void {
 		const source = view.state.doc.lineAt(view.posAtDOM(target));
 		const update = toggleReminderLineStatus({
 			line: source.text,
-			target: undefined,
+			target: event.metaKey || event.altKey ? 'cancelled' : undefined,
 			today: formatDailyNoteBasename(new Date()),
 		});
 		if (!update?.ok) {
