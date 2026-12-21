@@ -294,7 +294,11 @@ function readReminderMatch(match: RegExpExecArray, closedDates: TextRange[] | nu
 export function parseReminderLine(line: string): ReminderLineParseResult | null {
     const match = REMINDER_LINE.exec(line);
 
-    return match === null ? null : readReminderMatch(match, null);
+    if (match === null) {
+        return null;
+    }
+
+    return readReminderMatch(match, null);
 }
 
 /**
