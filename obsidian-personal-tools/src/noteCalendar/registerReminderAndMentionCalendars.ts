@@ -104,7 +104,7 @@ function refreshAll(plugin: Plugin, context: CalendarContext): void {
  * Shows the reminder and mention calendars at the top of a note whose frontmatter has
  * `reminders-calendar: true` or `mentions-calendar: true`, in both Reading view and Live Preview.
  */
-export function registerNoteCalendars(plugin: Plugin, index: DiadyRemindersIndex): void {
+export function registerReminderAndMentionCalendars(plugin: Plugin, index: DiadyRemindersIndex): void {
 	const context: CalendarContext = { app: plugin.app, index };
 	plugin.registerEditorExtension(createEditorExtension(context));
 
