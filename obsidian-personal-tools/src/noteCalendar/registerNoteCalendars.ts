@@ -4,13 +4,13 @@ import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror
 import { getNoteCalendarKinds } from './calendarProperties';
 import { renderNoteCalendars } from './noteCalendarWidget';
 import { getEditorView } from '../utils/editorView';
-import type { ReminderIndex } from '../reminders/reminderIndex';
+import type { DiadyRemindersIndex } from '../reminders/diadyRemindersIndex';
 
 const WIDGET_CLASS = 'senaev-note-calendars';
 
 interface CalendarContext {
 	readonly app: App;
-	readonly index: ReminderIndex;
+	readonly index: DiadyRemindersIndex;
 }
 
 /** Each refresh bumps this, so the editor widgets that were already drawn are drawn again. */
@@ -104,7 +104,7 @@ function refreshAll(plugin: Plugin, context: CalendarContext): void {
  * Shows the reminder and mention calendars at the top of a note whose frontmatter has
  * `reminders-calendar: true` or `mentions-calendar: true`, in both Reading view and Live Preview.
  */
-export function registerNoteCalendars(plugin: Plugin, index: ReminderIndex): void {
+export function registerNoteCalendars(plugin: Plugin, index: DiadyRemindersIndex): void {
 	const context: CalendarContext = { app: plugin.app, index };
 	plugin.registerEditorExtension(createEditorExtension(context));
 

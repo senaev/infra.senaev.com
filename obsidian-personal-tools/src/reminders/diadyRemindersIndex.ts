@@ -9,7 +9,7 @@ function taskLines(cache: CachedMetadata | null): number[] {
 }
 
 /** Indexes reminders from daily notes for the calendars. */
-export class ReminderIndex {
+export class DiadyRemindersIndex {
 	private readonly byPath = new Map<string, IndexedReminder[]>();
 	private readonly listeners = new Set<() => void>();
 	private readonly pendingReads = new Map<TFile, symbol>();

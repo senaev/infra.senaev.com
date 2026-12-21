@@ -9,7 +9,7 @@ import type { CalendarEntry } from 'senaev-utils/src/obsidianCalendar/calendarMo
 import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { isDailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { CLOSED_EMOJI, type ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
-import type { ReminderIndex } from '../reminders/reminderIndex';
+import type { DiadyRemindersIndex } from '../reminders/diadyRemindersIndex';
 import { getNoteCalendarKinds } from './calendarProperties';
 import { renderCalendar } from './renderCalendar';
 
@@ -39,7 +39,7 @@ function readCheckEntries(app: App, file: TFile): CalendarEntry<ReminderStatus>[
 }
 
 /** The reminders of daily notes, or `null` until the first scan finishes. */
-function getDailyNoteReminders(index: ReminderIndex): CalendarReminder[] | null {
+function getDailyNoteReminders(index: DiadyRemindersIndex): CalendarReminder[] | null {
 	if (!index.isReady) return null;
 
 	return index.all().map(({ path, reminder }) => ({ path, description: reminder.description, status: reminder.status }));
@@ -53,7 +53,7 @@ export function renderNoteCalendars({ app, containerEl, file, index }: {
 	app: App;
 	containerEl: HTMLElement;
 	file: TFile;
-	index: ReminderIndex;
+	index: DiadyRemindersIndex;
 }): void {
 	containerEl.empty();
 
