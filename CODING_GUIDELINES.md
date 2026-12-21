@@ -36,6 +36,11 @@
 
 - Use a positive check when it makes the branch easier to read.
 
+## Editing reminders
+
+- Write edited reminders with `serializeReminder` so they use the default field order and spacing.
+  Preserve unchanged reminder data, including the indentation and block ID.
+
 ## Regular expressions
 
 - Prefer standard string methods when they can easily replace a regular expression.
