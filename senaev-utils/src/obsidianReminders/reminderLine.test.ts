@@ -99,7 +99,7 @@ describe('toggleReminderLineStatus', () => {
         });
     });
 
-    test('skipping a recurring reminder leaves it on the same due date', () => {
+    test('cancelling a recurring reminder leaves it on the same due date', () => {
         const line = '- [ ] Pay 🔁 every week 📅 2026-12-19';
 
         const result = toggleReminderLineStatus({
@@ -111,6 +111,33 @@ describe('toggleReminderLineStatus', () => {
         expect(result).toEqual({
             ok: true,
             line: '- [-] Pay 🔁 every week 📅 2026-12-19 ❌ 2026-12-21',
+            nextOccurrence: null,
+        });
+    });
+
+    test.each([
+        {
+            line: '- [ ] Pay',
+            updated: '- [x] Pay ✅ 2026-12-21',
+        },
+        {
+            line: '- [x] Pay ✅ 2026-12-20',
+            updated: '- [ ] Pay',
+        },
+        {
+            line: '- [-] Pay ❌ 2026-12-20',
+            updated: '- [ ] Pay',
+        },
+    ])('updates the status on a checkbox click for $line', ({ line, updated }) => {
+        const result = toggleReminderLineStatus({
+            line,
+            target: undefined,
+            today,
+        });
+
+        expect(result).toEqual({
+            ok: true,
+            line: updated,
             nextOccurrence: null,
         });
     });
