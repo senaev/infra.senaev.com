@@ -1,8 +1,8 @@
 import { Notice, type Editor, type Plugin } from 'obsidian';
-import { getReminderEndLine } from 'senaev-utils/src/obsidianReminders/getReminderEndLine';
 import { toggleReminderLineStatus, type ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
+import { getReminderEditorChanges } from '../reminders/getReminderEditorChanges';
 
 function toggleReminderAtCursor(editor: Editor, target: Exclude<ReminderStatus, 'open'>): void {
 	const cursor = editor.getCursor();
@@ -25,21 +25,8 @@ function toggleReminderAtCursor(editor: Editor, target: Exclude<ReminderStatus, 
 			return;
 		}
 
-		const changes = [{
-			from: { line: cursor.line, ch: 0 },
-			to: { line: cursor.line, ch: text.length },
-			text: result.line,
-		}];
-
-		if (result.nextOccurrence !== null) {
-			// The shared Markdown helper numbers lines from 1.
-			const line = getReminderEndLine(editor.getValue(), cursor.line + 1) - 1;
-			const end = { line, ch: editor.getLine(line).length };
-			changes.push({ from: end, to: end, text: `\n${result.nextOccurrence}` });
-		}
-
 		editor.transaction({
-			changes,
+			changes: getReminderEditorChanges({ editor, line: cursor.line, update: result }),
 			selection: { from: { line: cursor.line, ch: Math.min(cursor.ch, result.line.length) } },
 		});
 	} catch (error) {

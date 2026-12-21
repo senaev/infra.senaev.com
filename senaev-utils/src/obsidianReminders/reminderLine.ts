@@ -290,14 +290,13 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
     return parseReminderMatch(match);
 }
 
-/**
- * Toggles a reminder's checkbox and closed date. The result contains the edited line and
- * the next occurrence, if one is due, without line endings.
- */
+export type ReminderLineStatusUpdate = { ok: true; line: string; nextOccurrence: string | null };
+
+/** Without a target, a checkbox click completes an open reminder and reopens either closed status. */
 export function toggleReminderLineStatus({
     line, target, today,
-}: { line: string; target: Exclude<ReminderStatus, 'open'>; today: DateString }):
-    { ok: true; line: string; nextOccurrence: string | null } | { ok: false; error: string } | null {
+}: { line: string; target: Exclude<ReminderStatus, 'open'> | undefined; today: DateString }):
+    ReminderLineStatusUpdate | { ok: false; error: string } | null {
     const parsed = parseReminderLine(line);
 
     if (parsed === null || !parsed.ok) {
@@ -305,7 +304,8 @@ export function toggleReminderLineStatus({
     }
 
     const current = parsed.reminder;
-    const status = current.status === target ? 'open' : target;
+    const reopens = target === undefined ? current.status !== 'open' : current.status === target;
+    const status = reopens ? 'open' : (target ?? 'done');
     const next = applyReminderFieldChanges({
         current,
         changes: { status },
