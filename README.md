@@ -17,8 +17,10 @@ I run my own services: my website [senaev.com](nextjs-app/), n8n automations, LL
 **Codex session browser**
 
 ```bash
-ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-codex -c codex -- codex agents --remote unix:// -C /code'
+ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-codex -c codex -- env BROWSER=/usr/bin/true codex agents --remote unix:// -C /code -c tui.collapse_turn_details=true'
 ```
+
+In full-screen mode, Codex groups commands and folds completed work under each prompt. Answers stay visible. Click a folded row to expand it. `BROWSER=/usr/bin/true` makes link clicks do nothing in this SSH session because the pod has no browser.
 
 **New Claude Code session**
 
