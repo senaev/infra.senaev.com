@@ -5,7 +5,7 @@ import type { ReminderFields } from './reminderLine';
 import { getNextRecurrenceDueDate } from './reminderRecurrence';
 
 /** Closed reminders have a closed date. Reopening clears it. */
-export function applyReminderChanges({
+export function applyReminderFieldChanges({
     current, changes, today,
 }: { current: ReminderFields; changes: Partial<ReminderFields>; today: DateString }): ReminderFields {
     const next = {
@@ -33,7 +33,7 @@ export function applyReminderChanges({
 }
 
 /** Completing a recurring reminder creates a new open occurrence. */
-export function getNextReminderOccurrence(current: ReminderFields, next: ReminderFields): ReminderFields | null {
+export function createNextReminderOccurrenceOnCompletion(current: ReminderFields, next: ReminderFields): ReminderFields | null {
     if (current.status === 'done' || next.status !== 'done' || next.recurrence === null) {
         return null;
     }

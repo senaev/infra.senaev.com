@@ -6,7 +6,7 @@ import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateStri
 import {
     findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
-import { applyReminderChanges, getNextReminderOccurrence } from 'senaev-utils/src/obsidianReminders/reminderStatusChange';
+import { applyReminderFieldChanges, createNextReminderOccurrenceOnCompletion } from 'senaev-utils/src/obsidianReminders/reminderStatusChange';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 
@@ -63,7 +63,7 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
             assertExpectedHash(content, expectedHash, 'note');
 
             const current = readEditableReminder(content, line);
-            const next = applyReminderChanges({
+            const next = applyReminderFieldChanges({
                 current,
                 changes,
                 today: todayDateString(REMINDERS_TIME_ZONE),
@@ -74,7 +74,7 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
                 throw invalidArguments(fieldsError);
             }
 
-            const nextOccurrence = getNextReminderOccurrence(current, next);
+            const nextOccurrence = createNextReminderOccurrenceOnCompletion(current, next);
             const updatedReminder = replaceLine(content, line, [serializeReminder(next)]);
 
             if (nextOccurrence === null) {
