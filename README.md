@@ -20,8 +20,6 @@ I run my own services: my website [senaev.com](nextjs-app/), n8n automations, LL
 ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-codex -c codex -- codex agents --remote unix:// -C /code'
 ```
 
-In full-screen mode, Codex groups commands and folds completed work under each prompt. Click a folded row to expand it. Web links stay visible, but clicking them does nothing in the headless pod.
-
 **New Claude Code session**
 
 ```bash
