@@ -292,12 +292,12 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
 
 /**
  * Toggles a reminder's checkbox and closed date. The result contains the edited line and
- * the new occurrence, if one is due, without line endings.
+ * the next occurrence, if one is due, without line endings.
  */
 export function toggleReminderLineStatus({
     line, target, today,
 }: { line: string; target: Exclude<ReminderStatus, 'open'>; today: DateString }):
-    { ok: true; line: string; occurrence: string | null } | { ok: false; error: string } | null {
+    { ok: true; line: string; nextOccurrence: string | null } | { ok: false; error: string } | null {
     const parsed = parseReminderLine(line);
 
     if (parsed === null || !parsed.ok) {
@@ -311,12 +311,12 @@ export function toggleReminderLineStatus({
         changes: { status },
         today,
     });
-    const occurrence = createNextReminderOccurrenceOnCompletion(current, next);
+    const nextOccurrence = createNextReminderOccurrenceOnCompletion(current, next);
 
     return {
         ok: true,
         line: serializeReminder(next),
-        occurrence: occurrence === null ? null : serializeReminder(occurrence),
+        nextOccurrence: nextOccurrence === null ? null : serializeReminder(nextOccurrence),
     };
 }
 

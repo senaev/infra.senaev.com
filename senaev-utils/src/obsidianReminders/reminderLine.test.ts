@@ -63,7 +63,7 @@ describe('toggleReminderLineStatus', () => {
         expect(result).toEqual({
             ok: true,
             line: '  \t- [-] Read [[Notes ✅ 2026-12-19]] #reading ⏫ 📅 2026-12-20 ❌ 2026-12-21 ^books',
-            occurrence: null,
+            nextOccurrence: null,
         });
     });
 
@@ -79,7 +79,7 @@ describe('toggleReminderLineStatus', () => {
         expect(result).toEqual({
             ok: true,
             line: '- [ ] Pay #home',
-            occurrence: null,
+            nextOccurrence: null,
         });
     });
 
@@ -95,7 +95,7 @@ describe('toggleReminderLineStatus', () => {
         expect(result).toEqual({
             ok: true,
             line: '  - [x] Pay ⏫ 🔁 every week when done 📅 2026-12-19 ✅ 2026-12-21 ^bills',
-            occurrence: '  - [ ] Pay ⏫ 🔁 every week when done 📅 2026-12-28',
+            nextOccurrence: '  - [ ] Pay ⏫ 🔁 every week when done 📅 2026-12-28',
         });
     });
 
@@ -111,7 +111,7 @@ describe('toggleReminderLineStatus', () => {
         expect(result).toEqual({
             ok: true,
             line: '- [-] Pay 🔁 every week 📅 2026-12-19 ❌ 2026-12-21',
-            occurrence: null,
+            nextOccurrence: null,
         });
     });
 });

@@ -31,11 +31,11 @@ function toggleReminderAtCursor(editor: Editor, target: Exclude<ReminderStatus, 
 			text: result.line,
 		}];
 
-		if (result.occurrence !== null) {
+		if (result.nextOccurrence !== null) {
 			// The shared Markdown helper numbers lines from 1.
 			const line = getReminderEndLine(editor.getValue(), cursor.line + 1) - 1;
 			const end = { line, ch: editor.getLine(line).length };
-			changes.push({ from: end, to: end, text: `\n${result.occurrence}` });
+			changes.push({ from: end, to: end, text: `\n${result.nextOccurrence}` });
 		}
 
 		editor.transaction({
