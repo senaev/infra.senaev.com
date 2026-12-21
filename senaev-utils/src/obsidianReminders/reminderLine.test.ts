@@ -139,6 +139,26 @@ describe('parseReminderLine', () => {
         expect(parsedReminderLine).toBeNull();
     });
 
+    test.each([
+        '\n',
+        '\r\n',
+        '\r',
+    ])('accepts a single reminder with line ending %j', (lineEnding) => {
+        const line = '  - [ ] Buy milk 📅 2027-01-01 ^groceries';
+        const parsed = parse(`${line}${lineEnding}`);
+
+        expect(parsed.reminder).toMatchObject({
+            indentation: '  ',
+            description: 'Buy milk',
+            dueDate: '2027-01-01',
+            blockId: 'groceries',
+        });
+
+        const multipleLines = parseReminderLine(`${line}${lineEnding}- [ ] Buy bread`);
+
+        expect(multipleLines).toBeNull();
+    });
+
     test('an invalid due date is an error', () => {
         const parsedReminderLine = parseReminderLine('- [ ] Call mom 📅 2027-03-00');
 

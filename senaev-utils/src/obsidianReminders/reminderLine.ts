@@ -90,7 +90,7 @@ const SOURCE_EMOJI = '🌱';
 /** A reminder starts with optional indentation, a dash and a checkbox. */
 export const REMINDER_LINE_START = /^([ \t]*)- +\[(.)\]/u;
 
-const REMINDER_LINE = new RegExp(`${REMINDER_LINE_START.source} *(.*)$`, 'u');
+const REMINDER_LINE = new RegExp(`${REMINDER_LINE_START.source} *(.*)\\r?\\n?$`, 'u');
 
 const BLOCK_LINK = / \^([a-zA-Z0-9-]+)$/u;
 
@@ -210,7 +210,7 @@ function readClosedDate(status: ReminderStatus, fields: Partial<Record<FieldName
     }
 }
 
-/** `null` when the line is not a reminder line at all. */
+/** Parses one reminder line with an optional line ending, or returns `null`. */
 export function parseReminderLine(line: string): ReminderLineParseResult | null {
     const match = REMINDER_LINE.exec(line);
 

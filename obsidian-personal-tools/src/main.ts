@@ -9,7 +9,8 @@ import {
 import { registerCommands } from './commands';
 import { registerDailyNoteWidgets } from './dailyNote/dailyNoteWidgetsManager';
 import { registerRemindersGlobals } from './reminders/registerRemindersGlobals';
-import { registerNoteCalendars } from './noteCalendar/registerNoteCalendars';
+import { DiadyRemindersIndex } from './reminders/diadyRemindersIndex';
+import { registerReminderAndMentionCalendars } from './noteCalendar/registerReminderAndMentionCalendars';
 import { registerWeekNavbar } from './weekNavbar/registerWeekNavbar';
 
 export default class SenaevPersonalTools extends Plugin {
@@ -24,7 +25,8 @@ export default class SenaevPersonalTools extends Plugin {
 		registerHeadingSync(this);
 		const definitions = registerDailyNoteWidgets(this);
 		registerRemindersGlobals(this);
-		registerNoteCalendars(this);
+		const index = new DiadyRemindersIndex(this);
+		registerReminderAndMentionCalendars({ plugin: this, index });
 		registerWeekNavbar(this, definitions.checks);
 	}
 
