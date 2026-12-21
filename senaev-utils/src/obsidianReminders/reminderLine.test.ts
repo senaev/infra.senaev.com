@@ -52,7 +52,7 @@ describe('reminder line formatting', () => {
 describe('toggleReminderLineStatus', () => {
     const today = '2026-12-21';
 
-    test('preserves description, indentation, field order, spacing and the block ID when changing status', () => {
+    test('normalizes field order and spacing while keeping the description, indentation and block ID', () => {
         const line = '  \t-  [x]  Read [[Notes ✅ 2026-12-19]]  📅2026-12-20   ✅ 2026-12-20 ⏫ #reading ^books  \r\n';
 
         const result = toggleReminderLineStatus({
@@ -63,12 +63,12 @@ describe('toggleReminderLineStatus', () => {
 
         expect(result).toEqual({
             ok: true,
-            line: '  \t-  [-]  Read [[Notes ✅ 2026-12-19]]  📅2026-12-20 ⏫ #reading ❌ 2026-12-21 ^books  ',
+            line: '  \t- [-] Read [[Notes ✅ 2026-12-19]] #reading ⏫ 📅 2026-12-20 ❌ 2026-12-21 ^books',
             occurrence: null,
         });
     });
 
-    test('removes parsed closed dates when reopening and preserves trailing whitespace', () => {
+    test('clears closed dates when reopening', () => {
         const line = '- [-] Pay ✅ 2026-12-19 #home ❌2026-12-20  ';
 
         const result = toggleReminderLineStatus({
@@ -79,7 +79,7 @@ describe('toggleReminderLineStatus', () => {
 
         expect(result).toEqual({
             ok: true,
-            line: '- [ ] Pay #home  ',
+            line: '- [ ] Pay #home',
             occurrence: null,
         });
     });

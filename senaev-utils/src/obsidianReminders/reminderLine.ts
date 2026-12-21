@@ -91,7 +91,7 @@ const SOURCE_EMOJI = '🌱';
 /** A reminder starts with optional indentation, a dash and a checkbox. */
 export const REMINDER_LINE_START = /^([ \t]*)- +\[(.)\]/u;
 
-const REMINDER_LINE = new RegExp(`${REMINDER_LINE_START.source} *(.*)(\\r?\\n?)$`, 'u');
+const REMINDER_LINE = new RegExp(`${REMINDER_LINE_START.source} *(.*)\\r?\\n?$`, 'u');
 
 const BLOCK_LINK = / \^([a-zA-Z0-9-]+)[ \t]*$/u;
 
@@ -107,8 +107,6 @@ export function reminderDateFieldPattern(emojis: readonly string[]): string {
 }
 
 type FieldName = 'priority' | 'due' | 'done' | 'cancelled' | 'recurrence';
-
-type TextRange = { start: number; end: number };
 
 const FIELDS: ReadonlyArray<{ name: FieldName; pattern: RegExp; isDate?: true }> = [
     {
@@ -139,10 +137,8 @@ const FIELDS: ReadonlyArray<{ name: FieldName; pattern: RegExp; isDate?: true }>
 const MAX_FIELD_RUNS = 20;
 
 /** The plugin's loop: take fields and tags off the end until nothing matches. */
-function readFields(body: string, closedDates: TextRange[] | null): { rest: string; fields: Partial<Record<FieldName, string>>; tags: string[] } {
-    const trimmedStart = body.trimStart();
-    const bodyStart = body.length - trimmedStart.length;
-    let rest = trimmedStart.trimEnd();
+function readFields(body: string): { rest: string; fields: Partial<Record<FieldName, string>>; tags: string[] } {
+    let rest = body.trim();
     const fields: Partial<Record<FieldName, string>> = {};
     const tags: string[] = [];
 
@@ -154,16 +150,7 @@ function readFields(body: string, closedDates: TextRange[] | null): { rest: stri
 
             if (match !== null) {
                 fields[name] = (match.groups?.date ?? match[1] ?? '').trim();
-                const remaining = rest.slice(0, match.index).trimEnd();
-
-                if (closedDates !== null && (name === 'done' || name === 'cancelled')) {
-                    closedDates.push({
-                        start: bodyStart + remaining.length,
-                        end: bodyStart + rest.length,
-                    });
-                }
-
-                rest = remaining;
+                rest = rest.slice(0, match.index).trim();
                 isMatched = true;
             }
         }
@@ -224,48 +211,17 @@ function readClosedDate(status: ReminderStatus, fields: Partial<Record<FieldName
     }
 }
 
-type ReminderLineMatch = {
-    indentation: string;
-    statusSymbol: string;
-    beforeStatus: string;
-    afterStatus: string;
-    content: string;
-    blockLink: string;
-    blockId: string | null;
-};
+function matchReminderLine(line: string): RegExpExecArray | null {
+    return REMINDER_LINE.exec(line);
+}
 
-function matchReminderLine(line: string): ReminderLineMatch | null {
-    const match = REMINDER_LINE.exec(line);
-
-    if (match === null) {
-        return null;
-    }
-
+function parseReminderMatch(match: RegExpExecArray): ReminderLineParseResult {
     const [
         ,
         indentation = '',
         statusSymbol = '',
         body = '',
-        ending = '',
     ] = match;
-    const blockLink = BLOCK_LINK.exec(body);
-    const blockLinkOffset = blockLink?.index ?? body.length;
-    const bodyOffset = line.length - body.length - ending.length;
-    const statusOffset = line.indexOf('[') + 1;
-
-    return {
-        indentation,
-        statusSymbol,
-        beforeStatus: line.slice(0, statusOffset),
-        afterStatus: line.slice(statusOffset + 1, bodyOffset),
-        content: body.slice(0, blockLinkOffset),
-        blockLink: body.slice(blockLinkOffset),
-        blockId: blockLink?.[1] ?? null,
-    };
-}
-
-function parseReminderMatch(match: ReminderLineMatch, closedDates: TextRange[] | null): ReminderLineParseResult {
-    const { indentation, statusSymbol } = match;
     const status = STATUS_BY_SYMBOL[statusSymbol];
 
     if (status === undefined) {
@@ -275,9 +231,11 @@ function parseReminderMatch(match: ReminderLineMatch, closedDates: TextRange[] |
         };
     }
 
+    const blockLink = BLOCK_LINK.exec(body);
+    const bodyWithoutBlockLink = body.slice(0, blockLink?.index ?? body.length);
     const {
         rest, fields, tags,
-    } = readFields(match.content, closedDates);
+    } = readFields(bodyWithoutBlockLink);
     const invalidDate = findInvalidDate(fields);
 
     if (invalidDate !== null) {
@@ -311,7 +269,7 @@ function parseReminderMatch(match: ReminderLineMatch, closedDates: TextRange[] |
         isTopLevel: indentation === '',
         reminder: {
             indentation,
-            blockId: match.blockId,
+            blockId: blockLink?.[1] ?? null,
             status,
             description,
             source,
@@ -331,7 +289,7 @@ export function parseReminderLine(line: string): ReminderLineParseResult | null 
         return null;
     }
 
-    return parseReminderMatch(match, null);
+    return parseReminderMatch(match);
 }
 
 /**
@@ -342,16 +300,9 @@ export function toggleReminderLineStatus({
     line, target, today,
 }: { line: string; target: Exclude<ReminderStatus, 'open'>; today: DateString }):
     { ok: true; line: string; occurrence: string | null } | { ok: false; error: string } | null {
-    const match = matchReminderLine(line);
+    const parsed = parseReminderLine(line);
 
-    if (match === null) {
-        return null;
-    }
-
-    const closedDates: TextRange[] = [];
-    const parsed = parseReminderMatch(match, closedDates);
-
-    if (!parsed.ok) {
+    if (parsed === null || !parsed.ok) {
         return parsed;
     }
 
@@ -363,21 +314,10 @@ export function toggleReminderLineStatus({
         today,
     });
     const occurrence = getNextReminderOccurrence(current, next);
-    let { content } = match;
-
-    // The parser reads suffix fields from right to left, so every remaining range stays valid.
-    for (const { start, end } of closedDates) {
-        content = content.slice(0, start) + content.slice(end);
-    }
-
-    const prefix = `${match.beforeStatus}${STATUS_SYMBOL[next.status]}${match.afterStatus}`;
-    const text = prefix + content;
-    const trimmed = text.trimEnd();
-    const closedDate = next.status === 'open' || next.closedDate === null ? '' : ` ${CLOSED_EMOJI[next.status]} ${next.closedDate}`;
 
     return {
         ok: true,
-        line: `${trimmed}${closedDate}${text.slice(trimmed.length)}${match.blockLink}`,
+        line: serializeReminder(next),
         occurrence: occurrence === null ? null : serializeReminder(occurrence),
     };
 }
