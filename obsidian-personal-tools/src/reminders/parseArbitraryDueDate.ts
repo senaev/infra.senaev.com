@@ -2,7 +2,7 @@ import { parseDate } from 'chrono-node';
 import { DATE_STRING, isDateString, type DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
 
-export function parseDueDateInput(text: string, today: Date): DateString | null {
+export function parseArbitraryDueDate(text: string, today: Date): DateString | null {
 	if (DATE_STRING.test(text)) {
 		return isDateString(text) ? text : null;
 	}

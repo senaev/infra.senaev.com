@@ -457,17 +457,27 @@ body:not(.is-mobile) .senaev-week-navbar {
 	gap: var(--size-2-1) var(--size-4-3);
 }
 
+.is-phone .senaev-reminder-modal-radios {
+	width: 100%;
+}
+
 .senaev-reminder-modal-radios label {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--size-2-2);
 	padding-block: var(--size-2-2);
 	cursor: pointer;
+	white-space: nowrap;
 }
 
-.senaev-reminder-modal-radios input {
+.is-phone .senaev-reminder-modal-radios label {
+	min-height: var(--touch-size-m);
+}
+
+/* Obsidian makes setting inputs full-width on phones. */
+.senaev-reminder-modal .setting-item-control .senaev-reminder-modal-radios input[type="radio"] {
+	width: var(--checkbox-size);
 	margin: 0;
-	accent-color: var(--interactive-accent);
 }
 
 .senaev-reminder-modal-error {
