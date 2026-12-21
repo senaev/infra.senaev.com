@@ -25,3 +25,9 @@ ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-codex -c co
 ```bash
 ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-claude-code -c claude-code -- claude'
 ```
+
+**OpenCode terminal**
+
+```bash
+ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-opencode-telegram -c opencode-serve -- opencode --server http://127.0.0.1:4096 /code'
+```
