@@ -26,6 +26,8 @@ RUN npm install --global --no-audit --no-fund @openai/codex@0.170.0 \
     && codex --version
 
 ENV HOME=/home/codex
+# Codex sessions started with kubectl exec have no browser for transcript links.
+ENV BROWSER=/usr/bin/true
 
 COPY codex/package*.json /app/codex/
 WORKDIR /app/codex
