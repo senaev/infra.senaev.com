@@ -4,7 +4,7 @@ import type { ReminderLineStatusUpdate } from 'senaev-utils/src/obsidianReminder
 
 export function getReminderEditorChanges({
 	editor, line, update,
-}: { editor: Editor; line: number; update: ReminderLineStatusUpdate }): EditorChange[] {
+}: { editor: Editor; line: number; update: Pick<ReminderLineStatusUpdate, 'line' | 'nextOccurrence'> }): EditorChange[] {
 	const changes: EditorChange[] = [{
 		from: { line, ch: 0 },
 		to: { line, ch: editor.getLine(line).length },
