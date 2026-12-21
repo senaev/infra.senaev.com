@@ -93,7 +93,7 @@ export const REMINDER_LINE_START = /^([ \t]*)- +\[(.)\]/u;
 
 const REMINDER_LINE = new RegExp(`${REMINDER_LINE_START.source} *(.*)(\\r?\\n?)$`, 'u');
 
-const BLOCK_LINK = / \^([a-zA-Z0-9-]+)$/u;
+const BLOCK_LINK = / \^([a-zA-Z0-9-]+)[ \t]*$/u;
 
 const TRAILING_TAG = /(^|\s)(#[^\s!@#$%^&*(),.?":{}|<>]+)$/u;
 

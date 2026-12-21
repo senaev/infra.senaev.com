@@ -53,7 +53,7 @@ describe('toggleReminderLineStatus', () => {
     const today = '2026-12-21';
 
     test('preserves description, indentation, field order, spacing and the block ID when changing status', () => {
-        const line = '  \t-  [x]  Read [[Notes ✅ 2026-12-19]]  📅2026-12-20   ✅ 2026-12-20 ⏫ #reading ^books\r\n';
+        const line = '  \t-  [x]  Read [[Notes ✅ 2026-12-19]]  📅2026-12-20   ✅ 2026-12-20 ⏫ #reading ^books  \r\n';
 
         const result = toggleReminderLineStatus({
             line,
@@ -63,7 +63,7 @@ describe('toggleReminderLineStatus', () => {
 
         expect(result).toEqual({
             ok: true,
-            line: '  \t-  [-]  Read [[Notes ✅ 2026-12-19]]  📅2026-12-20 ⏫ #reading ❌ 2026-12-21 ^books',
+            line: '  \t-  [-]  Read [[Notes ✅ 2026-12-19]]  📅2026-12-20 ⏫ #reading ❌ 2026-12-21 ^books  ',
             occurrence: null,
         });
     });
