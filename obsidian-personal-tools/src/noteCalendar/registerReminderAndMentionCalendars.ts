@@ -1,4 +1,4 @@
-import { App, MarkdownView, Plugin, TFile, debounce, editorInfoField } from 'obsidian';
+import { MarkdownView, debounce, editorInfoField, type Plugin, type TFile } from 'obsidian';
 import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { getNoteCalendarKinds } from './calendarProperties';
@@ -9,7 +9,7 @@ import type { DiadyRemindersIndex } from '../reminders/diadyRemindersIndex';
 const WIDGET_CLASS = 'senaev-note-calendars';
 
 interface CalendarContext {
-	readonly app: App;
+	readonly plugin: Plugin;
 	readonly index: DiadyRemindersIndex;
 }
 
@@ -32,16 +32,17 @@ class NoteCalendarsWidget extends WidgetType {
 	}
 
 	override toDOM(): HTMLElement {
+		const { plugin, index } = this.context;
 		const el = activeDocument.createElement('div');
 		el.classList.add(WIDGET_CLASS);
-		renderNoteCalendars({ ...this.context, containerEl: el, file: this.file });
+		renderNoteCalendars({ app: plugin.app, index, containerEl: el, file: this.file });
 
 		return el;
 	}
 }
 
 function buildDecorations(state: EditorState, context: CalendarContext): DecorationSet {
-	const { app } = context;
+	const { app } = context.plugin;
 	const file = state.field(editorInfoField, false)?.file ?? null;
 
 	if (!file || getNoteCalendarKinds(app, file).length === 0) {
@@ -67,7 +68,8 @@ function createEditorExtension(context: CalendarContext): Extension {
 }
 
 /** Reading view: the calendars are a sibling of the rendered note, so re-rendering the note keeps them. */
-function updateReadingView({ app, index }: CalendarContext, view: MarkdownView): void {
+function updateReadingView({ plugin, index }: CalendarContext, view: MarkdownView): void {
+	const { app } = plugin;
 	const containerEl = view.previewMode?.containerEl;
 
 	if (!containerEl) {
@@ -86,10 +88,10 @@ function updateReadingView({ app, index }: CalendarContext, view: MarkdownView):
 	renderNoteCalendars({ app, containerEl: widget, file: view.file, index });
 }
 
-function refreshAll(plugin: Plugin, context: CalendarContext): void {
+function refreshAll(context: CalendarContext): void {
 	revision++;
 
-	for (const leaf of plugin.app.workspace.getLeavesOfType('markdown')) {
+	for (const leaf of context.plugin.app.workspace.getLeavesOfType('markdown')) {
 		if (!(leaf.view instanceof MarkdownView)) {
 			continue;
 		}
@@ -104,12 +106,12 @@ function refreshAll(plugin: Plugin, context: CalendarContext): void {
  * Shows the reminder and mention calendars at the top of a note whose frontmatter has
  * `reminders-calendar: true` or `mentions-calendar: true`, in both Reading view and Live Preview.
  */
-export function registerReminderAndMentionCalendars(plugin: Plugin, index: DiadyRemindersIndex): void {
-	const context: CalendarContext = { app: plugin.app, index };
+export function registerReminderAndMentionCalendars(context: CalendarContext): void {
+	const { plugin, index } = context;
 	plugin.registerEditorExtension(createEditorExtension(context));
 
 	// Reminder and link data change often and a draw is cheap but not free, so batch the events.
-	const refresh = debounce(() => refreshAll(plugin, context), 300, true);
+	const refresh = debounce(() => refreshAll(context), 300, true);
 	let unloaded = false;
 
 	// `onLayoutReady` may run its callback after an unload, so it checks first.
