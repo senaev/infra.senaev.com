@@ -4,6 +4,9 @@
 set -euo pipefail
 umask 077
 
+# Keep the image's no-op browser for kubectl exec sessions only.
+unset BROWSER
+
 : "${CODEX_AUTO_COMPACT_TOKEN_LIMIT:?CODEX_AUTO_COMPACT_TOKEN_LIMIT is required}"
 : "${CODEX_REASONING_EFFORT:?CODEX_REASONING_EFFORT is required}"
 workdir=/code
@@ -25,6 +28,9 @@ sandbox_mode = "danger-full-access"
 check_for_update_on_startup = false
 model_auto_compact_token_limit = $CODEX_AUTO_COMPACT_TOKEN_LIMIT
 model_reasoning_effort = "$CODEX_REASONING_EFFORT"
+
+[tui]
+collapse_turn_details = true
 
 [projects."$workdir"]
 trust_level = "trusted"
