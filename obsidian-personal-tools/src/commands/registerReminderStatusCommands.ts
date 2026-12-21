@@ -56,7 +56,7 @@ export function registerReminderStatusCommands(plugin: Plugin): void {
 
 	plugin.addCommand({
 		id: 'toggle-reminder-cancelled',
-		name: 'Toggle reminder skipped',
+		name: 'Toggle reminder cancelled',
 		editorCallback: (editor) => toggleReminderAtCursor(editor, 'cancelled'),
 	});
 }
