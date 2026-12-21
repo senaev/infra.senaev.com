@@ -5,7 +5,7 @@ import { filterObject } from '../utils/Object/filterObject/filterObject';
 import { getObjectValues } from '../utils/Object/getObjectValues';
 
 import { validateRecurrence } from './reminderRecurrence';
-import { applyReminderChanges, getNextReminderOccurrence } from './reminderStatusChange';
+import { applyReminderFieldChanges, createNextReminderOccurrenceOnCompletion } from './reminderStatusChange';
 
 // A reminder line in the emoji format of the Obsidian Tasks plugin, e.g.
 // `- [ ] Reimburse mobile phone 🌱 Agent ⏫ 🔁 every month 📅 2026-11-01`.
@@ -306,12 +306,12 @@ export function toggleReminderLineStatus({
 
     const current = parsed.reminder;
     const status = current.status === target ? 'open' : target;
-    const next = applyReminderChanges({
+    const next = applyReminderFieldChanges({
         current,
         changes: { status },
         today,
     });
-    const occurrence = getNextReminderOccurrence(current, next);
+    const occurrence = createNextReminderOccurrenceOnCompletion(current, next);
 
     return {
         ok: true,
