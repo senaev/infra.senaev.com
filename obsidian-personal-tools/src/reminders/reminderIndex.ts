@@ -42,8 +42,7 @@ export class ReminderIndex {
 			this.emit();
 		}));
 		this.plugin.registerEvent(app.metadataCache.on('deleted', (file) => {
-			this.pendingReads.delete(file);
-			if (this.byPath.delete(file.path)) this.emit();
+			if (this.removeNote(file, file.path)) this.emit();
 		}));
 		this.plugin.registerEvent(app.vault.on('rename', (file, oldPath) => void this.renamePath(file, oldPath)));
 		this.plugin.register(() => {
@@ -53,26 +52,28 @@ export class ReminderIndex {
 		});
 	}
 
-	/**
-	 * Drops the old paths and rechecks the new ones, including notes moved into the daily folder.
-	 */
+	/** Remove each old entry and read the note at its new path. */
 	private async renamePath(file: TAbstractFile, oldPath: string): Promise<void> {
-		for (const path of [...this.byPath.keys()]) {
-			if (path === oldPath || path.startsWith(`${oldPath}/`)) this.byPath.delete(path);
-		}
-
-		const notes: TFile[] = [];
-		const collect = (child: TAbstractFile): void => {
-			if (child instanceof TFile && child.extension === 'md') notes.push(child);
+		const newPath = file.path;
+		const reads: Promise<void>[] = [];
+		const reindex = (note: TAbstractFile): void => {
+			if (!(note instanceof TFile)) return;
+			this.removeNote(note, oldPath + note.path.slice(newPath.length));
+			reads.push(this.readNote(note));
 		};
 
 		if (file instanceof TFolder) {
-			Vault.recurseChildren(file, collect);
+			Vault.recurseChildren(file, reindex);
 		} else {
-			collect(file);
+			reindex(file);
 		}
-		await Promise.all(notes.map((note) => this.readNote(note)));
+		await Promise.all(reads);
 		this.emit();
+	}
+
+	private removeNote(file: TFile, path: string): boolean {
+		this.pendingReads.delete(file);
+		return this.byPath.delete(path);
 	}
 
 	private async readVault(): Promise<void> {
@@ -86,9 +87,11 @@ export class ReminderIndex {
 	private async readNote(file: TFile): Promise<void> {
 		const { metadataCache, vault } = this.plugin.app;
 		const { path } = file;
-		const cache = metadataCache.getFileCache(file);
 		this.pendingReads.delete(file);
-		if (dailyDateFromPath(path) === null || !cache?.listItems?.some((item) => item.task !== undefined)) return;
+		if (dailyDateFromPath(path) === null) return;
+
+		const cache = metadataCache.getFileCache(file);
+		if (!cache?.listItems?.some((item) => item.task !== undefined)) return;
 
 		const read = Symbol();
 		this.pendingReads.set(file, read);
