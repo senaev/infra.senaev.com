@@ -121,13 +121,19 @@ describe('isReminderInDailyNote', () => {
         expect(isReminderInDailyNoteResult3).toBe(false);
     });
 
-    test('never lists reminders of periodic notes', () => {
-        const isReminderInDailyNoteResult = isReminderInDailyNote({
+    test('lists reminders written in a daily note by the same rules', () => {
+        const inDailyNote = {
             ...REMINDER,
-            path: 'periodic/day/2026-10-17.md',
+            path: 'periodic/day/2026-10-15.md',
+        };
+        const isOpenListed = isReminderInDailyNote(inDailyNote, ACTIVE);
+        const isFutureListed = isReminderInDailyNote({
+            ...inDailyNote,
+            dueDate: '2026-10-18',
         }, ACTIVE);
 
-        expect(isReminderInDailyNoteResult).toBe(false);
+        expect(isOpenListed).toBe(true);
+        expect(isFutureListed).toBe(false);
     });
 });
 

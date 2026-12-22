@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-22 11:16 — Reminders written in daily notes are listed
+
+PR #560 (new daily notes with only properties, plugin 0.1.74) is merged. Next step of the plan: the
+`periodic/` exclusion is removed from the shared filter, so the plugin (0.1.75) and the MCP tool list a
+reminder of a daily note by the same rules as any other.
+
+By the survey of 2026-12-22, daily notes have 0 open reminders, so today's list does not change.
+Past notes also list the diary checkboxes with a ✅/❌ date (224 of 789) on the day they were closed.
+Checkboxes without a date are in no daily list.
+
 ## 2026-12-22 10:55 — New daily notes have only properties
 
 Changed in senaev-utils, obsidian-sync and the plugin (0.1.74) together:

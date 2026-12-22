@@ -66,7 +66,6 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 | What | Where |
 |---|---|
 | Reminder calendars take the day of a checkbox from the daily note it is in (20 notes show one) | `senaev-utils/src/obsidianCalendar/noteCalendar.ts` |
-| Reminders in `periodic/` are never listed | `senaev-utils/src/obsidianReminders/dailyReminderList.ts` |
 | Unused global API `window.senaevPersonalTools` | `obsidian-personal-tools/src/reminders/registerRemindersGlobals.ts` |
 
 ## Decisions
@@ -98,17 +97,17 @@ Done:
   edit window (#539, #544, #546, #550, #551, #552)
 - [x] Reminder index and calendars without the Tasks plugin (#540)
 - [x] Daily reminder list as a widget, no ```` ```tasks ```` block in the template (#553, plugin 0.1.73)
-- [x] New daily notes without separators and the marker (plugin 0.1.74): only the empty tracking
+- [x] New daily notes without separators and the marker (#560, plugin 0.1.74): only the empty tracking
   properties, added when the note is created. A diary record goes at the end of the note. The `*-reminder` checkboxes are gone from the template.
+- [x] Reminders written in daily notes are in the daily list too (plugin 0.1.75). A past daily note then
+  also lists the diary checkboxes with a ✅/❌ date closed on its day.
 
 Next, in this order:
 
-1. [ ] **List reminders of daily notes**: remove the `periodic/` exclusion from the shared filter. All
-   of them are closed, so a daily note then also lists the diary checkboxes closed on its day.
-2. [ ] **Remove `window.senaevPersonalTools`** and its adapters. Nothing in the vault calls it.
-3. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
+1. [ ] **Remove `window.senaevPersonalTools`** and its adapters. Nothing in the vault calls it.
+2. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
    vault `AGENTS.md`, which links to the Tasks documentation for the reminder syntax.
-4. [ ] **Clean the leftovers in old daily notes**, the last step of the project. Only after
+3. [ ] **Clean the leftovers in old daily notes**, the last step of the project. Only after
    plugin 0.1.74 is on every device: an older version puts the separators back into a note without text.
    - [ ] Agree with the owner on how to run it. The owner rejected a read-only script on the server
      (node-shell) on 2026-12-22.

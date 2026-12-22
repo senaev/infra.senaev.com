@@ -161,7 +161,7 @@ describe('remindersListTool', () => {
 
     it('gives the reminder list of a daily note', async () => {
         const testVault = await vaultWith({
-            'periodic/day/2026-10-15.md': '- [ ] periodic reminder\n',
+            'periodic/day/2026-10-15.md': '- [ ] diary reminder\n- [x] closed in the diary ✅ 2026-10-15\n- [x] diary checkbox without a date\n',
             'notes.md': [
                 '- [ ] overdue 📅 2026-10-01',
                 '- [ ] future 📅 2099-01-01',
@@ -188,7 +188,10 @@ describe('remindersListTool', () => {
         expect(latest.dailyNote?.isActive).toBe(false);
         const remindersItems = latest.reminders.map((reminder) => reminder.description);
 
-        expect(remindersItems).toEqual(['closed that day']);
+        expect(remindersItems).toEqual([
+            'closed that day',
+            'closed in the diary',
+        ]);
 
         const today = await remindersListTool(testVault.config, { dailyNote: 'today' });
 
@@ -198,6 +201,7 @@ describe('remindersListTool', () => {
         expect(remindersItems3).toEqual([
             'overdue',
             'undated',
+            'diary reminder',
         ]);
     });
 });

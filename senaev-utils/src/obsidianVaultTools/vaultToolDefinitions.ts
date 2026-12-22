@@ -602,7 +602,7 @@ const reminders_list: ToolDefinition = {
         'When displaying reminders to the user, copy each reminder\'s "raw" field verbatim. Preserve the original language, wording, spelling, checkbox, links, URLs, emojis, tags and dates. Do not translate, paraphrase, shorten, remove links or reconstruct reminders from parsed fields. Preserve the returned order. Put any explanation outside the copied reminder text. Follow this unless the user explicitly requests a different presentation.',
         'All filters are optional and combine with AND. Without filters it lists every reminder, also closed ones.',
         '"dailyNote" gives exactly the reminder list of that daily note in Obsidian: the reminders closed on that day, and on the active note (today or a future day) also the open reminders dated on or before it and the undated open reminders of normal or higher priority.',
-        'Reminders are sorted by priority, then note path, then line. Reminders in periodic/ notes are part of the list but never of a daily note list.',
+        'Reminders are sorted by priority, then note path, then line.',
         'Lines that look like reminders but cannot be read (e.g. an invalid date) are not listed; they are counted in "parseErrors".',
         PAGED_RESULT_DESCRIPTION,
         VAULT_RULES,
