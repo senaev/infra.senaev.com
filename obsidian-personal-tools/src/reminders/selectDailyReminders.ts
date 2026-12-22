@@ -8,7 +8,7 @@ function sortable({ path, line, reminder }: IndexedReminder) {
 
 export function selectDailyReminders(reminders: readonly IndexedReminder[], date: {
 	noteDate: DateString;
-	isActiveNote: boolean;
+	isTodayOrLater: boolean;
 }): IndexedReminder[] {
 	return reminders.filter(({ path, reminder }) => isReminderInDailyNote({ ...reminder, path }, date))
 		.sort((left, right) => compareReminders(sortable(left), sortable(right)));

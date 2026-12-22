@@ -25,9 +25,6 @@ export const DAILY_NOTE_FOLDER = 'periodic/day/';
  */
 export const DIARY_RECORD_MARKER = '⬆️ Daily Note ⬆️';
 
-export const DAILY_REMINDER_QUERY = `filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})
-sort by function window.senaevPersonalTools.sortKeyForDaily({task})`;
-
 /** The vault-relative path of the daily note of a day, e.g. `periodic/day/2026-08-01.md`. */
 export function dailyNotePath(day: DateString): string {
     if (!isDateString(day)) {
@@ -102,15 +99,13 @@ function renderDailyNoteBody(day: string, source: ReminderSource, habitPaths: Re
         ...source,
         notes: source.notes.filter((note) => !habitPaths.has(note.path)),
     };
+    const morning = renderReminders(day, 'morning', withoutHabits, path);
+    const morningSection = morning === '' ? '' : `${morning}\n`;
     const evening = renderReminders(day, 'evening', withoutHabits, path);
     const eveningSection = evening === '' ? '' : `\n---\n\n${evening}`;
 
     return `
-${renderReminders(day, 'morning', withoutHabits, path)}\`\`\`tasks
-${DAILY_REMINDER_QUERY}
-\`\`\`
-
----
+${morningSection}---
 
 ${renderReminders(day, 'day', withoutHabits, path)}
 ---
@@ -177,49 +172,4 @@ export function initializeDailyNote(path: string, content: string, reminders?: R
     }
 
     return content;
-}
-
-const DASH_LINE = /^---[ \t]*$/u;
-const CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/u;
-
-/**
- * The line (0-based) that the day habits of a daily note are shown below: the first thematic break
- * (`---` after an empty line) of the body, which the template puts after the reminders query, where
- * the day reminders were. `null` when the note has none, e.g. an old note or one edited by hand.
- */
-export function dailyNoteDayChecksLine(content: string): number | null {
-    const lines = content.split(/\r?\n/u);
-    let start = 0;
-
-    if (DASH_LINE.test(lines[0] ?? '')) {
-        const closing = lines.findIndex((line, index) => index > 0 && DASH_LINE.test(line));
-
-        start = closing === -1 ? lines.length : closing + 1;
-    }
-
-    // A `---` inside a fenced code block is code, not a break: track the open fence (``` or ~~~).
-    let fence: string | null = null;
-
-    for (let index = start; index < lines.length; index++) {
-        const line = lines[index] ?? '';
-        const marker = CODE_FENCE.exec(line)?.[1];
-
-        if (marker !== undefined) {
-            if (fence === null) {
-                fence = marker;
-            } else if (marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) {
-                fence = null;
-            }
-
-            continue;
-        }
-
-        const previous = index === start ? '' : lines[index - 1] ?? '';
-
-        if (fence === null && DASH_LINE.test(line) && previous.trim() === '') {
-            return index;
-        }
-    }
-
-    return null;
 }

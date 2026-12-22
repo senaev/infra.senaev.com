@@ -1,25 +1,32 @@
-import { App, TFile, editorInfoField, parseYaml } from 'obsidian';
+import { editorInfoField, parseYaml, type MarkdownRenderChild, type Plugin, type TFile } from 'obsidian';
 import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
-import { getDailyNoteDate } from './dailyNotePath';
+import { formatDailyNoteBasename, getDailyNoteDate } from './dailyNotePath';
 import { keepTapsFromEditor } from './keepTapsFromEditor';
 import {
-	hasDiaryChecksOf,
-	renderDailyNoteDayContent,
 	renderDailyNoteFooterContent,
 	renderDailyNoteHeaderContent,
 	type DailyDefinitions,
 	type DailyNoteData,
 } from './dailyNoteContent';
 import { diaryScoresOfNote, readDiaryScoreValue } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
-import { dailyNoteDayChecksLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { createDailyReminderList } from '../reminders/createDailyReminderList';
+import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
 import { readDiaryCheckValue } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 
 const WIDGET_CLASS = 'senaev-daily-note-widget';
 
-/** `header-with-day` is the header of a note whose body has no place for the day habits. */
-type WidgetPosition = 'header' | 'header-with-day' | 'day' | 'footer';
+type WidgetPosition = 'header' | 'footer';
+
+interface WidgetContext {
+	plugin: Plugin;
+	definitions: DailyDefinitions;
+	index: VaultRemindersIndex;
+}
+
+// CodeMirror can reuse the DOM when an equivalent widget replaces the one that created it.
+const editorReminders = new WeakMap<HTMLElement, MarkdownRenderChild>();
 
 /** The frontmatter of the editor text, which is newer than the metadata cache while typing. */
 function readFrontmatter(text: string): Readonly<Record<string, unknown>> | undefined {
@@ -63,13 +70,12 @@ class DailyNoteWidget extends WidgetType {
 	private readonly key: string;
 
 	constructor(
-		private readonly app: App,
+		private readonly context: WidgetContext,
 		private readonly note: DailyNoteData,
 		private readonly position: WidgetPosition,
-		private readonly definitions: DailyDefinitions,
 	) {
 		super();
-		this.key = widgetKey(definitions, note.frontmatter);
+		this.key = widgetKey(context.definitions, note.frontmatter);
 	}
 
 	override eq(other: DailyNoteWidget): boolean {
@@ -79,20 +85,41 @@ class DailyNoteWidget extends WidgetType {
 			other.key === this.key;
 	}
 
-	override toDOM(): HTMLElement {
-		const el = activeDocument.createElement('div');
-		el.classList.add(WIDGET_CLASS);
+	override toDOM(view: EditorView): HTMLElement {
+		const { plugin, definitions, index } = this.context;
+		const { doc } = view.dom;
+		const el = doc.createElement('div');
+		el.addClass(WIDGET_CLASS);
 		keepTapsFromEditor(el);
 
-		if (this.position === 'header' || this.position === 'header-with-day') {
-			renderDailyNoteHeaderContent(this.app, el, this.note, this.definitions, this.position === 'header-with-day');
-		} else if (this.position === 'day') {
-			renderDailyNoteDayContent(this.app, el, this.note, this.definitions);
-		} else {
-			renderDailyNoteFooterContent(this.app, el, this.note, this.definitions);
+		if (this.position === 'footer') {
+			renderDailyNoteFooterContent(plugin.app, el, this.note, definitions);
+			return el;
 		}
 
+		const reminders = plugin.addChild(createDailyReminderList({
+			app: plugin.app,
+			index,
+			noteDate: formatDailyNoteBasename(this.note.noteDate),
+			doc,
+		}));
+		editorReminders.set(el, reminders);
+		renderDailyNoteHeaderContent({
+			app: plugin.app,
+			containerEl: el,
+			note: this.note,
+			definitions,
+			reminders: reminders.containerEl,
+		});
 		return el;
+	}
+
+	override destroy(el: HTMLElement): void {
+		const reminders = editorReminders.get(el);
+		if (reminders === undefined) return;
+
+		editorReminders.delete(el);
+		this.context.plugin.removeChild(reminders);
 	}
 
 	override ignoreEvent(): boolean {
@@ -100,8 +127,8 @@ class DailyNoteWidget extends WidgetType {
 	}
 }
 
-/** Builds the block decorations: the header, the day habits below the first `---` of the body, the footer. */
-function buildDecorations(state: EditorState, app: App, definitions: DailyDefinitions): DecorationSet {
+function buildDecorations(state: EditorState, context: WidgetContext): DecorationSet {
+	const { definitions } = context;
 	const file: TFile | null = state.field(editorInfoField, false)?.file ?? null;
 	const noteDate = getDailyNoteDate(file);
 
@@ -118,29 +145,20 @@ function buildDecorations(state: EditorState, app: App, definitions: DailyDefini
 		noteDate,
 		frontmatter: needsText ? readFrontmatter(text) : undefined,
 	};
-	const dayLine = hasDiaryChecksOf(note, definitions, 'day') ? dailyNoteDayChecksLine(text) : null;
 
 	builder.add(
 		0,
 		0,
 		Decoration.widget({
-			widget: new DailyNoteWidget(app, note, dayLine === null ? 'header-with-day' : 'header', definitions),
+			widget: new DailyNoteWidget(context, note, 'header'),
 			side: -1,
 			block: true,
 		}),
 	);
-	if (dayLine !== null) {
-		const { to } = state.doc.line(dayLine + 1);
-		builder.add(
-			to,
-			to,
-			Decoration.widget({ widget: new DailyNoteWidget(app, note, 'day', definitions), side: 1, block: true }),
-		);
-	}
 	builder.add(
 		docLength,
 		docLength,
-		Decoration.widget({ widget: new DailyNoteWidget(app, note, 'footer', definitions), side: 1, block: true }),
+		Decoration.widget({ widget: new DailyNoteWidget(context, note, 'footer'), side: 1, block: true }),
 	);
 
 	return builder.finish();
@@ -155,10 +173,10 @@ function buildDecorations(state: EditorState, app: App, definitions: DailyDefini
  * "Block decorations may not be specified via plugins" if provided by a
  * `ViewPlugin`), so the decoration set is recomputed on every state update.
  */
-export function createDailyNoteEditorExtension(app: App, definitions: DailyDefinitions): Extension {
+export function createDailyNoteEditorExtension(context: WidgetContext): Extension {
 	const field = StateField.define<DecorationSet>({
-		create: (state) => buildDecorations(state, app, definitions),
-		update: (_value, tr) => buildDecorations(tr.state, app, definitions),
+		create: (state) => buildDecorations(state, context),
+		update: (_value, tr) => buildDecorations(tr.state, context),
 		provide: (f) => EditorView.decorations.from(f),
 	});
 

@@ -11,7 +11,6 @@ import { registerDailyNoteWidgets } from './dailyNote/dailyNoteWidgetsManager';
 import { registerRemindersGlobals } from './reminders/registerRemindersGlobals';
 import { registerReminderCheckboxClicks } from './reminders/registerReminderCheckboxClicks';
 import { VaultRemindersIndex } from './reminders/vaultRemindersIndex';
-import { registerDailyReminderList } from './reminders/registerDailyReminderList';
 import { registerReminderAndMentionCalendars } from './noteCalendar/registerReminderAndMentionCalendars';
 import { registerWeekNavbar } from './weekNavbar/registerWeekNavbar';
 
@@ -25,12 +24,11 @@ export default class SenaevPersonalTools extends Plugin {
 		registerCommands(this);
 		registerDailyNoteCreation(this);
 		registerHeadingSync(this);
-		const definitions = registerDailyNoteWidgets(this);
+		const index = new VaultRemindersIndex(this);
+		const definitions = registerDailyNoteWidgets(this, index);
 		registerRemindersGlobals(this);
 		registerReminderCheckboxClicks(this);
-		const index = new VaultRemindersIndex(this);
 		registerReminderAndMentionCalendars({ plugin: this, index });
-		registerDailyReminderList({ plugin: this, index });
 		registerWeekNavbar(this, definitions.checks);
 	}
 

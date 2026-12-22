@@ -77,6 +77,6 @@ export function filterRemindersForDaily(
 
 	return isReminderInDailyNote(toDailyReminder(task), {
 		noteDate,
-		isActiveNote: isActiveDailyDate(noteDate),
+		isTodayOrLater: isActiveDailyDate(noteDate),
 	});
 }
