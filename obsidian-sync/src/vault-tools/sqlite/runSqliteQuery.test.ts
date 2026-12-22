@@ -17,8 +17,9 @@ vi.mock('node:child_process', () => {
 });
 
 const input: SqliteQueryInput = {
-    databases: [],
-    writable: null,
+    main: null,
+    attached: [],
+    writable: false,
     sql: 'SELECT 1',
     params: [],
     maxRows: 1,
@@ -40,7 +41,7 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
-it('lets the worker read only its own code and the shared function list', async () => {
+it('lets the worker read only its own code and the identifier quoting', async () => {
     const child = childProcess();
     const execution = createCommandExecution();
     const pending = runSqliteQuery(input, execution);
@@ -52,7 +53,6 @@ it('lets the worker read only its own code and the shared function list', async 
 
     expect(result).toEqual({ rows: [[1]] });
     const worker = join(__dirname, 'sqliteQueryWorker.cjs');
-    const functions = join(__dirname, '..', 'queryWorker', 'allowedSqlFunctions.cjs');
     const quoting = join(__dirname, '..', 'queryWorker', 'quoteSqlIdentifier.cjs');
     const options = expect.objectContaining({
         env: {
@@ -64,7 +64,6 @@ it('lets the worker read only its own code and the shared function list', async 
     expect(spawn).toHaveBeenCalledWith(process.execPath, [
         '--permission',
         `--allow-fs-read=${worker}`,
-        `--allow-fs-read=${functions}`,
         `--allow-fs-read=${quoting}`,
         '--max-old-space-size=64',
         '--disable-proto=throw',

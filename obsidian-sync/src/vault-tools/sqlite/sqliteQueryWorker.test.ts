@@ -18,7 +18,7 @@ function image(sql: string): string {
     return Buffer.from(bytes).toString('base64');
 }
 
-/** Runs SQL against a returned image, to see what the edit saved. */
+/** Runs SQL against a returned image, to see what the change saved. */
 function readImage(base64: string, sql: string) {
     const db = new DatabaseSync(':memory:') as SerializableDatabase;
     const bytes = Buffer.from(base64, 'base64');
@@ -33,21 +33,17 @@ function readImage(base64: string, sql: string) {
 
 const y2024 = image('INSERT INTO transactions VALUES (1, \'2024-03-01\', -1250, \'Food / Groceries\');');
 const y2025 = image('INSERT INTO transactions VALUES (1, \'2025-07-21\', -7500, \'Housing / Utilities\'), (2, \'2025-07-22\', 300000, \'Income / Payroll\');');
-const databases = [
-    {
-        name: 'y2024',
-        base64: y2024,
-    },
-    {
-        name: 'y2025',
-        base64: y2025,
-    },
-];
 
 function run(sql: string, options: Partial<SqliteQueryInput> = {}) {
     return execute({
-        databases,
-        writable: null,
+        main: y2025,
+        attached: [
+            {
+                name: 'y2024',
+                base64: y2024,
+            },
+        ],
+        writable: false,
         sql,
         params: [],
         maxRows: 200,
@@ -55,8 +51,24 @@ function run(sql: string, options: Partial<SqliteQueryInput> = {}) {
     });
 }
 
-it('reads typed values across the attached databases', () => {
-    const reply = run('SELECT occurred, amount_cents, typeof(amount_cents) FROM y2024.transactions UNION ALL SELECT occurred, amount_cents, typeof(amount_cents) FROM y2025.transactions WHERE amount_cents < ? ORDER BY occurred', { params: ['0'] });
+/** Runs SQL that may change `main` and returns the saved rows of `check`. */
+function change(sql: string, check: string, options: Partial<SqliteQueryInput> = {}) {
+    const reply = run(sql, {
+        writable: true,
+        ...options,
+    });
+
+    expect(reply.error).toBeUndefined();
+    const rows = readImage(reply.result!.database!, check);
+
+    return {
+        result: reply.result!,
+        rows,
+    };
+}
+
+it('reads typed values from main and the attached databases', () => {
+    const reply = run('SELECT occurred, amount_cents, typeof(amount_cents) FROM y2024.transactions UNION ALL SELECT occurred, amount_cents, typeof(amount_cents) FROM transactions WHERE amount_cents < ? ORDER BY occurred', { params: ['0'] });
 
     expect(reply).toEqual({
         result: {
@@ -88,52 +100,14 @@ it('reads typed values across the attached databases', () => {
             ],
             truncated: false,
             truncationReason: null,
-            affectedRows: null,
+            changes: 0,
             database: null,
         },
     });
 });
 
-it('quotes a schema name instead of running SQL from it', () => {
-    const name = 'odd"; PRAGMA query_only=ON; --';
-    const reply = run('UPDATE "odd""; PRAGMA query_only=ON; --".transactions SET amount_cents = 0', {
-        databases: [
-            {
-                name,
-                base64: y2024,
-            },
-        ],
-        writable: name,
-    });
-
-    expect(reply.result).toMatchObject({ affectedRows: 1 });
-    const edited = reply.result!.database!;
-    const rows = readImage(edited, 'SELECT amount_cents FROM transactions');
-
-    expect(rows).toEqual([{ amount_cents: 0 }]);
-});
-
-it('hides the message of a trigger RAISE, which can hold stored values', () => {
-    const withTrigger = image(`
-CREATE TRIGGER keep BEFORE DELETE ON transactions BEGIN
-    SELECT RAISE(ABORT, 'constraint failed: ' || OLD.category);
-END;
-INSERT INTO transactions VALUES (1, '2025-07-21', -7500, 'Housing / Utilities');`);
-    const reply = run('DELETE FROM t.transactions', {
-        databases: [
-            {
-                name: 't',
-                base64: withTrigger,
-            },
-        ],
-        writable: 't',
-    });
-
-    expect(reply).toEqual({ error: 'Query rejected during SQL edit execution; check the SQL, parameters and resource limits' });
-});
-
 it('reads the schema and stops at maxRows', () => {
-    const reply = run('SELECT type, name FROM y2025.sqlite_schema UNION ALL SELECT \'row\', occurred FROM y2025.transactions', { maxRows: 2 });
+    const reply = run('SELECT type, name FROM sqlite_schema UNION ALL SELECT \'row\', occurred FROM transactions', { maxRows: 2 });
 
     expect(reply.result).toMatchObject({
         rows: [
@@ -151,95 +125,148 @@ it('reads the schema and stops at maxRows', () => {
     });
 });
 
-it('returns the edited image of the writable database', () => {
-    const reply = run('UPDATE y2025.transactions SET category = (SELECT category FROM y2024.transactions WHERE id = 1) WHERE id = ?', {
-        writable: 'y2025',
-        params: ['1'],
-    });
+it('allows every built-in function', () => {
+    const reply = run('SELECT json_object(\'n\', count(*)), sqlite_version() IS NOT NULL FROM transactions');
 
-    expect(reply.result).toMatchObject({ affectedRows: 1 });
-    const rows = readImage(reply.result!.database!, 'SELECT category FROM transactions WHERE id = 1');
+    expect(reply.result!.rows).toEqual([
+        [
+            '{"n":2}',
+            1,
+        ],
+    ]);
+});
 
+it.each([
+    'DELETE FROM transactions',
+    'CREATE TABLE other (x INTEGER)',
+    'PRAGMA query_only = OFF',
+    'PRAGMA query_only = 0; DELETE FROM transactions',
+    'VACUUM',
+])('denies a change without writable: %s', (sql) => {
+    const reply = run(sql);
+
+    expect(reply.error).toMatch(/^SQLite: (attempt to write a readonly database|not authorized)/);
+});
+
+it('returns the changed image of main with the count of changed rows', () => {
+    const { result, rows } = change('UPDATE transactions SET category = (SELECT category FROM y2024.transactions WHERE id = 1) WHERE id = ?', 'SELECT category FROM transactions WHERE id = 1', { params: ['1'] });
+
+    expect(result.changes).toBe(1);
     expect(rows).toEqual([{ category: 'Food / Groceries' }]);
 });
 
-it('returns no image when an edit changes no rows', () => {
-    const reply = run('DELETE FROM y2025.transactions WHERE id = 99', { writable: 'y2025' });
+it('returns no image when a change leaves main as it was', () => {
+    const reply = run('DELETE FROM transactions WHERE id = 99', { writable: true });
 
     expect(reply.result).toMatchObject({
-        affectedRows: 0,
+        changes: 0,
         database: null,
     });
 });
 
+it('runs a script of schema and data changes', () => {
+    const { rows } = change(`
+CREATE TABLE categories (name TEXT PRIMARY KEY) STRICT;
+INSERT INTO categories SELECT DISTINCT category FROM transactions;
+CREATE INDEX transactions_occurred ON transactions (occurred);
+ALTER TABLE transactions ADD COLUMN note TEXT;
+DROP INDEX transactions_occurred;
+PRAGMA user_version = 2;`, 'SELECT (SELECT count(*) FROM categories) AS categories, (SELECT user_version FROM pragma_user_version) AS version');
+
+    expect(rows).toEqual([
+        {
+            categories: 2,
+            version: 2,
+        },
+    ]);
+});
+
+it('returns the rows of RETURNING and saves its change', () => {
+    const { result, rows } = change('DELETE FROM transactions WHERE id = 2 RETURNING id', 'SELECT id FROM transactions');
+
+    expect(result.rows).toEqual([[2]]);
+    expect(rows).toEqual([{ id: 1 }]);
+});
+
+it('runs VACUUM', () => {
+    const { rows } = change('DELETE FROM transactions WHERE id = 2; VACUUM', 'SELECT count(*) AS n FROM transactions');
+
+    expect(rows).toEqual([{ n: 1 }]);
+});
+
+it('creates a database when there is no main image', () => {
+    const { rows } = change('CREATE TABLE notes (text TEXT); INSERT INTO notes VALUES (\'first\')', 'SELECT text FROM notes', {
+        main: null,
+        attached: [],
+    });
+
+    expect(rows).toEqual([{ text: 'first' }]);
+});
+
 it('returns the image when an INSTEAD OF trigger of a view writes the table', () => {
-    const withView = image(`
+    const { rows } = change(`
 CREATE VIEW income AS SELECT id, occurred, amount_cents FROM transactions;
 CREATE TRIGGER income_insert INSTEAD OF INSERT ON income BEGIN
     INSERT INTO transactions VALUES (NEW.id, NEW.occurred, NEW.amount_cents, 'Income / Other');
-END;`);
-    const reply = execute({
-        databases: [
-            {
-                name: 'v',
-                base64: withView,
-            },
-        ],
-        writable: 'v',
-        sql: 'INSERT INTO v.income VALUES (1, \'2025-08-01\', 1000)',
-        params: [],
-        maxRows: 200,
-    });
-    const rows = readImage(reply.result!.database!, 'SELECT category FROM transactions');
+END;
+INSERT INTO income VALUES (3, '2025-08-01', 1000);`, 'SELECT category FROM transactions WHERE id = 3');
 
     expect(rows).toEqual([{ category: 'Income / Other' }]);
 });
 
 it.each([
     {
-        sql: 'UPDATE y2025.transactions SET category = \'\' WHERE id = 1',
-        error: 'SQL edit rejected: CHECK constraint failed',
+        sql: 'UPDATE transactions SET category = \'\' WHERE id = 1',
+        error: 'SQLite: CHECK constraint failed: category <> \'\'',
     },
     {
-        sql: 'INSERT INTO y2025.transactions VALUES (1, \'2025-07-23\', 0, \'Food / Groceries\')',
-        error: 'SQL edit rejected: UNIQUE constraint failed: transactions.id',
+        sql: 'SELECT nosuch FROM transactions',
+        error: 'SQLite: no such column: nosuch',
     },
     {
-        sql: 'DELETE FROM y2025.transactions RETURNING id',
-        error: 'Edits with RETURNING are unsupported',
+        sql: 'DELETE FROM transactions; SELECT 1 FROM nosuch',
+        error: 'SQLite: no such table: nosuch',
     },
     {
-        sql: 'SELECT 1; SELECT 2',
-        error: 'Exactly one SQL statement is required',
+        sql: 'DELETE FROM y2024.transactions',
+        error: 'Attached database y2024 is read-only; nothing was saved',
     },
     {
-        sql: 'VACUUM y2025',
-        error: 'Only SELECT, INSERT, UPDATE and DELETE statements are supported',
+        sql: 'ATTACH \'/tmp/other.sqlite\' AS other',
+        error: 'SQLite: not authorized',
+    },
+    {
+        sql: 'DETACH y2024',
+        error: 'SQLite: not authorized',
+    },
+    {
+        sql: 'SELECT load_extension(\'x\')',
+        error: 'SQLite: not authorized',
     },
 ])('rejects $sql with "$error"', ({ sql, error }) => {
-    const reply = run(sql, { writable: 'y2025' });
+    const reply = run(sql, { writable: true });
 
-    expect(reply.error).toContain(error);
+    expect(reply).toEqual({ error: expect.stringContaining(error) });
 });
 
-it.each([
-    'DELETE FROM y2024.transactions',
-    'INSERT INTO y2024.transactions SELECT * FROM y2025.transactions',
-    'PRAGMA y2025.journal_mode',
-    'ATTACH \'/tmp/other.sqlite\' AS other',
-    'CREATE TABLE y2025.other (x INTEGER)',
-    'DROP TABLE y2025.transactions',
-    'SELECT load_extension(\'x\')',
-    'REINDEX y2025.transactions',
-    'BEGIN',
-])('denies %s', (sql) => {
-    const reply = run(sql, { writable: 'y2025' });
+it('rejects params with a script', () => {
+    const reply = run('DELETE FROM transactions WHERE id = ?; SELECT 1', {
+        writable: true,
+        params: ['1'],
+    });
 
-    expect(reply).toEqual({ error: expect.stringMatching(/^(SQL rejected|Only SELECT)/) });
+    expect(reply).toEqual({ error: 'params work only with a single SQL statement, not with a script' });
 });
 
-it('denies any edit when no database is writable', () => {
-    const reply = run('DELETE FROM y2025.transactions');
+it('quotes the name of an attached database', () => {
+    const reply = run('SELECT count(*) FROM "a""b".transactions', {
+        attached: [
+            {
+                name: 'a"b',
+                base64: y2024,
+            },
+        ],
+    });
 
-    expect(reply).toEqual({ error: 'SQL rejected: not authorized' });
+    expect(reply.result!.rows).toEqual([[1]]);
 });

@@ -2,20 +2,11 @@
 // Plain CommonJS: runs directly under Node, without tsx hooks or application modules.
 const { DatabaseSync, constants } = require('node:sqlite');
 
-const { allowedSqlFunctions } = require('../queryWorker/allowedSqlFunctions.cjs');
 const { quoteSqlIdentifier } = require('../queryWorker/quoteSqlIdentifier.cjs');
 
 const MAX_RESULT_BYTES = 262144;
-// Extended result codes: SQLITE_CONSTRAINT_CHECK, _FOREIGNKEY, _NOTNULL, _PRIMARYKEY, _UNIQUE, _ROWID, _DATATYPE.
-const SCHEMA_CONSTRAINT_ERROR_CODES = new Set([
-    275,
-    787,
-    1299,
-    1555,
-    2067,
-    2579,
-    3091,
-]);
+// SQLite's own allocations, outside V8's heap: room for a 25 MiB image, its copy and a VACUUM.
+const SQLITE_HEAP_LIMIT_BYTES = 134217728;
 let stage = 'initialization';
 
 class PublicQueryError extends Error {}
@@ -23,9 +14,85 @@ const fail = (message) => {
     throw new PublicQueryError(message);
 };
 
+/** Runs `run`, turning an SQLite error into a message for the caller. */
+function runSql(run) {
+    try {
+        return run();
+    } catch (error) {
+        // The caller owns the data, and command error messages are never logged.
+        if (error?.code === 'ERR_SQLITE_ERROR') {
+            fail(`SQLite: ${error.message}`);
+        }
+
+        throw error;
+    }
+}
+
+function loadImage(db, name, base64) {
+    const image = Buffer.from(base64, 'base64');
+
+    db.deserialize(image, { dbName: name });
+    // Reading the schema validates the image before any user SQL runs.
+    db.prepare(`SELECT count(*) FROM ${quoteSqlIdentifier(name)}.sqlite_schema`).get();
+
+    return image;
+}
+
+function serializeImage(db, name) {
+    const image = db.serialize(name);
+
+    return Buffer.from(image);
+}
+
+/** Reads the rows of a statement within the row and byte caps of a response. */
+function readRows(statement, input, result) {
+    statement.setReadBigInts(true);
+    statement.setReturnArrays(true);
+    const baseJson = JSON.stringify(result);
+    const baseBytes = Buffer.byteLength(baseJson);
+    let rowBytes = 0;
+
+    for (const raw of statement.iterate(...input.params)) {
+        if (result.rows.length >= input.maxRows) {
+            result.truncated = true;
+            result.truncationReason = 'row_limit';
+            break;
+        }
+
+        const row = raw.map((value) => {
+            if (typeof value === 'bigint') {
+                return value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(value) : String(value);
+            }
+
+            if (ArrayBuffer.isView(value)) {
+                fail('BLOB results are unsupported; use hex() or CAST AS TEXT');
+            }
+
+            // eslint-disable-next-line no-restricted-syntax -- This standalone CommonJS worker runs without application modules.
+            if (typeof value === 'number' && !Number.isFinite(value)) {
+                fail('Non-finite results are unsupported');
+            }
+
+            return value;
+        });
+        const rowJson = JSON.stringify(row);
+        const bytes = Buffer.byteLength(rowJson) + 1;
+
+        if (baseBytes + rowBytes + bytes > MAX_RESULT_BYTES) {
+            result.truncated = true;
+            result.truncationReason = 'byte_limit';
+            break;
+        }
+
+        rowBytes += bytes;
+        result.rows.push(row);
+    }
+}
+
 /**
- * Input: { databases: [{ name, base64 }], writable: name | null, sql, params, maxRows }.
- * Each database is loaded in memory under its schema name; nothing is read from or written to disk.
+ * Input: { main: base64 | null, attached: [{ name, base64 }], writable, sql, params, maxRows }.
+ * `main` is the database the SQL works on (null starts an empty one); attached databases are
+ * read-only. Every image lives in memory: the worker reads and writes no file.
  */
 function query(input) {
     const db = new DatabaseSync(':memory:', {
@@ -39,200 +106,130 @@ function query(input) {
             fail('Node 24.22 or newer is required');
         }
 
-        // SQLite allocations are separate from V8's heap; this cap is process-local.
-        db.exec('PRAGMA hard_heap_limit=67108864; PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF');
+        db.exec(`PRAGMA hard_heap_limit=${SQLITE_HEAP_LIMIT_BYTES}; PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF`);
+        // Defensive mode blocks the few statements that can corrupt a database file, such as writable_schema.
         db.enableDefensive(true);
 
         stage = 'database loading';
-        for (const { name, base64 } of input.databases) {
+        const mainBefore = input.main === null ? serializeImage(db, 'main') : loadImage(db, 'main', input.main);
+        const attachedBefore = input.attached.map(({ name, base64 }) => {
             db.exec(`ATTACH ':memory:' AS ${quoteSqlIdentifier(name)}`);
-            const image = Buffer.from(base64, 'base64');
 
-            db.deserialize(image, { dbName: name });
-            // Reading the schema validates the image before any user SQL runs.
-            db.prepare(`SELECT count(*) FROM ${quoteSqlIdentifier(name)}.sqlite_schema`).get();
-        }
-
-        Object.assign(db.limits, {
-            length: 262144,
-            sqlLength: 65536,
-            column: 128,
-            exprDepth: 50,
-            compoundSelect: 20,
-            vdbeOp: 100000,
-            functionArg: 32,
-            attach: 0,
-            likePatternLength: 1024,
-            variableNumber: 128,
-        });
-        if (db.limits.attach !== 0) {
-            fail('SQLite resource limits are unavailable');
-        }
-
-        const names = new Set(input.databases.map(({ name }) => name));
-        let edits = false;
-        const authorize = (action, first, second, database) => {
-            if (action === constants.SQLITE_SELECT || action === constants.SQLITE_RECURSIVE) {
-                return constants.SQLITE_OK;
-            }
-
-            if (action === constants.SQLITE_READ) {
-                // A null database is a CTE or subquery column; a named one must be a loaded file.
-                return database === null || names.has(database) ? constants.SQLITE_OK : constants.SQLITE_DENY;
-            }
-
-            if (action === constants.SQLITE_FUNCTION) {
-                return allowedSqlFunctions.has(second) ? constants.SQLITE_OK : constants.SQLITE_DENY;
-            }
-
-            const edit = action === constants.SQLITE_INSERT || action === constants.SQLITE_UPDATE || action === constants.SQLITE_DELETE;
-
-            if (edit && database === input.writable && !first.toLowerCase().startsWith('sqlite_')) {
-                edits = true;
-
-                return constants.SQLITE_OK;
-            }
-
-            return constants.SQLITE_DENY;
-        };
-
-        // total_changes() also counts trigger writes, which `changes` of a view edit leaves out.
-        const readTotalChanges = () => Number(db.prepare('SELECT total_changes() AS total').get().total);
-        const totalChangesBefore = readTotalChanges();
-
-        stage = 'SQL preparation/authorization';
-        db.setAuthorizer(authorize);
-        let statement;
-
-        try {
-            statement = db.prepare(input.sql);
-        } catch (error) {
-            // Preparation reads no rows, so its message names only SQL and schema objects.
-            fail(`SQL rejected: ${error.message}`);
-        }
-
-        if (statement.sourceSQL.trim() !== input.sql.trim()) {
-            fail('Exactly one SQL statement is required');
-        }
-
-        const columns = statement.columns().map(({ name, type }) => {
             return {
                 name,
-                declaredType: type,
+                image: loadImage(db, name, base64),
             };
         });
 
-        // Some statements, such as VACUUM and REINDEX, never reach the authorizer.
-        if (!columns.length && !edits) {
-            fail('Only SELECT, INSERT, UPDATE and DELETE statements are supported');
+        Object.assign(db.limits, {
+            length: 1000000,
+            sqlLength: 65536,
+            exprDepth: 100,
+            functionArg: 32,
+            likePatternLength: 1024,
+            variableNumber: 128,
+            // One slot above the loaded files: VACUUM attaches a temporary database of its own.
+            attach: input.attached.length + 1,
+        });
+
+        stage = 'setup';
+        if (!input.writable) {
+            db.exec('PRAGMA query_only=ON');
         }
 
-        if (columns.length && edits) {
-            fail('Edits with RETURNING are unsupported');
-        }
+        const attachedNames = input.attached.map(({ name }) => name);
+        const loaded = new Set(attachedNames);
 
-        if (!columns.length) {
-            stage = 'SQL edit execution';
-            let changes;
+        loaded.add('main');
 
-            try {
-                ({ changes } = statement.run(...input.params));
-            } catch (error) {
-                // These name only the constraint or column. RAISE() of a trigger (SQLITE_CONSTRAINT_TRIGGER) is left
-                // out: its message can be built from stored values.
-                if (SCHEMA_CONSTRAINT_ERROR_CODES.has(error.errcode)) {
-                    fail(`SQL edit rejected: ${error.message}`);
-                }
-
-                throw error;
+        // SQL may use only the loaded databases: VACUUM's temporary database has no file name,
+        // any other ATTACH would open a file, and DETACH would drop a loaded database. A read
+        // keeps query_only on for its whole run.
+        db.setAuthorizer((action, first, second) => {
+            if (action === constants.SQLITE_ATTACH) {
+                return first === '' ? constants.SQLITE_OK : constants.SQLITE_DENY;
             }
 
-            db.setAuthorizer(null);
-            const affectedRows = Number(changes);
-
-            if (readTotalChanges() === totalChangesBefore) {
-                return {
-                    columns,
-                    rows: [],
-                    truncated: false,
-                    truncationReason: null,
-                    affectedRows,
-                    database: null,
-                };
+            if (action === constants.SQLITE_DETACH) {
+                return loaded.has(first) ? constants.SQLITE_DENY : constants.SQLITE_OK;
             }
 
-            const check = db.prepare(`PRAGMA ${quoteSqlIdentifier(input.writable)}.quick_check`).get();
+            const setsPragma = action === constants.SQLITE_PRAGMA && second !== null;
 
-            if (check.quick_check !== 'ok') {
-                fail('Edited database failed its integrity check');
+            if (setsPragma && !input.writable && first.toLowerCase() === 'query_only') {
+                return constants.SQLITE_DENY;
             }
 
-            const edited = db.serialize(input.writable);
+            return constants.SQLITE_OK;
+        });
 
-            return {
-                columns,
-                rows: [],
-                truncated: false,
-                truncationReason: null,
-                affectedRows,
-                database: Buffer.from(edited).toString('base64'),
-            };
-        }
-
-        // A statement that returns rows never writes, even INSERT … RETURNING.
-        db.setAuthorizer(null);
-        db.exec('PRAGMA query_only=ON');
-        statement.setReadBigInts(true);
-        statement.setReturnArrays(true);
-
+        const readTotalChanges = () => Number(db.prepare('SELECT total_changes() AS total').get().total);
+        const totalChangesBefore = readTotalChanges();
         const result = {
-            columns,
+            columns: [],
             rows: [],
             truncated: false,
             truncationReason: null,
-            affectedRows: null,
+            changes: 0,
             database: null,
         };
-        const baseJson = JSON.stringify(result);
-        const baseBytes = Buffer.byteLength(baseJson);
-        let rowBytes = 0;
 
-        stage = 'SQL execution/result conversion';
-        for (const raw of statement.iterate(...input.params)) {
-            if (result.rows.length >= input.maxRows) {
-                result.truncated = true;
-                result.truncationReason = 'row_limit';
-                break;
-            }
+        stage = 'SQL execution';
+        const statement = runSql(() => db.prepare(input.sql));
 
-            const row = raw.map((value) => {
-                if (typeof value === 'bigint') {
-                    return value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(value) : String(value);
-                }
-
-                if (ArrayBuffer.isView(value)) {
-                    fail('BLOB results are unsupported; use hex() or CAST AS TEXT');
-                }
-
-                // eslint-disable-next-line no-restricted-syntax -- This standalone CommonJS worker runs without application modules.
-                if (typeof value === 'number' && !Number.isFinite(value)) {
-                    fail('Non-finite results are unsupported');
-                }
-
-                return value;
+        if (statement.sourceSQL.trim() === input.sql.trim()) {
+            result.columns = statement.columns().map(({ name, type }) => {
+                return {
+                    name,
+                    declaredType: type,
+                };
             });
-            const rowJson = JSON.stringify(row);
-            const bytes = Buffer.byteLength(rowJson) + 1;
 
-            if (baseBytes + rowBytes + bytes > MAX_RESULT_BYTES) {
-                result.truncated = true;
-                result.truncationReason = 'byte_limit';
-                break;
+            runSql(() => {
+                if (result.columns.length) {
+                    readRows(statement, input, result);
+                } else {
+                    statement.run(...input.params);
+                }
+            });
+        } else {
+            if (input.params.length) {
+                fail('params work only with a single SQL statement, not with a script');
             }
 
-            rowBytes += bytes;
-            result.rows.push(row);
+            runSql(() => db.exec(input.sql));
         }
+
+        result.changes = readTotalChanges() - totalChangesBefore;
+
+        // A read ran with query_only on, so it changed nothing.
+        if (!input.writable) {
+            return result;
+        }
+
+        stage = 'change detection';
+        for (const { name, image } of attachedBefore) {
+            const after = serializeImage(db, name);
+
+            if (!after.equals(image)) {
+                fail(`Attached database ${name} is read-only; nothing was saved`);
+            }
+        }
+
+        const mainAfter = serializeImage(db, 'main');
+
+        if (mainAfter.equals(mainBefore)) {
+            return result;
+        }
+
+        stage = 'integrity check';
+        const check = db.prepare('PRAGMA main.quick_check').get();
+
+        if (check.quick_check !== 'ok') {
+            fail('The changed database failed its integrity check; nothing was saved');
+        }
+
+        result.database = mainAfter.toString('base64');
 
         return result;
     } finally {
@@ -245,8 +242,7 @@ function execute(input) {
     try {
         return { result: query(input) };
     } catch (error) {
-        // Never expose raw SQLite messages, which can embed cell contents or SQL.
-        const message = error instanceof PublicQueryError ? error.message : `Query rejected during ${stage}; check the SQL, parameters and resource limits`;
+        const message = error instanceof PublicQueryError ? error.message : `Query failed during ${stage}; check the SQL, parameters and resource limits`;
 
         return { error: message };
     }

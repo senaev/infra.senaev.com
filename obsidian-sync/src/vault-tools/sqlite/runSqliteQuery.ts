@@ -5,10 +5,13 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { runQueryWorker } from '../queryWorker/runQueryWorker';
 
 export type SqliteQueryInput = {
-    /** Each database image is attached in memory under its schema name. */
-    databases: { name: string; base64: string }[];
-    /** The schema name that INSERT/UPDATE/DELETE may change, or null for a read. */
-    writable: string | null;
+    /** The image (base64) of the database that the SQL works on, loaded as `main`; null starts an empty one. */
+    main: string | null;
+    /** Other database images, attached read-only under their schema names. */
+    attached: { name: string; base64: string }[];
+    /** Whether the SQL may change `main`; otherwise it runs with query_only on. */
+    writable: boolean;
+    /** One statement, or a script of several statements without params. */
     sql: string;
     params: (string | null)[];
     maxRows: number;
@@ -19,21 +22,18 @@ export type SqliteQueryResult = {
     rows: (string | number | null)[][];
     truncated: boolean;
     truncationReason: 'row_limit' | 'byte_limit' | null;
-    /** Rows changed by an edit; null for a statement that returns rows. */
-    affectedRows: number | null;
-    /** The edited database image (base64), or null when nothing changed. */
+    /** Rows that the SQL inserted, updated or deleted, including by triggers. */
+    changes: number;
+    /** The changed image of `main` (base64), or null when it did not change. */
     database: string | null;
 };
 
 export async function runSqliteQuery(input: SqliteQueryInput, execution: CommandExecution): Promise<SqliteQueryResult> {
     return await runQueryWorker<SqliteQueryResult>({
         worker: join(__dirname, 'sqliteQueryWorker.cjs'),
-        readablePaths: [
-            join(__dirname, '..', 'queryWorker', 'allowedSqlFunctions.cjs'),
-            join(__dirname, '..', 'queryWorker', 'quoteSqlIdentifier.cjs'),
-        ],
+        readablePaths: [join(__dirname, '..', 'queryWorker', 'quoteSqlIdentifier.cjs')],
         input,
-        maxOutputBytes: input.writable === null ? 263000 : 65000000,
+        maxOutputBytes: input.writable ? 65000000 : 263000,
         label: 'SQLite query',
         execution,
     });
