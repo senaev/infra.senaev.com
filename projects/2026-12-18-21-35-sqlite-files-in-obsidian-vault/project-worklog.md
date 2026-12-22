@@ -1,5 +1,26 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-22 16:10 — The engine PR #570 became #578
+
+The review loop ran `gh pr merge 570 --auto --squash` while #570's base was the #569 branch.
+Nothing blocked a merge into that branch, so GitHub merged #570 into it at once, without the
+owner's approval. Claude undid it by resetting `sqlite-1-shared-query-runner` to its own commit
+(`85a2fb64`), pushed the engine branch again and opened #578 with the same reviewed code
+(`e6df4877`). #571 now targets that branch again.
+
+Rule from this: auto-merge is enabled only on a PR whose base is `main`. A stacked PR gets it
+after GitHub retargets it to `main`.
+
+Codex review of the stack brought these accepted fixes:
+
+- **Schema names are quoted** through a shared `quoteSqlIdentifier.cjs`, so a name cannot inject
+  SQL into `ATTACH`.
+- **Edit errors keep their SQLite message only for schema constraint errors,** recognized by the
+  extended error code. A trigger's `RAISE()` text, which can contain stored values, gets the
+  generic error.
+- **Shared test helpers:** the SQLite test database builder and the in-process test adapter of
+  both query workers.
+
 ## 2026-12-22 15:25 — PR #512 split into small PRs
 
 On 2026-12-22 the owner said in Claude Code that #512 was too big and asked to split it into

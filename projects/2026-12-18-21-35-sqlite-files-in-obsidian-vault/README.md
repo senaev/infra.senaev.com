@@ -51,7 +51,7 @@ removed (or kept for small CSVs, depending on Q9).
 ## Plan
 
 1. In review: add `obsidian-sqlite_query` next to the unchanged `csv_query`, in four stacked PRs:
-   #569 (shared query runner), #570 (SQLite engine), #571 (hash-checked save), #572 (the tool).
+   #569 (shared query runner), #578 (SQLite engine), #571 (hash-checked save), #572 (the tool).
    - **Input:** 1–10 `.sqlite`, `.sqlite3` or `.db` files, each attached by name.
    - **Reads:** typed rows.
    - **Edits:** only `INSERT`, `UPDATE` and `DELETE`, on the one file that has `expectedHash`.
