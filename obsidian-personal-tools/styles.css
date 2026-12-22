@@ -453,18 +453,74 @@ body:not(.is-mobile) .senaev-week-navbar {
 	color: var(--text-on-accent);
 }
 
-.senaev-reminder-modal .senaev-reminder-modal-description {
-	width: 100%;
+/* One grid for all fields, in place of the settings page layout: the names in a column of their own, the
+   controls as wide as the rest of the window, and the hints under their controls. */
+.senaev-reminder-modal .setting-item.senaev-reminder-modal-field {
+	display: grid;
+	grid-template-columns: 6.5em minmax(0, 1fr);
+	gap: var(--size-2-1) var(--size-4-4);
+	align-items: baseline;
+	padding-block: var(--size-4-2);
+	border: none;
 }
 
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-info {
+	display: contents;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-name {
+	grid-area: 1 / 1;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-control {
+	grid-area: 1 / 2;
+	width: 100%;
+	justify-content: flex-start;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-description {
+	grid-area: 2 / 2;
+	padding-top: 0;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-description:empty {
+	display: none;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-control input[type="text"] {
+	width: 100%;
+	max-width: none;
+}
+
+.senaev-reminder-modal .setting-item.senaev-reminder-modal-buttons {
+	padding-bottom: 0;
+	border: none;
+}
+
+/* A phone is too narrow for a column of names: each name goes above its control. */
+.is-phone .senaev-reminder-modal .setting-item.senaev-reminder-modal-field {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.is-phone .senaev-reminder-modal .senaev-reminder-modal-field .setting-item-control {
+	grid-area: 2 / 1;
+}
+
+.is-phone .senaev-reminder-modal .senaev-reminder-modal-field .setting-item-description {
+	grid-area: 3 / 1;
+}
+
+/* Three columns, so the priorities and the statuses line up. */
 .senaev-reminder-modal-radios {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--size-2-1) var(--size-4-3);
+	width: 100%;
 }
 
 .is-phone .senaev-reminder-modal-radios {
-	width: 100%;
+	display: flex;
+	flex-wrap: wrap;
 }
 
 .senaev-reminder-modal-radios label {
