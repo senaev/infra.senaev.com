@@ -20,9 +20,8 @@ What the owner uses and keeps:
 - A window to create or edit a reminder, with a date typed in words ("next week",
   "15th of December", "next year") and the priority.
 
-The reminder line format stays the same. The final diary migration moves reminders and generated
-content out of daily-note files while preserving the diary text, reminder data, and tracking history.
-Senaev Personal Tools renders the daily widgets independently of the stored text.
+The reminder line format stays the same. New daily notes store only their
+properties and the diary text. Senaev Personal Tools renders the daily widgets independently of the stored text.
 
 ## Context
 
@@ -51,7 +50,7 @@ Senaev Personal Tools renders the daily widgets independently of the stored text
 The 2026-12-20 follow-up checked 1493 reminders. All 209 due dates used 📅, and none of the task
 lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies, or on-completion actions.
 
-### Vault survey before the diary migration (2026-12-22, through the Obsidian MCP tools)
+### Vault survey after the cleanup by hand (2026-12-22, through the Obsidian MCP tools)
 
 - No note has a ```` ```tasks ```` block any more, and none calls `window.senaevPersonalTools`: the
   owner removed the 772 blocks from the daily notes by hand on 2026-12-22.
