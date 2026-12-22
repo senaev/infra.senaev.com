@@ -6,6 +6,7 @@ import {
     findReminderFieldsError,
     parseReminderLine,
     serializeReminder,
+    serializeReminderMetadata,
     toggleReminderLineStatus,
     type ReminderFields,
 } from './reminderLine';
@@ -346,6 +347,19 @@ describe('parseReminderLine', () => {
             blockId: 'abc-1',
         });
         expect(serialized).toBe('- [x] Reminder ✅ 2026-01-01 ^abc-1');
+    });
+});
+
+describe('serializeReminderMetadata', () => {
+    test('puts the source before the other fields', () => {
+        const metadata = serializeReminderMetadata({
+            ...OPEN,
+            source: 'Alisa',
+            priority: 'high',
+            dueDate: '2026-11-01',
+        });
+
+        expect(metadata).toBe('🌱 Alisa ⏫ 📅 2026-11-01');
     });
 });
 

@@ -320,13 +320,14 @@ export function toggleReminderLineStatus({
     };
 }
 
-/** The priority, recurrence, due date, and closed date in their standard order. */
-export function serializeReminderMetadata(reminder: Pick<ReminderFields, 'priority' | 'recurrence' | 'dueDate' | 'status' | 'closedDate'>): string {
+/** The source, priority, recurrence, due date, and closed date in their standard order. */
+export function serializeReminderMetadata(reminder: Pick<ReminderFields, 'source' | 'priority' | 'recurrence' | 'dueDate' | 'status' | 'closedDate'>): string {
     const {
-        priority, recurrence, dueDate, status, closedDate,
+        source, priority, recurrence, dueDate, status, closedDate,
     } = reminder;
 
     return [
+        source === null ? '' : `${SOURCE_EMOJI} ${source}`,
         PRIORITY_EMOJI[priority],
         recurrence === null ? '' : `${RECURRENCE_EMOJI} ${recurrence}`,
         dueDate === null ? '' : `${DUE_DATE_EMOJI} ${dueDate}`,
@@ -340,7 +341,6 @@ export function serializeReminder(reminder: ReminderFields): string {
     const metadata = serializeReminderMetadata(reminder);
     const parts = [
         `${indentation}- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
-        reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
         metadata === '' ? '' : ` ${metadata}`,
         blockId === null ? '' : ` ^${blockId}`,
     ];
