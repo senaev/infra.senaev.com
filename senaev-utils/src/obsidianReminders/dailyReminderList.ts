@@ -19,9 +19,6 @@ export function isReminderPathExcluded(path: string): boolean {
     return path.split('/').some((part) => part.startsWith('.')) || REMINDER_EXCLUDED_ROOT_FOLDERS.some((folder) => path === folder || path.startsWith(`${folder}/`));
 }
 
-/** Folder holding periodic notes, whose own reminders are never listed in a daily note. */
-const PERIODIC_FOLDER_PREFIX = 'periodic/';
-
 const PRIORITIES_LISTED_WITHOUT_DUE_DATE: readonly ReminderPriority[] = [
     'highest',
     'high',
@@ -53,13 +50,10 @@ export type DailyReminder = {
  *
  * A closed reminder is listed on the note of the day it was closed on. An open reminder is
  * listed only on the active note, when its due date is on or before the note's day, or it has
- * no due date and normal or higher priority. Reminders in periodic notes are never listed.
+ * no due date and normal or higher priority. It does not matter which note the reminder is in, so
+ * reminders written in a daily note are listed too.
  */
 export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isTodayOrLater }: { noteDate: string; isTodayOrLater: boolean }): boolean {
-    if (reminder.path.startsWith(PERIODIC_FOLDER_PREFIX)) {
-        return false;
-    }
-
     if (reminder.status !== 'open') {
         return reminder.closedDate === noteDate;
     }
