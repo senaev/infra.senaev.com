@@ -30,7 +30,7 @@ export const MOOD = {
     higherIsBetter: true,
 };
 
-/** A daily note with these frontmatter lines and the diary marker. */
+/** A daily note with these frontmatter lines and no diary text. */
 export function dailyNoteWith(frontmatter: string): string {
-    return `---\n${frontmatter}---\n\n⬆️ Daily Note ⬆️\n`;
+    return `---\n${frontmatter}---\n`;
 }

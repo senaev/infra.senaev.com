@@ -65,9 +65,6 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 
 | What | Where |
 |---|---|
-| Separators and the marker of a new daily note | `senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate.ts` |
-| Diary records go above the marker; without it the write fails | `senaev-utils/src/obsidianDailyNotes/diaryRecord.ts` |
-| The template fills a daily note without text on create, open and each change | `obsidian-personal-tools/src/dailyNote/registerDailyNoteCreation.ts` |
 | Reminder calendars take the day of a checkbox from the daily note it is in (20 notes show one) | `senaev-utils/src/obsidianCalendar/noteCalendar.ts` |
 | Reminders in `periodic/` are never listed | `senaev-utils/src/obsidianReminders/dailyReminderList.ts` |
 | Unused global API `window.senaevPersonalTools` | `obsidian-personal-tools/src/reminders/registerRemindersGlobals.ts` |
@@ -101,26 +98,22 @@ Done:
   edit window (#539, #544, #546, #550, #551, #552)
 - [x] Reminder index and calendars without the Tasks plugin (#540)
 - [x] Daily reminder list as a widget, no ```` ```tasks ```` block in the template (#553, plugin 0.1.73)
+- [x] New daily notes without separators and the marker (plugin 0.1.74): only the empty tracking
+  properties, added when the note is created. A diary record goes at the end of the note. The `*-reminder` checkboxes are gone from the template.
 
 Next, in this order:
 
-1. [ ] **New daily notes without separators and the marker.**
-   - A diary record goes at the end of the note, or above the marker when the note has one.
-   - A new daily note has only its frontmatter properties. The properties are added when the note is
-     created, not each time a past note without text is opened or changed.
-   - Remove the `*-reminder` checkboxes from the template, as no note defines them.
-2. [ ] **List reminders of daily notes**: remove the `periodic/` exclusion from the shared filter. All
+1. [ ] **List reminders of daily notes**: remove the `periodic/` exclusion from the shared filter. All
    of them are closed, so a daily note then also lists the diary checkboxes closed on its day.
-3. [ ] **Remove `window.senaevPersonalTools`** and its adapters. Nothing in the vault calls it.
-4. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
+2. [ ] **Remove `window.senaevPersonalTools`** and its adapters. Nothing in the vault calls it.
+3. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
    vault `AGENTS.md`, which links to the Tasks documentation for the reminder syntax.
-5. [ ] **Clean the leftovers in old daily notes**, the last step of the project. Only after step 1 is
-   deployed and the plugin is updated on every device: before that, a diary record fails in a note
-   without the marker, and the plugin puts the separators back into a note without text.
+4. [ ] **Clean the leftovers in old daily notes**, the last step of the project. Only after
+   plugin 0.1.74 is on every device: an older version puts the separators back into a note without text.
    - [ ] Agree with the owner on how to run it. The owner rejected a read-only script on the server
      (node-shell) on 2026-12-22.
    - [ ] Show the owner the planned changes on a few notes before any note is changed.
-   - [ ] Remove the `⬆️ Daily Note ⬆️` marker (33 notes on 2026-12-22, more until step 1 is deployed).
+   - [ ] Remove the `⬆️ Daily Note ⬆️` marker (33 notes on 2026-12-22, more until 0.1.74 is on every device).
    - [ ] Remove the `# YYYY-MM-DD` headings (804 notes).
    - [ ] Remove the template's `---` separators and extra blank lines, but not a separator that the
      owner wrote in the diary text.
@@ -128,7 +121,6 @@ Next, in this order:
      `## End`). Ask the owner about the ones that have text below them.
    - [ ] Decide with the owner what happens to the 789 closed checkboxes. The reminder calendars of
      20 notes take the day of a checkbox from its daily note, so moving them out empties the calendars.
-   - [ ] Remove the code that puts a diary record above the marker.
    - [ ] Survey the daily notes again and compare: no diary text is lost.
 
 ## Verification

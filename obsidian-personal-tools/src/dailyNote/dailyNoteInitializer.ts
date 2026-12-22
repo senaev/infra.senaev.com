@@ -1,5 +1,5 @@
 import type { ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
-import { initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { initializeDailyNote, isBlankDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 
 export interface DailyFile { path: string }
 export interface DailyVault<F extends DailyFile> {
@@ -8,7 +8,7 @@ export interface DailyVault<F extends DailyFile> {
 }
 
 /** Serialize events, rechecking changes delivered while a write was in flight. */
-export function createDailyNoteInitializer<F extends DailyFile>(vault: DailyVault<F>, readReminders?: () => ReminderSource) {
+export function createDailyNoteInitializer<F extends DailyFile>(vault: DailyVault<F>, readDefinitions: () => ReminderSource) {
 	const pending = new Map<F, { promise: Promise<void>; dirty: boolean }>();
 	let active = true;
 	return {
@@ -27,9 +27,9 @@ export function createDailyNoteInitializer<F extends DailyFile>(vault: DailyVaul
 					if (!active) return;
 					const content = await vault.read(file);
 					if (!active) return;
-					if (initializeDailyNote(file.path, content) !== content) {
-						const reminders = readReminders?.();
-						await vault.process(file, latest => active ? initializeDailyNote(file.path, latest, reminders) : latest);
+					if (isBlankDailyNote(file.path, content)) {
+						const definitions = readDefinitions();
+						await vault.process(file, latest => active ? initializeDailyNote(file.path, latest, definitions) : latest);
 					}
 				} while (active && job.dirty);
 			}).finally(() => { pending.delete(file); });

@@ -1,5 +1,21 @@
 # Worklog
 
+## 2026-12-22 10:55 — New daily notes have only properties
+
+Changed in senaev-utils, obsidian-sync and the plugin (0.1.74) together:
+
+- The template is only the empty tracking properties. Only a blank note gets them: a frontmatter-only
+  note is a normal daily note now, so filling it would bring back a property that the owner removed.
+- The plugin fills a blank note on create and rename. On open it does so only for today and later
+  days, and no longer on each change, so a past note without text stays as it is.
+- A diary record goes at the end of the note. The code that looked for the marker is removed: the owner
+  pointed out that it is not needed. In the older notes that still have the marker, new records go
+  below it until the final cleanup.
+- The `*-reminder` checkboxes and the code that rendered them are removed.
+
+obsidian-sync must be deployed with it: the old version refuses a diary record in a note that has text
+and no marker. Both ship on the same merge, but the pre-release of the PR runs against the old server.
+
 ## 2026-12-22 10:47 — Owner: clean the old notes at the end, start step 1
 
 The owner decided in the chat: the old daily notes stay as they are for now and are cleaned at the end

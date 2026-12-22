@@ -4,15 +4,11 @@ import {
 
 import { renderDailyNote } from './dailyNoteTemplate';
 import {
-    DIARY_RECORD_MARKER,
+    appendDiaryRecords,
     DIARY_RECORD_MIC,
-    findDiaryRecordAnchor,
     formatDiaryRecordStart,
     formatRecordTimestamp,
-    insertDiaryRecords,
 } from './diaryRecord';
-
-const PATH = 'periodic/day/2026-11-18.md';
 
 describe('formatRecordTimestamp', () => {
     it('formats the time in Europe/Madrid with a colon', () => {
@@ -36,117 +32,57 @@ describe('DIARY_RECORD_MIC', () => {
     });
 });
 
-describe('insertDiaryRecords', () => {
-    it('puts records above the marker, in the order they are added', () => {
-        const note = `Morning\n${DIARY_RECORD_MARKER}\nEnd\n`;
-        const once = insertDiaryRecords(note, ['A ✍️'], PATH);
-        const twice = insertDiaryRecords(once, ['B ✍️'], PATH);
+describe('appendDiaryRecords', () => {
+    it('puts the records of a new daily note under its properties, in the order they are added', () => {
+        const note = renderDailyNote('2026-11-18', {
+            notes: [
+                {
+                    path: 'Mood.md',
+                    frontmatter: { diary_score: 'mood' },
+                },
+            ],
+        });
+        const once = appendDiaryRecords(note, ['A ✍️']);
+        const twice = appendDiaryRecords(once, ['B ✍️']);
 
-        expect(once).toBe(`Morning\n\nA ✍️\n\n${DIARY_RECORD_MARKER}\nEnd\n`);
-        expect(twice).toBe(`Morning\n\nA ✍️\n\nB ✍️\n\n${DIARY_RECORD_MARKER}\nEnd\n`);
+        expect(once).toBe('---\ndiary_score-mood:\n---\n\nA ✍️\n');
+        expect(twice).toBe('---\ndiary_score-mood:\n---\n\nA ✍️\n\nB ✍️\n');
     });
 
-    it('accepts the marker without the emoji variation selector and with spaces around', () => {
-        const note = 'Text\n\n  ⬆ Daily Note ⬆ \n';
+    it('adds a record at the end of a note and keeps its text', () => {
+        for (const [
+            note,
+            expected,
+        ] of [
+                [
+                    '',
+                    'A ✍️\n',
+                ],
+                [
+                    'Text',
+                    'Text\n\nA ✍️\n',
+                ],
+                [
+                    'Text\n',
+                    'Text\n\nA ✍️\n',
+                ],
+                [
+                    'Text\n\n',
+                    'Text\n\nA ✍️\n',
+                ],
+            ] as const) {
+            const updated = appendDiaryRecords(note, ['A ✍️']);
 
-        const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️'], PATH);
-
-        expect(insertDiaryRecordsResult).toBe('Text\n\nA ✍️\n\n  ⬆ Daily Note ⬆ \n');
-    });
-
-    it('puts the records of a new daily note at the end of the diary block, above the marker', () => {
-        const note = renderDailyNote('2026-11-18');
-        const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️'], PATH);
-        const result = insertDiaryRecords(insertDiaryRecordsResult, ['B ✍️'], PATH);
-
-        expect(result).toContain(`\n---\n\nA ✍️\n\nB ✍️\n\n${DIARY_RECORD_MARKER}\n`);
-        const updatedText = result.replace('\nA ✍️\n\nB ✍️\n', '');
-
-        expect(updatedText).toBe(note);
-    });
-
-    it('works when the marker starts the note', () => {
-        const insertDiaryRecordsResult = insertDiaryRecords(DIARY_RECORD_MARKER, ['\nA ✍️\n'], PATH);
-
-        expect(insertDiaryRecordsResult).toBe(`A ✍️\n\n${DIARY_RECORD_MARKER}`);
-    });
-
-    it('fails when the note has no marker, also when only the old stream embed is there', () => {
-        for (const note of [
-            'Text\n',
-            'Before\n---\n![[daily_note_stream]]\nAfter\n',
-        ]) {
-            const expectedObject = expect.objectContaining({
-                code: 'conflict',
-                message: expect.stringContaining(PATH) as unknown,
-            });
-
-            expect(() => insertDiaryRecords(note, ['A ✍️'], PATH)).toThrow(expectedObject);
+            expect(updated).toBe(expected);
         }
     });
 
-    it('ignores markers inside code blocks and inside prose', () => {
-        const note = `\`\`\`\n${DIARY_RECORD_MARKER}\n\`\`\`\nSee ${DIARY_RECORD_MARKER} here\n`;
-
-        const findDiaryRecordAnchorResult = findDiaryRecordAnchor(note);
-
-        expect(findDiaryRecordAnchorResult).toBeUndefined();
-    });
-
-    it('inserts several records of one call in order at one anchor', () => {
-        const note = `Text\n${DIARY_RECORD_MARKER}\n`;
-
-        const insertDiaryRecordsResult = insertDiaryRecords(note, [
-            'A ✍️',
+    it('adds several records of one call in order and keeps their paragraphs', () => {
+        const updated = appendDiaryRecords('Text\n', [
+            '\nA\n\nmore\n',
             'B ✍️',
-        ], PATH);
+        ]);
 
-        expect(insertDiaryRecordsResult).toBe(`Text\n\nA ✍️\n\nB ✍️\n\n${DIARY_RECORD_MARKER}\n`);
-    });
-
-    it('rejects a record that contains the marker line, so later records never split it', () => {
-        const note = `Text\n${DIARY_RECORD_MARKER}\n`;
-
-        for (const record of [
-            `A\n${DIARY_RECORD_MARKER}\nB ✍️`,
-            'A\n⬆ Daily Note ⬆\nB',
-        ]) {
-            const expectedObject = expect.objectContaining({ code: 'invalid_arguments' });
-
-            expect(() => insertDiaryRecords(note, [
-                'ok ✍️',
-                record,
-            ], PATH)).toThrow(expectedObject);
-        }
-
-        const insertDiaryRecordsResult = insertDiaryRecords(note, [`Mention ${DIARY_RECORD_MARKER} inside a line ✍️`], PATH);
-
-        expect(insertDiaryRecordsResult).toContain('Mention');
-    });
-
-    it('does not close a fence with a line that has text after the fence', () => {
-        const note = `\`\`\`text\n\`\`\`example\n${DIARY_RECORD_MARKER}\n\`\`\`\n`;
-
-        const findDiaryRecordAnchorResult = findDiaryRecordAnchor(note);
-
-        expect(findDiaryRecordAnchorResult).toBeUndefined();
-        const findDiaryRecordAnchorResult2 = findDiaryRecordAnchor(`${note}${DIARY_RECORD_MARKER}\n`);
-
-        expect(findDiaryRecordAnchorResult2).toBe(note.length);
-    });
-
-    it('skips markers indented as code by four spaces or a tab', () => {
-        const findDiaryRecordAnchorResult2 = findDiaryRecordAnchor(`Text\n\n    ${DIARY_RECORD_MARKER}\n`);
-
-        expect(findDiaryRecordAnchorResult2).toBeUndefined();
-        const findDiaryRecordAnchorResult = findDiaryRecordAnchor(`\t${DIARY_RECORD_MARKER}\n`);
-
-        expect(findDiaryRecordAnchorResult).toBeUndefined();
-
-        const note = `    ${DIARY_RECORD_MARKER}\n${DIARY_RECORD_MARKER}\n`;
-
-        const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️'], PATH);
-
-        expect(insertDiaryRecordsResult).toBe(`    ${DIARY_RECORD_MARKER}\n\nA ✍️\n\n${DIARY_RECORD_MARKER}\n`);
+        expect(updated).toBe('Text\n\nA\n\nmore\n\nB ✍️\n');
     });
 });
