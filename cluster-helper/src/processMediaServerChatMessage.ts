@@ -15,6 +15,8 @@ import { enqueueTorrentFile } from './torrentOutbox';
 import { startTelegramMarkdownProgressMessage } from './telegramMarkdownMessages';
 import {
     buildTorrentSearchProgressText,
+    buildTorrentSearchTimeoutText,
+    buildTorrentSearchUnavailableTrackersText,
     createTorrentSearchView,
 } from './torrentSearchTelegram';
 
@@ -56,7 +58,21 @@ async function processMediaServerChatMessageInternal({ message, progress }: {
 
         // A throw from here on is caught upstream, which finishes the message with the error
         // and stops the refresh with it.
-        const releases = await searchProwlarr(query);
+        const searchResult = await searchProwlarr(query);
+
+        if (searchResult.type === 'timeout') {
+            await progressMessage.finish({ text: buildTorrentSearchTimeoutText(query) });
+
+            return undefined;
+        }
+
+        const { hasUnavailableTrackers, releases } = searchResult;
+
+        if (hasUnavailableTrackers) {
+            await progressMessage.finish({ text: buildTorrentSearchUnavailableTrackersText(query) });
+
+            return undefined;
+        }
 
         logger.info({ count: releases.length }, '✅ Found torrent releases');
 

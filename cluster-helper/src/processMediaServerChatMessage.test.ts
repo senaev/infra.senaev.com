@@ -4,7 +4,7 @@ import {
 
 import { logger } from './logger';
 import { processMediaServerChatMessage } from './processMediaServerChatMessage';
-import { searchProwlarr } from './prowlarr';
+import { type ProwlarrSearchResult, searchProwlarr } from './prowlarr';
 
 vi.mock('./env', () => {
     return {
@@ -48,7 +48,11 @@ it('searches and sends results when the Telegram reaction connection resets', as
         .mockResolvedValueOnce(editedMessage);
 
     vi.stubGlobal('fetch', fetchTelegram);
-    vi.mocked(searchProwlarr).mockResolvedValue([]);
+    vi.mocked(searchProwlarr).mockResolvedValue({
+        type: 'finished',
+        releases: [],
+        hasUnavailableTrackers: false,
+    });
 
     await processMediaServerChatMessage({
         message: {
@@ -77,4 +81,59 @@ it('searches and sends results when the Telegram reaction connection resets', as
         },
         '⚠️ Failed to react to media server message'
     );
+});
+
+it.each<{ expectedText: string; searchResult: ProwlarrSearchResult }>([
+    {
+        expectedText: 'Трекеры не ответили',
+        searchResult: { type: 'timeout' },
+    },
+    {
+        expectedText: 'часть трекеров сейчас недоступна',
+        searchResult: {
+            type: 'finished',
+            releases: [],
+            hasUnavailableTrackers: true,
+        },
+    },
+    {
+        expectedText: 'Ничего не найдено для',
+        searchResult: {
+            type: 'finished',
+            releases: [],
+            hasUnavailableTrackers: false,
+        },
+    },
+])('ends the search message with [$expectedText]', async ({ expectedText, searchResult }) => {
+    vi.useFakeTimers();
+    const fetchTelegram = vi.fn<typeof fetch>(() => {
+        const response = Response.json({
+            ok: true,
+            result: { message_id: 43 },
+        });
+
+        return Promise.resolve(response);
+    });
+
+    vi.stubGlobal('fetch', fetchTelegram);
+    vi.mocked(searchProwlarr).mockResolvedValue(searchResult);
+
+    await processMediaServerChatMessage({
+        message: {
+            message_id: 42,
+            chat: {
+                id: 123,
+                type: 'supergroup',
+            },
+            date: 0,
+            text: 'Example query',
+        },
+    });
+
+    const { lastCall } = fetchTelegram.mock;
+    const method = String(lastCall?.[0]).split('/').at(-1);
+    const richMessage = (lastCall?.[1]?.body as FormData).get('rich_message');
+
+    expect(method).toBe('editMessageText');
+    expect(richMessage).toContain(expectedText);
 });

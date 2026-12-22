@@ -3,7 +3,19 @@ import { readFile } from 'node:fs/promises';
 import { PROWLARR_CONFIG_FILE, PROWLARR_URL } from './env';
 import { logger } from './logger';
 
+// Below the 300 s after which fetch itself fails with an unclear `fetch failed`.
+const SEARCH_TIMEOUT_MS = 290_000;
+
 let cachedApiKey: string | undefined;
+
+export type ProwlarrSearchResult =
+    | { type: 'timeout' }
+    | {
+        type: 'finished';
+        releases: ProwlarrRelease[];
+        /** Checked only when there are no releases: Prowlarr answers with an empty list when trackers fail. */
+        hasUnavailableTrackers: boolean;
+    };
 
 export interface ProwlarrRelease {
     age?: number;
@@ -45,10 +57,12 @@ async function prowlarrApiCall<T>({
     body,
     method,
     path,
+    signal,
 }: {
     body?: unknown;
     method: 'GET' | 'POST';
     path: string;
+    signal: AbortSignal | null;
 }): Promise<T> {
     logger.info({
         method,
@@ -58,6 +72,7 @@ async function prowlarrApiCall<T>({
 
     const response = await fetch(`${PROWLARR_URL}${path}`, {
         method,
+        signal,
         headers: {
             'Content-Type': 'application/json',
             'X-Api-Key': apiKey,
@@ -87,7 +102,6 @@ async function prowlarrApiCall<T>({
             path,
             status: response.status,
             responseSize: rawBody.length,
-            result,
         },
         '✅ Prowlarr API call finished'
     );
@@ -95,16 +109,55 @@ async function prowlarrApiCall<T>({
     return result;
 }
 
-export async function searchProwlarr(query: string): Promise<ProwlarrRelease[]> {
+/** Prowlarr lists here only the trackers that it skips for a while after a failure. */
+async function hasUnavailableProwlarrTrackers(): Promise<boolean> {
+    const unavailableTrackers = await prowlarrApiCall<unknown[]>({
+        method: 'GET',
+        path: '/api/v1/indexerstatus',
+        signal: null,
+    });
+
+    return unavailableTrackers.length > 0;
+}
+
+export async function searchProwlarr(query: string): Promise<ProwlarrSearchResult> {
     logger.info({ query }, '👉 Searching Prowlarr releases');
     const searchParams = new URLSearchParams({
         query,
         type: 'search',
     });
-    const releases = await prowlarrApiCall<ProwlarrRelease[]>({
-        method: 'GET',
-        path: `/api/v1/search?${searchParams.toString()}`,
-    });
+    let releases: ProwlarrRelease[];
+
+    try {
+        releases = await prowlarrApiCall<ProwlarrRelease[]>({
+            method: 'GET',
+            path: `/api/v1/search?${searchParams.toString()}`,
+            signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+        });
+    } catch (error) {
+        if (error instanceof Error && error.name === 'TimeoutError') {
+            logger.warn({ query }, '⚠️ Prowlarr search timed out');
+
+            return { type: 'timeout' };
+        }
+
+        throw error;
+    }
+
+    if (releases.length === 0) {
+        const hasUnavailableTrackers = await hasUnavailableProwlarrTrackers();
+
+        logger.info({
+            query,
+            hasUnavailableTrackers,
+        }, '✅ Prowlarr search found nothing');
+
+        return {
+            type: 'finished',
+            releases,
+            hasUnavailableTrackers,
+        };
+    }
 
     const sortedReleases = releases.sort((left, right) => {
         const rightSeeds = right.seeders ?? right.peers ?? 0;
@@ -118,7 +171,11 @@ export async function searchProwlarr(query: string): Promise<ProwlarrRelease[]> 
         count: sortedReleases.length,
     }, '✅ Finished Prowlarr search');
 
-    return sortedReleases;
+    return {
+        type: 'finished',
+        releases: sortedReleases,
+        hasUnavailableTrackers: false,
+    };
 }
 
 export async function downloadProwlarrRelease(release: ProwlarrRelease): Promise<void> {
@@ -127,6 +184,7 @@ export async function downloadProwlarrRelease(release: ProwlarrRelease): Promise
         method: 'POST',
         path: '/api/v1/search',
         body: release,
+        signal: null,
     });
     logger.info({ title: release.title ?? 'Untitled' }, '✅ Sent Prowlarr release to download');
 }
