@@ -82,9 +82,12 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 - A recurring reminder gets its next occurrence only when done, not when cancelled, as in Tasks
   and the MCP tools.
 
-- Old daily notes stay as they are for now. The leftovers in them (date headings, `---` separators,
-  blank lines, the marker, the 2024 headings, closed checkboxes; see the survey) break nothing. They
-  are cleaned at the end of the project (owner, 2026-12-22).
+- Clicks on checkboxes in callouts and embedded notes stay with Obsidian: the plugin does not handle
+  them (owner, 2026-12-22).
+- Old daily notes lose only what the templates left: the date heading, the marker, `---` separators at
+  the start and end, repeated separators and blank lines, the 2024 headings, and navigation lines. The
+  properties, all diary text, the 789 checkboxes and single separators between pieces of text stay
+  (owner, 2026-12-22).
 
 ## Plan
 
@@ -101,36 +104,39 @@ Done:
   `*-reminder` checkboxes are gone from the template.
 - [x] Reminders written in daily notes are in the daily list too (#561, plugin 0.1.75). A past daily note then
   also lists the diary checkboxes with a ✅/❌ date closed on its day.
-- [x] The global API `window.senaevPersonalTools` for the ```` ```tasks ```` blocks is removed (plugin 0.1.76)
+- [x] The global API `window.senaevPersonalTools` for the ```` ```tasks ```` blocks is removed (#562, plugin 0.1.76)
+- [x] The vault `AGENTS.md` no longer links to the Tasks documentation for the reminder syntax
+- [x] Old daily notes are cleaned of everything the templates left, with a backup before each run (see the
+  worklog, 2026-12-22 12:33 to 13:46)
 
-Next, in this order:
+- [x] The Tasks plugin is deleted in Obsidian (owner, 2026-12-22)
 
-1. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
-   vault `AGENTS.md`, which links to the Tasks documentation for the reminder syntax.
-2. [ ] **Clean the leftovers in old daily notes**, the last step of the project. Only after
-   plugin 0.1.74 is on every device: an older version puts the separators back into a note without text.
-   - [ ] Agree with the owner on how to run it. The owner rejected a read-only script on the server
-     (node-shell) on 2026-12-22.
-   - [ ] Show the owner the planned changes on a few notes before any note is changed.
-   - [ ] Remove the `⬆️ Daily Note ⬆️` marker (33 notes on 2026-12-22, more until 0.1.74 is on every device).
-   - [ ] Remove the `# YYYY-MM-DD` headings (804 notes).
-   - [ ] Remove the template's `---` separators and extra blank lines, but not a separator that the
-     owner wrote in the diary text.
-   - [ ] Remove the empty 2024 headings (`## Start`, `## What happened`, `## Things`, `## Tasks`,
-     `## End`). Ask the owner about the ones that have text below them.
-   - [ ] Decide with the owner what happens to the 789 closed checkboxes. The reminder calendars of
-     20 notes take the day of a checkbox from its daily note, so moving them out empties the calendars.
-   - [ ] Survey the daily notes again and compare: no diary text is lost.
+Next, in this order. The first two were in the original PR
+([#538](https://github.com/senaev/infra.senaev.com/pull/538/changes), still open) and are not on `main`:
+the daily list shipped read-only (#553).
+
+1. [ ] **Checkbox in the daily reminder list.** A click closes the reminder in its own note with ✅ today,
+   or reopens a closed one; Command- or Option-click toggles cancelled, as in the notes (#550, #551). A
+   recurring reminder gets its next line. If the line changed meanwhile, nothing is written and a
+   notice says so. Closed reminders look closed (muted, struck through).
+2. [ ] **Edit button in the daily reminder list.** It opens the same window as "Create or edit reminder"
+   for a reminder of another note. The window can save only to the open editor now, so it must also save
+   to a file, with the same check that the line did not change. On a phone, which has no modifier
+   click, this is also the way to cancel a reminder from the list.
+3. [ ] **Remove what is left of the Tasks plugin in the code:** the `.plugin-tasks-list-item` check in
+   `registerReminderCheckboxClicks.ts`.
+4. [ ] **Test on desktop and phone** (owner) by the list in Verification. The PRs left these checks open.
+5. [ ] **Close PR #538** as replaced by the small PRs, once steps 1 and 2 are merged.
 
 ## Verification
 
-Test the PR pre-releases on desktop and mobile. Disable the Tasks plugin before testing a
-pre-release that also handles ```` ```tasks ```` blocks.
+Test the PR pre-releases on desktop and mobile.
 
 - Today's daily note shows the same reminders, in the same order, as the MCP tool
   `obsidian-reminders_list` with `dailyNote: today`; a past note shows the reminders closed that day.
 - A checkbox click in a note, and in the daily list, writes `[x] … ✅ <today>`; a second click
   removes them. A recurring reminder gets its next line below with the next date.
+- The edit button in the daily list changes the reminder in its own note.
 - The three commands work on the cursor line; the edit window parses "next week",
   "15th of December", "next year".
 - A new daily note contains only its properties and the diary text. Diary entries append

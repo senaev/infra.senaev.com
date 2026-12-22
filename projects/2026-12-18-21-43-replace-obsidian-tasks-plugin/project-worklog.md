@@ -1,5 +1,99 @@
 # Worklog
 
+## 2026-12-22 13:52 — The Tasks plugin is deleted; the plan covers what #538 still has
+
+The owner deleted the Tasks plugin and pointed out that the project is not finished: the daily reminder
+list is still read-only. They asked to check everything that was wanted and to update the plan.
+
+The agent compared the code of #538, the original PR, with `main`:
+
+| In #538 | On `main` |
+|---|---|
+| Status rules, index, calendars, three commands, edit window, checkbox clicks in notes | Yes (#539, #540, #544, #546, #550–#552) |
+| Daily list with the same filter and order, links to the notes | Yes, read-only (#553) |
+| Checkbox in the daily list | No |
+| Edit button in the daily list, and an edit window that saves to another note | No |
+| Closed reminders struck through in the list | No |
+| The list in place of old ```` ```tasks ```` blocks | Not needed: no note has them |
+
+Also found: clicks on checkboxes in callouts and embedded notes are left to Obsidian, one check for the
+Tasks plugin is still in the code, and the PRs left the owner's checks on desktop and phone open. The
+owner decided in the chat to skip callouts and embedded notes. The rest is in the plan now, and the
+project stays open.
+
+## 2026-12-22 13:46 — The 2024 template headings are removed
+
+After the second cleanup the owner decided in the chat to remove the 2024 template headings that have
+text under them too. Only the heading lines went; the text and checkboxes under them stay.
+
+- `## What happened` in 46 notes, 12:54.
+- `## Start` (144), `## Things` (132) and `## End` (166) in 175 notes, 13:38, with 3 `---` lines that no
+  longer separated anything. A dry run found no links to these headings.
+- `## End of the day` in 3 notes and `## Tasks` in 1, by the agent through the MCP tools.
+
+```
+{"written":46,"first":"2024-05-14.md","last":"2024-06-28.md","changedMeanwhile":[],"problems":[]}
+{"planned":175,"written":175,"changedMeanwhile":[],"problems":[]}
+```
+
+Backups on hetzner, in `/root/`: `obsidian-daily-notes-backup-2026-12-22-third.tar.gz` and
+`-fourth.tar.gz`. After the run of 13:38, daily notes still had 789 checkboxes, and today's list 10
+reminders and 0 parse errors.
+
+## 2026-12-22 12:50 — Second cleanup of the daily notes
+
+The owner asked to remove `---` at the start and end of the notes too, and to look for anything else
+without a meaning. A read-only survey found the rest. The owner chose in the chat to remove:
+
+- 18 `---` lines at the end of 10 notes (none were left at the start);
+- 133 repeated `---` lines with nothing between them, keeping one, and extra blank lines;
+- 46 template headings of 2024 with nothing under them;
+- 7 navigation lines (`🏠 ⬅️ ➡️`), 11 `For Daily note` lines, and the empty folder `periodic/day/3`.
+
+These stay, as the agent recommended: single `---` lines between pieces of text, 2024 headings with
+text under them, and the old habit checkboxes.
+
+It ran like the first cleanup: a dry run, a new backup, and writing only with the same plan hash.
+
+```
+notes in backup: 961
+{"planned":233,"written":233,"changedMeanwhile":[],"problems":[],"folders":["3/29: removed","3: removed"]}
+```
+
+Backup on hetzner: `/root/obsidian-daily-notes-backup-2026-12-22-second.tar.gz`. After it, daily notes
+still have 789 checkboxes, and today's list 10 reminders and 0 parse errors.
+
+Before this run, the agent changed the broken `------` line of 2026-02-13 to `---` through the MCP tools.
+
+## 2026-12-22 12:33 — Old daily notes are cleaned
+
+PR #562 is merged, and the owner updated all devices to plugin 0.1.76. The owner approved the change of
+the vault `AGENTS.md` and the cleanup rules in the chat, and each node-shell run in Telegram.
+
+Rules: remove the `# YYYY-MM-DD` heading, `---` lines and extra blank lines above the first text, and
+the `⬆️ Daily Note ⬆️` marker. Everything else stays. Two dry runs changed the plan:
+
+- In 98 notes (2025-12-01 to 2026-03-09) the heading and the separator are joined, `# YYYY-MM-DD---`.
+  The owner agreed to remove these too.
+- 2026-02-13 closes its properties with `------`, so the first script took the diary text as properties.
+  The script skips such a note now, so this run did not change it.
+- 3 notes (2016-02-08, 2020-06-16, 2023-03-18) had only the heading. The owner chose to clean them too,
+  so they are empty.
+
+The real run wrote only after the hash of its plan matched the last dry run:
+
+```
+notes in backup: 961
+{"planned":950,"written":950,"changedMeanwhile":[],"problems":[]}
+```
+
+Removed: 807 headings, 1892 separators, 33 markers, 4443 blank lines. Backup on hetzner:
+`/root/obsidian-daily-notes-backup-2026-12-22.tar.gz`.
+
+Checked after it through the MCP tools: daily notes still have 789 checkboxes, today's list still has
+10 reminders and 0 parse errors, and no daily note has the marker or a heading line with its date
+(2025-02-11 has the date inside a list item, left as it is).
+
 ## 2026-12-22 11:26 — The global API for Tasks queries is removed
 
 PR #561 is merged. This step removes `window.senaevPersonalTools` with its three adapters (plugin 0.1.76).
