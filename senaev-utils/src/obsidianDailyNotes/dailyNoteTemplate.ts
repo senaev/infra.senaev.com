@@ -111,5 +111,9 @@ export function isBlankDailyNote(path: string, content: string): boolean {
 export function initializeDailyNote(path: string, content: string, source: ReminderSource): string {
     const day = dailyDateFromPath(path);
 
-    return day !== null && isBlankDailyNote(path, content) ? renderDailyNote(day, source) : content;
+    if (day === null || !isBlankDailyNote(path, content)) {
+        return content;
+    }
+
+    return renderDailyNote(day, source);
 }
