@@ -1,9 +1,11 @@
-import { Component, Keymap, MarkdownRenderChild, MarkdownRenderer, TFile, type App } from 'obsidian';
+import { Component, Keymap, MarkdownRenderChild, MarkdownRenderer, Notice, TFile, type App } from 'obsidian';
 import { serializeReminderMetadata } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isActiveDailyDateFromToday } from './activeDailyDate';
 import type { IndexedReminder } from './noteReminders';
 import { selectDailyReminders } from './selectDailyReminders';
+import { toggleClickedReminderInNote } from './toggleClickedReminderInNote';
 import type { VaultRemindersIndex } from './vaultRemindersIndex';
 
 function renderReminder({ app, component, listEl, entry }: {
@@ -16,7 +18,18 @@ function renderReminder({ app, component, listEl, entry }: {
 	const file = app.vault.getAbstractFileByPath(path);
 	if (!(file instanceof TFile)) return;
 
-	const item = listEl.createEl('li');
+	const item = listEl.createEl('li', { cls: 'senaev-daily-reminder' });
+	item.toggleClass('is-closed', reminder.status !== 'open');
+	const checkbox = item.createEl('input', { type: 'checkbox', cls: 'senaev-daily-reminder-checkbox' });
+	checkbox.checked = reminder.status !== 'open';
+	checkbox.setAttribute('aria-label', reminder.description);
+	component.registerDomEvent(checkbox, 'click', (event) => {
+		// The list draws the new status when the index reads the changed note.
+		event.preventDefault();
+		event.stopPropagation();
+		void app.vault.process(file, (content) => toggleClickedReminderInNote({ content, entry, event }))
+			.catch((error: unknown) => new Notice(stringifyUnknownError(error)));
+	});
 	const description = item.createSpan({ cls: 'senaev-daily-reminder-description' });
 	void MarkdownRenderer.render(app, reminder.description, description, path, component).catch(() => {
 		description.setText(reminder.description);

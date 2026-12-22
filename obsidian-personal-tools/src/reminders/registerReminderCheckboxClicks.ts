@@ -1,11 +1,10 @@
 import { ViewPlugin, type EditorView } from '@codemirror/view';
 import { Component, editorInfoField, MarkdownRenderChild, Notice, TFile, type MarkdownPostProcessorContext, type Plugin } from 'obsidian';
 import { isReminderPathExcluded } from 'senaev-utils/src/obsidianReminders/dailyReminderList';
-import { toggleReminderLineStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
-import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
 import { applyReminderUpdateToNote } from './applyReminderUpdateToNote';
 import { getReminderEditorChanges } from './getReminderEditorChanges';
+import { toggleClickedReminderLine } from './toggleClickedReminderLine';
 
 const CHECKBOX_SELECTOR = 'input.task-list-item-checkbox';
 
@@ -21,14 +20,6 @@ function reminderCheckbox(event: MouseEvent): HTMLInputElement | null {
 	return target;
 }
 
-function getClickUpdate(line: string, event: MouseEvent) {
-	return toggleReminderLineStatus({
-		line,
-		target: event.metaKey || event.altKey ? 'cancelled' : undefined,
-		today: formatDailyNoteBasename(new Date()),
-	});
-}
-
 function handleLivePreviewClick(view: EditorView, event: MouseEvent): void {
 	const target = reminderCheckbox(event);
 	if (!target) {
@@ -42,7 +33,7 @@ function handleLivePreviewClick(view: EditorView, event: MouseEvent): void {
 
 	try {
 		const source = view.state.doc.lineAt(view.posAtDOM(target));
-		const update = getClickUpdate(source.text, event);
+		const update = toggleClickedReminderLine(source.text, event);
 		if (!update?.ok) {
 			return;
 		}
@@ -95,7 +86,7 @@ function registerReadingViewClicks(plugin: Plugin): void {
 			}
 
 			try {
-				const update = getClickUpdate(source, event);
+				const update = toggleClickedReminderLine(source, event);
 				if (!update?.ok) {
 					return;
 				}
