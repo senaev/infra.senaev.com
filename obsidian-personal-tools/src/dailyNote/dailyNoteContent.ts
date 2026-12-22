@@ -26,11 +26,6 @@ export interface DailyNoteData {
 	readonly frontmatter: Readonly<Record<string, unknown>> | undefined;
 }
 
-/** Whether the note has habits of `section`. */
-export function hasDiaryChecksOf(note: DailyNoteData, definitions: DailyDefinitions, section: DiaryCheckSection): boolean {
-	return diaryChecksOfNote(definitions.checks.items, section, note.frontmatter).length > 0;
-}
-
 function renderChecks(
 	app: App,
 	containerEl: HTMLElement,
@@ -43,33 +38,20 @@ function renderChecks(
 	renderDiaryCheckList(app, containerEl.createDiv(), note.file, formatDailyNoteBasename(note.noteDate), habits, note.frontmatter);
 }
 
-/**
- * Renders the top-of-note content: date heading, nav row, milestones, then the morning habits.
- * The day habits follow them when the note has no place for them in its body (`dayChecksInHeader`).
- */
-export function renderDailyNoteHeaderContent(
-	app: App,
-	containerEl: HTMLElement,
-	note: DailyNoteData,
-	definitions: DailyDefinitions,
-	dayChecksInHeader: boolean,
-): void {
+/** Renders the header with morning tracking, reminders, and day tracking together. */
+export function renderDailyNoteHeaderContent({ app, containerEl, note, definitions, reminders }: {
+	app: App;
+	containerEl: HTMLElement;
+	note: DailyNoteData;
+	definitions: DailyDefinitions;
+	reminders: HTMLElement;
+}): void {
 	containerEl.empty();
 	renderDailyNoteDateHeading(containerEl, note.noteDate);
 	renderDailyHeaderWidget(app, containerEl.createDiv(), note.noteDate, definitions.checks.items);
 	renderMilestonesWidget(app, containerEl.createDiv(), note.noteDate);
 	renderChecks(app, containerEl, note, definitions, 'morning');
-	if (dayChecksInHeader) renderChecks(app, containerEl, note, definitions, 'day');
-}
-
-/** Renders the day habits, which the body of the note shows where the day reminders were. */
-export function renderDailyNoteDayContent(
-	app: App,
-	containerEl: HTMLElement,
-	note: DailyNoteData,
-	definitions: DailyDefinitions,
-): void {
-	containerEl.empty();
+	containerEl.appendChild(reminders);
 	renderChecks(app, containerEl, note, definitions, 'day');
 }
 

@@ -44,17 +44,17 @@ function isInRange(day: string | null, { from, to }: DayRange): boolean {
 function createDailyNoteFilter(dailyNote: string) {
     const today = todayDateString(REMINDERS_TIME_ZONE);
     const noteDate = dailyNote === 'today' ? today : dailyNote;
-    const isActiveNote = isActiveDailyDate({
+    const isTodayOrLater = isActiveDailyDate({
         noteDate,
         today,
     });
 
     return {
         noteDate,
-        isActiveNote,
+        isTodayOrLater,
         matches: (reminder: VaultReminder) => isReminderInDailyNote(reminder, {
             noteDate,
-            isActiveNote,
+            isTodayOrLater,
         }),
     };
 }
@@ -95,7 +95,7 @@ export async function remindersListCommand(config: VaultToolsConfig, input: Remi
         ...dailyNote !== null && {
             dailyNote: {
                 date: dailyNote.noteDate,
-                isActive: dailyNote.isActiveNote,
+                isActive: dailyNote.isTodayOrLater,
             },
         },
         total: reminders.length,

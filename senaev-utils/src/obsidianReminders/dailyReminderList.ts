@@ -55,7 +55,7 @@ export type DailyReminder = {
  * listed only on the active note, when its due date is on or before the note's day, or it has
  * no due date and normal or higher priority. Reminders in periodic notes are never listed.
  */
-export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isActiveNote }: { noteDate: string; isActiveNote: boolean }): boolean {
+export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isTodayOrLater }: { noteDate: string; isTodayOrLater: boolean }): boolean {
     if (reminder.path.startsWith(PERIODIC_FOLDER_PREFIX)) {
         return false;
     }
@@ -64,7 +64,7 @@ export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isAct
         return reminder.closedDate === noteDate;
     }
 
-    if (!isActiveNote) {
+    if (!isTodayOrLater) {
         return false;
     }
 
@@ -78,7 +78,7 @@ export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isAct
 export type SortableReminder = {
     priority: ReminderPriority;
     path: string;
-    /** 1-based line number in the file. */
+    /** Line number in the file. Use the same numbering convention for all items in a sort. */
     line: number;
 };
 

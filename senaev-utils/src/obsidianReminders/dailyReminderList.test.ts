@@ -10,7 +10,7 @@ const TODAY = '2026-10-17';
 
 const ACTIVE = {
     noteDate: TODAY,
-    isActiveNote: true,
+    isTodayOrLater: true,
 };
 
 const REMINDER: DailyReminder = {
@@ -96,7 +96,7 @@ describe('isReminderInDailyNote', () => {
     test('an inactive note lists only the reminders closed on its day', () => {
         const past = {
             noteDate: '2026-10-10',
-            isActiveNote: false,
+            isTodayOrLater: false,
         };
 
         const isReminderInDailyNoteResult = isReminderInDailyNote({

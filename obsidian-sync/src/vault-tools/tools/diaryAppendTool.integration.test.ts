@@ -158,7 +158,11 @@ describe('diaryAppendTool', () => {
         const filePath = path(DAY);
         const fileContents = await readFile(filePath, 'utf8');
 
-        expect(fileContents).toContain('window.senaevPersonalTools.filterRemindersForDaily');
+        const expectedRecord = firstRecord('2026-11-18', 'x');
+
+        expect(fileContents).not.toContain('```tasks');
+        expect(fileContents).toMatch(expectedRecord);
+        expect(fileContents).toContain(MARKER);
     });
 
     it('fails without writing anything when a record would not be valid text', async () => {
