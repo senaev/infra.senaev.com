@@ -110,23 +110,16 @@ Done:
   worklog, 2026-12-22 12:33 to 13:46)
 
 - [x] The Tasks plugin is deleted in Obsidian (owner, 2026-12-22)
+- [x] Checkbox in the daily reminder list (#566, plugin 0.1.77): a click closes or reopens the reminder in its
+  own note, Command- or Option-click toggles cancelled, and closed reminders look closed
+- [x] Edit button in the daily reminder list (#567, plugin 0.1.78): the same window as the command, saved to the
+  reminder's note. Nothing is written when the line changed meanwhile.
+- [x] The last check for the Tasks plugin's own lists is removed from the checkbox clicks (plugin 0.1.79)
+- [x] PR [#538](https://github.com/senaev/infra.senaev.com/pull/538/changes) is closed: the small PRs replace it
 
-Next, in this order. The first two were in the original PR
-([#538](https://github.com/senaev/infra.senaev.com/pull/538/changes), still open) and are not on `main`:
-the daily list shipped read-only (#553).
+Next:
 
-1. [ ] **Checkbox in the daily reminder list.** A click closes the reminder in its own note with ✅ today,
-   or reopens a closed one; Command- or Option-click toggles cancelled, as in the notes (#550, #551). A
-   recurring reminder gets its next line. If the line changed meanwhile, nothing is written and a
-   notice says so. Closed reminders look closed (muted, struck through).
-2. [ ] **Edit button in the daily reminder list.** It opens the same window as "Create or edit reminder"
-   for a reminder of another note. The window can save only to the open editor now, so it must also save
-   to a file, with the same check that the line did not change. On a phone, which has no modifier
-   click, this is also the way to cancel a reminder from the list.
-3. [ ] **Remove what is left of the Tasks plugin in the code:** the `.plugin-tasks-list-item` check in
-   `registerReminderCheckboxClicks.ts`.
-4. [ ] **Test on desktop and phone** (owner) by the list in Verification. The PRs left these checks open.
-5. [ ] **Close PR #538** as replaced by the small PRs, once steps 1 and 2 are merged.
+- [ ] **Test on desktop and phone** (owner) by the list in Verification. The PRs left these checks open.
 
 ## Verification
 

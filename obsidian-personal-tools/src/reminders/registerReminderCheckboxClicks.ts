@@ -13,8 +13,8 @@ function reminderCheckbox(event: MouseEvent): HTMLInputElement | null {
 	if (event.defaultPrevented || target?.instanceOf(HTMLInputElement) !== true || !target.matches(CHECKBOX_SELECTOR)) {
 		return null;
 	}
-	// Rendered widgets and Tasks queries have their own source mapping and click handlers.
-	if (target.closest('.markdown-embed, .callout-content, .plugin-tasks-list-item') !== null) {
+	// Obsidian handles the clicks in embedded notes and callouts.
+	if (target.closest('.markdown-embed, .callout-content') !== null) {
 		return null;
 	}
 	return target;

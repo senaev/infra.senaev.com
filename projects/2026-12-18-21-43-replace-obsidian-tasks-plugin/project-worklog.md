@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-22 15:09 — The daily list closes and edits reminders; #538 is closed
+
+The owner approved the checkbox (#566, 0.1.77) and the edit button (#567, 0.1.78), and both are merged.
+Together with the earlier PRs they cover #538, except the parts the owner dropped, so #538 is closed. The last
+check for the Tasks plugin is removed from the code (0.1.79). The mentions of the Tasks plugin in
+senaev-utils stay: they describe the format of the reminder line, which did not change.
+
+What remains is the owner's test of the whole list in Verification.
+
 ## 2026-12-22 13:52 — The Tasks plugin is deleted; the plan covers what #538 still has
 
 The owner deleted the Tasks plugin and pointed out that the project is not finished: the daily reminder
