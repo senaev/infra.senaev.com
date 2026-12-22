@@ -5,13 +5,7 @@ import {
     MAX_PROMPT_LENGTH, parsePromptApiRequest, PROMPT_API_RUN_PATH, type PromptRunner,
 } from './promptApiContract';
 
-/**
- * `POST /run` with `{ "prompt": "...", "jsonSchema": { ... }, "sessionId": "..." }` runs the prompt
- * and answers with the result when the run ends; `jsonSchema`, the schema of the answer, and
- * `sessionId`, the session to add the prompt to, are optional. One run at a
- * time: another request during a run gets 409. Register it on the mTLS server of the service, so
- * only its allowed callers reach it.
- */
+/** Register it on the mTLS server of the service, so only its allowed callers reach it. */
 export function registerPromptApiRoutes({
     server, runPrompt, logger,
 }: {
