@@ -6,6 +6,7 @@ import {
 } from 'senaev-utils/src/toolServer/toolArguments';
 import { readExpectedHash } from 'senaev-utils/src/toolServer/expectedHashArguments';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
+import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 
 import { normalizeVaultPath } from '../access/vaultAccess';
 import { readDownloadFile } from '../access/readDownloadBytes';
@@ -105,7 +106,7 @@ async function readDatabase({
 }: {
     config: VaultToolsConfig;
     path: string;
-    maxBytes: number;
+    maxBytes: Bytes;
     execution: CommandExecution;
 }) {
     assertFilePath(config, path);
