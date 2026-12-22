@@ -83,9 +83,9 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
   and the MCP tools.
 
 - Old daily notes lose only what the templates left: the date heading, the marker, `---` separators at
-  the start and end, repeated separators and blank lines, empty 2024 headings, and navigation lines. The
-  properties, all diary text, the 789 checkboxes, the 2024 headings with text and single separators
-  between pieces of text stay (owner, 2026-12-22).
+  the start and end, repeated separators and blank lines, the 2024 headings, and navigation lines. The
+  properties, all diary text, the 789 checkboxes and single separators between pieces of text stay
+  (owner, 2026-12-22).
 
 ## Plan
 
@@ -104,8 +104,8 @@ Done:
   also lists the diary checkboxes with a ✅/❌ date closed on its day.
 - [x] The global API `window.senaevPersonalTools` for the ```` ```tasks ```` blocks is removed (#562, plugin 0.1.76)
 - [x] The vault `AGENTS.md` no longer links to the Tasks documentation for the reminder syntax
-- [x] Old daily notes are cleaned in two runs, 950 and 233 of 961 notes, each with a backup (see the
-  worklog, 2026-12-22 12:33 and 12:50)
+- [x] Old daily notes are cleaned of everything the templates left, with a backup before each run (see the
+  worklog, 2026-12-22 12:33 to 13:46)
 
 Next:
 

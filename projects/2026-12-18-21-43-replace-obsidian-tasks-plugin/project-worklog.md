@@ -1,5 +1,24 @@
 # Worklog
 
+## 2026-12-22 13:46 — The 2024 template headings are removed
+
+After the second cleanup the owner decided in the chat to remove the 2024 template headings that have
+text under them too. Only the heading lines went; the text and checkboxes under them stay.
+
+- `## What happened` in 46 notes, 12:54.
+- `## Start` (144), `## Things` (132) and `## End` (166) in 175 notes, 13:38, with 3 `---` lines that no
+  longer separated anything. A dry run found no links to these headings.
+- `## End of the day` in 3 notes and `## Tasks` in 1, by the agent through the MCP tools.
+
+```
+{"written":46,"first":"2024-05-14.md","last":"2024-06-28.md","changedMeanwhile":[],"problems":[]}
+{"planned":175,"written":175,"changedMeanwhile":[],"problems":[]}
+```
+
+Backups on hetzner, in `/root/`: `obsidian-daily-notes-backup-2026-12-22-third.tar.gz` and
+`-fourth.tar.gz`. After the run of 13:38, daily notes still had 789 checkboxes, and today's list 10
+reminders and 0 parse errors.
+
 ## 2026-12-22 12:50 — Second cleanup of the daily notes
 
 The owner asked to remove `---` at the start and end of the notes too, and to look for anything else
