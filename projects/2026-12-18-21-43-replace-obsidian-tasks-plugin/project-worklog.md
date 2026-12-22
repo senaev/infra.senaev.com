@@ -1,5 +1,43 @@
 # Worklog
 
+## 2026-12-22 10:47 — Owner: clean the old notes at the end, start step 1
+
+The owner decided in the chat: the old daily notes stay as they are for now and are cleaned at the end
+of the project, so step 5 is no longer optional and has its own task list. The owner also agreed to
+start step 1, new daily notes without separators and the marker.
+
+## 2026-12-22 10:41 — Daily list released; the owner cleaned the daily notes by hand
+
+PR #553 is merged and released as plugin 0.1.73: the daily list is a widget, and the template has no
+```` ```tasks ```` block. The owner asked for `source` in the shared metadata, so the list shows
+`🌱 <source>` too. After the deploy the MCP list for today returned 10 reminders and 0 parse errors.
+
+The owner asked to update the project and prepare the next step. Survey through the MCP tools:
+
+```
+"```tasks", periodic/day:         "scannedFiles":961,"matchedFiles":0
+"```tasks", senaevPersonalTools:  "scannedFiles":3963, 0 notes outside projects/
+"# 2024-", "# 2025-", "# 2026-":  "matchedFiles":804,"totalHits":804
+"Daily Note ⬆":                   "matchedFiles":33
+reminders in periodic/:           "total":789, open 0, with a closed date 224, with a due date 0
+"*-reminder:" properties:         "matchedFiles":0
+```
+
+The owner said in the chat that they already did the cleanup by hand: the ```` ```tasks ```` blocks are gone
+(the checked notes were modified at 08:29 UTC). The survey shows what is left: separators, the marker,
+date headings, blank lines, the 2024 headings and closed checkboxes. Nothing breaks because of them, so
+the agent made the migration of old notes optional. The owner decides.
+
+Findings that shape the next steps:
+
+- The plugin applies the template on every change of a daily note without text, and a diary record needs
+  the marker. So the code must learn the new format before the marker leaves any note.
+- The reminder calendars take the day of a checkbox from its daily note. Moving the closed checkboxes
+  out, as the plan said, would empty those calendars.
+
+The agent also asked through node-shell to run a read-only script that counts the leftovers in each
+note. The owner rejected it (`"completionReason":"user_rejected"`), so it did not run.
+
 ## 2026-12-22 07:59 — Diary files will contain only their text
 
 The owner asked in the project chat to remove old Tasks blocks and their filters from the diary

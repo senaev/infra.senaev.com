@@ -16,13 +16,12 @@ What the owner uses and keeps:
 - Three statuses: open `[ ]`, done `[x]` with ✅ date, skipped (cancelled) `[-]` with ❌ date.
   Only done adds the next occurrence of a recurring reminder; skipped does not (owner's decision).
 - Priority, all six levels (🔺 ⏫ 🔼 normal 🔽 ⏬).
-- The reminder list of each daily note (the ```` ```tasks ```` block today).
+- The reminder list of each daily note, drawn by the plugin (before: a ```` ```tasks ```` block).
 - A window to create or edit a reminder, with a date typed in words ("next week",
   "15th of December", "next year") and the priority.
 
-The reminder line format stays the same. The final diary migration moves reminders and generated
-content out of daily-note files while preserving the diary text, reminder data, and tracking history.
-Senaev Personal Tools renders the daily widgets independently of the stored text.
+The reminder line format stays the same. New daily notes store only their
+properties and the diary text. Senaev Personal Tools renders the daily widgets independently of the stored text.
 
 ## Context
 
@@ -51,22 +50,32 @@ Senaev Personal Tools renders the daily widgets independently of the stored text
 The 2026-12-20 follow-up checked 1493 reminders. All 209 due dates used 📅, and none of the task
 lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies, or on-completion actions.
 
-### What depends on the Tasks plugin
+### Vault survey after the cleanup by hand (2026-12-22, through the Obsidian MCP tools)
+
+- No note has a ```` ```tasks ```` block any more, and none calls `window.senaevPersonalTools`: the
+  owner removed the 772 blocks from the daily notes by hand on 2026-12-22.
+- Daily notes have 789 checkboxes, all closed and without a due date; 224 have a ✅/❌ date.
+- What is left of the templates in daily notes: a `# YYYY-MM-DD` heading in 804 notes, the
+  `⬆️ Daily Note ⬆️` marker in 33, `---` separators, blank lines, and in 2024 notes the headings
+  `## Start`, `## What happened`, `## Things`, `## Tasks`, `## End`.
+- No note has a `morning-reminder`, `day-reminder` or `evening-reminder` property, so the template
+  writes no checkboxes any more. Diary tracking is in the frontmatter.
+
+### What still depends on the old format
 
 | What | Where |
 |---|---|
-| ```` ```tasks ```` block of the daily-note template | `senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate.ts` |
-| The same block in 772 daily notes | vault `periodic/day/` |
-| Global filter and sort for those blocks | `obsidian-personal-tools/src/reminders/` |
-| Reminder calendars | `obsidian-personal-tools/src/noteCalendar/tasksPluginAdapter.ts` |
-| A click on a checkbox adds ✅/❌ and the next recurring reminder | Tasks |
-| Create/edit window, typed dates | Tasks |
-| Wording "Tasks plugin" | vault `AGENTS.md`, MCP tool descriptions in `senaev-utils/src/obsidianVaultTools/` |
+| Separators and the marker of a new daily note | `senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate.ts` |
+| Diary records go above the marker; without it the write fails | `senaev-utils/src/obsidianDailyNotes/diaryRecord.ts` |
+| The template fills a daily note without text on create, open and each change | `obsidian-personal-tools/src/dailyNote/registerDailyNoteCreation.ts` |
+| Reminder calendars take the day of a checkbox from the daily note it is in (20 notes show one) | `senaev-utils/src/obsidianCalendar/noteCalendar.ts` |
+| Reminders in `periodic/` are never listed | `senaev-utils/src/obsidianReminders/dailyReminderList.ts` |
+| Unused global API `window.senaevPersonalTools` | `obsidian-personal-tools/src/reminders/registerRemindersGlobals.ts` |
 
 ## Decisions
 
-- During the transition, old ```` ```tasks ```` blocks can stay in daily notes. The final migration
-  deletes these blocks, including the legacy filter and sort expressions they contain.
+- Daily notes end up with the diary text only (owner, 2026-12-22). The owner
+  removed the old ```` ```tasks ```` blocks by hand.
 - Ordinary diary checkboxes have moved to diary tracking. Real reminder lines found in diary notes
   are eligible for the daily list under the shared due date, status, and priority rules.
 - `tools/Obsidian/Obsidian Tasks Plugin.md` stays as it is and is not supported: it stops working.
@@ -78,47 +87,49 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 - A recurring reminder gets its next occurrence only when done, not when cancelled, as in Tasks
   and the MCP tools.
 
+- Old daily notes stay as they are for now. The leftovers in them (date headings, `---` separators,
+  blank lines, the marker, the 2024 headings, closed checkboxes; see the survey) break nothing. They
+  are cleaned at the end of the project (owner, 2026-12-22).
+
 ## Plan
 
-The project ships in small PRs, each tested from its pre-release before the merge. The prototype
-is in [PR #538](https://github.com/senaev/infra.senaev.com/pull/538/changes). The read-only daily list
-starts in [PR #553](https://github.com/senaev/infra.senaev.com/pull/553/changes).
+The project ships in small PRs, each tested from its pre-release before the merge.
 
-1. **senaev-utils**
-   - Move the closing rules (closed date, next occurrence) from obsidian-sync into
-     `obsidianReminders/`, so that the plugin and the MCP tools write the same lines.
-   - A status change that edits only the checkbox and the ✅/❌ date of any reminder line, so that
-     nothing else of the line can be lost.
-   - Remove the ```` ```tasks ```` block from the daily-note template.
-2. **Reminder index** in the plugin: every reminder of the vault, from Obsidian's metadata cache
-   (list items with a checkbox) and the file text, read with `parseReminderLine`. Replaces
-   `getTasks()` for the calendars.
-3. **Checkbox clicks** in Live Preview and Reading view: open → done, done → open,
-   cancelled → open, with the dates and the next occurrence.
-4. **Commands** as decided above.
-5. **Edit window**: description, priority, date in words (parsed with `chrono-node`, as Tasks does,
-   with the resolved date shown), recurrence (validated), status. It keeps the original list
-   prefix and block link when it saves the reminder.
-6. **Daily reminder list**: the same filter and sort, a checkbox, the description with links,
-   priority, recurrence, date, a link to the note and an edit button. In notes made with the Tasks
-   plugin it takes the place of their ```` ```tasks ```` block; in newer notes it is above the first
-   `---` of the body, where the template had the block.
-7. [ ] **Migrate daily notes to diary text only** once the native widgets and reminder list are ready.
-   - Remove the blanket `periodic/` exclusion from the shared daily reminder filter so valid
-     reminders in diaries can appear in both Obsidian and the MCP daily list.
-   - Give the reminder list and diary widgets positions that work without body separators or
-     markers. Update the shared template and diary writer so a new entry goes at the end of the
-     diary text without requiring the diary insertion marker.
-   - Migrate existing diary reminders and any generated tracking data to their own storage.
-     Preserve reminder fields, tracking history, and the original diary text.
-   - Remove legacy ```` ```tasks ```` blocks and their filters and sort expressions, the diary insertion
-     marker, generated section separators, and other generated scaffolding from existing daily
-     notes and their template.
-8. Once diary queries are gone, remove the legacy global API `window.senaevPersonalTools` and finish
-   updating `obsidian-personal-tools/AGENTS.md` and `README.md`.
-9. After the migration, delete the Tasks plugin in Obsidian (owner) and update the vault `AGENTS.md`
-   (it still describes `window.senaevPersonalTools` and the ```` ```tasks ```` query). The MCP tool
-   descriptions call the line format "the emoji format of the Obsidian Tasks plugin", which stays true.
+Done:
+
+- [x] Shared status rules, checkbox clicks in Live Preview and Reading view, the three commands and the
+  edit window (#539, #544, #546, #550, #551, #552)
+- [x] Reminder index and calendars without the Tasks plugin (#540)
+- [x] Daily reminder list as a widget, no ```` ```tasks ```` block in the template (#553, plugin 0.1.73)
+
+Next, in this order:
+
+1. [ ] **New daily notes without separators and the marker.**
+   - A diary record goes at the end of the note, or above the marker when the note has one.
+   - A new daily note has only its frontmatter properties. The properties are added when the note is
+     created, not each time a past note without text is opened or changed.
+   - Remove the `*-reminder` checkboxes from the template, as no note defines them.
+2. [ ] **List reminders of daily notes**: remove the `periodic/` exclusion from the shared filter. All
+   of them are closed, so a daily note then also lists the diary checkboxes closed on its day.
+3. [ ] **Remove `window.senaevPersonalTools`** and its adapters. Nothing in the vault calls it.
+4. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
+   vault `AGENTS.md`, which links to the Tasks documentation for the reminder syntax.
+5. [ ] **Clean the leftovers in old daily notes**, the last step of the project. Only after step 1 is
+   deployed and the plugin is updated on every device: before that, a diary record fails in a note
+   without the marker, and the plugin puts the separators back into a note without text.
+   - [ ] Agree with the owner on how to run it. The owner rejected a read-only script on the server
+     (node-shell) on 2026-12-22.
+   - [ ] Show the owner the planned changes on a few notes before any note is changed.
+   - [ ] Remove the `⬆️ Daily Note ⬆️` marker (33 notes on 2026-12-22, more until step 1 is deployed).
+   - [ ] Remove the `# YYYY-MM-DD` headings (804 notes).
+   - [ ] Remove the template's `---` separators and extra blank lines, but not a separator that the
+     owner wrote in the diary text.
+   - [ ] Remove the empty 2024 headings (`## Start`, `## What happened`, `## Things`, `## Tasks`,
+     `## End`). Ask the owner about the ones that have text below them.
+   - [ ] Decide with the owner what happens to the 789 closed checkboxes. The reminder calendars of
+     20 notes take the day of a checkbox from its daily note, so moving them out empties the calendars.
+   - [ ] Remove the code that puts a diary record above the marker.
+   - [ ] Survey the daily notes again and compare: no diary text is lost.
 
 ## Verification
 
@@ -131,7 +142,7 @@ pre-release that also handles ```` ```tasks ```` blocks.
   removes them. A recurring reminder gets its next line below with the next date.
 - The three commands work on the cursor line; the edit window parses "next week",
   "15th of December", "next year".
-- A new daily note and a migrated daily note both contain only the diary text. Diary entries append
+- A new daily note contains only its properties and the diary text. Diary entries append
   in order, and widgets show the same reminder and tracking history without generated markers or
   separators in the files.
 - A valid reminder kept in a diary test note can appear under the normal filter rules in Reading
