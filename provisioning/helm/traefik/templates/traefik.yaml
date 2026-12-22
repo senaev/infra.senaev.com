@@ -37,7 +37,7 @@ spec:
         # first one).
         - name: acme-owner
           image: "{{ $.Values.image }}"
-          command: ["chown", "-R", "{{ $.Values.runAsUser }}:{{ $.Values.runAsUser }}", "/acme-data"]
+          command: ["chown", "-R", "{{ $.Values.global.traefikAcme.ownerUid }}:{{ $.Values.global.traefikAcme.ownerUid }}", "/acme-data"]
           securityContext:
             runAsUser: 0
             allowPrivilegeEscalation: false
@@ -52,8 +52,8 @@ spec:
         - name: traefik
           image: "{{ $.Values.image }}"
           securityContext:
-            runAsUser: {{ $.Values.runAsUser }}
-            runAsGroup: {{ $.Values.runAsUser }}
+            runAsUser: {{ $.Values.global.traefikAcme.ownerUid }}
+            runAsGroup: {{ $.Values.global.traefikAcme.ownerUid }}
             runAsNonRoot: true
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -97,7 +97,7 @@ spec:
           emptyDir: {}
         - name: acme-data
           hostPath:
-            path: {{ $.Values.acmeStoragePath }}
+            path: {{ $.Values.global.traefikAcme.storagePath }}
             type: DirectoryOrCreate
 ---
 apiVersion: v1
