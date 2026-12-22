@@ -1,5 +1,25 @@
 # Worklog
 
+## 2026-12-22 13:52 — The Tasks plugin is deleted; the plan covers what #538 still has
+
+The owner deleted the Tasks plugin and pointed out that the project is not finished: the daily reminder
+list is still read-only. They asked to check everything that was wanted and to update the plan.
+
+The agent compared the code of #538, the original PR, with `main`:
+
+| In #538 | On `main` |
+|---|---|
+| Status rules, index, calendars, three commands, edit window, checkbox clicks in notes | Yes (#539, #540, #544, #546, #550–#552) |
+| Daily list with the same filter and order, links to the notes | Yes, read-only (#553) |
+| Checkbox in the daily list | No |
+| Edit button in the daily list, and an edit window that saves to another note | No |
+| Closed reminders struck through in the list | No |
+| The list in place of old ```` ```tasks ```` blocks | Not needed: no note has them |
+
+Also found: clicks on checkboxes in callouts and embedded notes are left to Obsidian, one check for the
+Tasks plugin is still in the code, and the PRs left the owner's checks on desktop and phone open. All
+of it is in the plan now. The project stays open.
+
 ## 2026-12-22 13:46 — The 2024 template headings are removed
 
 After the second cleanup the owner decided in the chat to remove the 2024 template headings that have
