@@ -6,8 +6,8 @@ const { parse } = require('csv-parse/sync');
 const { stringify } = require('csv-stringify/sync');
 
 const { allowedSqlFunctions: allowedFunctions } = require('../queryWorker/allowedSqlFunctions.cjs');
+const { quoteSqlIdentifier: quote } = require('../queryWorker/quoteSqlIdentifier.cjs');
 
-const quote = (value) => `"${value.replaceAll('"', '""')}"`;
 let stage = 'initialization';
 
 class PublicQueryError extends Error {}

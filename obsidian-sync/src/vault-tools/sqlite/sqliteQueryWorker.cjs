@@ -3,6 +3,7 @@
 const { DatabaseSync, constants } = require('node:sqlite');
 
 const { allowedSqlFunctions } = require('../queryWorker/allowedSqlFunctions.cjs');
+const { quoteSqlIdentifier } = require('../queryWorker/quoteSqlIdentifier.cjs');
 
 const MAX_RESULT_BYTES = 262144;
 let stage = 'initialization';
@@ -34,12 +35,12 @@ function query(input) {
 
         stage = 'database loading';
         for (const { name, base64 } of input.databases) {
-            db.exec(`ATTACH ':memory:' AS "${name}"`);
+            db.exec(`ATTACH ':memory:' AS ${quoteSqlIdentifier(name)}`);
             const image = Buffer.from(base64, 'base64');
 
             db.deserialize(image, { dbName: name });
             // Reading the schema validates the image before any user SQL runs.
-            db.prepare(`SELECT count(*) FROM "${name}".sqlite_schema`).get();
+            db.prepare(`SELECT count(*) FROM ${quoteSqlIdentifier(name)}.sqlite_schema`).get();
         }
 
         Object.assign(db.limits, {
@@ -151,7 +152,7 @@ function query(input) {
                 };
             }
 
-            const check = db.prepare(`PRAGMA "${input.writable}".quick_check`).get();
+            const check = db.prepare(`PRAGMA ${quoteSqlIdentifier(input.writable)}.quick_check`).get();
 
             if (check.quick_check !== 'ok') {
                 fail('Edited database failed its integrity check');
