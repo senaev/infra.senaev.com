@@ -131,12 +131,12 @@ function renderDayButton({
 		cls: 'senaev-week-navbar-day',
 		attr: { 'aria-label': day },
 	});
-	button.createSpan({ cls: 'senaev-week-navbar-number', text: String(date.getDate()) });
+	button.createSpan({ text: String(date.getDate()) });
 
 	button.toggleClass('is-active', day === noteDay);
 	button.toggleClass('is-today', day === today);
 	if (file instanceof TFile) {
-		// A yellow dot next to the number while the note has something left to do.
+		// A yellow dot in the corner while the note has something left to do.
 		if (getNoteUndoneReasons({ app, file, checks: checks.items }).length > 0) {
 			button.addClass('is-undone');
 			button.style.setProperty('--senaev-week-navbar-dot', DIARY_CHECK_CANCELLED_COLOR);
@@ -161,7 +161,7 @@ function renderDayButton({
 /**
  * Shows a navbar with the days of the week, from Monday to Sunday, in place of the title of every
  * daily note: the open note filled blue, today in bold blue, a missing note faint, and a yellow dot
- * at the top right of the number of a day whose note has something left to do (`getNoteUndoneReasons`).
+ * in the top right corner of a day whose note has something left to do (`getNoteUndoneReasons`).
  * A click opens the note of that day, creating a missing one; with Ctrl or Cmd, in a new tab.
  * « and » show the week before or after without opening a note.
  */
