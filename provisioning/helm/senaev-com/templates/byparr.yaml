@@ -42,7 +42,8 @@ spec:
               memory: 256Mi
             limits:
               cpu: "2"
-              memory: 1536Mi
+              # A search opens one browser per tracker at the same time: two did not fit in 1536Mi.
+              memory: 4Gi
           volumeMounts:
             - name: shared-memory
               mountPath: /dev/shm
