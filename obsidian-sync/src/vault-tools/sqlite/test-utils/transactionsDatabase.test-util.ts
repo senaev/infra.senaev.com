@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
+import type { SerializableDatabase } from '../SerializableDatabase';
+
 const SCHEMA = `
 CREATE TABLE transactions (
     id INTEGER PRIMARY KEY,
@@ -7,12 +9,6 @@ CREATE TABLE transactions (
     amount_cents INTEGER NOT NULL,
     category TEXT NOT NULL CHECK (category <> '')
 ) STRICT;`;
-
-/** Node 24.22 has `serialize()` and `deserialize()`, but @types/node does not declare them yet. */
-export type SerializableDatabase = DatabaseSync & {
-    serialize: () => Uint8Array;
-    deserialize: (bytes: Uint8Array) => void;
-};
 
 /** The image of a database with the `transactions` table, after running `sql` on it. */
 export function transactionsDatabase(sql: string): Uint8Array {
