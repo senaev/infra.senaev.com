@@ -497,3 +497,25 @@ body:not(.is-mobile) .senaev-week-navbar {
 .senaev-daily-reminder-fields {
 	color: var(--text-muted);
 }
+
+.senaev-daily-reminders > ul {
+	padding-inline-start: 0;
+	list-style: none;
+}
+
+/* The checkbox hangs in the padding, so a long description wraps beside it. */
+.senaev-daily-reminders > ul > .senaev-daily-reminder {
+	margin-inline-start: 0;
+	padding-inline-start: calc(var(--checkbox-size) + var(--size-4-2));
+	overflow-wrap: anywhere;
+}
+
+.senaev-daily-reminder > input.senaev-daily-reminder-checkbox {
+	margin-inline: calc(-1 * (var(--checkbox-size) + var(--size-4-2))) var(--size-4-2);
+	vertical-align: middle;
+}
+
+.senaev-daily-reminder.is-closed > .senaev-daily-reminder-description {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
