@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
+import { isIntegerInString } from 'senaev-utils/src/types/Number/IntegerInString';
+
 import type { SerializableDatabase } from '../vault-tools/sqlite/SerializableDatabase';
 
 import { parseTransactionsCsv, type YearCsv } from './parseTransactionsCsv';
@@ -52,13 +54,11 @@ function toInteger(value: string) {
         return null;
     }
 
-    const integer = Number(value);
-
-    if (String(integer) !== value) {
+    if (!isIntegerInString(value)) {
         throw new Error('A source row, page or record is not a plain integer');
     }
 
-    return integer;
+    return Number(value);
 }
 
 function toText(value: string) {
