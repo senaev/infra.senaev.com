@@ -23,10 +23,10 @@ removed (or kept for small CSVs, depending on Q9).
 
 ## Context
 
-- **Where the questions are.** The owner's vault note
-  `projects/2026-12-18-12-58-transactions-csv-to-sqlite.md` holds the measurements and the open
-  questions Q1–Q11 with the owner's answers. The vault-side decisions (schema, migration,
-  the old CSVs) are made there. This folder tracks the code side.
+- **Questions and measurements.** Q1–Q11 with the owner's answers, the measurements and the
+  baseline of the conversion are in
+  [2026-12-18-12-58-questions-and-measurements.md](2026-12-18-12-58-questions-and-measurements.md).
+  This folder is the only place of the project: its note in the vault was moved here on 2026-12-22.
 - **Space, measured on a 120-row slice of `2025.csv`:**
 
   | Format | Share of CSV size |
@@ -77,7 +77,7 @@ removed (or kept for small CSVs, depending on Q9).
    - **Rejected:** WAL-mode files.
    - **Code:** `obsidian-sync/src/vault-tools/sqlite/` and `tools/sqliteQueryTool.ts`. The parts
      shared with `csv_query` are in `vault-tools/queryWorker/`.
-2. Done, except Q9 (the future of `csv_query`): get the owner's answers in the vault note.
+2. Done, except Q9 (the future of `csv_query`): get the owner's answers to Q1–Q11.
 3. Done: write the schema and the conversion script (#579). `check` converts and verifies in
    memory, `save` also creates the files.
 4. Done on 2026-12-22: check 2015, then all years, then create the databases. Every CSV rebuilt

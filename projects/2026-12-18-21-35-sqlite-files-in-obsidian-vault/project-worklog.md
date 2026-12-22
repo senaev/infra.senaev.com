@@ -1,6 +1,15 @@
 # Worklog — SQLite files in the Obsidian vault
 
-## 2026-12-22 22:49 — Databases created from the real CSVs
+## 2026-12-22 22:00 — Project moved here from the vault
+
+On 2026-12-22 the owner asked in Claude Code to move this project completely from Obsidian to this
+repository. The measurements, the findings, Q1–Q11 with the answers, and the conversion baseline
+are now in `2026-12-18-12-58-questions-and-measurements.md`. The records of the vault note were
+already here, except the baseline of 19:57. Two links to personal notes were left out.
+
+The vault note goes to the vault trash only after this change is merged.
+
+## 2026-12-22 21:49 — Databases created from the real CSVs
 
 #571, #572 and #579 (the conversion script) are merged and deployed. The deploy run of #579 failed
 only because the merge of #572 superseded it; the next run deployed both.
@@ -28,6 +37,13 @@ On 2026-12-22 the owner decided in Claude Code:
 
 #579 adds the script. It rebuilds every CSV row from the databases and compares all 18 columns as
 exact text.
+
+## 2026-12-22 19:57 — Baseline of the CSVs before the conversion
+
+Claude measured the 12 CSVs, read-only, to define how to prove that nothing is lost or duplicated.
+There are no identical rows, and the import with its source row, page and record is unique for
+every row. 76 rows look like a repeated payment but have different source rows, so they stay. The
+table and the safety rules are in `2026-12-18-12-58-questions-and-measurements.md`.
 
 ## 2026-12-22 19:40 — Limits of the CSV tool dropped, file size checked
 
