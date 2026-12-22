@@ -1,5 +1,33 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-20 17:49 UTC — Xray TLS isolation deployed and verified
+
+The user merged [#530](https://github.com/senaev/infra.senaev.com/pull/530/changes) and asked to
+observe VPN telemetry for at least an hour after rollout. The
+[VPN deployment](https://github.com/senaev/infra.senaev.com/actions/runs/50626550171) finished at
+12:45:47 UTC. The new exporter writes a single owner-only PEM bundle for `senaev.ru` and retains
+the last valid bundle if refresh fails. Xray waits for the bundle on startup and mounts only the
+export directory. All five public smoke tests passed.
+
+During the first 70 minutes, FirstVDS Hysteria2 passed 25 of 25 matched VPN probes and TCP Reality
+passed 22 of 22. Their direct controls also passed. Datadog recorded three successful Hysteria2
+requests after the hourly certificate reread was due:
+
+```text
+first_check	last_check	ok	checks
+2026-12-20T13:49:53Z	2026-12-20T13:50:35Z	true	3
+```
+
+At the 17:49 UTC recheck, Xray and the exporter were still Ready with zero restarts. Datadog had
+recorded 105 of 105 matched Hysteria2 VPN probes passing since rollout. TCP Reality had intermittent
+transfer precheck timeouts before and after deployment. Hetzner profiles 3 and 4 continued to show
+VPN failures that predated rollout. All four active probe targets had intermittent scrape failures
+from 14:55 to 15:00 UTC and were reporting again at the recheck.
+[VPN probe telemetry](https://grafana.senaev.com/d/vpn-probes/vpn-probes-e28094-russia)
+
+Direct exporter logs were unavailable during the check. A full production certificate renewal
+remains unverified. Running Traefik as non-root is still open.
+
 ## 2026-12-20 07:50 UTC — Fresh Codex device login published private credentials
 
 After the user logged out and back in through Telegram, `senaev-codex` confirmed that the shared
