@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-22 10:47 — Owner: clean the old notes at the end, start step 1
+
+The owner decided in the chat: the old daily notes stay as they are for now and are cleaned at the end
+of the project, so step 5 is no longer optional and has its own task list. The owner also agreed to
+start step 1, new daily notes without separators and the marker.
+
 ## 2026-12-22 10:41 — Daily list released; the owner cleaned the daily notes by hand
 
 PR #553 is merged and released as plugin 0.1.73: the daily list is a widget, and the template has no

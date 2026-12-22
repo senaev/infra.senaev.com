@@ -87,12 +87,9 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 - A recurring reminder gets its next occurrence only when done, not when cancelled, as in Tasks
   and the MCP tools.
 
-### Open: the leftovers in old daily notes
-
-Date headings, `---` separators, blank lines, the marker, the 2024 headings and 789 closed checkboxes
-(see the survey). They break nothing. Recommended: leave the old notes as they are, and only stop
-writing separators and the marker into new ones. If the owner wants them cleaned too, keep the closed
-checkboxes: the reminder calendars need the daily note to know their day.
+- Old daily notes stay as they are for now. The leftovers in them (date headings, `---` separators,
+  blank lines, the marker, the 2024 headings, closed checkboxes; see the survey) break nothing. They
+  are cleaned at the end of the project (owner, 2026-12-22).
 
 ## Plan
 
@@ -117,9 +114,22 @@ Next, in this order:
 3. [ ] **Remove `window.senaevPersonalTools`** and its adapters. Nothing in the vault calls it.
 4. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
    vault `AGENTS.md`, which links to the Tasks documentation for the reminder syntax.
-5. [ ] Optional, if the owner asks: **clean the leftovers in old daily notes**. Only after step 1 is
+5. [ ] **Clean the leftovers in old daily notes**, the last step of the project. Only after step 1 is
    deployed and the plugin is updated on every device: before that, a diary record fails in a note
    without the marker, and the plugin puts the separators back into a note without text.
+   - [ ] Agree with the owner on how to run it. The owner rejected a read-only script on the server
+     (node-shell) on 2026-12-22.
+   - [ ] Show the owner the planned changes on a few notes before any note is changed.
+   - [ ] Remove the `⬆️ Daily Note ⬆️` marker (33 notes on 2026-12-22, more until step 1 is deployed).
+   - [ ] Remove the `# YYYY-MM-DD` headings (804 notes).
+   - [ ] Remove the template's `---` separators and extra blank lines, but not a separator that the
+     owner wrote in the diary text.
+   - [ ] Remove the empty 2024 headings (`## Start`, `## What happened`, `## Things`, `## Tasks`,
+     `## End`). Ask the owner about the ones that have text below them.
+   - [ ] Decide with the owner what happens to the 789 closed checkboxes. The reminder calendars of
+     20 notes take the day of a checkbox from its daily note, so moving them out empties the calendars.
+   - [ ] Remove the code that puts a diary record above the marker.
+   - [ ] Survey the daily notes again and compare: no diary text is lost.
 
 ## Verification
 
