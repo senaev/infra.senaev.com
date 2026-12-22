@@ -64,17 +64,17 @@ unmanic:
 
 prowlarr:
   enabled: true
-  vps: hetzner
+  # The home IP address: from hetzner, Cloudflare rejects most requests even with a solved challenge.
+  vps: senaev-madrid
   volumePath: volumes/prowlarr
   webuiPort: 9696
   qbittorrent:
     category: prowlarr
-  flaresolverr:
+  # Prowlarr uses it as its FlareSolverr indexer proxy: Byparr has the same API.
+  byparr:
     enabled: true
-    port: 8191
-    logLevel: warning
-    tag: flaresolverr
-    requestTimeoutSeconds: 180
+    tag: byparr
+    requestTimeoutSeconds: 60
   secretEnv:
     - name: PROWLARR_KINOZAL_PASSWORD
       valueVaultKey: PROWLARR_KINOZAL_PASSWORD
@@ -89,12 +89,9 @@ prowlarr:
       protocol: "torrent"
       priority: 25
       appProfileId: 1
-      # kinozal.guru is Cloudflare-fronted. It answered 200 without a challenge when
-      # probed from a residential IP, but Cloudflare is stricter with datacenter ranges,
-      # so route it through FlareSolverr pre-emptively rather than waiting for a block.
-      # Must match prowlarr.flaresolverr.tag.
+      # kinozal.guru is behind a Cloudflare challenge. Must match prowlarr.byparr.tag.
       tags:
-        - "flaresolverr"
+        - "byparr"
       fields:
         - name: "definitionFile"
           value: "kinozal"
@@ -134,11 +131,11 @@ prowlarr:
       appProfileId: 1
       # RuTracker sits behind a Cloudflare managed challenge (`cf-mitigated: challenge`
       # on every request, including the login POST), so it cannot be scraped directly.
-      # This tag must match prowlarr.flaresolverr.tag so the FlareSolverr indexer proxy
-      # is applied to this indexer. All three mirrors in Prowlarr's RuTracker definition
-      # (.org, .net, .nl) are challenged or broken, so there is no direct alternative.
+      # This tag must match prowlarr.byparr.tag so the indexer proxy is applied to this
+      # indexer. All three mirrors in Prowlarr's RuTracker definition (.org, .net, .nl)
+      # are challenged or broken, so there is no direct alternative.
       tags:
-        - "flaresolverr"
+        - "byparr"
       fields:
         - name: "baseUrl"
           value: "https://rutracker.net/"

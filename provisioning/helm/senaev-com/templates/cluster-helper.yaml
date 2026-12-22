@@ -38,7 +38,7 @@ spec:
             - sh
             - -c
             - |
-              for dir in /prowlarr-config /torrent-outbox /persistent-state; do
+              for dir in /torrent-outbox /persistent-state; do
                 mkdir -p "$dir"
                 chown -R 1000:1000 "$dir"
                 chmod -R u+rwX,g+rwX "$dir"
@@ -50,8 +50,6 @@ spec:
                 fi
               done
           volumeMounts:
-            - name: prowlarr-config
-              mountPath: /prowlarr-config
             - name: torrent-outbox
               mountPath: /torrent-outbox
             - name: persistent-state
@@ -88,8 +86,12 @@ spec:
               value: {{ .Values.global.telegramSenaevComBotDirectMessageWithOwnerChatId | quote }}
             - name: PROWLARR_URL
               value: http://prowlarr:{{ .Values.prowlarr.webuiPort }}
-            - name: PROWLARR_CONFIG_FILE
-              value: /prowlarr-config/config.xml
+            - name: PROWLARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: senaev-com-kv-secrets
+                  key: PROWLARR_API_KEY
+                  optional: false
             - name: TELEGRAM_PUBLIC_API_SECRET
               valueFrom:
                 secretKeyRef:
@@ -179,9 +181,6 @@ spec:
           volumeMounts:
             - name: torrent-outbox
               mountPath: /torrent-outbox
-            - name: prowlarr-config
-              mountPath: /prowlarr-config
-              readOnly: true
             - name: persistent-state
               mountPath: /persistent-state
             - name: mtls
@@ -195,10 +194,6 @@ spec:
         - name: persistent-state
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.persistentStateVolumePath }}
-            type: DirectoryOrCreate
-        - name: prowlarr-config
-          hostPath:
-            path: {{ .Values.global.clusterRootPath }}/{{ .Values.prowlarr.volumePath }}/config
             type: DirectoryOrCreate
         - name: mtls
           secret:

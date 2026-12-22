@@ -4,13 +4,9 @@ import {
 
 import { searchProwlarr } from './prowlarr';
 
-vi.mock('node:fs/promises', () => {
-    return { readFile: vi.fn(() => Promise.resolve('<Config><ApiKey>test-key</ApiKey></Config>')) };
-});
-
 vi.mock('./env', () => {
     return {
-        PROWLARR_CONFIG_FILE: '/config.xml',
+        PROWLARR_API_KEY: 'test-key',
         PROWLARR_URL: 'http://prowlarr',
     };
 });

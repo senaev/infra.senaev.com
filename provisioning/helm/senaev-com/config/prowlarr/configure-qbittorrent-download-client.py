@@ -4,7 +4,6 @@ import os
 import time
 import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -35,9 +34,7 @@ logging.root.addHandler(_handler)
 logger = logging.getLogger("configure-qbittorrent-download-client")
 
 
-PROWLARR_CONFIG_FILE = Path("/config/config.xml")
 PROWLARR_INDEXERS_FILE = Path("/scripts/indexers.json")
-POLL_INTERVAL_SECONDS = 5
 RETRY_INTERVAL_SECONDS = 30
 QBITTORRENT_CLIENT_NAME = "qBittorrent"
 FLARESOLVERR_PROXY_NAME = "FlareSolverr"
@@ -90,18 +87,6 @@ def request_text(
     except urllib.error.HTTPError as error:
         response_body = error.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"{method} {url} failed with status {error.code}: {response_body}") from error
-
-
-def read_prowlarr_api_key() -> str:
-    while True:
-        if PROWLARR_CONFIG_FILE.exists():
-            root = ET.fromstring(PROWLARR_CONFIG_FILE.read_text(encoding="utf-8"))
-            api_key = root.findtext("ApiKey")
-            if api_key:
-                return api_key
-
-        logger.info("👉 Prowlarr API key is not available yet")
-        sleep(POLL_INTERVAL_SECONDS)
 
 
 def prowlarr_request(
@@ -168,17 +153,26 @@ def find_qbittorrent_schema(api_key: str) -> dict[str, Any]:
     return matching_schemas[0]
 
 
-def find_indexer_schema(api_key: str, implementation: str) -> dict[str, Any]:
+def get_definition_file(indexer: dict[str, Any]) -> str | None:
+    return next(
+        (field.get("value") for field in indexer.get("fields", []) if field.get("name") == "definitionFile"),
+        None,
+    )
+
+
+def find_indexer_schema(api_key: str, indexer_config: dict[str, Any]) -> dict[str, Any]:
+    implementation = str(indexer_config["implementation"])
+    # All Cardigann trackers share one implementation and differ by the definition file.
+    definition_file = get_definition_file(indexer_config)
     schemas = prowlarr_request(api_key=api_key, path="/api/v1/indexer/schema", method="GET")
     matching_schemas = [
         schema
         for schema in schemas
         if same_name(schema.get("implementation"), implementation)
-        or same_name(schema.get("implementationName"), implementation)
-        or same_name(schema.get("name"), implementation)
+        and get_definition_file(schema) == definition_file
     ]
     if not matching_schemas:
-        raise RuntimeError(f"Could not find indexer schema [{implementation}] in Prowlarr")
+        raise RuntimeError(f"Could not find indexer schema [{implementation}] [{definition_file}] in Prowlarr")
 
     return matching_schemas[0]
 
@@ -337,8 +331,7 @@ def build_indexer(
     indexer_config: dict[str, Any],
 ) -> dict[str, Any]:
     name = str(indexer_config["name"])
-    implementation = str(indexer_config["implementation"])
-    indexer = current if current is not None else find_indexer_schema(api_key, implementation)
+    indexer = current if current is not None else find_indexer_schema(api_key, indexer_config)
 
     indexer["name"] = name
     indexer["enable"] = bool(indexer_config.get("enable", True))
@@ -362,16 +355,23 @@ def upsert_indexer(api_key: str, indexer_config: dict[str, Any], current_indexer
     current = next((indexer for indexer in current_indexers if indexer.get("name") == name), None)
     indexer = build_indexer(api_key, current, indexer_config)
 
+    # Prowlarr logs in to the tracker when it creates an enabled indexer or updates one without
+    # forceSave. A tracker that is down must not block the others or get a login on every retry.
     if current is None:
         logger.info(f"👉 Creating Prowlarr indexer [{name}]...")
-        prowlarr_request(api_key=api_key, path="/api/v1/indexer", method="POST", body=indexer)
+        created = prowlarr_request(
+            api_key=api_key,
+            path="/api/v1/indexer",
+            method="POST",
+            body={**indexer, "enable": False},
+        )
+        indexer["id"] = created["id"]
         logger.info(f"✅ Created Prowlarr indexer [{name}]")
-        return
 
     logger.info(f"👉 Updating Prowlarr indexer [{name}]...")
     prowlarr_request(
         api_key=api_key,
-        path=f"/api/v1/indexer/{current['id']}",
+        path=f"/api/v1/indexer/{indexer['id']}?forceSave=true",
         method="PUT",
         body=indexer,
     )
@@ -390,8 +390,7 @@ def upsert_indexers(api_key: str) -> None:
 
 
 def main() -> None:
-    api_key = read_prowlarr_api_key()
-    logger.info("✅ Prowlarr API key loaded")
+    api_key = get_required_env("PROWLARR_API_KEY")
 
     while True:
         try:
