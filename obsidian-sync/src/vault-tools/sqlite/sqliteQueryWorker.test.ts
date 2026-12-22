@@ -4,7 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 
 import type { SqliteQueryInput, SqliteQueryResult } from './runSqliteQuery';
-import { transactionsDatabase, type SerializableDatabase } from './test-utils/transactionsDatabase.test-util';
+import type { SerializableDatabase } from './SerializableDatabase';
+import { transactionsDatabase } from './test-utils/transactionsDatabase.test-util';
 
 type WorkerReply = { error?: string; result?: SqliteQueryResult };
 
