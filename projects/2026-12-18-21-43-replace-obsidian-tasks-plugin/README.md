@@ -65,7 +65,6 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 
 | What | Where |
 |---|---|
-| Diary records go above the marker when an older note has it, else at the end | `senaev-utils/src/obsidianDailyNotes/diaryRecord.ts` |
 | Reminder calendars take the day of a checkbox from the daily note it is in (20 notes show one) | `senaev-utils/src/obsidianCalendar/noteCalendar.ts` |
 | Reminders in `periodic/` are never listed | `senaev-utils/src/obsidianReminders/dailyReminderList.ts` |
 | Unused global API `window.senaevPersonalTools` | `obsidian-personal-tools/src/reminders/registerRemindersGlobals.ts` |
@@ -100,8 +99,7 @@ Done:
 - [x] Reminder index and calendars without the Tasks plugin (#540)
 - [x] Daily reminder list as a widget, no ```` ```tasks ```` block in the template (#553, plugin 0.1.73)
 - [x] New daily notes without separators and the marker (plugin 0.1.74): only the empty tracking
-  properties, added when the note is created. A diary record goes at the end of the note, or above the
-  marker when the note has one. The `*-reminder` checkboxes are gone from the template.
+  properties, added when the note is created. A diary record goes at the end of the note. The `*-reminder` checkboxes are gone from the template.
 
 Next, in this order:
 
@@ -123,7 +121,6 @@ Next, in this order:
      `## End`). Ask the owner about the ones that have text below them.
    - [ ] Decide with the owner what happens to the 789 closed checkboxes. The reminder calendars of
      20 notes take the day of a checkbox from its daily note, so moving them out empties the calendars.
-   - [ ] Remove the code that puts a diary record above the marker.
    - [ ] Survey the daily notes again and compare: no diary text is lost.
 
 ## Verification

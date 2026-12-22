@@ -7,8 +7,7 @@ The daily-note template lives in the `senaev-utils` npm package
 which creates a missing daily note the same way before it writes a diary record into it. A new
 daily note has only frontmatter: an empty property for each diary check that its schedule expects
 that day and for each diary score. The daily note filename supplies the calendar date. The text
-below the properties is the diary; obsidian-sync adds diary records at its end, or above the
-`⬆️ Daily Note ⬆️` line of an older note that has it.
+below the properties is the diary; obsidian-sync adds diary records at its end.
 Header/footer widgets remain separate. To change the
 template, change senaev-utils, wait for the `ci` release, and update the exact version in
 `package.json`, as for the reminder rules below.

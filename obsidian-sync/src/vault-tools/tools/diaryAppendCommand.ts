@@ -11,7 +11,7 @@ import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFil
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
-    DIARY_RECORD_END, DIARY_RECORD_MIC, formatDiaryRecordStart, insertDiaryRecords,
+    appendDiaryRecords, DIARY_RECORD_END, DIARY_RECORD_MIC, formatDiaryRecordStart,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
 import { createFileIfNotExists } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
@@ -60,7 +60,7 @@ async function planNote(
             maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
         });
     const initialized = initializeDailyNote(path, before, source);
-    const after = insertDiaryRecords(initialized, records);
+    const after = appendDiaryRecords(initialized, records);
 
     // Checked while planning, so an invalid record fails the call before any note is written.
     assertWritableText(after);
@@ -131,9 +131,8 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
 }
 
 /**
- * Writes each diary record straight into the daily note of its day: at the end, or right above the
- * `⬆️ Daily Note ⬆️` line of an older note that has it. A missing daily note is created from the same
- * template as the Obsidian plugin uses.
+ * Writes each diary record straight at the end of the daily note of its day. A missing daily note
+ * is created from the same template as the Obsidian plugin uses.
  *
  * Every note is prepared in memory first, so an expected error, e.g. a record that is not valid text,
  * fails the whole call before anything is written. A blind insert on
