@@ -1,5 +1,30 @@
 # Worklog
 
+## 2026-12-22 12:50 — Second cleanup of the daily notes
+
+The owner asked to remove `---` at the start and end of the notes too, and to look for anything else
+without a meaning. A read-only survey found the rest. The owner chose in the chat to remove:
+
+- 18 `---` lines at the end of 10 notes (none were left at the start);
+- 133 repeated `---` lines with nothing between them, keeping one, and extra blank lines;
+- 46 template headings of 2024 with nothing under them;
+- 7 navigation lines (`🏠 ⬅️ ➡️`), 11 `For Daily note` lines, and the empty folder `periodic/day/3`.
+
+These stay, as the agent recommended: single `---` lines between pieces of text, 2024 headings with
+text under them, and the old habit checkboxes.
+
+It ran like the first cleanup: a dry run, a new backup, and writing only with the same plan hash.
+
+```
+notes in backup: 961
+{"planned":233,"written":233,"changedMeanwhile":[],"problems":[],"folders":["3/29: removed","3: removed"]}
+```
+
+Backup on hetzner: `/root/obsidian-daily-notes-backup-2026-12-22-second.tar.gz`. After it, daily notes
+still have 789 checkboxes, and today's list 10 reminders and 0 parse errors.
+
+Before this run, the agent changed the broken `------` line of 2026-02-13 to `---` through the MCP tools.
+
 ## 2026-12-22 12:33 — Old daily notes are cleaned
 
 PR #562 is merged, and the owner updated all devices to plugin 0.1.76. The owner approved the change of
@@ -11,7 +36,7 @@ the `⬆️ Daily Note ⬆️` marker. Everything else stays. Two dry runs chang
 - In 98 notes (2025-12-01 to 2026-03-09) the heading and the separator are joined, `# YYYY-MM-DD---`.
   The owner agreed to remove these too.
 - 2026-02-13 closes its properties with `------`, so the first script took the diary text as properties.
-  The script skips such a note now, and that note is unchanged.
+  The script skips such a note now, so this run did not change it.
 - 3 notes (2016-02-08, 2020-06-16, 2023-03-18) had only the heading. The owner chose to clean them too,
   so they are empty.
 
