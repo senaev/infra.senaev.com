@@ -10,9 +10,13 @@ export function toggleClickedReminderInNote({ content, entry, event }: {
 }): string {
 	const { line, raw } = entry;
 	const source = content.split('\n')[line];
-	const update = source === raw || source === `${raw}\r` ? toggleClickedReminderLine(raw, event) : null;
-	if (!update?.ok) {
+	if (source !== raw && source !== `${raw}\r`) {
 		throw new Error('The reminder changed in its note. Nothing was written, try again.');
+	}
+
+	const update = toggleClickedReminderLine(raw, event);
+	if (!update?.ok) {
+		throw new Error('This line is not a reminder.');
 	}
 	return applyReminderUpdateToNote({ content, line, update });
 }
