@@ -1,4 +1,4 @@
-import { parse } from 'csv-parse/sync';
+import { CsvError, parse } from 'csv-parse/sync';
 
 import {
     createCsvRow, CSV_COLUMNS, type CsvRow,
@@ -6,15 +6,26 @@ import {
 
 export type YearCsv = { year: string; text: string };
 
+/** A parser error can quote a cell, so only its code and line are passed on, without a cause. */
+function parseRecords({ year, text }: YearCsv) {
+    try {
+        return parse(text) as string[][];
+    } catch (error) {
+        const place = error instanceof CsvError ? `: ${error.code} at line ${String(error.lines)}` : '';
+
+        throw new Error(`${year}.csv is not a valid CSV${place}`);
+    }
+}
+
 /** The rows of a yearly CSV with every cell exactly as written: nothing is trimmed or skipped. */
-export function parseTransactionsCsv({ year, text }: YearCsv): CsvRow[] {
+export function parseTransactionsCsv(file: YearCsv): CsvRow[] {
     const [
         header,
         ...records
-    ] = parse(text) as string[][];
+    ] = parseRecords(file);
 
     if (header?.join() !== CSV_COLUMNS.join()) {
-        throw new Error(`${year}.csv does not have the expected columns`);
+        throw new Error(`${file.year}.csvdoes not have the expected columns`);
     }
 
     return records.map((record) => createCsvRow((_column, index) => record[index]!));

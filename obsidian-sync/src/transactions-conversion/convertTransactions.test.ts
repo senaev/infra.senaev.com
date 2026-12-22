@@ -120,6 +120,18 @@ describe('convertTransactions', () => {
 
         expect(() => convertTransactions(files)).toThrow();
     });
+
+    it('names the place of a broken quote without the text of the cell', () => {
+        const { year, text } = yearCsv('2021', [csvRow({ description: 'Metro' })]);
+        const files = [
+            {
+                year,
+                text: text.replace('Metro', 'Metro "ticket"'),
+            },
+        ];
+
+        expect(() => convertTransactions(files)).toThrow(/^2021\.csv is not a valid CSV: INVALID_OPENING_QUOTE at line 2$/);
+    });
 });
 
 describe('verifyTransactions', () => {
