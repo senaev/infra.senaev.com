@@ -10,6 +10,7 @@ import {
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { validateRecurrence } from 'senaev-utils/src/obsidianReminders/reminderRecurrence';
 import { dateStringToUtcDate } from 'senaev-utils/src/types/Time/DateString/DateString';
+import type { ReminderEditChanges } from './getReminderEditUpdate';
 import { parseArbitraryDueDate } from './parseArbitraryDueDate';
 
 const PRIORITY_LABELS: Record<ReminderPriority, string> = {
@@ -33,20 +34,20 @@ const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
 
 let nextRadioGroupId = 0;
 
-type ReminderModalChanges = Pick<ReminderFields, 'status' | 'description' | 'priority' | 'dueDate' | 'recurrence'>;
-
 export class ReminderModal extends Modal {
 	private readonly listeners = new Component();
-	private readonly fields: Pick<ReminderModalChanges, 'status' | 'description' | 'priority'>;
+	private readonly fields: Pick<ReminderEditChanges, 'status' | 'description' | 'priority'>;
 	private dateText: string;
 	private recurrenceText: string;
+	private isSaving = false;
 
 	constructor(
 		app: App,
 		private readonly options: {
 			title: string;
 			reminder: ReminderFields;
-			save: (changes: ReminderModalChanges) => string | null;
+			/** Returns an error message, or `null` when the reminder is saved. */
+			save: (changes: ReminderEditChanges) => string | null | Promise<string | null>;
 		},
 	) {
 		super(app);
@@ -63,7 +64,7 @@ export class ReminderModal extends Modal {
 		contentEl.addClass('senaev-reminder-modal');
 
 		const errorEl = contentEl.createDiv({ cls: 'senaev-reminder-modal-error', attr: { role: 'alert' } });
-		const submit = () => this.submit(errorEl);
+		const submit = () => void this.submit(errorEl);
 
 		new Setting(contentEl).setName('Description').addText((text) => {
 			text.setValue(this.fields.description).onChange((value) => { this.fields.description = value; });
@@ -164,7 +165,9 @@ export class ReminderModal extends Modal {
 		});
 	}
 
-	private submit(errorEl: HTMLElement): void {
+	private async submit(errorEl: HTMLElement): Promise<void> {
+		if (this.isSaving) return;
+
 		const dateText = this.dateText.trim();
 		const dueDate = dateText === '' ? null : parseArbitraryDueDate(dateText, new Date());
 		if (dateText !== '' && dueDate === null) {
@@ -172,12 +175,14 @@ export class ReminderModal extends Modal {
 			return;
 		}
 
-		const error = this.options.save({
+		this.isSaving = true;
+		const error = await this.options.save({
 			...this.fields,
 			description: this.fields.description.trim(),
 			dueDate,
 			recurrence: this.recurrenceText.trim() || null,
 		});
+		this.isSaving = false;
 		if (error === null) {
 			this.close();
 			return;
