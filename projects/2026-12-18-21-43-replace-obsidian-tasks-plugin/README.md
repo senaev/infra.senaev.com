@@ -82,6 +82,8 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 - A recurring reminder gets its next occurrence only when done, not when cancelled, as in Tasks
   and the MCP tools.
 
+- Clicks on checkboxes in callouts and embedded notes stay with Obsidian: the plugin does not handle
+  them (owner, 2026-12-22).
 - Old daily notes lose only what the templates left: the date heading, the marker, `---` separators at
   the start and end, repeated separators and blank lines, the 2024 headings, and navigation lines. The
   properties, all diary text, the 789 checkboxes and single separators between pieces of text stay
@@ -121,13 +123,10 @@ the daily list shipped read-only (#553).
    for a reminder of another note. The window can save only to the open editor now, so it must also save
    to a file, with the same check that the line did not change. On a phone, which has no modifier
    click, this is also the way to cancel a reminder from the list.
-3. [ ] **Checkboxes in callouts and embedded notes.** The plugin leaves these clicks to Obsidian, which
-   writes `[x]` without the ✅ date and without the next occurrence. Check in Obsidian, then decide with
-   the owner: support them or leave them.
-4. [ ] **Remove what is left of the Tasks plugin in the code:** the `.plugin-tasks-list-item` check in
+3. [ ] **Remove what is left of the Tasks plugin in the code:** the `.plugin-tasks-list-item` check in
    `registerReminderCheckboxClicks.ts`.
-5. [ ] **Test on desktop and phone** (owner) by the list in Verification. The PRs left these checks open.
-6. [ ] **Close PR #538** as replaced by the small PRs, once steps 1 and 2 are merged.
+4. [ ] **Test on desktop and phone** (owner) by the list in Verification. The PRs left these checks open.
+5. [ ] **Close PR #538** as replaced by the small PRs, once steps 1 and 2 are merged.
 
 ## Verification
 

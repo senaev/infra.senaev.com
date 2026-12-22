@@ -17,8 +17,9 @@ The agent compared the code of #538, the original PR, with `main`:
 | The list in place of old ```` ```tasks ```` blocks | Not needed: no note has them |
 
 Also found: clicks on checkboxes in callouts and embedded notes are left to Obsidian, one check for the
-Tasks plugin is still in the code, and the PRs left the owner's checks on desktop and phone open. All
-of it is in the plan now. The project stays open.
+Tasks plugin is still in the code, and the PRs left the owner's checks on desktop and phone open. The
+owner decided in the chat to skip callouts and embedded notes. The rest is in the plan now, and the
+project stays open.
 
 ## 2026-12-22 13:46 — The 2024 template headings are removed
 
