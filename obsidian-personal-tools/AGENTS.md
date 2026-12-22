@@ -21,15 +21,9 @@ Flags in frontmatter (`milestones-hidden`, the calendar flags) count only as the
 
 New frontmatter properties join the words of a part with `_` and the parts with `-`, as the MCP tool names do (`diary_check-call_mom`); a name inside such a property has no `-`.
 
-## Global API `window.senaevPersonalTools`
-
-Legacy Tasks queries call `filterRemindersForDaily` and `sortKeyForDaily`
-by name. Renaming them is a breaking change; `filterTasksForDaily` stays as an alias. The rules
-are in `senaev-utils/src/obsidianReminders/dailyReminderList.ts`, shared with the Obsidian MCP tools.
-
 ## Rules
 
-- Never change the plugin `id`, command IDs or the global API names.
+- Never change the plugin `id` or command IDs.
 - Register every listener with the `this.register*` helpers, so unload leaves nothing behind.
 - No network calls and no telemetry.
 - senaev-utils is linked by path (`file:../senaev-utils`): a change there is in the next build.
