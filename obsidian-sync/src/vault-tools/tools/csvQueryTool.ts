@@ -5,7 +5,6 @@ import { CommandError, invalidArguments } from 'senaev-utils/src/commands/Comman
 import { createCommandAdapter } from 'senaev-utils/src/toolServer/createCommandAdapter';
 import { readToolArguments, requiredNonEmptyString } from 'senaev-utils/src/toolServer/toolArguments';
 import { isString } from 'senaev-utils/src/utils/String/isString';
-import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import { normalizeVaultPath, resolveExistingFolder } from '../access/vaultAccess';
 import { readDownloadFile } from '../access/readDownloadBytes';
@@ -15,16 +14,13 @@ import { publishCsv } from '../csv/publishCsv';
 import { readCsvParams } from '../csv/readCsvParams';
 import { assertFilePath } from '../access/vaultFiles';
 import { runCsvQuery, type CsvQueryInput } from '../csv/runCsvQuery';
+import { readSqlStatementArguments } from '../queryWorker/sqlArguments';
 
 let activeQueries = 0;
 
 export function parseCsvQuery(input: unknown) {
     const args = readVaultToolArguments(input, 'csv_query');
-    const sql = requiredNonEmptyString(args, 'sql');
-
-    if (sql.length > 16000 || sql.includes('\0')) {
-        throw invalidArguments('SQL must be at most 16000 characters without NUL');
-    }
+    const statement = readSqlStatementArguments(args);
 
     if (!Array.isArray(args.tables) || args.tables.length < 1 || args.tables.length > 8) {
         throw invalidArguments('tables requires 1..8 entries');
@@ -113,30 +109,9 @@ export function parseCsvQuery(input: unknown) {
         throw invalidArguments('At most 16 CSV files are allowed');
     }
 
-    const params = args.params === undefined ? [] : args.params;
-    const maxRows = args.maxRows === undefined ? 200 : args.maxRows;
-
-    if (!Array.isArray(params) || params.length > 100 || params.some((value) => value !== null && (!isString(value) || value.length > 65536))) {
-        throw invalidArguments('params must contain at most 100 strings (up to 65536 characters) or null values');
-    }
-
-    const paramsJson = JSON.stringify(params);
-
-    if (Buffer.byteLength(paramsJson) > 65536) {
-        throw invalidArguments('Serialized params must fit within 64 KiB total');
-    }
-
-    const isInteger = isNumber(maxRows) && Number.isInteger(maxRows);
-
-    if (!isInteger || maxRows < 1 || maxRows > 1000) {
-        throw invalidArguments('maxRows must be 1..1000');
-    }
-
     return {
         tables,
-        sql,
-        params: params as (string | null)[],
-        maxRows,
+        ...statement,
     };
 }
 
