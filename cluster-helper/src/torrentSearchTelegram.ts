@@ -181,6 +181,20 @@ export function buildTorrentSearchProgressText({
     ].join('\n\n');
 }
 
+export function buildTorrentSearchTimeoutText(query: string): string {
+    return [
+        `🔎 ${telegramCode(query)}`,
+        '❌ Трекеры не ответили, скорее всего из-за проверки Cloudflare. Попробуй позже',
+    ].join('\n\n');
+}
+
+export function buildTorrentSearchUnavailableTrackersText(query: string): string {
+    return [
+        `🔎 ${telegramCode(query)}`,
+        '⚠️ Ничего не найдено, но часть трекеров сейчас недоступна. Попробуй позже',
+    ].join('\n\n');
+}
+
 export function getTorrentSearchView({
     page,
     sessionId,
