@@ -1,19 +1,10 @@
 import { Component, Keymap, MarkdownRenderChild, MarkdownRenderer, TFile, type App } from 'obsidian';
-import { CLOSED_EMOJI, DUE_DATE_EMOJI, PRIORITY_EMOJI, RECURRENCE_EMOJI, type ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
+import { serializeReminderMetadata } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { isActiveDailyDateFromToday } from './activeDailyDate';
 import type { IndexedReminder } from './noteReminders';
 import { selectDailyReminders } from './selectDailyReminders';
 import type { VaultRemindersIndex } from './vaultRemindersIndex';
-
-function fieldsText({ priority, recurrence, dueDate, status, closedDate }: ReminderFields): string {
-	return [
-		PRIORITY_EMOJI[priority],
-		recurrence === null ? '' : `${RECURRENCE_EMOJI} ${recurrence}`,
-		dueDate === null ? '' : `${DUE_DATE_EMOJI} ${dueDate}`,
-		closedDate === null || status === 'open' ? '' : `${CLOSED_EMOJI[status]} ${closedDate}`,
-	].filter((part) => part !== '').join(' ');
-}
 
 function renderReminder({ app, component, listEl, entry }: {
 	app: App;
@@ -41,7 +32,7 @@ function renderReminder({ app, component, listEl, entry }: {
 		void app.workspace.openLinkText(href, path, Keymap.isModEvent(event));
 	});
 
-	const fields = fieldsText(reminder);
+	const fields = serializeReminderMetadata(reminder);
 	if (fields !== '') {
 		item.append(' ');
 		item.createSpan({ cls: 'senaev-daily-reminder-fields', text: fields });

@@ -320,16 +320,28 @@ export function toggleReminderLineStatus({
     };
 }
 
+/** The priority, recurrence, due date, and closed date in their standard order. */
+export function serializeReminderMetadata(reminder: Pick<ReminderFields, 'priority' | 'recurrence' | 'dueDate' | 'status' | 'closedDate'>): string {
+    const {
+        priority, recurrence, dueDate, status, closedDate,
+    } = reminder;
+
+    return [
+        PRIORITY_EMOJI[priority],
+        recurrence === null ? '' : `${RECURRENCE_EMOJI} ${recurrence}`,
+        dueDate === null ? '' : `${DUE_DATE_EMOJI} ${dueDate}`,
+        closedDate === null || status === 'open' ? '' : `${CLOSED_EMOJI[status]} ${closedDate}`,
+    ].filter((part) => part !== '').join(' ');
+}
+
 /** The line in the order the Tasks plugin itself writes the fields. */
 export function serializeReminder(reminder: ReminderFields): string {
     const { indentation, blockId } = reminder;
+    const metadata = serializeReminderMetadata(reminder);
     const parts = [
         `${indentation}- [${STATUS_SYMBOL[reminder.status]}] ${reminder.description}`,
         reminder.source === null ? '' : ` ${SOURCE_EMOJI} ${reminder.source}`,
-        reminder.priority === 'normal' ? '' : ` ${PRIORITY_EMOJI[reminder.priority]}`,
-        reminder.recurrence === null ? '' : ` ${RECURRENCE_EMOJI} ${reminder.recurrence}`,
-        reminder.dueDate === null ? '' : ` ${DUE_DATE_EMOJI} ${reminder.dueDate}`,
-        reminder.closedDate === null || reminder.status === 'open' ? '' : ` ${CLOSED_EMOJI[reminder.status]} ${reminder.closedDate}`,
+        metadata === '' ? '' : ` ${metadata}`,
         blockId === null ? '' : ` ^${blockId}`,
     ];
 
