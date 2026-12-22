@@ -32,12 +32,30 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # The bundle folder was written by a root exporter, and hostPath ignores fsGroup: CHOWN
+        # alone, on this folder alone, on every start (a no-op after the first one).
+        - name: tls-owner
+          image: node:22-alpine
+          command: ["chown", "-R", "{{ $hysteria.acmeOwnerUid }}:{{ $hysteria.acmeOwnerUid }}", "/tls"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN"]
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
       containers:
         - name: certificate-export
           image: node:22-alpine
           securityContext:
-            # Traefik's ACME store is root-owned and mode 0600.
-            runAsUser: 0
+            # Traefik's ACME store is mode 0600, owned by the user of Traefik.
+            runAsUser: {{ $hysteria.acmeOwnerUid }}
+            runAsGroup: {{ $hysteria.acmeOwnerUid }}
+            runAsNonRoot: true
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:

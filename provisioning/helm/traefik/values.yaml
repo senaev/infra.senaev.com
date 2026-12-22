@@ -11,6 +11,10 @@ resources:
 
 acmeStoragePath: /k3s-cluster/volumes/traefik/acme
 
+# uid and gid of Traefik, which owns the ACME store. The certificate exporter of xray-hysteria
+# reads that store as the same user (acmeOwnerUid in the vpn chart).
+runAsUser: 65532
+
 image: traefik:v3.2
 
 # Every public route. Traefik reads only its own namespace: each backend is an ExternalName

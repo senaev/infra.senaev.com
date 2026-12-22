@@ -41,6 +41,9 @@ xrayHysteria:
   logLevel: info
   # Same as acmeStoragePath of the traefik chart. Only the certificate exporter mounts it.
   acmeStoragePath: /k3s-cluster/volumes/traefik/acme
+  # Same as runAsUser of the traefik chart: the owner of the ACME store (mode 0600). The exporter
+  # reads it as this user.
+  acmeOwnerUid: 65532
   instances:
     # Off since 2026-11-26 (round 7): the home ISP drops Hysteria2 to Hetzner on UDP 47443
     # (salamander) and on UDP 443 (plain HTTP/3); profile 6 worked only from outside Russia.
