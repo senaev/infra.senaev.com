@@ -44,6 +44,13 @@ function serializeImage(db, name) {
     return Buffer.from(image);
 }
 
+/** Whether the text after a complete statement holds only comments, whitespace and semicolons. */
+function isBlankSql(sql) {
+    const withoutComments = sql.replace(/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, '');
+
+    return /^[ \t\n\f\r;]*$/.test(withoutComments);
+}
+
 /** Reads the rows of a statement within the row and byte caps of a response. */
 function readRows(statement, input, result) {
     statement.setReadBigInts(true);
@@ -177,7 +184,10 @@ function query(input) {
         stage = 'SQL execution';
         const statement = runSql(() => db.prepare(input.sql));
 
-        if (statement.sourceSQL.trim() === input.sql.trim()) {
+        // `sourceSQL` is the text of the first statement, up to and including its semicolon.
+        const remainingSql = input.sql.slice(statement.sourceSQL.length);
+
+        if (isBlankSql(remainingSql)) {
             result.columns = statement.columns().map(({ name, type }) => {
                 return {
                     name,

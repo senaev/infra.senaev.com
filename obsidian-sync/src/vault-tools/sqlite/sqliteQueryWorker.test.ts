@@ -249,6 +249,22 @@ it.each([
     expect(reply).toEqual({ error: expect.stringContaining(error) });
 });
 
+it.each([
+    'SELECT ? AS value; -- a note; with a semicolon',
+    '/* é */ SELECT ? AS value; /* one */ ; /* two\nlines */\n',
+    'SELECT ? AS value; /* not closed',
+])('runs %j as a single statement', (sql) => {
+    const reply = run(sql, { params: ['1'] });
+
+    expect(reply.result?.rows).toEqual([['1']]);
+});
+
+it('runs a statement that follows a comment', () => {
+    const { rows } = change('DELETE FROM transactions WHERE id = 1; /* then */ DELETE FROM transactions -- all', 'SELECT id FROM transactions');
+
+    expect(rows).toEqual([]);
+});
+
 it('rejects params with a script', () => {
     const reply = run('DELETE FROM transactions WHERE id = ?; SELECT 1', {
         writable: true,
