@@ -3,7 +3,7 @@ import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateStri
 import type { IndexedReminder } from './noteReminders';
 
 function sortable({ path, line, reminder }: IndexedReminder) {
-	return { path, line: line + 1, priority: reminder.priority };
+	return { path, line, priority: reminder.priority };
 }
 
 export function selectDailyReminders(reminders: readonly IndexedReminder[], date: {

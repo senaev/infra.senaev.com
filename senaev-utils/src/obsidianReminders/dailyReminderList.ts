@@ -78,7 +78,7 @@ export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isAct
 export type SortableReminder = {
     priority: ReminderPriority;
     path: string;
-    /** 1-based line number in the file. */
+    /** Line number in the file. Use the same numbering convention for all items in a sort. */
     line: number;
 };
 
