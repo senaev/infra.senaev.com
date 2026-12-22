@@ -1,12 +1,8 @@
-import { readFile } from 'node:fs/promises';
-
-import { PROWLARR_CONFIG_FILE, PROWLARR_URL } from './env';
+import { PROWLARR_API_KEY, PROWLARR_URL } from './env';
 import { logger } from './logger';
 
 // Below the 300 s after which fetch itself fails with an unclear `fetch failed`.
 const SEARCH_TIMEOUT_MS = 290_000;
-
-let cachedApiKey: string | undefined;
 
 export type ProwlarrSearchResult =
     | { type: 'timeout' }
@@ -32,27 +28,6 @@ export interface ProwlarrRelease {
     title?: string;
 }
 
-async function getProwlarrApiKey(): Promise<string> {
-    if (cachedApiKey) {
-        logger.info('✅ Using cached Prowlarr API key');
-
-        return cachedApiKey;
-    }
-
-    logger.info({ configFile: PROWLARR_CONFIG_FILE }, '👉 Reading Prowlarr API key from config file');
-    const config = await readFile(PROWLARR_CONFIG_FILE, 'utf8');
-    const apiKey = config.match(/<ApiKey>([^<]+)<\/ApiKey>/)?.[1];
-
-    if (!apiKey) {
-        throw new Error(`❌ Could not find Prowlarr ApiKey in [${PROWLARR_CONFIG_FILE}] [${config}]`);
-    }
-
-    cachedApiKey = apiKey;
-    logger.info('✅ Read Prowlarr API key from config');
-
-    return apiKey;
-}
-
 async function prowlarrApiCall<T>({
     body,
     method,
@@ -68,14 +43,13 @@ async function prowlarrApiCall<T>({
         method,
         path,
     }, '👉 Calling Prowlarr API');
-    const apiKey = await getProwlarrApiKey();
 
     const response = await fetch(`${PROWLARR_URL}${path}`, {
         method,
         signal,
         headers: {
             'Content-Type': 'application/json',
-            'X-Api-Key': apiKey,
+            'X-Api-Key': PROWLARR_API_KEY,
         },
         ...(body !== undefined && { body: JSON.stringify(body) }),
     });

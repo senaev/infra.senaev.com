@@ -74,6 +74,12 @@ spec:
               value: Etc/UTC
             - name: PROWLARR__AUTH__METHOD
               value: External
+            - name: PROWLARR__AUTH__APIKEY
+              valueFrom:
+                secretKeyRef:
+                  name: senaev-com-kv-secrets
+                  key: PROWLARR_API_KEY
+                  optional: false
           ports:
             - name: webui
               containerPort: {{ .Values.prowlarr.webuiPort }}
@@ -90,6 +96,12 @@ spec:
             - python
             - /scripts/configure-qbittorrent-download-client.py
           env:
+            - name: PROWLARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: senaev-com-kv-secrets
+                  key: PROWLARR_API_KEY
+                  optional: false
             - name: QBITTORRENT_WEBUI_PORT
               value: {{ .Values.qbittorrent.webuiPort | quote }}
             - name: QBITTORRENT_WEBUI_USERNAME
@@ -103,13 +115,13 @@ spec:
             - name: QBITTORRENT_CATEGORY
               value: {{ .Values.prowlarr.qbittorrent.category | quote }}
             - name: FLARESOLVERR_ENABLED
-              value: {{ .Values.prowlarr.flaresolverr.enabled | quote }}
+              value: {{ .Values.prowlarr.byparr.enabled | quote }}
             - name: FLARESOLVERR_URL
-              value: http://flaresolverr:{{ .Values.prowlarr.flaresolverr.port }}
+              value: http://byparr:8191
             - name: FLARESOLVERR_TAG
-              value: {{ .Values.prowlarr.flaresolverr.tag | quote }}
+              value: {{ .Values.prowlarr.byparr.tag | quote }}
             - name: FLARESOLVERR_REQUEST_TIMEOUT_SECONDS
-              value: {{ .Values.prowlarr.flaresolverr.requestTimeoutSeconds | quote }}
+              value: {{ .Values.prowlarr.byparr.requestTimeoutSeconds | quote }}
             {{- range .Values.prowlarr.secretEnv }}
             - name: {{ .name }}
               valueFrom:
@@ -119,9 +131,6 @@ spec:
                   optional: false
             {{- end }}
           volumeMounts:
-            - name: config
-              mountPath: /config
-              readOnly: true
             - name: configure-qbittorrent-download-client
               mountPath: /scripts/configure-qbittorrent-download-client.py
               subPath: configure-qbittorrent-download-client.py
