@@ -2,9 +2,7 @@ import {
     DATE_STRING_PATTERN, type DateString, isDateString,
 } from '../types/Time/DateString/DateString';
 
-import {
-    type ReminderNote, type ReminderSource, hasReminder, renderReminders,
-} from './dailyReminders';
+import type { ReminderNote, ReminderSource } from './dailyReminders';
 import {
     DIARY_CHECK_SECTIONS, diaryCheckOccursOn, hasDiaryCheck, readDiaryChecks,
 } from './diaryChecks';
@@ -18,12 +16,6 @@ import { hasDiaryScore, readDiaryScores } from './diaryScores';
 
 /** Vault-root folder that the daily notes live in, one `YYYY-MM-DD.md` file per day. */
 export const DAILY_NOTE_FOLDER = 'periodic/day/';
-
-/**
- * A line of its own in a daily note: new diary records go right above it, so the records
- * of a day stay in the order they were written. The template puts it at the end of the diary block.
- */
-export const DIARY_RECORD_MARKER = '⬆️ Daily Note ⬆️';
 
 /** The vault-relative path of the daily note of a day, e.g. `periodic/day/2026-08-01.md`. */
 export function dailyNotePath(day: DateString): string {
@@ -62,114 +54,62 @@ export function dailyNotePathForRootNote(path: string): string | null {
     return match?.[1] !== undefined && isDateString(match[1]) ? `${DAILY_NOTE_FOLDER}${match[1]}.md` : null;
 }
 
-/** Whether a note's frontmatter adds something to a new daily note: a reminder, a diary check or a diary score. */
+/** Whether a note's frontmatter adds something to a new daily note: a diary check or a diary score. */
 export function definesDailyNoteContent(frontmatter: ReminderNote['frontmatter']): boolean {
-    return hasReminder(frontmatter) || hasDiaryCheck(frontmatter) || hasDiaryScore(frontmatter);
+    return hasDiaryCheck(frontmatter) || hasDiaryScore(frontmatter);
 }
 
 /**
  * The properties that a new daily note of `day` starts with, empty: the habits that their schedule
  * expects that day, morning first, then day, then evening, and then every diary score, in its order.
- * The paths of all habit notes, with an ended schedule too, so their reminders, which the habits
- * replace, are not written as checkboxes.
  */
-function readTemplateProperties(day: string, source: ReminderSource): { properties: string[]; habitPaths: ReadonlySet<string> } {
+function readTemplateProperties(day: DateString, source: ReminderSource): string[] {
     const onInvalid = (path: string, property: string): void => source.onInvalidReminder?.(path, property);
-    const habits = readDiaryChecks(source.notes, onInvalid);
-    const habitProperties = habits
+    const habitProperties = readDiaryChecks(source.notes, onInvalid)
         .filter((habit) => diaryCheckOccursOn(habit, day))
         .sort((left, right) => DIARY_CHECK_SECTIONS.indexOf(left.section) - DIARY_CHECK_SECTIONS.indexOf(right.section))
         .map(({ property }) => property);
     const scoreProperties = readDiaryScores(source.notes, onInvalid).map(({ property }) => property);
-    const paths = habits.map(({ notePath }) => notePath);
 
-    return {
-        properties: [
-            ...habitProperties,
-            ...scoreProperties,
-        ],
-        habitPaths: new Set(paths),
-    };
-}
-
-/** The body of a new daily note, without frontmatter. */
-function renderDailyNoteBody(day: string, source: ReminderSource, habitPaths: ReadonlySet<string>): string {
-    const path = dailyNotePath(day);
-    const withoutHabits: ReminderSource = {
-        ...source,
-        notes: source.notes.filter((note) => !habitPaths.has(note.path)),
-    };
-    const morning = renderReminders(day, 'morning', withoutHabits, path);
-    const morningSection = morning === '' ? '' : `${morning}\n`;
-    const evening = renderReminders(day, 'evening', withoutHabits, path);
-    const eveningSection = evening === '' ? '' : `\n---\n\n${evening}`;
-
-    return `
-${morningSection}---
-
-${renderReminders(day, 'day', withoutHabits, path)}
----
-
-${DIARY_RECORD_MARKER}
-${eveningSection}`;
+    return [
+        ...habitProperties,
+        ...scoreProperties,
+    ];
 }
 
 /**
- * Adds `property:` lines, with empty values, for each of `properties` that the frontmatter block
- * (`---` … `---`) does not have yet, right before its closing line.
+ * A new daily note: only the empty frontmatter properties of its habits and diary scores, which the
+ * plugin shows as switches and selectors. The text below them is the diary, so the template adds none.
+ * Without habits and scores the note is empty.
  */
-function addEmptyProperties(frontmatter: string, properties: readonly string[]): string {
-    // A key can be quoted in YAML: `shower:`, `"shower":` and `'shower':` are the same property.
-    const missing = properties.filter((property) => !new RegExp(`^(?:${property}|"${property}"|'${property}')[ \\t]*:`, 'mu').test(frontmatter));
-
-    if (missing.length === 0) {
-        return frontmatter;
+export function renderDailyNote(day: DateString, source: ReminderSource): string {
+    if (!isDateString(day)) {
+        throw new Error(`Invalid daily note date: ${day}`);
     }
 
-    const closing = frontmatter.lastIndexOf('---');
-    const lines = missing.map((property) => `${property}:\n`).join('');
+    const properties = readTemplateProperties(day, source);
 
-    return `${frontmatter.slice(0, closing)}${lines}${frontmatter.slice(closing)}`;
+    if (properties.length === 0) {
+        return '';
+    }
+
+    const lines = properties.map((property) => `${property}:\n`).join('');
+
+    return `---\n${lines}---\n`;
+}
+
+/** Whether the note at `path` is a daily note that nothing was written to yet, so the template can fill it. */
+export function isBlankDailyNote(path: string, content: string): boolean {
+    return isDailyNotePath(path) && content.trim() === '';
 }
 
 /**
- * The complete editable daily note; headers and footers remain plugin widgets. The habits and the
- * diary scores are empty frontmatter properties, which the plugin shows as switches and selectors; the other reminders
- * are checkboxes.
+ * Pure transformation of a daily note at `path`: a blank note gets the template. Any other content,
+ * also only frontmatter, and any path that is not a daily note, is returned unchanged: a property that
+ * the owner removed does not come back, and existing text is never replaced.
  */
-export function renderDailyNote(day: string, reminders: ReminderSource = { notes: [] }): string {
-    const { properties, habitPaths } = readTemplateProperties(day, reminders);
-    const body = renderDailyNoteBody(day, reminders, habitPaths);
-
-    return properties.length === 0 ? body : `${addEmptyProperties('---\n---\n', properties)}${body}`;
-}
-
-const FRONTMATTER = /^(---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$))([\s\S]*)$/;
-
-/**
- * Pure, idempotent transformation of a daily note at `path`: a blank note and a note with only
- * frontmatter get the template. Any other content, and any path that is not a daily note, is returned
- * unchanged, so existing user text is never replaced.
- */
-export function initializeDailyNote(path: string, content: string, reminders?: ReminderSource): string {
+export function initializeDailyNote(path: string, content: string, source: ReminderSource): string {
     const day = dailyDateFromPath(path);
 
-    if (day === null) {
-        return content;
-    }
-
-    if (content.trim() === '') {
-        return renderDailyNote(day, reminders);
-    }
-
-    const frontmatter = FRONTMATTER.exec(content);
-
-    if (frontmatter?.[1] !== undefined && frontmatter[2]?.trim() === '') {
-        const source = reminders ?? { notes: [] };
-        const { properties, habitPaths } = readTemplateProperties(day, source);
-
-        return `${addEmptyProperties(frontmatter[1], properties)}\n${renderDailyNoteBody(day, source, habitPaths)}`;
-    }
-
-    return content;
+    return day !== null && isBlankDailyNote(path, content) ? renderDailyNote(day, source) : content;
 }

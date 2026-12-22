@@ -4,11 +4,12 @@ import { createDailyNoteInitializer } from './dailyNoteInitializer';
 import type { ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { readDefinitionNotes } from './definitionNotes';
 import {
+	dailyDateFromPath,
 	dailyNotePathForRootNote,
 	definesDailyNoteContent,
 	isDailyNotePath,
 } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
-import { DAILY_NOTE_FOLDER, getDailyNotePath } from './dailyNotePath';
+import { DAILY_NOTE_FOLDER, formatDailyNoteBasename, getDailyNotePath } from './dailyNotePath';
 
 async function ensureDailyFolder(app: App): Promise<void> {
 	const segments = DAILY_NOTE_FOLDER.split('/').filter(Boolean);
@@ -31,11 +32,10 @@ async function moveRootDailyNote(app: App, file: TFile): Promise<void> {
 	await app.fileManager.renameFile(file, target);
 }
 
-function readReminders(app: App): ReminderSource {
+function readDefinitions(app: App): ReminderSource {
 	return {
 		notes: readDefinitionNotes(app, definesDailyNoteContent),
-		notePaths: app.vault.getMarkdownFiles().map(file => file.path),
-		onInvalidReminder: (path, property) => { console.warn('Invalid daily reminder or habit', path, property); },
+		onInvalidReminder: (path, property) => { console.warn('Invalid diary check or score', path, property); },
 	};
 }
 
@@ -45,17 +45,21 @@ export function registerDailyNoteCreation(plugin: Plugin): void {
 	const initializer = createDailyNoteInitializer<TFile>({
 		read: file => app.vault.read(file),
 		process: (file, transform) => app.vault.process(file, transform),
-	}, () => readReminders(app));
+	}, () => readDefinitions(app));
 	plugin.register(() => initializer.dispose());
 	const initialize = (file: unknown): void => {
 		if (!(file instanceof TFile) || !isDailyNotePath(file.path)) return;
 		void initializer.initialize(file).catch((error: unknown) => {
 			console.error('Daily note initialization failed', error);
-			new Notice('Could not initialize daily note. Reopen it to retry.');
+			new Notice('Could not initialize daily note. See console for details.');
 		});
 	};
-	// Ignore the initial vault enumeration. Opening a blank note explicitly
-	// still initializes it, including a note synced while the plugin was unloaded.
+	// A blank note of today or a later day can be one that was created while the plugin was unloaded. A
+	// blank note of a past day stays as it is: a note without text is a normal daily note.
+	const initializeOpened = (file: TFile | null): void => {
+		const day = file && dailyDateFromPath(file.path);
+		if (day && day >= formatDailyNoteBasename(new Date())) initialize(file);
+	};
 	const moveToDailyFolder = (file: unknown): void => {
 		if (!(file instanceof TFile)) return;
 		void moveRootDailyNote(app, file).catch((error: unknown) => {
@@ -63,13 +67,13 @@ export function registerDailyNoteCreation(plugin: Plugin): void {
 			new Notice(`Could not move daily note to ${DAILY_NOTE_FOLDER}. See console for details.`);
 		});
 	};
+	// Registered after the layout is ready, to ignore the initial vault enumeration.
 	plugin.app.workspace.onLayoutReady(() => {
 		plugin.registerEvent(app.vault.on('create', moveToDailyFolder));
 		plugin.registerEvent(app.vault.on('create', initialize));
-		plugin.registerEvent(app.vault.on('modify', initialize));
 		plugin.registerEvent(app.vault.on('rename', initialize));
-		plugin.registerEvent(app.workspace.on('file-open', initialize));
-		initialize(app.workspace.getActiveFile());
+		plugin.registerEvent(app.workspace.on('file-open', initializeOpened));
+		initializeOpened(app.workspace.getActiveFile());
 	});
 	plugin.addCommand({
 		id: 'open-or-create-daily-note',

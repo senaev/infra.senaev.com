@@ -15,8 +15,8 @@ import { walkVault } from '../access/walkVault';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 /**
- * The notes outside the diary whose frontmatter adds something to a daily note: reminders, diary
- * checks and diary scores. It reads the frontmatter of every note of the vault.
+ * The notes outside the diary whose frontmatter adds something to a daily note: diary checks and
+ * diary scores. It reads the frontmatter of every note of the vault.
  */
 export async function readDailyContentSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
     const { files, errors } = await walkVault(config, '', execution);
@@ -24,7 +24,7 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
     const notes: ReminderNote[] = [];
 
     for (const { path } of errors) {
-        logger.warn({ path }, 'Could not search folder for daily reminders');
+        logger.warn({ path }, 'Could not search folder for diary checks and scores');
     }
 
     for (const path of notePaths) {
@@ -50,18 +50,17 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
             }
         } catch {
             execution.throwIfAborted();
-            logger.warn({ path }, 'Could not read frontmatter for daily reminders');
+            logger.warn({ path }, 'Could not read frontmatter for diary checks and scores');
         }
     }
 
     return {
         notes,
-        notePaths,
         onInvalidReminder: (path, property) => {
             logger.warn({
                 path,
                 property,
-            }, 'Invalid daily reminder');
+            }, 'Invalid diary check or score');
         },
     };
 }

@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 import type { ReminderNote } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { DAILY_NOTE_FOLDER } from './dailyNotePath';
 
-/** Daily notes, plugin files and hidden or package folders never define reminders or metrics. */
+/** Daily notes, plugin files and hidden or package folders never define diary checks or scores. */
 function isDefinitionNotePath(path: string): boolean {
 	return !path.startsWith(DAILY_NOTE_FOLDER) && !path.startsWith('plugins/') &&
 		!path.endsWith('.excalidraw.md') &&

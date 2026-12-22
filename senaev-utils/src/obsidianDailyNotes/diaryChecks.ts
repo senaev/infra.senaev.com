@@ -41,9 +41,9 @@ export type DiaryCheck = {
     section: DiaryCheckSection;
     /** What the daily note shows: `diary_check-label`, or the name of the defining note. */
     label: string;
-    /** A recurrence rule, as `day-reminder-schedule`, or `null` for every day. */
+    /** A recurrence rule (RRULE), or `null` for every day. */
     schedule: string | null;
-    /** A heading template with `{{day}}`, as `day-reminder-heading`, or `null` to open the note. */
+    /** A heading template with `{{day}}`, or `null` to open the note. */
     heading: string | null;
 };
 

@@ -1,8 +1,10 @@
-import { CommandError, invalidArguments } from '../commands/CommandError';
+import { invalidArguments } from '../commands/CommandError';
 
-import { DIARY_RECORD_MARKER } from './dailyNoteTemplate';
-
-export { DIARY_RECORD_MARKER };
+/**
+ * A line that older daily notes have: a diary record goes right above it, so the text below it stays
+ * last. New daily notes do not have it, and their records go at the end.
+ */
+export const DIARY_RECORD_MARKER = '⬆️ Daily Note ⬆️';
 
 const RECORD_TIME_ZONE = 'Europe/Madrid';
 
@@ -83,8 +85,8 @@ function findAnchorLine(content: string, anchor: string): number | undefined {
 }
 
 /**
- * Where the next diary record goes: the start of the `⬆️ Daily Note ⬆️` line, or `undefined`
- * when the note has none.
+ * The start of the `⬆️ Daily Note ⬆️` line of an older daily note, or `undefined` when the note has
+ * none.
  */
 export function findDiaryRecordAnchor(content: string): number | undefined {
     return findAnchorLine(content, DIARY_RECORD_MARKER);
@@ -99,12 +101,12 @@ export function containsAnchorLine(text: string): boolean {
 }
 
 /**
- * Inserts `records`, in order, separated by blank lines and preserving their paragraphs, right
- * above the anchor line (see `findDiaryRecordAnchor`) of the note as it was before this call.
- * Later records land under earlier ones. Throws a `conflict` CommandError when the note has no
- * anchor, and `invalid_arguments` when a record contains an anchor line.
+ * Adds `records`, in order, separated by blank lines and preserving their paragraphs, at the end of
+ * the note, or right above the anchor line (see `findDiaryRecordAnchor`) of a note that has one. Later
+ * records land under earlier ones, and the existing text does not change. Throws `invalid_arguments`
+ * when a record contains an anchor line.
  */
-export function insertDiaryRecords(content: string, records: readonly string[], notePath: string): string {
+export function insertDiaryRecords(content: string, records: readonly string[]): string {
     for (const record of records) {
         if (containsAnchorLine(record)) {
             throw invalidArguments(`A diary record must not contain the line "${DIARY_RECORD_MARKER}"`);
@@ -112,14 +114,6 @@ export function insertDiaryRecords(content: string, records: readonly string[], 
     }
 
     const anchor = findDiaryRecordAnchor(content);
-
-    if (anchor === undefined) {
-        throw new CommandError(
-            'conflict',
-            `Daily note "${notePath}" has no "${DIARY_RECORD_MARKER}" line, so there is no place for the diary record. Add the line where new records should go.`
-        );
-    }
-
     const before = content.slice(0, anchor);
     let separator = '\n\n';
 
@@ -129,7 +123,8 @@ export function insertDiaryRecords(content: string, records: readonly string[], 
         separator = '\n';
     }
 
-    const separatedRecords = records.map((record) => `${record.replace(/^\n+|\n+$/g, '')}\n\n`).join('');
+    const joinedRecords = records.map((record) => record.replace(/^\n+|\n+$/g, '')).join('\n\n');
+    const after = anchor === undefined ? '\n' : `\n\n${content.slice(anchor)}`;
 
-    return `${before}${separator}${separatedRecords}${content.slice(anchor)}`;
+    return `${before}${separator}${joinedRecords}${after}`;
 }

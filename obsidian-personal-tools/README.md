@@ -4,34 +4,28 @@
 
 The daily-note template lives in the `senaev-utils` npm package
 (`src/obsidianDailyNotes/dailyNoteTemplate.ts` in infra.senaev.com), shared with obsidian-sync,
-which creates a missing daily note the same way before it writes a diary record into it. It
-renders reminders from vault note properties alongside the Tasks query and the
-`⬆️ Daily Note ⬆️` line, above which diary records are inserted. Use
-`morning-reminder`, `day-reminder`, or `evening-reminder` for checkbox text. The matching
-`*-reminder-order` property sets ascending numeric order. A daytime reminder can specify an
-RRULE in `day-reminder-schedule`. The daily note filename supplies the calendar date.
-The matching `*-reminder-heading` property links the reminder to a heading of its note, and is a
-template: `{{day}}` is the date of the daily note. With `day-reminder: Work achievements` and
-`day-reminder-heading: "{{day}}"`, the note of 2026-11-25 gets
-`- [ ] [[Work achievements#2026-11-25|Work achievements]]`. An unknown macro, or a heading with
-`#`, `|`, `^`, `[`, `]` or braces, skips the reminder and logs a warning.
+which creates a missing daily note the same way before it writes a diary record into it. A new
+daily note has only frontmatter: an empty property for each diary check that its schedule expects
+that day and for each diary score. The daily note filename supplies the calendar date. The text
+below the properties is the diary; obsidian-sync adds diary records at its end, or above the
+`⬆️ Daily Note ⬆️` line of an older note that has it.
 Header/footer widgets remain separate. To change the
 template, change senaev-utils, wait for the `ci` release, and update the exact version in
 `package.json`, as for the reminder rules below.
 
 There is no template file: `_templates/Daily note template.md` was deleted.
-`registerDailyNoteCreation.ts` handles vault create/modify/rename and workspace file-open
-events after layout readiness, so direct file creation, calendar/Periodic Notes actions, full-path
-links, untitled-note renaming and opening notes synced from another device all work.
+`registerDailyNoteCreation.ts` handles vault create/rename and workspace file-open events after
+layout readiness, so direct file creation, calendar/Periodic Notes actions, full-path links,
+untitled-note renaming and opening notes synced from another device all work.
 Only direct `periodic/day/YYYY-MM-DD.md` files with real calendar dates qualify. A date-named
 note created elsewhere must first be moved into this folder. No whole-vault startup scan occurs.
 The active note is checked once at layout readiness.
 
-Initialization fills whitespace-only files and frontmatter-only files, preserving frontmatter.
-Any other content, including existing body text and checked reminders, is left unchanged. Opening an
-old empty daily note intentionally initializes it. A nonempty note is never regenerated on rename.
-`Vault.process` atomically rechecks content before writing; a preliminary read avoids no-op modify
-loops. Per-file jobs serialize overlapping events and recheck changes received during a write.
+Initialization fills only whitespace-only files. Any other content, also only frontmatter, is left
+unchanged, so a property that you remove does not come back. Opening a blank note fills it only for
+today and later days: a past note without text stays as it is.
+`Vault.process` atomically rechecks content before writing; a preliminary read avoids no-op
+writes. Per-file jobs serialize overlapping events and recheck changes received during a write.
 Unload cancels pending work; failed work can be retried by reopening the note.
 
 The command **Senaev Personal Tools: Open or create today’s daily note** works without Periodic
@@ -40,10 +34,9 @@ The old Templater daily folder rule and `dailyBody.js` are removed. Templater st
 manual insertion of the three static interview templates; their migration is a separate change.
 The manifest requires Obsidian 1.4.0 for the atomic processing and folder APIs.
 
-Validation: run lint, typecheck, tests and build. The template itself is tested in senaev-utils,
-against fixtures captured from the retired template/script. For manual desktop
+Validation: run lint, typecheck, tests and build. The template itself is tested in senaev-utils. For manual desktop
 and mobile QA, create a daily note via Periodic Notes/calendar, a full-path link, file explorer,
-rename/move, and the personal command; reopen it and check that reminder completion persists.
+rename/move, and the personal command; reopen it and check that a diary check persists.
 Also open a synced note with diary content and verify that it is untouched.
 
 

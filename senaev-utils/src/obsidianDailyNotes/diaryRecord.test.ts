@@ -12,8 +12,6 @@ import {
     insertDiaryRecords,
 } from './diaryRecord';
 
-const PATH = 'periodic/day/2026-11-18.md';
-
 describe('formatRecordTimestamp', () => {
     it('formats the time in Europe/Madrid with a colon', () => {
         const formattedRecordTimestamp = formatRecordTimestamp(new Date('2026-09-28T22:05:09Z'));
@@ -39,8 +37,8 @@ describe('DIARY_RECORD_MIC', () => {
 describe('insertDiaryRecords', () => {
     it('puts records above the marker, in the order they are added', () => {
         const note = `Morning\n${DIARY_RECORD_MARKER}\nEnd\n`;
-        const once = insertDiaryRecords(note, ['A ✍️'], PATH);
-        const twice = insertDiaryRecords(once, ['B ✍️'], PATH);
+        const once = insertDiaryRecords(note, ['A ✍️']);
+        const twice = insertDiaryRecords(once, ['B ✍️']);
 
         expect(once).toBe(`Morning\n\nA ✍️\n\n${DIARY_RECORD_MARKER}\nEnd\n`);
         expect(twice).toBe(`Morning\n\nA ✍️\n\nB ✍️\n\n${DIARY_RECORD_MARKER}\nEnd\n`);
@@ -49,40 +47,59 @@ describe('insertDiaryRecords', () => {
     it('accepts the marker without the emoji variation selector and with spaces around', () => {
         const note = 'Text\n\n  ⬆ Daily Note ⬆ \n';
 
-        const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️'], PATH);
+        const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️']);
 
         expect(insertDiaryRecordsResult).toBe('Text\n\nA ✍️\n\n  ⬆ Daily Note ⬆ \n');
     });
 
-    it('puts the records of a new daily note at the end of the diary block, above the marker', () => {
-        const note = renderDailyNote('2026-11-18');
-        const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️'], PATH);
-        const result = insertDiaryRecords(insertDiaryRecordsResult, ['B ✍️'], PATH);
+    it('puts the records of a new daily note under its properties, in the order they are added', () => {
+        const note = renderDailyNote('2026-11-18', {
+            notes: [
+                {
+                    path: 'Mood.md',
+                    frontmatter: { diary_score: 'mood' },
+                },
+            ],
+        });
+        const once = insertDiaryRecords(note, ['A ✍️']);
+        const twice = insertDiaryRecords(once, ['B ✍️']);
 
-        expect(result).toContain(`\n---\n\nA ✍️\n\nB ✍️\n\n${DIARY_RECORD_MARKER}\n`);
-        const updatedText = result.replace('\nA ✍️\n\nB ✍️\n', '');
+        expect(once).toBe('---\ndiary_score-mood:\n---\n\nA ✍️\n');
+        expect(twice).toBe('---\ndiary_score-mood:\n---\n\nA ✍️\n\nB ✍️\n');
+    });
 
-        expect(updatedText).toBe(note);
+    it('adds a record at the end of a note without the marker and keeps its text', () => {
+        for (const [
+            note,
+            expected,
+        ] of [
+                [
+                    '',
+                    'A ✍️\n',
+                ],
+                [
+                    'Text',
+                    'Text\n\nA ✍️\n',
+                ],
+                [
+                    'Text\n',
+                    'Text\n\nA ✍️\n',
+                ],
+                [
+                    'Text\n\n',
+                    'Text\n\nA ✍️\n',
+                ],
+            ] as const) {
+            const updated = insertDiaryRecords(note, ['A ✍️']);
+
+            expect(updated).toBe(expected);
+        }
     });
 
     it('works when the marker starts the note', () => {
-        const insertDiaryRecordsResult = insertDiaryRecords(DIARY_RECORD_MARKER, ['\nA ✍️\n'], PATH);
+        const insertDiaryRecordsResult = insertDiaryRecords(DIARY_RECORD_MARKER, ['\nA ✍️\n']);
 
         expect(insertDiaryRecordsResult).toBe(`A ✍️\n\n${DIARY_RECORD_MARKER}`);
-    });
-
-    it('fails when the note has no marker, also when only the old stream embed is there', () => {
-        for (const note of [
-            'Text\n',
-            'Before\n---\n![[daily_note_stream]]\nAfter\n',
-        ]) {
-            const expectedObject = expect.objectContaining({
-                code: 'conflict',
-                message: expect.stringContaining(PATH) as unknown,
-            });
-
-            expect(() => insertDiaryRecords(note, ['A ✍️'], PATH)).toThrow(expectedObject);
-        }
     });
 
     it('ignores markers inside code blocks and inside prose', () => {
@@ -99,7 +116,7 @@ describe('insertDiaryRecords', () => {
         const insertDiaryRecordsResult = insertDiaryRecords(note, [
             'A ✍️',
             'B ✍️',
-        ], PATH);
+        ]);
 
         expect(insertDiaryRecordsResult).toBe(`Text\n\nA ✍️\n\nB ✍️\n\n${DIARY_RECORD_MARKER}\n`);
     });
@@ -116,10 +133,10 @@ describe('insertDiaryRecords', () => {
             expect(() => insertDiaryRecords(note, [
                 'ok ✍️',
                 record,
-            ], PATH)).toThrow(expectedObject);
+            ])).toThrow(expectedObject);
         }
 
-        const insertDiaryRecordsResult = insertDiaryRecords(note, [`Mention ${DIARY_RECORD_MARKER} inside a line ✍️`], PATH);
+        const insertDiaryRecordsResult = insertDiaryRecords(note, [`Mention ${DIARY_RECORD_MARKER} inside a line ✍️`]);
 
         expect(insertDiaryRecordsResult).toContain('Mention');
     });
@@ -145,7 +162,7 @@ describe('insertDiaryRecords', () => {
 
         const note = `    ${DIARY_RECORD_MARKER}\n${DIARY_RECORD_MARKER}\n`;
 
-        const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️'], PATH);
+        const insertDiaryRecordsResult = insertDiaryRecords(note, ['A ✍️']);
 
         expect(insertDiaryRecordsResult).toBe(`    ${DIARY_RECORD_MARKER}\n\nA ✍️\n\n${DIARY_RECORD_MARKER}\n`);
     });
