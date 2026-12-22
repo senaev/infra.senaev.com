@@ -1,0 +1,101 @@
+# 2026-12-18 — SQLite files in the Obsidian vault
+
+- [ ] Replace the yearly transaction CSVs in the vault with SQLite files that the Obsidian MCP tools and standard SQLite tools read directly.
+
+## Goal
+
+The finance transactions live in the vault as yearly CSVs, `@senaev/finances/transactions/YYYY.csv`.
+In total that is 12 files (2015–2026), 18,981 rows and 7.87 MB. `obsidian-csv_query` reads them.
+
+The final goal is to keep them as SQLite database files instead:
+
+- **No CSV parsing on every query.** A full-folder `csv_query` takes about 2 s today, and most of
+  that time goes into loading the CSV text into a temporary SQLite database.
+- **A real schema.** Typed columns, indexes and constraints replace all-TEXT columns that need a
+  `CAST` in every query.
+- **Standard tools.** The same files open in `sqlite3`, DB Browser, Datasette, Python and
+  `node:sqlite`.
+- **Less space.** This comes mainly from restructuring `agent_comment`, which is 47% of the data.
+  Plain SQLite alone saves nothing (see [Context](#context)).
+
+Once the CSVs are migrated, the CSV-only code paths in `obsidian-sync/src/vault-tools/csv/` can be
+removed (or kept for small CSVs, depending on Q9).
+
+## Context
+
+- **Where the questions are.** The owner's vault note
+  `projects/2026-12-18-12-58-transactions-csv-to-sqlite.md` holds the measurements and the open
+  questions Q1–Q11, with the owner's answers to come. The vault-side decisions (schema, migration,
+  the old CSVs) are made there. This folder tracks the code side.
+- **Space, measured on a 120-row slice of `2025.csv`:**
+
+  | Format | Share of CSV size |
+  | --- | --- |
+  | SQLite, all TEXT | 107% |
+  | SQLite, typed with lookup tables | 89% |
+  | The same without `agent_comment` | 30% |
+  | CSV with gzip -9 | 18% |
+
+- **The worker subprocess stays.** `node:sqlite` is synchronous and cannot interrupt a running
+  query, so killing a child process (`SIGKILL` at 5 s) is the only reliable deadline. The child
+  also gives the memory caps and the `--permission` file sandbox. The worker never opens a vault
+  file. It gets the bytes on stdin, opens them with `deserialize()` into `:memory:`, and returns
+  an edited image with `serialize()`.
+- **SQLite attaches at most 10 databases to one connection,** and `limits.attach` cannot raise
+  that. So with one file per year, the 12 yearly files cannot all be read in one query.
+- **File layout (Q1).** One file is one database with many tables. The owner wants one file for
+  all transactions if it fits the file size limit, and separate databases if it does not. Obsidian
+  Sync allows 5 MB per file on the Standard plan and 200 MB on Plus
+  ([plans](https://obsidian.md/help/sync/plans)); the vault is on Standard according to our
+  `obsidian-vault-file-too-large` alert, which fires at 4.5 MB. Estimated sizes, from the real row
+  count and column sizes:
+
+  | File | Size |
+  | --- | --- |
+  | Everything in one file | 7.0–7.2 MB |
+  | Transactions without `agent_comment` | 2.4–3.1 MB |
+  | `agent_comment` alone | 4.0 MB |
+
+  So one file with everything does not fit Standard.
+- **Binary files and Obsidian Sync.** Sync cannot merge a binary file, so the last write wins.
+  The files must stay in rollback-journal mode, not WAL, so that no `-wal` or `-shm` sidecars
+  appear in the vault.
+
+## Plan
+
+1. In review: add `obsidian-sqlite_query` next to the unchanged `csv_query`, in four stacked PRs:
+   #569 (shared query runner, merged), #578 (SQLite engine), #571 (hash-checked save), #572 (the
+   tool). The tool does not carry over the SQL limits of `csv_query`.
+   - **Input:** one `.sqlite`, `.sqlite3` or `.db` file, plus up to 9 attached read-only files.
+   - **Access:** `expectedHash` omitted reads, a hash changes the file, `null` creates it.
+   - **SQL:** anything inside the file, one statement or a script: schema changes, `PRAGMA`,
+     `VACUUM`, all built-in functions.
+   - **Save:** atomic, after the whole SQL succeeds and `quick_check` passes. The hash is checked
+     again before the save.
+   - **Denied:** opening files from SQL (`ATTACH`, `VACUUM INTO`, extensions).
+   - **Rejected:** WAL-mode files.
+   - **Code:** `obsidian-sync/src/vault-tools/sqlite/` and `tools/sqliteQueryTool.ts`. The parts
+     shared with `csv_query` are in `vault-tools/queryWorker/`.
+2. Get the owner's answers to Q1–Q11 in the vault note.
+3. Write the schema (tables, types, constraints, indexes) and the mapping of every CSV column and
+   `agent_comment` pattern to it.
+4. Write a conversion script and run it on one year (2015) first. Check the row counts, the sums
+   per currency and account, and a round trip of every value against the CSV. Then convert all
+   years.
+5. Adjust the tool to the answers to Q2 (file extension) and Q9 (tool name and CSV support).
+6. Update the vault notes that describe `csv_query`, starting with `My Finances Framework`.
+7. Remove the CSV-only code paths if Q9 says so, and handle the old CSVs as Q10 says.
+
+## Verification
+
+- `npm run simple-checks` passes. The tests cover reads across files, changes and their hash
+  checks, creating a file, constraint errors, and the denied statements.
+- After a deploy, ask ChatGPT or Claude Code to use `obsidian-sqlite_query` in the vault:
+  - create a test `.sqlite` file;
+  - read it;
+  - change it with `expectedHash`;
+  - try a change without `expectedHash`, which must be refused.
+
+  Then check the `📓 Obsidian MCP message` logs of cluster-helper.
+- After the migration, the same reports from `My Finances Framework` give the same totals from
+  the SQLite files as from the CSVs.

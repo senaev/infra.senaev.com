@@ -1,0 +1,108 @@
+# Worklog — SQLite files in the Obsidian vault
+
+## 2026-12-22 19:40 — Limits of the CSV tool dropped, file size checked
+
+On 2026-12-22 the owner decided in Claude Code that the SQLite tool should not inherit the limits
+of `csv_query`, and approved the rework. This answers Q8: the tool allows any SQL inside the file,
+and can create files. #578, #571 and #572 were reworked:
+
+- **Dropped:** the DML-only and single-statement rules, the `RETURNING` ban, the function
+  allowlist, the ban on creating files, and the `databases[]` input.
+- **Kept, because they protect the vault and the service:** the subprocess killed after 5 s with
+  memory caps, no file access from SQL, the hash check with an atomic save, `quick_check`, no WAL,
+  capped responses, and changes to one file per call.
+- SQLite error messages now reach the caller as they are; the server does not log them.
+
+Checked by hand with the real sandboxed subprocess: `VACUUM INTO` a file is denied and creates
+nothing, `DELETE` with `VACUUM` returns the image in 36 ms, and a runaway query is killed after
+5007 ms.
+
+The owner approved #569 and it is merged.
+
+On Q1 the owner decided the same day: one file for everything if it fits the size limit, separate
+databases if not. The limit was assumed to be 10 MB. A check found 5 MB per file on Obsidian Sync
+Standard, and about 7.2 MB for one file with everything, so it does not fit. The split is still
+to be chosen by the owner.
+
+## 2026-12-22 16:10 — The engine PR #570 became #578
+
+The review loop ran `gh pr merge 570 --auto --squash` while #570's base was the #569 branch.
+Nothing blocked a merge into that branch, so GitHub merged #570 into it at once, without the
+owner's approval. Claude undid it by resetting `sqlite-1-shared-query-runner` to its own commit
+(`85a2fb64`), pushed the engine branch again and opened #578 with the same reviewed code
+(`e6df4877`). #571 now targets that branch again.
+
+Rule from this: auto-merge is enabled only on a PR whose base is `main`. A stacked PR gets it
+after GitHub retargets it to `main`.
+
+Codex review of the stack brought these accepted fixes:
+
+- **Schema names are quoted** through a shared `quoteSqlIdentifier.cjs`, so a name cannot inject
+  SQL into `ATTACH`.
+- **Edit errors keep their SQLite message only for schema constraint errors,** recognized by the
+  extended error code. A trigger's `RAISE()` text, which can contain stored values, gets the
+  generic error.
+- **Shared test helpers:** the SQLite test database builder and the in-process test adapter of
+  both query workers.
+
+## 2026-12-22 15:25 — PR #512 split into small PRs
+
+On 2026-12-22 the owner said in Claude Code that #512 was too big and asked to split it into
+small, semantically independent PRs. #512 was rebased onto `main` and split as follows:
+
+| PR | Content | Based on |
+| --- | --- | --- |
+| #569 | The sandboxed runner, function allowlist and SQL argument checks move out of `csv_query` into `vault-tools/queryWorker/` (no behavior change) | `main` |
+| #570 | The SQLite engine (`sqliteQueryWorker.cjs`, `runSqliteQuery.ts`) with its own in-process tests | #569 |
+| #571 | `publishSqlite`: hash-checked atomic save, with tests for save, conflict and size limit | #570 |
+| #572 | The `obsidian-sqlite_query` tool and its registration | #571 |
+| this PR | This project folder | `main` |
+
+The engine's behavior tests moved from the tool test into #570, so the tool test in #572
+covers only file handling and arguments.
+
+#512 was closed in favor of these PRs.
+
+## 2026-12-18 21:35 — Project added to PR #512
+
+On 2026-12-18 the owner asked in Claude Code to add this project to the PR. It describes what we
+are doing, what is done, and the final goal.
+
+## 2026-12-18 20:21 — Codex review: two fixes
+
+Codex reviewed 38280870 and left two comments. Both were accepted and fixed in d7da4b7f:
+
+- **An edit through a view with an `INSTEAD OF` trigger was dropped.** SQLite reported 0 changed
+  rows, so the edit was not saved. The worker now compares `total_changes()` before and after the
+  statement.
+- **An edit could grow a file past the 25 MiB read limit (`MAX_FILE_BYTES`).** After that the tool
+  could not open the file again. `publishSqlite` now refuses such an image with `file_too_large`
+  before it takes the lock.
+
+CI is green. Both threads are resolved. Codex had not reviewed d7da4b7f within 10 minutes.
+
+## 2026-12-18 15:25 — Additive tool, Q1–Q11 left open
+
+On 2026-12-18 the owner asked in Claude Code to create a PR for the SQLite work while Q1–Q11 in
+the vault note are still open. Claude chose to add `obsidian-sqlite_query` next to `csv_query`
+rather than replace it, so that no answer is decided in code.
+
+The defaults below hold only until the owner answers:
+
+- extensions `.sqlite`, `.sqlite3` and `.db` (Q2);
+- data-only DML, with no schema changes and no file creation (Q8);
+- a separate tool name (Q9).
+
+Checked by hand with the real sandboxed subprocess:
+
+- a read took about 34 ms;
+- an edit returned the serialized database;
+- a runaway recursive CTE was killed after 5065 ms.
+
+A check found that SQLite attaches at most 10 databases to one connection, so the 12 yearly files
+cannot all be read in one query. This was recorded as input to Q1.
+
+## 2026-12-18 12:58 — Analysis in the vault
+
+These were read-only measurements on the vault. The results and Q1–Q11 are in the vault note
+`projects/2026-12-18-12-58-transactions-csv-to-sqlite.md`. Nothing in the vault changed.
