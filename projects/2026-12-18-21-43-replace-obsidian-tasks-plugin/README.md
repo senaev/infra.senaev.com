@@ -53,8 +53,8 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 
 ### Vault survey before the diary migration (2026-12-22, through the Obsidian MCP tools)
 
-- No note has a ```` ```tasks ```` block any more, and none calls `window.senaevPersonalTools`: the 772
-  blocks are already gone from the 961 daily notes.
+- No note has a ```` ```tasks ```` block any more, and none calls `window.senaevPersonalTools`: the
+  owner removed the 772 blocks from the daily notes by hand on 2026-12-22.
 - Daily notes have 789 checkboxes, all closed and without a due date; 224 have a ✅/❌ date.
 - What is left of the templates in daily notes: a `# YYYY-MM-DD` heading in 804 notes, the
   `⬆️ Daily Note ⬆️` marker in 33, `---` separators, blank lines, and in 2024 notes the headings
@@ -75,8 +75,8 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 
 ## Decisions
 
-- Daily notes end up with the diary text only (owner, 2026-12-22). Old ```` ```tasks ```` blocks were to
-  be deleted by the migration; they are already gone.
+- Daily notes end up with the diary text only (owner, 2026-12-22). The owner
+  removed the old ```` ```tasks ```` blocks by hand.
 - Ordinary diary checkboxes have moved to diary tracking. Real reminder lines found in diary notes
   are eligible for the daily list under the shared due date, status, and priority rules.
 - `tools/Obsidian/Obsidian Tasks Plugin.md` stays as it is and is not supported: it stops working.
@@ -88,13 +88,12 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 - A recurring reminder gets its next occurrence only when done, not when cancelled, as in Tasks
   and the MCP tools.
 
-### Open: what the migration does with old content
+### Open: the leftovers in old daily notes
 
-1. **The 789 closed checkboxes.** Recommended: keep them where they are. They are history, they do not
-   show in today's list, and the reminder calendars need the daily note to know their day: moving them
-   to another note empties those calendars for 2024 and 2025.
-2. **The 2024 headings** (`## Start`, `## What happened`, …). Recommended: remove only a heading with
-   nothing under it, keep the others, because they divide text that the owner wrote.
+Date headings, `---` separators, blank lines, the marker, the 2024 headings and 789 closed checkboxes
+(see the survey). They break nothing. Recommended: leave the old notes as they are, and only stop
+writing separators and the marker into new ones. If the owner wants them cleaned too, keep the closed
+checkboxes: the reminder calendars need the daily note to know their day.
 
 ## Plan
 
@@ -109,25 +108,19 @@ Done:
 
 Next, in this order:
 
-1. [ ] **Dry run** of the migration, read-only: what it would remove from each daily note, with every
-   checkbox and heading kept. How to run it is open: the owner rejected the first run through
-   node-shell on 2026-12-22. The owner also decides the two open points above.
-2. [ ] **New format in the code**, before any note changes. Otherwise a diary record fails in a migrated
-   note, and the plugin puts the separators back into a note without text.
-   - A diary record goes at the end of the note, or above the marker while the note still has one.
+1. [ ] **New daily notes without separators and the marker.**
+   - A diary record goes at the end of the note, or above the marker when the note has one.
    - A new daily note has only its frontmatter properties. The properties are added when the note is
      created, not each time a past note without text is opened or changed.
    - Remove the `*-reminder` checkboxes from the template, as no note defines them.
-   - Update the plugin on every device before step 3: an older version writes the old template.
-3. [ ] **Migrate the daily notes** with the reviewed rules: first a few notes, then the rest. Before it,
-   a full copy of `periodic/day/`; each note is written only if it did not change since it was read.
-   Then remove the marker support.
-4. [ ] **List reminders of daily notes**: remove the `periodic/` exclusion from the shared filter. All
-   of them are closed, so only past daily notes change: they list the checkboxes closed on that day.
-5. [ ] **Remove `window.senaevPersonalTools`** and its adapters. Nothing in the vault calls it, so this
-   does not wait for the other steps.
-6. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
+2. [ ] **List reminders of daily notes**: remove the `periodic/` exclusion from the shared filter. All
+   of them are closed, so a daily note then also lists the diary checkboxes closed on its day.
+3. [ ] **Remove `window.senaevPersonalTools`** and its adapters. Nothing in the vault calls it.
+4. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
    vault `AGENTS.md`, which links to the Tasks documentation for the reminder syntax.
+5. [ ] Optional, if the owner asks: **clean the leftovers in old daily notes**. Only after step 1 is
+   deployed and the plugin is updated on every device: before that, a diary record fails in a note
+   without the marker, and the plugin puts the separators back into a note without text.
 
 ## Verification
 
@@ -140,7 +133,7 @@ pre-release that also handles ```` ```tasks ```` blocks.
   removes them. A recurring reminder gets its next line below with the next date.
 - The three commands work on the cursor line; the edit window parses "next week",
   "15th of December", "next year".
-- A new daily note and a migrated daily note both contain only the diary text. Diary entries append
+- A new daily note contains only its properties and the diary text. Diary entries append
   in order, and widgets show the same reminder and tracking history without generated markers or
   separators in the files.
 - A valid reminder kept in a diary test note can appear under the normal filter rules in Reading

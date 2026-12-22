@@ -1,6 +1,6 @@
 # Worklog
 
-## 2026-12-22 10:41 — Daily list released; survey and dry run before the diary migration
+## 2026-12-22 10:41 — Daily list released; the owner cleaned the daily notes by hand
 
 PR #553 is merged and released as plugin 0.1.73: the daily list is a widget, and the template has no
 ```` ```tasks ```` block. The owner asked for `source` in the shared metadata, so the list shows
@@ -17,19 +17,20 @@ reminders in periodic/:           "total":789, open 0, with a closed date 224, w
 "*-reminder:" properties:         "matchedFiles":0
 ```
 
-The ```` ```tasks ```` blocks are already gone, so the migration only has separators, the marker, date
-headings and blank lines to remove. Two findings changed the order of the plan:
+The owner said in the chat that they already did the cleanup by hand: the ```` ```tasks ```` blocks are gone
+(the checked notes were modified at 08:29 UTC). The survey shows what is left: separators, the marker,
+date headings, blank lines, the 2024 headings and closed checkboxes. Nothing breaks because of them, so
+the agent made the migration of old notes optional. The owner decides.
+
+Findings that shape the next steps:
 
 - The plugin applies the template on every change of a daily note without text, and a diary record needs
-  the marker. So the code learns the new format before any note changes.
-- The reminder calendars take the day of a checkbox from its daily note. Moving the 789 closed
-  checkboxes out, as the plan said, would empty those calendars. The agent recommends keeping them; the
-  owner decides.
+  the marker. So the code must learn the new format before the marker leaves any note.
+- The reminder calendars take the day of a checkbox from its daily note. Moving the closed checkboxes
+  out, as the plan said, would empty those calendars.
 
-The agent wrote a read-only dry-run script that prints counts and dates only, and tested it on made-up
-notes in the shapes of 2024, 2025 and 2026: no text line lost, and a second pass changes nothing. The
-owner rejected the node-shell request to run it on the vault (`"completionReason":"user_rejected"`),
-without a reason, so it did not run and there are no per-note numbers. The script is not in the repo.
+The agent also asked through node-shell to run a read-only script that counts the leftovers in each
+note. The owner rejected it (`"completionReason":"user_rejected"`), so it did not run.
 
 ## 2026-12-22 07:59 — Diary files will contain only their text
 
