@@ -1,5 +1,34 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-22 22:49 — Databases created from the real CSVs
+
+#571, #572 and #579 (the conversion script) are merged and deployed. The deploy run of #579 failed
+only because the merge of #572 superseded it; the next run deployed both.
+
+The script ran in the obsidian-sync pod through node-shell: `check 2015`, `check`, and, after the
+owner saw the report and agreed in Claude Code, `save`.
+
+- All 18,981 rows match, and every CSV rebuilt from the databases has the same bytes.
+- The hashes of the 12 CSVs are the same before and after.
+- The hashes of the saved files are the same as in the report of `check`.
+- The logs of obsidian-sync show `Upload complete` for the three files.
+
+Not done yet: `obsidian-sqlite_query` was not tried through MCP, because the Claude Code session
+had loaded its tool list before the deploy.
+
+## 2026-12-22 20:07 — Final layout and the conversion script
+
+On 2026-12-22 the owner decided in Claude Code:
+
+- **Layout:** one transactions file for all years, and the comments word for word in two more
+  files, up to 2021 and from 2022. Everything in one file does not fit the 5 MB of Sync Standard.
+- **Schema:** lookup tables for categories, accounts and imports with a ready-made view, whole
+  cents, dates as they are, a permanent id, and the `.sqlite` extension.
+- **CSVs:** they stay for now. No row may be lost or duplicated.
+
+#579 adds the script. It rebuilds every CSV row from the databases and compares all 18 columns as
+exact text.
+
 ## 2026-12-22 19:40 — Limits of the CSV tool dropped, file size checked
 
 On 2026-12-22 the owner decided in Claude Code that the SQLite tool should not inherit the limits
