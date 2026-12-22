@@ -6,6 +6,14 @@ export const VAULT_COMMAND_ARGUMENTS = {
         'params',
         'maxRows',
     ],
+    sqlite_query: [
+        'path',
+        'expectedHash',
+        'sql',
+        'params',
+        'maxRows',
+        'attach',
+    ],
     download: ['path'],
     download_chunk: [
         'path',

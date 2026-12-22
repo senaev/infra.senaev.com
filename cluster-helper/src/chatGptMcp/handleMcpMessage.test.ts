@@ -84,6 +84,7 @@ describe('handleMcpMessage', () => {
 
         expect(mappedItems).toEqual([
             'obsidian-csv_query',
+            'obsidian-sqlite_query',
             'obsidian-download',
             'obsidian-download_chunk',
             'obsidian-upload',
