@@ -25,6 +25,9 @@ export const DAILY_NOTE_FOLDER = 'periodic/day/';
  */
 export const DIARY_RECORD_MARKER = '⬆️ Daily Note ⬆️';
 
+export const DAILY_REMINDER_QUERY = `filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})
+sort by function window.senaevPersonalTools.sortKeyForDaily({task})`;
+
 /** The vault-relative path of the daily note of a day, e.g. `periodic/day/2026-08-01.md`. */
 export function dailyNotePath(day: DateString): string {
     if (!isDateString(day)) {
@@ -104,8 +107,7 @@ function renderDailyNoteBody(day: string, source: ReminderSource, habitPaths: Re
 
     return `
 ${renderReminders(day, 'morning', withoutHabits, path)}\`\`\`tasks
-filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})
-sort by function window.senaevPersonalTools.sortKeyForDaily({task})
+${DAILY_REMINDER_QUERY}
 \`\`\`
 
 ---

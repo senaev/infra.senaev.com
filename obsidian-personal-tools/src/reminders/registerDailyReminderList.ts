@@ -1,5 +1,5 @@
 import { Component, Keymap, MarkdownRenderChild, MarkdownRenderer, TFile, type App, type Plugin } from 'obsidian';
-import { dailyDateFromPath, dailyNoteDayChecksLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { DAILY_REMINDER_QUERY, dailyDateFromPath, dailyNoteDayChecksLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { parseMarkdown } from 'senaev-utils/src/obsidianMarkdown/parseMarkdown';
 import { CLOSED_EMOJI, DUE_DATE_EMOJI, PRIORITY_EMOJI, RECURRENCE_EMOJI, type ReminderFields } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { isActiveDailyDateFromToday } from './activeDailyDate';
@@ -7,8 +7,19 @@ import type { IndexedReminder } from './noteReminders';
 import { selectDailyReminders } from './selectDailyReminders';
 import type { VaultRemindersIndex } from './vaultRemindersIndex';
 
-function hasTasksQuery(content: string): boolean {
-	return parseMarkdown(content).children.some((node) => node.type === 'code' && node.lang === 'tasks');
+const DAILY_REMINDER_QUERY_COMPACT = DAILY_REMINDER_QUERY.replace(/\s+/gu, '');
+
+function isDailyReminderQuery(source: string): boolean {
+	return source.replace('filterTasksForDaily', 'filterRemindersForDaily').replace(/\s+/gu, '') === DAILY_REMINDER_QUERY_COMPACT;
+}
+
+function dailyReminderQueryLine(content: string): number | null {
+	const node = parseMarkdown(content).children.find((node) => (
+		node.type === 'code' && node.lang === 'tasks' && isDailyReminderQuery(node.value)
+	));
+	if (node?.position === undefined) return null;
+
+	return node.position.start.line - 1;
 }
 
 function fieldsText({ priority, recurrence, dueDate, status, closedDate }: ReminderFields): string {
@@ -64,36 +75,49 @@ export function registerDailyReminderList({ plugin, index }: { plugin: Plugin; i
 	const { app } = plugin;
 	plugin.registerMarkdownPostProcessor((el, ctx) => {
 		const noteDate = dailyDateFromPath(ctx.sourcePath);
-		if (noteDate === null || el.querySelector('hr') === null) return;
+		if (noteDate === null) return;
+
+		const code = el.querySelector('pre > code.language-tasks');
+		const divider = el.querySelector('hr');
+		if (code === null && divider === null) return;
 
 		const initial = ctx.getSectionInfo(el);
 		if (initial === null) return;
 
-		const line = dailyNoteDayChecksLine(initial.text);
-		if (line === null || line < initial.lineStart || line > initial.lineEnd) return;
+		const includes = (line: number | null): boolean => (
+			line !== null && line >= initial.lineStart && line <= initial.lineEnd
+		);
+		const queryLine = dailyReminderQueryLine(initial.text);
+		const query = code !== null && includes(queryLine) && isDailyReminderQuery(code.textContent) ? code.parentElement : null;
+		if (query === null && (divider === null || !includes(dailyNoteDayChecksLine(initial.text)))) return;
 
-		const container = el.createDiv({ cls: 'senaev-daily-reminders' });
-		el.prepend(container);
+		const container = el.doc.createElement('div');
+		container.addClass('senaev-daily-reminders');
+		if (query !== null) {
+			query.replaceWith(container);
+		} else {
+			divider?.before(container);
+		}
 		const child = new MarkdownRenderChild(container);
 		const { win, doc } = el;
 		let entries: Component | null = null;
 		let previousKey: string | null = null;
 		let content = initial.text;
-		let hasLegacyQuery = hasTasksQuery(content);
+		let showList = query !== null || queryLine === null;
 
 		const render = () => {
-			const reminders = !hasLegacyQuery && index.isReady ? selectDailyReminders(index.all(), {
+			const reminders = showList && index.isReady ? selectDailyReminders(index.all(), {
 				noteDate,
 				isActiveNote: isActiveDailyDateFromToday(noteDate),
 			}) : null;
-			const key = hasLegacyQuery ? '' : JSON.stringify(reminders?.map(({ path, line, raw }) => [path, line, raw]) ?? null);
+			const key = showList ? JSON.stringify(reminders?.map(({ path, line, raw }) => [path, line, raw]) ?? null) : '';
 			if (key === previousKey) return;
 			previousKey = key;
 
 			if (entries !== null) child.removeChild(entries);
 			entries = null;
 			container.empty();
-			if (hasLegacyQuery) return;
+			if (!showList) return;
 			if (reminders === null) {
 				container.setText('Loading reminders…');
 				return;
@@ -122,11 +146,11 @@ export function registerDailyReminderList({ plugin, index }: { plugin: Plugin; i
 		child.registerEvent(app.metadataCache.on('changed', (file, data) => {
 			if (file.path !== ctx.sourcePath || data === content) return;
 			content = data;
-			hasLegacyQuery = hasTasksQuery(data);
+			if (query === null) showList = dailyReminderQueryLine(data) === null;
 			render();
 		}));
 		child.register(index.onChange(render));
 		ctx.addChild(child);
 		refresh();
-	});
+	}, -1); // Replace the standard daily query before the Tasks code-block processor runs.
 }
