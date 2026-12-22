@@ -53,6 +53,7 @@ it('lets the worker read only its own code and the shared function list', async 
     expect(result).toEqual({ rows: [[1]] });
     const worker = join(__dirname, 'sqliteQueryWorker.cjs');
     const functions = join(__dirname, '..', 'queryWorker', 'allowedSqlFunctions.cjs');
+    const quoting = join(__dirname, '..', 'queryWorker', 'quoteSqlIdentifier.cjs');
     const options = expect.objectContaining({
         env: {
             NODE_NO_WARNINGS: '1',
@@ -64,6 +65,7 @@ it('lets the worker read only its own code and the shared function list', async 
         '--permission',
         `--allow-fs-read=${worker}`,
         `--allow-fs-read=${functions}`,
+        `--allow-fs-read=${quoting}`,
         '--max-old-space-size=64',
         '--disable-proto=throw',
         worker,

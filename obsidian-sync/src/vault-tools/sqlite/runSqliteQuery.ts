@@ -28,7 +28,10 @@ export type SqliteQueryResult = {
 export async function runSqliteQuery(input: SqliteQueryInput, execution: CommandExecution): Promise<SqliteQueryResult> {
     return await runQueryWorker<SqliteQueryResult>({
         worker: join(__dirname, 'sqliteQueryWorker.cjs'),
-        readablePaths: [join(__dirname, '..', 'queryWorker', 'allowedSqlFunctions.cjs')],
+        readablePaths: [
+            join(__dirname, '..', 'queryWorker', 'allowedSqlFunctions.cjs'),
+            join(__dirname, '..', 'queryWorker', 'quoteSqlIdentifier.cjs'),
+        ],
         input,
         maxOutputBytes: input.writable === null ? 263000 : 65000000,
         label: 'SQLite query',

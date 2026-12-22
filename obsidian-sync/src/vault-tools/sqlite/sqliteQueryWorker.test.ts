@@ -112,6 +112,25 @@ it('reads typed values across the attached databases', () => {
     });
 });
 
+it('quotes a schema name instead of running SQL from it', () => {
+    const name = 'odd"; PRAGMA query_only=ON; --';
+    const reply = run('UPDATE "odd""; PRAGMA query_only=ON; --".transactions SET amount_cents = 0', {
+        databases: [
+            {
+                name,
+                base64: y2024,
+            },
+        ],
+        writable: name,
+    });
+
+    expect(reply.result).toMatchObject({ affectedRows: 1 });
+    const edited = reply.result!.database!;
+    const rows = readImage(edited, 'SELECT amount_cents FROM transactions');
+
+    expect(rows).toEqual([{ amount_cents: 0 }]);
+});
+
 it('reads the schema and stops at maxRows', () => {
     const reply = run('SELECT type, name FROM y2025.sqlite_schema UNION ALL SELECT \'row\', occurred FROM y2025.transactions', { maxRows: 2 });
 

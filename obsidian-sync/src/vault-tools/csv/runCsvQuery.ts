@@ -40,6 +40,7 @@ export async function runCsvQuery(input: CsvQueryInput, execution: CommandExecut
         worker: join(__dirname, 'queryWorker.cjs'),
         readablePaths: [
             join(__dirname, '..', 'queryWorker', 'allowedSqlFunctions.cjs'),
+            join(__dirname, '..', 'queryWorker', 'quoteSqlIdentifier.cjs'),
             parser,
             stringifier,
         ],
