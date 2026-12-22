@@ -4,34 +4,16 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 
 import type { SqliteQueryInput, SqliteQueryResult } from './runSqliteQuery';
+import { transactionsDatabase, type SerializableDatabase } from './test-utils/transactionsDatabase.test-util';
 
 type WorkerReply = { error?: string; result?: SqliteQueryResult };
 
 // The engine runs in the test process; runSqliteQuery.test.ts covers the subprocess.
 const { execute } = createRequire(__filename)('./sqliteQueryWorker.cjs') as { execute: (input: SqliteQueryInput) => WorkerReply };
 
-const SCHEMA = `
-CREATE TABLE transactions (
-    id INTEGER PRIMARY KEY,
-    occurred TEXT NOT NULL,
-    amount_cents INTEGER NOT NULL,
-    category TEXT NOT NULL CHECK (category <> '')
-) STRICT;`;
-
-/** Node 24.22 has `serialize()` and `deserialize()`, but @types/node does not declare them yet. */
-type SerializableDatabase = DatabaseSync & {
-    serialize: () => Uint8Array;
-    deserialize: (bytes: Uint8Array) => void;
-};
-
 /** A database image in base64, as the tool sends it to the worker. */
 function image(sql: string): string {
-    const db = new DatabaseSync(':memory:') as SerializableDatabase;
-
-    db.exec(SCHEMA + sql);
-    const bytes = db.serialize();
-
-    db.close();
+    const bytes = transactionsDatabase(sql);
 
     return Buffer.from(bytes).toString('base64');
 }
