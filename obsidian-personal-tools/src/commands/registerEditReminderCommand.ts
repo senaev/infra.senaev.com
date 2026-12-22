@@ -1,8 +1,7 @@
 import { Notice, type Plugin } from 'obsidian';
-import { findReminderFieldsError, parseReminderLine, serializeReminder } from 'senaev-utils/src/obsidianReminders/reminderLine';
-import { applyReminderFieldChanges, createNextReminderOccurrenceOnCompletion } from 'senaev-utils/src/obsidianReminders/reminderStatusChange';
+import { parseReminderLine } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
-import { formatDailyNoteBasename } from '../dailyNote/dailyNotePath';
+import { getReminderEditUpdate } from '../reminders/getReminderEditUpdate';
 import { getReminderEditorChanges } from '../reminders/getReminderEditorChanges';
 import { ReminderModal } from '../reminders/reminderModal';
 
@@ -43,21 +42,10 @@ export function registerEditReminderCommand(plugin: Plugin): void {
 					}
 
 					try {
-						const next = applyReminderFieldChanges({ current, changes, today: formatDailyNoteBasename(new Date()) });
-						const error = findReminderFieldsError(next);
-						if (error !== null) {
-							return error;
-						}
-
-						const nextOccurrence = createNextReminderOccurrenceOnCompletion(current, next);
-						const line = serializeReminder(next);
+						const update = getReminderEditUpdate(current, changes);
 						editor.transaction({
-							changes: getReminderEditorChanges({
-								editor,
-								line: cursor.line,
-								update: { line, nextOccurrence: nextOccurrence === null ? null : serializeReminder(nextOccurrence) },
-							}),
-							selection: { from: { line: cursor.line, ch: Math.min(cursor.ch, line.length) } },
+							changes: getReminderEditorChanges({ editor, line: cursor.line, update }),
+							selection: { from: { line: cursor.line, ch: Math.min(cursor.ch, update.line.length) } },
 						});
 						return null;
 					} catch (error) {

@@ -519,3 +519,16 @@ body:not(.is-mobile) .senaev-week-navbar {
 	color: var(--text-muted);
 	text-decoration: line-through;
 }
+
+.senaev-daily-reminder > button.senaev-daily-reminder-edit {
+	--icon-size: var(--icon-xs);
+	display: inline-flex;
+	height: auto;
+	padding: var(--size-2-1);
+	vertical-align: middle;
+	cursor: pointer;
+}
+
+.is-phone .senaev-daily-reminder > button.senaev-daily-reminder-edit {
+	padding: var(--size-2-3);
+}

@@ -1,12 +1,32 @@
-import { Component, Keymap, MarkdownRenderChild, MarkdownRenderer, Notice, TFile, type App } from 'obsidian';
+import { Component, Keymap, MarkdownRenderChild, MarkdownRenderer, Notice, setIcon, TFile, type App } from 'obsidian';
 import { serializeReminderMetadata } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isActiveDailyDateFromToday } from './activeDailyDate';
+import { applyReminderUpdateToListedReminder } from './applyReminderUpdateToListedReminder';
+import { getReminderEditUpdate } from './getReminderEditUpdate';
 import type { IndexedReminder } from './noteReminders';
+import { ReminderModal } from './reminderModal';
 import { selectDailyReminders } from './selectDailyReminders';
 import { toggleClickedReminderInNote } from './toggleClickedReminderInNote';
 import type { VaultRemindersIndex } from './vaultRemindersIndex';
+
+function openEditWindow({ app, file, entry }: { app: App; file: TFile; entry: IndexedReminder }): void {
+	const { reminder } = entry;
+	new ReminderModal(app, {
+		title: 'Edit reminder',
+		reminder,
+		save: async (changes) => {
+			try {
+				const update = getReminderEditUpdate(reminder, changes);
+				await app.vault.process(file, (content) => applyReminderUpdateToListedReminder({ content, entry, update }));
+				return null;
+			} catch (error) {
+				return stringifyUnknownError(error);
+			}
+		},
+	}).open();
+}
 
 function renderReminder({ app, component, listEl, entry }: {
 	app: App;
@@ -56,6 +76,18 @@ function renderReminder({ app, component, listEl, entry }: {
 		event.preventDefault();
 		event.stopPropagation();
 		void app.workspace.getLeaf(Keymap.isModEvent(event)).openFile(file, { eState: { line } });
+	});
+
+	item.append(' ');
+	const editButton = item.createEl('button', {
+		cls: 'clickable-icon senaev-daily-reminder-edit',
+		attr: { type: 'button', 'aria-label': 'Edit reminder' },
+	});
+	setIcon(editButton, 'pencil');
+	component.registerDomEvent(editButton, 'click', (event) => {
+		event.preventDefault();
+		event.stopPropagation();
+		openEditWindow({ app, file, entry });
 	});
 }
 
