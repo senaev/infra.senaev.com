@@ -1,5 +1,36 @@
 # Worklog
 
+## 2026-12-22 10:41 — Daily list released; survey and dry run before the diary migration
+
+PR #553 is merged and released as plugin 0.1.73: the daily list is a widget, and the template has no
+```` ```tasks ```` block. The owner asked for `source` in the shared metadata, so the list shows
+`🌱 <source>` too. After the deploy the MCP list for today returned 10 reminders and 0 parse errors.
+
+The owner asked to update the project and prepare the next step. Survey through the MCP tools:
+
+```
+"```tasks", periodic/day:         "scannedFiles":961,"matchedFiles":0
+"```tasks", senaevPersonalTools:  "scannedFiles":3963, 0 notes outside projects/
+"# 2024-", "# 2025-", "# 2026-":  "matchedFiles":804,"totalHits":804
+"Daily Note ⬆":                   "matchedFiles":33
+reminders in periodic/:           "total":789, open 0, with a closed date 224, with a due date 0
+"*-reminder:" properties:         "matchedFiles":0
+```
+
+The ```` ```tasks ```` blocks are already gone, so the migration only has separators, the marker, date
+headings and blank lines to remove. Two findings changed the order of the plan:
+
+- The plugin applies the template on every change of a daily note without text, and a diary record needs
+  the marker. So the code learns the new format before any note changes.
+- The reminder calendars take the day of a checkbox from its daily note. Moving the 789 closed
+  checkboxes out, as the plan said, would empty those calendars. The agent recommends keeping them; the
+  owner decides.
+
+The agent wrote a read-only dry-run script that prints counts and dates only, and tested it on made-up
+notes in the shapes of 2024, 2025 and 2026: no text line lost, and a second pass changes nothing. The
+owner rejected the node-shell request to run it on the vault (`"completionReason":"user_rejected"`),
+without a reason, so it did not run and there are no per-note numbers. The script is not in the repo.
+
 ## 2026-12-22 07:59 — Diary files will contain only their text
 
 The owner asked in the project chat to remove old Tasks blocks and their filters from the diary
