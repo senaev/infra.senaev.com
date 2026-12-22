@@ -12,6 +12,8 @@ const { spawn } = vi.hoisted(() => {
     return { spawn: vi.fn() };
 });
 
+vi.unmock('./runSqliteQuery');
+
 vi.mock('node:child_process', () => {
     return { spawn };
 });
