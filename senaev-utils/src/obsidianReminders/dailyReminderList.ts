@@ -5,10 +5,9 @@ import {
 } from './reminderLine';
 
 // The reminder list of a daily note, shared by the senaev-personal-tools Obsidian plugin
-// (`filter by function` / `sort by function` in the daily note template) and the
-// obsidian-sync MCP tools, so both show the same reminders in the same order.
+// and the obsidian-sync MCP tools, so both show the same reminders in the same order.
 
-/** Root folders whose reminders are never listed, as the vault's Tasks global query says. */
+/** Root folders whose reminders are never listed. */
 export const REMINDER_EXCLUDED_ROOT_FOLDERS = [
     '_templates',
     'plugins/senaev-personal-tools',
@@ -76,35 +75,10 @@ export type SortableReminder = {
     line: number;
 };
 
-/**
- * `|` cannot appear in an Obsidian file name, so the tiers never run into each other.
- * The Tasks plugin collates the key with `localeCompare`, which keeps `|` significant.
- */
-const TIER_SEPARATOR = '|';
-
-/**
- * One string key for priority (highest first) → path → line, because the Tasks plugin's
- * `sort by function` accepts only one scalar. Compare keys with `compareReminderSortKeys`.
- */
-export function getReminderSortKey(reminder: SortableReminder): string {
-    const indexOfResult = REMINDER_PRIORITIES.indexOf(reminder.priority);
-
-    return [
-        String(indexOfResult),
-        reminder.path,
-        String(reminder.line).padStart(7, '0'),
-    ].join(TIER_SEPARATOR);
-}
-
-/** The comparison the Tasks plugin applies to `sort by function` keys. */
-export function compareReminderSortKeys(a: string, b: string): number {
-    return a.localeCompare(b, undefined, { numeric: true });
-}
-
+/** Sorts by priority (highest first), then path, then line. */
 export function compareReminders(a: SortableReminder, b: SortableReminder): number {
-    const reminderSortKey = getReminderSortKey(a);
+    const byPriority = REMINDER_PRIORITIES.indexOf(a.priority) - REMINDER_PRIORITIES.indexOf(b.priority);
+    const byPath = a.path.localeCompare(b.path, undefined, { numeric: true });
 
-    const reminderSortKey2 = getReminderSortKey(b);
-
-    return compareReminderSortKeys(reminderSortKey, reminderSortKey2);
+    return byPriority || byPath || a.line - b.line;
 }

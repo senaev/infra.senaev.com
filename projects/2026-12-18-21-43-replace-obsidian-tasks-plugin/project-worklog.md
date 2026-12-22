@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-22 11:26 — The global API for Tasks queries is removed
+
+PR #561 is merged. This step removes `window.senaevPersonalTools` with its three adapters (plugin 0.1.76).
+The one-string sort key existed only because `sort by function` of the Tasks plugin takes one value:
+`compareReminders` compares priority, path and line directly now.
+
 ## 2026-12-22 11:16 — Reminders written in daily notes are listed
 
 PR #560 (new daily notes with only properties, plugin 0.1.74) is merged. Next step of the plan: the
