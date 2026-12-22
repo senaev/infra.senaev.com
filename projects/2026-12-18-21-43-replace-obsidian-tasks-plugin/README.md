@@ -82,9 +82,9 @@ lines used Tasks start dates, scheduled dates, created dates, IDs, dependencies,
 - A recurring reminder gets its next occurrence only when done, not when cancelled, as in Tasks
   and the MCP tools.
 
-- Old daily notes stay as they are for now. The leftovers in them (date headings, `---` separators,
-  blank lines, the marker, the 2024 headings, closed checkboxes; see the survey) break nothing. They
-  are cleaned at the end of the project (owner, 2026-12-22).
+- Old daily notes lose only the date heading, the `---` separators and extra blank lines above the
+  first text, and the marker. The properties, all diary text, the 789 checkboxes, the 2024 headings and
+  the separators between pieces of text stay (owner, 2026-12-22).
 
 ## Plan
 
@@ -101,26 +101,13 @@ Done:
   `*-reminder` checkboxes are gone from the template.
 - [x] Reminders written in daily notes are in the daily list too (#561, plugin 0.1.75). A past daily note then
   also lists the diary checkboxes with a ✅/❌ date closed on its day.
-- [x] The global API `window.senaevPersonalTools` for the ```` ```tasks ```` blocks is removed (plugin 0.1.76)
+- [x] The global API `window.senaevPersonalTools` for the ```` ```tasks ```` blocks is removed (#562, plugin 0.1.76)
+- [x] The vault `AGENTS.md` no longer links to the Tasks documentation for the reminder syntax
+- [x] Old daily notes are cleaned: 950 of 961 changed, with a backup (see the worklog, 2026-12-22 12:33)
 
-Next, in this order:
+Next:
 
-1. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled, and update the
-   vault `AGENTS.md`, which links to the Tasks documentation for the reminder syntax.
-2. [ ] **Clean the leftovers in old daily notes**, the last step of the project. Only after
-   plugin 0.1.74 is on every device: an older version puts the separators back into a note without text.
-   - [ ] Agree with the owner on how to run it. The owner rejected a read-only script on the server
-     (node-shell) on 2026-12-22.
-   - [ ] Show the owner the planned changes on a few notes before any note is changed.
-   - [ ] Remove the `⬆️ Daily Note ⬆️` marker (33 notes on 2026-12-22, more until 0.1.74 is on every device).
-   - [ ] Remove the `# YYYY-MM-DD` headings (804 notes).
-   - [ ] Remove the template's `---` separators and extra blank lines, but not a separator that the
-     owner wrote in the diary text.
-   - [ ] Remove the empty 2024 headings (`## Start`, `## What happened`, `## Things`, `## Tasks`,
-     `## End`). Ask the owner about the ones that have text below them.
-   - [ ] Decide with the owner what happens to the 789 closed checkboxes. The reminder calendars of
-     20 notes take the day of a checkbox from its daily note, so moving them out empties the calendars.
-   - [ ] Survey the daily notes again and compare: no diary text is lost.
+1. [ ] **Delete the Tasks plugin** in Obsidian (owner), after a few days with it disabled.
 
 ## Verification
 

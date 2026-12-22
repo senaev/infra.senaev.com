@@ -1,5 +1,34 @@
 # Worklog
 
+## 2026-12-22 12:33 — Old daily notes are cleaned
+
+PR #562 is merged, and the owner updated all devices to plugin 0.1.76. The owner approved the change of
+the vault `AGENTS.md` and the cleanup rules in the chat, and each node-shell run in Telegram.
+
+Rules: remove the `# YYYY-MM-DD` heading, `---` lines and extra blank lines above the first text, and
+the `⬆️ Daily Note ⬆️` marker. Everything else stays. Two dry runs changed the plan:
+
+- In 98 notes (2025-12-01 to 2026-03-09) the heading and the separator are joined, `# YYYY-MM-DD---`.
+  The owner agreed to remove these too.
+- 2026-02-13 closes its properties with `------`, so the first script took the diary text as properties.
+  The script skips such a note now, and that note is unchanged.
+- 3 notes (2016-02-08, 2020-06-16, 2023-03-18) had only the heading. The owner chose to clean them too,
+  so they are empty.
+
+The real run wrote only after the hash of its plan matched the last dry run:
+
+```
+notes in backup: 961
+{"planned":950,"written":950,"changedMeanwhile":[],"problems":[]}
+```
+
+Removed: 807 headings, 1892 separators, 33 markers, 4443 blank lines. Backup on hetzner:
+`/root/obsidian-daily-notes-backup-2026-12-22.tar.gz`.
+
+Checked after it through the MCP tools: daily notes still have 789 checkboxes, today's list still has
+10 reminders and 0 parse errors, and no daily note has the marker or a heading line with its date
+(2025-02-11 has the date inside a list item, left as it is).
+
 ## 2026-12-22 11:26 — The global API for Tasks queries is removed
 
 PR #561 is merged. This step removes `window.senaevPersonalTools` with its three adapters (plugin 0.1.76).
