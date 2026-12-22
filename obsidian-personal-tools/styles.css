@@ -363,7 +363,7 @@ a.senaev-calendar-cell:hover {
 
 /* The week navbar of a daily note (`weekNavbar/`), in place of the title of the tab: a segmented bar
    like the diary score scale, one section per day of the month (the Sunday before, the week, the
-   Monday after), in a font 20% smaller than the scale, with a thicker border where a week starts.
+   Monday after), in a font 20% smaller than the scale, with no borders.
    The open note is filled blue, today is bold blue, a day without a note is faint, and a day whose
    note has something left to do has a yellow dot in the top right corner (`--senaev-week-navbar-dot`).
    « and » at the ends show the week before or after. On desktop every button is 1.5 times bigger. */
@@ -375,17 +375,24 @@ a.senaev-calendar-cell:hover {
 	--senaev-week-navbar-scale: 1;
 	display: flex;
 	margin-inline: auto;
-	border: 1px solid var(--background-modifier-border);
+	border: 0;
 	border-radius: var(--radius-m);
 	overflow: hidden;
 }
 
+/* `height: auto` replaces the fixed height that Obsidian gives to buttons. The numbers start at the
+   top, so those without a weekday label stay in line with the others. */
 .senaev-week-navbar button.senaev-week-navbar-day {
 	position: relative;
 	width: calc(var(--font-ui-small) * 1.7 * var(--senaev-week-navbar-scale));
-	height: calc(var(--font-ui-small) * 1.7 * var(--senaev-week-navbar-scale));
+	height: auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	line-height: 1.1;
 	margin: 0;
-	padding: 0;
+	padding: 2px 0;
 	border: 0;
 	border-radius: 0;
 	font-size: calc(var(--font-ui-small) * 0.8 * var(--senaev-week-navbar-scale));
@@ -396,22 +403,21 @@ a.senaev-calendar-cell:hover {
 	color: var(--text-normal);
 }
 
-.senaev-week-navbar button.senaev-week-navbar-day + button {
-	border-left: 1px solid var(--background-modifier-border);
-}
-
 body:not(.is-mobile) .senaev-week-navbar {
 	--senaev-week-navbar-scale: 1.5;
 }
 
-/* A thicker border where a week starts, and around the « and » buttons. */
-.senaev-week-navbar button.senaev-week-navbar-day.is-week-start,
-.senaev-week-navbar button.senaev-week-navbar-shift + button,
-.senaev-week-navbar button.senaev-week-navbar-shift:last-child {
-	border-left-width: 3px;
+.senaev-week-navbar .senaev-week-navbar-weekday {
+	font-size: 0.45em;
+	color: var(--text-muted);
+}
+
+.senaev-week-navbar button.senaev-week-navbar-day.is-active .senaev-week-navbar-weekday {
+	color: inherit;
 }
 
 .senaev-week-navbar button.senaev-week-navbar-shift {
+	justify-content: center;
 	color: var(--text-muted);
 }
 

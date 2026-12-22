@@ -7,6 +7,8 @@ import { DIARY_CHECK_CANCELLED_COLOR } from '../diaryChecks/diaryCheckColors';
 import { addWeeks, getNavbarDayGroups } from './weekDays';
 
 const NAVBAR_CLASS = 'senaev-week-navbar';
+/** Two-letter labels of the days of the week, indexed by `Date.getDay`. */
+const WEEKDAY_LABELS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 /** Hides the title of the tab while the navbar takes its place. */
 const HIDDEN_CLASS = 'senaev-week-navbar-hidden';
 
@@ -71,12 +73,16 @@ function renderNavbar({
 	};
 
 	renderShiftButton({ bar: navbar, text: '«', label: 'Previous week', onClick: () => shiftWeek(-1) });
-	// The shown week, between the Sunday before it and the Monday after it, with a thicker border
-	// where a week starts. Opening one of those two shows its own week here, with the note's week on its side.
-	getNavbarDayGroups(addWeeks(noteDate, weekOffset)).forEach((group, groupIndex) => {
-		group.forEach((date, index) => {
+	// The shown week, between the Sunday before it and the Monday after it, with no borders.
+	// Opening one of those two shows its own week here, with the note's week on its side.
+	// Those two have no weekday label.
+	getNavbarDayGroups(addWeeks(noteDate, weekOffset)).forEach((group) => {
+		const isShownWeek = group.length > 1;
+		group.forEach((date) => {
 			const button = renderDayButton({ app, bar: navbar, date, noteDay, today, checks });
-			button.toggleClass('is-week-start', groupIndex > 0 && index === 0);
+			if (isShownWeek) {
+				button.createSpan({ cls: 'senaev-week-navbar-weekday', text: WEEKDAY_LABELS[date.getDay()] });
+			}
 		});
 	});
 	renderShiftButton({ bar: navbar, text: '»', label: 'Next week', onClick: () => shiftWeek(1) });
@@ -123,9 +129,9 @@ function renderDayButton({
 	const file = app.vault.getAbstractFileByPath(path);
 	const button = bar.createEl('button', {
 		cls: 'senaev-week-navbar-day',
-		text: String(date.getDate()),
 		attr: { 'aria-label': day },
 	});
+	button.createSpan({ text: String(date.getDate()) });
 
 	button.toggleClass('is-active', day === noteDay);
 	button.toggleClass('is-today', day === today);
