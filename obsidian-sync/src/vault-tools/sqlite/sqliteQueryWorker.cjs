@@ -6,6 +6,16 @@ const { allowedSqlFunctions } = require('../queryWorker/allowedSqlFunctions.cjs'
 const { quoteSqlIdentifier } = require('../queryWorker/quoteSqlIdentifier.cjs');
 
 const MAX_RESULT_BYTES = 262144;
+// Extended result codes: SQLITE_CONSTRAINT_CHECK, _FOREIGNKEY, _NOTNULL, _PRIMARYKEY, _UNIQUE, _ROWID, _DATATYPE.
+const SCHEMA_CONSTRAINT_ERROR_CODES = new Set([
+    275,
+    787,
+    1299,
+    1555,
+    2067,
+    2579,
+    3091,
+]);
 let stage = 'initialization';
 
 class PublicQueryError extends Error {}
@@ -128,11 +138,10 @@ function query(input) {
             try {
                 ({ changes } = statement.run(...input.params));
             } catch (error) {
-                // Constraint and type errors name the constraint or column, never a stored value.
-                const { message } = error;
-
-                if (message.includes('constraint failed') || message.startsWith('cannot store')) {
-                    fail(`SQL edit rejected: ${message}`);
+                // These name only the constraint or column. RAISE() of a trigger (SQLITE_CONSTRAINT_TRIGGER) is left
+                // out: its message can be built from stored values.
+                if (SCHEMA_CONSTRAINT_ERROR_CODES.has(error.errcode)) {
+                    fail(`SQL edit rejected: ${error.message}`);
                 }
 
                 throw error;
