@@ -20,7 +20,13 @@ afterEach(async () => {
     vault = undefined;
 });
 
-async function publish(expectedHash: string | null, bytes: Uint8Array, path = 'data.sqlite') {
+async function publish({
+    expectedHash, bytes, path,
+}: {
+    expectedHash: string | null;
+    bytes: Uint8Array;
+    path: string;
+}) {
     vault = await createTestVault({ 'data.sqlite': 'original' });
     const { config } = vault;
     const changedPaths = new Set<string>();
@@ -50,7 +56,11 @@ async function readData(path = 'data.sqlite') {
 
 it('creates a new file, with its folder, when there is no expectedHash', async () => {
     const bytes = Buffer.from('created');
-    const { result, changedPaths } = await publish(null, bytes, 'new/data.sqlite');
+    const { result, changedPaths } = await publish({
+        expectedHash: null,
+        bytes,
+        path: 'new/data.sqlite',
+    });
     const createdHash = hashBytes(bytes);
 
     await expect(result).resolves.toEqual({
@@ -69,7 +79,11 @@ it('creates a new file, with its folder, when there is no expectedHash', async (
 
 it('refuses to create a file that exists', async () => {
     const bytes = Buffer.from('created');
-    const { result, changedPaths } = await publish(null, bytes);
+    const { result, changedPaths } = await publish({
+        expectedHash: null,
+        bytes,
+        path: 'data.sqlite',
+    });
 
     await expect(result).rejects.toMatchObject({ code: 'already_exists' });
     const content = await readData();
@@ -80,7 +94,11 @@ it('refuses to create a file that exists', async () => {
 
 it('replaces the file and returns the hash and size of the new bytes', async () => {
     const bytes = Buffer.from('edited');
-    const { result, changedPaths } = await publish(ORIGINAL_HASH, bytes);
+    const { result, changedPaths } = await publish({
+        expectedHash: ORIGINAL_HASH,
+        bytes,
+        path: 'data.sqlite',
+    });
     const editedHash = hashBytes(bytes);
 
     await expect(result).resolves.toEqual({
@@ -98,7 +116,11 @@ it('replaces the file and returns the hash and size of the new bytes', async () 
 it('refuses to save over a file that changed since it was read', async () => {
     const bytes = Buffer.from('edited');
     const staleHash = 'a'.repeat(64);
-    const { result, changedPaths } = await publish(staleHash, bytes);
+    const { result, changedPaths } = await publish({
+        expectedHash: staleHash,
+        bytes,
+        path: 'data.sqlite',
+    });
 
     await expect(result).rejects.toMatchObject({
         code: 'conflict',
@@ -112,7 +134,11 @@ it('refuses to save over a file that changed since it was read', async () => {
 
 it('refuses an edited database larger than the read limit and keeps the file', async () => {
     const bytes = new Uint8Array(MAX_FILE_BYTES + 1);
-    const { result, changedPaths } = await publish(ORIGINAL_HASH, bytes);
+    const { result, changedPaths } = await publish({
+        expectedHash: ORIGINAL_HASH,
+        bytes,
+        path: 'data.sqlite',
+    });
 
     await expect(result).rejects.toMatchObject({ code: 'file_too_large' });
     const content = await readData();
