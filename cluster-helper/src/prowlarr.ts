@@ -102,7 +102,6 @@ async function prowlarrApiCall<T>({
             path,
             status: response.status,
             responseSize: rawBody.length,
-            result,
         },
         '✅ Prowlarr API call finished'
     );
