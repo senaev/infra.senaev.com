@@ -78,11 +78,11 @@ function renderReminder({ app, component, listEl, entry }: {
 	});
 }
 
-function bindDailyReminderList({ child, context, noteDate, isVisible = () => true }: {
+function bindDailyReminderList({ child, context, noteDate, isVisible }: {
 	child: MarkdownRenderChild;
 	context: ListContext;
 	noteDate: DateString;
-	isVisible?: () => boolean;
+	isVisible: () => boolean;
 }) {
 	const { plugin: { app }, index } = context;
 	const { containerEl: container } = child;
@@ -151,7 +151,7 @@ class DailyReminderListWidget extends WidgetType {
 		keepTapsFromEditor(container);
 		const child = this.context.plugin.addChild(new MarkdownRenderChild(container));
 		editorLists.set(container, child);
-		bindDailyReminderList({ child, context: this.context, noteDate: this.noteDate }).refresh();
+		bindDailyReminderList({ child, context: this.context, noteDate: this.noteDate, isVisible: () => true }).refresh();
 		return container;
 	}
 
