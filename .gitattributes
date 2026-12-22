@@ -1,0 +1,3 @@
+# GitHub collapses the diff of linguist-generated files in pull requests by default.
+package.json linguist-generated
+/obsidian-personal-tools/versions.json linguist-generated
