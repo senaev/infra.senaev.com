@@ -1,5 +1,29 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-22 19:40 — Limits of the CSV tool dropped, file size checked
+
+On 2026-12-22 the owner decided in Claude Code that the SQLite tool should not inherit the limits
+of `csv_query`, and approved the rework. This answers Q8: the tool allows any SQL inside the file,
+and can create files. #578, #571 and #572 were reworked:
+
+- **Dropped:** the DML-only and single-statement rules, the `RETURNING` ban, the function
+  allowlist, the ban on creating files, and the `databases[]` input.
+- **Kept, because they protect the vault and the service:** the subprocess killed after 5 s with
+  memory caps, no file access from SQL, the hash check with an atomic save, `quick_check`, no WAL,
+  capped responses, and changes to one file per call.
+- SQLite error messages now reach the caller as they are; the server does not log them.
+
+Checked by hand with the real sandboxed subprocess: `VACUUM INTO` a file is denied and creates
+nothing, `DELETE` with `VACUUM` returns the image in 36 ms, and a runaway query is killed after
+5007 ms.
+
+The owner approved #569 and it is merged.
+
+On Q1 the owner decided the same day: one file for everything if it fits the size limit, separate
+databases if not. The limit was assumed to be 10 MB. A check found 5 MB per file on Obsidian Sync
+Standard, and about 7.2 MB for one file with everything, so it does not fit. The split is still
+to be chosen by the owner.
+
 ## 2026-12-22 16:10 — The engine PR #570 became #578
 
 The review loop ran `gh pr merge 570 --auto --squash` while #570's base was the #569 branch.

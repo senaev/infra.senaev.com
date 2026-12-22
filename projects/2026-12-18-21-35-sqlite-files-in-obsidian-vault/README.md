@@ -42,8 +42,21 @@ removed (or kept for small CSVs, depending on Q9).
   file. It gets the bytes on stdin, opens them with `deserialize()` into `:memory:`, and returns
   an edited image with `serialize()`.
 - **SQLite attaches at most 10 databases to one connection,** and `limits.attach` cannot raise
-  that. So with one file per year, the 12 yearly files cannot all be read in one query. This is
-  input to Q1 (one file per year, or one file in total).
+  that. So with one file per year, the 12 yearly files cannot all be read in one query.
+- **File layout (Q1).** One file is one database with many tables. The owner wants one file for
+  all transactions if it fits the file size limit, and separate databases if it does not. Obsidian
+  Sync allows 5 MB per file on the Standard plan and 200 MB on Plus
+  ([plans](https://obsidian.md/help/sync/plans)); the vault is on Standard according to our
+  `obsidian-vault-file-too-large` alert, which fires at 4.5 MB. Estimated sizes, from the real row
+  count and column sizes:
+
+  | File | Size |
+  | --- | --- |
+  | Everything in one file | 7.0–7.2 MB |
+  | Transactions without `agent_comment` | 2.4–3.1 MB |
+  | `agent_comment` alone | 4.0 MB |
+
+  So one file with everything does not fit Standard.
 - **Binary files and Obsidian Sync.** Sync cannot merge a binary file, so the last write wins.
   The files must stay in rollback-journal mode, not WAL, so that no `-wal` or `-shm` sidecars
   appear in the vault.
@@ -51,13 +64,15 @@ removed (or kept for small CSVs, depending on Q9).
 ## Plan
 
 1. In review: add `obsidian-sqlite_query` next to the unchanged `csv_query`, in four stacked PRs:
-   #569 (shared query runner), #578 (SQLite engine), #571 (hash-checked save), #572 (the tool).
-   - **Input:** 1–10 `.sqlite`, `.sqlite3` or `.db` files, each attached by name.
-   - **Reads:** typed rows.
-   - **Edits:** only `INSERT`, `UPDATE` and `DELETE`, on the one file that has `expectedHash`.
-     The file is saved atomically after `quick_check`, and its hash is checked again before the
-     save.
-   - **Denied:** schema changes, `PRAGMA`, `ATTACH`, transactions, `VACUUM` and `REINDEX`.
+   #569 (shared query runner, merged), #578 (SQLite engine), #571 (hash-checked save), #572 (the
+   tool). The tool does not carry over the SQL limits of `csv_query`.
+   - **Input:** one `.sqlite`, `.sqlite3` or `.db` file, plus up to 9 attached read-only files.
+   - **Access:** `expectedHash` omitted reads, a hash changes the file, `null` creates it.
+   - **SQL:** anything inside the file, one statement or a script: schema changes, `PRAGMA`,
+     `VACUUM`, all built-in functions.
+   - **Save:** atomic, after the whole SQL succeeds and `quick_check` passes. The hash is checked
+     again before the save.
+   - **Denied:** opening files from SQL (`ATTACH`, `VACUUM INTO`, extensions).
    - **Rejected:** WAL-mode files.
    - **Code:** `obsidian-sync/src/vault-tools/sqlite/` and `tools/sqliteQueryTool.ts`. The parts
      shared with `csv_query` are in `vault-tools/queryWorker/`.
@@ -67,20 +82,19 @@ removed (or kept for small CSVs, depending on Q9).
 4. Write a conversion script and run it on one year (2015) first. Check the row counts, the sums
    per currency and account, and a round trip of every value against the CSV. Then convert all
    years.
-5. Adjust the tool to the answers. Depending on Q2, Q8 and Q9, that can mean the file extension,
-   schema changes through the tool, or creating new files.
+5. Adjust the tool to the answers to Q2 (file extension) and Q9 (tool name and CSV support).
 6. Update the vault notes that describe `csv_query`, starting with `My Finances Framework`.
 7. Remove the CSV-only code paths if Q9 says so, and handle the old CSVs as Q10 says.
 
 ## Verification
 
-- `npm run simple-checks` passes. The tests cover reads across files, edits and their hash
-  checks, constraint errors, and the denied statements.
-- After a deploy, ask ChatGPT or Claude Code to run `obsidian-sqlite_query` on a test `.sqlite`
-  file in the vault:
-  - a read;
-  - an edit with `expectedHash`;
-  - a denied `PRAGMA`.
+- `npm run simple-checks` passes. The tests cover reads across files, changes and their hash
+  checks, creating a file, constraint errors, and the denied statements.
+- After a deploy, ask ChatGPT or Claude Code to use `obsidian-sqlite_query` in the vault:
+  - create a test `.sqlite` file;
+  - read it;
+  - change it with `expectedHash`;
+  - try a change without `expectedHash`, which must be refused.
 
   Then check the `📓 Obsidian MCP message` logs of cluster-helper.
 - After the migration, the same reports from `My Finances Framework` give the same totals from
