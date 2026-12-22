@@ -131,6 +131,25 @@ it('quotes a schema name instead of running SQL from it', () => {
     expect(rows).toEqual([{ amount_cents: 0 }]);
 });
 
+it('hides the message of a trigger RAISE, which can hold stored values', () => {
+    const withTrigger = image(`
+CREATE TRIGGER keep BEFORE DELETE ON transactions BEGIN
+    SELECT RAISE(ABORT, 'constraint failed: ' || OLD.category);
+END;
+INSERT INTO transactions VALUES (1, '2025-07-21', -7500, 'Housing / Utilities');`);
+    const reply = run('DELETE FROM t.transactions', {
+        databases: [
+            {
+                name: 't',
+                base64: withTrigger,
+            },
+        ],
+        writable: 't',
+    });
+
+    expect(reply).toEqual({ error: 'Query rejected during SQL edit execution; check the SQL, parameters and resource limits' });
+});
+
 it('reads the schema and stops at maxRows', () => {
     const reply = run('SELECT type, name FROM y2025.sqlite_schema UNION ALL SELECT \'row\', occurred FROM y2025.transactions', { maxRows: 2 });
 
