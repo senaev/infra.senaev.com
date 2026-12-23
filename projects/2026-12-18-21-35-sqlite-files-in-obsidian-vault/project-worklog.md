@@ -1,5 +1,21 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-23 09:03 — transactions.sqlite.gz created, short links read from SQLite
+
+#581, #582 and #583 are merged and deployed together by the run of #583. The runs of the first two
+stopped because a newer merge superseded them.
+
+- **Transactions:** the owner approved `check` and then `save` in Telegram. All 18,981 rows match,
+  and every CSV rebuilt from the database has the same bytes. The file is 1,211,244 bytes
+  (6,979,584 unpacked), SHA-256 `85e9eaa5…`. Its hash in the vault is the same as in both reports,
+  the hashes of the CSVs did not change, and Obsidian Sync logged `Upload complete`.
+- **Short links:** both links redirect to the same pages as before, and an unknown one answers 404.
+  Creating a link was not tried in production.
+
+Next is step 7 of the plan. It needs a new Claude Code session with `obsidian-sqlite_query`
+in its tool list, because the session of today loaded its list before the deploy. Then the reports
+are compared, and the owner is asked before the switch. Until then only the CSVs are edited.
+
 ## 2026-12-23 08:33 — No replacement for csv.params.json
 
 The owner asked in Claude Code whether the database needs a description file or a "describe" tool
