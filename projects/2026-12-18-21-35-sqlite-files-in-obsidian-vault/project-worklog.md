@@ -1,6 +1,6 @@
 # Worklog — SQLite files in the Obsidian vault
 
-## 2026-12-23 09:00 — No replacement for csv.params.json
+## 2026-12-23 08:33 — No replacement for csv.params.json
 
 The owner asked in Claude Code whether the database needs a description file or a "describe" tool
 in place of `csv.params.json`. Decided: neither. The columns are described inside the database
