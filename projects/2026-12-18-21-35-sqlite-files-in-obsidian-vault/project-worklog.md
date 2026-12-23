@@ -1,5 +1,22 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-23 09:23 — Switched from the CSVs to the database
+
+The owner approved the switch in Claude Code. From now on only `transactions.sqlite.gz` is edited.
+
+- **Before the switch:** the hashes of the 12 CSVs and of the database were still the ones of the
+  conversion, so no edit is missing.
+- **`My Finances Framework`:** describes the database, with an example query and an example edit,
+  and calls the CSVs a frozen copy.
+- **Other notes:** the import log has a new record, and five more notes point to the database.
+  Records of past work and links to a yearly CSV as evidence were not changed.
+- **Edits, tried on a small test database** with the main columns and the unique index of the real
+  one: adding an import and a row, changing a category and appending to a comment work. An unknown
+  category and a second import of the same source row are refused. The test file is in the vault
+  trash. The real database has had no edits yet.
+
+Next is step 9. The owner is asked before any file of the vault is deleted.
+
 ## 2026-12-23 09:20 — The tool works through MCP, and the finance reports match
 
 Step 7 of the plan is done, in Claude Code through the Obsidian MCP.
