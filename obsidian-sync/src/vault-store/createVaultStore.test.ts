@@ -11,7 +11,9 @@ import {
 import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
-import { createVaultStore, type VaultChange } from './createVaultStore';
+import {
+    createVaultStore, type VaultChange, type VaultWrite,
+} from './createVaultStore';
 
 vi.mock('../logger', () => {
     return { logger: { error: vi.fn() } };
@@ -139,15 +141,20 @@ describe('createVaultStore', () => {
         });
     });
 
-    describe('create', () => {
+    describe('write: create', () => {
         it('creates the file with its folders and reports the change', async () => {
             const {
                 files, execution, changes, changedPaths,
             } = await setUp({});
 
-            await files.create({
-                path: 'a/b/note.md',
-                content: NEW,
+            await files.write({
+                writes: [
+                    {
+                        operation: 'create',
+                        path: 'a/b/note.md',
+                        content: NEW,
+                    },
+                ],
                 execution,
             });
             const text = await textOf('a/b/note.md');
@@ -168,9 +175,14 @@ describe('createVaultStore', () => {
                 files, execution, changes,
             } = await setUp({ 'note.md': OLD });
 
-            const creating = files.create({
-                path: 'note.md',
-                content: NEW,
+            const creating = files.write({
+                writes: [
+                    {
+                        operation: 'create',
+                        path: 'note.md',
+                        content: NEW,
+                    },
+                ],
                 execution,
             });
 
@@ -182,16 +194,21 @@ describe('createVaultStore', () => {
         });
     });
 
-    describe('replace', () => {
+    describe('write: replace', () => {
+        const replaceOldWithNew: VaultWrite = {
+            operation: 'replace',
+            path: 'note.md',
+            content: NEW,
+            expectedHash: OLD_HASH,
+        };
+
         it('replaces the expected version and leaves no temporary file', async () => {
             const {
                 files, execution, changes,
             } = await setUp({ 'note.md': OLD });
 
-            await files.replace({
-                path: 'note.md',
-                content: NEW,
-                expectedHash: OLD_HASH,
+            await files.write({
+                writes: [replaceOldWithNew],
                 execution,
             });
             const text = await textOf('note.md');
@@ -213,10 +230,15 @@ describe('createVaultStore', () => {
                 files, execution, changes,
             } = await setUp({ 'note.md': NEW });
 
-            const replacing = files.replace({
-                path: 'note.md',
-                content: Buffer.from('mine\n'),
-                expectedHash: OLD_HASH,
+            const replacing = files.write({
+                writes: [
+                    {
+                        operation: 'replace',
+                        path: 'note.md',
+                        content: Buffer.from('mine\n'),
+                        expectedHash: OLD_HASH,
+                    },
+                ],
                 execution,
             });
 
@@ -235,10 +257,15 @@ describe('createVaultStore', () => {
                 files, execution, changes, changedPaths,
             } = await setUp({ 'note.md': OLD });
 
-            await files.replace({
-                path: 'note.md',
-                content: OLD,
-                expectedHash: OLD_HASH,
+            await files.write({
+                writes: [
+                    {
+                        operation: 'replace',
+                        path: 'note.md',
+                        content: OLD,
+                        expectedHash: OLD_HASH,
+                    },
+                ],
                 execution,
             });
 
@@ -249,10 +276,8 @@ describe('createVaultStore', () => {
         it('does not create a missing file', async () => {
             const { files, execution } = await setUp({});
 
-            const replacing = files.replace({
-                path: 'note.md',
-                content: NEW,
-                expectedHash: OLD_HASH,
+            const replacing = files.write({
+                writes: [replaceOldWithNew],
                 execution,
             });
 
@@ -266,10 +291,8 @@ describe('createVaultStore', () => {
             const { files } = await setUp({ 'note.md': OLD });
             const signal = AbortSignal.abort();
 
-            const replacing = files.replace({
-                path: 'note.md',
-                content: NEW,
-                expectedHash: OLD_HASH,
+            const replacing = files.write({
+                writes: [replaceOldWithNew],
                 execution: createCommandExecution({ signal }),
             });
 
@@ -280,15 +303,20 @@ describe('createVaultStore', () => {
         });
     });
 
-    describe('remove', () => {
+    describe('write: remove', () => {
+        const removeOld: VaultWrite = {
+            operation: 'remove',
+            path: 'note.md',
+            expectedHash: OLD_HASH,
+        };
+
         it('removes the expected version', async () => {
             const {
                 files, execution, changes,
             } = await setUp({ 'note.md': OLD });
 
-            await files.remove({
-                path: 'note.md',
-                expectedHash: OLD_HASH,
+            await files.write({
+                writes: [removeOld],
                 execution,
             });
             const names = await readdir(vault.config.root);
@@ -306,9 +334,8 @@ describe('createVaultStore', () => {
         it('keeps a newer version', async () => {
             const { files, execution } = await setUp({ 'note.md': NEW });
 
-            const removing = files.remove({
-                path: 'note.md',
-                expectedHash: OLD_HASH,
+            const removing = files.write({
+                writes: [removeOld],
                 execution,
             });
 
@@ -319,16 +346,21 @@ describe('createVaultStore', () => {
         });
     });
 
-    describe('move', () => {
+    describe('write: move', () => {
         it('moves the file to a new folder and reports both paths', async () => {
             const {
                 files, execution, changes,
             } = await setUp({ 'note.md': OLD });
 
-            await files.move({
-                path: 'note.md',
-                newPath: 'folder/moved.md',
-                expectedHash: OLD_HASH,
+            await files.write({
+                writes: [
+                    {
+                        operation: 'move',
+                        path: 'note.md',
+                        newPath: 'folder/moved.md',
+                        expectedHash: OLD_HASH,
+                    },
+                ],
                 execution,
             });
             const text = await textOf('folder/moved.md');
@@ -369,10 +401,15 @@ describe('createVaultStore', () => {
                 'taken.md': 'taken\n',
             });
 
-            const moving = files.move({
-                path: 'note.md',
-                newPath: 'taken.md',
-                expectedHash,
+            const moving = files.write({
+                writes: [
+                    {
+                        operation: 'move',
+                        path: 'note.md',
+                        newPath: 'taken.md',
+                        expectedHash,
+                    },
+                ],
                 execution,
             });
 
@@ -386,34 +423,139 @@ describe('createVaultStore', () => {
         });
     });
 
-    describe('withExclusiveWrites', () => {
-        it('lets the same command write the reserved files and refuses another one', async () => {
-            const { files, execution } = await setUp({ 'note.md': OLD });
-            const target = {
+    describe('write: several files', () => {
+        const createFirst: VaultWrite = {
+            operation: 'create',
+            path: 'folder/first.md',
+            content: NEW,
+        };
+
+        it('makes the writes in the given order', async () => {
+            const {
+                files, execution, changes,
+            } = await setUp({
+                'link.md': OLD,
+                'old.md': OLD,
+            });
+
+            await files.write({
+                writes: [
+                    createFirst,
+                    {
+                        operation: 'replace',
+                        path: 'link.md',
+                        content: NEW,
+                        expectedHash: OLD_HASH,
+                    },
+                    {
+                        operation: 'remove',
+                        path: 'old.md',
+                        expectedHash: OLD_HASH,
+                    },
+                ],
+                execution,
+            });
+            const reported = changes.map(({ operation, path }) => `${operation} ${path}`);
+
+            expect(reported).toEqual([
+                'create folder/first.md',
+                'replace link.md',
+                'remove old.md',
+            ]);
+        });
+
+        it.each<{ name: string; last: VaultWrite; code: string }>([
+            {
+                name: 'has a newer version',
+                last: {
+                    operation: 'replace',
+                    path: 'note.md',
+                    content: NEW,
+                    expectedHash: NEW_HASH,
+                },
+                code: 'conflict',
+            },
+            {
+                name: 'is missing',
+                last: {
+                    operation: 'remove',
+                    path: 'missing.md',
+                    expectedHash: OLD_HASH,
+                },
+                code: 'not_found',
+            },
+            {
+                name: 'already exists',
+                last: {
+                    operation: 'create',
+                    path: 'note.md',
+                    content: NEW,
+                },
+                code: 'already_exists',
+            },
+            {
+                name: 'is behind a symbolic link',
+                last: {
+                    operation: 'create',
+                    path: 'link/new.md',
+                    content: NEW,
+                },
+                code: 'forbidden_path',
+            },
+            {
+                name: 'is in two writes',
+                last: createFirst,
+                code: 'invalid_arguments',
+            },
+        ])('writes nothing when the last file $name', async ({ last, code }) => {
+            const {
+                files, execution, changes,
+            } = await setUp({
+                'note.md': OLD,
+                'target/note.md': OLD,
+            });
+            const targetPath = vault.path('target');
+            const linkPath = vault.path('link');
+
+            await symlink(targetPath, linkPath);
+            const writing = files.write({
+                writes: [
+                    createFirst,
+                    last,
+                ],
+                execution,
+            });
+
+            await expect(writing).rejects.toMatchObject({ code });
+            expect(changes).toEqual([]);
+        });
+
+        it('refuses a command that shares a file with a running one, and writes none of its files', async () => {
+            const { files, changes } = await setUp({ 'note.md': OLD });
+            const replaceNote: VaultWrite = {
+                operation: 'replace',
                 path: 'note.md',
                 content: NEW,
                 expectedHash: OLD_HASH,
             };
 
-            await files.withExclusiveWrites({
-                paths: ['note.md'],
-                execution,
-                run: async () => {
-                    const otherReplacing = files.replace({
-                        ...target,
-                        execution: createCommandExecution(),
-                    });
-
-                    await expect(otherReplacing).rejects.toMatchObject({ code: 'conflict' });
-                    await files.replace({
-                        ...target,
-                        execution,
-                    });
-                },
+            const running = files.write({
+                writes: [replaceNote],
+                execution: createCommandExecution(),
             });
-            const text = await textOf('note.md');
+            const late = files.write({
+                writes: [
+                    createFirst,
+                    replaceNote,
+                ],
+                execution: createCommandExecution(),
+            });
 
-            expect(text).toBe('new\n');
+            await expect(late).rejects.toMatchObject({ code: 'conflict' });
+            await running;
+            const reported = changes.map(({ path }) => path);
+
+            expect(reported).toEqual(['note.md']);
         });
     });
 
@@ -476,6 +618,12 @@ describe('createVaultStore', () => {
     });
 
     describe('onChange', () => {
+        const createNote: VaultWrite = {
+            operation: 'create',
+            path: 'note.md',
+            content: NEW,
+        };
+
         it('finishes the write and calls the other listeners when one fails', async () => {
             const {
                 store, files, execution,
@@ -486,9 +634,8 @@ describe('createVaultStore', () => {
                 throw new Error('broken listener');
             });
             store.onChange(listener);
-            await files.create({
-                path: 'note.md',
-                content: NEW,
+            await files.write({
+                writes: [createNote],
                 execution,
             });
 
@@ -503,9 +650,8 @@ describe('createVaultStore', () => {
             const stop = store.onChange(listener);
 
             stop();
-            await files.create({
-                path: 'note.md',
-                content: NEW,
+            await files.write({
+                writes: [createNote],
                 execution,
             });
 
@@ -518,29 +664,26 @@ describe('createVaultStore', () => {
             const { store, execution } = await setUp({ 'private.md': OLD });
             const mcp = store.forSource('mcp');
             const telegram = store.forSource('telegram');
-            const target = {
-                path: 'private.md',
-                expectedHash: OLD_HASH,
+            const replaceWith = (content: Uint8Array) => telegram.write({
+                writes: [
+                    {
+                        operation: 'replace',
+                        path: 'private.md',
+                        content,
+                        expectedHash: OLD_HASH,
+                    },
+                ],
                 execution,
-            };
+            });
 
             await mcp.read({
                 path: 'private.md',
                 maxBytes: MAX_FILE_BYTES,
                 execution,
             });
-            await telegram.replace({
-                ...target,
-                content: OLD,
-            });
-            await telegram.replace({
-                ...target,
-                content: NEW,
-            });
-            const lateReplacing = telegram.replace({
-                ...target,
-                content: NEW,
-            });
+            await replaceWith(OLD);
+            await replaceWith(NEW);
+            const lateReplacing = replaceWith(NEW);
 
             await expect(lateReplacing).rejects.toMatchObject({ code: 'conflict' });
             const metrics = await store.renderMetrics();
