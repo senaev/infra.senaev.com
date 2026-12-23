@@ -20,7 +20,9 @@ import {
 } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 
 import { logger } from '../logger';
-import { hashBytes, readFileBytes } from '../vault-tools/access/vaultFiles';
+import {
+    assertByteHash, hashBytes, readFileBytes,
+} from '../vault-tools/access/vaultFiles';
 
 import {
     createVaultStoreMetrics, type VaultSource, type VaultWriteOperation,
@@ -157,11 +159,12 @@ export function createVaultStore(root: AbsolutePath) {
                 execution,
                 maxBytes: Infinity,
             });
-            const currentHash = hashBytes(bytes);
 
-            if (currentHash !== expectedHash) {
+            try {
+                assertByteHash(bytes, expectedHash);
+            } catch (error) {
                 metrics.recordConflict(source);
-                throw new CommandError('conflict', 'File changed; read it again before retrying', { currentHash });
+                throw error;
             }
 
             return absolutePath;

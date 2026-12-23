@@ -28,7 +28,9 @@ function createCounter(help: string): Counter {
     };
 }
 
-function add(counter: Counter, labels: string, value: number): void {
+function add({
+    counter, labels, value,
+}: { counter: Counter; labels: string; value: number }): void {
     counter.series.set(labels, (counter.series.get(labels) ?? 0) + value);
 }
 
@@ -48,9 +50,21 @@ export function createVaultStoreMetrics() {
         recordRead: ({
             source, bytes, seconds,
         }: { source: VaultSource; bytes: Bytes; seconds: Seconds }): void => {
-            add(counters.obsidian_vault_store_reads_total, `source="${source}"`, 1);
-            add(counters.obsidian_vault_store_read_bytes_total, `source="${source}"`, bytes);
-            add(counters.obsidian_vault_store_disk_seconds_total, 'operation="read"', seconds);
+            add({
+                counter: counters.obsidian_vault_store_reads_total,
+                labels: `source="${source}"`,
+                value: 1,
+            });
+            add({
+                counter: counters.obsidian_vault_store_read_bytes_total,
+                labels: `source="${source}"`,
+                value: bytes,
+            });
+            add({
+                counter: counters.obsidian_vault_store_disk_seconds_total,
+                labels: 'operation="read"',
+                value: seconds,
+            });
         },
         recordWrite: ({
             source, operation, bytes, seconds,
@@ -60,15 +74,35 @@ export function createVaultStoreMetrics() {
             bytes: Bytes;
             seconds: Seconds;
         }): void => {
-            add(counters.obsidian_vault_store_writes_total, `source="${source}",operation="${operation}"`, 1);
-            add(counters.obsidian_vault_store_written_bytes_total, `source="${source}"`, bytes);
-            add(counters.obsidian_vault_store_disk_seconds_total, `operation="${operation}"`, seconds);
+            add({
+                counter: counters.obsidian_vault_store_writes_total,
+                labels: `source="${source}",operation="${operation}"`,
+                value: 1,
+            });
+            add({
+                counter: counters.obsidian_vault_store_written_bytes_total,
+                labels: `source="${source}"`,
+                value: bytes,
+            });
+            add({
+                counter: counters.obsidian_vault_store_disk_seconds_total,
+                labels: `operation="${operation}"`,
+                value: seconds,
+            });
         },
         recordUnchangedWrite: (source: VaultSource): void => {
-            add(counters.obsidian_vault_store_unchanged_writes_total, `source="${source}"`, 1);
+            add({
+                counter: counters.obsidian_vault_store_unchanged_writes_total,
+                labels: `source="${source}"`,
+                value: 1,
+            });
         },
         recordConflict: (source: VaultSource): void => {
-            add(counters.obsidian_vault_store_conflicts_total, `source="${source}"`, 1);
+            add({
+                counter: counters.obsidian_vault_store_conflicts_total,
+                labels: `source="${source}"`,
+                value: 1,
+            });
         },
         render: (): string => {
             const lines = getObjectEntries(counters).flatMap(([
