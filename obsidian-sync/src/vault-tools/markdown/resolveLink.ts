@@ -135,11 +135,10 @@ function resolveLinkPath(index: LinkIndex, target: string): LinkResolution | nul
     }
 
     for (const form of forms) {
-        const suffixMatches = [...index.byLowerPath.entries()]
-            .filter(([lowerPath]) => lowerPath.endsWith(`/${form}`))
-            .map(([
-                , path,
-            ]) => path);
+        // Only the files with this name, because a check of every file for every link is slow in a large vault.
+        const lowerName = posix.basename(form);
+        const suffixMatches = index.byLowerName.get(lowerName)
+            ?.filter((path) => path.toLowerCase().endsWith(`/${form}`));
         const resolution = fromCandidates(suffixMatches);
 
         if (resolution !== null) {
