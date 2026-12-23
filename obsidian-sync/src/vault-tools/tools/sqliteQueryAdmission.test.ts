@@ -22,7 +22,7 @@ vi.mock('../sqlite/runSqliteQuery', () => {
     return { runSqliteQuery: query };
 });
 const fileManager = new VaultStore('/vault').createFileManagerForSource('mcp');
-const config = createVaultToolsConfig('/vault', fileManager);
+const config = createVaultToolsConfig(fileManager);
 const request = {
     path: 'a.sqlite',
     sql: 'SELECT id FROM transactions',

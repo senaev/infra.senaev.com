@@ -7,8 +7,9 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from '../logger';
 import { prependReminderLine } from '../reminders/prependReminderLine';
+import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-export function registerReminderRoutes(server: Pick<FastifyInstance, 'post'>): void {
+export function registerReminderRoutes(server: Pick<FastifyInstance, 'post'>, config: VaultToolsConfig): void {
     server.post<{ Body: unknown }>('/reminders', async (request, reply) => {
         const { body } = request;
 
@@ -58,7 +59,7 @@ export function registerReminderRoutes(server: Pick<FastifyInstance, 'post'>): v
         const line = serializeReminder(reminder);
 
         try {
-            await prependReminderLine(line);
+            await prependReminderLine(config, line);
         } catch (error) {
             logger.error(error, '❌ Failed to write reminder to vault');
 

@@ -1,5 +1,27 @@
 # Worklog
 
+## 2026-12-23 22:40 — Reminders, job search and diary tracking items use the store (step 1.4a)
+
+After the faster link search (#611), the same test in the real vault took 7.3 s for the delete (21.9 s
+before) and 7.9 s for the move (9.3 s before). The cause of the rest is not known yet. The owner agreed to
+start 1.4 and leave it for later; step 1.5 is a good moment, because it adds the metrics of the cache.
+
+Chosen by the agent:
+
+- Step 1.4 is three pull requests. Milestones go together with the Telegram post sync, because both use
+  the same code to find the notes.
+- Reminders, job search and diary now have their own source names in the metrics.
+- A missing reminders note is an error now. It was created before, but a name does not say in which folder.
+- `VaultToolsConfig` has no `root` any more, so a vault tool can reach the files only through the store.
+- When another program changes the reminders file or the job search note between the read and the write,
+  the request fails and that change is kept. Before, the request could overwrite it.
+
+Asked by the owner in the review (#613, #614):
+
+- The code declares a note by its name, not by its path, so the owner can move it to another folder.
+  `findNoteByName` finds it, and fails when several notes have the name. Daily notes keep their folder,
+  because the code creates them.
+
 ## 2026-12-23 22:05 — Step 1.3 works in production; faster delete and move
 
 A test with a temporary note in the real vault passed: create, edit, an edit with an old hash (refused with

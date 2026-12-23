@@ -4,6 +4,7 @@ import {
 } from 'senaev-utils/src/toolServer/toolArguments';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
@@ -151,7 +152,7 @@ async function assertNoFileAt({
         });
     } catch (error) {
         execution.throwIfAborted();
-        if (error instanceof CommandError && error.code === 'not_found') {
+        if (isCommandErrorWithCode(error, 'not_found')) {
             return;
         }
 

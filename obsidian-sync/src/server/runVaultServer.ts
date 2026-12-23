@@ -30,15 +30,14 @@ const CLUSTER_HELPER_URL = 'https://cluster-helper.senaev-com.svc.cluster.local:
 export async function runVaultServer(): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
     const store = new VaultStore(OBSIDIAN_VAULT_PATH);
-    const mcpFiles = store.createFileManagerForSource('mcp');
-    const config = createVaultToolsConfig(OBSIDIAN_VAULT_PATH, mcpFiles);
+    const diaryFiles = store.createFileManagerForSource('diary');
     const clusterHelper = createMtlsClient({
         origin: CLUSTER_HELPER_URL,
         credentials: certificates.credentials,
         responseTimeoutMs: undefined,
     });
     const diaryTrackingItemsWatch = watchDiaryTrackingItemsMessages({
-        config,
+        config: createVaultToolsConfig(diaryFiles),
         clusterHelper,
     });
     const server = createMtlsFastifyServer({
@@ -51,7 +50,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
     await registerVaultServerRoutes(server as unknown as FastifyInstance, {
-        config,
+        root: OBSIDIAN_VAULT_PATH,
         store,
         diaryTrackingItemsWatch,
     });

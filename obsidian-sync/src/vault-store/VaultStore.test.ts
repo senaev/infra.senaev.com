@@ -27,7 +27,7 @@ let vault: TestVault;
 
 async function setUp(initialFiles: Record<string, string | Uint8Array>) {
     vault = await createTestVault(initialFiles);
-    const store = new VaultStore(vault.config.root);
+    const store = new VaultStore(vault.root);
     const changes: VaultChange[] = [];
     const changedPaths: string[] = [];
 
@@ -375,7 +375,7 @@ describe('VaultStore', () => {
                 execution,
             });
             const text = await textOf('note.md');
-            const names = await readdir(vault.config.root);
+            const names = await readdir(vault.root);
 
             expect(text).toBe('new\n');
             expect(names).toEqual(['note.md']);
@@ -445,7 +445,7 @@ describe('VaultStore', () => {
             });
 
             await expect(replacing).rejects.toMatchObject({ code: 'not_found' });
-            const names = await readdir(vault.config.root);
+            const names = await readdir(vault.root);
 
             expect(names).toEqual([]);
         });
@@ -482,7 +482,7 @@ describe('VaultStore', () => {
                 writes: [removeOld],
                 execution,
             });
-            const names = await readdir(vault.config.root);
+            const names = await readdir(vault.root);
 
             expect(names).toEqual([]);
             expect(changes).toEqual([
@@ -527,7 +527,7 @@ describe('VaultStore', () => {
                 execution,
             });
             const text = await textOf('folder/moved.md');
-            const names = await readdir(vault.config.root);
+            const names = await readdir(vault.root);
 
             expect(text).toBe('old\n');
             expect(names).toEqual(['folder']);

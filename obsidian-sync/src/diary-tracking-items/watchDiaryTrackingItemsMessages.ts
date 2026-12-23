@@ -1,14 +1,11 @@
-import { stat } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { type DateString, todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
-import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
@@ -72,15 +69,17 @@ export function watchDiaryTrackingItemsMessages({ config, clusterHelper }: {
 
     /** The modification time of the daily note of `date`, or `undefined` when there is none. */
     async function readModifiedAt(date: DateString): Promise<UnixTimeMs | undefined> {
-        const path = dailyNotePath(date);
-        const absolutePath = join(config.root, path);
+        const execution = createCommandExecution();
 
         try {
-            const stats = await stat(absolutePath);
+            const { modifiedAt } = await config.files.stat({
+                path: dailyNotePath(date),
+                execution,
+            });
 
-            return stats.mtimeMs;
+            return modifiedAt.getTime();
         } catch (error) {
-            if (isNotFoundError(error)) {
+            if (isCommandErrorWithCode(error, 'not_found')) {
                 return undefined;
             }
 

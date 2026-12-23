@@ -74,7 +74,7 @@ describe('createTool', () => {
         const noteContents = await readFile(notePath, 'utf8');
 
         expect(noteContents).toBe('original');
-        const entries = await readdir(testVault.config.root);
+        const entries = await readdir(testVault.root);
 
         expect(entries).toEqual(['Note.md']);
     });
@@ -225,7 +225,7 @@ describe('patchTool', () => {
         expect(result.diff).toContain('-# Plans\n+# My plans\n');
         expect(result.diff).toContain('+- three\n');
         expect(result.diff).toContain('-- two\n-- two\n+- four\n');
-        const entries = await readdir(testVault.config.root);
+        const entries = await readdir(testVault.root);
 
         expect(entries).toEqual(['Note.md']);
     });

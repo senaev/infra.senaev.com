@@ -1,4 +1,4 @@
-import { CommandError } from 'senaev-utils/src/commands/CommandError';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import type { FastifyInstance } from 'fastify';
 import { isString } from 'senaev-utils/src/utils/String/isString';
@@ -54,7 +54,7 @@ export function registerShortLinkRoutes(server: Pick<FastifyInstance, 'get' | 'p
         try {
             id = await createShortLink(trimmedLink);
         } catch (error) {
-            if (error instanceof CommandError && error.code === 'conflict') {
+            if (isCommandErrorWithCode(error, 'conflict')) {
                 return reply.code(409).send({
                     status: 'error',
                     message: 'The short links database is being edited; retry shortly',

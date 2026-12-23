@@ -7,8 +7,6 @@ import type { VaultFileManager } from '../vault-store/VaultFileManager';
  * reads and writes alike. Per-tool response limits live next to each tool.
  */
 export type VaultToolsConfig = {
-    /** For the diary tracking items: they do not use `files` yet. */
-    root: string;
     /** Sees the whole vault, so a tool checks the path before it uses it. */
     files: VaultFileManager;
     noteExtension: string;
@@ -22,9 +20,8 @@ export type VaultToolsConfig = {
 };
 
 /** A factory rather than a constant, so tests can apply the same rules to a temporary vault. */
-export function createVaultToolsConfig(root: string, files: VaultFileManager): VaultToolsConfig {
+export function createVaultToolsConfig(files: VaultFileManager): VaultToolsConfig {
     return {
-        root,
         files,
         noteExtension: '.md',
         excludedFolders: ['plugins'],

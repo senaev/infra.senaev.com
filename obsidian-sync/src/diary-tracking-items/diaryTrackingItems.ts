@@ -3,8 +3,8 @@ import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
-import { readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
+import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { DiaryScoreNoteError, parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import {
@@ -15,8 +15,9 @@ import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diar
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
+import { readTextIfExists } from '../vault-store/readTextIfExists';
 import { readDailyContentSource, readTrackingItems } from '../vault-tools/diaryTracking/dailyContentSource';
-import { findExistingNote } from '../vault-tools/diaryTracking/findExistingNote';
+import { readDailyNote } from '../vault-tools/diaryTracking/readDailyNote';
 import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';
 import { diaryTrackingSetCommand } from '../vault-tools/tools/diaryTrackingSetCommand';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
@@ -29,17 +30,15 @@ async function readDailyNoteFrontmatter({
     date: DateString;
     execution: CommandExecution;
 }) {
-    const path = dailyNotePath(date);
-    const absolutePath = await findExistingNote(config, path, execution);
-
-    if (absolutePath === undefined) {
-        return undefined;
-    }
-
-    const content = await readTextFile({
-        path: absolutePath,
+    const content = await readDailyNote({
+        config,
+        path: dailyNotePath(date),
         execution,
     });
+
+    if (content === undefined) {
+        return undefined;
+    }
 
     return parseNoteFrontmatter(content) ?? {};
 }
@@ -109,16 +108,15 @@ export async function readDiaryTrackingItemExplanation({
         return undefined;
     }
 
-    const path = await findExistingNote(config, score.notePath, execution);
-
-    if (path === undefined) {
-        return undefined;
-    }
-
-    const content = await readTextFile({
-        path,
+    const content = await readTextIfExists({
+        files: config.files,
+        path: score.notePath,
         execution,
     });
+
+    if (content === undefined) {
+        return undefined;
+    }
 
     try {
         return { explanation: parseDiaryScoreExplanation(content) };
@@ -192,15 +190,29 @@ export async function setDiaryTrackingItemsMessageId({
     execution: CommandExecution;
 }): Promise<void> {
     const path = dailyNotePath(date);
-    const absolutePath = await findExistingNote(config, path, execution);
+    const before = await readDailyNote({
+        config,
+        path,
+        execution,
+    });
 
-    if (absolutePath === undefined) {
+    if (before === undefined) {
         throw new CommandError('not_found', `There is no daily note for ${date}`);
     }
 
-    await updateTextFileExclusively({
-        absolutePath,
-        update: (content) => setFrontmatterProperties(content, { [DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY]: messageId }),
+    const after = setFrontmatterProperties(before, { [DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY]: messageId });
+
+    assertWritableText(after);
+
+    await config.files.write({
+        writes: [
+            {
+                operation: 'replace',
+                path,
+                content: Buffer.from(after),
+                expectedHash: hashContent(before),
+            },
+        ],
         execution,
     });
 }

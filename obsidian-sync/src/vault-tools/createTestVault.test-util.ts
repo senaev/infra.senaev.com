@@ -4,6 +4,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import { VaultStore } from '../vault-store/VaultStore';
@@ -11,6 +12,7 @@ import { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig, type VaultToolsConfig } from './vaultToolsConfig';
 
 export type TestVault = {
+    root: AbsolutePath;
     config: VaultToolsConfig;
     /** The absolute path of a file in the test vault. */
     path: (relativePath: string) => string;
@@ -38,7 +40,8 @@ export async function createTestVault(files: Record<string, string | Uint8Array>
     const fileManager = new VaultStore(root).createFileManagerForSource('mcp');
 
     return {
-        config: createVaultToolsConfig(root, fileManager),
+        root,
+        config: createVaultToolsConfig(fileManager),
         path: (relativePath) => join(root, relativePath),
         remove: () => rm(root, {
             recursive: true,
