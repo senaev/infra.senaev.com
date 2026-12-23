@@ -10,6 +10,7 @@ import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFil
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
@@ -95,7 +96,7 @@ function newPathOf(write: VaultWrite): RelativePath | null {
 }
 
 function secondsSince(startedAt: Milliseconds): Seconds {
-    return (performance.now() - startedAt) / 1000;
+    return (performance.now() - startedAt) / MILLISECONDS_IN_SECOND;
 }
 
 /**
