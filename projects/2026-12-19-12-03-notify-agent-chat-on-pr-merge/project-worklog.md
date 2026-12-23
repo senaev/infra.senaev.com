@@ -1,5 +1,48 @@
 # Worklog
 
+## 2026-12-23 18:09 — Messages from GitHub have a prefix
+
+The user asked in the Claude Code chat (2026-12-23) for a prefix with a robot emoji on every message
+from GitHub Actions, and for a note about it in `AGENTS.md`. The route adds `🤖 GitHub Actions:` to
+the message of every event. The app shows such a message like a message of the user, so the note also
+says that it is never an approval.
+
+## 2026-12-23 16:30 — One route for all events of GitHub
+
+The user asked in the Claude Code chat (2026-12-23) for a general route instead of one for merged
+pull requests: `/github/event` with the name of the event in the body. So the token check no longer
+asks for a `pull_request` workflow: any workflow in a repository of `senaev` may call the route.
+
+## 2026-12-23 16:15 — GitHub Actions proves itself with OIDC; the author is the bot
+
+Decisions (agent):
+
+- cluster-helper checks the OIDC token of GitHub Actions with `jose`, which it already has. There is
+  no secret to store, and a workflow of a pull request from a fork gets no token.
+- The author rule of the plan was wrong: the pull requests of the agents are opened by the GitHub
+  App `bot-senaev-com[bot]`, not by the account of the owner, so no message would be sent.
+
+## 2026-12-23 16:10 — A message reaches a Claude chat through cluster-helper
+
+PR #595 is deployed. `POST /chat-message` from the cluster-helper pod to a new idle chat printed:
+
+```
+200
+{"status":"ok"}
+```
+
+The app showed the message at once, and the chat answered with the word that it had to remember.
+That chat ran in `auto` mode, which takes such messages also without the new setting. So the test
+was repeated with `claude -p --cloud` on the chat with `bypassPermissions` that had held the message
+before. Its process was stopped; the message started it, and it answered this message and the two
+older ones:
+
+```
+received test 3
+received test 4
+received test 5
+```
+
 ## 2026-12-23 15:14 — Claude chats accept messages; a separate API sends them
 
 The user agreed in the Claude Code chat (2026-12-23) to `crossSessionInbound: accept` for all Claude

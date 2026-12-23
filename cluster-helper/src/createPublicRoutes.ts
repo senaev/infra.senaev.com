@@ -8,6 +8,9 @@ import { TelegramUpdate, TelegramUser } from 'senaev-utils/src/utils/TelegramApi
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
+import type { SendChatMessage } from './agentChat/chatMessageApi';
+import { githubActionsKeys } from './agentChat/githubActionsToken';
+import { githubEventRoute } from './agentChat/githubEventRoute';
 import {
     describeMcpExchange, handleMcpMessage, McpServerOptions,
 } from './chatGptMcp/handleMcpMessage';
@@ -18,6 +21,7 @@ import type { CodeToolsApi } from './codeToolsApi';
 import { describeTelegramUpdate } from './describeTelegramUpdate';
 import {
     ALISA_ALLOWED_USER_IDS,
+    API_DOMAIN,
     AUTH_DOMAIN,
     AUTH_TOKEN_SIGNING_SECRET,
     GOOGLE_OAUTH_ADMIN_EMAILS,
@@ -96,8 +100,8 @@ function notifyLoginAttempt({
  * The routes that the five ingresses target: api.senaev.com, auth.senaev.com, mcp.senaev.com,
  * s.senaev.com and static.senaev.com. Every route is either authenticated (Telegram secret token,
  * Alisa secret path or skill and user check, OAuth bearer tokens for the MCP endpoints,
- * the bearer secret of /telegram-public-bot-api), part of the OAuth flow, or
- * safe to publish, and the catch-all answers 401 so nothing new leaks by accident.
+ * the bearer secret of /telegram-public-bot-api, the GitHub Actions token of
+ * /github/event), part of the OAuth flow, or safe to publish, and the catch-all answers 401 so nothing new leaks by accident.
  *
  * Returns a plugin, registered in the TRAEFIK scope of the mTLS server (`createMtlsServer`).
  *
@@ -105,12 +109,13 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, nodeCommandRequests, diaryTrackingItemsReminder, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
 }: {
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
     nodeCommandRequests: NodeCommandRequests;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
+    sendChatMessage: SendChatMessage;
     botUser: TelegramUser;
     webhookSecretToken: string;
 }): FastifyPluginAsync {
@@ -380,6 +385,12 @@ export function createPublicRoutes({
             prefix: TELEGRAM_PUBLIC_API_PATH,
             secret: TELEGRAM_PUBLIC_API_SECRET,
             telegramApiBaseUrl: createTelegramApiBaseUrl(TG_TOKEN_SENAEV_COM_BOT),
+        });
+
+        await server.register(githubEventRoute, {
+            apiDomain: API_DOMAIN,
+            githubActionsKeys,
+            sendChatMessage,
         });
     };
 }
