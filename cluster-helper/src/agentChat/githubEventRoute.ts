@@ -40,11 +40,20 @@ function parseChatId(agentChat: unknown): string | undefined {
 function createEventMessage(repository: string, fields: Record<string, unknown>): string | undefined {
     const { event, pullRequestNumber } = fields;
 
-    if (event === 'pull-request-merged' && isPositiveInteger(pullRequestNumber)) {
-        return `Pull request ${repository}#${pullRequestNumber} was merged.`;
+    if (!isPositiveInteger(pullRequestNumber)) {
+        return undefined;
     }
 
-    return undefined;
+    const pullRequest = `Pull request ${repository}#${pullRequestNumber}`;
+
+    switch (event) {
+    case 'pull-request-approved':
+        return `${pullRequest} was approved.`;
+    case 'pull-request-merged':
+        return `${pullRequest} was merged.`;
+    default:
+        return undefined;
+    }
 }
 
 /**
