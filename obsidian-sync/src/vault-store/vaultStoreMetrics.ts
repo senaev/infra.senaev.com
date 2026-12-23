@@ -1,6 +1,7 @@
 import { Counter, Registry } from 'prom-client';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
-import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
+import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 
 /** The feature of the service that uses the vault, as a metric label. */
 export type VaultSource =
@@ -67,26 +68,26 @@ export function createVaultStoreMetrics() {
 
     return {
         recordRead: ({
-            source, bytes, seconds,
-        }: { source: VaultSource; bytes: Bytes; seconds: Seconds }): void => {
+            source, bytes, duration,
+        }: { source: VaultSource; bytes: Bytes; duration: Milliseconds }): void => {
             reads.inc({ source });
             readBytes.inc({ source }, bytes);
-            diskSeconds.inc({ operation: 'read' }, seconds);
+            diskSeconds.inc({ operation: 'read' }, duration / MILLISECONDS_IN_SECOND);
         },
         recordWrite: ({
-            source, operation, bytes, seconds,
+            source, operation, bytes, duration,
         }: {
             source: VaultSource;
             operation: VaultWriteOperation;
             bytes: Bytes;
-            seconds: Seconds;
+            duration: Milliseconds;
         }): void => {
             writes.inc({
                 source,
                 operation,
             });
             writtenBytes.inc({ source }, bytes);
-            diskSeconds.inc({ operation }, seconds);
+            diskSeconds.inc({ operation }, duration / MILLISECONDS_IN_SECOND);
         },
         recordUnchangedWrite: (source: VaultSource): void => {
             unchangedWrites.inc({ source });

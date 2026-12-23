@@ -10,15 +10,14 @@ import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFil
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
-import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
-import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import {
     walkDirectory, type WalkDirectoryFilters, type WalkDirectoryResult,
 } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
+import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
 import { logger } from '../logger';
 import {
@@ -93,10 +92,6 @@ function newPathOf(write: VaultWrite): RelativePath | null {
     }
 
     return write.operation === 'move' ? write.newPath : null;
-}
-
-function secondsSince(startedAt: Milliseconds): Seconds {
-    return (performance.now() - startedAt) / MILLISECONDS_IN_SECOND;
 }
 
 /**
@@ -191,13 +186,13 @@ export function createVaultStore(root: AbsolutePath) {
         function reportWrite({
             path, execution, operation, bytes, startedAt,
         }: FileTarget & { operation: VaultWriteOperation; bytes: Bytes; startedAt: Milliseconds }): void {
-            const seconds = secondsSince(startedAt);
+            const duration = millisecondsSince(startedAt);
 
             metrics.recordWrite({
                 source,
                 operation,
                 bytes,
-                seconds,
+                duration,
             });
             execution.updateChangedFilesList(path);
             notify({
@@ -421,12 +416,12 @@ export function createVaultStore(root: AbsolutePath) {
             read: async (options) => {
                 const startedAt = performance.now();
                 const { bytes } = await readFromDisk(options);
-                const seconds = secondsSince(startedAt);
+                const duration = millisecondsSince(startedAt);
 
                 metrics.recordRead({
                     source,
                     bytes: bytes.byteLength,
-                    seconds,
+                    duration,
                 });
 
                 return bytes;
