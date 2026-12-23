@@ -2,6 +2,7 @@ import {
     afterEach, expect, it, vi,
 } from 'vitest';
 
+import { VaultStore } from '../../vault-store/VaultStore';
 import { transactionsDatabase } from '../sqlite/test-utils/transactionsDatabase.test-util';
 import { createVaultToolsConfig } from '../vaultToolsConfig';
 
@@ -20,7 +21,8 @@ vi.mock('../access/readDownloadBytes', () => {
 vi.mock('../sqlite/runSqliteQuery', () => {
     return { runSqliteQuery: query };
 });
-const config = createVaultToolsConfig('/vault');
+const fileManager = new VaultStore('/vault').createFileManagerForSource('mcp');
+const config = createVaultToolsConfig('/vault', fileManager);
 const request = {
     path: 'a.sqlite',
     sql: 'SELECT id FROM transactions',

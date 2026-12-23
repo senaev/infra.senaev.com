@@ -1,40 +1,38 @@
-import { stat } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
-import {
-    hashBytes, readFileBytes, resolveExistingFile,
-} from '../access/vaultFiles';
+import type { VaultFolderEntry } from '../../vault-store/VaultFileManager';
+import { hashBytes } from '../access/vaultFiles';
 import { isNotePath } from '../access/vaultAccess';
-import {
-    type FolderEntry, listFolder, walkVault,
-} from '../access/walkVault';
+import { listFolder, walkVault } from '../access/walkVault';
 import {
     getDiaryDate, isDiaryRangeRequested, matchesNoteScope, type NoteScope,
 } from '../noteScope';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-async function describeEntry(config: VaultToolsConfig, entry: FolderEntry, execution: CommandExecution, includeAttachments = false) {
+async function describeEntry(config: VaultToolsConfig, entry: VaultFolderEntry, execution: CommandExecution, includeAttachments = false) {
     await execution.checkpoint();
     if (entry.type === 'folder') {
         return entry;
     }
 
-    const absolutePath = join(config.root, entry.path);
-
-    const stats = await stat(absolutePath);
+    const { size, modifiedAt } = await config.files.stat({
+        path: entry.path,
+        execution,
+    });
     const diaryDate = getDiaryDate(config, entry.path);
     const metadata: { hash?: string; hashUnavailable?: string } = {};
 
     if (includeAttachments) {
-        if (stats.size > MAX_FILE_BYTES) {
+        if (size > MAX_FILE_BYTES) {
             metadata.hashUnavailable = 'File exceeds 25 MiB';
         } else {
-            const resolvedPath = await resolveExistingFile(config, entry.path, execution);
-            const fileBytes = await readFileBytes(resolvedPath, execution);
+            const fileBytes = await config.files.read({
+                path: entry.path,
+                maxBytes: MAX_FILE_BYTES,
+                execution,
+            });
 
             metadata.hash = hashBytes(fileBytes);
         }
@@ -44,8 +42,8 @@ async function describeEntry(config: VaultToolsConfig, entry: FolderEntry, execu
         ...entry,
         ...metadata,
         ...diaryDate !== null && { diaryDate },
-        size: stats.size,
-        modified: stats.mtime.toISOString(),
+        size,
+        modified: modifiedAt.toISOString(),
     };
 }
 
@@ -67,7 +65,7 @@ export async function listCommand(config: VaultToolsConfig, input: ListCommandIn
         scope, recursive, offset, limit,
     } = input;
     const isRecursive = recursive || scope.matchesGlob !== null || isDiaryRangeRequested(scope);
-    let entries: FolderEntry[];
+    let entries: VaultFolderEntry[];
     let walkErrors: { path: string; message: string }[] = [];
 
     if (isRecursive) {

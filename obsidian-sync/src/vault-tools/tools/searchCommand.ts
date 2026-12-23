@@ -1,11 +1,10 @@
-import { join, posix } from 'node:path';
+import { posix } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
+import { readNotes } from '../access/readNotes';
 import { isNotePath } from '../access/vaultAccess';
-import { type PathError, walkVault } from '../access/walkVault';
+import { walkVault } from '../access/walkVault';
 import {
     getDiaryDate, matchesNoteScope, type NoteScope,
 } from '../noteScope';
@@ -156,42 +155,23 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
     };
     const walk = await walkVault(config, scope.folder, execution);
     const paths = walk.files.filter((path) => isNotePath(config, path) && matchesNoteScope(config, scope, path));
-    const fileMatches: FileMatch[] = [];
-    const readErrors: PathError[] = [];
+    const { results, errors: readErrors } = await readNotes({
+        config,
+        paths,
+        processNote: async (path, content) => {
+            const fileMatch = await searchNote(path, content, options, execution);
+            const diaryDate = getDiaryDate(config, path);
 
-    for (const path of paths) {
-        await execution.checkpoint();
-        let content: string;
-
-        try {
-            const absolutePath = join(config.root, path);
-
-            content = await readTextFile({
-                path: absolutePath,
-                execution,
-                maxBytes: MAX_FILE_BYTES,
-            });
-        } catch (error) {
-            execution.throwIfAborted();
-            readErrors.push({
-                path,
-                message: stringifyUnknownError(error),
-            });
-            continue;
-        }
-
-        const fileMatch = await searchNote(path, content, options, execution);
-        const diaryDate = getDiaryDate(config, path);
-
-        if (fileMatch !== null) {
-            fileMatches.push(diaryDate === null
+            return fileMatch === null || diaryDate === null
                 ? fileMatch
                 : {
                     ...fileMatch,
                     diaryDate,
-                });
-        }
-    }
+                };
+        },
+        execution,
+    });
+    const fileMatches: FileMatch[] = results.filter((fileMatch) => fileMatch !== null);
 
     if (sort === 'relevance') {
         fileMatches.sort(byRelevance);

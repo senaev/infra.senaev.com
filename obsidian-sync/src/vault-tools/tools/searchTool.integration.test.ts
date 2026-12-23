@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 
 import {
     afterEach, describe, expect, it, vi,
@@ -14,7 +14,7 @@ vi.mock('node:fs/promises', async () => {
 
     return {
         ...original,
-        readFile: vi.fn(original.readFile),
+        open: vi.fn(original.open),
     };
 });
 
@@ -262,12 +262,12 @@ describe('searchTool', () => {
             code: 'EACCES',
         });
 
-        vi.mocked(readFile).mockImplementation((...args) => {
+        vi.mocked(open).mockImplementation((...args) => {
             if (args[0] === deniedPath) {
                 return Promise.reject(readError);
             }
 
-            return original.readFile(...args);
+            return original.open(...args);
         });
 
         const result = await searchTool(config, { queries: ['word'] });

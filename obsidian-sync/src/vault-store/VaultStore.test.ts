@@ -1,5 +1,5 @@
 import {
-    readdir, readFile, symlink, writeFile,
+    readdir, readFile, symlink, utimes, writeFile,
 } from 'node:fs/promises';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
@@ -137,6 +137,170 @@ describe('VaultStore', () => {
             const result = await read();
 
             expect(result).toEqual(NEW);
+        });
+    });
+
+    describe('readText', () => {
+        it('returns the text of the file', async () => {
+            const { files, execution } = await setUp({ 'note.md': 'текст\r\n' });
+
+            const result = await files.readText({
+                path: 'note.md',
+                maxBytes: MAX_FILE_BYTES,
+                execution,
+            });
+
+            expect(result).toBe('текст\r\n');
+        });
+
+        it('refuses a binary file', async () => {
+            const { files, execution } = await setUp({ 'note.md': 'a\0b' });
+
+            const reading = files.readText({
+                path: 'note.md',
+                maxBytes: MAX_FILE_BYTES,
+                execution,
+            });
+
+            await expect(reading).rejects.toMatchObject({ code: 'binary_file' });
+        });
+    });
+
+    describe('readPart', () => {
+        it.each([
+            {
+                offset: 0,
+                length: 3,
+                expected: '012',
+            },
+            {
+                offset: 8,
+                length: 5,
+                expected: '89',
+            },
+            {
+                offset: 10,
+                length: 5,
+                expected: '',
+            },
+        ])('returns the part from $offset, with the size and hash of the whole file', async ({
+            offset, length, expected,
+        }) => {
+            const { files, execution } = await setUp({ 'data.bin': '0123456789' });
+
+            const result = await files.readPart({
+                path: 'data.bin',
+                offset,
+                length,
+                maxBytes: 10,
+                execution,
+            });
+
+            const wholeFile = Buffer.from('0123456789');
+
+            expect(result).toEqual({
+                bytes: Buffer.from(expected),
+                size: 10,
+                hash: hashBytes(wholeFile),
+            });
+        });
+
+        it.each([
+            {
+                path: 'missing.bin',
+                maxBytes: MAX_FILE_BYTES,
+                code: 'not_found',
+            },
+            {
+                path: 'data.bin',
+                maxBytes: 9,
+                code: 'file_too_large',
+            },
+        ])('fails with $code', async ({
+            path, maxBytes, code,
+        }) => {
+            const { files, execution } = await setUp({ 'data.bin': '0123456789' });
+
+            const reading = files.readPart({
+                path,
+                offset: 0,
+                length: 1,
+                maxBytes,
+                execution,
+            });
+
+            await expect(reading).rejects.toMatchObject({ code });
+        });
+    });
+
+    describe('stat', () => {
+        it('returns the size and the time of the last change', async () => {
+            const { files, execution } = await setUp({ 'note.md': OLD });
+            const notePath = vault.path('note.md');
+            const modifiedAt = new Date('2026-01-02T03:04:05.000Z');
+
+            await utimes(notePath, modifiedAt, modifiedAt);
+            const result = await files.stat({
+                path: 'note.md',
+                execution,
+            });
+
+            expect(result).toEqual({
+                size: OLD.byteLength,
+                modifiedAt,
+            });
+        });
+
+        it('refuses a folder', async () => {
+            const { files, execution } = await setUp({ 'folder/note.md': OLD });
+
+            const result = files.stat({
+                path: 'folder',
+                execution,
+            });
+
+            await expect(result).rejects.toMatchObject({ code: 'not_found' });
+        });
+    });
+
+    describe('listFolder', () => {
+        it('lists only the direct files and folders, without symbolic links', async () => {
+            const { files, execution } = await setUp({
+                'a/note.md': OLD,
+                'a/inner/deep.md': OLD,
+                'other.md': OLD,
+            });
+            const notePath = vault.path('a/note.md');
+            const linkPath = vault.path('a/link.md');
+
+            await symlink(notePath, linkPath);
+            const result = await files.listFolder({
+                folder: 'a',
+                execution,
+            });
+            const sorted = result.sort((a, b) => a.path.localeCompare(b.path));
+
+            expect(sorted).toEqual([
+                {
+                    path: 'a/inner',
+                    type: 'folder',
+                },
+                {
+                    path: 'a/note.md',
+                    type: 'file',
+                },
+            ]);
+        });
+
+        it('refuses a missing folder', async () => {
+            const { files, execution } = await setUp({ 'note.md': OLD });
+
+            const listing = files.listFolder({
+                folder: 'missing',
+                execution,
+            });
+
+            await expect(listing).rejects.toMatchObject({ code: 'not_found' });
         });
     });
 
@@ -655,6 +819,27 @@ describe('VaultStore', () => {
             });
 
             await expect(reading).rejects.toMatchObject({ code });
+            const readingPart = files.readPart({
+                path,
+                offset: 0,
+                length: 1,
+                maxBytes: MAX_FILE_BYTES,
+                execution,
+            });
+
+            await expect(readingPart).rejects.toMatchObject({ code });
+            const stats = files.stat({
+                path,
+                execution,
+            });
+
+            await expect(stats).rejects.toMatchObject({ code });
+            const folderListing = files.listFolder({
+                folder: path,
+                execution,
+            });
+
+            await expect(folderListing).rejects.toMatchObject({ code });
             const listing = files.list({
                 folder: path,
                 filters: {

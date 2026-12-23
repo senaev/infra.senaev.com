@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { OperationManager } from 'senaev-utils/src/operations/OperationManager';
 import { withCommandExecution } from 'senaev-utils/src/commands/test-utils/withCommandExecution.test-util';
+import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
@@ -13,10 +14,7 @@ import { createTestVault, type TestVault } from './createTestVault.test-util';
 import { moveTool } from './tools/moveTool';
 
 const hooks = vi.hoisted(() => {
-    return {
-        afterPublish: undefined as (() => void) | undefined,
-        afterRead: undefined as (() => void) | undefined,
-    };
+    return { afterPublish: undefined as (() => void) | undefined };
 });
 
 vi.mock('senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite', async (original) => {
@@ -31,39 +29,34 @@ vi.mock('senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite', async (orig
     };
 });
 
-vi.mock('node:fs/promises', async () => {
-    const { memoryFsPromises: actual } = await import('senaev-utils/src/files/test-utils/memoryFs.test-util.js');
-
-    return {
-        ...actual,
-        readFile: vi.fn(async (...args: Parameters<typeof actual.readFile>) => {
-            const result = await actual.readFile(...args);
-
-            hooks.afterRead?.();
-
-            return result;
-        }),
-    };
-});
-
 let vault: TestVault;
 
 afterEach(async () => {
     hooks.afterPublish = undefined;
-    hooks.afterRead = undefined;
     vi.clearAllMocks();
     await vault?.remove();
 });
 
 describe('vault cooperative cleanup', { timeout: 30000 }, () => {
     it('stops a real whole-vault read after cancellation without swallowing it as a path error', async () => {
-        vault = await createTestVault({
-            'A.md': 'one',
-            'B.md': 'two',
-        });
-        const controller = new AbortController();
+        // More notes than are read at once.
+        const notes = Array.from({ length: 100 }, (_, index): [string, string] => [
+            `${index}.md`,
+            'text',
+        ]);
+        const initialFiles = fromEntries(notes);
 
-        hooks.afterRead = () => setImmediate(() => controller.abort(new Error('cancelled')));
+        vault = await createTestVault(initialFiles);
+        const controller = new AbortController();
+        const { files } = vault.config;
+        const readText = files.readText.bind(files);
+        const reading = vi.spyOn(files, 'readText').mockImplementation(async (options) => {
+            const content = await readText(options);
+
+            controller.abort(new Error('cancelled'));
+
+            return content;
+        });
         const withCommandExecutionResult = withCommandExecution({
             signal: controller.signal,
             changedPaths: new Set(),
@@ -71,7 +64,7 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
         }, (execution) => readVaultNotes(vault.config, execution));
 
         await expect(withCommandExecutionResult).rejects.toThrow('cancelled');
-        expect(readFile).toHaveBeenCalledTimes(1);
+        expect(reading.mock.calls.length).toBeLessThan(notes.length);
     });
 
     it('preserves a source edited by an external writer after the target was published', async () => {

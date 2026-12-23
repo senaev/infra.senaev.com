@@ -8,8 +8,11 @@ import {
     afterEach, expect, it,
 } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { logger } from '../logger';
+import { VaultStore } from '../vault-store/VaultStore';
 
 import { registerVaultMetricsRoutes } from './registerVaultMetricsRoutes';
 
@@ -44,7 +47,17 @@ it('serves the scrape metrics', async () => {
     });
 
     servers.push(server);
-    registerVaultMetricsRoutes(server, root);
+    const store = new VaultStore(root);
+
+    registerVaultMetricsRoutes(server, {
+        root,
+        store,
+    });
+    await store.createFileManagerForSource('mcp').read({
+        path: 'file.csv',
+        maxBytes: MAX_FILE_BYTES,
+        execution: createCommandExecution(),
+    });
 
     const metrics = await server.inject({
         method: 'GET',
@@ -55,6 +68,7 @@ it('serves the scrape metrics', async () => {
     expect(metrics.headers['content-type']).toMatch(/^text\/plain; version=0\.0\.4/u);
     expect(metrics.body).toContain('obsidian_vault_files_total 1');
     expect(metrics.body).toContain('obsidian_vault_scan_success 1');
+    expect(metrics.body).toContain('\nobsidian_vault_store_reads_total{source="mcp"} 1\n');
 });
 
 it('indicates scan failure instead of serving stale inventory as healthy', async () => {
@@ -65,7 +79,10 @@ it('indicates scan failure instead of serving stale inventory as healthy', async
     });
 
     servers.push(server);
-    registerVaultMetricsRoutes(server, root);
+    registerVaultMetricsRoutes(server, {
+        root,
+        store: new VaultStore(root),
+    });
     const metrics = await server.inject({
         method: 'GET',
         url: '/metrics',
