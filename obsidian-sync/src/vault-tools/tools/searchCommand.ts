@@ -155,30 +155,23 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
     };
     const walk = await walkVault(config, scope.folder, execution);
     const paths = walk.files.filter((path) => isNotePath(config, path) && matchesNoteScope(config, scope, path));
-    const fileMatches: FileMatch[] = [];
-    const { contents, errors: readErrors } = await readNotes({
+    const { results, errors: readErrors } = await readNotes({
         config,
         paths,
-        execution,
-    });
+        processNote: async (path, content) => {
+            const fileMatch = await searchNote(path, content, options, execution);
+            const diaryDate = getDiaryDate(config, path);
 
-    for (const [
-        path,
-        content,
-    ] of contents) {
-        await execution.checkpoint();
-        const fileMatch = await searchNote(path, content, options, execution);
-        const diaryDate = getDiaryDate(config, path);
-
-        if (fileMatch !== null) {
-            fileMatches.push(diaryDate === null
+            return fileMatch === null || diaryDate === null
                 ? fileMatch
                 : {
                     ...fileMatch,
                     diaryDate,
-                });
-        }
-    }
+                };
+        },
+        execution,
+    });
+    const fileMatches: FileMatch[] = results.filter((fileMatch) => fileMatch !== null);
 
     if (sort === 'relevance') {
         fileMatches.sort(byRelevance);

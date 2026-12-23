@@ -4,6 +4,7 @@ import { definesDailyNoteContent } from 'senaev-utils/src/obsidianDailyNotes/dai
 import { readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { readDiaryScores } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { type DiaryTrackingItem, diaryTrackingItems } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import { logger } from '../../logger';
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
@@ -12,6 +13,24 @@ import { isNotePath } from '../access/vaultAccess';
 import { walkVault } from '../access/walkVault';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
+/** `null` for a note that adds nothing to a daily note. */
+function readDailyContentNote(path: RelativePath, content: string): ReminderNote | null {
+    try {
+        const frontmatter = parseNoteFrontmatter(content);
+
+        if (frontmatter && definesDailyNoteContent(frontmatter)) {
+            return {
+                path,
+                frontmatter,
+            };
+        }
+    } catch {
+        logger.warn({ path }, 'Could not read frontmatter for diary checks and scores');
+    }
+
+    return null;
+}
+
 /**
  * The notes outside the diary whose frontmatter adds something to a daily note: diary checks and
  * diary scores. It reads the frontmatter of every note of the vault.
@@ -19,15 +38,15 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 export async function readDailyContentSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
     const { files, errors } = await walkVault(config, '', execution);
     const notePaths = files.filter((path) => isNotePath(config, path) && !path.startsWith(`${config.diaryFolder}/`));
-    const notes: ReminderNote[] = [];
 
     for (const { path } of errors) {
         logger.warn({ path }, 'Could not search folder for diary checks and scores');
     }
 
-    const { contents, errors: readErrors } = await readNotes({
+    const { results, errors: readErrors } = await readNotes({
         config,
         paths: notePaths,
+        processNote: readDailyContentNote,
         execution,
     });
 
@@ -35,27 +54,8 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
         logger.warn({ path }, 'Could not read note for diary checks and scores');
     }
 
-    for (const [
-        path,
-        content,
-    ] of contents) {
-        await execution.checkpoint();
-        try {
-            const frontmatter = parseNoteFrontmatter(content);
-
-            if (frontmatter && definesDailyNoteContent(frontmatter)) {
-                notes.push({
-                    path,
-                    frontmatter,
-                });
-            }
-        } catch {
-            logger.warn({ path }, 'Could not read frontmatter for diary checks and scores');
-        }
-    }
-
     return {
-        notes,
+        notes: results.filter((note) => note !== null),
         onInvalidReminder: (path, property) => {
             logger.warn({
                 path,
