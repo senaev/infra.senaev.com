@@ -22,11 +22,16 @@ import {
 } from './createPublicRoutes';
 import {
     API_DOMAIN,
+    FAMILY_CALENDAR_ID,
+    FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY,
     JOB_SEARCH_FRAMEWORK_CHAT_ID,
     TG_CLUSTER_CHAT_ID,
     TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
     TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
+import { createFamilyCalendarWatcher } from './familyCalendar/familyCalendarWatcher';
+import { FAMILY_CALENDAR_WEBHOOK_PATH } from './familyCalendar/familyCalendarWebhook';
+import { createGoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import { createJobSearchRound } from './jobSearchRound/jobSearchRound';
 import { createPromptApi, PROMPT_API_RESPONSE_TIMEOUT_MS } from './jobSearchRound/promptApi';
 import { logger } from './logger';
@@ -130,8 +135,22 @@ export async function run(): Promise<void> {
         vault: obsidianSyncApi,
         chat: diaryTrackingItemsChat,
     });
+    const familyCalendarWebhookToken = randomBytes(32).toString('hex');
+    const familyCalendarWatcher = createFamilyCalendarWatcher({
+        api: createGoogleCalendarApi({
+            serviceAccountKey: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY,
+            calendarId: FAMILY_CALENDAR_ID,
+        }),
+        webhookUrl: `https://${API_DOMAIN}${FAMILY_CALENDAR_WEBHOOK_PATH}`,
+        webhookToken: familyCalendarWebhookToken,
+    });
+
+    subscribeShutdown(() => familyCalendarWatcher.stop());
+
     const webhookSecretToken = randomBytes(32).toString('hex');
     const publicRoutes = createPublicRoutes({
+        familyCalendarWatcher,
+        familyCalendarWebhookToken,
         obsidianSyncApi,
         codeToolsApi,
         nodeCommandRequests,
@@ -250,4 +269,7 @@ export async function run(): Promise<void> {
     });
     logger.info({ webhookUrl }, '✅ Webhook set');
     logStartupStep('webhook set');
+
+    // After the servers listen: Google calls the webhook as soon as the channel is open.
+    familyCalendarWatcher.start();
 }

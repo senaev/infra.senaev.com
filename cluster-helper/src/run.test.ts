@@ -35,6 +35,8 @@ const mocks = vi.hoisted(() => {
 vi.mock('./env', () => {
     return {
         API_DOMAIN: 'api.test',
+        FAMILY_CALENDAR_ID: 'calendar-id',
+        FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY: 'key',
         TG_CLUSTER_CHAT_ID: 1,
         TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID: 'owner-chat',
         TG_TOKEN_SENAEV_COM_BOT: 'token',
@@ -73,6 +75,21 @@ vi.mock('./alerts/alertingHeartbeatMonitor', () => {
 vi.mock('./alerts/outageReport', () => {
     return {
         createOutageReport: () => new Signal(null),
+    };
+});
+vi.mock('./familyCalendar/googleCalendarApi', () => {
+    return { createGoogleCalendarApi: vi.fn() };
+});
+vi.mock('./familyCalendar/familyCalendarWatcher', () => {
+    return {
+        createFamilyCalendarWatcher: () => {
+            return {
+                start: vi.fn(),
+                stop: () => {
+                    mocks.closed.push('family calendar watcher');
+                },
+            };
+        },
     };
 });
 vi.mock('./createInternalServer', () => {
@@ -169,6 +186,7 @@ describe('run', () => {
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
+            'family calendar watcher',
             'senaev-codex client',
             'senaev-claude-code client',
             'node-shell client',
@@ -191,6 +209,7 @@ describe('run', () => {
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
+            'family calendar watcher',
             'senaev-codex client',
             'senaev-claude-code client',
             'node-shell client',

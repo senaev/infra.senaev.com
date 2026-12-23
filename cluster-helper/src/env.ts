@@ -28,3 +28,6 @@ export const MCP_GRAFANA_URL = requireEnv('MCP_GRAFANA_URL');
 export const TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID = requireEnv('TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID');
 /** The bearer secret of the public thin proxy to the Bot API of the senaev.com bot. */
 export const TELEGRAM_PUBLIC_API_SECRET = requireEnv('TELEGRAM_PUBLIC_API_SECRET');
+export const FAMILY_CALENDAR_ID = requireEnv('FAMILY_CALENDAR_ID');
+/** The JSON key file of the Google service account that the family calendar is shared with. */
+export const FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY = requireEnv('FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY');
