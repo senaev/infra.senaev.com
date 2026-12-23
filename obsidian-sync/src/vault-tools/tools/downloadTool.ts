@@ -37,7 +37,7 @@ function parse(input: unknown) {
 
     const requestedPath = requiredNonEmptyString(args, 'path');
 
-    return { path: normalizeVaultPath(requestedPath, 'path') };
+    return { path: normalizeVaultPath(requestedPath) };
 }
 
 /** Prepare a versioned resource link without storing binary data in managed operation results. */
@@ -76,7 +76,7 @@ export async function readVaultFileResource(config: VaultToolsConfig, input: unk
     const args = readToolArguments(input, ['uri']);
     const uri = requiredNonEmptyString(args, 'uri');
     const { path: rawPath, hash } = parseVaultFileResourceUri(uri);
-    const path = normalizeVaultPath(rawPath, 'path');
+    const path = normalizeVaultPath(rawPath);
     const { bytes, hash: currentHash } = await readDownloadFile(config, path, execution);
 
     assertDownloadHash(currentHash, hash);
@@ -107,7 +107,7 @@ function parseChunk(input: unknown) {
     const args = readVaultToolArguments(input, 'download_chunk');
     const requestedPath = requiredNonEmptyString(args, 'path');
 
-    const path = normalizeVaultPath(requestedPath, 'path');
+    const path = normalizeVaultPath(requestedPath);
     const expectedHash = requiredNonEmptyString(args, 'expectedHash');
     const { chunkIndex } = args;
 

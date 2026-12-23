@@ -10,7 +10,7 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
 import { logger } from './logger';
-import { createPromptRunner, spawnClaude } from './runPrompt';
+import { createPromptRunner, spawnClaude } from './runClaude';
 
 const HOST = '0.0.0.0';
 // `/run`, behind mTLS: only cluster-helper may call it.

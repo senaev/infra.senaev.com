@@ -5,17 +5,19 @@ import {
     assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
 } from 'senaev-utils/src/files/rootRelativePath';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-/** A clean vault-relative path from a tool argument, `''` for the root; see `normalizeRootRelativePath`. */
-export function normalizeVaultPath(input: string, field: string): string {
-    return normalizeRootRelativePath({
-        input,
-        field,
-        rootName: 'vault',
-    });
+/**
+ * A clean vault-relative path from a tool argument, `''` for the root; see
+ * `normalizeRootRelativePath`. Spaces around the argument are dropped.
+ */
+export function normalizeVaultPath(input: string): RelativePath {
+    const trimmedInput = input.trim();
+
+    return normalizeRootRelativePath(trimmedInput);
 }
 
 function segmentsOf(relativePath: string): string[] {
@@ -43,7 +45,7 @@ export function isNotePath(config: VaultToolsConfig, relativePath: string): bool
 /** Resolves a folder that must exist and be visible. `''` is the vault root. */
 export async function resolveExistingFolder(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
     execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath, 'path');
+    relativePath = normalizeVaultPath(relativePath);
     if (isExcludedFolder(config, relativePath)) {
         throw new CommandError('forbidden_path', `Folder "${relativePath}" is excluded from the vault tools`);
     }
@@ -82,7 +84,7 @@ export function assertNotePath(config: VaultToolsConfig, relativePath: string): 
 /** Resolves a note that must exist. Reads and edits both go through here. */
 export async function resolveExistingNote(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
     execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath, 'path');
+    relativePath = normalizeVaultPath(relativePath);
     assertNotePath(config, relativePath);
 
     try {
@@ -110,7 +112,7 @@ export async function resolveExistingNote(config: VaultToolsConfig, relativePath
 /** Prepares the place for a new note; see `prepareNewFilePath`. */
 export function prepareNewNote(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
     execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath, 'path');
+    relativePath = normalizeVaultPath(relativePath);
     assertNotePath(config, relativePath);
 
     return prepareNewFilePath({

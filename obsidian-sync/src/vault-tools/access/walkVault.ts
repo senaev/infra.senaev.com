@@ -75,7 +75,7 @@ async function readFolder(config: VaultToolsConfig, folder: string, execution: C
 
 /** The visible direct children of a folder, folders first, then files, each sorted by path. */
 export async function listFolder(config: VaultToolsConfig, folder: string, execution: CommandExecution): Promise<FolderEntry[]> {
-    folder = normalizeVaultPath(folder, 'folder');
+    folder = normalizeVaultPath(folder);
     await resolveExistingFolder(config, folder, execution);
 
     const entries = await readFolder(config, folder, execution);
@@ -91,7 +91,7 @@ export async function listFolder(config: VaultToolsConfig, folder: string, execu
 
 /** Every visible file below `folder`, at any depth. */
 export async function walkVault(config: VaultToolsConfig, folder: string, execution: CommandExecution): Promise<VaultWalk> {
-    folder = normalizeVaultPath(folder, 'folder');
+    folder = normalizeVaultPath(folder);
     await resolveExistingFolder(config, folder, execution);
 
     // A folder that vanishes mid-walk is normal while sync runs; it is reported, not thrown.
