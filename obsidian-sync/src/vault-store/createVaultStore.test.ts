@@ -507,6 +507,15 @@ describe('createVaultStore', () => {
                 last: createFirst,
                 code: 'invalid_arguments',
             },
+            {
+                name: 'is the folder of another one',
+                last: {
+                    operation: 'create',
+                    path: 'folder',
+                    content: NEW,
+                },
+                code: 'invalid_arguments',
+            },
         ])('writes nothing when the last file $name', async ({ last, code }) => {
             const {
                 files, execution, changes,

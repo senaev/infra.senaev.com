@@ -437,6 +437,10 @@ export function createVaultStore(root: AbsolutePath) {
                     throw invalidArguments('Each file can be in only one of the writes');
                 }
 
+                if (paths.some((path) => paths.some((other) => other.startsWith(`${path}/`)))) {
+                    throw invalidArguments('One path cannot be both a file and a folder in the same command');
+                }
+
                 await withExclusiveFileWrites({
                     paths: paths.map((path) => join(root, path)),
                     execution,
