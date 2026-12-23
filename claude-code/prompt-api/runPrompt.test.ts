@@ -4,18 +4,18 @@ import {
 import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 
 import {
-    ClaudeSpawner, createPromptRunner, createSessionResumer, parsePromptResult,
+    ClaudeSpawner, createPromptRunner, parsePromptResult,
 } from './runPrompt';
-
-const SESSION_ID = '98c99010-0d60-436d-b52a-4b126a0b7fd3';
 
 const WEATHER_REQUEST: PromptApiRequest = {
     prompt: 'Weather in Madrid?',
     jsonSchema: undefined,
+    sessionId: undefined,
 };
 const X_REQUEST: PromptApiRequest = {
     prompt: 'x',
     jsonSchema: undefined,
+    sessionId: undefined,
 };
 
 describe('parsePromptResult', () => {
@@ -58,13 +58,15 @@ describe('parsePromptResult', () => {
 function createFakeClaude() {
     const fake = {
         args: [] as string[],
+        cwd: undefined as string | undefined,
         stdin: '',
         killed: false,
         close: (_stdout: string, _stderr: string) => {},
         fail: (_error: Error) => {},
     };
-    const spawn: ClaudeSpawner = (args) => {
+    const spawn: ClaudeSpawner = (args, cwd) => {
         fake.args = args;
+        fake.cwd = cwd;
 
         return {
             writeStdin: (text) => {
@@ -119,7 +121,33 @@ describe('createPromptRunner', () => {
             '--model',
             'sonnet',
         ]);
+        expect(fake.cwd).toBeUndefined();
         expect(fake.stdin).toBe('Weather in Madrid?');
+    });
+
+    it('adds the prompt to an existing session, in the folder of the sessions', async () => {
+        const { fake, spawn } = createFakeClaude();
+        const run = createPromptRunner({
+            spawnClaude: spawn,
+            model: 'sonnet',
+            timeoutMs: 1000,
+        })({
+            prompt: 'PR #1 was merged',
+            jsonSchema: undefined,
+            sessionId: '98c99010-0d60-436d-b52a-4b126a0b7fd3',
+        }, signal);
+
+        fake.close('{"is_error":false,"result":"Noted."}', '');
+
+        await expect(run).resolves.toMatchObject({ result: 'Noted.' });
+        const resumeArgs = fake.args.slice(-2);
+
+        expect(resumeArgs).toEqual([
+            '--resume',
+            '98c99010-0d60-436d-b52a-4b126a0b7fd3',
+        ]);
+        expect(fake.cwd).toBe('/code');
+        expect(fake.stdin).toBe('PR #1 was merged');
     });
 
     it('passes the JSON Schema of the answer', async () => {
@@ -131,6 +159,7 @@ describe('createPromptRunner', () => {
         })({
             prompt: 'x',
             jsonSchema: { type: 'object' },
+            sessionId: undefined,
         }, signal);
 
         fake.close('{"is_error":false,"result":"","structured_output":{}}', '');
@@ -227,36 +256,5 @@ describe('createPromptRunner', () => {
         fake.fail(new Error('spawn claude ENOENT'));
 
         await expect(run).rejects.toThrow('ENOENT');
-    });
-});
-
-describe('createSessionResumer', () => {
-    it('resumes the session with claude -p --resume, with the message on stdin', async () => {
-        const { fake, spawn } = createFakeClaude();
-        const { signal } = new AbortController();
-        const run = createSessionResumer({
-            spawnClaude: spawn,
-            model: 'sonnet',
-            timeoutMs: 1000,
-        })({
-            sessionId: SESSION_ID,
-            message: 'PR #1 was merged',
-        }, signal);
-
-        fake.close('{"is_error":false,"result":"Noted."}', '');
-
-        await expect(run).resolves.toMatchObject({ result: 'Noted.' });
-        expect(fake.args).toEqual([
-            '--print',
-            '--output-format',
-            'json',
-            '--permission-mode',
-            'bypassPermissions',
-            '--model',
-            'sonnet',
-            '--resume',
-            SESSION_ID,
-        ]);
-        expect(fake.stdin).toBe('PR #1 was merged');
     });
 });

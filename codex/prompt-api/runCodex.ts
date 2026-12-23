@@ -8,8 +8,6 @@ import { join } from 'node:path';
 import type { PromptRunner, PromptRunResult } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import type { ResumeSessionRequest } from './resumeSessionArgs';
-
 /**
  * The JSONL events that `codex exec --json` prints: the answer is the text of the last
  * `agent_message` item; a `turn.failed` event, a non-zero exit code or a run without an answer
@@ -76,15 +74,20 @@ export type SpawnedCodex = {
     kill: () => void;
 };
 
-export type CodexSpawner = (args: string[]) => SpawnedCodex;
+/** An undefined `cwd` is the working folder of the server. */
+export type CodexSpawner = (args: string[], cwd: string | undefined) => SpawnedCodex;
+
+// Remote control runs its sessions here, so a new turn of a session runs here too.
+const SESSIONS_DIRECTORY = '/code';
 
 // After SIGTERM, the time the CLI has to stop before SIGKILL.
 const KILL_GRACE_MS = 10_000;
 // The end of stderr that a failed run without events reports.
 const STDERR_TAIL_LENGTH = 500;
 
-export const spawnCodex: CodexSpawner = (args) => {
+export const spawnCodex: CodexSpawner = (args, cwd) => {
     const child = spawn('codex', args, {
+        cwd,
         stdio: [
             'pipe',
             'pipe',
@@ -152,38 +155,55 @@ function removeSchemaFolder(folder: string): void {
 }
 
 /**
- * The options of every run: `codex exec` without approvals or a sandbox (the container is the
- * sandbox). The run folder is not a git repository, hence --skip-git-repo-check. The model and
- * the reasoning effort come from config.toml, which start.sh writes.
+ * Runs one prompt with `codex exec`, without approvals or a sandbox (the container is the
+ * sandbox), and returns the final answer. The prompt goes through stdin (`-`), so its length is
+ * not limited by the command line. The model and the reasoning effort come from config.toml,
+ * which start.sh writes. The run folder is not a git repository, hence --skip-git-repo-check.
+ * `--output-schema` reads the JSON Schema from a file, which lives only while the run goes on.
+ * With `sessionId`, the prompt is a new turn of that session.
  */
-const EXEC_OPTIONS = [
-    '--json',
-    '--skip-git-repo-check',
-    '--dangerously-bypass-approvals-and-sandbox',
-];
-
-/**
- * Runs `codex` with the arguments and returns the final answer. The prompt goes through stdin
- * (`-` in the arguments), so its length is not limited by the command line.
- */
-function runCodex({
-    spawnProcess, args, prompt, timeoutMs, signal,
+export function createPromptRunner({
+    spawnCodex: spawnProcess,
+    timeoutMs,
 }: {
-    spawnProcess: CodexSpawner;
-    args: string[];
-    prompt: string;
+    spawnCodex: CodexSpawner;
     timeoutMs: number;
-    signal: AbortSignal;
-}): Promise<PromptRunResult> {
-    return new Promise((resolve, reject) => {
+}): PromptRunner {
+    return ({
+        prompt, jsonSchema, sessionId,
+    }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
 
             return;
         }
 
+        const schemaFile = jsonSchema === undefined ? undefined : writeSchemaFile(jsonSchema);
+        const schemaArgs = schemaFile === undefined
+            ? []
+            : [
+                '--output-schema',
+                schemaFile.file,
+            ];
+
         const startedAt = Date.now();
-        const child = spawnProcess(args);
+        const command = sessionId === undefined
+            ? ['exec']
+            : [
+                'exec',
+                'resume',
+            ];
+        const sessionArgs = sessionId === undefined ? [] : [sessionId];
+        const cwd = sessionId === undefined ? undefined : SESSIONS_DIRECTORY;
+        const child = spawnProcess([
+            ...command,
+            '--json',
+            '--skip-git-repo-check',
+            '--dangerously-bypass-approvals-and-sandbox',
+            ...schemaArgs,
+            ...sessionArgs,
+            '-',
+        ], cwd);
         let settled = false;
         // Why the run was stopped, when it was.
         let stopReason: string | undefined;
@@ -192,6 +212,11 @@ function runCodex({
                 settled = true;
                 clearTimeout(timer);
                 signal.removeEventListener('abort', onAbort);
+
+                if (schemaFile !== undefined) {
+                    removeSchemaFolder(schemaFile.folder);
+                }
+
                 finish();
             }
         };
@@ -234,81 +259,5 @@ function runCodex({
             resolve(parsed);
         }));
         child.writeStdin(prompt);
-    });
-}
-
-export type SessionResumer = (
-    request: ResumeSessionRequest,
-    signal: AbortSignal,
-) => Promise<PromptRunResult>;
-
-/**
- * Runs one prompt with `codex exec` in a new session and returns the final answer.
- * `--output-schema` reads the JSON Schema from a file, which lives only while the run goes on.
- */
-export function createPromptRunner({
-    spawnCodex: spawnProcess,
-    timeoutMs,
-}: {
-    spawnCodex: CodexSpawner;
-    timeoutMs: number;
-}): PromptRunner {
-    return async ({ prompt, jsonSchema }, signal) => {
-        if (signal.aborted) {
-            throw new Error('The caller cancelled the run');
-        }
-
-        const schemaFile = jsonSchema === undefined ? undefined : writeSchemaFile(jsonSchema);
-        const schemaArgs = schemaFile === undefined
-            ? []
-            : [
-                '--output-schema',
-                schemaFile.file,
-            ];
-
-        try {
-            return await runCodex({
-                spawnProcess,
-                args: [
-                    'exec',
-                    ...EXEC_OPTIONS,
-                    ...schemaArgs,
-                    '-',
-                ],
-                prompt,
-                timeoutMs,
-                signal,
-            });
-        } finally {
-            if (schemaFile !== undefined) {
-                removeSchemaFolder(schemaFile.folder);
-            }
-        }
-    };
-}
-
-/**
- * Adds one turn with the message to an existing session, by its thread ID
- * (`$CODEX_THREAD_ID` in the session), with `codex exec resume`, and returns the answer.
- */
-export function createSessionResumer({
-    spawnCodex: spawnProcess,
-    timeoutMs,
-}: {
-    spawnCodex: CodexSpawner;
-    timeoutMs: number;
-}): SessionResumer {
-    return ({ sessionId, message }, signal) => runCodex({
-        spawnProcess,
-        args: [
-            'exec',
-            'resume',
-            ...EXEC_OPTIONS,
-            sessionId,
-            '-',
-        ],
-        prompt: message,
-        timeoutMs,
-        signal,
     });
 }

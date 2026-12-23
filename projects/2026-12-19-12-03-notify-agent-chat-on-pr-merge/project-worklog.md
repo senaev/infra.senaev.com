@@ -1,5 +1,23 @@
 # Worklog
 
+## 2026-12-23 13:27 — No resume command: the prompt API resumes the session
+
+The user pointed out in the Claude Code chat (2026-12-23) that the webhook gives JSON and
+cluster-helper calls the prompt API with JSON, so no command line has to be parsed. The command
+`resumeSession.ts` existed only for the test through node-shell. It is removed from this pull
+request before the merge; the test calls the prompt API from the cluster-helper pod instead, the
+same way as the webhook will.
+
+PR #521 (`sessionId` in the contract) is merged. The runners now pass it to the CLIs. The
+throwaway session of the first test shows that a resumed turn runs in the folder of the caller,
+so the runners start it in `/code`:
+
+```
+      6 "cwd":"/code"
+     20 "cwd":"/tmp/rs-a"
+      4 "cwd":"/tmp/rs-b"
+```
+
 ## 2026-12-23 13:18 — Session IDs may be public; the webhook does not trust the marker
 
 The user asked in the Claude Code chat if session IDs may be visible in the pull requests of a

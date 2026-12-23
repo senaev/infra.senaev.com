@@ -6,18 +6,18 @@ import {
 import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 
 import {
-    CodexSpawner, createPromptRunner, createSessionResumer, parseCodexEvents,
+    CodexSpawner, createPromptRunner, parseCodexEvents,
 } from './runCodex';
-
-const SESSION_ID = '019b2f6e-5c4d-7a10-9e3b-2f1c0d8a6b42';
 
 const WEATHER_REQUEST: PromptApiRequest = {
     prompt: 'Weather in Madrid?',
     jsonSchema: undefined,
+    sessionId: undefined,
 };
 const X_REQUEST: PromptApiRequest = {
     prompt: 'x',
     jsonSchema: undefined,
+    sessionId: undefined,
 };
 
 // The events of `codex exec --json` 0.170.0, shortened.
@@ -75,13 +75,15 @@ describe('parseCodexEvents', () => {
 function createFakeCodex() {
     const fake = {
         args: [] as string[],
+        cwd: undefined as string | undefined,
         stdin: '',
         killed: false,
         close: (_stdout: string, _stderr: string, _exitCode: number | null) => {},
         fail: (_error: Error) => {},
     };
-    const spawn: CodexSpawner = (args) => {
+    const spawn: CodexSpawner = (args, cwd) => {
         fake.args = args;
+        fake.cwd = cwd;
 
         return {
             writeStdin: (text) => {
@@ -139,7 +141,35 @@ describe('createPromptRunner', () => {
             '--dangerously-bypass-approvals-and-sandbox',
             '-',
         ]);
+        expect(fake.cwd).toBeUndefined();
         expect(fake.stdin).toBe('Weather in Madrid?');
+    });
+
+    it('adds the prompt to an existing session, in the folder of the sessions', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const run = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })({
+            prompt: 'PR #1 was merged',
+            jsonSchema: undefined,
+            sessionId: '019b2f6e-5c4d-7a10-9e3b-2f1c0d8a6b42',
+        }, signal);
+
+        fake.close(SUCCESS, '', 0);
+
+        await expect(run).resolves.toMatchObject({ isError: false });
+        expect(fake.args).toEqual([
+            'exec',
+            'resume',
+            '--json',
+            '--skip-git-repo-check',
+            '--dangerously-bypass-approvals-and-sandbox',
+            '019b2f6e-5c4d-7a10-9e3b-2f1c0d8a6b42',
+            '-',
+        ]);
+        expect(fake.cwd).toBe('/code');
+        expect(fake.stdin).toBe('PR #1 was merged');
     });
 
     it('passes the JSON Schema of the answer in a file that lives while the run goes on', async () => {
@@ -150,6 +180,7 @@ describe('createPromptRunner', () => {
         })({
             prompt: 'x',
             jsonSchema: { type: 'object' },
+            sessionId: undefined,
         }, signal);
         const [
             flag,
@@ -271,36 +302,5 @@ describe('createPromptRunner', () => {
         fake.fail(new Error('spawn codex ENOENT'));
 
         await expect(run).rejects.toThrow('ENOENT');
-    });
-});
-
-describe('createSessionResumer', () => {
-    it('resumes the session with codex exec resume, with the message on stdin', async () => {
-        const { fake, spawn } = createFakeCodex();
-        const { signal } = new AbortController();
-        const run = createSessionResumer({
-            spawnCodex: spawn,
-            timeoutMs: 1000,
-        })({
-            sessionId: SESSION_ID,
-            message: 'PR #1 was merged',
-        }, signal);
-
-        fake.close(SUCCESS, '', 0);
-
-        await expect(run).resolves.toMatchObject({
-            result: '## Report',
-            isError: false,
-        });
-        expect(fake.args).toEqual([
-            'exec',
-            'resume',
-            '--json',
-            '--skip-git-repo-check',
-            '--dangerously-bypass-approvals-and-sandbox',
-            SESSION_ID,
-            '-',
-        ]);
-        expect(fake.stdin).toBe('PR #1 was merged');
     });
 });

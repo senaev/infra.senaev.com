@@ -6,8 +6,6 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
-import type { ResumeSessionRequest } from './resumeSessionArgs';
-
 /** The `--output-format json` line that `claude -p` prints at the end of a run. */
 export function parsePromptResult(stdout: string): PromptRunResult {
     const parsed: unknown = JSON.parse(stdout);
@@ -46,13 +44,18 @@ export type SpawnedClaude = {
     kill: () => void;
 };
 
-export type ClaudeSpawner = (args: string[]) => SpawnedClaude;
+/** An undefined `cwd` is the working folder of the server. */
+export type ClaudeSpawner = (args: string[], cwd: string | undefined) => SpawnedClaude;
+
+// Remote Control runs its sessions here, so a new turn of a session runs here too.
+const SESSIONS_DIRECTORY = '/code';
 
 // After SIGTERM, the time the CLI has to stop before SIGKILL.
 const KILL_GRACE_MS = 10_000;
 
-export const spawnClaude: ClaudeSpawner = (args) => {
+export const spawnClaude: ClaudeSpawner = (args, cwd) => {
     const child = spawn('claude', args, {
+        cwd,
         stdio: [
             'pipe',
             'pipe',
@@ -88,40 +91,53 @@ export const spawnClaude: ClaudeSpawner = (args) => {
     };
 };
 
-/** The arguments of every run: `claude -p` without approvals (the container is the sandbox). */
-function getPrintArgs(model: string): string[] {
-    return [
-        '--print',
-        '--output-format',
-        'json',
-        '--permission-mode',
-        'bypassPermissions',
-        '--model',
-        model,
-    ];
-}
-
 /**
- * Runs `claude` with the arguments and returns the final answer. The prompt goes through stdin,
- * so its length is not limited by the command line.
+ * Runs one prompt with `claude -p`, without approvals (the container is the sandbox), and
+ * returns the final answer. The prompt goes through stdin, so its length is not limited by
+ * the command line. With `sessionId`, the prompt is a new turn of that session.
  */
-function runClaude({
-    spawnProcess, args, prompt, timeoutMs, signal,
+export function createPromptRunner({
+    spawnClaude: spawnProcess,
+    model,
+    timeoutMs,
 }: {
-    spawnProcess: ClaudeSpawner;
-    args: string[];
-    prompt: string;
+    spawnClaude: ClaudeSpawner;
+    model: string;
     timeoutMs: number;
-    signal: AbortSignal;
-}): Promise<PromptRunResult> {
-    return new Promise((resolve, reject) => {
+}): PromptRunner {
+    return ({
+        prompt, jsonSchema, sessionId,
+    }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
 
             return;
         }
 
-        const child = spawnProcess(args);
+        const schemaArgs = jsonSchema === undefined
+            ? []
+            : [
+                '--json-schema',
+                JSON.stringify(jsonSchema),
+            ];
+        const resumeArgs = sessionId === undefined
+            ? []
+            : [
+                '--resume',
+                sessionId,
+            ];
+        const cwd = sessionId === undefined ? undefined : SESSIONS_DIRECTORY;
+        const child = spawnProcess([
+            '--print',
+            '--output-format',
+            'json',
+            '--permission-mode',
+            'bypassPermissions',
+            '--model',
+            model,
+            ...schemaArgs,
+            ...resumeArgs,
+        ], cwd);
         let settled = false;
         // Why the run was stopped, when it was.
         let stopReason: string | undefined;
@@ -170,67 +186,5 @@ function runClaude({
             }
         }));
         child.writeStdin(prompt);
-    });
-}
-
-export type SessionResumer = (
-    request: ResumeSessionRequest,
-    signal: AbortSignal,
-) => Promise<PromptRunResult>;
-
-/** Runs one prompt in a new session and returns the final answer. */
-export function createPromptRunner({
-    spawnClaude: spawnProcess,
-    model,
-    timeoutMs,
-}: {
-    spawnClaude: ClaudeSpawner;
-    model: string;
-    timeoutMs: number;
-}): PromptRunner {
-    return ({ prompt, jsonSchema }, signal) => {
-        const schemaArgs = jsonSchema === undefined
-            ? []
-            : [
-                '--json-schema',
-                JSON.stringify(jsonSchema),
-            ];
-
-        return runClaude({
-            spawnProcess,
-            args: [
-                ...getPrintArgs(model),
-                ...schemaArgs,
-            ],
-            prompt,
-            timeoutMs,
-            signal,
-        });
-    };
-}
-
-/**
- * Adds one turn with the message to an existing session, by its ID (`$CLAUDE_CODE_SESSION_ID`
- * in the session), and returns the answer. The session keeps its ID.
- */
-export function createSessionResumer({
-    spawnClaude: spawnProcess,
-    model,
-    timeoutMs,
-}: {
-    spawnClaude: ClaudeSpawner;
-    model: string;
-    timeoutMs: number;
-}): SessionResumer {
-    return ({ sessionId, message }, signal) => runClaude({
-        spawnProcess,
-        args: [
-            ...getPrintArgs(model),
-            '--resume',
-            sessionId,
-        ],
-        prompt: message,
-        timeoutMs,
-        signal,
     });
 }
