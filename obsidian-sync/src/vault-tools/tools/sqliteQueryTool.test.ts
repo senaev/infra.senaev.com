@@ -144,6 +144,38 @@ it('creates a database file when expectedHash is null', async () => {
     expect(read.rows).toEqual([['first']]);
 });
 
+it('creates, changes and reads a compressed database', async () => {
+    const path = 'finances/packed.sqlite.gz';
+    const created = await query({
+        path,
+        expectedHash: null,
+        sql: 'CREATE TABLE notes (text TEXT); INSERT INTO notes VALUES (\'first\')',
+    });
+    const changed = await query({
+        path,
+        expectedHash: created.hash,
+        sql: 'INSERT INTO notes VALUES (\'second\')',
+    });
+    const savedHash = await fileHash(path);
+    const read = await query({
+        attach: [
+            {
+                name: 'packed',
+                path,
+            },
+        ],
+        sql: 'SELECT text FROM packed.notes',
+    });
+
+    // Smaller than one 4 KiB page of the database, so the file is compressed.
+    expect(created.size).toBeLessThan(1000);
+    expect(changed.hash).toBe(savedHash);
+    expect(read.rows).toEqual([
+        ['first'],
+        ['second'],
+    ]);
+});
+
 it.each([
     {
         title: 'a change without expectedHash',
@@ -214,7 +246,7 @@ it.each([
             path: 'notes.md',
             sql: 'SELECT 1',
         },
-        error: 'Only .sqlite, .sqlite3, .db files are supported',
+        error: 'Only .sqlite, .sqlite3, .db, .sqlite.gz files are supported',
     },
     {
         title: 'a reserved name in attach',

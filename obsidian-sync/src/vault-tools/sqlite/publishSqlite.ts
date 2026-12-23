@@ -13,6 +13,8 @@ import {
 import { readDownloadFile } from '../access/readDownloadBytes';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
+import { packSqliteImage } from './sqliteFileFormat';
+
 type PublishSqliteOptions = {
     config: VaultToolsConfig;
     path: string;
@@ -67,17 +69,25 @@ async function replaceDatabase({
     });
 }
 
-/** Saves a database image under the exclusive lock of its file, as a new file or over the known version. */
-export async function publishSqlite(options: PublishSqliteOptions) {
+/**
+ * Saves a database image under the exclusive lock of its file, as a new file or over the known
+ * version. A .sqlite.gz file is compressed; the returned hash and size are those of the file.
+ */
+export async function publishSqlite({ image, ...target }: Omit<PublishSqliteOptions, 'bytes'> & { image: Uint8Array }) {
     const {
-        config, path, expectedHash, bytes, execution,
-    } = options;
+        config, path, expectedHash, execution,
+    } = target;
 
-    if (bytes.byteLength > MAX_FILE_BYTES) {
-        // A larger file could no longer be read back by the SQLite tool.
+    if (image.byteLength > MAX_FILE_BYTES) {
+        // A larger database could no longer be read back by the SQLite tool.
         throw new CommandError('file_too_large', `The database exceeds ${MAX_FILE_BYTES} bytes; nothing was saved`);
     }
 
+    const bytes = await packSqliteImage(path, image);
+    const options = {
+        ...target,
+        bytes,
+    };
     const lockPath = join(config.root, path);
 
     return await withExclusiveFileWrite({
