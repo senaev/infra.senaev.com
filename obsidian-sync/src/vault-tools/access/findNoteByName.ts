@@ -20,6 +20,7 @@ export async function findNoteByName({
     name: string;
     execution: CommandExecution;
 }): Promise<RelativePath> {
+    // Folders that cannot be read are ignored: the sync can remove one during the walk.
     const { files } = await walkVault(config, '', execution);
     const [
         path,

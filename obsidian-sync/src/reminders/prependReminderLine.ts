@@ -1,8 +1,8 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { DEFAULT_REMINDERS_NOTE_NAME } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 
-import { createTextWrite } from '../vault-store/createTextWrite';
 import { findNoteByName } from '../vault-tools/access/findNoteByName';
 import { insertLines } from '../vault-tools/reminders/reminderFileEdits';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
@@ -19,28 +19,29 @@ export async function prependReminderLine(config: VaultToolsConfig, line: string
         name: DEFAULT_REMINDERS_NOTE_NAME,
         execution,
     });
-    const before = await config.files.readText({
+    const existingText = await config.files.readText({
         path,
         maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
         execution,
     });
-    const { content: after } = insertLines(before, {
+    const { content: newText } = insertLines(existingText, {
         afterLine: 0,
         blankLinesBefore: 0,
         blankLinesAfter: 1,
         lines: [line],
     });
 
-    assertWritableText(after);
-
-    const write = createTextWrite({
-        path,
-        before,
-        after,
-    });
+    assertWritableText(newText);
 
     await config.files.write({
-        writes: [write],
+        writes: [
+            {
+                operation: 'replace',
+                path,
+                content: Buffer.from(newText),
+                expectedHash: hashContent(existingText),
+            },
+        ],
         execution,
     });
 }

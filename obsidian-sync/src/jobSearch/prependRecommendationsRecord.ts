@@ -1,7 +1,7 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
-import { createTextWrite } from '../vault-store/createTextWrite';
 import { findNoteByName } from '../vault-tools/access/findNoteByName';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
@@ -47,14 +47,15 @@ export async function prependRecommendationsRecord({
 
     assertWritableText(after);
 
-    const write = createTextWrite({
-        path,
-        before,
-        after,
-    });
-
     await config.files.write({
-        writes: [write],
+        writes: [
+            {
+                operation: 'replace',
+                path,
+                content: Buffer.from(after),
+                expectedHash: hashContent(before),
+            },
+        ],
         execution,
     });
 
