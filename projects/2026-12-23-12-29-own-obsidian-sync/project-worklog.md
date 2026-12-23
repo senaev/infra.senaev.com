@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-23 22:05 — Step 1.3 works in production; faster delete and move
+
+A test with a temporary note in the real vault passed: create, edit, an edit with an old hash (refused with
+`conflict`), move, delete. The six writes of the store took about 0.03 s in total. But the whole move
+took 9.3 s and the delete 21.9 s, and a tool call is stopped after 60 s by default. Most of the time goes to
+finding the links to the file, in code that is older than the store.
+
+The owner agreed to fix this before 1.4. A link with a folder in it is now compared only with the files of
+the same name, not with every file of the vault. Delete now parses only the notes that can contain a link to the file, as move already did.
+In a made-up vault of 4,000 notes, delete takes 0.8 s instead of 3.7 s, and move 0.9 s instead of 1.9 s.
+
 ## 2026-12-23 19:15 — The MCP tools write through the store (step 1.3)
 
 Step 1.2 works in production: a search of the whole vault (3,968 notes) takes 1.7–2.2 s, and it took

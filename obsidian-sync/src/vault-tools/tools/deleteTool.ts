@@ -14,6 +14,8 @@ import { createLinkIndex, resolveLink } from '../markdown/resolveLink';
 import { readVaultToolArguments } from '../toolArguments';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
+import { createBacklinkPrefilter } from './linksCommand';
+
 function parse(input: unknown) {
     const args = readVaultToolArguments(input, 'delete');
 
@@ -38,6 +40,8 @@ async function trash(config: VaultToolsConfig, input: ReturnType<typeof parse>, 
     assertByteHash(data, input.expectedHash);
     const notes = await readVaultNotes(config, execution);
     const index = createLinkIndex(notes.files, notes.aliasesByNote);
+    // No aliases, because a link through an alias never resolves to the file.
+    const mayLinkToFile = createBacklinkPrefilter(input.path, []);
     const backlinks: { path: string; line: number }[] = [];
 
     for (const [
@@ -45,10 +49,14 @@ async function trash(config: VaultToolsConfig, input: ReturnType<typeof parse>, 
         text,
     ] of notes.contents) {
         await execution.checkpoint();
+        if (path === input.path || !mayLinkToFile(text)) {
+            continue;
+        }
+
         for (const link of extractLinks(text)) {
             const target = resolveLink(index, path, link);
 
-            if (target.status === 'resolved' && target.path === input.path && path !== input.path) {
+            if (target.status === 'resolved' && target.path === input.path) {
                 backlinks.push({
                     path,
                     line: link.line,

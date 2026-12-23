@@ -499,6 +499,34 @@ describe('file lifecycle', () => {
 
         expect(fileContents2).toBe('[[a.csv]]');
     });
+
+    it('reports every link to a deleted note, however it is written, and not its links to itself', async () => {
+        const content = 'See [[My note]]\n';
+
+        vault = await createTestVault({
+            'notes/My note.md': content,
+            'Encoded.md': 'text\n[a](notes/My%20note.md)',
+            'Path.md': '[[notes/my NOTE|shown]]',
+            'Unrelated.md': 'My note is not linked here, and [[Encoded]] is another note',
+        });
+        const buffer = Buffer.from(content);
+        const result = await deleteTool(vault.config, {
+            path: 'notes/My note.md',
+            expectedHash: hashBytes(buffer),
+        });
+
+        expect(result.backlinkCount).toBe(2);
+        expect(result.backlinks).toEqual([
+            {
+                path: 'Encoded.md',
+                line: 2,
+            },
+            {
+                path: 'Path.md',
+                line: 1,
+            },
+        ]);
+    });
 });
 
 describe('text size boundaries', () => {
