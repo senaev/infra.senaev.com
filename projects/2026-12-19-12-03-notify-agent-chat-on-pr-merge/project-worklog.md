@@ -1,5 +1,25 @@
 # Worklog
 
+## 2026-12-23 18:55 — Approvals reach the chat too; Codex waits
+
+The user approved PR #601 at 18:49:39 and auto-merge merged it at 18:49:42. The workflow runs ended
+at 18:49:55 (approval) and 18:50:00 (merge), and the chat that opened the pull request got both, in
+this order:
+
+```
+🤖 GitHub Actions: Pull request senaev/infra.senaev.com#601 was approved.
+🤖 GitHub Actions: Pull request senaev/infra.senaev.com#601 was merged.
+```
+
+The second one came while the chat was working and joined the running turn. Both came before the
+deploy restarted the container, so a message during a restart is still not tested.
+
+Decisions (user, in the Claude Code chat, 2026-12-23):
+
+- No `CODEOWNERS` file. `main` needs one approval from an account with write access, and the owner
+  is the only collaborator.
+- Codex waits until there are tokens for the test.
+
 ## 2026-12-23 18:40 — A real merge reaches the chat; approvals are next
 
 PR #599 was merged at 18:33:58. The workflow ran from 18:34:01 to 18:34:16, and the chat that opened
