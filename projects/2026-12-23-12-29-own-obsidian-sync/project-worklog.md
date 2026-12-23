@@ -1,5 +1,32 @@
 # Worklog
 
+## 2026-12-23 13:21 — The vault store module (step 1.1)
+
+The owner approved the design (#591). The module is `obsidian-sync/src/vault-store/`; nothing uses it
+yet. Chosen by the agent:
+
+- Replacing, removing and moving a file need the hash of the version they change, and fail with
+  `conflict` when the file on the disk is another version. So no caller can overwrite an edit it has not
+  seen.
+- Each part of the service gets its own access with a source name, which labels its metrics and change
+  events.
+- The store does not decide which files a caller may see. Those rules stay in the MCP tools, because
+  other parts write to hidden folders, for example `.trash`.
+- Reading a part of a large file, and creating a file from a download, are not in the module yet. They
+  come with the first tools that need them (1.2 and 1.3).
+- The metrics are not on `/metrics` yet, because they would all be empty. They are added with 1.2.
+
+Asked by the owner in the review:
+
+- Reuse the metrics code of the other services. The counters use `prom-client`, the library and version
+  of `nextjs-app`, instead of our own code.
+- Support several files by default, and keep the reservation of files inside the store. There is one
+  `write` operation: it takes all the writes of a command, reserves their files, and checks every write
+  before it makes the first one.
+- Use classes. `VaultStore` owns what all features share: the folder, the metrics, the listeners, and the
+  memory cache later. `VaultFileManager` reads and writes for one feature and keeps no state, so two
+  features never see different contents of one file.
+
 ## 2026-12-23 13:10 — `ob` stays in `/vault`, with a 1-second memory until it is removed
 
 Proposed by the owner in the chat, instead of a separate folder for `ob` (the record of 12:55): both
