@@ -1,14 +1,15 @@
-# Notify the agent chat when its pull request is approved or merged
+# Notify the agent chat when its pull request is approved, merged or deployed
 
-- [ ] When a pull request is approved or merged, send a message to the Claude Code or Codex chat that opened it.
+- [ ] When a pull request is approved, merged or deployed, send a message to the Claude Code or Codex chat that opened it.
 
 It works for Claude Code. Codex waits until the user has tokens for the test.
 
 ## Goal
 
 - An agent opens a pull request from a chat in the Claude app (Claude Code) or the ChatGPT app (Codex).
-- When the user approves the pull request, and when it is merged, the same chat gets a message. The
-  agent can then report it and do the follow-up: remove the worktree, start the next round.
+- When the user approves the pull request, when it is merged, and when its deploy ends, the same chat
+  gets a message. The agent can then report it and do the follow-up (remove the worktree, verify the
+  deploy, start the next round), and does not monitor these events itself.
 - One path for both agents, which can later send other events to a chat too. The built-in PR
   subscription of Claude Code covers only Claude Code and only pull requests, so it is not used.
 
@@ -83,11 +84,15 @@ It works for Claude Code. Codex waits until the user has tokens for the test.
 9. ✅ The second event, `pull-request-approved`: the route in
    PR [#600](https://github.com/senaev/infra.senaev.com/pull/600), the trigger, added by the user, in
    PR [#602](https://github.com/senaev/infra.senaev.com/pull/602).
-10. ⏳ The result of the Deploy run on `main` after the merge: `deploy-succeeded`, `deploy-failed` and
-    `deploy-cancelled`. First the route, then the user adds the trigger (`workflow_run`), which finds
-    the pull request by the merge commit. GitHub can replace a waiting deploy with a newer one: the
-    chat then learns that its deploy was cancelled, but not how the newer one ended.
-11. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
+10. ✅ The result of the Deploy run on `main` after the merge: `deploy-succeeded`, `deploy-failed` and
+    `deploy-cancelled`. The route is in PR [#607](https://github.com/senaev/infra.senaev.com/pull/607).
+    The trigger (`workflow_run`), added by the user in
+    PR [#609](https://github.com/senaev/infra.senaev.com/pull/609), finds the pull request by the
+    merge commit. GitHub can replace a waiting deploy with a newer one: the chat then learns that its
+    deploy was cancelled, but not how the newer one ended.
+11. ✅ `AGENTS.md` tells the agents to wait for the message instead of monitoring a deploy.
+    PR [#608](https://github.com/senaev/infra.senaev.com/pull/608).
+12. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
 
 ## Verification
 
@@ -124,3 +129,5 @@ Step 4, after the deploy, in a new chat (an older one can still have the old set
   tries for about 100 seconds; is it enough?
 - ❓ Is `CODEX_THREAD_ID` the ID that `codex exec resume` takes, and does the live Codex chat see the
   new turn? The Codex daemon can keep the session in memory too.
+- When Codex gets the messages, remove "that sends no message to your chat" from the waiting rule in
+  `AGENTS.md`: it is there for Codex.

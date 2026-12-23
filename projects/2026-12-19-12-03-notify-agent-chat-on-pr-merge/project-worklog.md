@@ -1,5 +1,21 @@
 # Worklog
 
+## 2026-12-23 22:05 — The result of a deploy reaches the chat
+
+PR #608 was merged at 21:59:12. Its Deploy run ended at 22:01:44, the notify run took from 22:01:46
+to 22:02:01, and the chat that opened the pull request got:
+
+```
+🤖 GitHub Actions: The deploy of pull request senaev/infra.senaev.com#608 succeeded.
+```
+
+Only the message of a successful deploy is tested with a real run. For a failed and a cancelled one,
+the script of the workflow ran locally with a fake `curl` and made the right event.
+
+Decision (user, in the Claude Code chat, 2026-12-23): `AGENTS.md` tells the agents not to monitor a
+deploy but to wait for the message. A chat that gets no messages, as in Codex, still waits in the
+background.
+
 ## 2026-12-23 19:15 — The chat also gets the result of the deploy
 
 The user asked in the Claude Code chat (2026-12-23) for a message when the checks on `main` passed
