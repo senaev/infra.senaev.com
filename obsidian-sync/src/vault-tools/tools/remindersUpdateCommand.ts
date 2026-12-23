@@ -49,7 +49,7 @@ function readEditableReminder(content: string, line: number): ReminderFields {
 /** Changes one reminder. Completing a recurring reminder inserts the next one after its list item. */
 export async function remindersUpdateCommand(config: VaultToolsConfig, input: RemindersUpdateCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const path = normalizeVaultPath(input.path, 'path');
+    const path = normalizeVaultPath(input.path);
     const {
         line, expectedHash, changes,
     } = input;

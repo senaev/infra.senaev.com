@@ -58,7 +58,7 @@ function parse(input: unknown) {
     const rawPath = requiredNonEmptyString(args, 'path');
 
     return {
-        path: normalizeVaultPath(rawPath, 'path'),
+        path: normalizeVaultPath(rawPath),
         fileId: requiredNonEmptyString(file, 'file_id', 512),
         downloadUrl,
         mimeType: optionalString(file, 'mime_type', 256),

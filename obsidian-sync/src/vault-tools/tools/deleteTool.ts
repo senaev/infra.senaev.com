@@ -26,7 +26,7 @@ function parse(input: unknown) {
     const rawPath = requiredNonEmptyString(args, 'path');
 
     return {
-        path: normalizeVaultPath(rawPath, 'path'),
+        path: normalizeVaultPath(rawPath),
         expectedHash: readExpectedHash(args, 'expectedHash'),
     };
 }

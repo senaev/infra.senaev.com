@@ -204,9 +204,9 @@ export type MoveCommandInput = {
  */
 export async function moveCommand(config: VaultToolsConfig, input: MoveCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const path = normalizeVaultPath(input.path, 'path');
+    const path = normalizeVaultPath(input.path);
     const isNote = isNotePath(config, path);
-    const requestedPath = normalizeVaultPath(input.newPath, 'newPath');
+    const requestedPath = normalizeVaultPath(input.newPath);
     const newPath = isNote ? withNoteExtension(config, requestedPath) : requestedPath;
 
     if (newPath === path) {

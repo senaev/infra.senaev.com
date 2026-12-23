@@ -43,7 +43,7 @@ export function assertFilePath(config: VaultToolsConfig, path: string): void {
 }
 
 export async function resolveExistingFile(config: VaultToolsConfig, input: string, execution: CommandExecution): Promise<string> {
-    const path = normalizeVaultPath(input, 'path');
+    const path = normalizeVaultPath(input);
 
     assertFilePath(config, path);
     try {

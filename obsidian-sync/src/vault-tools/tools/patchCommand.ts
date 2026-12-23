@@ -91,7 +91,7 @@ export type PatchCommandInput = {
  */
 export async function patchCommand(config: VaultToolsConfig, input: PatchCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const path = normalizeVaultPath(input.path, 'path');
+    const path = normalizeVaultPath(input.path);
     const { expectedHash, operations } = input;
 
     const absolutePath = await resolveExistingFile(config, path, execution);

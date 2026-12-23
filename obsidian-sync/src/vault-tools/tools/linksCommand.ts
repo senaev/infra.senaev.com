@@ -92,7 +92,7 @@ export type LinksCommandInput = {
  */
 export async function linksCommand(config: VaultToolsConfig, input: LinksCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const path = normalizeVaultPath(input.path, 'path');
+    const path = normalizeVaultPath(input.path);
     const {
         direction, offset, limit,
     } = input;
