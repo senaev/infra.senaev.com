@@ -92,8 +92,8 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
 5. Done on 2026-12-23: read and save `.sqlite.gz` (#582), convert everything into one
    `transactions.sqlite.gz` (#583), and run `check` and `save` again.
 6. Done on 2026-12-23: create `short_links/short_links.sqlite` by hand, then merge #581.
-7. Try `obsidian-sqlite_query` through MCP, and compare the reports of `My Finances Framework`
-   from the CSVs and from the database.
+7. Done on 2026-12-23: try `obsidian-sqlite_query` through MCP, and compare the reports of
+   `My Finances Framework` from the CSVs and from the database. All of them match.
 8. When the owner decides to switch, update the vault notes that describe `csv_query`, starting
    with `My Finances Framework`.
 9. Remove `csv_query` with its worker, tests, documentation and packages, and the conversion
