@@ -74,7 +74,7 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
 1. Done: add `obsidian-sqlite_query` next to the unchanged `csv_query`, in four PRs: #569 (shared
    query runner), #578 (SQLite engine), #571 (hash-checked save), #572 (the tool). The tool does
    not carry over the SQL limits of `csv_query`.
-   - **Input:** one `.sqlite`, `.sqlite3` or `.db` file, plus up to 9 attached read-only files.
+   - **Input:** one `.sqlite`, `.sqlite3`, `.db` or `.sqlite.gz` file, plus up to 9 attached read-only files.
    - **Access:** `expectedHash` omitted reads, a hash changes the file, `null` creates it.
    - **SQL:** anything inside the file, one statement or a script: schema changes, `PRAGMA`,
      `VACUUM`, all built-in functions.
@@ -89,10 +89,9 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
    memory, `save` also creates the files.
 4. Done on 2026-12-22: check 2015, then all years, then create the first three databases. Every CSV
    rebuilt from them has the same bytes.
-5. Read and save `.sqlite.gz` (#582), convert everything into one `transactions.sqlite.gz`, and
-   run `check` and `save` again.
-6. Create `short_links/short_links.sqlite` by hand, then merge #581. It must be in this order,
-   or the existing short links answer 404.
+5. Done on 2026-12-23: read and save `.sqlite.gz` (#582), convert everything into one
+   `transactions.sqlite.gz` (#583), and run `check` and `save` again.
+6. Done on 2026-12-23: create `short_links/short_links.sqlite` by hand, then merge #581.
 7. Try `obsidian-sqlite_query` through MCP, and compare the reports of `My Finances Framework`
    from the CSVs and from the database.
 8. When the owner decides to switch, update the vault notes that describe `csv_query`, starting
