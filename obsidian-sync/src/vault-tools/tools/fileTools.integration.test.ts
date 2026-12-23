@@ -107,7 +107,7 @@ describe('file upload', () => {
         vault = await createTestVault({});
         const aliasPath = vault.path('alias');
 
-        await symlink(vault.config.root, aliasPath);
+        await symlink(vault.root, aliasPath);
         const fetchMock = vi.fn().mockResolvedValue(new Response('x'));
 
         vi.stubGlobal('fetch', fetchMock);
@@ -117,7 +117,7 @@ describe('file upload', () => {
         });
 
         await expect(uploadResult).rejects.toMatchObject({ code: 'forbidden_path' });
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual(['alias']);
     });
@@ -141,7 +141,7 @@ describe('file upload', () => {
 
         await expect(uploadResult).rejects.toThrow();
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual([]);
     });
@@ -176,7 +176,7 @@ describe('file upload', () => {
         });
 
         await expect(uploadResult2).rejects.toMatchObject({ code: 'file_too_large' });
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual([]);
     });
@@ -204,7 +204,7 @@ describe('file upload', () => {
         });
 
         await expect(uploadResult).rejects.toMatchObject({ code: 'download_failed' });
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual([]);
     });
@@ -227,7 +227,7 @@ describe('file upload', () => {
         }, commandExecution);
 
         await expect(uploadResult).rejects.toThrow();
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual([]);
     });
@@ -603,7 +603,7 @@ describe('text size boundaries', () => {
 
         await expect(moveResult)
             .rejects.toMatchObject({ code: 'file_too_large' });
-        const entries = (await readdir(vault.config.root));
+        const entries = (await readdir(vault.root));
 
         expect(entries).toEqual(['huge.md']);
     });

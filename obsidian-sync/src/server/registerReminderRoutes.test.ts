@@ -5,12 +5,15 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { prependReminderLine } from '../reminders/prependReminderLine';
 import { logger } from '../logger';
+import { VaultStore } from '../vault-store/VaultStore';
 
 import { registerReminderRoutes } from './registerReminderRoutes';
 
 vi.mock('../reminders/prependReminderLine', () => {
     return { prependReminderLine: vi.fn() };
 });
+
+const files = new VaultStore('/vault').createFileManagerForSource('reminders');
 
 let server: FastifyInstance;
 
@@ -19,7 +22,7 @@ beforeEach(async () => {
     server = Fastify({
         loggerInstance: logger,
     });
-    registerReminderRoutes(server);
+    registerReminderRoutes(server, files);
     await server.ready();
 });
 
@@ -44,7 +47,7 @@ describe('POST /reminders validation', () => {
         });
 
         expect(response.statusCode).toBe(201);
-        expect(prependReminderLine).toHaveBeenCalledWith('- [ ] Позвонить в банк 🌱 Alisa 📅 2026-11-08');
+        expect(prependReminderLine).toHaveBeenCalledWith(files, '- [ ] Позвонить в банк 🌱 Alisa 📅 2026-11-08');
     });
 
     it('accepts a reminder without a source', async () => {
@@ -54,7 +57,7 @@ describe('POST /reminders validation', () => {
         });
 
         expect(response.statusCode).toBe(201);
-        expect(prependReminderLine).toHaveBeenCalledWith('- [ ] Купить хлеб');
+        expect(prependReminderLine).toHaveBeenCalledWith(files, '- [ ] Купить хлеб');
     });
 
     it.each([

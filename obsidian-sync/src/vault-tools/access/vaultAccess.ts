@@ -1,10 +1,6 @@
-import { stat } from 'node:fs/promises';
-
-import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { assertNoSymlinkOnPath, normalizeRootRelativePath } from 'senaev-utils/src/files/rootRelativePath';
+import { normalizeRootRelativePath } from 'senaev-utils/src/files/rootRelativePath';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
-import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
@@ -52,33 +48,5 @@ export function assertNotePath(config: VaultToolsConfig, relativePath: string): 
             'forbidden_path',
             `"${relativePath}" is not an accessible note: only ${config.noteExtension} files outside excluded folders are allowed`
         );
-    }
-}
-
-/** Resolves a note that must exist, for the callers that do not use the vault store yet. */
-export async function resolveExistingNote(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
-    execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath);
-    assertNotePath(config, relativePath);
-
-    try {
-        const absolutePath = await assertNoSymlinkOnPath({
-            root: config.root,
-            relativePath,
-            execution,
-        });
-
-        if (!(await stat(absolutePath)).isFile()) {
-            throw new CommandError('not_found', `"${relativePath}" is not a file`);
-        }
-
-        return absolutePath;
-    } catch (error) {
-        execution.throwIfAborted();
-        if (isNotFoundError(error)) {
-            throw new CommandError('not_found', `Note "${relativePath}" does not exist`);
-        }
-
-        throw error;
     }
 }
