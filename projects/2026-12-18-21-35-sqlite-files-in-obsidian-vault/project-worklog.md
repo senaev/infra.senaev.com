@@ -1,5 +1,31 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-23 11:30 — Described the columns inside the databases, and closed the project
+
+Step 10 of the plan. The owner approved the texts in Claude Code.
+
+- **Both databases of the vault** now have SQL comments for their tables and columns:
+  `transactions.sqlite.gz`, with links to the finance notes, and `short_links.sqlite`. SQLite keeps
+  a comment that is inside a `CREATE` statement, so `SELECT name, sql FROM sqlite_schema` shows it.
+- **How:** `sqlite_query` runs in defensive mode, which blocks edits of `sqlite_schema`. So one script
+  copies the rows to temporary tables, creates the tables again with comments and copies the rows
+  back. A `CHECK` in the script fails on any difference, and then nothing is saved. It was tried
+  first with the real worker on a local database with made-up rows, also with a wrong value.
+- **Checked after the change:** 18,981 transactions. The totals per currency are the same as before.
+  Both short links are the same, and one of them redirects.
+- **A new column:** a comment inside its definition in `ALTER TABLE … ADD COLUMN` is kept too.
+- **Vault notes:** `My Finances Framework` names the schema as the description of the columns, and
+  its column section is shorter. The `AGENTS.md` of the vault asks for such comments in every
+  database.
+- **The code did not change.** obsidian-sync creates `short_links.sqlite` only when the file is
+  missing, and never changes the schema of an existing one.
+
+**Step 9 after its deploy (#588):** the server refuses `csv_query` as an unknown tool, `sqlite_query`
+works, `npm run test:smoke` passes, and the logs of obsidian-sync and cluster-helper show no errors.
+
+**Not done, on purpose:** #589 pinned `senaev-utils` to a published version in obsidian-sync. The
+owner closed it, so obsidian-sync still links the folder.
+
 ## 2026-12-23 11:00 — Removed `csv_query`, the conversion script and the old vault files
 
 Step 9 of the plan. The owner answered "remove everything" in Claude Code to the question which old
