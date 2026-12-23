@@ -55,6 +55,7 @@ export type VaultFiles = {
      * the old one.
      */
     move: (options: FileTarget & { newPath: RelativePath; expectedHash: string }) => Promise<void>;
+    /** Fails with `not_found` when there is no such folder. */
     list: (options: {
         folder: RelativePath;
         filters: WalkDirectoryFilters;
@@ -117,6 +118,29 @@ export function createVaultStore(root: AbsolutePath) {
             execution.throwIfAborted();
             if (isNotFoundError(error)) {
                 throw new CommandError('not_found', 'File does not exist');
+            }
+
+            throw error;
+        }
+    }
+
+    /** `walkDirectory` skips the symbolic links it finds, but follows one in the path of its start folder. */
+    async function assertFolder({ path, execution }: FileTarget): Promise<void> {
+        try {
+            const absolutePath = await assertNoSymlinkOnPath({
+                root,
+                relativePath: path,
+                execution,
+            });
+            const stats = await stat(absolutePath);
+
+            if (!stats.isDirectory()) {
+                throw new CommandError('not_found', 'Path is not a folder');
+            }
+        } catch (error) {
+            execution.throwIfAborted();
+            if (isNotFoundError(error)) {
+                throw new CommandError('not_found', 'Folder does not exist');
             }
 
             throw error;
@@ -332,9 +356,16 @@ export function createVaultStore(root: AbsolutePath) {
                     });
                 },
             }),
-            list: ({
+            list: async ({
                 folder, filters, execution,
-            }) => walkDirectory(root, folder, filters, execution),
+            }) => {
+                await assertFolder({
+                    path: folder,
+                    execution,
+                });
+
+                return walkDirectory(root, folder, filters, execution);
+            },
         };
     }
 

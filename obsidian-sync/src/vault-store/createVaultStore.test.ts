@@ -439,6 +439,40 @@ describe('createVaultStore', () => {
                 errors: [],
             });
         });
+
+        it.each([
+            {
+                name: 'a folder behind a symbolic link',
+                folder: 'link/inner',
+                code: 'forbidden_path',
+            },
+            {
+                name: 'a missing folder',
+                folder: 'missing',
+                code: 'not_found',
+            },
+            {
+                name: 'a file',
+                folder: 'target/inner/note.md',
+                code: 'not_found',
+            },
+        ])('refuses $name', async ({ folder, code }) => {
+            const { files, execution } = await setUp({ 'target/inner/note.md': OLD });
+            const targetPath = vault.path('target');
+            const linkPath = vault.path('link');
+
+            await symlink(targetPath, linkPath);
+            const listing = files.list({
+                folder,
+                filters: {
+                    includeFolder: () => true,
+                    includeFile: () => true,
+                },
+                execution,
+            });
+
+            await expect(listing).rejects.toMatchObject({ code });
+        });
     });
 
     describe('onChange', () => {
