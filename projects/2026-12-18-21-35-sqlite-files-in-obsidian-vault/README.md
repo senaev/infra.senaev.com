@@ -62,9 +62,8 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
   | brotli 11 | 784,300 | 29 s |
 
 - **Schema.** `obsidian-sync/src/transactions-conversion/transactionsSchema.ts`.
-- **Two copies until the switch.** The CSVs stay the only place for edits until the owner decides
-  to switch. If a CSV changes before that, the database must be created again. After the switch
-  only the database is edited, and the CSVs stay as a frozen copy.
+- **Switched on 2026-12-23.** Only the database is edited, and the CSVs stay as a frozen copy.
+  Never run `save` of the conversion script again: the CSVs do not have the later edits.
 - **Binary files and Obsidian Sync.** Sync cannot merge a binary file, so the last write wins.
   The files must stay in rollback-journal mode, not WAL, so that no `-wal` or `-shm` sidecars
   appear in the vault.
@@ -94,8 +93,8 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
 6. Done on 2026-12-23: create `short_links/short_links.sqlite` by hand, then merge #581.
 7. Done on 2026-12-23: try `obsidian-sqlite_query` through MCP, and compare the reports of
    `My Finances Framework` from the CSVs and from the database. All of them match.
-8. When the owner decides to switch, update the vault notes that describe `csv_query`, starting
-   with `My Finances Framework`.
+8. Done on 2026-12-23: the owner approved the switch, and the vault notes that named the CSVs as the
+   current register now name the database, starting with `My Finances Framework`.
 9. Remove `csv_query` with its worker, tests, documentation and packages, and the conversion
    script. Ask the owner before deleting any file of the vault: the three first databases,
    `csv.params.json`, `short_links.csv` or a yearly CSV.
