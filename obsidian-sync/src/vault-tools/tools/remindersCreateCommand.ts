@@ -25,7 +25,7 @@ export type RemindersCreateCommandInput = {
 /** Writes one new reminder line into an existing note, after the given line. */
 export async function remindersCreateCommand(config: VaultToolsConfig, input: RemindersCreateCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const path = normalizeVaultPath(input.path, 'path');
+    const path = normalizeVaultPath(input.path);
     const {
         expectedHash, afterLine, reminder,
     } = input;

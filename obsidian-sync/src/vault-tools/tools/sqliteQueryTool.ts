@@ -26,7 +26,7 @@ let activeQueries = 0;
 
 function readDatabasePath(args: ToolArguments) {
     const rawPath = requiredNonEmptyString(args, 'path', 1024);
-    const path = normalizeVaultPath(rawPath, 'path');
+    const path = normalizeVaultPath(rawPath);
     const lowerPath = path.toLowerCase();
 
     if (!SQLITE_EXTENSIONS.some((extension) => lowerPath.endsWith(extension))) {

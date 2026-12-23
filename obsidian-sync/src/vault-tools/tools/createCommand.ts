@@ -28,7 +28,7 @@ export type CreateCommandInput = {
 /** Creates a new note, with missing parent folders. Fails if anything already exists there. */
 export async function createCommand(config: VaultToolsConfig, input: CreateCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const normalizedPath = normalizeVaultPath(input.path, 'path');
+    const normalizedPath = normalizeVaultPath(input.path);
 
     const path = withNoteExtension(config, normalizedPath);
     const { content, frontmatter } = input;

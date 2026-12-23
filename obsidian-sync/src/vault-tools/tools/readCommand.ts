@@ -138,7 +138,7 @@ async function resolveRequestedPaths(config: VaultToolsConfig, input: ReadComman
     if (input.paths !== undefined) {
         return {
             isDiaryRange: false,
-            paths: input.paths.map((path) => normalizeVaultPath(path, 'paths')),
+            paths: input.paths.map((path) => normalizeVaultPath(path)),
         };
     }
 
