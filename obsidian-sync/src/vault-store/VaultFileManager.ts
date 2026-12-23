@@ -54,12 +54,7 @@ export type VaultWrite =
  * two spellings of one file would look like two files.
  */
 function assertPlainPath(path: RelativePath): void {
-    const normalized = normalizeRootRelativePath({
-        // The prefix keeps a space at the start of a file name, which the helper would trim.
-        input: `./${path}`,
-        field: 'path',
-        rootName: 'vault',
-    });
+    const normalized = normalizeRootRelativePath(path);
 
     if (normalized !== path) {
         throw invalidArguments(`"${path}" must be written as "${normalized}"`);
