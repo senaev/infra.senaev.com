@@ -1,6 +1,6 @@
 # 2026-12-18 — SQLite files in the Obsidian vault
 
-- [ ] Replace the CSV tables in the vault with SQLite files, and remove the CSV query tool.
+- [x] Replace the CSV tables in the vault with SQLite files, and remove the CSV query tool.
 
 ## Goal
 
@@ -99,9 +99,9 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
    the conversion script. The owner decided to remove all the old vault files too: the three first
    databases, `csv.params.json`, `short_links.csv` and the 12 yearly CSVs. They are in the
    recoverable vault trash.
-10. After the migration, describe the columns inside the database in the vault, as SQL comments in
-    its schema, with a link to `My Finances Framework`. The descriptions do not go into this
-    repository. Then shorten the column section of `My Finances Framework`.
+10. Done on 2026-12-23: describe the columns inside both databases of the vault, as SQL comments in
+    their schemas, and shorten the column section of `My Finances Framework`. The descriptions are
+    not in this repository.
 
 `csv.params.json` holds only the sort order of the CSVs, so it gets no replacement: a query sorts
 with `ORDER BY`. A separate description file or a "describe" tool is not needed either, because
@@ -120,3 +120,13 @@ one query of `sqlite_schema` returns the structure with its comments.
   Then check the `📓 Obsidian MCP message` logs of cluster-helper.
 - After the migration, the same reports from `My Finances Framework` give the same totals from
   the SQLite files as from the CSVs.
+
+## Result
+
+Finished on 2026-12-23. The vault has no CSV tables left, and `csv_query` is gone.
+
+- **Data:** `transactions.sqlite.gz` (18,981 transactions, 1.2 MB instead of 7.87 MB of CSVs) and
+  `short_links.sqlite`. Their schemas describe the columns.
+- **Tool:** `obsidian-sqlite_query` reads and edits them.
+- **Fallback:** the CSVs and the first three databases stay in the vault trash until the owner
+  empties it.
