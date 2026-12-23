@@ -8,7 +8,7 @@ import {
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
-import { createTextWrite } from '../../vault-store/createTextWrite';
+import { createOrReplaceFile } from '../../vault-store/createOrReplaceFile';
 import { readDailyContentSource, readTrackingItems } from '../diaryTracking/dailyContentSource';
 import { readOpenTracking } from '../diaryTracking/openTrackingItems';
 import { readDailyNote } from '../diaryTracking/readDailyNote';
@@ -47,10 +47,10 @@ async function planNote({
     assertWritableText(after);
 
     return {
-        write: createTextWrite({
+        write: createOrReplaceFile({
             path,
-            before: existing,
-            after,
+            existingText: existing,
+            newText: after,
         }),
         result: {
             path,
