@@ -19,11 +19,15 @@ const PARALLEL_READS = 32 as PositiveInteger;
  * One read at a time took about 14 s on a vault of about 3,800 notes, longer than the 5 s that a
  * tool call waits before it answers with a running operation.
  */
-export async function readNotes(
-    config: VaultToolsConfig,
-    paths: readonly RelativePath[],
-    execution: CommandExecution
-): Promise<{ contents: Map<RelativePath, string>; errors: PathError[] }> {
+export async function readNotes({
+    config,
+    paths,
+    execution,
+}: {
+    config: VaultToolsConfig;
+    paths: readonly RelativePath[];
+    execution: CommandExecution;
+}): Promise<{ contents: Map<RelativePath, string>; errors: PathError[] }> {
     const readNote = async (path: RelativePath) => {
         await execution.checkpoint();
         try {

@@ -156,7 +156,11 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
     const walk = await walkVault(config, scope.folder, execution);
     const paths = walk.files.filter((path) => isNotePath(config, path) && matchesNoteScope(config, scope, path));
     const fileMatches: FileMatch[] = [];
-    const { contents, errors: readErrors } = await readNotes(config, paths, execution);
+    const { contents, errors: readErrors } = await readNotes({
+        config,
+        paths,
+        execution,
+    });
 
     for (const [
         path,

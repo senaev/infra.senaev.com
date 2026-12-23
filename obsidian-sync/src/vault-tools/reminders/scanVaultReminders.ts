@@ -43,7 +43,11 @@ export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteSc
     const paths = walk.files.filter((path) => isNotePath(config, path) && !isReminderPathExcluded(path) && matchesNoteScope(config, scope, path));
     const reminders: VaultReminder[] = [];
     const parseErrors: ReminderParseError[] = [];
-    const { contents, errors: readErrors } = await readNotes(config, paths, execution);
+    const { contents, errors: readErrors } = await readNotes({
+        config,
+        paths,
+        execution,
+    });
 
     for (const [
         path,

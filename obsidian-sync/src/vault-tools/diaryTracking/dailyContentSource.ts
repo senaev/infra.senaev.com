@@ -25,7 +25,11 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
         logger.warn({ path }, 'Could not search folder for diary checks and scores');
     }
 
-    const { contents, errors: readErrors } = await readNotes(config, notePaths, execution);
+    const { contents, errors: readErrors } = await readNotes({
+        config,
+        paths: notePaths,
+        execution,
+    });
 
     for (const { path } of readErrors) {
         logger.warn({ path }, 'Could not read note for diary checks and scores');

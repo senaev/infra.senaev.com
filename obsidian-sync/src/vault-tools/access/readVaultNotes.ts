@@ -27,7 +27,11 @@ export type VaultNotes = {
 export async function readVaultNotes(config: VaultToolsConfig, execution: CommandExecution): Promise<VaultNotes> {
     const walk = await walkVault(config, '', execution);
     const notePaths = walk.files.filter((file) => isNotePath(config, file));
-    const { contents, errors: readErrors } = await readNotes(config, notePaths, execution);
+    const { contents, errors: readErrors } = await readNotes({
+        config,
+        paths: notePaths,
+        execution,
+    });
     const aliasesByNote = new Map<string, string[]>();
 
     for (const [
