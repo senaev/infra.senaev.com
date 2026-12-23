@@ -6,9 +6,12 @@ import {
     afterEach, beforeEach, expect, it,
 } from 'vitest';
 
+import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
-import { runTransactionsConversion, TRANSACTIONS_FOLDER } from './runTransactionsConversion';
+import {
+    DATABASE_PATH, runTransactionsConversion, TRANSACTIONS_FOLDER,
+} from './runTransactionsConversion';
 import { trickyYears } from './test-utils/transactionsCsv.test-util';
 
 const [
@@ -73,7 +76,7 @@ it('checks one year', async () => {
     });
 });
 
-it('saves the databases next to the unchanged CSVs', async () => {
+it('saves the database next to the unchanged CSVs', async () => {
     const report = await runTransactionsConversion({
         config: vault.config,
         mode: 'save',
@@ -82,20 +85,26 @@ it('saves the databases next to the unchanged CSVs', async () => {
     const names = await folderNames();
     const csvPath = vault.path(`${TRANSACTIONS_FOLDER}/2021.csv`);
     const csv = await readFile(csvPath, 'utf8');
+    const databasePath = vault.path(DATABASE_PATH);
+    const database = await readFile(databasePath);
+    const databaseHash = hashBytes(database);
 
-    expect(report.saved).toBe(true);
+    expect(report).toMatchObject({
+        saved: true,
+        database: {
+            size: database.byteLength,
+            sha256: databaseHash,
+        },
+    });
     expect(names).toEqual([
-        ...CSV_NAMES.slice(0, 2),
-        'comments-from-2022.sqlite',
-        'comments-until-2021.sqlite',
-        'csv.params.json',
-        'transactions.sqlite',
+        ...CSV_NAMES,
+        'transactions.sqlite.gz',
     ]);
     expect(csv).toBe(csv2021!.text);
 });
 
 it('never replaces an existing database', async () => {
-    const path = vault.path(`${TRANSACTIONS_FOLDER}/comments-until-2021.sqlite`);
+    const path = vault.path(DATABASE_PATH);
 
     await writeFile(path, 'existing');
     const result = runTransactionsConversion({

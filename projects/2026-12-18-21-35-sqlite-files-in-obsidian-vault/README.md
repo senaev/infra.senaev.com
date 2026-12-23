@@ -1,6 +1,6 @@
 # 2026-12-18 — SQLite files in the Obsidian vault
 
-- [ ] Replace the yearly transaction CSVs in the vault with SQLite files that the Obsidian MCP tools and standard SQLite tools read directly.
+- [ ] Replace the CSV tables in the vault with SQLite files, and remove the CSV query tool.
 
 ## Goal
 
@@ -13,13 +13,15 @@ The final goal is to keep them as SQLite database files instead:
   that time goes into loading the CSV text into a temporary SQLite database.
 - **A real schema.** Typed columns, indexes and constraints replace all-TEXT columns that need a
   `CAST` in every query.
-- **Standard tools.** The same files open in `sqlite3`, DB Browser, Datasette, Python and
+- **Standard tools.** After `gunzip` the file opens in `sqlite3`, DB Browser, Datasette, Python and
   `node:sqlite`.
-- **Less space.** This comes mainly from restructuring `agent_comment`, which is 47% of the data.
-  Plain SQLite alone saves nothing (see [Context](#context)).
+- **Less space.** gzip makes the database about 6 times smaller. Plain SQLite alone saves little
+  (see [Context](#context)).
 
-Once the CSVs are migrated, the CSV-only code paths in `obsidian-sync/src/vault-tools/csv/` can be
-removed (or kept for small CSVs, depending on Q9).
+The only other table in the vault is `short_links/short_links.csv`, two links that senaev.com reads.
+It becomes `short_links/short_links.sqlite` (#581).
+
+When no table is left in CSV, all the CSV query code is removed (Q9).
 
 ## Context
 
@@ -43,21 +45,26 @@ removed (or kept for small CSVs, depending on Q9).
   an edited image with `serialize()`.
 - **SQLite attaches at most 10 databases to one connection,** and `limits.attach` cannot raise
   that. So with one file per year, the 12 yearly files cannot all be read in one query.
-- **File layout (Q1).** One transactions file for all years, and the comments in two more files.
-  Everything together is 7.0 MB, but Obsidian Sync allows 5 MB per file on the Standard plan of the
-  vault ([plans](https://obsidian.md/help/sync/plans)). The `obsidian-vault-file-too-large` alert
-  fires at 4.5 MB. The files are next to the CSVs:
+- **File layout (Q1).** One file next to the CSVs, `transactions.sqlite.gz`, with all years and the
+  comments. Obsidian Sync allows 5 MB per file on the Standard plan of the vault
+  ([plans](https://obsidian.md/help/sync/plans)), and the `obsidian-vault-file-too-large` alert
+  fires at 4.5 MB. The database is about 7 MB, so it is compressed. The first layout, three
+  uncompressed files (`transactions.sqlite`, `comments-until-2021.sqlite`,
+  `comments-from-2022.sqlite`), is still in the vault and is deleted after the switch.
+- **Compression, measured in the pod on those three files together (7,004,160 bytes):**
 
-  | File | Size |
-  | --- | --- |
-  | `transactions.sqlite` | 2.91 MB |
-  | `comments-until-2021.sqlite` | 1.75 MB |
-  | `comments-from-2022.sqlite` | 2.34 MB |
+  | Method | Size, bytes | Time to pack |
+  | --- | --- | --- |
+  | gzip 6 (chosen; 39 ms to unpack) | 1,189,457 | 160 ms |
+  | gzip 9 | 1,165,305 | 476 ms |
+  | zstd 3 | 1,108,375 | 70 ms |
+  | zstd 19 | 861,411 | 5.8 s |
+  | brotli 11 | 784,300 | 29 s |
 
 - **Schema.** `obsidian-sync/src/transactions-conversion/transactionsSchema.ts`.
 - **Two copies until the switch.** The CSVs stay the only place for edits until the owner decides
-  to switch. If a CSV changes before that, the databases must be created again. After the switch
-  only the databases are edited, and the CSVs stay as a frozen copy.
+  to switch. If a CSV changes before that, the database must be created again. After the switch
+  only the database is edited, and the CSVs stay as a frozen copy.
 - **Binary files and Obsidian Sync.** Sync cannot merge a binary file, so the last write wins.
   The files must stay in rollback-journal mode, not WAL, so that no `-wal` or `-shm` sidecars
   appear in the vault.
@@ -77,16 +84,22 @@ removed (or kept for small CSVs, depending on Q9).
    - **Rejected:** WAL-mode files.
    - **Code:** `obsidian-sync/src/vault-tools/sqlite/` and `tools/sqliteQueryTool.ts`. The parts
      shared with `csv_query` are in `vault-tools/queryWorker/`.
-2. Done, except Q9 (the future of `csv_query`): get the owner's answers to Q1–Q11.
+2. Done: get the owner's answers to Q1–Q11. Q9: `csv_query` is removed completely.
 3. Done: write the schema and the conversion script (#579). `check` converts and verifies in
    memory, `save` also creates the files.
-4. Done on 2026-12-22: check 2015, then all years, then create the databases. Every CSV rebuilt
-   from them has the same bytes.
-5. Try `obsidian-sqlite_query` through MCP, and compare the reports of `My Finances Framework`
-   from the CSVs and from the databases.
-6. When the owner decides to switch, update the vault notes that describe `csv_query`, starting
-   with `My Finances Framework`. The CSVs stay (Q10).
-7. Remove the conversion script after the switch, and the CSV-only code paths if Q9 says so.
+4. Done on 2026-12-22: check 2015, then all years, then create the first three databases. Every CSV
+   rebuilt from them has the same bytes.
+5. Read and save `.sqlite.gz` (#582), convert everything into one `transactions.sqlite.gz`, and
+   run `check` and `save` again.
+6. Create `short_links/short_links.sqlite` by hand, then merge #581. It must be in this order,
+   or the existing short links answer 404.
+7. Try `obsidian-sqlite_query` through MCP, and compare the reports of `My Finances Framework`
+   from the CSVs and from the database.
+8. When the owner decides to switch, update the vault notes that describe `csv_query`, starting
+   with `My Finances Framework`.
+9. Remove `csv_query` with its worker, tests, documentation and packages, and the conversion
+   script. Ask the owner before deleting any file of the vault: the three first databases,
+   `short_links.csv` or a yearly CSV.
 
 ## Verification
 

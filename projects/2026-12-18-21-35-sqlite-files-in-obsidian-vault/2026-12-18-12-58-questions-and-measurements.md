@@ -76,14 +76,17 @@ the transactions without `agent_comment` at 2.4–3.1 MB, and `agent_comment` al
 to our 4.5 MB alert. The limit was checked again before the save, with the same result. Old
 versions of files also count towards the 1 GB of storage on Standard.
 
-**Final answer:** One transactions file for all years. The comments go to separate files, because
-everything together does not fit 5 MB.
+**Answer of 2026-12-22:** One transactions file for all years. The comments go to separate files,
+because everything together does not fit 5 MB.
+
+**Final answer (2026-12-23):** One compressed file with everything, `transactions.sqlite.gz`. It is
+fine that it no longer opens directly in other tools.
 
 ### Q2. File extension
 
 `.sqlite`, `.db` or `.sqlite3`?
 
-**Answer:** `.sqlite`.
+**Answer:** `.sqlite`, and `.sqlite.gz` for a compressed file.
 
 ### Q3. `agent_comment`
 
@@ -95,7 +98,8 @@ existing comments; append decisions and evidence". The options:
   `source_fields=…`) into typed columns and keep only the human text;
 - (c) move the log into a separate `evidence` table, one row per appended note.
 
-**Answer:** Keep every comment word for word, in two separate files: up to 2021 and from 2022.
+**Answer:** Keep every comment word for word. The first layout had them in two separate files; since
+2026-12-23 they are a column of `transactions` again, because one compressed file holds everything.
 
 ### Q4. Lookup tables
 
@@ -135,13 +139,14 @@ Only SELECT, INSERT, UPDATE and DELETE, or also schema changes and new files?
 **Answer:** No limits carried over from the CSV tool. Any SQL works inside the file, including
 schema changes and VACUUM, and the tool can create new files.
 
-### ❓ Q9. Tool name and CSV support
+### Q9. Tool name and CSV support
 
 Should a tool keep reading CSV, for example for `short_links/short_links.csv` (153 bytes, read by
 the short-link server itself), or do we drop CSV entirely? For now `obsidian-sqlite_query` exists
 next to the unchanged `obsidian-csv_query`.
 
-**Answer:** Open. It can wait until the switch.
+**Answer (2026-12-23):** Drop CSV entirely. The short links move to SQLite too, and all the CSV
+query code is removed when no table is left in CSV.
 
 ### Q10. Original CSVs after the conversion
 
@@ -184,7 +189,7 @@ The 12 CSVs, 18,981 rows:
 7. Until the switch, the CSVs stay the only place for edits. After it, only the databases are
    edited and the CSVs stay as a frozen copy, so the two never get different edits.
 
-## Created files
+## Files created on 2026-12-22 (first layout)
 
 | File | Size | SHA-256 starts with |
 | --- | --- | --- |

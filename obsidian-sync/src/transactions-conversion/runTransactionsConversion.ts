@@ -2,36 +2,25 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { publishSqlite } from '../vault-tools/sqlite/publishSqlite';
+import { packSqliteImage, unpackSqliteImage } from '../vault-tools/sqlite/sqliteFileFormat';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import { convertTransactions, type TransactionDatabases } from './convertTransactions';
+import { convertTransactions } from './convertTransactions';
 import { verifyTransactions, type VerifiedYear } from './verifyTransactions';
 
 export const TRANSACTIONS_FOLDER = '@senaev/finances/transactions';
+export const DATABASE_PATH = `${TRANSACTIONS_FOLDER}/transactions.sqlite.gz`;
 /** Our alert for files that Obsidian Sync will soon refuse fires above this size. */
 const MAX_DATABASE_BYTES = 4500000;
-/** transactions.sqlite is saved last, so it exists only when the comments do. */
-const DATABASE_FILES = [
-    {
-        key: 'oldComments',
-        path: `${TRANSACTIONS_FOLDER}/comments-until-2021.sqlite`,
-    },
-    {
-        key: 'newComments',
-        path: `${TRANSACTIONS_FOLDER}/comments-from-2022.sqlite`,
-    },
-    {
-        key: 'transactions',
-        path: `${TRANSACTIONS_FOLDER}/transactions.sqlite`,
-    },
-] as const;
 
 export type ConversionReport = {
     years: (VerifiedYear & { sha256: string })[];
-    databases: { path: string; size: number; sha256: string }[];
+    /** `size` and `sha256` are those of the compressed file. */
+    database: { path: string; size: number; unpackedSize: number; sha256: string };
     saved: boolean;
 };
 
@@ -65,7 +54,7 @@ async function readCsvs(config: VaultToolsConfig, year: string | null) {
 
 /**
  * Converts the yearly CSVs and verifies the result in memory. `check` stops there; `save` then
- * creates the database files, which must not exist, reads them back and verifies them again.
+ * creates the database file, which must not exist, reads it back and verifies it again.
  * The CSVs are only read.
  */
 export async function runTransactionsConversion({
@@ -81,37 +70,31 @@ export async function runTransactionsConversion({
     }
 
     const files = await readCsvs(config, year);
-    const databases = convertTransactions(files);
-    const verified = verifyTransactions(files, databases);
+    const image = convertTransactions(files);
+    const verified = verifyTransactions(files, image);
+    const packed = await packSqliteImage(DATABASE_PATH, image);
 
-    for (const { key, path } of DATABASE_FILES) {
-        if (databases[key].byteLength > MAX_DATABASE_BYTES) {
-            throw new Error(`${path} would exceed ${MAX_DATABASE_BYTES} bytes`);
-        }
+    if (packed.byteLength > MAX_DATABASE_BYTES) {
+        throw new Error(`${DATABASE_PATH} would exceed ${MAX_DATABASE_BYTES} bytes`);
     }
 
     if (mode === 'save') {
-        const execution = createCommandExecution();
+        await publishSqlite({
+            config,
+            path: DATABASE_PATH,
+            expectedHash: null,
+            image,
+            execution: createCommandExecution(),
+        });
+        const absolutePath = join(config.root, DATABASE_PATH);
+        const content = await readFile(absolutePath);
+        const savedImage = await unpackSqliteImage({
+            path: DATABASE_PATH,
+            content,
+            maxImageBytes: MAX_FILE_BYTES,
+        });
 
-        for (const { key, path } of DATABASE_FILES) {
-            await publishSqlite({
-                config,
-                path,
-                expectedHash: null,
-                image: databases[key],
-                execution,
-            });
-        }
-
-        const saved: Partial<TransactionDatabases> = {};
-
-        for (const { key, path } of DATABASE_FILES) {
-            const absolutePath = join(config.root, path);
-
-            saved[key] = await readFile(absolutePath);
-        }
-
-        verifyTransactions(files, saved as TransactionDatabases);
+        verifyTransactions(files, savedImage);
     }
 
     const filesAfter = await readCsvs(config, year);
@@ -119,7 +102,7 @@ export async function runTransactionsConversion({
     const hashesAfter = filesAfter.map(({ sha256 }) => sha256).join();
 
     if (hashesAfter !== hashesBefore) {
-        throw new Error(`The CSVs changed during the conversion${mode === 'save' ? '; delete the new database files and run it again' : ''}`);
+        throw new Error(`The CSVs changed during the conversion${mode === 'save' ? '; delete the new database and run it again' : ''}`);
     }
 
     return {
@@ -129,13 +112,12 @@ export async function runTransactionsConversion({
                 sha256: files[index]!.sha256,
             };
         }),
-        databases: DATABASE_FILES.map(({ key, path }) => {
-            return {
-                path,
-                size: databases[key].byteLength,
-                sha256: hashBytes(databases[key]),
-            };
-        }),
+        database: {
+            path: DATABASE_PATH,
+            size: packed.byteLength,
+            unpackedSize: image.byteLength,
+            sha256: hashBytes(packed),
+        },
         saved: mode === 'save',
     };
 }

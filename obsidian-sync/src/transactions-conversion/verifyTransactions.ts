@@ -4,7 +4,6 @@ import { stringify } from 'csv-stringify/sync';
 
 import type { SerializableDatabase } from '../vault-tools/sqlite/SerializableDatabase';
 
-import type { TransactionDatabases } from './convertTransactions';
 import { parseTransactionsCsv, type YearCsv } from './parseTransactionsCsv';
 import {
     createCsvRow, CSV_COLUMNS, type CsvRow,
@@ -13,7 +12,7 @@ import {
 export type VerifiedYear = {
     year: string;
     rows: number;
-    /** The CSV written again from the databases has the same bytes as the original. */
+    /** The CSV written again from the database has the same bytes as the original. */
     sameBytes: boolean;
 };
 
@@ -25,30 +24,10 @@ function openDatabase(bytes: Uint8Array) {
     const brokenReferences = db.prepare('PRAGMA foreign_key_check').all();
 
     if (integrity.integrity_check !== 'ok' || brokenReferences.length > 0) {
-        throw new Error('A database failed its integrity check');
+        throw new Error('The database failed its integrity check');
     }
 
     return db;
-}
-
-function readComments(images: Uint8Array[]) {
-    const comments = new Map<number, string>();
-
-    for (const image of images) {
-        const db = openDatabase(image);
-
-        for (const { transaction_id: id, comment } of db.prepare('SELECT transaction_id, comment FROM comments').all()) {
-            if (comments.has(id as number)) {
-                throw new Error('A transaction has two comments');
-            }
-
-            comments.set(id as number, comment as string);
-        }
-
-        db.close();
-    }
-
-    return comments;
 }
 
 function centsToText(cents: unknown) {
@@ -90,38 +69,27 @@ function verifyTotals(db: DatabaseSync, rows: CsvRow[]) {
 }
 
 /**
- * Rebuilds every CSV row from the databases and throws unless all of them are the same as in the
+ * Rebuilds every CSV row from the database and throws unless all of them are the same as in the
  * CSVs: every cell as exact text, in the same order. So no row is lost, added, repeated or changed.
  * Error messages name only the place of a difference, never a value.
  */
-export function verifyTransactions(files: YearCsv[], databases: TransactionDatabases): VerifiedYear[] {
-    const db = openDatabase(databases.transactions);
-    const comments = readComments([
-        databases.oldComments,
-        databases.newComments,
-    ]);
+export function verifyTransactions(files: YearCsv[], image: Uint8Array): VerifiedYear[] {
+    const db = openDatabase(image);
     const rebuilt = new Map<string, CsvRow[]>();
 
     for (const row of db.prepare('SELECT * FROM transactions_view ORDER BY id DESC').all()) {
         const year = String(row.reporting_datetime).slice(0, 4);
-        const id = row.id as number;
         const values: Record<string, unknown> = {
             ...row,
             amount: centsToText(row.amount_cents),
             balance: centsToText(row.balance_cents),
             original_amount: centsToText(row.original_amount_cents),
-            agent_comment: comments.get(id) ?? '',
         };
         const csvRow = createCsvRow((column) => String(values[column] ?? ''));
         const yearRows = rebuilt.get(year) ?? [];
 
-        comments.delete(id);
         yearRows.push(csvRow);
         rebuilt.set(year, yearRows);
-    }
-
-    if (comments.size > 0) {
-        throw new Error('A comment has no transaction');
     }
 
     const allRows: CsvRow[] = [];
