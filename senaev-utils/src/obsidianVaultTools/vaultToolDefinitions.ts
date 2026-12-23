@@ -20,7 +20,7 @@ import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 import { PATCH_OPERATION_FIELDS, type VaultCommandName } from './vaultCommands';
 import {
-    DEFAULT_REMINDERS_NOTE_PATH,
+    DEFAULT_REMINDERS_NOTE_NAME,
     DIARY_APPEND_LIMITS,
     DIARY_TRACKING_SET_LIMITS,
     LINKS_LIMITS,
@@ -687,7 +687,7 @@ const reminders_create: ToolDefinition = {
     description: [
         'Adds one open reminder to an existing note of the owner\'s Obsidian vault; the server writes the reminder line.',
         REMINDER_FORMAT_DESCRIPTION,
-        `When the user names no note, follow the vault rule: path "${DEFAULT_REMINDERS_NOTE_PATH}", "afterLine": 0 and "blankLinesAfter": 1, so the reminder is the first line, separated by a blank line.`,
+        `When the user names no note, follow the vault rule: the note "${DEFAULT_REMINDERS_NOTE_NAME}" (find its path with obsidian-list and "glob": "${DEFAULT_REMINDERS_NOTE_NAME}.md"), "afterLine": 0 and "blankLinesAfter": 1, so the reminder is the first line, separated by a blank line.`,
         'For another note, read it with obsidian-read and "lineNumbers": true, and choose the line to insert after. The reminder cannot go inside frontmatter, a code block, an HTML block or a table.',
         'Pass the note "hash" (from obsidian-read, obsidian-reminders_list or the previous reminder write) as "expectedHash"; if the note changed, the call fails with a conflict and you must read it again.',
         'Set "dueDate" only when the user gives a date or deadline. A recurring reminder needs "dueDate".',
@@ -700,7 +700,7 @@ const reminders_create: ToolDefinition = {
             ...MANAGED_TOOL_PROPERTIES,
             path: {
                 type: 'string',
-                description: `Vault-relative path of an existing note, e.g. "${DEFAULT_REMINDERS_NOTE_PATH}".`,
+                description: 'Vault-relative path of an existing note, e.g. "projects/Garden.md".',
             },
             expectedHash: {
                 type: 'string',

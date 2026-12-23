@@ -1,18 +1,20 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
+import { DEFAULT_REMINDERS_NOTE_NAME } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import {
-    afterEach, describe, expect, it,
+    afterEach, describe, expect, it, vi,
 } from 'vitest';
 
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
-import { REMINDERS_FILE_PATH } from '../vaultPaths';
 
 import { prependReminderLine } from './prependReminderLine';
+
+const PATH = `some folder/${DEFAULT_REMINDERS_NOTE_NAME}.md`;
 
 let vault: TestVault;
 
 function readReminders(): Promise<string> {
-    const absolutePath = vault.path(REMINDERS_FILE_PATH);
+    const absolutePath = vault.path(PATH);
 
     return readFile(absolutePath, 'utf8');
 }
@@ -20,39 +22,27 @@ function readReminders(): Promise<string> {
 afterEach(() => vault.remove());
 
 describe('prependReminderLine', () => {
-    it('creates the missing file with its folders', async () => {
-        vault = await createTestVault({});
-
-        await prependReminderLine(vault.config.files, '- [ ] New');
-        const reminders = await readReminders();
-
-        expect(reminders).toBe('- [ ] New\n');
-    });
-
     it('puts the line above the earlier reminders, with a blank line between', async () => {
-        vault = await createTestVault({ [REMINDERS_FILE_PATH]: '- [ ] Old\n' });
+        vault = await createTestVault({ [PATH]: '- [ ] Old\n' });
 
-        await prependReminderLine(vault.config.files, '- [ ] New');
+        await prependReminderLine(vault.config, '- [ ] New');
         const reminders = await readReminders();
 
         expect(reminders).toBe('- [ ] New\n\n- [ ] Old\n');
     });
 
-    it('keeps an edit made after the file was read', async () => {
-        vault = await createTestVault({ [REMINDERS_FILE_PATH]: '- [ ] Old\n' });
+    it('keeps an edit made after the note was read', async () => {
+        vault = await createTestVault({ [PATH]: '- [ ] Old\n' });
         const { files } = vault.config;
-        const absolutePath = vault.path(REMINDERS_FILE_PATH);
+        const absolutePath = vault.path(PATH);
 
-        const result = prependReminderLine({
-            readText: async (options) => {
-                const content = await files.readText(options);
+        vi.spyOn(files, 'readText').mockImplementationOnce(async () => {
+            await writeFile(absolutePath, '- [x] Old\n');
 
-                await writeFile(absolutePath, '- [x] Old\n');
+            return '- [ ] Old\n';
+        });
 
-                return content;
-            },
-            write: (options) => files.write(options),
-        }, '- [ ] New');
+        const result = prependReminderLine(vault.config, '- [ ] New');
 
         await expect(result).rejects.toMatchObject({ code: 'conflict' });
         const reminders = await readReminders();
