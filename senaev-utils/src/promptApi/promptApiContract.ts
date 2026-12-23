@@ -1,5 +1,6 @@
 import { isObject } from '../types/Object/Object';
 import { isString } from '../utils/String/isString';
+import { isUuid, type Uuid } from '../utils/String/Uuid/Uuid';
 
 /**
  * The prompt API of the LLM workspaces: Claude Code and Codex each serve it, and cluster-helper
@@ -13,6 +14,12 @@ export type PromptApiRequest = {
     prompt: string;
     /** The JSON Schema of the answer: the CLI makes the answer match it, and `result` is its JSON text. */
     jsonSchema: Record<string, unknown> | undefined;
+    /**
+     * The session to add the prompt to as a new turn, instead of a new session: the ID that the CLI
+     * gives its session (`$CLAUDE_CODE_SESSION_ID` in Claude Code). Only a UUID, so it cannot be
+     * read as an option of the CLI.
+     */
+    sessionId: Uuid | undefined;
 };
 
 export type PromptRunResult = {
@@ -34,16 +41,20 @@ export function parsePromptApiRequest(body: unknown): PromptApiRequest | undefin
         return undefined;
     }
 
-    const { prompt, jsonSchema } = body;
+    const {
+        prompt, jsonSchema, sessionId,
+    } = body;
     const isPromptValid = isString(prompt) && prompt.trim() !== '' && prompt.length <= MAX_PROMPT_LENGTH;
     const isSchemaValid = jsonSchema === undefined || isObject(jsonSchema);
+    const isSessionIdValid = sessionId === undefined || isUuid(sessionId);
 
-    if (!isPromptValid || !isSchemaValid) {
+    if (!isPromptValid || !isSchemaValid || !isSessionIdValid) {
         return undefined;
     }
 
     return {
         prompt,
         jsonSchema,
+        sessionId,
     };
 }
