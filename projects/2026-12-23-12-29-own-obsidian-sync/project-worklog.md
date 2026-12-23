@@ -1,5 +1,22 @@
 # Worklog
 
+## 2026-12-23 12:45 — The owner answered the questions and added a memory cache and statistics
+
+Decided by the owner in the chat (details in `2026-12-23-12-29-questions.md`): a lost edit stays lost as
+today but gets a log and a metric; history for 90 days, up to 3 GB; one shared token; no backup here,
+because there is one in Git; no file size limit, with an alert over 10 MB; a memory-first vault where a
+file stays for one day after its last use; statistics in Grafana.
+
+Chosen by the agent, to be approved with the pull request:
+
+- A write goes to the disk before the answer, so a crash loses nothing.
+- The cache holds at most 256 MB, and files over 10 MB are never cached: with no size limit, one file
+  could otherwise take the memory of the node (3.2 GB available on hetzner).
+- Only the last replaced version of a file over 10 MB is kept, so it cannot push out the history.
+- The cache is built first. All reads and writes must go through one module for it, and the sync
+  server needs the same module to see the changes of the MCP tools.
+- The size alert stays at 4.5 MB until `ob` is removed, because Obsidian Sync rejects files over 5 MB.
+
 ## 2026-12-23 12:29 — Project created, draft design
 
 The owner asked to replace the Obsidian Sync implementation with our own: the container is the only
