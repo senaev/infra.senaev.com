@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { prependReminderLine } from '../reminders/prependReminderLine';
 import { logger } from '../logger';
 import { VaultStore } from '../vault-store/VaultStore';
+import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { registerReminderRoutes } from './registerReminderRoutes';
 
@@ -14,6 +15,7 @@ vi.mock('../reminders/prependReminderLine', () => {
 });
 
 const files = new VaultStore('/vault').createFileManagerForSource('reminders');
+const config = createVaultToolsConfig(files);
 
 let server: FastifyInstance;
 
@@ -22,7 +24,7 @@ beforeEach(async () => {
     server = Fastify({
         loggerInstance: logger,
     });
-    registerReminderRoutes(server, files);
+    registerReminderRoutes(server, config);
     await server.ready();
 });
 
@@ -47,7 +49,7 @@ describe('POST /reminders validation', () => {
         });
 
         expect(response.statusCode).toBe(201);
-        expect(prependReminderLine).toHaveBeenCalledWith(files, '- [ ] Позвонить в банк 🌱 Alisa 📅 2026-11-08');
+        expect(prependReminderLine).toHaveBeenCalledWith(config, '- [ ] Позвонить в банк 🌱 Alisa 📅 2026-11-08');
     });
 
     it('accepts a reminder without a source', async () => {
@@ -57,7 +59,7 @@ describe('POST /reminders validation', () => {
         });
 
         expect(response.statusCode).toBe(201);
-        expect(prependReminderLine).toHaveBeenCalledWith(files, '- [ ] Купить хлеб');
+        expect(prependReminderLine).toHaveBeenCalledWith(config, '- [ ] Купить хлеб');
     });
 
     it.each([

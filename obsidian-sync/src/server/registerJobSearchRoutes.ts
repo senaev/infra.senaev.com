@@ -4,7 +4,7 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { prependRecommendationsRecord } from '../jobSearch/prependRecommendationsRecord';
 import { logger } from '../logger';
-import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 const MAX_TEXT_LENGTH = 100_000;
 
@@ -18,7 +18,7 @@ function isValidTime(time: unknown): time is string {
     return isString(time) && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 }
 
-export function registerJobSearchRoutes(server: Pick<FastifyInstance, 'post'>, files: VaultFileManager): void {
+export function registerJobSearchRoutes(server: Pick<FastifyInstance, 'post'>, config: VaultToolsConfig): void {
     // From cluster-helper's job search round: the answer of a round, as posted to Telegram.
     server.post<{ Body: unknown }>('/job-search/recommendations', async (request, reply) => {
         const body = isObjectOrArray(request.body) ? request.body : {};
@@ -38,7 +38,7 @@ export function registerJobSearchRoutes(server: Pick<FastifyInstance, 'post'>, f
 
         try {
             added = await prependRecommendationsRecord({
-                files,
+                config,
                 heading: `## [[${date}]] ${time} UTC`,
                 text,
             });

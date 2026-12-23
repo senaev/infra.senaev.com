@@ -6,6 +6,7 @@ import {
 import { prependRecommendationsRecord } from '../jobSearch/prependRecommendationsRecord';
 import { logger } from '../logger';
 import { VaultStore } from '../vault-store/VaultStore';
+import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 
@@ -14,6 +15,7 @@ vi.mock('../jobSearch/prependRecommendationsRecord', () => {
 });
 
 const files = new VaultStore('/vault').createFileManagerForSource('job_search');
+const config = createVaultToolsConfig(files);
 
 let server: FastifyInstance;
 
@@ -23,7 +25,7 @@ beforeEach(async () => {
     server = Fastify({
         loggerInstance: logger,
     });
-    registerJobSearchRoutes(server, files);
+    registerJobSearchRoutes(server, config);
     await server.ready();
 });
 
@@ -49,7 +51,7 @@ describe('POST /job-search/recommendations', () => {
 
         expect(response.statusCode).toBe(201);
         expect(prependRecommendationsRecord).toHaveBeenCalledWith({
-            files,
+            config,
             heading: '## [[2026-11-22]] 04:00 UTC',
             text: '**Job search round, 2026-11-22**',
         });

@@ -27,11 +27,13 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
     const mcpFiles = store.createFileManagerForSource('mcp');
     const mcpConfig = createVaultToolsConfig(mcpFiles);
     const reminderFiles = store.createFileManagerForSource('reminders');
+    const reminderConfig = createVaultToolsConfig(reminderFiles);
     const jobSearchFiles = store.createFileManagerForSource('job_search');
+    const jobSearchConfig = createVaultToolsConfig(jobSearchFiles);
 
     registerVaultToolRoutes(server, mcpConfig);
-    registerReminderRoutes(server, reminderFiles);
-    registerJobSearchRoutes(server, jobSearchFiles);
+    registerReminderRoutes(server, reminderConfig);
+    registerJobSearchRoutes(server, jobSearchConfig);
     registerShortLinkRoutes(server);
     registerMilestoneRoutes(server);
     registerPublicStaticRoutes(server);

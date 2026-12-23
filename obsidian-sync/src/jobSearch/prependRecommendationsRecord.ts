@@ -2,10 +2,17 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
-import type { VaultFileManager } from '../vault-store/VaultFileManager';
-import { JOB_SEARCH_RECOMMENDATIONS_LOG_PATH } from '../vaultPaths';
+import { findNoteByName } from '../vault-tools/access/findNoteByName';
+import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { hasRecord, insertRecordAfterHeader } from './insertRecordAfterHeader';
+
+/**
+ * Receives each job search round's answer through `POST /job-search/recommendations`, from
+ * cluster-helper's job search round (`cluster-helper/src/jobSearchRound/`), which posts the same text to Telegram: the note
+ * never depends on an LLM copying it.
+ */
+export const JOB_SEARCH_RECOMMENDATIONS_LOG_NOTE_NAME = 'LLM Recommendations Log';
 
 /**
  * Adds a record at the top of the LLM Recommendations Log. The note must exist: its header is
@@ -14,15 +21,20 @@ import { hasRecord, insertRecordAfterHeader } from './insertRecordAfterHeader';
  * request whose answer was lost after the write.
  */
 export async function prependRecommendationsRecord({
-    files, heading, text,
+    config, heading, text,
 }: {
-    files: Pick<VaultFileManager, 'readText' | 'write'>;
+    config: VaultToolsConfig;
     heading: string;
     text: string;
 }): Promise<boolean> {
     const execution = createCommandExecution();
-    const before = await files.readText({
-        path: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
+    const path = await findNoteByName({
+        config,
+        name: JOB_SEARCH_RECOMMENDATIONS_LOG_NOTE_NAME,
+        execution,
+    });
+    const before = await config.files.readText({
+        path,
         maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
         execution,
     });
@@ -35,11 +47,11 @@ export async function prependRecommendationsRecord({
 
     assertWritableText(after);
 
-    await files.write({
+    await config.files.write({
         writes: [
             {
                 operation: 'replace',
-                path: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
+                path,
                 content: Buffer.from(after),
                 expectedHash: hashContent(before),
             },

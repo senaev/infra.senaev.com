@@ -1,25 +1,30 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
+import { assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
+import { DEFAULT_REMINDERS_NOTE_NAME } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 
-import { createOrReplaceFile } from '../vault-store/createOrReplaceFile';
-import { readTextIfExists } from '../vault-store/readTextIfExists';
-import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import { findNoteByName } from '../vault-tools/access/findNoteByName';
 import { insertLines } from '../vault-tools/reminders/reminderFileEdits';
-import { REMINDERS_FILE_PATH } from '../vaultPaths';
+import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 /**
- * Puts `line` at the very top of the reminders file, separated from the rest by a blank line,
- * creating the file (and folders) if needed. Fails with `conflict` or `already_exists`, and writes
- * nothing, when something else changes the file at the same time.
+ * Puts `line` at the very top of the default reminders note, separated from the rest by a blank line.
+ * The note must exist. Fails with `conflict`, and writes nothing, when something else changes the note
+ * at the same time.
  */
-export async function prependReminderLine(files: Pick<VaultFileManager, 'readText' | 'write'>, line: string): Promise<void> {
+export async function prependReminderLine(config: VaultToolsConfig, line: string): Promise<void> {
     const execution = createCommandExecution();
-    const existingText = await readTextIfExists({
-        files,
-        path: REMINDERS_FILE_PATH,
+    const path = await findNoteByName({
+        config,
+        name: DEFAULT_REMINDERS_NOTE_NAME,
         execution,
     });
-    const { content: newText } = insertLines(existingText ?? '', {
+    const existingText = await config.files.readText({
+        path,
+        maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
+        execution,
+    });
+    const { content: newText } = insertLines(existingText, {
         afterLine: 0,
         blankLinesBefore: 0,
         blankLinesAfter: 1,
@@ -28,14 +33,15 @@ export async function prependReminderLine(files: Pick<VaultFileManager, 'readTex
 
     assertWritableText(newText);
 
-    const write = createOrReplaceFile({
-        path: REMINDERS_FILE_PATH,
-        existingText,
-        newText,
-    });
-
-    await files.write({
-        writes: [write],
+    await config.files.write({
+        writes: [
+            {
+                operation: 'replace',
+                path,
+                content: Buffer.from(newText),
+                expectedHash: hashContent(existingText),
+            },
+        ],
         execution,
     });
 }

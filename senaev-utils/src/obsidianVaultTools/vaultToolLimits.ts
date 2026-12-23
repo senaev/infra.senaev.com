@@ -62,4 +62,4 @@ export const REMINDER_WRITE_LIMITS = {
 export const REMINDERS_TIME_ZONE = 'Europe/Madrid';
 
 /** Where new reminders go when the user names no note, see "Adding reminders" in the vault's AGENTS.md. */
-export const DEFAULT_REMINDERS_NOTE_PATH = '@senaev/reminders/reminders_stream.md';
+export const DEFAULT_REMINDERS_NOTE_NAME = 'reminders_stream';
