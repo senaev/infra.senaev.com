@@ -83,7 +83,8 @@ Change files with the Edit and Write tools. Do not edit files with Python, `sed`
 run through Bash, unless the change is special, for example a mass rename across many files.
 
 When the code is ready and local checks passed, open the pull request and send its link to the user
-in the chat. Then, without waiting for an answer, run the Code Review Loop in the background (see
+in the chat. End the pull request body with the output of `scripts/agent-chat-marker.sh`, so that
+GitHub can tell your chat about the merge. Then, without waiting for an answer, run the Code Review Loop in the background (see
 [Waiting for checks and reviews](#waiting-for-checks-and-reviews)). Report the result when the loop
 finishes.
 
