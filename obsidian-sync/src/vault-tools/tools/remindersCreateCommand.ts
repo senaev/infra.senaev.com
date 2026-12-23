@@ -1,13 +1,13 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import {
     findReminderFieldsError, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 
-import { normalizeVaultPath, resolveExistingNote } from '../access/vaultAccess';
+import { editTextFile } from '../access/editTextFile';
+import { assertNotePath, normalizeVaultPath } from '../access/vaultAccess';
 import {
     assertReminderInsertPosition, insertLines, readWrittenReminder,
 } from '../reminders/reminderFileEdits';
@@ -35,14 +35,15 @@ export async function remindersCreateCommand(config: VaultToolsConfig, input: Re
         throw invalidArguments(fieldsError);
     }
 
-    const absolutePath = await resolveExistingNote(config, path, execution);
-    // Set by `update`, which runs once inside updateTextFileExclusively.
+    assertNotePath(config, path);
+    // Set by `edit`, which runs once inside editTextFile.
     let reminderLine = 0;
 
-    const { before: original, after: updated } = await updateTextFileExclusively({
-        absolutePath,
-        update: (content) => {
-            assertExpectedHash(content, expectedHash, 'note');
+    const { before: original, after: updated } = await editTextFile({
+        config,
+        path,
+        expectedHash,
+        edit: (content) => {
             assertReminderInsertPosition(content, afterLine);
 
             const inserted = insertLines(content, {

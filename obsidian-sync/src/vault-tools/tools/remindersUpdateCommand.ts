@@ -1,7 +1,6 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentHash';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { getReminderEndLine } from 'senaev-utils/src/obsidianReminders/getReminderEndLine';
 import {
@@ -11,7 +10,8 @@ import { applyReminderFieldChanges, createNextReminderOccurrenceOnCompletion } f
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 
-import { normalizeVaultPath, resolveExistingNote } from '../access/vaultAccess';
+import { editTextFile } from '../access/editTextFile';
+import { assertNotePath, normalizeVaultPath } from '../access/vaultAccess';
 import { findRawBlocks, isLineInRawBlock } from '../markdown/rawBlocks';
 import {
     countLines, getLine, insertLines, readWrittenReminder, replaceLine,
@@ -54,15 +54,15 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
         line, expectedHash, changes,
     } = input;
 
-    const absolutePath = await resolveExistingNote(config, path, execution);
-    // Set by `update`, which runs once inside updateTextFileExclusively.
+    assertNotePath(config, path);
+    // Set by `edit`, which runs once inside editTextFile.
     let nextOccurrenceLine: number | null = null;
 
-    const { before: original, after: updated } = await updateTextFileExclusively({
-        absolutePath,
-        update: (content) => {
-            assertExpectedHash(content, expectedHash, 'note');
-
+    const { before: original, after: updated } = await editTextFile({
+        config,
+        path,
+        expectedHash,
+        edit: (content) => {
             const current = readEditableReminder(content, line);
             const next = applyReminderFieldChanges({
                 current,

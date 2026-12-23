@@ -1,17 +1,15 @@
 import { createHash } from 'node:crypto';
-import { open, stat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { extname } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { decodeTextFile, MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
-import { assertNoSymlinkOnPath, prepareNewFilePath } from 'senaev-utils/src/files/rootRelativePath';
-import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-import { isVisibleFile, normalizeVaultPath } from './vaultAccess';
+import { isVisibleFile } from './vaultAccess';
 
 const TEXT_EXTENSIONS = new Set([
     '.md',
@@ -40,42 +38,6 @@ export function assertFilePath(config: VaultToolsConfig, path: string): void {
     if (!isVisibleFile(config, path)) {
         throw new CommandError('forbidden_path', 'File is excluded from the vault tools');
     }
-}
-
-export async function resolveExistingFile(config: VaultToolsConfig, input: string, execution: CommandExecution): Promise<string> {
-    const path = normalizeVaultPath(input);
-
-    assertFilePath(config, path);
-    try {
-        const absolute = await assertNoSymlinkOnPath({
-            root: config.root,
-            relativePath: path,
-            execution,
-        });
-
-        if (!(await stat(absolute)).isFile()) {
-            throw new CommandError('not_found', 'Path is not a regular file');
-        }
-
-        return absolute;
-    } catch (error) {
-        execution.throwIfAborted();
-        if (isNotFoundError(error)) {
-            throw new CommandError('not_found', 'File does not exist');
-        }
-
-        throw error;
-    }
-}
-
-export function prepareNewVaultFile(config: VaultToolsConfig, path: string, execution: CommandExecution): Promise<string> {
-    assertFilePath(config, path);
-
-    return prepareNewFilePath({
-        root: config.root,
-        relativePath: path,
-        execution,
-    });
 }
 
 export function hashBytes(data: Uint8Array): string {

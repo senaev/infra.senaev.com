@@ -7,7 +7,7 @@ import type { VaultFileManager } from '../vault-store/VaultFileManager';
  * reads and writes alike. Per-tool response limits live next to each tool.
  */
 export type VaultToolsConfig = {
-    /** For the tools that write: they do not use `files` yet. */
+    /** For the diary tracking items: they do not use `files` yet. */
     root: string;
     /** Sees the whole vault, so a tool checks the path before it uses it. */
     files: VaultFileManager;

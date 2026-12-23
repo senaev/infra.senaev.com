@@ -1,9 +1,3 @@
-import {
-    link, lstat, open, rm,
-} from 'node:fs/promises';
-import { createHash, randomUUID } from 'node:crypto';
-import { dirname, join } from 'node:path';
-
 import { createCommandAdapter } from 'senaev-utils/src/toolServer/createCommandAdapter';
 import {
     optionalString, readToolArguments, requiredNonEmptyString,
@@ -11,11 +5,8 @@ import {
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
-import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
-import { prepareNewVaultFile } from '../access/vaultFiles';
+import { assertFilePath, hashBytes } from '../access/vaultFiles';
 import { normalizeVaultPath } from '../access/vaultAccess';
 import { readVaultToolArguments } from '../toolArguments';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
@@ -68,15 +59,14 @@ function parse(input: unknown) {
 
 type Input = ReturnType<typeof parse>;
 
-/** Downloads to an exclusive temporary file; redirects must pass the same origin policy. */
-export async function downloadFile(input: string, target: string, execution: CommandExecution): Promise<{ size: number; hash: string }> {
+/** Downloads into memory, up to `MAX_FILE_BYTES`; redirects must pass the same origin policy. */
+async function downloadFile(input: string, execution: CommandExecution): Promise<Buffer> {
     const signal = AbortSignal.any([
         execution.signal,
         AbortSignal.timeout(60000),
     ]);
     let url = validateDownloadUrl(input);
-    const handle = await open(target, 'wx');
-    const digest = createHash('sha256');
+    const chunks: Uint8Array[] = [];
     let size = 0;
 
     try {
@@ -124,19 +114,13 @@ export async function downloadFile(input: string, target: string, execution: Com
                         throw new CommandError('file_too_large', 'Uploads are limited to 25 MiB');
                     }
 
-                    const chunk = Buffer.from(part);
-
-                    digest.update(chunk);
-                    await handle.writeFile(chunk);
+                    chunks.push(part);
                 }
             } finally {
                 await response.body.cancel().catch(() => {});
             }
 
-            return {
-                size,
-                hash: digest.digest('hex'),
-            };
+            return Buffer.concat(chunks, size);
         }
 
         throw new CommandError('download_failed', 'File download failed');
@@ -148,56 +132,49 @@ export async function downloadFile(input: string, target: string, execution: Com
 
         // Never retain signed URLs from fetch errors or their causes in operation results/logs.
         throw new CommandError('download_failed', 'File download failed or timed out; request a fresh file reference');
-    } finally {
-        await handle.close();
     }
 }
 
+/** An early refusal, before the download; the write makes the race-free check. */
+async function assertNoFileAt(config: VaultToolsConfig, { path }: Input, execution: CommandExecution): Promise<void> {
+    try {
+        await config.files.stat({
+            path,
+            execution,
+        });
+    } catch (error) {
+        execution.throwIfAborted();
+        if (error instanceof CommandError && error.code === 'not_found') {
+            return;
+        }
+
+        throw error;
+    }
+
+    throw new CommandError('already_exists', 'Destination exists; upload to a different path');
+}
+
 async function upload(config: VaultToolsConfig, input: Input, execution: CommandExecution) {
-    const absolute = await prepareNewVaultFile(config, input.path, execution);
+    assertFilePath(config, input.path);
+    await assertNoFileAt(config, input, execution);
+    const content = await downloadFile(input.downloadUrl, execution);
 
-    return withExclusiveFileWrite({
-        path: absolute,
+    await config.files.write({
+        writes: [
+            {
+                operation: 'create',
+                path: input.path,
+                content,
+            },
+        ],
         execution,
-        run: async () => {
-            const existing = await lstat(absolute).catch((error: unknown) => {
-                if (isNotFoundError(error)) {
-                    return null;
-                }
-
-                throw error;
-            });
-
-            if (existing !== null) {
-                throw new CommandError('already_exists', 'Destination exists; upload to a different path');
-            }
-
-            const targetDirectory = dirname(absolute);
-
-            const temporary = join(targetDirectory, `.upload-${randomUUID()}.tmp`);
-
-            try {
-                const result = await downloadFile(input.downloadUrl, temporary, execution);
-
-                execution.throwIfAborted();
-                await link(temporary, absolute);
-                execution.updateChangedFilesList(input.path);
-
-                return {
-                    path: input.path,
-                    ...result,
-                };
-            } catch (error) {
-                if (isAlreadyExistsError(error)) {
-                    throw new CommandError('already_exists', 'Destination exists; upload to a different path');
-                }
-
-                throw error;
-            } finally {
-                await rm(temporary, { force: true });
-            }
-        },
     });
+
+    return {
+        path: input.path,
+        size: content.byteLength,
+        hash: hashBytes(content),
+    };
 }
 
 export const uploadTool = createCommandAdapter(parse, upload);

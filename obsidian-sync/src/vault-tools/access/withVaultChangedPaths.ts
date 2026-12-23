@@ -23,7 +23,7 @@ function toVaultPath(root: AbsolutePath, path: AbsolutePath | RelativePath): Abs
 
 /**
  * The execution of a vault command, which reports each changed file by its vault path, as the
- * agent sees it, also when the command (e.g. `updateTextFileExclusively`) reports the absolute path.
+ * agent sees it, also when a helper that the command uses reports the absolute path.
  */
 export function withVaultChangedPaths(root: AbsolutePath, execution: CommandExecution): CommandExecution {
     return {
