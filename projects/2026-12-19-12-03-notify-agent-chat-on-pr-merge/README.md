@@ -83,7 +83,11 @@ It works for Claude Code. Codex waits until the user has tokens for the test.
 9. ✅ The second event, `pull-request-approved`: the route in
    PR [#600](https://github.com/senaev/infra.senaev.com/pull/600), the trigger, added by the user, in
    PR [#602](https://github.com/senaev/infra.senaev.com/pull/602).
-10. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
+10. ⏳ The result of the Deploy run on `main` after the merge: `deploy-succeeded`, `deploy-failed` and
+    `deploy-cancelled`. First the route, then the user adds the trigger (`workflow_run`), which finds
+    the pull request by the merge commit. GitHub can replace a waiting deploy with a newer one: the
+    chat then learns that its deploy was cancelled, but not how the newer one ended.
+11. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
 
 ## Verification
 

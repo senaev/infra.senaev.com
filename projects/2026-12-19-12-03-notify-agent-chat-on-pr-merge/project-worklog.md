@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-12-23 19:15 — The chat also gets the result of the deploy
+
+The user asked in the Claude Code chat (2026-12-23) for a message when the checks on `main` passed
+after a merge, and agreed to messages for a failed and a cancelled deploy too. The Deploy run holds
+both the checks and the deploy. Of its last 100 runs on `main`, 90 succeeded, 10 failed and none was
+cancelled.
+
 ## 2026-12-23 18:55 — Approvals reach the chat too; Codex waits
 
 The user approved PR #601 at 18:49:39 and auto-merge merged it at 18:49:42. The workflow runs ended

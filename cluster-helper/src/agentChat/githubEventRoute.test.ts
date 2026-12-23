@@ -84,17 +84,34 @@ describe('githubEventRoute', () => {
         });
     });
 
-    it('sends the message of an approved pull request', async () => {
+    it.each([
+        [
+            'pull-request-approved',
+            'Pull request senaev/some-repo#7 was approved.',
+        ],
+        [
+            'deploy-succeeded',
+            'The deploy of pull request senaev/some-repo#7 succeeded.',
+        ],
+        [
+            'deploy-failed',
+            'The deploy of pull request senaev/some-repo#7 failed.',
+        ],
+        [
+            'deploy-cancelled',
+            'The deploy of pull request senaev/some-repo#7 was cancelled. The next deploy includes its changes.',
+        ],
+    ])('sends the message of the event %s', async (event, message) => {
         const token = await signToken(CLAIMS, githubKey);
         const response = await call(token, {
             ...BODY,
-            event: 'pull-request-approved',
+            event,
         });
 
         expect(response.statusCode).toBe(200);
         expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
             chatId: 'session_01ABCdef',
-            text: '🤖 GitHub Actions: Pull request senaev/some-repo#7 was approved.',
+            text: `🤖 GitHub Actions: ${message}`,
         });
     });
 
