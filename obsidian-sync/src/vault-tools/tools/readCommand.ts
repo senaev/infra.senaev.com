@@ -1,6 +1,7 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { READ_LIMITS } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_FILE_BYTES, MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import {
@@ -66,7 +67,7 @@ async function readNote(config: VaultToolsConfig, request: ReadRequest, maxChars
             maxBytes: isNote ? MAX_FILE_BYTES : MAX_EDITABLE_TEXT_FILE_BYTES,
         });
     } catch (error) {
-        if (!(error instanceof CommandError) || error.code !== 'binary_file') {
+        if (!isCommandErrorWithCode(error, 'binary_file')) {
             throw error;
         }
 

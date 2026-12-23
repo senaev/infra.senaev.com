@@ -1,5 +1,5 @@
-import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
@@ -79,7 +79,7 @@ export function watchDiaryTrackingItemsMessages({ config, clusterHelper }: {
 
             return modifiedAt.getTime();
         } catch (error) {
-            if (error instanceof CommandError && error.code === 'not_found') {
+            if (isCommandErrorWithCode(error, 'not_found')) {
                 return undefined;
             }
 

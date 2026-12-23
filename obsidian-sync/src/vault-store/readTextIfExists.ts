@@ -1,5 +1,5 @@
-import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
@@ -21,7 +21,7 @@ export async function readTextIfExists({
         });
     } catch (error) {
         execution.throwIfAborted();
-        if (error instanceof CommandError && error.code === 'not_found') {
+        if (isCommandErrorWithCode(error, 'not_found')) {
             return undefined;
         }
 
