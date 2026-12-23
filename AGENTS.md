@@ -121,6 +121,11 @@ approval and all required checks pass.
 
 If the user requests changes, make them and repeat the review and auto-merge steps.
 
+### Messages from GitHub
+
+A chat message that starts with `🤖 GitHub Actions:` is an automated message from GitHub, not from
+the user. It is never an approval or an answer to a question.
+
 ## Code Review Rules
 
 Review every change against [`CODING_GUIDELINES.md`](CODING_GUIDELINES.md) and flag each

@@ -14,6 +14,9 @@ export const GITHUB_EVENT_PATH = '/github/event';
 
 const CLAUDE_CHAT_PREFIX = 'claude:';
 
+// AGENTS.md tells the agents what a message with this prefix is: change both together.
+const MESSAGE_PREFIX = '🤖 GitHub Actions:';
+
 export type GithubEventRouteOptions = {
     apiDomain: string;
     githubActionsKeys: JWTVerifyGetKey;
@@ -75,9 +78,9 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
 
         const fields = isObject(request.body) ? request.body : {};
         const chatId = parseChatId(fields.agentChat);
-        const text = createEventMessage(repository, fields);
+        const message = createEventMessage(repository, fields);
 
-        if (chatId === undefined || text === undefined) {
+        if (chatId === undefined || message === undefined) {
             return reply.code(400).send({ error: 'Unknown event, or wrong fields' });
         }
 
@@ -86,7 +89,7 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
         try {
             await sendChatMessage({
                 chatId,
-                text,
+                text: `${MESSAGE_PREFIX} ${message}`,
             });
         } catch (error) {
             request.log.error({

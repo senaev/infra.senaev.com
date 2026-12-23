@@ -80,7 +80,7 @@ describe('githubEventRoute', () => {
         expect(response.statusCode).toBe(200);
         expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
             chatId: 'session_01ABCdef',
-            text: 'Pull request senaev/some-repo#7 was merged.',
+            text: '🤖 GitHub Actions: Pull request senaev/some-repo#7 was merged.',
         });
     });
 

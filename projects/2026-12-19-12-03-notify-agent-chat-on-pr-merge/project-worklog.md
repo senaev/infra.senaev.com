@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-12-23 18:09 — Messages from GitHub have a prefix
+
+The user asked in the Claude Code chat (2026-12-23) for a prefix with a robot emoji on every message
+from GitHub Actions, and for a note about it in `AGENTS.md`. The route adds `🤖 GitHub Actions:` to
+the message of every event. The app shows such a message like a message of the user, so the note also
+says that it is never an approval.
+
 ## 2026-12-23 16:30 — One route for all events of GitHub
 
 The user asked in the Claude Code chat (2026-12-23) for a general route instead of one for merged
