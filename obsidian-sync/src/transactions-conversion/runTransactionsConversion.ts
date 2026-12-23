@@ -98,7 +98,7 @@ export async function runTransactionsConversion({
                 config,
                 path,
                 expectedHash: null,
-                bytes: databases[key],
+                image: databases[key],
                 execution,
             });
         }

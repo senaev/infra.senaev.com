@@ -16,14 +16,10 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 import { readSqlStatementArguments } from '../queryWorker/sqlArguments';
 import { runSqliteQuery } from '../sqlite/runSqliteQuery';
 import { publishSqlite } from '../sqlite/publishSqlite';
+import { SQLITE_EXTENSIONS, unpackSqliteImage } from '../sqlite/sqliteFileFormat';
 
 /** SQLite attaches at most 10 databases to one connection, and VACUUM needs one of them. */
 const MAX_ATTACHED = 9;
-const SQLITE_EXTENSIONS = [
-    '.sqlite',
-    '.sqlite3',
-    '.db',
-];
 const SQLITE_HEADER = 'SQLite format 3\0';
 
 let activeQueries = 0;
@@ -118,7 +114,13 @@ async function readDatabase({
         maxBytes,
     });
 
-    assertSqliteImage(bytes, path);
+    const image = await unpackSqliteImage({
+        path,
+        content: bytes,
+        maxImageBytes: maxBytes,
+    });
+
+    assertSqliteImage(image, path);
 
     return {
         source: {
@@ -126,7 +128,8 @@ async function readDatabase({
             hash,
             size,
         },
-        base64: Buffer.from(bytes).toString('base64'),
+        imageSize: image.byteLength,
+        base64: Buffer.from(image).toString('base64'),
     };
 }
 
@@ -160,18 +163,20 @@ export const sqliteQueryTool = createCommandAdapter(parseSqliteQuery, async (con
             });
         }
 
-        remainingBytes -= main?.source.size ?? 0;
+        remainingBytes -= main?.imageSize ?? 0;
         const attached = [];
 
         for (const { name, path: attachedPath } of input.attach) {
-            const { source, base64 } = await readDatabase({
+            const {
+                source, imageSize, base64,
+            } = await readDatabase({
                 config,
                 path: attachedPath,
                 maxBytes: remainingBytes,
                 execution,
             });
 
-            remainingBytes -= source.size;
+            remainingBytes -= imageSize;
             attached.push({
                 name,
                 source,
@@ -201,7 +206,7 @@ export const sqliteQueryTool = createCommandAdapter(parseSqliteQuery, async (con
                 config,
                 path,
                 expectedHash,
-                bytes: Buffer.from(database, 'base64'),
+                image: Buffer.from(database, 'base64'),
                 execution,
             });
 

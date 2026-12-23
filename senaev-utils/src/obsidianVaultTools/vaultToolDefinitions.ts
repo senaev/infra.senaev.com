@@ -1066,12 +1066,12 @@ const csv_query: ToolDefinition = {
 const sqlite_query: ToolDefinition = {
     title: 'Read, edit and create vault SQLite databases with SQL',
     description: [
-        'Runs SQL against a SQLite database file of the vault (.sqlite, .sqlite3 or .db). One file is one database with any number of tables, indexes, views and triggers. Name its tables directly, e.g. SELECT * FROM transactions; read its schema with SELECT name, sql FROM sqlite_schema.',
+        'Runs SQL against a SQLite database file of the vault (.sqlite, .sqlite3, .db, or .sqlite.gz, which is compressed with gzip; it is unpacked and packed for you). One file is one database with any number of tables, indexes, views and triggers. Name its tables directly, e.g. SELECT * FROM transactions; read its schema with SELECT name, sql FROM sqlite_schema.',
         'expectedHash selects what the SQL may do. Omit it to read: every write is refused. Pass the latest hash of the file to change it. Pass null to create the file, which must not exist yet. A read returns the hash that a change needs.',
         'Any SQL of SQLite works inside the file: INSERT, UPDATE, DELETE, RETURNING, CREATE, ALTER, DROP, PRAGMA, VACUUM, transactions and all built-in functions. sql can be one statement, or a script of several statements separated by semicolons. A script returns no rows and takes no params. The file is saved once, atomically, after the whole SQL succeeds and passes an integrity check; on any error nothing is saved.',
         'attach adds other database files to the query, read-only, each under a name: SELECT * FROM archive.transactions. SQL cannot open files itself: ATTACH, VACUUM INTO a file and extensions are denied. WAL files are rejected: use journal_mode=DELETE.',
         'Results contain columns and positional rows; integers outside the JavaScript safe range are decimal strings, and BLOBs are rejected (use hex()). changes counts the changed rows, including those changed by triggers. changed tells whether the file was saved, and hash is its current hash.',
-        'Limits: 25 MiB for all files of a query, 16000 SQL characters, 100 positional parameters (strings or null, 64 KiB in total; CAST them when needed), 1000 output rows (maxRows defaults to 200) and 256 KiB of results; truncated tells when rows were left out. A query runs for at most 5 seconds, one at a time. Obsidian Sync does not sync files above the limit of its plan, 5 MB on Standard: VACUUM after a large delete keeps a file small.',
+        'Limits: 25 MiB for all databases of a query, unpacked, 16000 SQL characters, 100 positional parameters (strings or null, 64 KiB in total; CAST them when needed), 1000 output rows (maxRows defaults to 200) and 256 KiB of results; truncated tells when rows were left out. A query runs for at most 5 seconds, one at a time. Obsidian Sync does not sync files above the limit of its plan, 5 MB on Standard: VACUUM after a large delete keeps a file small.',
         VAULT_RULES,
     ].join(' '),
     inputSchema: {
@@ -1082,7 +1082,7 @@ const sqlite_query: ToolDefinition = {
                 type: 'string',
                 minLength: 1,
                 maxLength: 1024,
-                description: 'Vault-relative .sqlite, .sqlite3 or .db file that the SQL works on.',
+                description: 'Vault-relative .sqlite, .sqlite3, .db or .sqlite.gz file that the SQL works on.',
             },
             expectedHash: {
                 type: [
@@ -1131,7 +1131,7 @@ const sqlite_query: ToolDefinition = {
                         },
                         path: {
                             type: 'string',
-                            description: 'Vault-relative .sqlite, .sqlite3 or .db file.',
+                            description: 'Vault-relative .sqlite, .sqlite3, .db or .sqlite.gz file.',
                         },
                     },
                 },

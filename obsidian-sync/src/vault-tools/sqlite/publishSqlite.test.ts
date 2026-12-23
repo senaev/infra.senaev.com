@@ -38,7 +38,7 @@ async function publish({
         config,
         path,
         expectedHash,
-        bytes,
+        image: bytes,
         execution,
     }));
 
