@@ -625,6 +625,80 @@ describe('VaultStore', () => {
         });
     });
 
+    describe('paths', () => {
+        it.each([
+            {
+                path: '../outside.md',
+                code: 'forbidden_path',
+            },
+            {
+                path: './note.md',
+                code: 'invalid_arguments',
+            },
+            {
+                path: 'folder//note.md',
+                code: 'invalid_arguments',
+            },
+            {
+                path: '/note.md',
+                code: 'invalid_arguments',
+            },
+        ])('refuses "$path" in every operation', async ({ path, code }) => {
+            const {
+                files, execution, changes,
+            } = await setUp({ 'note.md': OLD });
+
+            const reading = files.read({
+                path,
+                maxBytes: MAX_FILE_BYTES,
+                execution,
+            });
+
+            await expect(reading).rejects.toMatchObject({ code });
+            const listing = files.list({
+                folder: path,
+                filters: {
+                    includeFolder: () => true,
+                    includeFile: () => true,
+                },
+                execution,
+            });
+
+            await expect(listing).rejects.toMatchObject({ code });
+            const writing = files.write({
+                writes: [
+                    {
+                        operation: 'create',
+                        path: 'first.md',
+                        content: NEW,
+                    },
+                    {
+                        operation: 'move',
+                        path: 'note.md',
+                        newPath: path,
+                        expectedHash: OLD_HASH,
+                    },
+                ],
+                execution,
+            });
+
+            await expect(writing).rejects.toMatchObject({ code });
+            expect(changes).toEqual([]);
+        });
+
+        it('accepts a file name that starts with a space', async () => {
+            const { files, execution } = await setUp({ ' note.md': OLD });
+
+            const result = await files.read({
+                path: ' note.md',
+                maxBytes: MAX_FILE_BYTES,
+                execution,
+            });
+
+            expect(result).toEqual(OLD);
+        });
+    });
+
     describe('onChange', () => {
         const createNote: VaultWrite = {
             operation: 'create',

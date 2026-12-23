@@ -5,7 +5,9 @@ import { join } from 'node:path';
 
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { assertNoSymlinkOnPath, prepareNewFilePath } from 'senaev-utils/src/files/rootRelativePath';
+import {
+    assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
+} from 'senaev-utils/src/files/rootRelativePath';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
@@ -46,6 +48,23 @@ export type VaultWrite =
     | { operation: 'remove'; path: RelativePath; expectedHash: string }
     /** Listeners get a `create` of the new path, then a `remove` of the old one. */
     | { operation: 'move'; path: RelativePath; newPath: RelativePath; expectedHash: string };
+
+/**
+ * Refuses a path outside the vault, and another spelling of a path, e.g. `./note.md` or `a//b.md`:
+ * two spellings of one file would look like two files.
+ */
+function assertPlainPath(path: RelativePath): void {
+    const normalized = normalizeRootRelativePath({
+        // The prefix keeps a space at the start of a file name, which the helper would trim.
+        input: `./${path}`,
+        field: 'path',
+        rootName: 'vault',
+    });
+
+    if (normalized !== path) {
+        throw invalidArguments(`"${path}" must be written as "${normalized}"`);
+    }
+}
 
 function pathsOf(write: VaultWrite): RelativePath[] {
     return write.operation === 'move'
@@ -94,6 +113,7 @@ export class VaultFileManager {
 
     /** Fails with `not_found` when there is no such file. */
     public async read(options: FileTarget & { maxBytes: Bytes }): Promise<Buffer> {
+        assertPlainPath(options.path);
         const startedAt = performance.now();
         const { bytes } = await this.readFromDisk(options);
         const duration = millisecondsSince(startedAt);
@@ -115,6 +135,7 @@ export class VaultFileManager {
         filters: WalkDirectoryFilters;
         execution: CommandExecution;
     }): Promise<WalkDirectoryResult> {
+        assertPlainPath(folder);
         await this.assertFolder({
             path: folder,
             execution,
@@ -137,6 +158,8 @@ export class VaultFileManager {
      */
     public async write({ writes, execution }: { writes: readonly VaultWrite[]; execution: CommandExecution }): Promise<void> {
         const paths = writes.flatMap(pathsOf);
+
+        paths.forEach(assertPlainPath);
 
         if (new Set(paths).size < paths.length) {
             throw invalidArguments('Each file can be in only one of the writes');
