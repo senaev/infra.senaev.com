@@ -3,9 +3,8 @@ import {
 } from 'vitest';
 import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContract';
 
-import {
-    ClaudeSpawner, createPromptRunner, parsePromptResult,
-} from './runClaude';
+import { createFakeClaude } from './createFakeClaude.test-util';
+import { createPromptRunner, parsePromptResult } from './runClaude';
 
 const WEATHER_REQUEST: PromptApiRequest = {
     prompt: 'Weather in Madrid?',
@@ -54,41 +53,6 @@ describe('parsePromptResult', () => {
         expect(() => parsePromptResult('{"result":"x"}')).toThrow('is_error');
     });
 });
-
-function createFakeClaude() {
-    const fake = {
-        args: [] as string[],
-        cwd: undefined as string | undefined,
-        stdin: '',
-        killed: false,
-        close: (_stdout: string, _stderr: string) => {},
-        fail: (_error: Error) => {},
-    };
-    const spawn: ClaudeSpawner = (args, cwd) => {
-        fake.args = args;
-        fake.cwd = cwd;
-
-        return {
-            writeStdin: (text) => {
-                fake.stdin = text;
-            },
-            onClose: (listener) => {
-                fake.close = listener;
-            },
-            onError: (listener) => {
-                fake.fail = listener;
-            },
-            kill: () => {
-                fake.killed = true;
-            },
-        };
-    };
-
-    return {
-        fake,
-        spawn,
-    };
-}
 
 describe('createPromptRunner', () => {
     const { signal } = new AbortController();
