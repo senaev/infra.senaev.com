@@ -17,7 +17,7 @@ export async function runQueryWorker<Result>({
     readablePaths: string[];
     input: unknown;
     maxOutputBytes: number;
-    /** Names the engine in error messages, e.g. `CSV query`. */
+    /** Names the engine in error messages, e.g. `SQLite query`. */
     label: string;
     execution: CommandExecution;
 }): Promise<Result> {

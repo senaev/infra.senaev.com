@@ -1,5 +1,26 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-23 11:00 — Removed `csv_query`, the conversion script and the old vault files
+
+Step 9 of the plan. The owner answered "remove everything" in Claude Code to the question which old
+vault files may go to the trash. That covers the yearly CSVs too, which the agent had suggested to
+keep for now.
+
+- **Code removed:** the `csv_query` tool with its worker, tests and documentation, the packages
+  `csv-parse` and `csv-stringify`, and `obsidian-sync/src/transactions-conversion/`. Generic text
+  support for `.csv` files (read, patch, upload, download) stays.
+- **Tests kept:** only the CSV tests covered the deadline, the cancellation and the failures of the
+  shared subprocess runner, one query at a time, and a query through the HTTP route. The same
+  checks now run for `sqlite_query`.
+- **Vault notes:** `My Finances Framework`, `income_stream` and `import_verification` no longer
+  name the CSVs as existing files. Records of past work still do.
+- **Vault files moved to the recoverable trash** (`.trash/mcp/`), each with a check of its hash: the
+  three first databases, `csv.params.json`, `short_links.csv` and the 12 yearly CSVs. The hashes of
+  the CSVs were still the ones of the conversion, so no edit is missing in the database.
+
+After the deploy: check that the tool list has no `csv_query` and that `sqlite_query` still works.
+Next is step 10.
+
 ## 2026-12-23 09:23 — Switched from the CSVs to the database
 
 The owner approved the switch in Claude Code. From now on only `transactions.sqlite.gz` is edited.

@@ -1,10 +1,11 @@
-import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 
 import {
     afterEach, expect, it, vi,
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+
+import { createFakeChildProcess } from '../queryWorker/test-utils/createFakeChildProcess.test-util';
 
 import { runSqliteQuery, type SqliteQueryInput } from './runSqliteQuery';
 
@@ -28,11 +29,7 @@ const input: SqliteQueryInput = {
 };
 
 function childProcess() {
-    const child = Object.assign(new EventEmitter(), {
-        stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }),
-        stdin: Object.assign(new EventEmitter(), { end: vi.fn() }),
-        kill: vi.fn(),
-    });
+    const child = createFakeChildProcess();
 
     spawn.mockReturnValue(child);
 
