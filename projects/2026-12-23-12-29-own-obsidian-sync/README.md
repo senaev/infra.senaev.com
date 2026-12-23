@@ -2,8 +2,8 @@
 
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
-**Status:** the owner answered the questions; the design waits for approval of its pull request. No
-code yet. The answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
+**Status:** the owner approved the design. Stage 1 is in progress: the store module (1.1) is written and
+nothing uses it yet; 1.2 is next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 ## Goal
 
@@ -247,7 +247,7 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 1. Vault store.** The behavior does not change.
 
-- [ ] 1.1 The store module: read, write, create, move, delete, list, change events, and the metrics of
+- [x] 1.1 The store module: read, write, create, move, delete, list, change events, and the metrics of
   reads and writes. Not used yet.
 - [ ] 1.2 The MCP tools that read use it.
 - [ ] 1.3 The MCP tools that write use it, SQLite included.
