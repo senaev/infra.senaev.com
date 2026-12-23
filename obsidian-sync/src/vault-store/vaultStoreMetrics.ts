@@ -16,6 +16,8 @@ export type VaultSource =
 
 export type VaultWriteOperation = 'create' | 'replace' | 'remove';
 
+export type VaultStoreMetrics = ReturnType<typeof createVaultStoreMetrics>;
+
 /** Counters of the vault store, without file paths in the labels. */
 export function createVaultStoreMetrics() {
     const registry = new Registry();

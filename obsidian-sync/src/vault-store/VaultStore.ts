@@ -1,0 +1,56 @@
+import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
+
+import { logger } from '../logger';
+
+import { VaultFileManager, type VaultChange } from './VaultFileManager';
+import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
+
+/**
+ * The only way to the files of the vault: each feature of the service reads and writes them with its
+ * own file manager. It does not decide which files a feature may see: that stays with the feature.
+ */
+export class VaultStore {
+    private readonly root: AbsolutePath;
+    private readonly metrics = createVaultStoreMetrics();
+    private readonly listeners = new Set<(change: VaultChange) => void>();
+
+    public constructor(root: AbsolutePath) {
+        this.root = root;
+    }
+
+    public createFileManagerForSource(source: VaultSource): VaultFileManager {
+        return new VaultFileManager({
+            root: this.root,
+            source,
+            metrics: this.metrics,
+            notifyChange: (change) => {
+                this.notifyListeners(change);
+            },
+        });
+    }
+
+    /** Calls `listener` after each write of any file manager, and returns the function that stops it. */
+    public onChange(listener: (change: VaultChange) => void): () => void {
+        this.listeners.add(listener);
+
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+
+    /** The metrics of all file managers in the Prometheus text format. */
+    public renderMetrics(): Promise<string> {
+        return this.metrics.render();
+    }
+
+    private notifyListeners(change: VaultChange): void {
+        for (const listener of this.listeners) {
+            try {
+                listener(change);
+            } catch (error) {
+                // The file is already written, so a broken listener must not fail the write.
+                logger.error({ err: error }, '❌ A listener of vault changes failed');
+            }
+        }
+    }
+}

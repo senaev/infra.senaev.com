@@ -11,9 +11,8 @@ import {
 import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
-import {
-    createVaultStore, type VaultChange, type VaultWrite,
-} from './createVaultStore';
+import type { VaultChange, VaultWrite } from './VaultFileManager';
+import { VaultStore } from './VaultStore';
 
 vi.mock('../logger', () => {
     return { logger: { error: vi.fn() } };
@@ -28,7 +27,7 @@ let vault: TestVault;
 
 async function setUp(initialFiles: Record<string, string | Uint8Array>) {
     vault = await createTestVault(initialFiles);
-    const store = createVaultStore(vault.config.root);
+    const store = new VaultStore(vault.config.root);
     const changes: VaultChange[] = [];
     const changedPaths: string[] = [];
 
@@ -38,7 +37,7 @@ async function setUp(initialFiles: Record<string, string | Uint8Array>) {
 
     return {
         store,
-        files: store.forSource('mcp'),
+        files: store.createFileManagerForSource('mcp'),
         changes,
         changedPaths,
         execution: createCommandExecution({
@@ -55,7 +54,7 @@ function textOf(path: string): Promise<string> {
     return readFile(absolutePath, 'utf8');
 }
 
-describe('createVaultStore', () => {
+describe('VaultStore', () => {
     afterEach(() => vault.remove());
 
     describe('read', () => {
@@ -671,8 +670,8 @@ describe('createVaultStore', () => {
     describe('renderMetrics', () => {
         it('counts by source, without file paths', async () => {
             const { store, execution } = await setUp({ 'private.md': OLD });
-            const mcp = store.forSource('mcp');
-            const telegram = store.forSource('telegram');
+            const mcp = store.createFileManagerForSource('mcp');
+            const telegram = store.createFileManagerForSource('telegram');
             const replaceWith = (content: Uint8Array) => telegram.write({
                 writes: [
                     {

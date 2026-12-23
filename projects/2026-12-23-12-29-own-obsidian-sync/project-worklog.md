@@ -23,6 +23,9 @@ Asked by the owner in the review:
 - Support several files by default, and keep the reservation of files inside the store. There is one
   `write` operation: it takes all the writes of a command, reserves their files, and checks every write
   before it makes the first one.
+- Use classes. `VaultStore` owns what all features share: the folder, the metrics, the listeners, and the
+  memory cache later. `VaultFileManager` reads and writes for one feature and keeps no state, so two
+  features never see different contents of one file.
 
 ## 2026-12-23 13:10 — `ob` stays in `/vault`, with a 1-second memory until it is removed
 
