@@ -39,7 +39,11 @@ type FileTarget = {
     execution: CommandExecution;
 };
 
-/** The files of the vault for one part of the service. Every path is relative to the vault. */
+/**
+ * Reads and writes the vault for one feature of the service, for example the MCP tools or the
+ * reminders. All features see the same files; the feature's name is only used in metrics and change
+ * events. Every path is relative to the vault.
+ */
 export type VaultFiles = {
     /** Fails with `not_found` when there is no such file. */
     read: (options: FileTarget & { maxBytes: Bytes }) => Promise<Buffer>;

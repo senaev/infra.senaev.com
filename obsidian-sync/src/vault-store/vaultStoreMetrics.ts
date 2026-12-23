@@ -2,7 +2,7 @@ import { Counter, Registry } from 'prom-client';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 
-/** The part of the service that uses the vault, as a metric label. */
+/** The feature of the service that uses the vault, as a metric label. */
 export type VaultSource =
     | 'mcp'
     | 'telegram'
