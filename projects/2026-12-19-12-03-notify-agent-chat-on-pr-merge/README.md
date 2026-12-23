@@ -25,14 +25,10 @@
 - A chat with `bypassPermissions` holds such a message until an approval, unless
   `crossSessionInbound` is `accept`
   ([docs](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages)).
-- The ID of a Claude chat is `session_...`, not `$CLAUDE_CODE_SESSION_ID`. The chat can read it:
-
-  ```bash
-  jq -r --arg id "$CLAUDE_CODE_SESSION_ID" 'select(.sessionId == $id).bridgeSessionId' \
-    ~/.claude/sessions/*.json | sort -u
-  ```
-
-  The format of these files is not documented, so an update of Claude Code can change it.
+- The ID of a Claude chat is `session_...`, not `$CLAUDE_CODE_SESSION_ID`.
+  [`scripts/agent-chat-marker.sh`](../../scripts/agent-chat-marker.sh) reads it from
+  `~/.claude/sessions/`. The format of these files is not documented, so an update of Claude Code
+  can change it.
 - `codex exec resume <thread UUID> -` (Codex CLI 0.170.0) adds a turn to a Codex session. The CLI
   binary holds the name `CODEX_THREAD_ID`, probably the ID of the thread; not checked yet.
 - [Node shell](../../AGENTS.md#node-shell) runs a command on a node after approval in Telegram.
@@ -68,59 +64,24 @@
 3. ✅ `POST /chat-message` of Claude Code, and `crossSessionInbound: accept` for its chats.
    PR [#595](https://github.com/senaev/infra.senaev.com/pull/595).
 4. ✅ Test it through node-shell, see [Verification](#verification).
-5. ⏳ cluster-helper: `POST https://api.senaev.com/github/event`, one route for all events of GitHub.
+5. ✅ cluster-helper: `POST https://api.senaev.com/github/event`, one route for all events of GitHub.
    It makes the message of the event and calls `/chat-message`. The first event is
    `pull-request-merged`. The contract of `/chat-message` is in `senaev-utils`.
-6. The trigger: [the workflow](#the-workflow). The user adds it, because the token of the agent
-   cannot change `.github/workflows/`.
-7. A way for each agent to add the marker with its chat ID to its pull requests. Then a test with a
-   real merge.
+   PR [#596](https://github.com/senaev/infra.senaev.com/pull/596).
+6. ⏳ The trigger: `.github/workflows/notify-agent-chat.yml`. The user adds it, because the token of
+   the agent cannot change `.github/workflows/`.
+   PR [#598](https://github.com/senaev/infra.senaev.com/pull/598).
+7. ⏳ Each agent adds the marker of its chat to its pull requests: `scripts/agent-chat-marker.sh` and
+   `AGENTS.md`. The merge of this pull request is also the test with a real merge.
 8. claude-code takes the contract from the published `senaev-utils` instead of its own copy.
 9. The same for Codex, after a test of how a message reaches a Codex chat.
-
-## The workflow
-
-`.github/workflows/notify-agent-chat.yml`:
-
-```yaml
-name: Notify agent chat
-
-on:
-  pull_request:
-    types: [closed]
-
-jobs:
-  notify:
-    if: >-
-      github.event.pull_request.merged
-      && github.event.pull_request.user.login == 'bot-senaev-com[bot]'
-      && contains(github.event.pull_request.body, '<!-- agent-chat: ')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      id-token: write
-    steps:
-      - name: Tell the chat that opened the pull request
-        env:
-          BODY: ${{ github.event.pull_request.body }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          API: https://api.senaev.com
-        run: |
-          agent_chat=$(grep -oP -m1 '<!-- agent-chat: \K[a-z]+:[0-9a-zA-Z_-]+(?= -->)' <<< "$BODY" | head -1)
-          token=$(curl -fsS --retry 3 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$API" | jq -r .value)
-          jq -n --argjson number "$NUMBER" --arg chat "$agent_chat" \
-            '{event: "pull-request-merged", pullRequestNumber: $number, agentChat: $chat}' |
-            curl -fsS --retry 5 --retry-delay 20 -H "Authorization: Bearer $token" \
-              -H 'Content-Type: application/json' --data @- "$API/github/event"
-```
 
 ## Verification
 
 Step 4, after the deploy, in a new chat (an older one can still have the old settings):
 
-1. Ask the chat to remember a word and to print its chat ID with the command of
-   [Context](#context). Leave the chat idle.
+1. Ask the chat to remember a word and to print its chat ID with `scripts/agent-chat-marker.sh`.
+   Leave the chat idle.
 2. Through node-shell on hetzner, call the API from the cluster-helper pod, which holds the
    certificate that it accepts:
 
@@ -146,8 +107,6 @@ Step 4, after the deploy, in a new chat (an older one can still have the old set
 
 - ❓ A message while the chat is busy: does it wait in the queue? When the process of the chat is
   stopped, the message starts it (tested).
-- ❓ Where does an agent learn to add the marker? The user removed the text about chat messages from
-  `AGENTS.md` in PR #595.
 - ❓ A deploy that restarts cluster-helper or claude-code runs right after a merge. The workflow
   tries for about 100 seconds; is it enough?
 - ❓ Is `CODEX_THREAD_ID` the ID that `codex exec resume` takes, and does the live Codex chat see the

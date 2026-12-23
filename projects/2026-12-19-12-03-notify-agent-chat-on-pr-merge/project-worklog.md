@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-23 18:30 — Agents add the marker with a script
+
+PR #596 is deployed. From outside the cluster, `/github/event` rejects a call without a token and
+with a fake one:
+
+```
+no token: 401
+fake token: {"error":"Unauthorized"} 401
+```
+
+`scripts/agent-chat-marker.sh` prints the marker of the current Claude chat, and nothing elsewhere.
+One sentence in `AGENTS.md` tells the agents to use it (proposed by the agent, the user decides in
+the pull request).
+
 ## 2026-12-23 18:09 — Messages from GitHub have a prefix
 
 The user asked in the Claude Code chat (2026-12-23) for a prefix with a robot emoji on every message
