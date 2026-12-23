@@ -1,5 +1,47 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-23 09:20 — The tool works through MCP, and the finance reports match
+
+Step 7 of the plan is done, in Claude Code through the Obsidian MCP.
+
+**The tool**, on a new test file `.sqlite.gz`, now in the vault trash:
+
+| Call | Result |
+| --- | --- |
+| Create with `expectedHash: null` (a script of two statements) | Saved |
+| `UPDATE … RETURNING` with the current hash and a parameter | Saved, the row is returned |
+| `UPDATE` without `expectedHash` | Refused: `attempt to write a readonly database` |
+| `DELETE` with an old hash | Refused: `conflict`, with the current hash |
+| Read with `transactions.sqlite.gz` attached | The changed row, and 18,981 rows in the attached file |
+
+The `📓 Obsidian MCP message` logs show the calls, with `isToolError: true` for the refused ones.
+cluster-helper and obsidian-sync logged no warnings or errors.
+
+**The reports**, each with the same query on the 12 CSVs and on `transactions_view`. Every one
+covers all 18,981 rows, except the balances, which use only the rows with a balance:
+
+| Report | Rows | Compared by |
+| --- | --- | --- |
+| Inflow, outflow and net by year and currency | 29 | every value |
+| Count and net by transaction type and currency | 42 | every value |
+| Last known balance by account | 5 | every value |
+| By month, currency and transaction type | 999 | checksums |
+| By month, currency and category | 3,327 | checksums |
+| By month, currency and account | 541 | checksums |
+| By currency, category and transaction type | 265 | checksums |
+| By currency, account and card | 47 | checksums |
+| Original amounts by currency pair | 15 | checksums |
+| By import and currency | 26 | checksums |
+
+The checksums are sums of the counts, the amounts and parts of the keys, weighted by the position of
+the row in the report. They are strong evidence, not a comparison of every value; the byte-for-byte
+rebuild of the CSVs at the conversion is the full proof.
+
+The database answered these reports in 0.4–0.7 s, and the CSVs in 1.6–2.2 s. The hashes of the CSVs
+and of the database are the same as at the conversion.
+
+Next is step 8: the owner decides when to switch. Until then only the CSVs are edited.
+
 ## 2026-12-23 09:03 — transactions.sqlite.gz created, short links read from SQLite
 
 #581, #582 and #583 are merged and deployed together by the run of #583. The runs of the first two
