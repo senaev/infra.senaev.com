@@ -1,4 +1,5 @@
 import { CHAT_MESSAGE_PATH, type ChatMessage } from 'senaev-utils/src/promptApi/chatMessageContract';
+import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 
 export type SendChatMessage = (message: ChatMessage) => Promise<void>;
@@ -17,10 +18,6 @@ export function createSendChatMessage(client: Pick<MtlsClient, 'fetch'>): SendCh
             }),
         });
 
-        const answer = await response.text();
-
-        if (!response.ok) {
-            throw new Error(`The agent did not take the message: HTTP ${response.status}: ${answer.slice(0, 500)}`);
-        }
+        await readStatusResponse(response);
     };
 }

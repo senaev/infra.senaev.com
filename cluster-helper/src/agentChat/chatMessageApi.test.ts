@@ -24,10 +24,13 @@ describe('createSendChatMessage', () => {
     });
 
     it('fails when the agent does not take the message', async () => {
-        const fetch = vi.fn<MtlsFetch>().mockResolvedValue(new Response('archived', { status: 502 }));
+        const fetch = vi.fn<MtlsFetch>().mockResolvedValue(new Response(
+            '{"status":"error","message":"session is archived"}',
+            { status: 502 }
+        ));
 
         const sending = createSendChatMessage({ fetch })(MESSAGE);
 
-        await expect(sending).rejects.toThrow('HTTP 502: archived');
+        await expect(sending).rejects.toThrow('session is archived');
     });
 });
