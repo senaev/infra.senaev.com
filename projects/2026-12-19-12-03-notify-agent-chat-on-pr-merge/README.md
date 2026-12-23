@@ -1,12 +1,14 @@
-# Notify the agent chat when its pull request is merged
+# Notify the agent chat when its pull request is approved or merged
 
-- [ ] When a pull request is merged, send a message to the Claude Code or Codex chat that opened it.
+- [ ] When a pull request is approved or merged, send a message to the Claude Code or Codex chat that opened it.
+
+It works for Claude Code. Codex waits until the user has tokens for the test.
 
 ## Goal
 
 - An agent opens a pull request from a chat in the Claude app (Claude Code) or the ChatGPT app (Codex).
-- When the pull request is merged, the same chat gets a message: "PR #N was merged". The agent
-  can then report it and do the follow-up: remove the worktree, start the next round.
+- When the user approves the pull request, and when it is merged, the same chat gets a message. The
+  agent can then report it and do the follow-up: remove the worktree, start the next round.
 - One path for both agents, which can later send other events to a chat too. The built-in PR
   subscription of Claude Code covers only Claude Code and only pull requests, so it is not used.
 
@@ -52,6 +54,8 @@
     workflow of a fork;
   - the workflow acts only when the author of the pull request is `bot-senaev-com[bot]`, the GitHub
     App that opens the pull requests of the agents;
+  - an approval counts only from the owner of the repository: the repository is public, so anyone
+    can submit an approving review;
   - the message is fixed and has only the repository and the number of the pull request, never its
     title, body or comments.
 
@@ -74,11 +78,12 @@
 7. ✅ Each agent adds the marker of its chat to its pull requests: `scripts/agent-chat-marker.sh` and
    `AGENTS.md`. The merge of this pull request was also the test with a real merge.
    PR [#599](https://github.com/senaev/infra.senaev.com/pull/599).
-8. ⏳ claude-code takes the contract from the published `senaev-utils` instead of its own copy.
-9. ⏳ The second event, `pull-request-approved`: first the route, then the user adds the trigger to
-   the workflow. The repository is public and anyone can submit an approving review, so the workflow
-   acts only on a review of the repository owner.
-10. The same for Codex, after a test of how a message reaches a Codex chat.
+8. ✅ claude-code takes the contract from the published `senaev-utils` instead of its own copy.
+   PR [#601](https://github.com/senaev/infra.senaev.com/pull/601).
+9. ✅ The second event, `pull-request-approved`: the route in
+   PR [#600](https://github.com/senaev/infra.senaev.com/pull/600), the trigger, added by the user, in
+   PR [#602](https://github.com/senaev/infra.senaev.com/pull/602).
+10. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
 
 ## Verification
 
@@ -109,8 +114,8 @@ Step 4, after the deploy, in a new chat (an older one can still have the old set
 
 ## Open points
 
-- ❓ A message while the chat is busy: does it wait in the queue? When the process of the chat is
-  stopped, the message starts it (tested).
+- ✅ A message while the chat is busy joins the running turn. When the process of the chat is
+  stopped, the message starts it.
 - ❓ A deploy that restarts cluster-helper or claude-code runs right after a merge. The workflow
   tries for about 100 seconds; is it enough?
 - ❓ Is `CODEX_THREAD_ID` the ID that `codex exec resume` takes, and does the live Codex chat see the
