@@ -9,6 +9,7 @@ umask 077
 
 : "${CLAUDE_CODE_MODEL:?CLAUDE_CODE_MODEL is required}"
 : "${CLAUDE_CODE_AUTO_COMPACT_PERCENT:?CLAUDE_CODE_AUTO_COMPACT_PERCENT is required}"
+: "${CLAUDE_SECURESTORAGE_CONFIG_DIR:?CLAUDE_SECURESTORAGE_CONFIG_DIR is required}"
 workdir=/code
 
 mkdir -p "$HOME/.claude"
@@ -16,7 +17,7 @@ mkdir -p "$HOME/.claude"
 # Remote Control refuses to start without a terminal until these two questions are answered.
 # The MCP servers come from the Helm values and replace the user scope list on each start, so a
 # server added by hand with `claude mcp add -s user` is removed. Their OAuth tokens stay in
-# .credentials.json; the LLM workspace Telegram login logs in with /claude_mcp.
+# the shared credentials directory; the LLM workspace Telegram login logs in with /claude_mcp.
 config="$HOME/.claude.json"
 [ -f "$config" ] || echo '{}' > "$config"
 jq --arg dir "$workdir" --argjson servers "${WORKSPACE_MCP_SERVERS:-"{}"}" \
@@ -30,10 +31,10 @@ mv "$config.tmp" "$config"
 prompt_api_pid=$!
 trap 'wait; exit 143' TERM INT
 
-# Remote Control accepts only a full claude.ai login, so it cannot come from a secret.
-# Log in once with: kubectl exec -it deploy/<name>-claude-code -- claude auth login
+# Remote Control accepts only a full claude.ai login. Use /claude_auth in Telegram or:
+# kubectl exec -it deploy/<name>-claude-code -- claude auth login
 if ! claude auth status > /dev/null 2>&1; then
-    echo "Claude Code is not logged in. Waiting for: claude auth login"
+    echo "Claude Code is not logged in. Waiting for a login: /claude_auth in Telegram, or claude auth login"
     until claude auth status > /dev/null 2>&1; do
         if ! kill -0 "$prompt_api_pid" 2> /dev/null; then
             echo "The prompt API exited."

@@ -2,7 +2,7 @@ import { createLineOffsets, createLineOffsetsAsync } from 'senaev-utils/src/file
 import { READ_LIMITS } from 'senaev-utils/src/codeTools/codeToolLimits';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
-import { MAX_TEXT_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_EDITABLE_TEXT_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { invalidArguments, CommandError } from 'senaev-utils/src/commands/CommandError';
 
 import type { CodeToolsConfig } from './codeToolsConfig';
@@ -59,7 +59,7 @@ async function readOneFile(request: { path: string; range: LineRange; maxChars: 
     const raw = await readTextFile({
         path,
         execution,
-        maxBytes: MAX_TEXT_FILE_BYTES,
+        maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
     });
 
     const offsets = await createLineOffsetsAsync(raw, execution.checkpoint);

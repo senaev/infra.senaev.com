@@ -6,7 +6,7 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
 import { createAbortSignalWithTimeout } from 'senaev-utils/src/utils/Abort/createAbortSignalWithTimeout/createAbortSignalWithTimeout';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import type { DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
+import type { DiaryTrackingItemExplanation, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 
 import { readToolReply } from './chatGptMcp/callToolServer';
 import type { ToolReply } from './chatGptMcp/toolFamilies';
@@ -163,6 +163,17 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         return body as DiaryTrackingItemsState;
     }
 
+    async function getDiaryTrackingItemExplanation(id: string): Promise<DiaryTrackingItemExplanation | undefined> {
+        const query = new URLSearchParams({ id });
+        const response = await fetchObsidianSync(`/diary-tracking-items/explanation?${query}`);
+
+        if (response.status === 404) {
+            return undefined;
+        }
+
+        return await readStatusResponse(response) as DiaryTrackingItemExplanation;
+    }
+
     /** Sets a diary tracking item of the daily note of `date`. */
     async function setDiaryTrackingItem(value: { date: DateString; id: string; value: Integer }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/value', {
@@ -208,6 +219,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         addObsidianReminders,
         addJobSearchRecommendations,
         getDiaryTrackingItems,
+        getDiaryTrackingItemExplanation,
         setDiaryTrackingItem,
         setDiaryTrackingItemsMessage,
         readVaultResource,

@@ -10,11 +10,12 @@ import {
 } from 'senaev-utils/src/toolServer/toolArguments';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 
-import { MAX_FILE_BYTES, prepareNewVaultFile } from '../access/vaultFiles';
+import { prepareNewVaultFile } from '../access/vaultFiles';
 import { normalizeVaultPath } from '../access/vaultAccess';
 import { readVaultToolArguments } from '../toolArguments';
 import type { VaultToolsConfig } from '../vaultToolsConfig';

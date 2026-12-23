@@ -11,8 +11,8 @@
 
 ## Shared library
 
-- Check `senaev-utils` before writing a new utility. Reuse an existing helper if it does what
-  you need.
+- When writing or reviewing code, check `senaev-utils` and reuse matching helpers, even for
+  simple expressions.
 - A helper function, type or constant that already exists in `senaev-utils`, or in another
   package of this repository, must not be written again. Import it from `senaev-utils`; when the
   code exists only in one package and another package needs it, move it to `senaev-utils`.
@@ -31,6 +31,12 @@
 ## Early exits
 
 - Prefer early exits that simplify control flow, such as guard clauses that reduce nesting.
+- Prefer a guard clause over a ternary when one branch can exit early and leave the main path
+  below it. Use ternary expressions for simple value selection.
+
+## Conditions
+
+- Use a positive check when it makes the branch easier to read.
 
 ## Regular expressions
 

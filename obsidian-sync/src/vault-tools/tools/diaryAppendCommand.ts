@@ -4,14 +4,14 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import {
-    assertWritableText, MAX_TEXT_FILE_BYTES, readTextFile,
+    assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES, readTextFile,
 } from 'senaev-utils/src/files/readTextFile';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
-    DIARY_RECORD_END, DIARY_RECORD_MIC, formatDiaryRecordStart, insertDiaryRecords,
+    appendDiaryRecords, DIARY_RECORD_END, DIARY_RECORD_MIC, formatDiaryRecordStart,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
 import { createFileIfNotExists } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
@@ -57,10 +57,10 @@ async function planNote(
         : await readTextFile({
             path: existing,
             execution,
-            maxBytes: MAX_TEXT_FILE_BYTES,
+            maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
         });
     const initialized = initializeDailyNote(path, before, source);
-    const after = insertDiaryRecords(initialized, records, path);
+    const after = appendDiaryRecords(initialized, records);
 
     // Checked while planning, so an invalid record fails the call before any note is written.
     assertWritableText(after);
@@ -131,12 +131,11 @@ async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution:
 }
 
 /**
- * Writes each diary record straight into the daily note of its day, right above the
- * `⬆️ Daily Note ⬆️` line. A missing
- * daily note is created from the same template as the Obsidian plugin uses.
+ * Writes each diary record straight at the end of the daily note of its day. A missing daily note
+ * is created from the same template as the Obsidian plugin uses.
  *
- * Every note is prepared in memory first, so a note without a place for the records, or any
- * other expected error, fails the whole call before anything is written. A blind insert on
+ * Every note is prepared in memory first, so an expected error, e.g. a record that is not valid text,
+ * fails the whole call before anything is written. A blind insert on
  * purpose, unlike obsidian-patch: a record never changes existing text, so it needs no hash.
  * When a note changed after it was read, or the call is cancelled while writing, the
  * records can be left in only some of the notes.

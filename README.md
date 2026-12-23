@@ -9,5 +9,25 @@ I run my own services: my website [senaev.com](nextjs-app/), n8n automations, LL
 - **CI/CD:** GitHub Actions finds the services and charts that a change touches, builds only their images, deploys them with Helm and waits until the rollout is ready.
 - **Observability:** VictoriaMetrics and Grafana for metrics, a ClickHouse log stack, Datadog, and alerts to Telegram. A Grafana MCP server lets LLM agents read the metrics too.
 - **Security:** secrets live in HashiCorp Vault; services authenticate each other with mTLS from a private CA. The agents run without approval prompts, so the limits are outside them: the SSH key stays in a sidecar (an agent can push but can't read the key), each MCP server needs my Google OAuth login, and a command on a node needs my approval in Telegram.
-- **LLM workspaces:** isolated workspaces for coding agents (Claude Code, Codex, OpenCode, Oh My Pi) that work with my repos and use MCP servers to access my notes and telemetry.
+- **[LLM workspaces](#llm-workspaces):** isolated workspaces for coding agents (Claude Code, Codex, OpenCode, Oh My Pi) that work with my repos and use MCP servers to access my notes and telemetry.
 - **Backend services in TypeScript and Node.js:** cluster-helper (Telegram and webhooks), obsidian-sync (an MCP server for my notes), and a prompt API that runs Claude Code on a schedule for my daily tasks.
+
+## LLM workspaces
+
+**Codex session browser**
+
+```bash
+ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-codex -c codex -- codex agents --remote unix:// -C /code'
+```
+
+**New Claude Code session**
+
+```bash
+ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-claude-code -c claude-code -- claude'
+```
+
+**OpenCode terminal**
+
+```bash
+ssh -t root@senaev.com 'kubectl -n senaev-com exec -it deploy/senaev-opencode-telegram -c opencode-serve -- opencode --server http://127.0.0.1:4096 /code'
+```

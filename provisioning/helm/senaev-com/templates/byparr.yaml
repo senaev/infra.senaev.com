@@ -1,0 +1,71 @@
+{{- if and .Values.prowlarr.enabled .Values.prowlarr.byparr.enabled }}
+# Solves Cloudflare challenges for Prowlarr through the FlareSolverr API.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: byparr
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: byparr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: byparr
+  template:
+    metadata:
+      labels:
+        app: byparr
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Cloudflare cookies work only from the IP address that solved the challenge.
+      nodeSelector:
+        vps: {{ .Values.prowlarr.vps }}
+      containers:
+        - name: byparr
+          image: ghcr.io/thephaseless/byparr:3.1.1@sha256:c66fa161187b8fa527bfad7eefa2647ea1c553f77df68cbffd6fe83366d1787b
+          securityContext:
+            allowPrivilegeEscalation: false
+          ports:
+            - name: http
+              containerPort: 8191
+          # Not /health: it starts a browser and loads a website on every call.
+          readinessProbe:
+            httpGet:
+              path: /docs
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              # A search opens one browser per tracker at the same time: two did not fit in 1536Mi.
+              memory: 4Gi
+          volumeMounts:
+            - name: shared-memory
+              mountPath: /dev/shm
+      volumes:
+        - name: shared-memory
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: byparr
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: byparr
+spec:
+  type: ClusterIP
+  selector:
+    app: byparr
+  ports:
+    - name: http
+      port: 8191
+      targetPort: http
+{{- end }}

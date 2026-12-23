@@ -1,14 +1,22 @@
 #!/bin/bash
-# Two processes: the prompt API for n8n and, with codex.remoteControl, the Codex app-server
-# daemon. When the prompt API exits, the script exits and Kubernetes restarts the container.
+# Runs the prompt API for n8n and the Codex app-server daemon for Remote Control.
+# When the prompt API exits, the script exits and Kubernetes restarts the container.
 set -euo pipefail
 umask 077
+
+# Keep the image's no-op browser for kubectl exec sessions only.
+unset BROWSER
 
 : "${CODEX_AUTO_COMPACT_TOKEN_LIMIT:?CODEX_AUTO_COMPACT_TOKEN_LIMIT is required}"
 : "${CODEX_REASONING_EFFORT:?CODEX_REASONING_EFFORT is required}"
 workdir=/code
 codex_home="${CODEX_HOME:-$HOME/.codex}"
 mkdir -p "$codex_home"
+
+# Codex looks for its login at $CODEX_HOME/auth.json. The Telegram bot and the agent
+# each have their own CODEX_HOME and link auth.json to the same shared file.
+# When /codex_auth writes the login, the agent can read it through this link.
+ln -sfnT /codex-credentials/auth.json "$codex_home/auth.json"
 
 # Written on each start, so a setting changed by hand is replaced. The container is the sandbox:
 # Codex runs every command without approval and without its own sandbox (bubblewrap does not run
@@ -20,6 +28,9 @@ sandbox_mode = "danger-full-access"
 check_for_update_on_startup = false
 model_auto_compact_token_limit = $CODEX_AUTO_COMPACT_TOKEN_LIMIT
 model_reasoning_effort = "$CODEX_REASONING_EFFORT"
+
+[tui]
+collapse_turn_details = true
 
 [projects."$workdir"]
 trust_level = "trusted"
@@ -52,17 +63,7 @@ if ! codex login status > /dev/null 2>&1; then
     echo "Codex is logged in."
 fi
 
-# When off, the container keeps the login and runs the prompt API only.
-if [ "${CODEX_REMOTE_CONTROL:-false}" != "true" ]; then
-    echo "Remote control is off (codex.remoteControl). Only the prompt API runs."
-    wait "$prompt_api_pid" || true
-    echo "The prompt API exited."
-    exit 1
-fi
-
-# The managed daemon: `codex remote-control pair` (the /codex_pair command of the LLM workspace
-# Telegram login) talks only to it, through the control socket in CODEX_HOME, which both
-# pods mount. The foreground server (--no-daemon) has no such socket.
+# The managed daemon shares its control socket with the Telegram login pod for /codex_pair.
 daemon_dir="$codex_home/app-server-daemon"
 mkdir -p "$daemon_dir"
 # No automatic updates: the version is pinned in the image.

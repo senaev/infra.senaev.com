@@ -1,5 +1,5 @@
 import {
-    mkdtemp, readdir, readFile, rm, stat, writeFile,
+    chmod, mkdtemp, readdir, readFile, rm, stat, writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,9 @@ import {
 
 import { isAlreadyExistsError } from '../../Error/isAlreadyExistsError/isAlreadyExistsError';
 
-import { createFileIfNotExists, replaceFileAtomically } from './atomicFileWrite';
+import {
+    copyFileAtomically, createFileIfNotExists, replaceFileAtomically,
+} from './atomicFileWrite';
 
 let folder: string;
 
@@ -25,6 +27,21 @@ afterEach(async () => {
     await rm(folder, {
         recursive: true,
         force: true,
+    });
+});
+
+describe('copyFileAtomically', () => {
+    test('copies the source permissions and replaces the destination', async () => {
+        const source = join(folder, 'source');
+        const target = join(folder, 'target');
+
+        await writeFile(source, 'new', { mode: 0o600 });
+        await writeFile(target, 'old', { mode: 0o755 });
+        await copyFileAtomically(source, target);
+        const contents = await readFile(target, 'utf8');
+
+        expect(contents).toBe('new');
+        expect((await stat(target)).mode & 0o777).toBe(0o600);
     });
 });
 
@@ -63,6 +80,24 @@ describe('replaceFileAtomically', () => {
         });
 
         expect((await stat(path)).mode & 0o777).toBe(before);
+    });
+
+    test('uses the requested permissions instead of the existing file mode', async () => {
+        const path = join(folder, 'auth.json');
+
+        await writeFile(path, 'old');
+        await chmod(path, 0o644);
+        await replaceFileAtomically({
+            absolutePath: path,
+            content: 'new',
+            mode: 0o600,
+            signal: undefined,
+        });
+
+        const contents = await readFile(path, 'utf8');
+
+        expect(contents).toBe('new');
+        expect((await stat(path)).mode & 0o777).toBe(0o600);
     });
 });
 

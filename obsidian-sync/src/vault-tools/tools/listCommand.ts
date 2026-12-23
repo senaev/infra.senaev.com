@@ -3,9 +3,10 @@ import { join } from 'node:path';
 
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import {
-    hashBytes, MAX_FILE_BYTES, readFileBytes, resolveExistingFile,
+    hashBytes, readFileBytes, resolveExistingFile,
 } from '../access/vaultFiles';
 import { isNotePath } from '../access/vaultAccess';
 import {

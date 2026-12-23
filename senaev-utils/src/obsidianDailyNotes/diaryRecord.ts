@@ -1,9 +1,3 @@
-import { CommandError, invalidArguments } from '../commands/CommandError';
-
-import { DIARY_RECORD_MARKER } from './dailyNoteTemplate';
-
-export { DIARY_RECORD_MARKER };
-
 const RECORD_TIME_ZONE = 'Europe/Madrid';
 
 /** `YYYY-MM-DD HH:mm` in the owner's local time. */
@@ -34,102 +28,20 @@ export function formatDiaryRecordStart(day: string, now: Date): string {
 /** The mark that ends the last diary record of a day written in one call. */
 export const DIARY_RECORD_END = ' ✍️';
 
-// Emoji are written with or without the variation selector; both mean the same marker.
-function normalizeLine(line: string): string {
-    return line.replace(/\uFE0F/g, '').trim();
-}
-
-// CommonMark: a fence is indented by at most 3 spaces; a closing fence has the same
-// character, at least the same length, and nothing but spaces or tabs after it.
-const OPENING_FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-
-// A line indented by 4 spaces or a tab can be an indented code block, so it is never an anchor.
-const AT_MOST_THREE_SPACES = /^ {0,3}\S/;
-
-function isAnchorLine(line: string, anchor: string): boolean {
-    return AT_MOST_THREE_SPACES.test(line) && normalizeLine(line) === normalizeLine(anchor);
-}
-
 /**
- * The offset of the start of the first line, outside fenced code blocks, that is exactly
- * `anchor`, or `undefined`.
+ * Adds `records`, in order, separated by blank lines and preserving their paragraphs, at the end of
+ * the note. The existing text does not change.
  */
-function findAnchorLine(content: string, anchor: string): number | undefined {
-    let fence: string | undefined;
-    let offset = 0;
-
-    for (const line of content.split('\n')) {
-        if (fence === undefined) {
-            const opening = OPENING_FENCE.exec(line)?.[1];
-
-            if (opening !== undefined) {
-                fence = opening;
-            } else if (isAnchorLine(line, anchor)) {
-                return offset;
-            }
-        } else {
-            const closing = CLOSING_FENCE.exec(line)?.[1];
-
-            if (closing !== undefined && closing[0] === fence[0] && closing.length >= fence.length) {
-                fence = undefined;
-            }
-        }
-
-        offset += line.length + 1;
-    }
-
-    return undefined;
-}
-
-/**
- * Where the next diary record goes: the start of the `⬆️ Daily Note ⬆️` line, or `undefined`
- * when the note has none.
- */
-export function findDiaryRecordAnchor(content: string): number | undefined {
-    return findAnchorLine(content, DIARY_RECORD_MARKER);
-}
-
-/**
- * Whether `text` contains the `⬆️ Daily Note ⬆️` line. A record must not: the next record
- * would be inserted in the middle of it.
- */
-export function containsAnchorLine(text: string): boolean {
-    return text.split('\n').some((line) => normalizeLine(line) === normalizeLine(DIARY_RECORD_MARKER));
-}
-
-/**
- * Inserts `records`, in order, separated by blank lines and preserving their paragraphs, right
- * above the anchor line (see `findDiaryRecordAnchor`) of the note as it was before this call.
- * Later records land under earlier ones. Throws a `conflict` CommandError when the note has no
- * anchor, and `invalid_arguments` when a record contains an anchor line.
- */
-export function insertDiaryRecords(content: string, records: readonly string[], notePath: string): string {
-    for (const record of records) {
-        if (containsAnchorLine(record)) {
-            throw invalidArguments(`A diary record must not contain the line "${DIARY_RECORD_MARKER}"`);
-        }
-    }
-
-    const anchor = findDiaryRecordAnchor(content);
-
-    if (anchor === undefined) {
-        throw new CommandError(
-            'conflict',
-            `Daily note "${notePath}" has no "${DIARY_RECORD_MARKER}" line, so there is no place for the diary record. Add the line where new records should go.`
-        );
-    }
-
-    const before = content.slice(0, anchor);
+export function appendDiaryRecords(content: string, records: readonly string[]): string {
     let separator = '\n\n';
 
-    if (before === '' || before.endsWith('\n\n')) {
+    if (content === '' || content.endsWith('\n\n')) {
         separator = '';
-    } else if (before.endsWith('\n')) {
+    } else if (content.endsWith('\n')) {
         separator = '\n';
     }
 
-    const separatedRecords = records.map((record) => `${record.replace(/^\n+|\n+$/g, '')}\n\n`).join('');
+    const joinedRecords = records.map((record) => record.replace(/^\n+|\n+$/g, '')).join('\n\n');
 
-    return `${before}${separator}${separatedRecords}${content.slice(anchor)}`;
+    return `${content}${separator}${joinedRecords}\n`;
 }

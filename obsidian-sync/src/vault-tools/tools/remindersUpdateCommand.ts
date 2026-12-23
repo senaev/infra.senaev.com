@@ -3,17 +3,18 @@ import { assertExpectedHash, hashContent } from 'senaev-utils/src/files/contentH
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { getReminderEndLine } from 'senaev-utils/src/obsidianReminders/getReminderEndLine';
 import {
-    findReminderEditBlocker, findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
+    findReminderFieldsError, parseReminderLine, serializeReminder, type ReminderFields,
 } from 'senaev-utils/src/obsidianReminders/reminderLine';
-import { getNextRecurrenceDueDate } from 'senaev-utils/src/obsidianReminders/reminderRecurrence';
+import { applyReminderFieldChanges, createNextReminderOccurrenceOnCompletion } from 'senaev-utils/src/obsidianReminders/reminderStatusChange';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 
 import { normalizeVaultPath, resolveExistingNote } from '../access/vaultAccess';
 import { findRawBlocks, isLineInRawBlock } from '../markdown/rawBlocks';
 import {
-    countLines, getLine, readWrittenReminder, replaceLine,
+    countLines, getLine, insertLines, readWrittenReminder, replaceLine,
 } from '../reminders/reminderFileEdits';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
@@ -42,67 +43,10 @@ function readEditableReminder(content: string, line: number): ReminderFields {
         throw new CommandError('invalid_arguments', `The reminder on line ${line} cannot be read: ${parsed.error}`, { actual: raw });
     }
 
-    const blocker = findReminderEditBlocker(raw, parsed);
-
-    if (blocker !== null) {
-        throw new CommandError('invalid_arguments', blocker.reason, {
-            expected: blocker.expected,
-            actual: blocker.actual,
-        });
-    }
-
     return parsed.reminder;
 }
 
-/** The new fields: a closed reminder always has a closed date, an open reminder never has one. */
-function applyChanges(current: ReminderFields, changes: Partial<ReminderFields>): ReminderFields {
-    const next = {
-        ...current,
-        ...changes,
-    };
-
-    if (next.status === 'open') {
-        if (changes.closedDate !== undefined && changes.closedDate !== null) {
-            throw invalidArguments('"closedDate" can be set only for a done or cancelled reminder');
-        }
-
-        return {
-            ...next,
-            closedDate: null,
-        };
-    }
-
-    const isNewlyClosed = current.status !== next.status && changes.closedDate === undefined;
-
-    return {
-        ...next,
-        closedDate: isNewlyClosed || next.closedDate === null ? todayDateString(REMINDERS_TIME_ZONE) : next.closedDate,
-    };
-}
-
-/** The open reminder that follows a completed recurring reminder, as the Tasks plugin adds it. */
-function getNextOccurrence(current: ReminderFields, next: ReminderFields): ReminderFields | null {
-    if (current.status === 'done' || next.status !== 'done' || next.recurrence === null) {
-        return null;
-    }
-
-    if (next.date === null || next.closedDate === null) {
-        throw invalidArguments('A recurring reminder needs "date" to be completed');
-    }
-
-    return {
-        ...next,
-        status: 'open',
-        closedDate: null,
-        date: getNextRecurrenceDueDate({
-            recurrence: next.recurrence,
-            date: next.date,
-            completedOn: next.closedDate,
-        }),
-    };
-}
-
-/** Changes the fields of one reminder line; completing a recurring reminder adds the next one below. */
+/** Changes one reminder. Completing a recurring reminder inserts the next one after its list item. */
 export async function remindersUpdateCommand(config: VaultToolsConfig, input: RemindersUpdateCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
     const path = normalizeVaultPath(input.path, 'path');
@@ -112,7 +56,7 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
 
     const absolutePath = await resolveExistingNote(config, path, execution);
     // Set by `update`, which runs once inside updateTextFileExclusively.
-    let nextOccurrence = null as ReminderFields | null;
+    let nextOccurrenceLine: number | null = null;
 
     const { before: original, after: updated } = await updateTextFileExclusively({
         absolutePath,
@@ -120,19 +64,34 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
             assertExpectedHash(content, expectedHash, 'note');
 
             const current = readEditableReminder(content, line);
-            const next = applyChanges(current, changes);
+            const next = applyReminderFieldChanges({
+                current,
+                changes,
+                today: todayDateString(REMINDERS_TIME_ZONE),
+            });
             const fieldsError = findReminderFieldsError(next);
 
             if (fieldsError !== null) {
                 throw invalidArguments(fieldsError);
             }
 
-            nextOccurrence = getNextOccurrence(current, next);
+            const nextOccurrence = createNextReminderOccurrenceOnCompletion(current, next);
+            const updatedReminder = replaceLine(content, line, [serializeReminder(next)]);
 
-            return replaceLine(content, line, [
-                serializeReminder(next),
-                ...nextOccurrence === null ? [] : [serializeReminder(nextOccurrence)],
-            ]);
+            if (nextOccurrence === null) {
+                return updatedReminder;
+            }
+
+            const inserted = insertLines(updatedReminder, {
+                afterLine: getReminderEndLine(content, line),
+                blankLinesBefore: 0,
+                blankLinesAfter: 0,
+                lines: [serializeReminder(nextOccurrence)],
+            });
+
+            nextOccurrenceLine = inserted.firstInsertedLine;
+
+            return inserted.content;
         },
         execution,
     });
@@ -145,7 +104,7 @@ export async function remindersUpdateCommand(config: VaultToolsConfig, input: Re
         hash,
         changed: updated !== original,
         reminder: readWrittenReminder(path, hash, updated, line),
-        nextOccurrence: nextOccurrence === null ? null : readWrittenReminder(path, hash, updated, line + 1),
+        nextOccurrence: nextOccurrenceLine === null ? null : readWrittenReminder(path, hash, updated, nextOccurrenceLine),
         ...diff,
     };
 }

@@ -5,155 +5,27 @@ import {
 import {
     dailyDateFromPath,
     dailyNotePath,
-    dailyNoteDayChecksLine,
     dailyNotePathForRootNote,
     definesDailyNoteContent,
     initializeDailyNote,
+    isBlankDailyNote,
+    isDailyNotePath,
     renderDailyNote,
 } from './dailyNoteTemplate';
 
+const SHOWER = {
+    path: 'habits/Shower.md',
+    frontmatter: {
+        diary_check: 'shower',
+        'diary_check-section': 'morning',
+    },
+};
+
 describe('renderDailyNote', () => {
-    it('orders each section independently and schedules reminders on the note date', () => {
-        const notes = [
-            {
-                path: 'wiki/Alpha.md',
-                frontmatter: {
-                    'morning-reminder': 'Start',
-                    'morning-reminder-order': 10,
-                    'evening-reminder': 'Finish',
-                    'evening-reminder-order': 1,
-                },
-            },
-            {
-                path: 'wiki/Beta.md',
-                frontmatter: {
-                    'morning-reminder': 'Prepare',
-                    'morning-reminder-order': 2,
-                    'evening-reminder': 'Review',
-                    'evening-reminder-order': 2,
-                },
-            },
-            {
-                path: 'wiki/Gamma.md',
-                frontmatter: {
-                    'day-reminder': 'Weekly',
-                    'day-reminder-schedule': 'FREQ=WEEKLY;BYDAY=SA',
-                },
-            },
-            {
-                path: 'wiki/Delta.md',
-                frontmatter: { 'day-reminder': 'Daily' },
-            },
-        ];
-        const saturday = renderDailyNote('2026-08-01', { notes });
+    it('is empty when no note defines a habit or a score', () => {
+        const daily = renderDailyNote('2026-08-01', { notes: [] });
 
-        expect(saturday).toContain('[[Beta|Prepare]]\n- [ ] [[Alpha|Start]]');
-        expect(saturday).toContain('[[Alpha|Finish]]\n- [ ] [[Beta|Review]]');
-        expect(saturday).toContain('[[Delta|Daily]]\n- [ ] [[Gamma|Weekly]]');
-        const renderDailyNoteResult = renderDailyNote('2026-08-02', { notes });
-
-        expect(renderDailyNoteResult).not.toContain('Weekly');
-        // The Tasks plugin gives each checkbox line to these expressions as `task`.
-        const joined = [
-            'filter by function window.senaevPersonalTools.filterRemindersForDaily({task, query})',
-            'sort by function window.senaevPersonalTools.sortKeyForDaily({task})',
-        ].join('\n');
-
-        expect(saturday).toContain(joined);
-        expect(saturday).toContain('⬆️ Daily Note ⬆️');
-    });
-
-    it('uses short links and keeps paths when another note has the same name', () => {
-        const notes = [
-            {
-                path: 'habits/Cold shower.md',
-                frontmatter: { 'morning-reminder': 'Cold shower' },
-            },
-            {
-                path: 'work/Calendar.md',
-                frontmatter: { 'day-reminder': 'Check the calendar' },
-            },
-            {
-                path: 'Journal.md',
-                frontmatter: { 'evening-reminder': 'Journal' },
-            },
-        ];
-        const notePaths = [
-            ...notes.map(({ path }) => path),
-            'archive/calendar.md',
-            'archive/Journal.md',
-        ];
-        const daily = renderDailyNote('2026-08-01', {
-            notes,
-            notePaths,
-        });
-
-        expect(daily).toContain('- [ ] [[Cold shower]]\n');
-        expect(daily).toContain('- [ ] [[work/Calendar|Check the calendar]]\n');
-        expect(daily).toContain('- [ ] [[../../Journal|Journal]]\n');
-    });
-
-    it('links reminders to the heading of the note day', () => {
-        const notes = [
-            {
-                path: 'work/Work achievements.md',
-                frontmatter: {
-                    'day-reminder': 'Work achievements',
-                    'day-reminder-heading': '{{day}}',
-                },
-            },
-            {
-                path: 'work/Calendar.md',
-                frontmatter: {
-                    'evening-reminder': 'Review the calendar',
-                    'evening-reminder-heading': 'Week of {{ day }}',
-                },
-            },
-        ];
-        const daily = renderDailyNote('2026-11-25', {
-            notes,
-            notePaths: [
-                ...notes.map(({ path }) => path),
-                'archive/Calendar.md',
-            ],
-        });
-
-        expect(daily).toContain('- [ ] [[Work achievements#2026-11-25|Work achievements]]\n');
-        expect(daily).toContain('- [ ] [[work/Calendar#Week of 2026-11-25|Review the calendar]]\n');
-    });
-
-    it('skips and reports reminders with an invalid heading', () => {
-        const invalid: string[][] = [];
-        const notes = [
-            '{{week}}',
-            '{{day}}#1',
-            '[[{{day}}]]',
-            '  ',
-            42,
-        ].map((heading, index) => {
-            return {
-                path: `Note ${index}.md`,
-                frontmatter: {
-                    'day-reminder': `Reminder ${index}`,
-                    'day-reminder-heading': heading,
-                },
-            };
-        });
-        const daily = renderDailyNote('2026-11-25', {
-            notes,
-            onInvalidReminder: (path, property) => invalid.push([
-                path,
-                property,
-            ]),
-        });
-
-        expect(daily).not.toContain('- [ ]');
-        const mappedItems = notes.map(({ path }) => [
-            path,
-            'day-reminder-heading',
-        ]);
-
-        expect(invalid).toEqual(mappedItems);
+        expect(daily).toBe('');
     });
 
     it('rejects days that do not exist', () => {
@@ -166,7 +38,7 @@ describe('renderDailyNote', () => {
             '2026-10-00',
             '2026-1-01',
         ]) {
-            expect(() => renderDailyNote(value)).toThrow('Invalid daily note date');
+            expect(() => renderDailyNote(value, { notes: [] })).toThrow('Invalid daily note date');
             expect(() => dailyNotePath(value)).toThrow('Invalid daily note date');
         }
     });
@@ -180,9 +52,12 @@ describe('daily note paths', () => {
     });
 
     it('accepts only direct daily-folder children with real dates', () => {
-        const dailyDate = dailyDateFromPath('periodic/day/2026-10-29.md');
+        const dailyNote = 'periodic/day/2026-10-29.md';
+        const dailyDate = dailyDateFromPath(dailyNote);
+        const matchesDailyNotePath = isDailyNotePath(dailyNote);
 
         expect(dailyDate).toBe('2026-10-29');
+        expect(matchesDailyNotePath).toBe(true);
 
         for (const path of [
             '2026-10-29.md',
@@ -192,11 +67,15 @@ describe('daily note paths', () => {
             'periodic/day/2026-10-29.txt',
         ]) {
             const dailyDateFromPathResult = dailyDateFromPath(path);
+            const isDailyNote = isDailyNotePath(path);
 
             expect(dailyDateFromPathResult, path).toBeNull();
-            const initializeDailyNoteResult = initializeDailyNote(path, '');
+            expect(isDailyNote, path).toBe(false);
+            const initializeDailyNoteResult = initializeDailyNote(path, '', { notes: [SHOWER] });
+            const isBlank = isBlankDailyNote(path, '');
 
             expect(initializeDailyNoteResult).toBe('');
+            expect(isBlank).toBe(false);
         }
     });
 
@@ -222,70 +101,50 @@ describe('daily note paths', () => {
 
 describe('initializeDailyNote', () => {
     const path = 'periodic/day/2026-10-29.md';
-    const generated = renderDailyNote('2026-10-29');
+    const source = { notes: [SHOWER] };
 
     it('fills blank notes', () => {
         for (const input of [
             '',
             '\n  ',
         ]) {
-            const initializeDailyNoteResult = initializeDailyNote(path, input);
+            const initialized = initializeDailyNote(path, input, source);
+            const isBlank = isBlankDailyNote(path, input);
 
-            expect(initializeDailyNoteResult).toBe(generated);
+            expect(initialized).toBe('---\ndiary_check-shower:\n---\n');
+            expect(isBlank).toBe(true);
         }
     });
 
-    it('never replaces existing content', () => {
+    it('never changes a note with text or properties, so a removed property does not come back', () => {
         for (const input of [
-            generated,
-            generated.replace('- [ ]', '- [x]'),
             'My diary text',
-            '<!-- senaev:daily-note-template -->',
+            '---\n---\n',
+            '---\ntags: [daily]\n---\n',
+            '---\ntags: [daily]\n---\nExisting entry',
         ]) {
-            const initializeDailyNoteResult = initializeDailyNote(path, input);
+            const initialized = initializeDailyNote(path, input, source);
+            const isBlank = isBlankDailyNote(path, input);
 
-            expect(initializeDailyNoteResult).toBe(input);
+            expect(initialized).toBe(input);
+            expect(isBlank).toBe(false);
         }
-    });
-
-    it('keeps frontmatter and fills the body under it', () => {
-        const yaml = '---\ntags: [daily]\n---\n';
-
-        const initializeDailyNoteResult2 = initializeDailyNote(path, '---\n---\n');
-
-        expect(initializeDailyNoteResult2).toBe(`---\n---\n\n${generated}`);
-        const initializeDailyNoteResult = initializeDailyNote(path, yaml);
-
-        expect(initializeDailyNoteResult).toBe(`${yaml}\n${generated}`);
-        const initializeDailyNoteResult3 = initializeDailyNote(path, `${yaml}Existing entry`);
-
-        expect(initializeDailyNoteResult3).toBe(`${yaml}Existing entry`);
     });
 });
 
-describe('diary checks in a new daily note', () => {
-    const path = 'periodic/day/2026-12-13.md';
+describe('properties of a new daily note', () => {
     const notes = [
         {
             path: 'habits/Journal.md',
             frontmatter: {
-                'evening-reminder': 'Journal',
                 diary_check: 'journal',
                 'diary_check-section': 'evening',
             },
         },
-        {
-            path: 'habits/Shower.md',
-            frontmatter: {
-                'morning-reminder': 'Shower',
-                diary_check: 'shower',
-                'diary_check-section': 'morning',
-            },
-        },
+        SHOWER,
         {
             path: 'habits/Old.md',
             frontmatter: {
-                'evening-reminder': 'Old',
                 diary_check: 'old',
                 'diary_check-section': 'evening',
                 'diary_check-schedule': 'FREQ=DAILY;UNTIL=20261212',
@@ -297,40 +156,14 @@ describe('diary checks in a new daily note', () => {
         },
     ];
 
-    it('starts with empty properties of the active habits, morning first, instead of their checkboxes', () => {
+    it('are the active habits, morning first, and nothing else is in the note', () => {
         const daily = renderDailyNote('2026-12-13', { notes });
 
-        expect(daily).toMatch(/^---\ndiary_check-shower:\ndiary_check-journal:\n---\n\n```tasks\n/u);
-        expect(daily).toContain('- [ ] [[Calendar|Check the calendar]]\n');
-        expect(daily).not.toContain('Shower');
-        expect(daily).not.toContain('Journal');
-        expect(daily).not.toContain('Old');
-        expect(daily).toMatch(/⬆️ Daily Note ⬆️\n$/u);
+        expect(daily).toBe('---\ndiary_check-shower:\ndiary_check-journal:\n---\n');
     });
 
-    it('keeps an evening section for evening reminders that are not habits', () => {
-        const daily = renderDailyNote('2026-12-13', {
-            notes: [
-                ...notes,
-                {
-                    path: 'Lights.md',
-                    frontmatter: { 'evening-reminder': 'Lights off' },
-                },
-            ],
-        });
-
-        expect(daily).toMatch(/⬆️ Daily Note ⬆️\n\n---\n\n- \[ \] \[\[Lights\|Lights off\]\]\n$/u);
-    });
-
-    it('adds the missing habit properties to existing frontmatter', () => {
-        const initialized = initializeDailyNote(path, '---\ntags: [daily]\ndiary_check-shower: true\n---\n', { notes });
-
-        expect(initialized).toMatch(/^---\ntags: \[daily\]\ndiary_check-shower: true\ndiary_check-journal:\n---\n\n\n```tasks\n/u);
-    });
-
-    it('adds an empty property for each diary score after the habits, in the order of the scores', () => {
-        const withScores = [
-            ...notes,
+    it('have each diary score after the habits, in the order of the scores', () => {
+        const scores = [
             {
                 path: 'scores/Stress.md',
                 frontmatter: {
@@ -346,24 +179,26 @@ describe('diary checks in a new daily note', () => {
                 },
             },
         ];
-        const daily = renderDailyNote('2026-12-13', { notes: withScores });
-        const scoresOnly = renderDailyNote('2026-12-13', { notes: withScores.slice(notes.length) });
+        const daily = renderDailyNote('2026-12-13', {
+            notes: [
+                ...notes,
+                ...scores,
+            ],
+        });
+        const scoresOnly = renderDailyNote('2026-12-13', { notes: scores });
+        const definesContent = definesDailyNoteContent(scores[0]!.frontmatter);
 
-        expect(daily).toMatch(/^---\ndiary_check-shower:\ndiary_check-journal:\ndiary_score-how_i_feel:\ndiary_score-stress:\n---\n/u);
-        expect(scoresOnly).toMatch(/^---\ndiary_score-how_i_feel:\ndiary_score-stress:\n---\n/u);
-        const definesContent = definesDailyNoteContent(withScores[withScores.length - 1]!.frontmatter);
-
+        expect(daily).toBe('---\ndiary_check-shower:\ndiary_check-journal:\ndiary_score-how_i_feel:\ndiary_score-stress:\n---\n');
+        expect(scoresOnly).toBe('---\ndiary_score-how_i_feel:\ndiary_score-stress:\n---\n');
         expect(definesContent).toBe(true);
     });
 
-    it('adds a day habit only on the days of its schedule, between morning and evening, instead of its checkbox', () => {
+    it('have a day habit only on the days of its schedule, between morning and evening', () => {
         const withDayHabit = [
             ...notes,
             {
                 path: 'Breakfast.md',
                 frontmatter: {
-                    'day-reminder': 'Sunday Breakfast',
-                    'day-reminder-schedule': 'FREQ=WEEKLY;BYDAY=SU',
                     diary_check: 'sunday_breakfast',
                     'diary_check-section': 'day',
                     'diary_check-schedule': 'FREQ=WEEKLY;BYDAY=SU',
@@ -374,51 +209,7 @@ describe('diary checks in a new daily note', () => {
         const sunday = renderDailyNote('2026-12-13', { notes: withDayHabit });
         const monday = renderDailyNote('2026-12-14', { notes: withDayHabit });
 
-        expect(sunday).toMatch(/^---\ndiary_check-shower:\ndiary_check-sunday_breakfast:\ndiary_check-journal:\n---\n/u);
-        expect(sunday).not.toContain('Sunday Breakfast');
-        expect(monday).toMatch(/^---\ndiary_check-shower:\ndiary_check-journal:\n---\n/u);
-        const dayLine = dailyNoteDayChecksLine(sunday);
-        const lines = sunday.split('\n');
-        const around = lines.slice(dayLine! - 2, dayLine! + 1);
-
-        // Right after the reminders query, where the day reminders were.
-        expect(around).toEqual([
-            '```',
-            '',
-            '---',
-        ]);
-    });
-
-    it('recognizes a quoted habit property in existing frontmatter', () => {
-        const initialized = initializeDailyNote(path, '---\n"diary_check-shower": true\n\'diary_check-journal\': false\n---\n', { notes });
-
-        expect(initialized).toMatch(/^---\n"diary_check-shower": true\n'diary_check-journal': false\n---\n\n\n```tasks\n/u);
-    });
-});
-
-describe('dailyNoteDayChecksLine', () => {
-    it('finds the first thematic break of the body, not the frontmatter fences, a heading underline or code', () => {
-        const cases = [
-            '---\nshower:\n---\n\nText\n\n---\n\nMore\n\n---\n',
-            'Text\n\n---\n',
-            '---\n---\n---\n',
-            'Title\n---\n',
-            '---\nshower:\n---\n\nText\n',
-            '',
-            '```yaml\n\n---\n```\n\n---\n',
-            '~~~~\n\n---\n```\n\n---\n~~~~\n',
-        ];
-        const lines = cases.map((content) => dailyNoteDayChecksLine(content));
-
-        expect(lines).toEqual([
-            6,
-            2,
-            2,
-            null,
-            null,
-            null,
-            5,
-            null,
-        ]);
+        expect(sunday).toBe('---\ndiary_check-shower:\ndiary_check-sunday_breakfast:\ndiary_check-journal:\n---\n');
+        expect(monday).toBe('---\ndiary_check-shower:\ndiary_check-journal:\n---\n');
     });
 });

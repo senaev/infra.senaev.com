@@ -1,7 +1,6 @@
-import { App, MarkdownView, Plugin, TFile } from 'obsidian';
-import { getDailyNoteDate } from './dailyNotePath';
+import { MarkdownView, type MarkdownRenderChild, type Plugin } from 'obsidian';
+import { formatDailyNoteBasename, getDailyNoteDate } from './dailyNotePath';
 import {
-	renderDailyNoteDayContent,
 	renderDailyNoteFooterContent,
 	renderDailyNoteHeaderContent,
 	type DailyDefinitions,
@@ -10,109 +9,77 @@ import { createDailyNoteEditorExtension } from './dailyNoteEditorExtension';
 import { registerDefinitionStore } from './definitionStore';
 import { hasDiaryScore, readDiaryScores } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
-import { dailyNoteDayChecksLine } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { createDailyReminderList } from '../reminders/createDailyReminderList';
+import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
 import { getEditorView } from '../utils/editorView';
 
 const HEADER_CLASS = 'senaev-daily-note-header';
 const FOOTER_CLASS = 'senaev-daily-note-footer';
-const DAY_CLASS = 'senaev-daily-note-day';
 
-/**
- * Injects/refreshes/removes the Reading-mode header & footer for a single
- * `MarkdownView`, based on whether it's currently showing a daily note.
- *
- * The widgets are attached directly to `view.previewMode.containerEl`
- * (rather than through a Markdown post-processor), so they exist as
- * siblings of the rendered note content and survive Obsidian re-rendering
- * that content whenever the file changes.
- */
-function updateReadingViewWidgets(view: MarkdownView, definitions: DailyDefinitions): void {
-	const containerEl = view.previewMode?.containerEl;
-	if (!containerEl) {
-		return;
-	}
-
-	const file = view.file;
-	const noteDate = getDailyNoteDate(file);
-
-	const existingHeader = containerEl.querySelector<HTMLElement>(`:scope > .${HEADER_CLASS}`);
-	const existingFooter = containerEl.querySelector<HTMLElement>(`:scope > .${FOOTER_CLASS}`);
-
-	if (!file || !noteDate) {
-		existingHeader?.remove();
-		existingFooter?.remove();
-		return;
-	}
-
-	const note = { file, noteDate, frontmatter: view.app.metadataCache.getFileCache(file)?.frontmatter };
-
-	const header = existingHeader ?? containerEl.createDiv({ cls: HEADER_CLASS });
-	containerEl.prepend(header);
-	renderDailyNoteHeaderContent(view.app, header, note, definitions, dailyNoteDayChecksLine(view.data) === null);
-
-	const footer = existingFooter ?? containerEl.createDiv({ cls: FOOTER_CLASS });
-	containerEl.appendChild(footer);
-	renderDailyNoteFooterContent(view.app, footer, note, definitions);
+interface ReadingViewWidgets {
+	noteDate: DateString;
+	header: HTMLElement;
+	footer: HTMLElement;
+	reminders: MarkdownRenderChild;
 }
 
-/** The day habit blocks of Reading mode, with their daily note, to redraw when the values change. */
-type DayBlocks = Map<HTMLElement, TFile>;
-
-function renderDayBlock(app: App, el: HTMLElement, file: TFile, definitions: DailyDefinitions): void {
-	const noteDate = getDailyNoteDate(file);
-	if (!noteDate) return;
-	const note = { file, noteDate, frontmatter: app.metadataCache.getFileCache(file)?.frontmatter };
-	renderDailyNoteDayContent(app, el, note, definitions);
+function removeReadingViewWidgets(plugin: Plugin, widgets: ReadingViewWidgets): void {
+	plugin.removeChild(widgets.reminders);
+	widgets.header.remove();
+	widgets.footer.remove();
 }
 
-/**
- * Reading mode renders a note in sections and redraws only the changed ones, so the day habits go
- * into the section of the `---` line they follow, through a post-processor that runs again whenever
- * Obsidian redraws that section.
- */
-function registerReadingViewDayHabits(plugin: Plugin, definitions: DailyDefinitions, blocks: DayBlocks): void {
-	plugin.registerMarkdownPostProcessor((el, ctx) => {
-		const file = plugin.app.vault.getAbstractFileByPath(ctx.sourcePath);
-		if (!(file instanceof TFile) || !getDailyNoteDate(file)) return;
+/** The Reading view widgets sit beside the rendered Markdown and survive section redraws. */
+export function registerDailyNoteWidgets(plugin: Plugin, index: VaultRemindersIndex): DailyDefinitions {
+	const readingWidgets = new Map<MarkdownView, ReadingViewWidgets>();
+	const refresh = (): void => {
+		const { app } = plugin;
+		const refreshed = new Set<MarkdownView>();
+		for (const { view } of app.workspace.getLeavesOfType('markdown')) {
+			if (!(view instanceof MarkdownView)) continue;
 
-		const section = ctx.getSectionInfo(el);
-		if (!section) return;
+			const container = view.previewMode?.containerEl;
+			const { file } = view;
+			const noteDate = getDailyNoteDate(file);
+			if (!container || !file || !noteDate) continue;
 
-		const line = dailyNoteDayChecksLine(section.text);
-		if (line === null || line < section.lineStart || line > section.lineEnd) return;
+			refreshed.add(view);
+			const date = formatDailyNoteBasename(noteDate);
+			let widgets = readingWidgets.get(view);
+			if (widgets === undefined || widgets.noteDate !== date) {
+				if (widgets !== undefined) removeReadingViewWidgets(plugin, widgets);
 
-		const block = el.createDiv({ cls: DAY_CLASS });
-		blocks.set(block, file);
-		renderDayBlock(plugin.app, block, file, definitions);
-	});
-}
+				widgets = {
+					noteDate: date,
+					header: container.createDiv({ cls: HEADER_CLASS }),
+					footer: container.createDiv({ cls: FOOTER_CLASS }),
+					reminders: plugin.addChild(createDailyReminderList({ app, index, noteDate: date, doc: container.doc })),
+				};
+				readingWidgets.set(view, widgets);
+			}
 
-/** Runs `updateReadingViewWidgets` for every currently open Markdown view, and redraws the day habits. */
-function refreshAllReadingViews(plugin: Plugin, definitions: DailyDefinitions, blocks: DayBlocks): void {
-	for (const leaf of plugin.app.workspace.getLeavesOfType('markdown')) {
-		if (leaf.view instanceof MarkdownView) {
-			updateReadingViewWidgets(leaf.view, definitions);
+			const note = { file, noteDate, frontmatter: app.metadataCache.getFileCache(file)?.frontmatter };
+			container.prepend(widgets.header);
+			renderDailyNoteHeaderContent({
+				app,
+				containerEl: widgets.header,
+				note,
+				definitions,
+				reminders: widgets.reminders.containerEl,
+			});
+
+			container.appendChild(widgets.footer);
+			renderDailyNoteFooterContent(app, widgets.footer, note, definitions);
 		}
-	}
 
-	for (const [block, file] of blocks) {
-		if (block.isConnected) {
-			renderDayBlock(plugin.app, block, file, definitions);
-		} else {
-			blocks.delete(block);
+		for (const [view, widgets] of readingWidgets) {
+			if (refreshed.has(view)) continue;
+
+			removeReadingViewWidgets(plugin, widgets);
+			readingWidgets.delete(view);
 		}
-	}
-}
-
-/**
- * Registers everything needed to show the daily-note header (nav row + milestones +
- * morning habits) and footer (evening habits + metrics + milestones + nav row) at the top and bottom of
- * daily notes, and the day habits below the first `---` of the body, in both Reading view and Live
- * Preview/Source mode, without requiring any content to be present in the note itself.
- */
-export function registerDailyNoteWidgets(plugin: Plugin): DailyDefinitions {
-	const dayBlocks: DayBlocks = new Map();
-	const refresh = (): void => refreshAllReadingViews(plugin, definitions, dayBlocks);
+	};
 	const onDefinitionsChange = (): void => {
 		refresh();
 		for (const leaf of plugin.app.workspace.getLeavesOfType('markdown')) {
@@ -125,10 +92,8 @@ export function registerDailyNoteWidgets(plugin: Plugin): DailyDefinitions {
 	const definitions: DailyDefinitions = { scores, checks };
 
 	// Live Preview / Source mode: rendered via CodeMirror block widgets.
-	plugin.registerEditorExtension(createDailyNoteEditorExtension(plugin.app, definitions));
+	plugin.registerEditorExtension(createDailyNoteEditorExtension({ plugin, definitions, index }));
 
-	// Reading mode: rendered as DOM siblings of the rendered note content, and the day habits inside it.
-	registerReadingViewDayHabits(plugin, definitions, dayBlocks);
 	// Only now, with `definitions` set: when the plugin is enabled after the layout, as after an update,
 	// onLayoutReady runs the callback at once, and a change of the definitions calls `refresh`.
 	plugin.app.workspace.onLayoutReady(() => {
@@ -145,18 +110,10 @@ export function registerDailyNoteWidgets(plugin: Plugin): DailyDefinitions {
 	// open, so keep Reading-mode widgets in sync too.
 	plugin.registerEvent(plugin.app.metadataCache.on('changed', refresh));
 
-	plugin.register(() => {
-		for (const leaf of plugin.app.workspace.getLeavesOfType('markdown')) {
-			if (!(leaf.view instanceof MarkdownView)) {
-				continue;
-			}
 
-			leaf.view.previewMode?.containerEl
-				.querySelectorAll(`:scope > .${HEADER_CLASS}, :scope > .${FOOTER_CLASS}`)
-				.forEach((el) => el.remove());
-		}
-		dayBlocks.forEach((_file, block) => block.remove());
-		dayBlocks.clear();
+	plugin.register(() => {
+		for (const widgets of readingWidgets.values()) removeReadingViewWidgets(plugin, widgets);
+		readingWidgets.clear();
 	});
 
 	return definitions;

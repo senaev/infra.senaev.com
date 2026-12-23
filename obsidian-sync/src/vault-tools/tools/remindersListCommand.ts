@@ -25,7 +25,7 @@ export type RemindersListCommandInput = {
     statuses: readonly ReminderStatus[] | undefined;
     priorities: readonly ReminderPriority[] | undefined;
     textQuery: TextQuery | undefined;
-    dates: DayRange;
+    dueDates: DayRange;
     closed: DayRange;
     offset: number;
     limit: number;
@@ -44,17 +44,17 @@ function isInRange(day: string | null, { from, to }: DayRange): boolean {
 function createDailyNoteFilter(dailyNote: string) {
     const today = todayDateString(REMINDERS_TIME_ZONE);
     const noteDate = dailyNote === 'today' ? today : dailyNote;
-    const isActiveNote = isActiveDailyDate({
+    const isTodayOrLater = isActiveDailyDate({
         noteDate,
         today,
     });
 
     return {
         noteDate,
-        isActiveNote,
+        isTodayOrLater,
         matches: (reminder: VaultReminder) => isReminderInDailyNote(reminder, {
             noteDate,
-            isActiveNote,
+            isTodayOrLater,
         }),
     };
 }
@@ -63,7 +63,7 @@ function createDailyNoteFilter(dailyNote: string) {
 export async function remindersListCommand(config: VaultToolsConfig, input: RemindersListCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
     const {
-        scope, statuses, priorities, textQuery, dates, closed, offset, limit,
+        scope, statuses, priorities, textQuery, dueDates, closed, offset, limit,
     } = input;
     const scan = await scanVaultReminders(config, scope, execution);
     const dailyNote = input.dailyNote === undefined ? null : createDailyNoteFilter(input.dailyNote);
@@ -81,7 +81,7 @@ export async function remindersListCommand(config: VaultToolsConfig, input: Remi
             return false;
         }
 
-        const matchesDates = isInRange(reminder.date, dates) && isInRange(reminder.status === 'open' ? null : reminder.closedDate, closed);
+        const matchesDates = isInRange(reminder.dueDate, dueDates) && isInRange(reminder.status === 'open' ? null : reminder.closedDate, closed);
 
         return matchesDates && (dailyNote === null || dailyNote.matches(reminder));
     });
@@ -95,7 +95,7 @@ export async function remindersListCommand(config: VaultToolsConfig, input: Remi
         ...dailyNote !== null && {
             dailyNote: {
                 date: dailyNote.noteDate,
-                isActive: dailyNote.isActiveNote,
+                isActive: dailyNote.isTodayOrLater,
             },
         },
         total: reminders.length,

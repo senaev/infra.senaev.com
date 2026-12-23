@@ -84,7 +84,8 @@ run through Bash, unless the change is special, for example a mass rename across
 
 When the code is ready and local checks passed, open the pull request and send its link to the user
 in the chat. Then, without waiting for an answer, run the Code Review Loop in the background (see
-[Waiting for checks and reviews](#waiting-for-checks-and-reviews)). When it is finished, tell the user to review the pull request; merging is their decision.
+[Waiting for checks and reviews](#waiting-for-checks-and-reviews)). Report the result when the loop
+finishes.
 
 ### Code Review
 
@@ -114,10 +115,11 @@ wait ends, report the result to the user.
 
 ### Merging
 
-Never merge a pull request without the user's approval of that exact pull request.
+After the Code Review Loop passes and all review threads are resolved, enable GitHub auto-merge
+(`gh pr merge <number> --auto --squash`). GitHub merges the pull request once it has the required
+approval and all required checks pass.
 
-After the Code Review Loop, with all comments resolved, turn on auto-merge
-(`gh pr merge <number> --auto --squash`).
+If the user requests changes, make them and repeat the review and auto-merge steps.
 
 ## Code Review Rules
 
@@ -365,17 +367,10 @@ there; `values.yaml` lists the current ones.
 
 ### LLM workspace Telegram login
 
-- Its own Deployment, `<name>-llm-workspace-telegram-login`, rendered when Claude Code or Codex is
-  enabled. A bot from `telegramLogin` of the workspace that answers only its owner:
-  - `/claude_auth` logs Claude Code in, and the bot warns before the login expires;
-  - `/claude_mcp` logs in to the MCP servers;
-  - `/codex_auth` logs Codex in, and `/codex_pair` pairs it with the ChatGPT app.
-- It holds the bot token, so it runs apart from the agents, which have no approvals. It mounts the
-  HOME of each enabled agent (and the Codex daemon socket) from the node of the workspace; the
-  commands of a disabled agent are ignored.
-- One process reads the updates of a bot, so there is one replica (`Recreate`). Its image pins the
-  same `claude` and `codex` versions as `claude-code/Dockerfile` and `codex/Dockerfile`: raise them
-  together.
+- A Telegram bot of the workspace owner that logs the agents in and warns before a login expires.
+- It holds a secret and the agents run without approvals, so it runs apart from them and shares
+  only what a login needs, never an agent's HOME.
+- Its image pins the same agent CLI versions as the agent images: raise them together.
 
 ### Prompt API
 
@@ -386,6 +381,7 @@ there; `values.yaml` lists the current ones.
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
   - With `jsonSchema`, the CLI makes the answer match the schema (`--json-schema`,
     `--output-schema`), and `result` is its JSON text.
+  - With `sessionId` (a UUID), the prompt is a new turn of that existing session.
   - 502 when the run fails, 409 while another run is going on, 60 minutes at most. When the
     caller drops the request, the run stops.
   - Behind mTLS, and only cluster-helper may call it; `/health` is on plain HTTP 8081. It starts

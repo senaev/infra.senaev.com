@@ -5,7 +5,6 @@ import {
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
-import { renderDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 
@@ -18,7 +17,6 @@ import { diaryAppendTool } from './diaryAppendTool';
 
 const DAY = 'periodic/day/2026-11-18.md';
 const OTHER_DAY = 'periodic/day/2026-11-17.md';
-const MARKER = '⬆️ Daily Note ⬆️';
 const LINK = (day: string) => `\\[\\[${day}\\|🎙️ \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\]\\]: `;
 const record = (day: string, text: string) => new RegExp(`${LINK(day)}${text} ✍️`);
 const firstRecord = (day: string, text: string) => new RegExp(`${LINK(day)}${text}`);
@@ -37,10 +35,10 @@ afterEach(async () => {
 });
 
 describe('diaryAppendTool', () => {
-    it('writes the records of several days above the marker of each daily note, in order', async () => {
+    it('writes the records of several days at the end of each daily note, in order', async () => {
         const { config, path } = await vaultWith({
-            [DAY]: `Morning\n\n${MARKER}\nEnd\n`,
-            [OTHER_DAY]: `Before\n${MARKER}\nAfter\n`,
+            [DAY]: 'Morning\n',
+            [OTHER_DAY]: 'Before\n',
         });
 
         const result = await diaryAppendTool(config, {
@@ -64,8 +62,8 @@ describe('diaryAppendTool', () => {
         const filePath2 = path(OTHER_DAY);
         const other = await readFile(filePath2, 'utf8');
 
-        expect(day).toMatch(new RegExp(`^Morning\\n\\n${firstRecord('2026-11-18', 'Мы гуляли\\.').source}\\n\\n🎙️ Second\\. ✍️\\n\\n${MARKER}\\nEnd\\n$`));
-        expect(other).toMatch(new RegExp(`^Before\\n\\n🎙️ Yesterday\\.\\n\\n${MARKER}\\nAfter\\n$`));
+        expect(day).toMatch(new RegExp(`^Morning\\n\\n${firstRecord('2026-11-18', 'Мы гуляли\\.').source}\\n\\n🎙️ Second\\. ✍️\\n$`));
+        expect(other).toBe('Before\n\n🎙️ Yesterday.\n');
         expect(result.notes).toMatchObject([
             {
                 path: DAY,
@@ -83,13 +81,8 @@ describe('diaryAppendTool', () => {
         expect(result.notes[0]?.diff).not.toMatch(/^-(?!-- a\/)/m);
     });
 
-    it('creates a missing daily note with reminders from vault frontmatter', async () => {
-        const { config, path } = await vaultWith({
-            'habits/Reminder.md': '---\nday-reminder: Check the calendar\nday-reminder-schedule: FREQ=WEEKLY;BYDAY=WE\n---\n',
-            'archive/Reminder.md': 'Archive copy\n',
-            'habits/Read.md': '---\nmorning-reminder: Read\n---\n',
-            'habits/Shower.md': '---\ndiary_check: shower\ndiary_check-section: morning\n---\n',
-        });
+    it('creates a missing daily note with the properties from vault frontmatter and the record', async () => {
+        const { config, path } = await vaultWith({ 'habits/Shower.md': '---\ndiary_check: shower\ndiary_check-section: morning\n---\n' });
 
         const result = await diaryAppendTool(config, {
             records: [
@@ -106,45 +99,14 @@ describe('diaryAppendTool', () => {
             path: DAY,
             created: true,
         });
-        const replaceResult = content.replace(/\n\[\[2026-11-18\|.*✍️\n/, '');
-        const dailyNote = renderDailyNote('2026-11-18', {
-            notePaths: [
-                'habits/Reminder.md',
-                'archive/Reminder.md',
-                'habits/Read.md',
-                'habits/Shower.md',
-            ],
-            notes: [
-                {
-                    path: 'habits/Read.md',
-                    frontmatter: { 'morning-reminder': 'Read' },
-                },
-                {
-                    path: 'habits/Shower.md',
-                    frontmatter: {
-                        diary_check: 'shower',
-                        'diary_check-section': 'morning',
-                    },
-                },
-                {
-                    path: 'habits/Reminder.md',
-                    frontmatter: {
-                        'day-reminder': 'Check the calendar',
-                        'day-reminder-schedule': 'FREQ=WEEKLY;BYDAY=WE',
-                    },
-                },
-            ],
-        });
-
-        expect(replaceResult).toBe(dailyNote);
-        expect(content).toMatch(/^---\ndiary_check-shower:\n---\n/);
-        expect(content).toContain('- [ ] [[Read]]');
-        expect(content).toContain('- [ ] [[habits/Reminder|Check the calendar]]');
-        expect(content).toMatch(new RegExp(`---\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n\\n${MARKER}\\n$`));
+        expect(content).toMatch(new RegExp(`^---\\ndiary_check-shower:\\n---\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n$`));
     });
 
     it('fills a blank existing daily note from the template', async () => {
-        const { config, path } = await vaultWith({ [DAY]: '\n' });
+        const { config, path } = await vaultWith({
+            [DAY]: '\n',
+            'scores/Mood.md': '---\ndiary_score: mood\n---\n',
+        });
 
         await diaryAppendTool(config, {
             records: [
@@ -158,13 +120,13 @@ describe('diaryAppendTool', () => {
         const filePath = path(DAY);
         const fileContents = await readFile(filePath, 'utf8');
 
-        expect(fileContents).toContain('window.senaevPersonalTools.filterRemindersForDaily');
+        expect(fileContents).toMatch(new RegExp(`^---\\ndiary_score-mood:\\n---\\n\\n${record('2026-11-18', 'x').source}\\n$`));
     });
 
     it('fails without writing anything when a record would not be valid text', async () => {
         const { config, path } = await vaultWith({
-            [DAY]: `Text\n${MARKER}\n`,
-            [OTHER_DAY]: `Other\n${MARKER}\n`,
+            [DAY]: 'Text\n',
+            [OTHER_DAY]: 'Other\n',
         });
 
         const diaryAppendResult = diaryAppendTool(config, {
@@ -184,13 +146,13 @@ describe('diaryAppendTool', () => {
         const dayPath = path(DAY);
         const dayContents = await readFile(dayPath, 'utf8');
 
-        expect(dayContents).toBe(`Text\n${MARKER}\n`);
+        expect(dayContents).toBe('Text\n');
     });
 
     it('fails without writing anything when another write holds one of the notes', async () => {
         const { config, path } = await vaultWith({
-            [DAY]: `Text\n${MARKER}\n`,
-            [OTHER_DAY]: `Other\n${MARKER}\n`,
+            [DAY]: 'Text\n',
+            [OTHER_DAY]: 'Other\n',
         });
         const otherDayPath = path(OTHER_DAY);
         let release = () => {};
@@ -223,40 +185,7 @@ describe('diaryAppendTool', () => {
         const dayPath = path(DAY);
         const dayContents = await readFile(dayPath, 'utf8');
 
-        expect(dayContents).toBe(`Text\n${MARKER}\n`);
-    });
-
-    it('fails without writing anything when a note has no place for the record', async () => {
-        const { config, path } = await vaultWith({
-            [DAY]: `Text\n${MARKER}\n`,
-            [OTHER_DAY]: 'No anchor here\n',
-        });
-
-        const diaryAppendResult = diaryAppendTool(config, {
-            records: [
-                {
-                    date: '2026-11-18',
-                    text: 'x',
-                },
-                {
-                    date: '2026-11-17',
-                    text: 'y',
-                },
-            ],
-        });
-
-        await expect(diaryAppendResult).rejects.toMatchObject({
-            code: 'conflict',
-            message: expect.stringContaining(OTHER_DAY) as unknown,
-        });
-        const filePath = path(DAY);
-        const fileContents = await readFile(filePath, 'utf8');
-
-        expect(fileContents).toBe(`Text\n${MARKER}\n`);
-        const filePath2 = path(OTHER_DAY);
-        const fileContents2 = await readFile(filePath2, 'utf8');
-
-        expect(fileContents2).toBe('No anchor here\n');
+        expect(dayContents).toBe('Text\n');
     });
 
     it('rejects invalid records and unknown arguments without writing', async () => {
@@ -332,7 +261,7 @@ describe('diaryAppendTool', () => {
         // The other writer appends a line at the k-th checkpoint of the call, so every gap
         // between the read of the plan and the write is covered. An edit before the plan is
         // read is kept with the record; a later one fails the call and keeps the note as edited.
-        const original = `Morning\n${MARKER}\n`;
+        const original = 'Morning\n';
         const edit = 'Edited in Obsidian\n';
         const outcomes: string[] = [];
 
@@ -364,9 +293,14 @@ describe('diaryAppendTool', () => {
             }, execution).then(() => undefined, (reason: unknown) => reason);
             const filePath = path(DAY);
             const content = await readFile(filePath, 'utf8');
-            const withRecord = new RegExp(`^Morning\\n\\n${record('2026-11-18', 'Record\\.').source}\\n\\n${MARKER}\\n${calls >= k ? edit : ''}$`);
 
             edited = calls >= k;
+
+            // The record is at the end of the note as it was read, so an edit is above or below it.
+            const recordPattern = `\\n${record('2026-11-18', 'Record\\.').source}\\n`;
+            const withRecord = new RegExp(edited
+                ? `^Morning\\n(?:${edit}${recordPattern}|${recordPattern}${edit})$`
+                : `^Morning\\n${recordPattern}$`);
 
             if (error === undefined) {
                 outcomes.push('written');
@@ -446,27 +380,8 @@ describe('diaryAppendTool', () => {
         }
     });
 
-    it('rejects a record that contains an anchor line without writing', async () => {
-        const { config, path } = await vaultWith({ [DAY]: `Text\n${MARKER}\n` });
-
-        const diaryAppendResult = diaryAppendTool(config, {
-            records: [
-                {
-                    date: '2026-11-18',
-                    text: `First\n${MARKER}\nSecond`,
-                },
-            ],
-        });
-
-        await expect(diaryAppendResult).rejects.toMatchObject({ code: 'invalid_arguments' });
-        const filePath = path(DAY);
-        const fileContents = await readFile(filePath, 'utf8');
-
-        expect(fileContents).toBe(`Text\n${MARKER}\n`);
-    });
-
     it('refuses to write through a symlinked folder', async () => {
-        const { config, path } = await vaultWith({ '.obsidian/day/2026-11-18.md': `${MARKER}\n` });
+        const { config, path } = await vaultWith({ '.obsidian/day/2026-11-18.md': 'Text\n' });
 
         const periodicPath = path('periodic');
 
@@ -489,6 +404,6 @@ describe('diaryAppendTool', () => {
         const filePath = path('.obsidian/day/2026-11-18.md');
         const fileContents = await readFile(filePath, 'utf8');
 
-        expect(fileContents).toBe(`${MARKER}\n`);
+        expect(fileContents).toBe('Text\n');
     });
 });

@@ -4,7 +4,7 @@ import { extname } from 'node:path';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
-import { decodeTextFile } from 'senaev-utils/src/files/readTextFile';
+import { decodeTextFile, MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { assertNoSymlinkOnPath, prepareNewFilePath } from 'senaev-utils/src/files/rootRelativePath';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
@@ -13,7 +13,6 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 import { isVisibleFile, normalizeVaultPath } from './vaultAccess';
 
-export const MAX_FILE_BYTES: Bytes = 25 * 1024 * 1024;
 const TEXT_EXTENSIONS = new Set([
     '.md',
     '.txt',
@@ -133,8 +132,8 @@ export function assertTextFileType(path: string): void {
 }
 
 /**
- * Decodes a text file of the vault with the checks of `decodeTextFile`. Edits allow
- * `MAX_TEXT_FILE_BYTES`; reading and moving a note allow up to `MAX_FILE_BYTES`.
+ * Decodes a vault text file with the checks of `decodeTextFile`. Edits use
+ * `MAX_EDITABLE_TEXT_FILE_BYTES`. Reading and moving a note allow up to `MAX_FILE_BYTES`.
  */
 export function decodeText({
     path, data, maxBytes,

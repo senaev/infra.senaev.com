@@ -3,12 +3,7 @@ import json
 import os
 import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ET
-from pathlib import Path
 from typing import Any
-
-
-DEFAULT_PROWLARR_CONFIG_FILE = Path("/config/config.xml")
 
 
 def request_text(
@@ -34,15 +29,6 @@ def prowlarr_request(*, base_url: str, api_key: str, path: str) -> Any:
         headers={"X-Api-Key": api_key},
     )
     return json.loads(response_text) if response_text else None
-
-
-def read_api_key(config_file: Path) -> str:
-    root = ET.fromstring(config_file.read_text(encoding="utf-8"))
-    api_key = root.findtext("ApiKey")
-    if not api_key:
-        raise RuntimeError(f"Could not find ApiKey in {config_file}")
-
-    return api_key
 
 
 def quote_yaml_string(value: str) -> str:
@@ -139,23 +125,12 @@ def parse_args() -> argparse.Namespace:
         default=os.environ.get("PROWLARR_URL", "http://127.0.0.1:9696"),
         help="Prowlarr base URL. Defaults to PROWLARR_URL or http://127.0.0.1:9696.",
     )
-    parser.add_argument(
-        "--api-key",
-        default=os.environ.get("PROWLARR_API_KEY"),
-        help="Prowlarr API key. Defaults to PROWLARR_API_KEY.",
-    )
-    parser.add_argument(
-        "--config-file",
-        default=os.environ.get("PROWLARR_CONFIG_FILE", str(DEFAULT_PROWLARR_CONFIG_FILE)),
-        help="Prowlarr config.xml path used to read ApiKey when --api-key is omitted.",
-    )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
-    api_key = args.api_key or read_api_key(Path(args.config_file))
-    print(export_values_yaml(base_url=args.url, api_key=api_key))
+    print(export_values_yaml(base_url=args.url, api_key=os.environ["PROWLARR_API_KEY"]))
 
 
 if __name__ == "__main__":

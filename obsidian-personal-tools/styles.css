@@ -270,10 +270,10 @@ a.senaev-calendar-cell:hover {
 
 /* Daily notes: the morning habits at the end of the header and the evening habits at the start of the
    footer (`diary-check`). In front of each name, a two-part bar like the metric selector: ✓ done and
-   ✕ skipped, dark until hovered or selected, then in the color the plugin sets
-   (`--senaev-diary-check-color`: green for done, dark yellow for skipped). The item has its state
-   in `data-habit` (done, skipped or open); only the name of a skipped habit is struck through. The
-   name is plain text and a small link icon after it opens the habit note. */
+   ✕ cancelled, dark until hovered or selected, then in the color the plugin sets
+   (`--senaev-diary-check-color`: green for done, dark yellow for cancelled). The item has its state
+   in `data-habit` (done, cancelled or open). A cancelled habit's name is struck through. The name
+   is plain text and a small link icon after it opens the habit note. */
 
 .senaev-diary-checks {
 	display: flex;
@@ -335,7 +335,7 @@ a.senaev-calendar-cell:hover {
 	color: white;
 }
 
-.senaev-diary-checks-item[data-habit="skipped"] .senaev-note-label {
+.senaev-diary-checks-item[data-habit="cancelled"] .senaev-note-label {
 	color: var(--text-muted);
 	text-decoration: line-through;
 }
@@ -363,30 +363,39 @@ a.senaev-calendar-cell:hover {
 
 /* The week navbar of a daily note (`weekNavbar/`), in place of the title of the tab: a segmented bar
    like the diary score scale, one section per day of the month (the Sunday before, the week, the
-   Monday after), in a font 20% smaller than the scale, with a thicker border where a week starts.
+   Monday after), in a font 20% smaller than the scale, with no borders.
    The open note is filled blue, today is bold blue, a day without a note is faint, and a day whose
-   note has something left to do has a yellow dot in the top right corner (`--senaev-week-navbar-dot`). */
+   note has something left to do has a yellow dot in the top right corner (`--senaev-week-navbar-dot`).
+   « and » at the ends show the week before or after. On desktop every button is 1.5 times bigger. */
 .senaev-week-navbar-hidden {
 	display: none !important;
 }
 
 .senaev-week-navbar {
+	--senaev-week-navbar-scale: 1;
 	display: flex;
 	margin-inline: auto;
-	border: 1px solid var(--background-modifier-border);
+	border: 0;
 	border-radius: var(--radius-m);
 	overflow: hidden;
 }
 
+/* `height: auto` replaces the fixed height that Obsidian gives to buttons. The numbers start at the
+   top, so those without a weekday label stay in line with the others. */
 .senaev-week-navbar button.senaev-week-navbar-day {
 	position: relative;
-	width: calc(var(--font-ui-small) * 1.7);
-	height: calc(var(--font-ui-small) * 1.7);
+	width: calc(var(--font-ui-small) * 1.7 * var(--senaev-week-navbar-scale));
+	height: auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	line-height: 1.1;
 	margin: 0;
-	padding: 0;
+	padding: 2px 0;
 	border: 0;
 	border-radius: 0;
-	font-size: calc(var(--font-ui-small) * 0.8);
+	font-size: calc(var(--font-ui-small) * 0.8 * var(--senaev-week-navbar-scale));
 	font-variant-numeric: tabular-nums;
 	cursor: pointer;
 	box-shadow: none;
@@ -394,12 +403,22 @@ a.senaev-calendar-cell:hover {
 	color: var(--text-normal);
 }
 
-.senaev-week-navbar button.senaev-week-navbar-day + button {
-	border-left: 1px solid var(--background-modifier-border);
+body:not(.is-mobile) .senaev-week-navbar {
+	--senaev-week-navbar-scale: 1.5;
 }
 
-.senaev-week-navbar button.senaev-week-navbar-day.is-week-start {
-	border-left-width: 3px;
+.senaev-week-navbar .senaev-week-navbar-weekday {
+	font-size: 0.45em;
+	color: var(--text-muted);
+}
+
+.senaev-week-navbar button.senaev-week-navbar-day.is-active .senaev-week-navbar-weekday {
+	color: inherit;
+}
+
+.senaev-week-navbar button.senaev-week-navbar-shift {
+	justify-content: center;
+	color: var(--text-muted);
 }
 
 .senaev-week-navbar button.senaev-week-navbar-day.is-undone::after {
@@ -432,4 +451,140 @@ a.senaev-calendar-cell:hover {
 .senaev-week-navbar button.senaev-week-navbar-day.is-active {
 	background-color: var(--color-blue);
 	color: var(--text-on-accent);
+}
+
+/* One grid for all fields, in place of the settings page layout: the names in a column of their own, the
+   controls as wide as the rest of the window, and the hints under their controls. */
+.senaev-reminder-modal .setting-item.senaev-reminder-modal-field {
+	display: grid;
+	grid-template-columns: 6.5em minmax(0, 1fr);
+	gap: var(--size-2-1) var(--size-4-4);
+	align-items: baseline;
+	padding-block: var(--size-4-2);
+	border: none;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-info {
+	display: contents;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-name {
+	grid-area: 1 / 1;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-control {
+	grid-area: 1 / 2;
+	width: 100%;
+	justify-content: flex-start;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-description {
+	grid-area: 2 / 2;
+	padding-top: 0;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-description:empty {
+	display: none;
+}
+
+.senaev-reminder-modal .senaev-reminder-modal-field .setting-item-control input[type="text"] {
+	width: 100%;
+	max-width: none;
+}
+
+.senaev-reminder-modal .setting-item.senaev-reminder-modal-buttons {
+	padding-bottom: 0;
+	border: none;
+}
+
+/* A phone is too narrow for a column of names: each name goes above its control. */
+.is-phone .senaev-reminder-modal .setting-item.senaev-reminder-modal-field {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.is-phone .senaev-reminder-modal .senaev-reminder-modal-field .setting-item-control {
+	grid-area: 2 / 1;
+}
+
+.is-phone .senaev-reminder-modal .senaev-reminder-modal-field .setting-item-description {
+	grid-area: 3 / 1;
+}
+
+/* Three columns, so the priorities and the statuses line up. */
+.senaev-reminder-modal-radios {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--size-2-1) var(--size-4-3);
+	width: 100%;
+}
+
+.is-phone .senaev-reminder-modal-radios {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+.senaev-reminder-modal-radios label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	padding-block: var(--size-2-2);
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.is-phone .senaev-reminder-modal-radios label {
+	min-height: var(--touch-size-m);
+}
+
+/* Obsidian makes setting inputs full-width on phones. */
+.senaev-reminder-modal .setting-item-control .senaev-reminder-modal-radios input[type="radio"] {
+	width: var(--checkbox-size);
+	margin: 0;
+}
+
+.senaev-reminder-modal-error {
+	color: var(--text-error);
+}
+
+.senaev-daily-reminder-description > p {
+	display: inline;
+}
+
+.senaev-daily-reminder-fields {
+	color: var(--text-muted);
+}
+
+.senaev-daily-reminders > ul {
+	padding-inline-start: 0;
+	list-style: none;
+}
+
+/* The checkbox hangs in the padding, so a long description wraps beside it. */
+.senaev-daily-reminders > ul > .senaev-daily-reminder {
+	margin-inline-start: 0;
+	padding-inline-start: calc(var(--checkbox-size) + var(--size-4-2));
+	overflow-wrap: anywhere;
+}
+
+.senaev-daily-reminder > input.senaev-daily-reminder-checkbox {
+	margin-inline: calc(-1 * (var(--checkbox-size) + var(--size-4-2))) var(--size-4-2);
+	vertical-align: middle;
+}
+
+.senaev-daily-reminder.is-closed > .senaev-daily-reminder-description {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+
+.senaev-daily-reminder > button.senaev-daily-reminder-edit {
+	--icon-size: var(--icon-xs);
+	display: inline-flex;
+	height: auto;
+	padding: var(--size-2-1);
+	vertical-align: middle;
+	cursor: pointer;
+}
+
+.is-phone .senaev-daily-reminder > button.senaev-daily-reminder-edit {
+	padding: var(--size-2-3);
 }

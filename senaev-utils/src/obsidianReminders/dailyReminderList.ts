@@ -1,14 +1,13 @@
-import type { DateString } from '../types/Time/DateString/DateString';
+import { DATE_STRING, type DateString } from '../types/Time/DateString/DateString';
 
 import {
-    REMINDER_PRIORITIES, type ReminderPriority, type ReminderStatus,
+    REMINDER_PRIORITIES, type ReminderFields, type ReminderPriority,
 } from './reminderLine';
 
 // The reminder list of a daily note, shared by the senaev-personal-tools Obsidian plugin
-// (`filter by function` / `sort by function` in the daily note template) and the
-// obsidian-sync MCP tools, so both show the same reminders in the same order.
+// and the obsidian-sync MCP tools, so both show the same reminders in the same order.
 
-/** Root folders whose reminders are never listed, as the vault's Tasks global query says. */
+/** Root folders whose reminders are never listed. */
 export const REMINDER_EXCLUDED_ROOT_FOLDERS = [
     '_templates',
     'plugins/senaev-personal-tools',
@@ -18,11 +17,6 @@ export const REMINDER_EXCLUDED_ROOT_FOLDERS = [
 export function isReminderPathExcluded(path: string): boolean {
     return path.split('/').some((part) => part.startsWith('.')) || REMINDER_EXCLUDED_ROOT_FOLDERS.some((folder) => path === folder || path.startsWith(`${folder}/`));
 }
-
-const DAILY_NOTE_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Folder holding periodic notes, whose own reminders are never listed in a daily note. */
-const PERIODIC_FOLDER_PREFIX = 'periodic/';
 
 const PRIORITIES_LISTED_WITHOUT_DUE_DATE: readonly ReminderPriority[] = [
     'highest',
@@ -39,7 +33,7 @@ const PRIORITIES_LISTED_WITHOUT_DUE_DATE: readonly ReminderPriority[] = [
  * instead of looking broken.
  */
 export function isActiveDailyDate({ noteDate, today }: { noteDate: string; today: DateString }): boolean {
-    if (!DAILY_NOTE_DATE.test(noteDate)) {
+    if (!DATE_STRING.test(noteDate)) {
         return true;
     }
 
@@ -48,34 +42,27 @@ export function isActiveDailyDate({ noteDate, today }: { noteDate: string; today
 
 export type DailyReminder = {
     path: string;
-    status: ReminderStatus;
-    priority: ReminderPriority;
-    date: DateString | null;
-    closedDate: DateString | null;
-};
+} & Pick<ReminderFields, 'status' | 'priority' | 'dueDate' | 'closedDate'>;
 
 /**
  * Whether a reminder belongs in the reminder list of the daily note for `noteDate`.
  *
  * A closed reminder is listed on the note of the day it was closed on. An open reminder is
- * listed only on the active note, when its date is on or before the note's day, or has no
- * date and normal or higher priority. Reminders in periodic notes are never listed.
+ * listed only on the active note, when its due date is on or before the note's day, or it has
+ * no due date and normal or higher priority. It does not matter which note the reminder is in, so
+ * reminders written in a daily note are listed too.
  */
-export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isActiveNote }: { noteDate: string; isActiveNote: boolean }): boolean {
-    if (reminder.path.startsWith(PERIODIC_FOLDER_PREFIX)) {
-        return false;
-    }
-
+export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isTodayOrLater }: { noteDate: string; isTodayOrLater: boolean }): boolean {
     if (reminder.status !== 'open') {
         return reminder.closedDate === noteDate;
     }
 
-    if (!isActiveNote) {
+    if (!isTodayOrLater) {
         return false;
     }
 
-    if (reminder.date !== null) {
-        return reminder.date <= noteDate;
+    if (reminder.dueDate !== null) {
+        return reminder.dueDate <= noteDate;
     }
 
     return PRIORITIES_LISTED_WITHOUT_DUE_DATE.includes(reminder.priority);
@@ -84,39 +71,14 @@ export function isReminderInDailyNote(reminder: DailyReminder, { noteDate, isAct
 export type SortableReminder = {
     priority: ReminderPriority;
     path: string;
-    /** 1-based line number in the file. */
+    /** Line number in the file. Use the same numbering convention for all items in a sort. */
     line: number;
 };
 
-/**
- * `|` cannot appear in an Obsidian file name, so the tiers never run into each other.
- * The Tasks plugin collates the key with `localeCompare`, which keeps `|` significant.
- */
-const TIER_SEPARATOR = '|';
-
-/**
- * One string key for priority (highest first) → path → line, because the Tasks plugin's
- * `sort by function` accepts only one scalar. Compare keys with `compareReminderSortKeys`.
- */
-export function getReminderSortKey(reminder: SortableReminder): string {
-    const indexOfResult = REMINDER_PRIORITIES.indexOf(reminder.priority);
-
-    return [
-        String(indexOfResult),
-        reminder.path,
-        String(reminder.line).padStart(7, '0'),
-    ].join(TIER_SEPARATOR);
-}
-
-/** The comparison the Tasks plugin applies to `sort by function` keys. */
-export function compareReminderSortKeys(a: string, b: string): number {
-    return a.localeCompare(b, undefined, { numeric: true });
-}
-
+/** Sorts by priority (highest first), then path, then line. */
 export function compareReminders(a: SortableReminder, b: SortableReminder): number {
-    const reminderSortKey = getReminderSortKey(a);
+    const byPriority = REMINDER_PRIORITIES.indexOf(a.priority) - REMINDER_PRIORITIES.indexOf(b.priority);
+    const byPath = a.path.localeCompare(b.path, undefined, { numeric: true });
 
-    const reminderSortKey2 = getReminderSortKey(b);
-
-    return compareReminderSortKeys(reminderSortKey, reminderSortKey2);
+    return byPriority || byPath || a.line - b.line;
 }

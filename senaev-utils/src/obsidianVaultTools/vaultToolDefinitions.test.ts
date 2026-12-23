@@ -36,7 +36,7 @@ describe('vault tool definitions', () => {
 
     test('lists the tools in a fixed order', () => {
         expect(VAULT_TOOL_NAMES).toEqual([
-            'csv_query',
+            'sqlite_query',
             'download',
             'download_chunk',
             'upload',
@@ -124,16 +124,17 @@ describe('vault tool definitions', () => {
     });
 });
 
-test('announces one SQL command as potentially mutating with nested version preconditions', () => {
-    expect(VAULT_TOOL_DEFINITIONS.csv_query.annotations).toMatchObject({
+test('announces one SQL command as potentially mutating with an optional version precondition', () => {
+    const { annotations, inputSchema } = VAULT_TOOL_DEFINITIONS.sqlite_query;
+
+    expect(annotations).toMatchObject({
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: false,
     });
-    const serialized = JSON.stringify(VAULT_TOOL_DEFINITIONS.csv_query.inputSchema);
+    expect(inputSchema.properties).toHaveProperty('expectedHash');
+    expect(inputSchema.required).not.toContain('expectedHash');
+    const sqlCommands = VAULT_TOOL_NAMES.filter((name) => name.endsWith('_query'));
 
-    expect(serialized).toContain('expectedHash');
-    const filteredItems = VAULT_TOOL_NAMES.filter((name) => name.startsWith('csv_'));
-
-    expect(filteredItems).toEqual(['csv_query']);
+    expect(sqlCommands).toEqual(['sqlite_query']);
 });

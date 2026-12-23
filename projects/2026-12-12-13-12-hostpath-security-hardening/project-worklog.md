@@ -1,5 +1,129 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-20 17:49 UTC — Xray TLS isolation deployed and verified
+
+The user merged [#530](https://github.com/senaev/infra.senaev.com/pull/530/changes) and asked to
+observe VPN telemetry for at least an hour after rollout. The
+[VPN deployment](https://github.com/senaev/infra.senaev.com/actions/runs/50626550171) finished at
+12:45:47 UTC. The new exporter writes a single owner-only PEM bundle for `senaev.ru` and retains
+the last valid bundle if refresh fails. Xray waits for the bundle on startup and mounts only the
+export directory. All five public smoke tests passed.
+
+During the first 70 minutes, FirstVDS Hysteria2 passed 25 of 25 matched VPN probes and TCP Reality
+passed 22 of 22. Their direct controls also passed. Datadog recorded three successful Hysteria2
+requests after the hourly certificate reread was due:
+
+```text
+first_check	last_check	ok	checks
+2026-12-20T13:49:53Z	2026-12-20T13:50:35Z	true	3
+```
+
+At the 17:49 UTC recheck, Xray and the exporter were still Ready with zero restarts. Datadog had
+recorded 105 of 105 matched Hysteria2 VPN probes passing since rollout. TCP Reality had intermittent
+transfer precheck timeouts before and after deployment. Hetzner profiles 3 and 4 continued to show
+VPN failures that predated rollout. All four active probe targets had intermittent scrape failures
+from 14:55 to 15:00 UTC and were reporting again at the recheck.
+[VPN probe telemetry](https://grafana.senaev.com/d/vpn-probes/vpn-probes-e28094-russia)
+
+Direct exporter logs were unavailable during the check. A full production certificate renewal
+remains unverified. Running Traefik as non-root is still open.
+
+## 2026-12-20 07:50 UTC — Fresh Codex device login published private credentials
+
+After the user logged out and back in through Telegram, `senaev-codex` confirmed that the shared
+`auth.json` was newly created at 07:49:10 UTC. It was a regular file owned by `0:0` with mode
+`0600`. The agent's `$CODEX_HOME/auth.json` symlink resolved to the shared file and
+`codex login status` returned `Logged in using ChatGPT`. This verifies the deployed #524 fix.
+
+The app-server daemon was running and answered over its control socket. Its pairing API reported
+Remote Control as `disabled` without an environment ID, so the lookup used by `/codex_pair` could
+not return a device list. The daemon settings still had `remoteControlEnabled` set to `true`.
+Investigate why live Remote Control stays disabled after re-login and repeat the Telegram pairing
+check once it is available.
+
+## 2026-12-20 07:31 UTC — Existing shared Codex credentials verified
+
+The user asked to record the production credential check after #525 merged. The check ran in
+`senaev-codex`. The shared file's metadata and Codex login status were:
+
+```text
+Shared auth.json: regular file, mode=600, owner=0:0, created=2026-12-19 18:29:04.398554923 +0000, modified=2026-12-19 18:29:04.398554923 +0000
+Codex HOME auth.json is a symlink to the shared file.
+Logged in using ChatGPT
+```
+
+The file was private and Codex could use it. Its creation predated the #524 rollout at 20:09 UTC
+on 2026-12-19, so verifying #524 still required a fresh Telegram device login.
+
+## 2026-12-19 20:09 UTC — Private Codex credential publication deployed
+
+The [senaev-com deployment](https://github.com/senaev/infra.senaev.com/actions/runs/50533446348/job/155926049031)
+for #524 succeeded. Kubernetes metrics showed one available Telegram login replica, Ready with
+zero restarts. The new pod's log aggregate recorded a clean startup:
+
+```json
+{"error":null,"fields":["pod","log_lines","starts","warnings_or_errors","pair_commands","pair_list_errors"],"values":[["senaev-llm-workspace-telegram-login-6dbd649b99-d7v26"],[1],[1],[0],[0],[0]]}
+```
+
+All five public smoke checks passed. Checking the mode of a newly published credential file
+still requires a fresh production device login.
+
+## 2026-12-19 20:03 UTC — Private Codex credential publication merged
+
+The user merged [#524](https://github.com/senaev/infra.senaev.com/pull/524/changes) and asked to
+update the documentation PR. The writer sets the exact `0600` mode before writing, including
+under a restrictive umask, and atomically replaces any existing shared file on publication. The
+regression test starts with a CLI file at `0644` and checks the new shared file and restored
+symlink. Files already on the mount get the new mode when a fresh device login republishes them.
+Production verification still needs a fresh device login and a metadata check of the shared file.
+
+## 2026-12-19 19:26 UTC — Telegram manages paired Codex devices
+
+At the user's request, [#526](https://github.com/senaev/infra.senaev.com/pull/526/changes) made
+`/codex_pair` list existing paired devices, with a separate **Unpair** button for each and a
+**Pair another device** button. With no paired devices it sends a code immediately. Run
+`/codex_pair` again after claiming a code to refresh the list.
+
+Listing and revoking use the existing Codex daemon Unix socket. Pairing code creation uses the
+Codex CLI. The bot checks the owner's private chat and confirms the device is still paired in the
+current environment before revoking it. The helper keeps its isolated HOME.
+
+The [deployment](https://github.com/senaev/infra.senaev.com/actions/runs/50529310868) completed.
+Kubernetes metrics showed one available replica and zero restarts. The new pod's log aggregate
+recorded a startup and a live `/codex_pair` invocation:
+
+```json
+{"error":null,"fields":["pod","log_lines","starts","warnings_or_errors","pair_commands","pair_list_errors"],"values":[["senaev-llm-workspace-telegram-login-8594f8c477-rnkqn"],[3],[1],[0],[1],[0]]}
+```
+
+All five public smoke checks passed. Unpairing was exercised with simulated devices over the
+Unix socket.
+
+## 2026-12-19 18:51 UTC — Telegram login isolation and Codex credential permissions
+
+#515 gave the Telegram login helper its own HOME, keeping agent-written settings away from the
+CLIs it runs alongside the bot token. The workspace shares credentials through dedicated mounts.
+The helper reaches the Codex daemon's control socket for pairing and mounts its logs read-only.
+
+Codex CLI 0.170.0 unlinks `auth.json` during the implicit logout before device login. It then
+writes a regular file in the helper's private HOME. The CLI could report success while the agent
+was still waiting for the shared credentials and the remote-control daemon had yet to start.
+#523 publishes the local file atomically, restores the symlink, and verifies shared login before
+reporting success. Normal token refresh writes through the symlink to the shared file. The
+deployment succeeded and the user confirmed `/codex_pair` worked.
+
+The copy in #523 inherited the CLI file's permissions. #524 creates the temporary file with
+owner-only permissions (`0600`) before writing credentials and then renames it into place. A
+local check with dummy data exercised the replacement of an existing permissive file:
+
+```
+Real filesystem: publication replaces a 0644 destination with a 0600 file and restores the symlink.
+```
+
+The user asked in chat to track these changes in the security hardening project and to put the
+documentation in a separate PR. Live verification of #524 will check the shared file mode
+after a fresh `/codex_auth` and confirm that `/codex_pair` works.
+
 ## 2026-12-18 — Step 3(b) skipped: the agents stay root
 
 #508 added a per-workspace `runAsUser` (1000 for `senaev`), moved HOME out of `/root`, and planned a

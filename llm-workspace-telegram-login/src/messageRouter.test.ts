@@ -5,6 +5,7 @@ import {
 
 import { CLAUDE_LOGIN_BUTTON_DATA, CLAUDE_LOGOUT_BUTTON_DATA } from './claudeLogin';
 import { CODEX_LOGOUT_BUTTON_DATA, type CodexLogin } from './codexLogin';
+import { ADD_CODEX_DEVICE_BUTTON_DATA } from './codexPairing';
 import { logger } from './logger';
 import type { LoginAssistant } from './loginAssistant';
 import { createCallbackQueryRouter, createMessageRouter } from './messageRouter';
@@ -47,6 +48,7 @@ function setup(handleTextResult = true, withCodex = false, withClaude = true) {
         handleAuthCommand: vi.fn(() => Promise.resolve()),
         handleLogoutButton: vi.fn(() => Promise.resolve('🚪 Logged out')),
         handlePairCommand: vi.fn(() => Promise.resolve()),
+        handlePairingButton: vi.fn(() => Promise.resolve('Pairing code sent')),
         checkLogin: vi.fn(() => Promise.resolve()),
         stop: vi.fn(),
     };
@@ -163,7 +165,7 @@ describe('the message router', () => {
         ]);
     });
 
-    it('sends a pairing code on /codex_pair when Codex is enabled', async () => {
+    it('handles /codex_pair when Codex is enabled', async () => {
         const { codexLogin, route } = setup(true, true);
 
         const messageResult = message({ text: '/codex_pair' });
@@ -457,6 +459,30 @@ describe('the button router', () => {
 
         expect(codexLogin.handleLogoutButton).not.toHaveBeenCalled();
         expect(answerCallbackQuery).toHaveBeenCalledWith('query-1', '❓ Unknown button');
+    });
+
+    it('routes a Codex pairing button only from the owner chat', async () => {
+        const {
+            codexLogin, answerCallbackQuery, routeCallbackQuery,
+        } = setup(true, true);
+
+        const groupPress = buttonPress({
+            data: ADD_CODEX_DEVICE_BUTTON_DATA,
+            chatId: -100,
+        });
+        const strangerPress = buttonPress({
+            data: ADD_CODEX_DEVICE_BUTTON_DATA,
+            userId: 123,
+        });
+        const ownerPress = buttonPress({ data: ADD_CODEX_DEVICE_BUTTON_DATA });
+
+        await routeCallbackQuery(groupPress);
+        await routeCallbackQuery(strangerPress);
+        expect(codexLogin.handlePairingButton).not.toHaveBeenCalled();
+
+        await routeCallbackQuery(ownerPress);
+        expect(codexLogin.handlePairingButton).toHaveBeenCalledExactlyOnceWith(ADD_CODEX_DEVICE_BUTTON_DATA, 3);
+        expect(answerCallbackQuery).toHaveBeenCalledExactlyOnceWith('query-1', 'Pairing code sent');
     });
 
     it('treats the Claude and MCP buttons as unknown when Claude Code is not enabled', async () => {

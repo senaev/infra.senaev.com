@@ -6,10 +6,8 @@ import { readToolArguments, requiredNonEmptyString } from 'senaev-utils/src/tool
 import { createCommandExecution, type CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { parseVaultFileResourceUri, vaultFileResourceUri } from 'senaev-utils/src/obsidianVaultTools/vaultFileResource';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
-import {
-    MAX_FILE_BYTES,
-} from '../access/vaultFiles';
 import { readDownloadFile } from '../access/readDownloadBytes';
 import { normalizeVaultPath } from '../access/vaultAccess';
 import { readVaultToolArguments } from '../toolArguments';

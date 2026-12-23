@@ -10,14 +10,14 @@ const TODAY = '2026-10-17';
 
 const ACTIVE = {
     noteDate: TODAY,
-    isActiveNote: true,
+    isTodayOrLater: true,
 };
 
 const REMINDER: DailyReminder = {
     path: 'notes/a.md',
     status: 'open',
     priority: 'normal',
-    date: null,
+    dueDate: null,
     closedDate: null,
 };
 
@@ -57,19 +57,19 @@ describe('isReminderInDailyNote', () => {
     test('lists past and current open reminders, not future ones', () => {
         const isReminderInDailyNoteResult2 = isReminderInDailyNote({
             ...REMINDER,
-            date: '2026-10-01',
+            dueDate: '2026-10-01',
         }, ACTIVE);
 
         expect(isReminderInDailyNoteResult2).toBe(true);
         const isReminderInDailyNoteResult = isReminderInDailyNote({
             ...REMINDER,
-            date: TODAY,
+            dueDate: TODAY,
         }, ACTIVE);
 
         expect(isReminderInDailyNoteResult).toBe(true);
         const isReminderInDailyNoteResult3 = isReminderInDailyNote({
             ...REMINDER,
-            date: '2026-10-18',
+            dueDate: '2026-10-18',
         }, ACTIVE);
 
         expect(isReminderInDailyNoteResult3).toBe(false);
@@ -96,12 +96,12 @@ describe('isReminderInDailyNote', () => {
     test('an inactive note lists only the reminders closed on its day', () => {
         const past = {
             noteDate: '2026-10-10',
-            isActiveNote: false,
+            isTodayOrLater: false,
         };
 
         const isReminderInDailyNoteResult = isReminderInDailyNote({
             ...REMINDER,
-            date: '2026-10-01',
+            dueDate: '2026-10-01',
         }, past);
 
         expect(isReminderInDailyNoteResult).toBe(false);
@@ -121,13 +121,19 @@ describe('isReminderInDailyNote', () => {
         expect(isReminderInDailyNoteResult3).toBe(false);
     });
 
-    test('never lists reminders of periodic notes', () => {
-        const isReminderInDailyNoteResult = isReminderInDailyNote({
+    test('lists reminders written in a daily note by the same rules', () => {
+        const inDailyNote = {
             ...REMINDER,
-            path: 'periodic/day/2026-10-17.md',
+            path: 'periodic/day/2026-10-15.md',
+        };
+        const isOpenListed = isReminderInDailyNote(inDailyNote, ACTIVE);
+        const isFutureListed = isReminderInDailyNote({
+            ...inDailyNote,
+            dueDate: '2026-10-18',
         }, ACTIVE);
 
-        expect(isReminderInDailyNoteResult).toBe(false);
+        expect(isOpenListed).toBe(true);
+        expect(isFutureListed).toBe(false);
     });
 });
 
