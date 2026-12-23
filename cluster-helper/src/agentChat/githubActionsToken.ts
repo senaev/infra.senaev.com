@@ -11,10 +11,10 @@ const REPOSITORY_OWNER = 'senaev';
 export const githubActionsKeys: JWTVerifyGetKey = createRemoteJWKSet(new URL(`${GITHUB_ACTIONS_ISSUER}/.well-known/jwks`));
 
 /**
- * The repository (`owner/name`) whose pull request workflow got this token from GitHub. Throws for
- * any other token. GitHub gives no token to the workflow of a pull request from a fork.
+ * The repository (`owner/name`) whose workflow got this token from GitHub. Throws for a token that
+ * GitHub did not sign for this audience, or signed for a repository of another owner.
  */
-export async function verifyPullRequestWorkflowToken({
+export async function verifyGithubActionsToken({
     token, audience, keys,
 }: {
     token: string;
@@ -27,12 +27,10 @@ export async function verifyPullRequestWorkflowToken({
         algorithms: ['RS256'],
         requiredClaims: ['exp'],
     });
-    const {
-        repository, repository_owner: owner, event_name: eventName,
-    } = payload;
+    const { repository, repository_owner: owner } = payload;
 
-    if (!isString(repository) || owner !== REPOSITORY_OWNER || eventName !== 'pull_request') {
-        throw new Error('The token is not from a pull request workflow of the owner');
+    if (!isString(repository) || owner !== REPOSITORY_OWNER) {
+        throw new Error('The token is not from a repository of the owner');
     }
 
     return repository;

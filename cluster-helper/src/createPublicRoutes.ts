@@ -10,7 +10,7 @@ import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import type { SendChatMessage } from './agentChat/chatMessageApi';
 import { githubActionsKeys } from './agentChat/githubActionsToken';
-import { pullRequestMergedRoute } from './agentChat/pullRequestMergedRoute';
+import { githubEventRoute } from './agentChat/githubEventRoute';
 import {
     describeMcpExchange, handleMcpMessage, McpServerOptions,
 } from './chatGptMcp/handleMcpMessage';
@@ -101,7 +101,7 @@ function notifyLoginAttempt({
  * s.senaev.com and static.senaev.com. Every route is either authenticated (Telegram secret token,
  * Alisa secret path or skill and user check, OAuth bearer tokens for the MCP endpoints,
  * the bearer secret of /telegram-public-bot-api, the GitHub Actions token of
- * /github/pull-request-merged), part of the OAuth flow, or safe to publish, and the catch-all answers 401 so nothing new leaks by accident.
+ * /github/event), part of the OAuth flow, or safe to publish, and the catch-all answers 401 so nothing new leaks by accident.
  *
  * Returns a plugin, registered in the TRAEFIK scope of the mTLS server (`createMtlsServer`).
  *
@@ -387,7 +387,7 @@ export function createPublicRoutes({
             telegramApiBaseUrl: createTelegramApiBaseUrl(TG_TOKEN_SENAEV_COM_BOT),
         });
 
-        await server.register(pullRequestMergedRoute, {
+        await server.register(githubEventRoute, {
             apiDomain: API_DOMAIN,
             keys: githubActionsKeys,
             sendChatMessage,

@@ -51,8 +51,9 @@
 - The marker is not trusted by itself: anyone can copy an ID into the body of a pull request from
   a fork, and the agents run without approvals. So:
   - GitHub Actions proves itself with its OIDC token, not a shared secret. cluster-helper accepts
-    only the token of a pull request workflow in a repository of `senaev`, and takes the repository
-    from it. GitHub gives no such token to a pull request from a fork;
+    only a token that GitHub signed for `https://api.senaev.com` and for a workflow in a repository
+    of `senaev`, and takes the repository from it. GitHub gives no such token to the `pull_request`
+    workflow of a fork;
   - the workflow acts only when the author of the pull request is `bot-senaev-com[bot]`, the GitHub
     App that opens the pull requests of the agents;
   - the message is fixed and has only the repository and the number of the pull request, never its
@@ -67,8 +68,9 @@
 3. ✅ `POST /chat-message` of Claude Code, and `crossSessionInbound: accept` for its chats.
    PR [#595](https://github.com/senaev/infra.senaev.com/pull/595).
 4. ✅ Test it through node-shell, see [Verification](#verification).
-5. ⏳ cluster-helper: `POST https://api.senaev.com/github/pull-request-merged`, which calls
-   `/chat-message`. The contract of `/chat-message` is in `senaev-utils`.
+5. ⏳ cluster-helper: `POST https://api.senaev.com/github/event`, one route for all events of GitHub.
+   It makes the message of the event and calls `/chat-message`. The first event is
+   `pull-request-merged`. The contract of `/chat-message` is in `senaev-utils`.
 6. The trigger: [the workflow](#the-workflow). The user adds it, because the token of the agent
    cannot change `.github/workflows/`.
 7. A way for each agent to add the marker with its chat ID to its pull requests. Then a test with a
@@ -108,9 +110,9 @@ jobs:
           token=$(curl -fsS --retry 3 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$API" | jq -r .value)
           jq -n --argjson number "$NUMBER" --arg chat "$agent_chat" \
-            '{pullRequestNumber: $number, agentChat: $chat}' |
+            '{event: "pull-request-merged", pullRequestNumber: $number, agentChat: $chat}' |
             curl -fsS --retry 5 --retry-delay 20 -H "Authorization: Bearer $token" \
-              -H 'Content-Type: application/json' --data @- "$API/github/pull-request-merged"
+              -H 'Content-Type: application/json' --data @- "$API/github/event"
 ```
 
 ## Verification

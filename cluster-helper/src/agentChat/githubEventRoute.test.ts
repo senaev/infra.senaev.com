@@ -7,7 +7,7 @@ import {
 } from 'vitest';
 
 import type { SendChatMessage } from './chatMessageApi';
-import { PULL_REQUEST_MERGED_PATH, pullRequestMergedRoute } from './pullRequestMergedRoute';
+import { GITHUB_EVENT_PATH, githubEventRoute } from './githubEventRoute';
 
 const API_DOMAIN = 'api.test';
 const CLAIMS = {
@@ -15,9 +15,9 @@ const CLAIMS = {
     aud: `https://${API_DOMAIN}`,
     repository: 'senaev/some-repo',
     repository_owner: 'senaev',
-    event_name: 'pull_request',
 };
 const BODY = {
+    event: 'pull-request-merged',
     pullRequestNumber: 7,
     agentChat: 'claude:session_01ABCdef',
 };
@@ -39,7 +39,7 @@ function signToken(claims: Record<string, unknown>, key: CryptoKey): Promise<str
 function call(token: string | undefined, payload: object) {
     return server.inject({
         method: 'POST',
-        url: PULL_REQUEST_MERGED_PATH,
+        url: GITHUB_EVENT_PATH,
         headers: {
             host: API_DOMAIN,
             ...token !== undefined && { authorization: `Bearer ${token}` },
@@ -61,15 +61,15 @@ beforeAll(async () => {
 beforeEach(async () => {
     sendChatMessage = vi.fn<SendChatMessage>().mockResolvedValue(undefined);
     server = Fastify();
-    await server.register(pullRequestMergedRoute, {
+    await server.register(githubEventRoute, {
         apiDomain: API_DOMAIN,
         keys,
         sendChatMessage,
     });
 });
 
-describe('pullRequestMergedRoute', () => {
-    it('sends a fixed message with the repository of the token', async () => {
+describe('githubEventRoute', () => {
+    it('sends the message of a merged pull request with the repository of the token', async () => {
         const token = await signToken(CLAIMS, githubKey);
         const response = await call(token, {
             ...BODY,
@@ -91,10 +91,6 @@ describe('pullRequestMergedRoute', () => {
                 repository: 'attacker/repo',
                 repository_owner: 'attacker',
             },
-        ],
-        [
-            'another event',
-            { event_name: 'push' },
         ],
         [
             'another audience',
@@ -126,6 +122,10 @@ describe('pullRequestMergedRoute', () => {
     });
 
     it.each([
+        [
+            'an unknown event',
+            { event: 'other' },
+        ],
         [
             'a number that is not a pull request',
             { pullRequestNumber: '7' },

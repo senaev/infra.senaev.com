@@ -1,0 +1,110 @@
+import type { FastifyPluginCallback } from 'fastify';
+import type { JWTVerifyGetKey } from 'jose';
+import { isClaudeChatId } from 'senaev-utils/src/promptApi/chatMessageContract';
+import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
+import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { parseBearerToken } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+import { isString } from 'senaev-utils/src/utils/String/isString';
+
+import type { SendChatMessage } from './chatMessageApi';
+import { verifyGithubActionsToken } from './githubActionsToken';
+
+export const GITHUB_EVENT_PATH = '/github/event';
+
+const CLAUDE_CHAT_PREFIX = 'claude:';
+
+export type GithubEventRouteOptions = {
+    apiDomain: string;
+    keys: JWTVerifyGetKey;
+    sendChatMessage: SendChatMessage;
+};
+
+function parseChatId(agentChat: unknown): string | undefined {
+    if (!isString(agentChat) || !agentChat.startsWith(CLAUDE_CHAT_PREFIX)) {
+        return undefined;
+    }
+
+    const chatId = agentChat.slice(CLAUDE_CHAT_PREFIX.length);
+
+    return isClaudeChatId(chatId) ? chatId : undefined;
+}
+
+/**
+ * The message of an event, or `undefined` for an unknown event or wrong fields. The chats run
+ * without approvals, so a message never holds text that other people can write, such as a title.
+ */
+function createEventMessage(repository: string, fields: Record<string, unknown>): string | undefined {
+    const { event, pullRequestNumber } = fields;
+
+    if (event === 'pull-request-merged' && isPositiveInteger(pullRequestNumber)) {
+        return `Pull request ${repository}#${pullRequestNumber} was merged.`;
+    }
+
+    return undefined;
+}
+
+/**
+ * GitHub Actions workflows call it with their OIDC token to tell an agent chat about an event:
+ * `{ "event": "<name>", "agentChat": "claude:session_...", ...fields of the event }`.
+ * The repository comes from the token, not from the body.
+ */
+export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = (instance, {
+    apiDomain, keys, sendChatMessage,
+}, done) => {
+    instance.post<{ Body: unknown }>(GITHUB_EVENT_PATH, { constraints: { host: apiDomain } }, async (request, reply) => {
+        const token = parseBearerToken(request.headers.authorization);
+
+        if (token === undefined) {
+            return reply.code(401).send({ error: 'Unauthorized' });
+        }
+
+        let repository: string;
+
+        try {
+            repository = await verifyGithubActionsToken({
+                token,
+                audience: `https://${apiDomain}`,
+                keys,
+            });
+        } catch (error) {
+            request.log.warn({ error: stringifyUnknownError(error) }, '⛔ Rejected a token of GitHub Actions');
+
+            return reply.code(401).send({ error: 'Unauthorized' });
+        }
+
+        const fields = isObject(request.body) ? request.body : {};
+        const chatId = parseChatId(fields.agentChat);
+        const text = createEventMessage(repository, fields);
+
+        if (chatId === undefined || text === undefined) {
+            return reply.code(400).send({ error: 'Unknown event, or wrong fields' });
+        }
+
+        const { event } = fields;
+
+        try {
+            await sendChatMessage({
+                chatId,
+                text,
+            });
+        } catch (error) {
+            request.log.error({
+                repository,
+                event,
+                error: stringifyUnknownError(error),
+            }, '❌ Could not tell the agent chat about a GitHub event');
+
+            return reply.code(502).send({ error: 'The message was not sent' });
+        }
+
+        request.log.info({
+            repository,
+            event,
+        }, '✉️ Told the agent chat about a GitHub event');
+
+        return reply.send({ status: 'ok' });
+    });
+
+    done();
+};

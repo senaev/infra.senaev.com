@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-23 16:30 — One route for all events of GitHub
+
+The user asked in the Claude Code chat (2026-12-23) for a general route instead of one for merged
+pull requests: `/github/event` with the name of the event in the body. So the token check no longer
+asks for a `pull_request` workflow: any workflow in a repository of `senaev` may call the route.
+
 ## 2026-12-23 16:15 — GitHub Actions proves itself with OIDC; the author is the bot
 
 Decisions (agent):
