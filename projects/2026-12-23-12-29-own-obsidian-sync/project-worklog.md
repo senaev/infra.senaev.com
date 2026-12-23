@@ -1,5 +1,21 @@
 # Worklog
 
+## 2026-12-23 12:55 — One controller of the files, and the plan in stages
+
+Decided by the owner in the chat:
+
+- Only one controller reads and writes the disk, and a file in memory is used without a check of the
+  disk. The first design compared size and `mtime` on each read, because `ob` writes to `/vault` too.
+- The project is split into stages with small pull requests; the shared module is one of the stages.
+- Approved: the 256 MB memory limit, one version in the history for files over 10 MB, the size alert
+  changed only after `ob` is removed. For large files on Android the alert is enough.
+- The Git backup runs on the Mac, and its check is in the plan (7.2).
+
+Chosen by the agent, to be approved with the pull request: `ob` gets its own folder, and our engine
+syncs that folder as one more device. The other way was to keep `ob` in `/vault` and turn the memory on
+only after all devices move. It needs no folder client, but until the end there would be two writers. As a
+result the memory cache comes in stage 5, not first.
+
 ## 2026-12-23 12:45 — The owner answered the questions and added a memory cache and statistics
 
 Decided by the owner in the chat (details in `2026-12-23-12-29-questions.md`): a lost edit stays lost as
