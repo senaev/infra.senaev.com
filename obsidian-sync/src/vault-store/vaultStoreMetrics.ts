@@ -1,6 +1,6 @@
+import { Counter, Registry } from 'prom-client';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
-import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 /** The part of the service that uses the vault, as a metric label. */
 export type VaultSource =
@@ -15,56 +15,63 @@ export type VaultSource =
 
 export type VaultWriteOperation = 'create' | 'replace' | 'remove';
 
-type Counter = {
-    help: string;
-    /** The value of each series, by its rendered labels. */
-    series: Map<string, number>;
-};
-
-function createCounter(help: string): Counter {
-    return {
-        help,
-        series: new Map(),
-    };
-}
-
-function add({
-    counter, labels, value,
-}: { counter: Counter; labels: string; value: number }): void {
-    counter.series.set(labels, (counter.series.get(labels) ?? 0) + value);
-}
-
-/** Counters of the vault store in the Prometheus text format, without file paths in the labels. */
+/** Counters of the vault store, without file paths in the labels. */
 export function createVaultStoreMetrics() {
-    const counters = {
-        obsidian_vault_store_reads_total: createCounter('Files read from the vault.'),
-        obsidian_vault_store_read_bytes_total: createCounter('Bytes read from the vault.'),
-        obsidian_vault_store_writes_total: createCounter('Files created, replaced or removed in the vault.'),
-        obsidian_vault_store_written_bytes_total: createCounter('Bytes written to the vault.'),
-        obsidian_vault_store_unchanged_writes_total: createCounter('Writes skipped because the file already had this content.'),
-        obsidian_vault_store_conflicts_total: createCounter('Writes refused because the file was not the expected version.'),
-        obsidian_vault_store_disk_seconds_total: createCounter('Time spent reading and writing files on the disk.'),
-    };
+    const registry = new Registry();
+    const registers = [registry];
+    const reads = new Counter({
+        name: 'obsidian_vault_store_reads_total',
+        help: 'Files read from the vault.',
+        labelNames: ['source'],
+        registers,
+    });
+    const readBytes = new Counter({
+        name: 'obsidian_vault_store_read_bytes_total',
+        help: 'Bytes read from the vault.',
+        labelNames: ['source'],
+        registers,
+    });
+    const writes = new Counter({
+        name: 'obsidian_vault_store_writes_total',
+        help: 'Files created, replaced or removed in the vault.',
+        labelNames: [
+            'source',
+            'operation',
+        ],
+        registers,
+    });
+    const writtenBytes = new Counter({
+        name: 'obsidian_vault_store_written_bytes_total',
+        help: 'Bytes written to the vault.',
+        labelNames: ['source'],
+        registers,
+    });
+    const unchangedWrites = new Counter({
+        name: 'obsidian_vault_store_unchanged_writes_total',
+        help: 'Writes skipped because the file already had this content.',
+        labelNames: ['source'],
+        registers,
+    });
+    const conflicts = new Counter({
+        name: 'obsidian_vault_store_conflicts_total',
+        help: 'Writes refused because the file was not the expected version.',
+        labelNames: ['source'],
+        registers,
+    });
+    const diskSeconds = new Counter({
+        name: 'obsidian_vault_store_disk_seconds_total',
+        help: 'Time spent reading and writing files on the disk.',
+        labelNames: ['operation'],
+        registers,
+    });
 
     return {
         recordRead: ({
             source, bytes, seconds,
         }: { source: VaultSource; bytes: Bytes; seconds: Seconds }): void => {
-            add({
-                counter: counters.obsidian_vault_store_reads_total,
-                labels: `source="${source}"`,
-                value: 1,
-            });
-            add({
-                counter: counters.obsidian_vault_store_read_bytes_total,
-                labels: `source="${source}"`,
-                value: bytes,
-            });
-            add({
-                counter: counters.obsidian_vault_store_disk_seconds_total,
-                labels: 'operation="read"',
-                value: seconds,
-            });
+            reads.inc({ source });
+            readBytes.inc({ source }, bytes);
+            diskSeconds.inc({ operation: 'read' }, seconds);
         },
         recordWrite: ({
             source, operation, bytes, seconds,
@@ -74,50 +81,20 @@ export function createVaultStoreMetrics() {
             bytes: Bytes;
             seconds: Seconds;
         }): void => {
-            add({
-                counter: counters.obsidian_vault_store_writes_total,
-                labels: `source="${source}",operation="${operation}"`,
-                value: 1,
+            writes.inc({
+                source,
+                operation,
             });
-            add({
-                counter: counters.obsidian_vault_store_written_bytes_total,
-                labels: `source="${source}"`,
-                value: bytes,
-            });
-            add({
-                counter: counters.obsidian_vault_store_disk_seconds_total,
-                labels: `operation="${operation}"`,
-                value: seconds,
-            });
+            writtenBytes.inc({ source }, bytes);
+            diskSeconds.inc({ operation }, seconds);
         },
         recordUnchangedWrite: (source: VaultSource): void => {
-            add({
-                counter: counters.obsidian_vault_store_unchanged_writes_total,
-                labels: `source="${source}"`,
-                value: 1,
-            });
+            unchangedWrites.inc({ source });
         },
         recordConflict: (source: VaultSource): void => {
-            add({
-                counter: counters.obsidian_vault_store_conflicts_total,
-                labels: `source="${source}"`,
-                value: 1,
-            });
+            conflicts.inc({ source });
         },
-        render: (): string => {
-            const lines = getObjectEntries(counters).flatMap(([
-                name,
-                { help, series },
-            ]) => [
-                `# HELP ${name} ${help}`,
-                `# TYPE ${name} counter`,
-                ...[...series].map(([
-                    labels,
-                    value,
-                ]) => `${name}{${labels}} ${value}`),
-            ]);
-
-            return `${lines.join('\n')}\n`;
-        },
+        /** The counters in the Prometheus text format. */
+        render: (): Promise<string> => registry.metrics(),
     };
 }

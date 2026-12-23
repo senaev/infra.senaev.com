@@ -15,6 +15,9 @@ yet. Chosen by the agent:
   come with the first tools that need them (1.2 and 1.3).
 - The metrics are not on `/metrics` yet, because they would all be empty. They are added with 1.2.
 
+Asked by the owner in the review: reuse the metrics code of the other services. The counters use
+`prom-client`, the library and version of `nextjs-app`, instead of our own code.
+
 ## 2026-12-23 13:10 — `ob` stays in `/vault`, with a 1-second memory until it is removed
 
 Proposed by the owner in the chat, instead of a separate folder for `ob` (the record of 12:55): both

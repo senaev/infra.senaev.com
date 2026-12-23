@@ -543,7 +543,7 @@ describe('createVaultStore', () => {
             });
 
             await expect(lateReplacing).rejects.toMatchObject({ code: 'conflict' });
-            const metrics = store.renderMetrics();
+            const metrics = await store.renderMetrics();
             const lines = metrics.split('\n');
             const expectedLines = expect.arrayContaining([
                 '# TYPE obsidian_vault_store_reads_total counter',
