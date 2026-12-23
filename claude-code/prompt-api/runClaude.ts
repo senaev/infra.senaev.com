@@ -44,13 +44,19 @@ export type SpawnedClaude = {
     kill: () => void;
 };
 
-export type ClaudeSpawner = (args: string[]) => SpawnedClaude;
+/** An undefined `cwd` is the working folder of the server. */
+export type ClaudeSpawner = (args: string[], cwd: string | undefined) => SpawnedClaude;
+
+// The chats run here (`workdir` in start.sh). A resumed session does not return to its folder by
+// itself, so it is started here, not in the folder of the prompt API.
+const SESSIONS_DIRECTORY = '/code';
 
 // After SIGTERM, the time the CLI has to stop before SIGKILL.
 const KILL_GRACE_MS = 10_000;
 
-export const spawnClaude: ClaudeSpawner = (args) => {
+export const spawnClaude: ClaudeSpawner = (args, cwd) => {
     const child = spawn('claude', args, {
+        cwd,
         stdio: [
             'pipe',
             'pipe',
@@ -89,7 +95,7 @@ export const spawnClaude: ClaudeSpawner = (args) => {
 /**
  * Runs one prompt with `claude -p`, without approvals (the container is the sandbox), and
  * returns the final answer. The prompt goes through stdin, so its length is not limited by
- * the command line.
+ * the command line. With `sessionId`, the prompt is a new turn of that session.
  */
 export function createPromptRunner({
     spawnClaude: spawnProcess,
@@ -100,7 +106,9 @@ export function createPromptRunner({
     model: string;
     timeoutMs: number;
 }): PromptRunner {
-    return ({ prompt, jsonSchema }, signal) => new Promise((resolve, reject) => {
+    return ({
+        prompt, jsonSchema, sessionId,
+    }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
 
@@ -113,6 +121,13 @@ export function createPromptRunner({
                 '--json-schema',
                 JSON.stringify(jsonSchema),
             ];
+        const resumeArgs = sessionId === undefined
+            ? []
+            : [
+                '--resume',
+                sessionId,
+            ];
+        const cwd = sessionId === undefined ? undefined : SESSIONS_DIRECTORY;
         const child = spawnProcess([
             '--print',
             '--output-format',
@@ -122,7 +137,8 @@ export function createPromptRunner({
             '--model',
             model,
             ...schemaArgs,
-        ]);
+            ...resumeArgs,
+        ], cwd);
         let settled = false;
         // Why the run was stopped, when it was.
         let stopReason: string | undefined;
