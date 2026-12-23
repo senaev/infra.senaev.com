@@ -1,5 +1,21 @@
 # Worklog
 
+## 2026-12-23 13:10 — `ob` stays in `/vault`, with a 1-second memory until it is removed
+
+Proposed by the owner in the chat, instead of a separate folder for `ob` (the record of 12:55): both
+syncs work in `/vault` in parallel, the memory keeps a file for 1 second, and for one day only after `ob`
+is removed. It is simpler: no folder client and no second copy of the vault for `ob`.
+
+Added by the agent, to be approved with the pull request:
+
+- The second is counted from the read or write of the disk, not from the last use, and a write always
+  reads the disk first.
+- A scan every 5 seconds finds the changes by `ob`. The comment in `watchVaultForNoteChanges.ts` says that a
+  watcher stops reporting edits of a file after the service has replaced it.
+- The history saves each version when it appears, because `ob` replaces files without asking us.
+
+The numbers of the stages changed: the check of the Git backup is now 5.2.
+
 ## 2026-12-23 12:55 — One controller of the files, and the plan in stages
 
 Decided by the owner in the chat:

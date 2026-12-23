@@ -101,20 +101,21 @@ obsidian-sync
 
 ### Vault store: the only controller of the files
 
-Today each feature reads and writes files itself, in about 20 places, and `ob` is a second process that
-writes to the same folder. Both end: one module, the vault store, is the only code that reads and writes
-`/vault`. So the memory is always right, and a file in memory is used without looking at the disk.
+Today each feature reads and writes files itself, in about 20 places. They all move to one module, the
+vault store, which becomes the only code of the service that reads and writes `/vault`. The other
+writer, `ob`, stays until the last device has moved; see [below](#while-ob-still-runs). When it is gone,
+the memory is always right, and a file in memory is used without looking at the disk.
 
 - An ESLint rule forbids file access elsewhere in the service, with a list of exceptions.
 - One process: the Deployment has one replica with `strategy: Recreate`, so two never run together.
-- `ob` gets its own folder and becomes a client; see [below](#ob-during-the-move).
-- The store tells the sync index and the Telegram post sync about each change, so no file watcher is
-  needed.
-- At start, with an empty memory, the store compares the disk with the index once. While the service
-  runs, nobody edits `/vault` by hand on the node: such an edit is not seen until a restart and can be
-  overwritten. Use a device or the MCP tools.
+- The store tells the sync index and the Telegram post sync about each change that goes through it.
+- At start, with an empty memory, the store compares the disk with the index once. After `ob` is gone,
+  nobody edits `/vault` by hand on the node while the service runs: such an edit is not seen until a
+  restart and can be overwritten. Use a device or the MCP tools.
 
 ### Memory cache, inside the store
+
+This is the final state. While `ob` runs, the stricter rules of the next section apply.
 
 1. **Read:** if the file is in memory, return it. Otherwise read the disk, keep it, return it.
 2. **Write:** compare with the current contents, as in a read. If nothing changed, do not write.
@@ -129,20 +130,25 @@ writes to the same folder. Both end: one module, the vault store, is the only co
 A search reads every note, so after the first search all Markdown (9 MB) is in memory and the
 next ones do not read the disk.
 
-### `ob` during the move
+### While `ob` still runs
 
-While some devices still use Obsidian Sync, `ob` must run, but not in `/vault`:
+`ob` and our sync work in `/vault` in parallel until the last device has moved, so the memory cannot be
+trusted for long. Until then:
 
-```
-old devices ◄─► Obsidian Sync ◄─► ob ──► /vault-ob ◄─► folder client ◄─► sync server ──► vault store ──► /vault
-```
+- **A file stays in memory for 1 second,** counted from the moment it was read from the disk or
+  written, not from the last use. Otherwise a file that is read all the time would never be refreshed.
+- **A write always reads the current file from the disk first,** never from memory, so it cannot put an
+  old copy over a change by `ob`. A gap of some milliseconds stays, the same as today.
+- **A scan every 5 seconds** compares size and `mtime` of all files with the index, to find the changes by
+  `ob` and send them to the moved devices. It reads only changed files. A file watcher is not enough:
+  it misses changes of files that the service has replaced (see `watchVaultForNoteChanges.ts`).
+- **The history saves each version when it appears,** not when it is replaced: `ob` replaces a file
+  without asking us, and then the old text would be gone. It costs one more copy of the vault (70 MB).
+- **`ob` sees the changes of the moved devices** as local edits and uploads them, as it does now with the
+  edits by the MCP tools.
 
-- `ob` syncs its own folder, `/vault-ob`.
-- The folder client is our sync engine working on a plain folder, inside the container. For the server
-  it is one more device, so the same merge rules, versions and history apply to it.
-- It starts only after `ob` reports `Fully synced`, so a half-filled folder never looks like deletions.
-- This also tests the engine and the server on real changes before the first device moves.
-- With `ob`, the folder client and `/vault-ob` are removed.
+When `ob` is removed, the scan goes too, a write may use the memory, and the time becomes one day. The
+time is one setting, so going back is a small change.
 
 ### Sync server
 
@@ -239,14 +245,16 @@ files over 5 MB. It changes to 10 MB (with `OVERSIZE_THRESHOLD_BYTES` in `vaultI
 Each line with a number like 1.2 is one pull request, small enough to review. Each leaves the current
 sync working. A stage starts when the one before it works in production.
 
-**Stage 1. Vault store, without memory.** The behavior does not change.
+**Stage 1. Vault store.** The behavior does not change.
 
-- [ ] 1.1 The store module: read, write, create, move, delete, list, change events. Not used yet.
+- [ ] 1.1 The store module: read, write, create, move, delete, list, change events, and the metrics of
+  reads and writes. Not used yet.
 - [ ] 1.2 The MCP tools that read use it.
 - [ ] 1.3 The MCP tools that write use it, SQLite included.
 - [ ] 1.4 Everything else uses it: Telegram post sync, reminders, diary, short links, job search,
   milestones, public files. The ESLint rule is turned on.
-- [ ] 1.5 Metrics and dashboard row for reads and writes.
+- [ ] 1.5 The memory cache with a time of 1 second, its metrics, and the dashboard rows for the cache and
+  for reads and writes.
 
 **Stage 2. Sync engine** in senaev-utils. Not used yet.
 
@@ -256,53 +264,43 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 3. Sync server,** reachable only inside the container.
 
-- [ ] 3.1 The index and the comparison with the disk at start.
+- [ ] 3.1 The index, the comparison with the disk at start, and the scan every 5 seconds.
 - [ ] 3.2 The history, with its limits.
 - [ ] 3.3 The protocol.
 - [ ] 3.4 Protection from mass loss, metrics, dashboard rows and alerts.
 
-**Stage 4. One controller.**
+**Stage 4. Plugin client.**
 
-- [ ] 4.1 The folder client.
-- [ ] 4.2 `ob` moves to `/vault-ob`. From here only the store touches `/vault`. Rollback: `ob` back in
-  `/vault`, the folder client off.
-
-**Stage 5. Memory.**
-
-- [ ] 5.1 The cache in the store, with its metrics and dashboard row.
-
-**Stage 6. Plugin client.**
-
-- [ ] 6.1 The engine in the plugin, for notes and attachments, with the settings and the status. Tested
+- [ ] 4.1 The engine in the plugin, for notes and attachments, with the settings and the status. Tested
   on a separate test vault with a local server.
-- [ ] 6.2 `.obsidian/`.
-- [ ] 6.3 The public route and the token. The owner adds the token to Vault.
+- [ ] 4.2 `.obsidian/`.
+- [ ] 4.3 The public route and the token. The owner adds the token to Vault.
 
-**Stage 7. Move the devices one by one.** No device ever runs both syncs. Rollback for each: pause ours,
-reconnect Obsidian Sync.
+**Stage 5. Move the devices one by one.** These steps are not pull requests. No device ever runs both
+syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
-- [ ] 7.1 The first Android device: check that BRAT is installed, move it, use it for some days.
-- [ ] 7.2 The Mac: the same, and **check the Git backup, which runs there.** Before the move, note the
+- [ ] 5.1 The first Android device: check that BRAT is installed, move it, use it for some days.
+- [ ] 5.2 The Mac: the same, and **check the Git backup, which runs there.** Before the move, note the
   last commit. After it, change a note on Android and check that the next backup contains it, and that
   the backup has no mass deletions.
-- [ ] 7.3 The other devices.
+- [ ] 5.3 The other devices.
 
-**Stage 8. History and restore** in the plugin.
+**Stage 6. History and restore** in the plugin.
 
-- [ ] 8.1 The list of versions and deleted files, and the restore.
+- [ ] 6.1 The list of versions and deleted files, and the restore.
 
-**Stage 9. Remove Obsidian Sync,** after two weeks without problems on all devices.
+**Stage 7. Remove Obsidian Sync,** after two weeks without problems on all devices.
 
-- [ ] 9.1 Remove `ob`, the folder client, `/vault-ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`.
-  Raise the file size alert to 10 MB.
-- [ ] 9.2 The owner cancels the subscription.
+- [ ] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
+- [ ] 7.2 Raise the memory time to one day, let writes use the memory, and remove the 5-second scan.
+- [ ] 7.3 The owner cancels the subscription (not a pull request).
 
 ## Risks
 
-- **An old copy in memory** would be served and then written over a newer file. So the memory is turned
-  on only in stage 5, when nothing else writes to `/vault`.
-- **Stage 4 changes the path of every change** between the container and the current devices. A bug there
-  can reach all of them, so the mass deletion rule and the history come before it.
+- **An old copy in memory** would be served and then written over a newer file. So while `ob` runs, a
+  file stays in memory for 1 second and a write never trusts the memory. One day starts only in 7.2.
+- **Two syncs write to `/vault` during stage 5.** A mass deletion by one would reach the devices of the
+  other, so the mass deletion rule and the history are ready before the first device moves.
 - **Turning Obsidian Sync off on one device may turn it off on the others,** because
   `core-plugins.json` is synced. Disconnect the remote vault on the device instead of disabling the
   core plugin, and check this on the test vault first.
@@ -312,7 +310,7 @@ reconnect Obsidian Sync.
   Android forbids. The server rejects a new path that would collide with an existing one.
 - **Changes in `.obsidian/` have no documented event** in the plugin API, so the client scans that
   folder at start and on a timer.
-- **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 7.2.
+- **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 5.2.
 - **hetzner becomes the single point for sync.** When it is down, devices keep working offline and
   sync later.
 
@@ -324,7 +322,8 @@ reconnect Obsidian Sync.
    the logs and on the dashboard, and the local text is in the history.
 4. A diary record from the MCP tool arrives while the note is open and being edited: nothing is lost.
 5. An image, a canvas and a SQLite file sync with equal hashes.
-6. A second read of a file does not read the disk; a file not used for a day is not in memory.
+6. After stage 7, a second read of a file does not read the disk, and a file not used for a day is not
+   in memory.
 7. After a restart right after a write, the write is on the disk.
 8. A file over 10 MB syncs and raises the alert.
 9. After the token is replaced, the old one stops working at once.
