@@ -430,9 +430,11 @@ const DIARY_TRACKING_WORKFLOW = [
     'Set a score when the user gave its number or described it in words that match exactly one value of its note\'s table. When the words fit several values, leave it empty and offer only those values in step 5.',
     '3. Save every inferred value in one obsidian-diary_tracking_set call.',
     '4. Then show the user every changed value, one line each: the day, the item name, the old and the new value, and how it was inferred: quote the words of the record it came from.',
-    '5. Then ask about every item that is still empty, in one message with a block for each day that has such items:',
+    '5. Then ask about every item that is still empty, in one message.',
+    'When your client can show interactive inputs (checkboxes, choice buttons, forms), use them, so the user taps instead of typing: Yes / No for a check, its values for a score.',
+    'Any item can stay unanswered. Otherwise, ask in text, with a block for each day that has such items:',
     'the line "❓ Diary tracking:" (with the day when there are several days, e.g. "❓ Diary tracking, 2026-12-12:") and then a list with one question per item, e.g. "- Did you take a cold shower?".',
-    'When the records mention an item but do not settle it, quote the part that is about it in its question and mark a cut with "…", e.g. "- Did you make full body exercises? You said: \\"I did five pull ups…\\"".',
+    'In both, when the records mention an item but do not settle it, quote the part that is about it in its question and mark a cut with "…", e.g. "- Did you make full body exercises? You said: \\"I did five pull ups…\\"".',
     'For a score give the meaning of each value from its note, or only the values that fit what the user said. Save the answers with obsidian-diary_tracking_set.',
 ].join(' ');
 
