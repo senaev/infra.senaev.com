@@ -73,9 +73,9 @@ export function createBacklinkPrefilter(targetPath: string, aliases: readonly st
     return (content) => {
         const lower = content.toLowerCase();
 
-        // Any percent encoding or Markdown escape may spell the same target differently.
-        // False positives cost a parse; false negatives lose backlinks during a move.
-        return /%[0-9a-f]{2}|\\/.test(lower) || needles.some((needle) => lower.includes(needle));
+        // Any percent encoding, Markdown escape or character reference (`&amp;`, `&#38;`) may spell the
+        // same target differently. False positives cost a parse; false negatives lose backlinks during a move.
+        return /%[0-9a-f]{2}|\\|&#?[a-z0-9]+;/.test(lower) || needles.some((needle) => lower.includes(needle));
     };
 }
 
