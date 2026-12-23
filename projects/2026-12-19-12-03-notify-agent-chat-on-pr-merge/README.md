@@ -36,6 +36,14 @@
   `prompt-api/resumeSession.ts <session UUID> <message>`, tested by hand through node-shell. Only
   after the test shows where the turn appears, the GitHub webhook.
 - Only a UUID is accepted as the session, so it cannot be read as an option of the CLI.
+- The session ID may be public: it is an identifier, not a credential. A turn needs access to the
+  container or the mTLS certificate of cluster-helper.
+- The marker is not trusted by itself: anyone can copy an ID into the body of a pull request from
+  a fork, and the agents run without approvals. So the webhook:
+  - acts only when the head branch is in this repository, never on a fork;
+  - acts only when the author of the pull request is the owner's account;
+  - sends a fixed message with only the repository and the number of the pull request, never its
+    title, body or comments.
 
 ## Plan
 
@@ -48,8 +56,9 @@
    images.
 4. cluster-helper: a public `POST` route for the GitHub webhook (`pull_request`, `closed` with
    `merged: true`), checked with `X-Hub-Signature-256`. It reads the marker from the body of the
-   pull request and calls the prompt API of the agent with `sessionId`. Logs only the fields it
-   uses. Traefik route in `provisioning/helm/traefik/values.yaml`.
+   pull request, applies the rules of [Decisions](#decisions) and calls the prompt API of the
+   agent with `sessionId`. Tests cover a fork and another author. Logs only the fields it uses.
+   Traefik route in `provisioning/helm/traefik/values.yaml`.
 5. `AGENTS.md`: an agent that opens a pull request adds the marker with its session ID.
 6. The repository webhook in GitHub (by the user), then a test with a real merge.
 

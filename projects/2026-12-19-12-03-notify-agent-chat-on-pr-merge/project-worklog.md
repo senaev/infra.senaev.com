@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-23 13:18 — Session IDs may be public; the webhook does not trust the marker
+
+The user asked in the Claude Code chat if session IDs may be visible in the pull requests of a
+public repository, and agreed to the answer (2026-12-23): keep the marker in the body, because the
+ID gives no access by itself. The risk is a copied ID in a pull request from a fork, so the
+webhook ignores forks and other authors, and sends a fixed message without text from the pull
+request. Rejected: a private registry of pull request → session in cluster-helper. It needs one
+more endpoint and storage, and hides only which pull requests came from the same chat.
+
 ## 2026-12-19 12:03 — Resume CLI in both images; project created
 
 The user asked (in the Claude Code chat, 2026-12-19) for a project and, in the same pull request,
