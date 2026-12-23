@@ -49,10 +49,7 @@ it('serves the scrape metrics', async () => {
     servers.push(server);
     const store = new VaultStore(root);
 
-    registerVaultMetricsRoutes(server, {
-        root,
-        store,
-    });
+    registerVaultMetricsRoutes(server, store);
     await store.createFileManagerForSource('mcp').read({
         path: 'file.csv',
         maxBytes: MAX_FILE_BYTES,
@@ -78,11 +75,10 @@ it('indicates scan failure instead of serving stale inventory as healthy', async
         loggerInstance: logger,
     });
 
+    const store = new VaultStore(root);
+
     servers.push(server);
-    registerVaultMetricsRoutes(server, {
-        root,
-        store: new VaultStore(root),
-    });
+    registerVaultMetricsRoutes(server, store);
     const metrics = await server.inject({
         method: 'GET',
         url: '/metrics',

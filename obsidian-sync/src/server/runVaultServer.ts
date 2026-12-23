@@ -8,7 +8,6 @@ import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
 import { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
-import { PUBLIC_DIR } from '../vaultPaths';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
@@ -50,7 +49,6 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
     await registerVaultServerRoutes(server as unknown as FastifyInstance, {
-        root: OBSIDIAN_VAULT_PATH,
         store,
         diaryTrackingItemsWatch,
     });
@@ -59,10 +57,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
         port: PORT,
         host: HOST,
     });
-    logger.info({
-        port: PORT,
-        publicDir: PUBLIC_DIR,
-    }, '✅ Vault server listening');
+    logger.info({ port: PORT }, '✅ Vault server listening');
 
     return {
         close: async () => {

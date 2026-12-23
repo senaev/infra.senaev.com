@@ -103,7 +103,6 @@ beforeAll(async () => {
     }) as unknown as FastifyInstance;
 
     await registerVaultServerRoutes(server, {
-        root: OBSIDIAN_VAULT_PATH,
         store: new VaultStore(OBSIDIAN_VAULT_PATH),
         diaryTrackingItemsWatch: {
             track: () => undefined,

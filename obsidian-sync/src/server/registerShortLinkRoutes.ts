@@ -5,11 +5,11 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from '../logger';
 import { isAllowedShortLinkTarget } from '../short-links/shortLinksDatabase';
-import { createShortLink, getShortLinkUrl } from '../short-links/shortLinksStore';
+import type { ShortLinksStore } from '../short-links/shortLinksStore';
 
 const MAX_URL_LENGTH = 8192;
 
-export function registerShortLinkRoutes(server: Pick<FastifyInstance, 'get' | 'post'>): void {
+export function registerShortLinkRoutes(server: Pick<FastifyInstance, 'get' | 'post'>, shortLinks: ShortLinksStore): void {
     server.post<{ Body: unknown }>('/short_links', async (request, reply) => {
         const { body } = request;
 
@@ -52,7 +52,7 @@ export function registerShortLinkRoutes(server: Pick<FastifyInstance, 'get' | 'p
         let id: string;
 
         try {
-            id = await createShortLink(trimmedLink);
+            id = await shortLinks.create(trimmedLink);
         } catch (error) {
             if (isCommandErrorWithCode(error, 'conflict')) {
                 return reply.code(409).send({
@@ -93,7 +93,7 @@ export function registerShortLinkRoutes(server: Pick<FastifyInstance, 'get' | 'p
         let url: string | null;
 
         try {
-            url = await getShortLinkUrl(id);
+            url = await shortLinks.getUrl(id);
         } catch (error) {
             logger.error(error, '❌ Failed to read short_links file');
 
