@@ -389,7 +389,7 @@ export function createPublicRoutes({
 
         await server.register(githubEventRoute, {
             apiDomain: API_DOMAIN,
-            keys: githubActionsKeys,
+            githubActionsKeys,
             sendChatMessage,
         });
     };

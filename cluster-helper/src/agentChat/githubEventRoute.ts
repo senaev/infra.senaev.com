@@ -16,7 +16,7 @@ const CLAUDE_CHAT_PREFIX = 'claude:';
 
 export type GithubEventRouteOptions = {
     apiDomain: string;
-    keys: JWTVerifyGetKey;
+    githubActionsKeys: JWTVerifyGetKey;
     sendChatMessage: SendChatMessage;
 };
 
@@ -50,7 +50,7 @@ function createEventMessage(repository: string, fields: Record<string, unknown>)
  * The repository comes from the token, not from the body.
  */
 export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = (instance, {
-    apiDomain, keys, sendChatMessage,
+    apiDomain, githubActionsKeys, sendChatMessage,
 }, done) => {
     instance.post<{ Body: unknown }>(GITHUB_EVENT_PATH, { constraints: { host: apiDomain } }, async (request, reply) => {
         const token = parseBearerToken(request.headers.authorization);
@@ -65,7 +65,7 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
             repository = await verifyGithubActionsToken({
                 token,
                 audience: `https://${apiDomain}`,
-                keys,
+                keys: githubActionsKeys,
             });
         } catch (error) {
             request.log.warn({ error: stringifyUnknownError(error) }, '⛔ Rejected a token of GitHub Actions');

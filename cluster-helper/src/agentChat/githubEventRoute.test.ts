@@ -24,7 +24,7 @@ const BODY = {
 
 let githubKey: CryptoKey;
 let otherKey: CryptoKey;
-let keys: JWTVerifyGetKey;
+let githubActionsKeys: JWTVerifyGetKey;
 let server: FastifyInstance;
 let sendChatMessage: Mock<SendChatMessage>;
 
@@ -55,7 +55,7 @@ beforeAll(async () => {
 
     githubKey = githubKeys.privateKey;
     otherKey = otherKeys.privateKey;
-    keys = createLocalJWKSet({ keys: [publicJwk] });
+    githubActionsKeys = createLocalJWKSet({ keys: [publicJwk] });
 });
 
 beforeEach(async () => {
@@ -63,7 +63,7 @@ beforeEach(async () => {
     server = Fastify();
     await server.register(githubEventRoute, {
         apiDomain: API_DOMAIN,
-        keys,
+        githubActionsKeys,
         sendChatMessage,
     });
 });
