@@ -5,6 +5,7 @@ import {
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import { assertFilePath, hashBytes } from '../access/vaultFiles';
 import { normalizeVaultPath } from '../access/vaultAccess';
@@ -136,7 +137,13 @@ async function downloadFile(input: string, execution: CommandExecution): Promise
 }
 
 /** An early refusal, before the download; the write makes the race-free check. */
-async function assertNoFileAt(config: VaultToolsConfig, { path }: Input, execution: CommandExecution): Promise<void> {
+async function assertNoFileAt({
+    config, path, execution,
+}: {
+    config: VaultToolsConfig;
+    path: RelativePath;
+    execution: CommandExecution;
+}): Promise<void> {
     try {
         await config.files.stat({
             path,
@@ -156,7 +163,11 @@ async function assertNoFileAt(config: VaultToolsConfig, { path }: Input, executi
 
 async function upload(config: VaultToolsConfig, input: Input, execution: CommandExecution) {
     assertFilePath(config, input.path);
-    await assertNoFileAt(config, input, execution);
+    await assertNoFileAt({
+        config,
+        path: input.path,
+        execution,
+    });
     const content = await downloadFile(input.downloadUrl, execution);
 
     await config.files.write({
