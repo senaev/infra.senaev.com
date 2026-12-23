@@ -10,7 +10,6 @@ import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 
 import { normalizeVaultPath } from '../access/vaultAccess';
 import { readDownloadFile } from '../access/readDownloadBytes';
-import { assertFilePath } from '../access/vaultFiles';
 import { readVaultToolArguments } from '../toolArguments';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 import { readSqlStatementArguments } from '../queryWorker/sqlArguments';
@@ -105,7 +104,6 @@ async function readDatabase({
     maxBytes: Bytes;
     execution: CommandExecution;
 }) {
-    assertFilePath(config, path);
     const {
         bytes, hash, size,
     } = await readDownloadFile(config, path, execution, {
