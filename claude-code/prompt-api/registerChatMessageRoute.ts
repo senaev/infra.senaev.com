@@ -1,14 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
+import {
+    CHAT_MESSAGE_PATH, type ChatMessage, isClaudeChatId,
+} from 'senaev-utils/src/promptApi/chatMessageContract';
 import { MAX_PROMPT_LENGTH } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import type { ChatMessage, ChatMessageSender } from './sendChatMessage';
-
-// `claude --cloud` starts a new chat when its value is not a chat ID, so the ID is checked first.
-const CHAT_ID_PATTERN = /^session_[0-9a-zA-Z]+$/;
+import type { ChatMessageSender } from './sendChatMessage';
 
 function parseChatMessage(body: unknown): ChatMessage | undefined {
     if (!isObject(body)) {
@@ -16,7 +16,7 @@ function parseChatMessage(body: unknown): ChatMessage | undefined {
     }
 
     const { chatId, text } = body;
-    const isChatIdValid = isString(chatId) && CHAT_ID_PATTERN.test(chatId);
+    const isChatIdValid = isString(chatId) && isClaudeChatId(chatId);
     const isTextValid = isString(text) && text.trim() !== '' && text.length <= MAX_PROMPT_LENGTH;
 
     if (!isChatIdValid || !isTextValid) {
@@ -36,7 +36,7 @@ export function registerChatMessageRoute({
     sendChatMessage: ChatMessageSender;
     logger: Pick<Logger, 'info' | 'error'>;
 }): void {
-    server.post<{ Body: unknown }>('/chat-message', async (request, reply) => {
+    server.post<{ Body: unknown }>(CHAT_MESSAGE_PATH, async (request, reply) => {
         const chatMessage = parseChatMessage(request.body);
 
         if (chatMessage === undefined) {
