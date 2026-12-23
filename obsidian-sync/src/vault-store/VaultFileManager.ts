@@ -1,10 +1,12 @@
+import type { Stats } from 'node:fs';
 import {
-    link, lstat, stat, unlink,
+    link, lstat, readdir, stat, unlink,
 } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { decodeTextFile } from 'senaev-utils/src/files/readTextFile';
 import {
     assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
 } from 'senaev-utils/src/files/rootRelativePath';
@@ -25,9 +27,20 @@ import {
     assertByteHash, hashBytes, readFileBytes,
 } from '../vault-tools/access/vaultFiles';
 
+import { type FilePart, readFilePart } from './readFilePart';
 import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
+
+export type VaultFileStats = {
+    size: Bytes;
+    modifiedAt: Date;
+};
+
+export type VaultFolderEntry = {
+    path: RelativePath;
+    type: 'folder' | 'file';
+};
 
 export type VaultChange = {
     path: RelativePath;
@@ -111,18 +124,86 @@ export class VaultFileManager {
         assertPlainPath(options.path);
         const startedAt = performance.now();
         const { bytes } = await this.readFromDisk(options);
-        const duration = millisecondsSince(startedAt);
 
-        this.metrics.recordRead({
-            source: this.source,
-            bytes: bytes.byteLength,
-            duration,
-        });
+        this.reportRead(bytes.byteLength, startedAt);
 
         return bytes;
     }
 
-    /** Fails with `not_found` when there is no such folder. */
+    /** Like `read`, but also fails when the file is not text; see `decodeTextFile`. */
+    public async readText(options: FileTarget & { maxBytes: Bytes }): Promise<string> {
+        const bytes = await this.read(options);
+
+        return decodeTextFile(bytes, options.maxBytes);
+    }
+
+    /**
+     * A part of a file, with the size and the hash of the whole file, for files too large to keep in
+     * memory. `maxBytes` limits the whole file. Fails with `not_found` when there is no such file.
+     */
+    public async readPart({
+        path, offset, length, maxBytes, execution,
+    }: FileTarget & { offset: Bytes; length: Bytes; maxBytes: Bytes }): Promise<FilePart> {
+        assertPlainPath(path);
+        const startedAt = performance.now();
+        const part = await this.withExistingFile({
+            path,
+            execution,
+            run: (absolutePath) => readFilePart({
+                absolutePath,
+                offset,
+                length,
+                maxBytes,
+                execution,
+            }),
+        });
+
+        this.reportRead(part.size, startedAt);
+
+        return part;
+    }
+
+    /** Fails with `not_found` when there is no such file. */
+    public async stat({ path, execution }: FileTarget): Promise<VaultFileStats> {
+        assertPlainPath(path);
+
+        const { size, mtime } = await this.withExistingFile({
+            path,
+            execution,
+            run: (_absolutePath, stats) => Promise.resolve(stats),
+        });
+
+        return {
+            size,
+            modifiedAt: mtime,
+        };
+    }
+
+    /**
+     * The files and folders directly in `folder`, in no particular order, without symbolic links.
+     * Fails with `not_found` when there is no such folder.
+     */
+    public async listFolder({ folder, execution }: { folder: RelativePath; execution: CommandExecution }): Promise<VaultFolderEntry[]> {
+        assertPlainPath(folder);
+        const absolutePath = await this.assertFolder({
+            path: folder,
+            execution,
+        });
+        const entries = await readdir(absolutePath, { withFileTypes: true });
+
+        execution.throwIfAborted();
+
+        return entries
+            .filter((entry) => entry.isDirectory() || entry.isFile())
+            .map((entry) => {
+                return {
+                    path: posix.join(folder, entry.name),
+                    type: entry.isDirectory() ? 'folder' : 'file',
+                };
+            });
+    }
+
+    /** Every file below `folder`, at any depth. Fails with `not_found` when there is no such folder. */
     public async list({
         folder, filters, execution,
     }: {
@@ -177,9 +258,25 @@ export class VaultFileManager {
         });
     }
 
-    private async readFromDisk({
+    private readFromDisk({
         path, execution, maxBytes,
     }: FileTarget & { maxBytes: Bytes }): Promise<{ absolutePath: AbsolutePath; bytes: Buffer }> {
+        return this.withExistingFile({
+            path,
+            execution,
+            run: async (absolutePath) => {
+                return {
+                    absolutePath,
+                    bytes: await readFileBytes(absolutePath, execution, maxBytes),
+                };
+            },
+        });
+    }
+
+    /** Runs `run` for a regular file, and fails with `not_found` when it is missing or disappears meanwhile. */
+    private async withExistingFile<T>({
+        path, execution, run,
+    }: FileTarget & { run: (absolutePath: AbsolutePath, stats: Stats) => Promise<T> }): Promise<T> {
         try {
             const absolutePath = await assertNoSymlinkOnPath({
                 root: this.root,
@@ -192,10 +289,7 @@ export class VaultFileManager {
                 throw new CommandError('not_found', 'Path is not a regular file');
             }
 
-            return {
-                absolutePath,
-                bytes: await readFileBytes(absolutePath, execution, maxBytes),
-            };
+            return await run(absolutePath, stats);
         } catch (error) {
             execution.throwIfAborted();
             if (isNotFoundError(error)) {
@@ -226,7 +320,7 @@ export class VaultFileManager {
     }
 
     /** `walkDirectory` skips the symbolic links it finds, but follows one in the path of its start folder. */
-    private async assertFolder({ path, execution }: FileTarget): Promise<void> {
+    private async assertFolder({ path, execution }: FileTarget): Promise<AbsolutePath> {
         try {
             const absolutePath = await assertNoSymlinkOnPath({
                 root: this.root,
@@ -236,12 +330,14 @@ export class VaultFileManager {
             const stats = await stat(absolutePath);
 
             if (!stats.isDirectory()) {
-                throw new CommandError('not_found', 'Path is not a folder');
+                throw new CommandError('not_found', `"${path}" is not a folder`);
             }
+
+            return absolutePath;
         } catch (error) {
             execution.throwIfAborted();
             if (isNotFoundError(error)) {
-                throw new CommandError('not_found', 'Folder does not exist');
+                throw new CommandError('not_found', `Folder "${path}" does not exist`);
             }
 
             throw error;
@@ -454,6 +550,16 @@ export class VaultFileManager {
 
             throw error;
         }
+    }
+
+    private reportRead(bytes: Bytes, startedAt: Milliseconds): void {
+        const duration = millisecondsSince(startedAt);
+
+        this.metrics.recordRead({
+            source: this.source,
+            bytes,
+            duration,
+        });
     }
 
     private reportWrite({

@@ -1,7 +1,4 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
 import { type ReminderNote, type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { definesDailyNoteContent } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
@@ -10,6 +7,7 @@ import { type DiaryTrackingItem, diaryTrackingItems } from 'senaev-utils/src/obs
 
 import { logger } from '../../logger';
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
+import { readNotes } from '../access/readNotes';
 import { isNotePath } from '../access/vaultAccess';
 import { walkVault } from '../access/walkVault';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
@@ -20,26 +18,25 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
  */
 export async function readDailyContentSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
     const { files, errors } = await walkVault(config, '', execution);
-    const notePaths = files.filter((path) => isNotePath(config, path));
+    const notePaths = files.filter((path) => isNotePath(config, path) && !path.startsWith(`${config.diaryFolder}/`));
     const notes: ReminderNote[] = [];
 
     for (const { path } of errors) {
         logger.warn({ path }, 'Could not search folder for diary checks and scores');
     }
 
-    for (const path of notePaths) {
-        if (path.startsWith(`${config.diaryFolder}/`)) {
-            continue;
-        }
+    const { contents, errors: readErrors } = await readNotes(config, notePaths, execution);
 
+    for (const { path } of readErrors) {
+        logger.warn({ path }, 'Could not read note for diary checks and scores');
+    }
+
+    for (const [
+        path,
+        content,
+    ] of contents) {
         await execution.checkpoint();
         try {
-            const absolutePath = join(config.root, path);
-            const content = await readTextFile({
-                path: absolutePath,
-                execution,
-                maxBytes: MAX_FILE_BYTES,
-            });
             const frontmatter = parseNoteFrontmatter(content);
 
             if (frontmatter && definesDailyNoteContent(frontmatter)) {
@@ -49,7 +46,6 @@ export async function readDailyContentSource(config: VaultToolsConfig, execution
                 });
             }
         } catch {
-            execution.throwIfAborted();
             logger.warn({ path }, 'Could not read frontmatter for diary checks and scores');
         }
     }

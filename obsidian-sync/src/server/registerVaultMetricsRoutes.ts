@@ -1,17 +1,22 @@
 import type { FastifyInstance } from 'fastify';
+import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 
 import { logger } from '../logger';
 import { renderVaultMetrics, scanVaultInventory } from '../telemetry/vaultInventory';
+import type { VaultStore } from '../vault-store/VaultStore';
 
 const METRICS_CACHE_MS = 15_000;
 
-export function registerVaultMetricsRoutes(server: Pick<FastifyInstance, 'get'>, root: string): void {
+export function registerVaultMetricsRoutes(server: Pick<FastifyInstance, 'get'>, { root, store }: {
+    root: AbsolutePath;
+    store: Pick<VaultStore, 'renderMetrics'>;
+}): void {
     let lastScanAt = 0;
     let lastSuccessfulScan = 0;
     let lastMetrics: string | undefined;
     let running: Promise<string> | undefined;
 
-    const metrics = (): Promise<string> => {
+    const inventoryMetrics = (): Promise<string> => {
         if (lastMetrics && Date.now() - lastScanAt < METRICS_CACHE_MS) {
             return Promise.resolve(lastMetrics);
         }
@@ -46,9 +51,12 @@ export function registerVaultMetricsRoutes(server: Pick<FastifyInstance, 'get'>,
         return running;
     };
 
-    server.get('/metrics', (_request, reply) => {
+    server.get('/metrics', async (_request, reply) => {
         reply.type('text/plain; version=0.0.4; charset=utf-8');
 
-        return metrics();
+        const inventory = await inventoryMetrics();
+        const storeMetrics = await store.renderMetrics();
+
+        return `${inventory}${storeMetrics}`;
     });
 }

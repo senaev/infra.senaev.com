@@ -1,5 +1,6 @@
+import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     DIARY_TRACKING_LOOKBACK_DAYS,
@@ -15,9 +16,8 @@ import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultTo
 
 import { logger } from '../../logger';
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
+import { assertNotePath } from '../access/vaultAccess';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
-
-import { findExistingNote } from './findExistingNote';
 
 export type OpenTrackingDay = {
     date: string;
@@ -39,21 +39,20 @@ export type OpenTracking = {
  */
 async function readDailyFrontmatter(config: VaultToolsConfig, path: string, execution: CommandExecution) {
     try {
-        const absolutePath = await findExistingNote(config, path, execution);
-
-        if (absolutePath === undefined) {
-            return undefined;
-        }
-
-        const content = await readTextFile({
-            path: absolutePath,
-            execution,
+        assertNotePath(config, path);
+        const content = await config.files.readText({
+            path,
             maxBytes: MAX_FILE_BYTES,
+            execution,
         });
 
         return parseNoteFrontmatter(content) ?? undefined;
-    } catch {
+    } catch (error) {
         execution.throwIfAborted();
+        if (error instanceof CommandError && error.code === 'not_found') {
+            return undefined;
+        }
+
         logger.warn({ path }, 'Could not read frontmatter for diary tracking');
 
         return undefined;

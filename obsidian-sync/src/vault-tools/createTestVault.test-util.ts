@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
+import { VaultStore } from '../vault-store/VaultStore';
+
 import { createVaultToolsConfig, type VaultToolsConfig } from './vaultToolsConfig';
 
 export type TestVault = {
@@ -33,8 +35,10 @@ export async function createTestVault(files: Record<string, string | Uint8Array>
         await writeFile(targetPath, content, 'utf8');
     }
 
+    const fileManager = new VaultStore(root).createFileManagerForSource('mcp');
+
     return {
-        config: createVaultToolsConfig(root),
+        config: createVaultToolsConfig(root, fileManager),
         path: (relativePath) => join(root, relativePath),
         remove: () => rm(root, {
             recursive: true,

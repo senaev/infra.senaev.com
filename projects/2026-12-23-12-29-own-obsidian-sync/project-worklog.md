@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-23 17:51 — The MCP tools read through the store (step 1.2)
+
+The tools that read, list, search, download and query SQLite use the store, and `/metrics` shows its
+counters. Chosen by the agent:
+
+- The store got `readText`, `readPart` (a part of a file with the size and hash of the whole file, for
+  downloads), `stat` and `listFolder`.
+- The scans of many notes (search, links, diary) read 32 notes at once, as the reminders already did. One
+  read through the store takes about twice as long as before, because the store checks for symbolic links.
+  On a local disk with 3,800 notes the one-by-one scan took about 0.39 s before, 0.77 s through the store,
+  and 0.32 s through the store with 32 reads at once. Production is not measured yet.
+- Everything that uses the config of the MCP tools counts as `mcp` in the metrics, the diary tracking
+  items included, until 1.4 gives them their own source.
+
 ## 2026-12-23 13:21 — The vault store module (step 1.1)
 
 The owner approved the design (#591). The module is `obsidian-sync/src/vault-store/`; nothing uses it

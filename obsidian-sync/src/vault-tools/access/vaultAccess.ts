@@ -42,33 +42,9 @@ export function isNotePath(config: VaultToolsConfig, relativePath: string): bool
     return isVisibleFile(config, relativePath) && relativePath.endsWith(config.noteExtension);
 }
 
-/** Resolves a folder that must exist and be visible. `''` is the vault root. */
-export async function resolveExistingFolder(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
-    execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath);
+export function assertVisibleFolder(config: VaultToolsConfig, relativePath: string): void {
     if (isExcludedFolder(config, relativePath)) {
         throw new CommandError('forbidden_path', `Folder "${relativePath}" is excluded from the vault tools`);
-    }
-
-    try {
-        const absolutePath = await assertNoSymlinkOnPath({
-            root: config.root,
-            relativePath,
-            execution,
-        });
-
-        if (!(await stat(absolutePath)).isDirectory()) {
-            throw new CommandError('not_found', `"${relativePath}" is not a folder`);
-        }
-
-        return absolutePath;
-    } catch (error) {
-        execution.throwIfAborted();
-        if (isNotFoundError(error)) {
-            throw new CommandError('not_found', `Folder "${relativePath}" does not exist`);
-        }
-
-        throw error;
     }
 }
 

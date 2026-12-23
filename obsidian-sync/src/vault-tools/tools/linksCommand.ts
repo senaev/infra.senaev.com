@@ -4,7 +4,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { type ExtractedLink, extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
 import { readVaultNotes } from '../access/readVaultNotes';
-import { normalizeVaultPath, resolveExistingNote } from '../access/vaultAccess';
+import { assertNotePath, normalizeVaultPath } from '../access/vaultAccess';
 import {
     createLinkIndex, type LinkIndex, type LinkResolution, resolveLink,
 } from '../markdown/resolveLink';
@@ -97,7 +97,12 @@ export async function linksCommand(config: VaultToolsConfig, input: LinksCommand
         direction, offset, limit,
     } = input;
 
-    await resolveExistingNote(config, path, execution);
+    assertNotePath(config, path);
+    // Fails for a missing note before the whole vault is read.
+    await config.files.stat({
+        path,
+        execution,
+    });
 
     const {
         files, contents, aliasesByNote, scan,

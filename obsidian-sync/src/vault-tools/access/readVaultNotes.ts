@@ -1,12 +1,9 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
 import { readAliases, splitNote } from '../markdown/frontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
+import { readNotes } from './readNotes';
 import { isNotePath } from './vaultAccess';
 import { type PathError, walkVault } from './walkVault';
 
@@ -30,32 +27,17 @@ export type VaultNotes = {
 export async function readVaultNotes(config: VaultToolsConfig, execution: CommandExecution): Promise<VaultNotes> {
     const walk = await walkVault(config, '', execution);
     const notePaths = walk.files.filter((file) => isNotePath(config, file));
-    const contents = new Map<string, string>();
+    const { contents, errors: readErrors } = await readNotes(config, notePaths, execution);
     const aliasesByNote = new Map<string, string[]>();
-    const readErrors: PathError[] = [];
 
-    for (const notePath of notePaths) {
+    for (const [
+        notePath,
+        content,
+    ] of contents) {
         await execution.checkpoint();
-        try {
-            const absolutePath = join(config.root, notePath);
+        const aliases = readAliases(splitNote(content).frontmatter);
 
-            const content = await readTextFile({
-                path: absolutePath,
-                execution,
-                maxBytes: MAX_FILE_BYTES,
-            });
-
-            contents.set(notePath, content);
-            const aliases = readAliases(splitNote(content).frontmatter);
-
-            aliasesByNote.set(notePath, aliases);
-        } catch (error) {
-            execution.throwIfAborted();
-            readErrors.push({
-                path: notePath,
-                message: stringifyUnknownError(error),
-            });
-        }
+        aliasesByNote.set(notePath, aliases);
     }
 
     return {
