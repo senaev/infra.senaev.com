@@ -58,28 +58,3 @@ export function parsePromptApiRequest(body: unknown): PromptApiRequest | undefin
         sessionId,
     };
 }
-
-/**
- * The request of the resume command of an LLM workspace, from its command line arguments
- * `<session UUID> <message>`, or `undefined` when they are not valid.
- */
-export function parseResumeSessionArgs(args: string[]): PromptApiRequest | undefined {
-    if (args.length !== 2) {
-        return undefined;
-    }
-
-    const [
-        sessionId,
-        message,
-    ] = args;
-
-    // Without a session, the message would run in a new session.
-    if (!isUuid(sessionId)) {
-        return undefined;
-    }
-
-    return parsePromptApiRequest({
-        prompt: message,
-        sessionId,
-    });
-}
