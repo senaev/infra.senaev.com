@@ -305,14 +305,10 @@ describe('diaryAppendTool', () => {
             if (error === undefined) {
                 outcomes.push('written');
                 expect(content, `edit at checkpoint ${k}`).toMatch(withRecord);
-            } else if (content === original + edit) {
-                outcomes.push('conflict before the write');
-                expect(error, `edit at checkpoint ${k}`).toMatchObject({ code: 'conflict' });
             } else {
-                // The record was already written, and the check after the write found the edit: both stay.
-                outcomes.push('conflict after the write');
+                outcomes.push('conflict');
                 expect(error, `edit at checkpoint ${k}`).toMatchObject({ code: 'conflict' });
-                expect(content, `edit at checkpoint ${k}`).toMatch(withRecord);
+                expect(content, `edit at checkpoint ${k}`).toBe(original + edit);
             }
 
             await vault?.remove();
@@ -320,8 +316,42 @@ describe('diaryAppendTool', () => {
         }
 
         expect(outcomes).toContain('written');
-        expect(outcomes).toContain('conflict before the write');
-        expect(outcomes).toContain('conflict after the write');
+        expect(outcomes).toContain('conflict');
+    });
+
+    it('writes no note when one of them changed after it was read', async () => {
+        const { config, path } = await vaultWith({
+            [DAY]: 'Text\n',
+            [OTHER_DAY]: 'Other\n',
+        });
+        const dayPath = path(DAY);
+        const otherDayPath = path(OTHER_DAY);
+        const write = config.files.write.bind(config.files);
+
+        vi.spyOn(config.files, 'write').mockImplementation(async (options) => {
+            await appendFile(otherDayPath, 'Edited in Obsidian\n');
+            await write(options);
+        });
+
+        const diaryAppendResult = diaryAppendTool(config, {
+            records: [
+                {
+                    date: '2026-11-18',
+                    text: 'x',
+                },
+                {
+                    date: '2026-11-17',
+                    text: 'y',
+                },
+            ],
+        });
+
+        await expect(diaryAppendResult).rejects.toMatchObject({ code: 'conflict' });
+        const dayContents = await readFile(dayPath, 'utf8');
+        const otherDayContents = await readFile(otherDayPath, 'utf8');
+
+        expect(dayContents).toBe('Text\n');
+        expect(otherDayContents).toBe('Other\nEdited in Obsidian\n');
     });
 
     it('returns the empty tracking items of the week before, of the record days and of today by the part of the day', async () => {

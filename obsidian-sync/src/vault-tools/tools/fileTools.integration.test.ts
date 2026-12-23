@@ -30,7 +30,7 @@ afterEach(async () => {
 });
 
 describe('file upload', () => {
-    it('streams original binary bytes to nested folders and refuses overwrite', async () => {
+    it('saves the original binary bytes in nested folders and refuses overwrite', async () => {
         vault = await createTestVault({});
         const bytes = Buffer.from([
             0,
@@ -100,23 +100,33 @@ describe('file upload', () => {
             await expect(uploadResult).rejects.toMatchObject({ code: 'forbidden_path' });
         }
 
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('does not write through a symbolic link', async () => {
+        vault = await createTestVault({});
         const aliasPath = vault.path('alias');
 
         await symlink(vault.config.root, aliasPath);
-        const uploadResult2 = uploadTool(vault.config, {
+        const fetchMock = vi.fn().mockResolvedValue(new Response('x'));
+
+        vi.stubGlobal('fetch', fetchMock);
+        const uploadResult = uploadTool(vault.config, {
             path: 'alias/a.csv',
             file,
         });
 
-        await expect(uploadResult2).rejects.toMatchObject({ code: 'forbidden_path' });
-        expect(fetchMock).not.toHaveBeenCalled();
+        await expect(uploadResult).rejects.toMatchObject({ code: 'forbidden_path' });
+        const entries = await readdir(vault.config.root);
+
+        expect(entries).toEqual(['alias']);
     });
 
     it.each([
         'http://localhost/admin',
         'https://sdmntpr-attacker.s3.amazonaws.com/a',
         'https://oaisdmntprattacker.blob.core.windows.net/a',
-    ])('rejects redirect to %s and removes temporary files', async (location) => {
+    ])('rejects redirect to %s and leaves no file', async (location) => {
         vault = await createTestVault({});
         const fetchMock = vi.fn().mockResolvedValue(new Response(null, {
             status: 302,
@@ -171,7 +181,7 @@ describe('file upload', () => {
         expect(entries).toEqual([]);
     });
 
-    it('sanitizes failed/expired download URLs and removes incomplete data', async () => {
+    it('sanitizes failed/expired download URLs and leaves no file', async () => {
         vault = await createTestVault({});
         const mockRejectedValueResult = vi.fn().mockRejectedValue(new Error(file.download_url));
 

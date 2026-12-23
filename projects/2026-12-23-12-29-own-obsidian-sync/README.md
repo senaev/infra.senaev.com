@@ -2,8 +2,8 @@
 
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
-**Status:** the owner approved the design. Stage 1 is in progress: the MCP tools read through the store
-(1.2), and the MCP tools that write (1.3) are next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
+**Status:** the owner approved the design. Stage 1 is in progress: the MCP tools read and write
+through the store (1.2 and 1.3), and everything else (1.4) is next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 ## Goal
 
@@ -250,7 +250,7 @@ sync working. A stage starts when the one before it works in production.
 - [x] 1.1 The store module: read, write, create, move, delete, list, change events, and the metrics of
   reads and writes. Not used yet.
 - [x] 1.2 The MCP tools that read use it.
-- [ ] 1.3 The MCP tools that write use it, SQLite included.
+- [x] 1.3 The MCP tools that write use it, SQLite included.
 - [ ] 1.4 Everything else uses it: Telegram post sync, reminders, diary, short links, job search,
   milestones, public files. The ESLint rule is turned on.
 - [ ] 1.5 The memory cache with a time of 1 second, its metrics, and the dashboard rows for the cache and

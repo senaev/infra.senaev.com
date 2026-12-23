@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-23 19:15 — The MCP tools write through the store (step 1.3)
+
+Step 1.2 works in production: a search of the whole vault (3,968 notes) takes 1.7–2.2 s, and it took
+2.4–3.7 s earlier the same day. Now the tools that write use the store too, SQLite included. Each command
+prepares its changes in memory and makes them in one `write`. Chosen by the agent:
+
+- A command that changes several notes (move, diary records, tracking values) checks all of them before it
+  writes the first one.
+- A note is not read back after the write. The next edit still finds any other change, because it needs
+  the hash of the version it changes.
+- An upload is kept in memory (25 MiB at most) instead of a temporary file in the vault.
+- A move of a note creates the new file first and removes the old one last, as before, so a failure
+  leaves a duplicate and never loses the note.
+
 ## 2026-12-23 17:51 — The MCP tools read through the store (step 1.2)
 
 The tools that read, list, search, download and query SQLite use the store, and `/metrics` shows its

@@ -1,25 +1,18 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { CommandError } from 'senaev-utils/src/commands/CommandError';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import {
-    assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES, readTextFile,
-} from 'senaev-utils/src/files/readTextFile';
-import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
-import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
 import { dailyNotePath, initializeDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     appendDiaryRecords, DIARY_RECORD_END, DIARY_RECORD_MIC, formatDiaryRecordStart,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
-import { createFileIfNotExists } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
-import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
-import { prepareNewNote } from '../access/vaultAccess';
+import type { VaultWrite } from '../../vault-store/VaultFileManager';
 import { readDailyContentSource, readTrackingItems } from '../diaryTracking/dailyContentSource';
-import { findExistingNote } from '../diaryTracking/findExistingNote';
 import { readOpenTracking } from '../diaryTracking/openTrackingItems';
+import { readDailyNote } from '../diaryTracking/readDailyNote';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 export type DiaryRecordInput = {
@@ -32,113 +25,62 @@ export type DiaryAppendCommandInput = {
     records: readonly DiaryRecordInput[];
 };
 
-type PlannedNote = {
-    path: string;
-    /** `undefined` for a note that does not exist yet. */
-    absolutePath: string | undefined;
-    before: string;
-    after: string;
+/** Plans the new text of one daily note, which starts from the template when it is missing. */
+async function planNote({
+    config, path, records, source, execution,
+}: {
+    config: VaultToolsConfig;
+    path: RelativePath;
     records: readonly string[];
-};
-
-/** Reads the daily note of the day, or starts it from the template when it is missing. */
-async function planNote(
-    config: VaultToolsConfig,
-    [
+    source: ReminderSource;
+    execution: CommandExecution;
+}) {
+    const existing = await readDailyNote({
+        config,
         path,
-        records]: [string, readonly string[]
-    ],
-    execution: CommandExecution,
-    source: ReminderSource
-): Promise<PlannedNote> {
-    const existing = await findExistingNote(config, path, execution);
-    const before = existing === undefined
-        ? ''
-        : await readTextFile({
-            path: existing,
-            execution,
-            maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
-        });
+        execution,
+    });
+    const before = existing ?? '';
     const initialized = initializeDailyNote(path, before, source);
     const after = appendDiaryRecords(initialized, records);
 
     // Checked while planning, so an invalid record fails the call before any note is written.
     assertWritableText(after);
 
-    return {
-        path,
-        absolutePath: existing,
-        before,
-        after,
-        records,
-    };
-}
-
-/**
- * Writes the planned note. An existing note goes through `updateTextFileExclusively`: when Obsidian or
- * anything else changed it since the plan, the call fails with `conflict` and the note keeps
- * that change, and the note is read back after the write to check it.
- */
-async function writeNote(config: VaultToolsConfig, note: PlannedNote, execution: CommandExecution) {
-    const result = async () => {
-        return {
-            path: note.path,
-            created: note.absolutePath === undefined,
-            records: note.records.length,
-            ...await createFileDiffAsync(note.path, note.before, note.after, execution),
-        };
-    };
-
-    if (note.absolutePath !== undefined) {
-        const diff = await result();
-
-        await updateTextFileExclusively({
-            absolutePath: note.absolutePath,
-            update: (current) => {
-                if (current !== note.before) {
-                    throw new CommandError('conflict', `The daily note "${note.path}" changed while the diary records were written; nothing was written to it, retry`);
-                }
-
-                return note.after;
-            },
-            execution,
-        });
-
-        return diff;
-    }
-
-    const diff = await result();
-    // The folders of a new note are created only now, after every note of the call is ready.
-    const absolutePath = await prepareNewNote(config, note.path, execution);
-
-    const created = createFileIfNotExists({
-        absolutePath,
-        content: note.after,
-        signal: execution.signal,
-    });
-
-    await created.catch((error: unknown) => {
-        execution.throwIfAborted();
-        if (isAlreadyExistsError(error)) {
-            throw new CommandError('conflict', `The daily note "${note.path}" was created by someone else meanwhile; nothing was written to it, retry`);
+    const content = Buffer.from(after);
+    const write: VaultWrite = existing === undefined
+        ? {
+            operation: 'create',
+            path,
+            content,
         }
+        : {
+            operation: 'replace',
+            path,
+            content,
+            expectedHash: hashContent(existing),
+        };
 
-        throw error;
-    });
-    execution.updateChangedFilesList(note.path);
-
-    return diff;
+    return {
+        write,
+        result: {
+            path,
+            created: existing === undefined,
+            records: records.length,
+            ...await createFileDiffAsync(path, before, after, execution),
+        },
+    };
 }
 
 /**
  * Writes each diary record straight at the end of the daily note of its day. A missing daily note
  * is created from the same template as the Obsidian plugin uses.
  *
- * Every note is prepared in memory first, so an expected error, e.g. a record that is not valid text,
- * fails the whole call before anything is written. A blind insert on
- * purpose, unlike obsidian-patch: a record never changes existing text, so it needs no hash.
- * When a note changed after it was read, or the call is cancelled while writing, the
- * records can be left in only some of the notes.
+ * Every note is prepared in memory first, and all of them are written in one `write`. So nothing is
+ * written when a record is not valid text, or when a note changed after it was read, and a retry does
+ * not add the records twice. A blind insert on purpose, unlike obsidian-patch: a record never changes
+ * existing text, so the caller gives no hash. When the call is cancelled while writing, the records
+ * can be left in only some of the notes.
  */
 export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryAppendCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
@@ -166,40 +108,29 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
         lastRecords[lastRecords.length - 1] += DIARY_RECORD_END;
     }
 
-    const paths = [...recordsByPath.keys()];
-
     // It reads the whole vault. Both the template of a new daily note and the tracking items need it.
     const source = await readDailyContentSource(config, execution);
-    // Every note is reserved before it is read for the plan, so no other write of this process
-    // changes it between the plan and the write, and a note that another write holds fails the call
-    // before any record is written: a retry does not add the records twice.
-    const lockPaths = paths.map((path) => join(config.root, path));
-    const written = await withExclusiveFileWrites({
-        paths: lockPaths,
+    const notes = [];
+
+    for (const [
+        path,
+        records,
+    ] of recordsByPath) {
+        await execution.checkpoint();
+        const note = await planNote({
+            config,
+            path,
+            records,
+            source,
+            execution,
+        });
+
+        notes.push(note);
+    }
+
+    await config.files.write({
+        writes: notes.map(({ write }) => write),
         execution,
-        run: async () => {
-            const notes: PlannedNote[] = [];
-
-            for (const path of paths) {
-                await execution.checkpoint();
-                const plannedNote = await planNote(config, [
-                    path,
-                    recordsByPath.get(path) ?? [],
-                ], execution, source);
-
-                notes.push(plannedNote);
-            }
-
-            const writtenNotes = [];
-
-            for (const note of notes) {
-                const writtenNote = await writeNote(config, note, execution);
-
-                writtenNotes.push(writtenNote);
-            }
-
-            return writtenNotes;
-        },
     });
 
     const recordDates = input.records.map(({ date }) => date);
@@ -207,7 +138,7 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
     const tracking = await readOpenTracking(config, items, recordDates, execution);
 
     return {
-        notes: written,
+        notes: notes.map(({ result }) => result),
         tracking,
     };
 }

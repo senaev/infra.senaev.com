@@ -1,9 +1,7 @@
 import { stat } from 'node:fs/promises';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import {
-    assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
-} from 'senaev-utils/src/files/rootRelativePath';
+import { assertNoSymlinkOnPath, normalizeRootRelativePath } from 'senaev-utils/src/files/rootRelativePath';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
@@ -57,7 +55,7 @@ export function assertNotePath(config: VaultToolsConfig, relativePath: string): 
     }
 }
 
-/** Resolves a note that must exist. Reads and edits both go through here. */
+/** Resolves a note that must exist, for the callers that do not use the vault store yet. */
 export async function resolveExistingNote(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
     execution.throwIfAborted();
     relativePath = normalizeVaultPath(relativePath);
@@ -83,17 +81,4 @@ export async function resolveExistingNote(config: VaultToolsConfig, relativePath
 
         throw error;
     }
-}
-
-/** Prepares the place for a new note; see `prepareNewFilePath`. */
-export function prepareNewNote(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
-    execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath);
-    assertNotePath(config, relativePath);
-
-    return prepareNewFilePath({
-        root: config.root,
-        relativePath,
-        execution,
-    });
 }
