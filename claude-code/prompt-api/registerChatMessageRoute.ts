@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import { MAX_PROMPT_LENGTH } from 'senaev-utils/src/promptApi/promptApiContract';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { ChatMessage, ChatMessageSender } from './sendChatMessage';
@@ -54,7 +55,7 @@ export function registerChatMessageRoute({
 
             return reply.code(502).send({
                 status: 'error',
-                message: error instanceof Error ? error.message : String(error),
+                message: stringifyUnknownError(error),
             });
         }
 
