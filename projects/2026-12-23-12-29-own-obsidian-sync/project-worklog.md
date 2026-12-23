@@ -11,9 +11,16 @@ Chosen by the agent:
 - Step 1.4 is three pull requests. Milestones go together with the Telegram post sync, because both use
   the same code to find the notes.
 - Reminders, job search and diary now have their own source names in the metrics.
+- A missing reminders note is an error now. It was created before, but a name does not say in which folder.
 - `VaultToolsConfig` has no `root` any more, so a vault tool can reach the files only through the store.
 - When another program changes the reminders file or the job search note between the read and the write,
   the request fails and that change is kept. Before, the request could overwrite it.
+
+Asked by the owner in the review (#613, #614):
+
+- The code declares a note by its name, not by its path, so the owner can move it to another folder.
+  `findNoteByName` finds it, and fails when several notes have the name. Daily notes keep their folder,
+  because the code creates them.
 
 ## 2026-12-23 22:05 — Step 1.3 works in production; faster delete and move
 
