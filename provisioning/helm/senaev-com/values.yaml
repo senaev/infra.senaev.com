@@ -288,8 +288,6 @@ llmWorkspaces:
           url: https://mcp.senaev.com/obsidian
         telegram:
           url: https://mcp.senaev.com/telegram
-        vas3k:
-          url: https://vas3k-mcp.rmbk.me/mcp
     # Codex with the ChatGPT login. The LLM workspace Telegram login logs it in (/codex_auth)
     # and sends a code for Pair manually in the ChatGPT app (/codex_pair). Remote control runs in
     # the Codex daemon; its enrollment answered 403 "Multi-factor authentication required" on
