@@ -1,5 +1,14 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-23 09:00 — No replacement for csv.params.json
+
+The owner asked in Claude Code whether the database needs a description file or a "describe" tool
+in place of `csv.params.json`. Decided: neither. The columns are described inside the database
+after the migration, and not in the code of this repository. Checked: SQLite keeps comments inside
+`CREATE TABLE` after `ALTER TABLE` and `VACUUM`.
+
+`short_links/short_links.sqlite` was created at 08:24: 2 links, the same as in the CSV.
+
 ## 2026-12-23 08:30 — One compressed file, short links, and no CSV in the end
 
 The owner decided in Claude Code:

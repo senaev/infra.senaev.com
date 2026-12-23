@@ -99,7 +99,14 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
    with `My Finances Framework`.
 9. Remove `csv_query` with its worker, tests, documentation and packages, and the conversion
    script. Ask the owner before deleting any file of the vault: the three first databases,
-   `short_links.csv` or a yearly CSV.
+   `csv.params.json`, `short_links.csv` or a yearly CSV.
+10. After the migration, describe the columns inside the database in the vault, as SQL comments in
+    its schema, with a link to `My Finances Framework`. The descriptions do not go into this
+    repository. Then shorten the column section of `My Finances Framework`.
+
+`csv.params.json` holds only the sort order of the CSVs, so it gets no replacement: a query sorts
+with `ORDER BY`. A separate description file or a "describe" tool is not needed either, because
+one query of `sqlite_schema` returns the structure with its comments.
 
 ## Verification
 
