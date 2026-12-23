@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-23 18:40 — A real merge reaches the chat; approvals are next
+
+PR #599 was merged at 18:33:58. The workflow ran from 18:34:01 to 18:34:16, and the chat that opened
+the pull request got:
+
+```
+🤖 GitHub Actions: Pull request senaev/infra.senaev.com#599 was merged.
+```
+
+The user asked in the Claude Code chat (2026-12-23) for the same message when a pull request is
+approved.
+
 ## 2026-12-23 18:30 — Agents add the marker with a script
 
 PR #596 is deployed. From outside the cluster, `/github/event` rejects a call without a token and

@@ -84,6 +84,20 @@ describe('githubEventRoute', () => {
         });
     });
 
+    it('sends the message of an approved pull request', async () => {
+        const token = await signToken(CLAIMS, githubKey);
+        const response = await call(token, {
+            ...BODY,
+            event: 'pull-request-approved',
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
+            chatId: 'session_01ABCdef',
+            text: '🤖 GitHub Actions: Pull request senaev/some-repo#7 was approved.',
+        });
+    });
+
     it.each([
         [
             'another owner',

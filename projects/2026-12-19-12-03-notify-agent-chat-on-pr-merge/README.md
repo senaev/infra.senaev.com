@@ -68,13 +68,17 @@
    It makes the message of the event and calls `/chat-message`. The first event is
    `pull-request-merged`. The contract of `/chat-message` is in `senaev-utils`.
    PR [#596](https://github.com/senaev/infra.senaev.com/pull/596).
-6. ⏳ The trigger: `.github/workflows/notify-agent-chat.yml`. The user adds it, because the token of
+6. ✅ The trigger: `.github/workflows/notify-agent-chat.yml`. The user adds it, because the token of
    the agent cannot change `.github/workflows/`.
    PR [#598](https://github.com/senaev/infra.senaev.com/pull/598).
-7. ⏳ Each agent adds the marker of its chat to its pull requests: `scripts/agent-chat-marker.sh` and
-   `AGENTS.md`. The merge of this pull request is also the test with a real merge.
-8. claude-code takes the contract from the published `senaev-utils` instead of its own copy.
-9. The same for Codex, after a test of how a message reaches a Codex chat.
+7. ✅ Each agent adds the marker of its chat to its pull requests: `scripts/agent-chat-marker.sh` and
+   `AGENTS.md`. The merge of this pull request was also the test with a real merge.
+   PR [#599](https://github.com/senaev/infra.senaev.com/pull/599).
+8. ⏳ claude-code takes the contract from the published `senaev-utils` instead of its own copy.
+9. ⏳ The second event, `pull-request-approved`: first the route, then the user adds the trigger to
+   the workflow. The repository is public and anyone can submit an approving review, so the workflow
+   acts only on a review of the repository owner.
+10. The same for Codex, after a test of how a message reaches a Codex chat.
 
 ## Verification
 
