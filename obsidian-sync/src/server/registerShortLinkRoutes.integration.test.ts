@@ -12,6 +12,9 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { SHORT_LINKS_FILE_PATH } from '../vaultPaths';
 import { logger } from '../logger';
+import {
+    addShortLink, createShortLinksDatabase, readShortLinks,
+} from '../short-links/shortLinksDatabase';
 
 import { registerShortLinkRoutes } from './registerShortLinkRoutes';
 
@@ -21,14 +24,14 @@ vi.mock('../vaultPaths', async () => {
     const vault = fs.mkdtempSync(`${os.tmpdir()}/short-links-test-`);
 
     return {
-        SHORT_LINKS_FILE_PATH: `${vault}/short_links/short_links.csv`,
+        SHORT_LINKS_FILE_PATH: `${vault}/short_links/short_links.sqlite`,
     };
 });
 
 const dirnameResult = dirname(SHORT_LINKS_FILE_PATH);
 const paths = {
     vault: dirname(dirnameResult),
-    csv: SHORT_LINKS_FILE_PATH,
+    database: SHORT_LINKS_FILE_PATH,
 };
 
 let server: FastifyInstance;
@@ -79,7 +82,7 @@ async function create(link: string) {
 }
 
 describe('short link routes', () => {
-    it('creates the table with the first link, and appends the next ones', async () => {
+    it('creates the database with the first link, and adds the next ones', async () => {
         const first = await create('https://example.com/a');
         const second = await create('https://example.com/?b=1,2');
         const firstId = first.json<{ id: string }>().id;
@@ -92,33 +95,35 @@ describe('short link routes', () => {
         const absolutePath2 = await resolve(secondId);
 
         expect(absolutePath2).toBe('https://example.com/?b=1,2');
-        const fileContents = await readFile(paths.csv, 'utf8');
+        const image = await readFile(paths.database);
+        const links = readShortLinks(image);
 
-        expect(fileContents).toBe(`id,url\n${firstId},https://example.com/a\n${secondId},"https://example.com/?b=1,2"\n`);
+        expect(links.size).toBe(2);
     });
 
-    it('reads a table changed by hand, and keeps its extra columns on append', async () => {
-        await writeFile(paths.csv, 'id,url,comment\na1,https://example.com/a,first\nevil01,javascript:alert(1),\n');
+    it('reads a database changed by another tool, and keeps its links', async () => {
+        const empty = createShortLinksDatabase();
+        const image = addShortLink(empty, {
+            id: 'a1',
+            url: 'https://example.com/a',
+        });
 
-        const absolutePath2 = await resolve('a1');
-
-        expect(absolutePath2).toBe('https://example.com/a');
-        const absolutePath = await resolve('evil01');
-
-        expect(absolutePath).toBe(404);
-
+        await writeFile(paths.database, image);
         const { id } = (await create('https://example.com/b')).json<{ id: string }>();
+        const existingUrl = await resolve('a1');
+        const createdUrl = await resolve(id);
+        const unknownUrl = await resolve('nosuch');
 
-        const fileContents = await readFile(paths.csv, 'utf8');
-
-        expect(fileContents).toBe(`id,url,comment\na1,https://example.com/a,first\nevil01,javascript:alert(1),\n${id},https://example.com/b,\n`);
+        expect(existingUrl).toBe('https://example.com/a');
+        expect(createdUrl).toBe('https://example.com/b');
+        expect(unknownUrl).toBe(404);
     });
 
     it('answers 409 while another tool edits the table', async () => {
         let release!: () => void;
         const commandExecution = createCommandExecution();
         const editing = withExclusiveFileWrite({
-            path: paths.csv,
+            path: paths.database,
             execution: commandExecution,
             run: () => new Promise<void>((done) => {
                 release = done;

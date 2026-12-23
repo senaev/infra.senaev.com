@@ -13,17 +13,17 @@ import { SHORT_LINKS_FILE_PATH } from '../vaultPaths';
 
 import { generateUniqueShortLinkId } from './generateUniqueShortLinkId';
 import {
-    appendShortLinkRow, parseShortLinksCsv, type ShortLinksTable,
-} from './shortLinksCsv';
+    addShortLink, createShortLinksDatabase, readShortLinks,
+} from './shortLinksDatabase';
 
 type ShortLinksCache = {
     mtimeMs: number;
     size: number;
-    content: string;
-    table: ShortLinksTable;
+    image: Uint8Array;
+    links: Map<string, string>;
 };
 
-// In-memory mirror of short_links.csv, refreshed only when the file's mtime/size change.
+// In-memory mirror of the database, refreshed only when the file's mtime/size change.
 let cache: ShortLinksCache | null = null;
 let writeQueue: Promise<unknown> = Promise.resolve();
 
@@ -53,13 +53,13 @@ async function ensureCacheFresh(): Promise<ShortLinksCache | null> {
         return cache;
     }
 
-    const content = await readFile(SHORT_LINKS_FILE_PATH, 'utf8');
+    const image = await readFile(SHORT_LINKS_FILE_PATH);
 
     cache = {
         mtimeMs: fileStat.mtimeMs,
         size: fileStat.size,
-        content,
-        table: parseShortLinksCsv(content),
+        image,
+        links: readShortLinks(image),
     };
 
     return cache;
@@ -81,13 +81,13 @@ function withWriteLock<T>(task: () => Promise<T>): Promise<T> {
 export async function getShortLinkUrl(id: string): Promise<string | null> {
     const freshCache = await ensureCacheFresh();
 
-    return freshCache?.table.links.get(id) ?? null;
+    return freshCache?.links.get(id) ?? null;
 }
 
 /**
- * Appends a new short link row and returns its newly assigned id. The path lock is the one
- * of obsidian-csv_query, so an edit of the table at the same time fails instead of losing
- * this row.
+ * Adds a new short link and returns its newly assigned id. The path lock is the one of
+ * obsidian-sqlite_query, so an edit of the database at the same time fails instead of losing
+ * this link.
  */
 export async function createShortLink(targetUrl: string): Promise<string> {
     return await withWriteLock(() => {
@@ -100,9 +100,11 @@ export async function createShortLink(targetUrl: string): Promise<string> {
                 // Read again: the cache may be older than the file, and the whole file is written back.
                 cache = null;
                 const current = await ensureCacheFresh();
-                const table = current?.table ?? parseShortLinksCsv('');
-                const id = generateUniqueShortLinkId(table.links);
-                const content = appendShortLinkRow(current?.content ?? '', table.headers, id, targetUrl);
+                const id = generateUniqueShortLinkId(current?.links ?? new Map());
+                const image = addShortLink(current?.image ?? createShortLinksDatabase(), {
+                    id,
+                    url: targetUrl,
+                });
 
                 if (current === null) {
                     const linksDirectory = dirname(SHORT_LINKS_FILE_PATH);
@@ -110,13 +112,13 @@ export async function createShortLink(targetUrl: string): Promise<string> {
                     await mkdir(linksDirectory, { recursive: true });
                     await createFileIfNotExists({
                         absolutePath: SHORT_LINKS_FILE_PATH,
-                        content,
+                        content: image,
                         signal: undefined,
                     });
                 } else {
                     await replaceFileAtomically({
                         absolutePath: SHORT_LINKS_FILE_PATH,
-                        content,
+                        content: image,
                         signal: undefined,
                     });
                 }
