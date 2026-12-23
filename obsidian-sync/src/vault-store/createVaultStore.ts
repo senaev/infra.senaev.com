@@ -1,5 +1,5 @@
 import {
-    link, readFile, stat, unlink,
+    link, stat, unlink,
 } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -10,6 +10,8 @@ import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFil
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
+import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
@@ -18,7 +20,7 @@ import {
 } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 
 import { logger } from '../logger';
-import { hashBytes } from '../vault-tools/access/vaultFiles';
+import { hashBytes, readFileBytes } from '../vault-tools/access/vaultFiles';
 
 import {
     createVaultStoreMetrics, type VaultSource, type VaultWriteOperation,
@@ -67,7 +69,7 @@ export type VaultFiles = {
     }) => Promise<T>;
 };
 
-function secondsSince(startedAt: number): number {
+function secondsSince(startedAt: Milliseconds): Seconds {
     return (performance.now() - startedAt) / 1000;
 }
 
@@ -105,14 +107,9 @@ export function createVaultStore(root: AbsolutePath) {
                 throw new CommandError('not_found', 'Path is not a regular file');
             }
 
-            // Checked before the read, so a huge file is not loaded into memory.
-            if (stats.size > maxBytes) {
-                throw new CommandError('file_too_large', `File exceeds ${maxBytes} bytes`);
-            }
-
             return {
                 absolutePath,
-                bytes: await readFile(absolutePath, { signal: execution.signal }),
+                bytes: await readFileBytes(absolutePath, execution, maxBytes),
             };
         } catch (error) {
             execution.throwIfAborted();
@@ -135,7 +132,7 @@ export function createVaultStore(root: AbsolutePath) {
 
         function reportWrite({
             path, execution, operation, bytes, startedAt,
-        }: FileTarget & { operation: VaultWriteOperation; bytes: Bytes; startedAt: number }): void {
+        }: FileTarget & { operation: VaultWriteOperation; bytes: Bytes; startedAt: Milliseconds }): void {
             const seconds = secondsSince(startedAt);
 
             metrics.recordWrite({

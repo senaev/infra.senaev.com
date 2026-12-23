@@ -1,4 +1,5 @@
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
+import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 /** The part of the service that uses the vault, as a metric label. */
@@ -46,7 +47,7 @@ export function createVaultStoreMetrics() {
     return {
         recordRead: ({
             source, bytes, seconds,
-        }: { source: VaultSource; bytes: Bytes; seconds: number }): void => {
+        }: { source: VaultSource; bytes: Bytes; seconds: Seconds }): void => {
             add(counters.obsidian_vault_store_reads_total, `source="${source}"`, 1);
             add(counters.obsidian_vault_store_read_bytes_total, `source="${source}"`, bytes);
             add(counters.obsidian_vault_store_disk_seconds_total, 'operation="read"', seconds);
@@ -57,7 +58,7 @@ export function createVaultStoreMetrics() {
             source: VaultSource;
             operation: VaultWriteOperation;
             bytes: Bytes;
-            seconds: number;
+            seconds: Seconds;
         }): void => {
             add(counters.obsidian_vault_store_writes_total, `source="${source}",operation="${operation}"`, 1);
             add(counters.obsidian_vault_store_written_bytes_total, `source="${source}"`, bytes);
