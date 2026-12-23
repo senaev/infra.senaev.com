@@ -1,5 +1,30 @@
 # Worklog
 
+## 2026-12-23 15:14 — Claude chats accept messages; a separate API sends them
+
+The user agreed in the Claude Code chat (2026-12-23) to `crossSessionInbound: accept` for all Claude
+chats of the container, after an explanation of the risk. The user also rejected the PR subscription
+of Claude Code again: it cannot send other events to a chat later. The trigger is a GitHub Actions
+workflow, as the user first asked, not a repository webhook.
+
+## 2026-12-23 15:09 — A resumed turn does not reach a Claude chat, a cloud message does
+
+Three tests on one idle chat of the Claude app (Claude Code 2.1.325):
+
+1. The prompt API with `sessionId`, from the cluster-helper pod: 200 and the right word, but the
+   app did not show the turn, also after a reopen, and the live chat did not know about it.
+2. The `send_message` tool of a Claude session, to the `session_...` ID: the app showed the message
+   and the chat answered.
+3. `claude -p "..." --cloud session_... --output-format json` in the container: it printed
+   `"ok":true` in 1.3 s, but the chat held the message. Its event:
+
+   ```
+   "cause":"no-mode-asserted", ... "state":"held","subtype":"peer_message_hold"
+   ```
+
+The chat runs with `bypassPermissions`, and the command does not say that its sender does too. For
+this case the docs name an approval or `crossSessionInbound: accept`.
+
 ## 2026-12-23 13:27 — No resume command: the prompt API resumes the session
 
 The user pointed out in the Claude Code chat (2026-12-23) that the webhook gives JSON and

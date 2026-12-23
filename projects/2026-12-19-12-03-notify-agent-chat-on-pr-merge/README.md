@@ -5,43 +5,51 @@
 ## Goal
 
 - An agent opens a pull request from a chat in the Claude app (Claude Code) or the ChatGPT app (Codex).
-- When the pull request is merged, the same chat gets a new turn: "PR #N was merged". The agent
+- When the pull request is merged, the same chat gets a message: "PR #N was merged". The agent
   can then report it and do the follow-up: remove the worktree, start the next round.
-- One path for both agents. The built-in PR subscription of Claude Code on the web covers only
-  Claude Code, so it is not used.
+- One path for both agents, which can later send other events to a chat too. The built-in PR
+  subscription of Claude Code covers only Claude Code and only pull requests, so it is not used.
 
 ## Context
 
-- Both agents run in the `senaev` LLM workspace, in the same containers as their prompt API
-  (`claude-code/`, `codex/`). Remote Control (Claude) and the remote control daemon (Codex) keep
-  their sessions in the HOME of the container and run them in `/code`.
-- Both CLIs can add a turn to an existing session by its ID:
-  - `claude -p --resume <session UUID>`: it works from any folder, and the session keeps its ID
-    (local test, [project-worklog.md](project-worklog.md)). A Claude Code session has its ID in
-    `$CLAUDE_CODE_SESSION_ID`.
-  - `codex exec resume <thread UUID> -` (Codex CLI 0.170.0) takes the same options as
-    `codex exec`. The CLI binary holds the name `CODEX_THREAD_ID`, probably the ID of the thread
-    in its commands; not checked yet.
-- [Prompt API](../../AGENTS.md#prompt-api): only cluster-helper may call it, over mTLS. Its
-  contract is in `senaev-utils`, which the images pin from npm, so a change to it takes two pull
-  requests.
+- Both agents run in the `senaev` LLM workspace, in the same containers as their
+  [prompt API](../../AGENTS.md#prompt-api) (`claude-code/`, `codex/`). Only cluster-helper may call
+  it, over mTLS.
+- The history of a Claude chat is in the cloud, and its live process keeps it in memory. A turn that
+  `claude -p --resume <UUID>` adds to the local session is not visible in the app or to the chat
+  ([project-worklog.md](project-worklog.md)). So `sessionId` of the prompt API does not reach a
+  Claude chat.
+- `claude -p --cloud <chat ID>`
+  ([docs](https://code.claude.com/docs/en/claude-code-on-the-web#send-follow-ups-from-the-cli))
+  puts a message in the queue of an existing chat and exits.
+- A chat with `bypassPermissions` holds such a message until an approval, unless
+  `crossSessionInbound` is `accept`
+  ([docs](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages)).
+- The ID of a Claude chat is `session_...`, not `$CLAUDE_CODE_SESSION_ID`. The chat can read it:
+
+  ```bash
+  jq -r --arg id "$CLAUDE_CODE_SESSION_ID" 'select(.sessionId == $id).bridgeSessionId' \
+    ~/.claude/sessions/*.json | sort -u
+  ```
+
+  The format of these files is not documented, so an update of Claude Code can change it.
+- `codex exec resume <thread UUID> -` (Codex CLI 0.170.0) adds a turn to a Codex session. The CLI
+  binary holds the name `CODEX_THREAD_ID`, probably the ID of the thread; not checked yet.
 - [Node shell](../../AGENTS.md#node-shell) runs a command on a node after approval in Telegram.
   On hetzner, `kubectl exec` reaches the containers of the workspace.
 
 ## Decisions
 
 - The chat ID goes in the body of the pull request, as a hidden marker:
-  `<!-- agent-chat: claude:<UUID> -->` or `<!-- agent-chat: codex:<UUID> -->`.
-- First the resume itself, without a public API: `sessionId` in the prompt API, called by hand from
-  the cluster-helper pod through node-shell. Only after the test shows where the turn appears, the
-  GitHub webhook.
-- A resumed turn runs in `/code`, where the chats run, not in `/prompt-api`: the CLIs use the
-  folder that they are started in.
-- Only a UUID is accepted as the session, so it cannot be read as an option of the CLI.
-- The session ID may be public: it is an identifier, not a credential. A turn needs access to the
-  container or the mTLS certificate of cluster-helper.
+  `<!-- agent-chat: claude:<session_...> -->` or `<!-- agent-chat: codex:<UUID> -->`.
+- Sending a text to a chat is an API of its own, `POST /chat-message`, that knows nothing about pull
+  requests. Each event has its own fixed text in cluster-helper.
+- All Claude chats of the container accept messages without an approval
+  (`crossSessionInbound: accept`). The risk: any other session or login of the owner can then send
+  a message to a chat that runs commands without approvals.
+- The chat ID may be public: it is an identifier, not a credential.
 - The marker is not trusted by itself: anyone can copy an ID into the body of a pull request from
-  a fork, and the agents run without approvals. So the webhook:
+  a fork, and the agents run without approvals. So cluster-helper:
   - acts only when the head branch is in this repository, never on a fork;
   - acts only when the author of the pull request is the owner's account;
   - sends a fixed message with only the repository and the number of the pull request, never its
@@ -49,53 +57,53 @@
 
 ## Plan
 
-1. ✅ `sessionId` in the prompt API contract (`senaev-utils`) and in the client of cluster-helper.
-   PR [#521](https://github.com/senaev/infra.senaev.com/pull/521).
-2. ⏳ Both images pin that `senaev-utils`, and their runners resume the session.
-   PR [#520](https://github.com/senaev/infra.senaev.com/pull/520).
-3. Test through node-shell, see [Verification](#verification). The key question: does the new turn
-   appear in the chat on the phone, live or after a reopen, and does the chat go on from it?
-4. cluster-helper: a public `POST` route for the GitHub webhook (`pull_request`, `closed` with
-   `merged: true`), checked with `X-Hub-Signature-256`. It reads the marker from the body of the
-   pull request, applies the rules of [Decisions](#decisions) and calls the prompt API of the
-   agent with `sessionId`. Tests cover a fork and another author. Logs only the fields it uses.
-   Traefik route in `provisioning/helm/traefik/values.yaml`.
-5. `AGENTS.md`: an agent that opens a pull request adds the marker with its session ID.
-6. The repository webhook in GitHub (by the user), then a test with a real merge.
+1. ✅ `sessionId` in the prompt API and in both runners. PRs
+   [#521](https://github.com/senaev/infra.senaev.com/pull/521) and
+   [#520](https://github.com/senaev/infra.senaev.com/pull/520).
+2. ✅ Test it on a Claude chat: the turn does not reach the chat.
+3. ⏳ `POST /chat-message` of Claude Code, and `crossSessionInbound: accept` for its chats.
+4. Test it through node-shell, see [Verification](#verification).
+5. cluster-helper: a route that GitHub calls on a merge. It reads the marker, applies the rules of
+   [Decisions](#decisions) and calls `/chat-message`. Tests cover a fork and another author. Logs
+   only the fields it uses. The contract of `/chat-message` moves to `senaev-utils` then, because
+   cluster-helper needs it too.
+6. The trigger: a GitHub Actions workflow on `pull_request` `closed`. The user pushes it, because
+   the token of the agent cannot change `.github/workflows/`.
+7. `AGENTS.md`: an agent that opens a pull request adds the marker with its chat ID. Then a test
+   with a real merge.
+8. The same for Codex, after a test of how a message reaches a Codex chat.
 
 ## Verification
 
-Step 3, for each agent, after the deploy:
+Step 4, after the deploy, in a new chat (an older one can still have the old settings):
 
-1. Open a new chat in the app and ask the agent for its session ID: `echo $CLAUDE_CODE_SESSION_ID`
-   (Claude Code), `echo $CODEX_THREAD_ID` (Codex). Ask it to remember a word.
-2. Leave the chat idle. Through node-shell on hetzner, call the prompt API from the cluster-helper
-   pod, which holds the certificate that it accepts. The last line is the agent (`claude-code` or
-   `codex`), the session and the message:
+1. Ask the chat to remember a word and to print its chat ID with the command of
+   [Context](#context). Leave the chat idle.
+2. Through node-shell on hetzner, call the API from the cluster-helper pod, which holds the
+   certificate that it accepts:
 
    ```bash
    kubectl -n senaev-com exec deploy/cluster-helper -c cluster-helper -- node -e '
    const fs = require("fs");
-   const [agent, sessionId, prompt] = process.argv.slice(1);
+   const [chatId, text] = process.argv.slice(1);
    const read = (name) => fs.readFileSync("/etc/mtls/" + name);
    require("https").request({
-     host: "senaev-" + agent + ".senaev-com.svc.cluster.local", port: 8443, path: "/run",
+     host: "senaev-claude-code.senaev-com.svc.cluster.local", port: 8443, path: "/chat-message",
      method: "POST", headers: { "Content-Type": "application/json" },
      key: read("tls.key"), cert: read("tls.crt"), ca: read("ca.crt"),
    }, (response) => { console.log(response.statusCode); response.pipe(process.stdout); })
-     .end(JSON.stringify({ sessionId, prompt }));
-   ' claude-code <UUID> 'Test: which word did I ask you to remember?'
+     .end(JSON.stringify({ chatId, text }));
+   ' <session_...> 'Test: which word did I ask you to remember?'
    ```
 
-3. It prints 200 and the answer as JSON, with the word: the turn ran in that session.
-4. In the app: does the chat show the new turn, live or after a reopen? Send one more message: does
-   the agent know about the test turn?
+3. It prints 200 and `{"status":"ok"}`. This does not prove the delivery: a held message gives the
+   same answer.
+4. In the app, the chat shows the message and answers with the word.
 
 ## Open points
 
-- ❓ Does the turn show in the app, and does the live chat go on from it (Remote Control and the
-  Codex daemon keep the session in memory)?
-- ❓ A turn while the chat is busy: the two processes may write the session at the same time.
-- ❓ The prompt API runs one prompt at a time and answers 409 during another run, for example a job
-  search round of up to 60 minutes. The webhook needs a retry, or the notification is lost.
-- ❓ Is `CODEX_THREAD_ID` the ID that `codex exec resume` takes?
+- ❓ How does the workflow prove to cluster-helper that the call is from this repository: a shared
+  secret or the OIDC token of GitHub Actions?
+- ❓ A message while the chat is busy or its process is stopped: does it wait in the queue?
+- ❓ Is `CODEX_THREAD_ID` the ID that `codex exec resume` takes, and does the live Codex chat see the
+  new turn? The Codex daemon can keep the session in memory too.

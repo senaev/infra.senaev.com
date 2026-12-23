@@ -386,7 +386,13 @@ there; `values.yaml` lists the current ones.
     caller drops the request, the run stops.
   - Behind mTLS, and only cluster-helper may call it; `/health` is on plain HTTP 8081. It starts
     before the login check, so the readiness probe does not wait for a login.
-- The job search round uses it: n8n calls `POST /job-search/round` of cluster-helper on schedule,
+- Claude Code also serves `POST /chat-message` with `{ "chatId": "session_...", "text": "..." }`, on
+  the same port and for the same caller. It puts the text in an open chat of the Claude app
+  (`claude -p --cloud`) and answers without waiting for the chat.
+  - `chatId` is the ID of the chat in the app, not `$CLAUDE_CODE_SESSION_ID`.
+  - The chats run without approvals and accept such messages (`crossSessionInbound: accept`). Send
+    only fixed texts, never text that other people can write, such as the title of a pull request.
+- The job search round uses the prompt API: n8n calls `POST /job-search/round` of cluster-helper on schedule,
   and cluster-helper runs the round with the JSON Schema of the answer
   (`cluster-helper/src/jobSearchRound/`).
 
