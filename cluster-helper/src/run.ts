@@ -9,6 +9,7 @@ import { getCurrentTelegramBotInfo } from 'senaev-utils/src/utils/TelegramApi/ge
 import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
+import { createSendChatMessage } from './agentChat/chatMessageApi';
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
 import { createOutageReport } from './alerts/outageReport';
 import { createCodeToolsApi } from './codeToolsApi';
@@ -135,6 +136,7 @@ export async function run(): Promise<void> {
         codeToolsApi,
         nodeCommandRequests,
         diaryTrackingItemsReminder,
+        sendChatMessage: createSendChatMessage(claudeCodeClient),
         botUser,
         webhookSecretToken,
     });
