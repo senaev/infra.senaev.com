@@ -31,8 +31,8 @@ export const JOB_SEARCH_RECOMMENDATIONS_LOG_PATH = join(
     'LLM Recommendations Log.md'
 );
 
-/** `id,url` table backing the short link routes; obsidian-csv_query can read and edit it. */
-export const SHORT_LINKS_FILE_PATH = join(OBSIDIAN_VAULT_PATH, 'short_links', 'short_links.csv');
+/** The database behind the short link routes; obsidian-sqlite_query can read and edit it. */
+export const SHORT_LINKS_FILE_PATH = join(OBSIDIAN_VAULT_PATH, 'short_links', 'short_links.sqlite');
 
 /**
  * `note path -> pushed content hash` map that survives a restart, so a new pod does not

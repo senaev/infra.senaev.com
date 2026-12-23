@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from '../logger';
-import { isAllowedShortLinkTarget } from '../short-links/shortLinksCsv';
+import { isAllowedShortLinkTarget } from '../short-links/shortLinksDatabase';
 import { createShortLink, getShortLinkUrl } from '../short-links/shortLinksStore';
 
 const MAX_URL_LENGTH = 8192;
@@ -57,7 +57,7 @@ export function registerShortLinkRoutes(server: Pick<FastifyInstance, 'get' | 'p
             if (error instanceof CommandError && error.code === 'conflict') {
                 return reply.code(409).send({
                     status: 'error',
-                    message: 'short_links.csv is being edited; retry shortly',
+                    message: 'The short links database is being edited; retry shortly',
                 });
             }
 
