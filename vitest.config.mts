@@ -43,6 +43,14 @@ const REAL_FILE_SYSTEM: Record<string, string> = {
     'vpn-subscription': 'reads its template',
 };
 
+// Integration tests that make file diffs in the test thread. The mock replaces a module of the
+// senaev-utils copy it is loaded from, so it must come from the copy that the package imports:
+// obsidian-sync pins a published version, code-tools links the folder.
+const FILE_DIFF_MOCKS: Record<string, string[]> = {
+    'code-tools': ['../senaev-utils/src/files/test-utils/mockFileDiff.test-util.ts'],
+    'obsidian-sync': ['./node_modules/senaev-utils/src/files/test-utils/mockFileDiff.test-util.ts'],
+};
+
 // Test files share workers; this setup file runs first and resets what the file before left.
 const FRESH_TEST_FILE = '../senaev-utils/src/test-utils/freshTestFile.test-util.ts';
 
@@ -93,12 +101,7 @@ export default defineConfig({
                     include: ['**/*.integration.test.ts'],
                     setupFiles: [
                         ...setupFiles(name),
-                        ...[
-                            'code-tools',
-                            'obsidian-sync',
-                        ].includes(name)
-                            ? ['../senaev-utils/src/files/test-utils/mockFileDiff.test-util.ts']
-                            : [],
+                        ...FILE_DIFF_MOCKS[name] ?? [],
                     ],
                 },
             };

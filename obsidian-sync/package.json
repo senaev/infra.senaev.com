@@ -11,11 +11,13 @@
     "@fastify/static": "10.1.10",
     "fastify": "5.12.6",
     "rrule": "2.8.1",
-    "senaev-utils": "file:../senaev-utils",
+    "senaev-utils": "1.0.0-ci.51316437234.1",
     "tsx": "4.23.15",
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@types/mdast": "4.0.4"
+    "@peculiar/x509": "3.1.0",
+    "@types/mdast": "4.0.4",
+    "reflect-metadata": "0.2.2"
   }
 }
