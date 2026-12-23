@@ -5,7 +5,7 @@ import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContr
 
 import {
     ClaudeSpawner, createPromptRunner, parsePromptResult,
-} from './runPrompt';
+} from './runClaude';
 
 const WEATHER_REQUEST: PromptApiRequest = {
     prompt: 'Weather in Madrid?',

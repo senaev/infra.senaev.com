@@ -77,7 +77,8 @@ export type SpawnedCodex = {
 /** An undefined `cwd` is the working folder of the server. */
 export type CodexSpawner = (args: string[], cwd: string | undefined) => SpawnedCodex;
 
-// Remote control runs its sessions here, so a new turn of a session runs here too.
+// The chats run here (`workdir` in start.sh). A resumed session is started here, not in the folder
+// of the prompt API.
 const SESSIONS_DIRECTORY = '/code';
 
 // After SIGTERM, the time the CLI has to stop before SIGKILL.

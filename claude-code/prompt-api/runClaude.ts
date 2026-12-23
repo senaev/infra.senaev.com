@@ -47,7 +47,8 @@ export type SpawnedClaude = {
 /** An undefined `cwd` is the working folder of the server. */
 export type ClaudeSpawner = (args: string[], cwd: string | undefined) => SpawnedClaude;
 
-// Remote Control runs its sessions here, so a new turn of a session runs here too.
+// The chats run here (`workdir` in start.sh). A resumed session does not return to its folder by
+// itself, so it is started here, not in the folder of the prompt API.
 const SESSIONS_DIRECTORY = '/code';
 
 // After SIGTERM, the time the CLI has to stop before SIGKILL.
