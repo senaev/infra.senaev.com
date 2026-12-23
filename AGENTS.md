@@ -162,8 +162,8 @@ When Datadog MCP or Grafana MCP tools are available, use their read-only metrics
 logs and deployment information to check this personal infrastructure. Scope queries
 to the affected services and the relevant time window.
 
-For any change requiring post-deployment verification, start it when the
-[message about the deployment](#messages-from-github) arrives: inspect the available signals for
+For any change requiring post-deployment verification, start when the deployment has ended (see
+[Messages from GitHub](#messages-from-github)): inspect the available signals for
 deployment readiness, service health, restarts and errors in logs. Combine these findings with the relevant smoke tests below; a successful CI/CD
 run alone does not establish service health. Report what was verified, any problems
 found, and any checks that the available tools could not perform.
