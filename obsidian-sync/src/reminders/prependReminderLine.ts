@@ -1,9 +1,9 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 
+import { createTextWrite } from '../vault-store/createTextWrite';
 import { readTextIfExists } from '../vault-store/readTextIfExists';
-import type { VaultFileManager, VaultWrite } from '../vault-store/VaultFileManager';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import { insertLines } from '../vault-tools/reminders/reminderFileEdits';
 import { REMINDERS_FILE_PATH } from '../vaultPaths';
 
@@ -28,19 +28,11 @@ export async function prependReminderLine(files: Pick<VaultFileManager, 'readTex
 
     assertWritableText(after);
 
-    const content = Buffer.from(after);
-    const write: VaultWrite = existing === undefined
-        ? {
-            operation: 'create',
-            path: REMINDERS_FILE_PATH,
-            content,
-        }
-        : {
-            operation: 'replace',
-            path: REMINDERS_FILE_PATH,
-            content,
-            expectedHash: hashContent(existing),
-        };
+    const write = createTextWrite({
+        path: REMINDERS_FILE_PATH,
+        before: existing,
+        after,
+    });
 
     await files.write({
         writes: [write],

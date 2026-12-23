@@ -36,7 +36,11 @@ async function readDailyNoteFrontmatter({
         execution,
     });
 
-    return content === undefined ? undefined : parseNoteFrontmatter(content) ?? {};
+    if (content === undefined) {
+        return undefined;
+    }
+
+    return parseNoteFrontmatter(content) ?? {};
 }
 
 /** The scores that the daily note of `date` has, with their values, and the id of its message. */

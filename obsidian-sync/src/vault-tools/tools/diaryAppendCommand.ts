@@ -1,5 +1,4 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
@@ -9,7 +8,7 @@ import {
 } from 'senaev-utils/src/obsidianDailyNotes/diaryRecord';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
-import type { VaultWrite } from '../../vault-store/VaultFileManager';
+import { createTextWrite } from '../../vault-store/createTextWrite';
 import { readDailyContentSource, readTrackingItems } from '../diaryTracking/dailyContentSource';
 import { readOpenTracking } from '../diaryTracking/openTrackingItems';
 import { readDailyNote } from '../diaryTracking/readDailyNote';
@@ -47,22 +46,12 @@ async function planNote({
     // Checked while planning, so an invalid record fails the call before any note is written.
     assertWritableText(after);
 
-    const content = Buffer.from(after);
-    const write: VaultWrite = existing === undefined
-        ? {
-            operation: 'create',
-            path,
-            content,
-        }
-        : {
-            operation: 'replace',
-            path,
-            content,
-            expectedHash: hashContent(existing),
-        };
-
     return {
-        write,
+        write: createTextWrite({
+            path,
+            before: existing,
+            after,
+        }),
         result: {
             path,
             created: existing === undefined,
