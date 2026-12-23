@@ -36,7 +36,7 @@ export function createCsvRow(getCell: (column: CsvColumn, index: number) => stri
 
 /**
  * A blank CSV cell is NULL. Amounts are whole cents. AUTOINCREMENT never reuses the id of a deleted
- * transaction, because comments in other files refer to it.
+ * transaction, so an id written down in a note cannot come to mean another one.
  */
 export const TRANSACTIONS_SCHEMA = `
 CREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE CHECK (name <> '')) STRICT;
@@ -62,6 +62,7 @@ CREATE TABLE transactions (
     source_excel_row INTEGER CHECK (source_excel_row > 0),
     source_page INTEGER CHECK (source_page > 0),
     source_record INTEGER CHECK (source_record > 0),
+    agent_comment TEXT CHECK (agent_comment <> ''),
     CHECK ((original_amount_cents IS NULL) = (original_currency IS NULL))
 ) STRICT;
 
@@ -90,19 +91,11 @@ SELECT
     imports.name AS import_id,
     t.source_excel_row,
     t.source_page,
-    t.source_record
+    t.source_record,
+    t.agent_comment
 FROM transactions AS t
 LEFT JOIN categories ON categories.id = t.category
 LEFT JOIN accounts ON accounts.id = t.account
 LEFT JOIN imports ON imports.id = t.import;
-
-PRAGMA user_version = 1;`;
-
-/** `transaction_id` is the id of a transaction in transactions.sqlite. */
-export const COMMENTS_SCHEMA = `
-CREATE TABLE comments (
-    transaction_id INTEGER PRIMARY KEY,
-    comment TEXT NOT NULL CHECK (comment <> '')
-) STRICT;
 
 PRAGMA user_version = 1;`;

@@ -5,35 +5,7 @@ import { isIntegerInString } from 'senaev-utils/src/types/Number/IntegerInString
 import type { SerializableDatabase } from '../vault-tools/sqlite/SerializableDatabase';
 
 import { parseTransactionsCsv, type YearCsv } from './parseTransactionsCsv';
-import { COMMENTS_SCHEMA, TRANSACTIONS_SCHEMA } from './transactionsSchema';
-
-/** Comments of this year and earlier go to one file, later ones to another: Sync allows 5 MB per file. */
-const LAST_YEAR_OF_OLD_COMMENTS = '2021';
-
-export type TransactionDatabases = {
-    transactions: Uint8Array;
-    oldComments: Uint8Array;
-    newComments: Uint8Array;
-};
-
-function createDatabase(schema: string) {
-    const db = new DatabaseSync(':memory:') as SerializableDatabase;
-
-    db.exec(schema);
-    db.exec('BEGIN');
-
-    return db;
-}
-
-function finishDatabase(db: SerializableDatabase) {
-    db.exec('COMMIT');
-    db.exec('VACUUM');
-    const bytes = db.serialize();
-
-    db.close();
-
-    return bytes;
-}
+import { TRANSACTIONS_SCHEMA } from './transactionsSchema';
 
 function toCents(amount: string) {
     if (amount === '') {
@@ -66,15 +38,14 @@ function toText(value: string) {
 }
 
 /**
- * Builds the databases from the yearly CSVs. A CSV lists the newest transaction first, so ids are
+ * Builds the database from the yearly CSVs. A CSV lists the newest transaction first, so ids are
  * given from its last row to its first: a higher id is a later row, also within one day.
  */
-export function convertTransactions(files: YearCsv[]): TransactionDatabases {
-    const db = createDatabase(TRANSACTIONS_SCHEMA);
-    const oldComments = createDatabase(COMMENTS_SCHEMA);
-    const newComments = createDatabase(COMMENTS_SCHEMA);
-    const insertOldComment = oldComments.prepare('INSERT INTO comments VALUES (?, ?)');
-    const insertNewComment = newComments.prepare('INSERT INTO comments VALUES (?, ?)');
+export function convertTransactions(files: YearCsv[]): Uint8Array {
+    const db = new DatabaseSync(':memory:') as SerializableDatabase;
+
+    db.exec(TRANSACTIONS_SCHEMA);
+    db.exec('BEGIN');
     const lookup = (table: string) => {
         const insert = db.prepare(`INSERT INTO ${table} (name) VALUES (?) ON CONFLICT DO NOTHING`);
         const select = db.prepare(`SELECT id FROM ${table} WHERE name = ?`);
@@ -92,13 +63,11 @@ export function convertTransactions(files: YearCsv[]): TransactionDatabases {
 INSERT INTO transactions (
     transaction_datetime, value_datetime, occurred_datetime, description, amount_cents, currency,
     balance_cents, original_amount_cents, original_currency, transaction_type, category, account,
-    card_last4, import, source_excel_row, source_page, source_record
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    card_last4, import, source_excel_row, source_page, source_record, agent_comment
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const oldestFirst = files.toSorted((a, b) => Number(a.year) - Number(b.year));
 
     for (const file of oldestFirst) {
-        const insertComment = file.year <= LAST_YEAR_OF_OLD_COMMENTS ? insertOldComment : insertNewComment;
-
         for (const row of parseTransactionsCsv(file).toReversed()) {
             const values = [
                 row.transaction_datetime,
@@ -118,18 +87,18 @@ INSERT INTO transactions (
                 toInteger(row.source_excel_row),
                 toInteger(row.source_page),
                 toInteger(row.source_record),
+                toText(row.agent_comment),
             ];
-            const { lastInsertRowid } = insert.run(...values);
 
-            if (row.agent_comment !== '') {
-                insertComment.run(lastInsertRowid, row.agent_comment);
-            }
+            insert.run(...values);
         }
     }
 
-    return {
-        transactions: finishDatabase(db),
-        oldComments: finishDatabase(oldComments),
-        newComments: finishDatabase(newComments),
-    };
+    db.exec('COMMIT');
+    db.exec('VACUUM');
+    const image = db.serialize();
+
+    db.close();
+
+    return image;
 }

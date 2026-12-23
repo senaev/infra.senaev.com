@@ -1,5 +1,30 @@
 # Worklog — SQLite files in the Obsidian vault
 
+## 2026-12-23 08:33 — No replacement for csv.params.json
+
+The owner asked in Claude Code whether the database needs a description file or a "describe" tool
+in place of `csv.params.json`. Decided: neither. The columns are described inside the database
+after the migration, and not in the code of this repository. Checked: SQLite keeps comments inside
+`CREATE TABLE` after `ALTER TABLE` and `VACUUM`.
+
+`short_links/short_links.sqlite` was created at 08:24: 2 links, the same as in the CSV.
+
+## 2026-12-23 08:30 — One compressed file, short links, and no CSV in the end
+
+The owner decided in Claude Code:
+
+- **Compression:** the databases are compressed, although they no longer open directly in other
+  tools. Claude had dropped the compression from the plan without saying so, and the owner asked
+  why. #582 adds `.sqlite.gz` to `obsidian-sqlite_query`.
+- **One file:** with gzip everything fits the 5 MB of Sync, so the transactions and the comments
+  are joined. The comment is now the column `agent_comment` of `transactions`: a separate table was
+  needed only to put comments into other files.
+- **Other tables:** a search of the vault found one, `short_links/short_links.csv`. It is converted
+  by hand, and #581 makes senaev.com read the database.
+- **Q9:** when no table is left in CSV, all the CSV query code is removed.
+
+The project note in the vault is now in the vault trash.
+
 ## 2026-12-22 22:00 — Project moved here from the vault
 
 On 2026-12-22 the owner asked in Claude Code to move this project completely from Obsidian to this
