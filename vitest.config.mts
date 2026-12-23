@@ -25,12 +25,11 @@ const PACKAGES = [
 const IN_MEMORY_FILE_SYSTEM = '../senaev-utils/src/files/test-utils/inMemoryFileSystem.test-util.ts';
 
 // obsidian-sync validates its environment at import time, so its tests need values in place
-// before the module graph is evaluated. Its CSV and SQLite engines run in the test thread.
+// before the module graph is evaluated. Its SQLite engine runs in the test thread.
 const SETUP_FILES: Record<string, string[]> = {
     'obsidian-sync': [
         './vitest.setup.test-util.ts',
         IN_MEMORY_FILE_SYSTEM,
-        './src/vault-tools/csv/test-utils/mockRunCsvQuery.test-util.ts',
         './src/vault-tools/sqlite/test-utils/mockRunSqliteQuery.test-util.ts',
     ],
 };

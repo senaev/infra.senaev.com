@@ -50,7 +50,7 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
   ([plans](https://obsidian.md/help/sync/plans)), and the `obsidian-vault-file-too-large` alert
   fires at 4.5 MB. The database is about 7 MB, so it is compressed. The first layout, three
   uncompressed files (`transactions.sqlite`, `comments-until-2021.sqlite`,
-  `comments-from-2022.sqlite`), is still in the vault and is deleted after the switch.
+  `comments-from-2022.sqlite`), was moved to the vault trash after the switch.
 - **Compression, measured in the pod on those three files together (7,004,160 bytes):**
 
   | Method | Size, bytes | Time to pack |
@@ -61,9 +61,9 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
   | zstd 19 | 861,411 | 5.8 s |
   | brotli 11 | 784,300 | 29 s |
 
-- **Schema.** `obsidian-sync/src/transactions-conversion/transactionsSchema.ts`.
-- **Switched on 2026-12-23.** Only the database is edited, and the CSVs stay as a frozen copy.
-  Never run `save` of the conversion script again: the CSVs do not have the later edits.
+- **Schema.** It is inside the database: `SELECT name, sql FROM sqlite_schema`. The conversion
+  script that created it was removed from the code in step 9, and is in the git history up to #587.
+- **Switched on 2026-12-23.** The database is the only register. The CSVs are in the vault trash.
 - **Binary files and Obsidian Sync.** Sync cannot merge a binary file, so the last write wins.
   The files must stay in rollback-journal mode, not WAL, so that no `-wal` or `-shm` sidecars
   appear in the vault.
@@ -81,8 +81,8 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
      again before the save.
    - **Denied:** opening files from SQL (`ATTACH`, `VACUUM INTO`, extensions).
    - **Rejected:** WAL-mode files.
-   - **Code:** `obsidian-sync/src/vault-tools/sqlite/` and `tools/sqliteQueryTool.ts`. The parts
-     shared with `csv_query` are in `vault-tools/queryWorker/`.
+   - **Code:** `obsidian-sync/src/vault-tools/sqlite/` and `tools/sqliteQueryTool.ts`. The
+     subprocess runner is in `vault-tools/queryWorker/`.
 2. Done: get the owner's answers to Q1–Q11. Q9: `csv_query` is removed completely.
 3. Done: write the schema and the conversion script (#579). `check` converts and verifies in
    memory, `save` also creates the files.
@@ -95,9 +95,10 @@ When no table is left in CSV, all the CSV query code is removed (Q9).
    `My Finances Framework` from the CSVs and from the database. All of them match.
 8. Done on 2026-12-23: the owner approved the switch, and the vault notes that named the CSVs as the
    current register now name the database, starting with `My Finances Framework`.
-9. Remove `csv_query` with its worker, tests, documentation and packages, and the conversion
-   script. Ask the owner before deleting any file of the vault: the three first databases,
-   `csv.params.json`, `short_links.csv` or a yearly CSV.
+9. Done on 2026-12-23: remove `csv_query` with its worker, tests, documentation and packages, and
+   the conversion script. The owner decided to remove all the old vault files too: the three first
+   databases, `csv.params.json`, `short_links.csv` and the 12 yearly CSVs. They are in the
+   recoverable vault trash.
 10. After the migration, describe the columns inside the database in the vault, as SQL comments in
     its schema, with a link to `My Finances Framework`. The descriptions do not go into this
     repository. Then shorten the column section of `My Finances Framework`.

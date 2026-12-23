@@ -1,11 +1,5 @@
 /** Domain argument contracts; independent of transport and execution policy. */
 export const VAULT_COMMAND_ARGUMENTS = {
-    csv_query: [
-        'tables',
-        'sql',
-        'params',
-        'maxRows',
-    ],
     sqlite_query: [
         'path',
         'expectedHash',

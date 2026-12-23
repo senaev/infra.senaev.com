@@ -10,7 +10,7 @@ declares `_meta["openai/fileParams"]: ["file"]`. ChatGPT supplies the actual fil
 
 ```json
 {
-  "path": "@senaev/finances/transactions/2026-10.csv",
+  "path": "documents/invoice.pdf",
   "file": {
     "download_url": "https://files.oaiusercontent.com/temporary-signed-url",
     "file_id": "file_..."

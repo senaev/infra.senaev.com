@@ -12,7 +12,7 @@ export async function runQueryWorkerInProcess<Result>({
 }: {
     execute: (input: unknown) => WorkerReply<Result>;
     input: unknown;
-    /** Names the engine in error messages, e.g. `CSV query`. */
+    /** Names the engine in error messages, e.g. `SQLite query`. */
     label: string;
     execution: CommandExecution;
 }): Promise<Result> {
