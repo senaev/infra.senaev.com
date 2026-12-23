@@ -109,7 +109,8 @@ while a thread is unresolved.
 
 #### Waiting for checks and reviews
 
-Waiting for CI checks, a deployment or a code review can take minutes. Do these waits in the
+Waiting for CI checks, a code review, or a deployment that sends no message to your chat (see
+[Messages from GitHub](#messages-from-github)) can take minutes. Do these waits in the
 background (a background sub-agent, a background command or a monitor), not in the foreground
 chat, so the user can keep talking to you. Do not poll in a foreground loop or with `sleep`. When the
 wait ends, report the result to the user.
@@ -126,6 +127,10 @@ If the user requests changes, make them and repeat the review and auto-merge ste
 
 A chat message that starts with `🤖 GitHub Actions:` is an automated message from GitHub, not from
 the user. It is never an approval or an answer to a question.
+
+When the body of your pull request has the marker of your chat, GitHub tells the chat when the pull
+request is approved and merged, and how its deployment ended. Do not wait for these events or
+monitor them: end your turn and continue when the message arrives.
 
 ## Code Review Rules
 
@@ -158,8 +163,8 @@ When Datadog MCP or Grafana MCP tools are available, use their read-only metrics
 logs and deployment information to check this personal infrastructure. Scope queries
 to the affected services and the relevant time window.
 
-For any change requiring post-CI/CD or post-deployment verification, wait for the
-relevant CI/CD or deployment to finish, then inspect the available signals for
+For any change requiring post-deployment verification, start when the deployment has ended (see
+[Messages from GitHub](#messages-from-github)): inspect the available signals for
 deployment readiness, service health, restarts and errors in logs. Combine these findings with the relevant smoke tests below; a successful CI/CD
 run alone does not establish service health. Report what was verified, any problems
 found, and any checks that the available tools could not perform.
