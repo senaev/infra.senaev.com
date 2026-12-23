@@ -33,6 +33,8 @@ import {
     TG_CLUSTER_CHAT_ID,
     TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
+import type { FamilyCalendarWatcher } from './familyCalendar/familyCalendarWatcher';
+import { FAMILY_CALENDAR_WEBHOOK_PATH, familyCalendarWebhook } from './familyCalendar/familyCalendarWebhook';
 import { logger } from './logger';
 import { mcpEndpoints, mcpResources } from './mcpEndpoints';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
@@ -100,8 +102,9 @@ function notifyLoginAttempt({
  * The routes that the five ingresses target: api.senaev.com, auth.senaev.com, mcp.senaev.com,
  * s.senaev.com and static.senaev.com. Every route is either authenticated (Telegram secret token,
  * Alisa secret path or skill and user check, OAuth bearer tokens for the MCP endpoints,
- * the bearer secret of /telegram-public-bot-api, the GitHub Actions token of
- * /github/event), part of the OAuth flow, or safe to publish, and the catch-all answers 401 so nothing new leaks by accident.
+ * the bearer secret of /telegram-public-bot-api, the GitHub Actions token of /github/event, the
+ * channel token of the Google Calendar notifications), part of the OAuth flow, or safe to publish,
+ * and the catch-all answers 401 so nothing new leaks by accident.
  *
  * Returns a plugin, registered in the TRAEFIK scope of the mTLS server (`createMtlsServer`).
  *
@@ -110,7 +113,10 @@ function notifyLoginAttempt({
  */
 export function createPublicRoutes({
     obsidianSyncApi, codeToolsApi, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
+    familyCalendarWatcher, familyCalendarWebhookToken,
 }: {
+    familyCalendarWatcher: Pick<FamilyCalendarWatcher, 'notifyChanged'>;
+    familyCalendarWebhookToken: string;
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
     nodeCommandRequests: NodeCommandRequests;
@@ -379,6 +385,12 @@ export function createPublicRoutes({
         await server.register(nodeShellWaitFinished, {
             requests: nodeCommandRequests,
             mcpDomain: MCP_DOMAIN,
+        });
+
+        await server.register(familyCalendarWebhook, {
+            prefix: FAMILY_CALENDAR_WEBHOOK_PATH,
+            token: familyCalendarWebhookToken,
+            watcher: familyCalendarWatcher,
         });
 
         await server.register(telegramPublicApi, {

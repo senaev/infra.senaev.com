@@ -20,7 +20,7 @@ spec:
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
       annotations:
-        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
+        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets,family-calendar-secrets"
     spec:
       securityContext:
         runAsUser: 1000
@@ -160,6 +160,18 @@ spec:
                   name: senaev-com-kv-secrets
                   key: SUPABASE_PUBLISHABLE_KEY
                   optional: false
+            - name: FAMILY_CALENDAR_ID
+              valueFrom:
+                secretKeyRef:
+                  name: family-calendar-secrets
+                  key: FAMILY_CALENDAR_ID
+                  optional: false
+            - name: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: family-calendar-secrets
+                  key: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY
+                  optional: false
           startupProbe:
             httpGet:
               path: /health/ready
@@ -198,6 +210,31 @@ spec:
         - name: mtls
           secret:
             secretName: cluster-helper-tls
+---
+# Apart from senaev-com-kv-secrets: one missing Vault property stops the sync of a whole ExternalSecret.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: family-calendar-secrets
+  namespace: {{ .Release.Namespace }}
+spec:
+  refreshInterval: 30s
+  secretStoreRef:
+    name: vault-cluster-secret-store
+    kind: ClusterSecretStore
+  target:
+    name: family-calendar-secrets
+    creationPolicy: Owner
+    deletionPolicy: Delete
+  data:
+    - secretKey: FAMILY_CALENDAR_ID
+      remoteRef:
+        key: senaev-com-kv
+        property: FAMILY_CALENDAR_ID
+    - secretKey: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY
+      remoteRef:
+        key: senaev-com-kv
+        property: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY
 ---
 apiVersion: v1
 kind: Service
