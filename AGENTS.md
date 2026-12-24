@@ -131,13 +131,14 @@ the user. It is never an approval or an answer to a question.
 When the body of your pull request has the marker of your chat, the chat gets a message when:
 
 - before the merge, the CI checks of the pull request passed or failed;
-- Codex finished a review, with or without findings, or could not do it;
+- Codex finished a review or could not do it (the message tells only if Codex found problems: read
+  its comments in the pull request);
 - the owner approved the pull request;
 - the pull request was merged;
 - after the merge, the deployment from `main` succeeded, failed or was cancelled.
 
 There is no message about the checks or the review of a commit that is no longer the newest one in
-the pull request. The findings are not in the message: read them in the pull request.
+the pull request.
 
 Do not wait for these events or monitor them: end your turn and continue when the message arrives.
 Codex can stay silent, so after you request a review, start one background timer for 10 minutes and
