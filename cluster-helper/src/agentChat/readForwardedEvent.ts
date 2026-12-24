@@ -36,45 +36,72 @@ function getDeployEventName(conclusion: unknown): string {
     }
 }
 
-function findEvent(body: JsonObject): { event: string; pullRequest: JsonObject } | undefined {
-    const payload = toObject(body.payload);
+type PullRequestEvent = { event: string; pullRequest: JsonObject };
+
+function readMerge(payload: JsonObject): PullRequestEvent | undefined {
     const pullRequest = toObject(payload.pull_request);
+
+    if (payload.action !== 'closed' || pullRequest.merged !== true) {
+        return undefined;
+    }
+
+    return {
+        event: 'pull-request-merged',
+        pullRequest,
+    };
+}
+
+function readApproval(payload: JsonObject): PullRequestEvent | undefined {
+    const review = toObject(payload.review);
+
+    if (payload.action !== 'submitted' || review.state !== 'approved') {
+        return undefined;
+    }
+
+    // Anyone can submit an approving review in a public repository.
+    if (getLogin(review.user) !== REPOSITORY_OWNER) {
+        return undefined;
+    }
+
+    return {
+        event: 'pull-request-approved',
+        pullRequest: toObject(payload.pull_request),
+    };
+}
+
+function readDeploy(payload: JsonObject, commitPullRequests: unknown): PullRequestEvent | undefined {
+    const run = toObject(payload.workflow_run);
+
+    if (payload.action !== 'completed' || run.name !== 'Deploy' || run.event !== 'push') {
+        return undefined;
+    }
+
+    if (!Array.isArray(commitPullRequests)) {
+        return undefined;
+    }
+
+    const pullRequest = commitPullRequests.map(toObject).find((candidate) => candidate.merge_commit_sha === run.head_sha);
+
+    if (pullRequest === undefined) {
+        return undefined;
+    }
+
+    return {
+        event: getDeployEventName(run.conclusion),
+        pullRequest,
+    };
+}
+
+function readPullRequestEvent(body: JsonObject): PullRequestEvent | undefined {
+    const payload = toObject(body.payload);
 
     switch (body.eventName) {
     case 'pull_request':
-        return payload.action === 'closed' && pullRequest.merged === true
-            ? {
-                event: 'pull-request-merged',
-                pullRequest,
-            }
-            : undefined;
-
-    case 'pull_request_review': {
-        const review = toObject(payload.review);
-
-        // Anyone can submit an approving review in a public repository.
-        return payload.action === 'submitted' && review.state === 'approved' && getLogin(review.user) === REPOSITORY_OWNER
-            ? {
-                event: 'pull-request-approved',
-                pullRequest,
-            }
-            : undefined;
-    }
-
-    case 'workflow_run': {
-        const run = toObject(payload.workflow_run);
-        const isDeploy = payload.action === 'completed' && run.name === 'Deploy' && run.event === 'push';
-        const commitPullRequests: unknown[] = Array.isArray(body.commitPullRequests) ? body.commitPullRequests : [];
-        const deployed = commitPullRequests.map(toObject).find((candidate) => candidate.merge_commit_sha === run.head_sha);
-
-        return isDeploy && deployed !== undefined
-            ? {
-                event: getDeployEventName(run.conclusion),
-                pullRequest: deployed,
-            }
-            : undefined;
-    }
-
+        return readMerge(payload);
+    case 'pull_request_review':
+        return readApproval(payload);
+    case 'workflow_run':
+        return readDeploy(payload, body.commitPullRequests);
     default:
         return undefined;
     }
@@ -86,13 +113,13 @@ function findEvent(body: JsonObject): { event: string; pullRequest: JsonObject }
  * the commit of a `workflow_run`. Returns `undefined` when no agent chat has to know about it.
  */
 export function readForwardedEvent(body: JsonObject): AgentChatEvent | undefined {
-    const found = findEvent(body);
+    const pullRequestEvent = readPullRequestEvent(body);
 
-    if (found === undefined) {
+    if (pullRequestEvent === undefined) {
         return undefined;
     }
 
-    const { event, pullRequest } = found;
+    const { event, pullRequest } = pullRequestEvent;
     const { body: description, number: pullRequestNumber } = pullRequest;
     const agentChat = isString(description) ? AGENT_CHAT_MARKER.exec(description)?.[1] : undefined;
 
