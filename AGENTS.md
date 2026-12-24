@@ -82,6 +82,9 @@ merged or closed.
 Change files with the Edit and Write tools. Do not edit files with Python, `sed` or other scripts
 run through Bash, unless the change is special, for example a mass rename across many files.
 
+The target size of a pull request is up to 250 changed lines. Split a larger change into several
+stacked pull requests when possible.
+
 When the code is ready and local checks passed, open the pull request and send its link to the user
 in the chat. End the pull request body with the output of `scripts/agent-chat-marker.sh`, so that
 GitHub can send [messages](#messages-from-github) to your chat. Then, without waiting for an answer
