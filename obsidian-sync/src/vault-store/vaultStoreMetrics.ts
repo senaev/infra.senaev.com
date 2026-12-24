@@ -1,7 +1,11 @@
-import { Counter, Registry } from 'prom-client';
+import {
+    Counter, Gauge, Registry,
+} from 'prom-client';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
+
+import type { VaultFileMemoryCacheRemovalReason, VaultFileMemoryCacheUsage } from './VaultFileMemoryCache';
 
 /** The feature of the service that uses the vault, as a metric label. */
 export type VaultSource =
@@ -19,20 +23,26 @@ export type VaultWriteOperation = 'create' | 'replace' | 'remove';
 
 export type VaultStoreMetrics = ReturnType<typeof createVaultStoreMetrics>;
 
-/** Counters of the vault store, without file paths in the labels. */
+/** Metrics of the vault store, without file paths in the labels. */
 export function createVaultStoreMetrics() {
     const registry = new Registry();
     const registers = [registry];
     const reads = new Counter({
         name: 'obsidian_vault_store_reads_total',
-        help: 'Files read from the vault.',
-        labelNames: ['source'],
+        help: 'Files read by the features of the service, from the memory or from the disk.',
+        labelNames: [
+            'source',
+            'from',
+        ],
         registers,
     });
     const readBytes = new Counter({
         name: 'obsidian_vault_store_read_bytes_total',
-        help: 'Bytes read from the vault.',
-        labelNames: ['source'],
+        help: 'Bytes read by the features of the service, from the memory or from the disk.',
+        labelNames: [
+            'source',
+            'from',
+        ],
         registers,
     });
     const writes = new Counter({
@@ -68,14 +78,47 @@ export function createVaultStoreMetrics() {
         labelNames: ['operation'],
         registers,
     });
+    const memoryFiles = new Gauge({
+        name: 'obsidian_vault_store_memory_files',
+        help: 'Files in the memory of the vault store.',
+        registers,
+    });
+    const memoryBytes = new Gauge({
+        name: 'obsidian_vault_store_memory_bytes',
+        help: 'Bytes of the files in the memory of the vault store.',
+        registers,
+    });
+    const memoryRemovals = new Counter({
+        name: 'obsidian_vault_store_memory_removals_total',
+        help: 'Files that left the memory because of their age or of the memory limit.',
+        labelNames: ['reason'],
+        registers,
+    });
 
     return {
-        recordRead: ({
+        recordMemoryRead: (source: VaultSource, bytes: Bytes): void => {
+            const labels = {
+                source,
+                from: 'memory',
+            };
+
+            reads.inc(labels);
+            readBytes.inc(labels, bytes);
+        },
+        recordDiskRead: ({
             source, bytes, duration,
         }: { source: VaultSource; bytes: Bytes; duration: Milliseconds }): void => {
-            reads.inc({ source });
-            readBytes.inc({ source }, bytes);
+            const labels = {
+                source,
+                from: 'disk',
+            };
+
+            reads.inc(labels);
+            readBytes.inc(labels, bytes);
             diskSeconds.inc({ operation: 'read' }, duration / MILLISECONDS_IN_SECOND);
+        },
+        recordMemoryRemoval: (reason: VaultFileMemoryCacheRemovalReason): void => {
+            memoryRemovals.inc({ reason });
         },
         recordWrite: ({
             source, operation, bytes, duration,
@@ -98,7 +141,12 @@ export function createVaultStoreMetrics() {
         recordConflict: (source: VaultSource): void => {
             conflicts.inc({ source });
         },
-        /** The counters in the Prometheus text format. */
-        render: (): Promise<string> => registry.metrics(),
+        /** The metrics in the Prometheus text format. */
+        render: ({ files, bytes }: VaultFileMemoryCacheUsage): Promise<string> => {
+            memoryFiles.set(files);
+            memoryBytes.set(bytes);
+
+            return registry.metrics();
+        },
     };
 }

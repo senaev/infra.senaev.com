@@ -348,9 +348,15 @@ describe('file lifecycle', () => {
     });
 
     it('lists attachments with hashes, returns binary metadata and rejects binary/Markdown-specific edits', async () => {
+        const brokenText = Buffer.from([
+            255,
+            0,
+        ]);
+
         vault = await createTestVault({
             'a.pdf': '%PDF ascii binary',
             'a.csv': 'a,b',
+            'broken.csv': brokenText,
         });
         const entries = await listTool(vault.config, { includeAttachments: true });
 
@@ -397,16 +403,9 @@ describe('file lifecycle', () => {
         });
 
         await expect(patchResult3).rejects.toMatchObject({ code: 'invalid_arguments' });
-        const aPath = vault.path('a.csv');
-        const buffer = Buffer.from([
-            255,
-            0,
-        ]);
-
-        await writeFile(aPath, buffer);
         const patchResult = patchTool(vault.config, {
-            path: 'a.csv',
-            expectedHash: csv?.hash,
+            path: 'broken.csv',
+            expectedHash: hashBytes(brokenText),
             operations: [
                 {
                     type: 'append',

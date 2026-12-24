@@ -1,6 +1,7 @@
 import { utimes, writeFile } from 'node:fs/promises';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -45,7 +46,10 @@ async function writeNote({
     await utimes(path, time, time);
 }
 
+/** One pass. The passes are 15 seconds apart, so the vault store has no old contents in memory. */
 function reconcile(): Promise<void> {
+    vi.advanceTimersByTime(15 * MILLISECONDS_IN_SECOND);
+
     return reconcileTrackedNotes({
         files: vault.config.files,
         untrackedTimes,
@@ -54,6 +58,13 @@ function reconcile(): Promise<void> {
 }
 
 beforeEach(async () => {
+    vi.useFakeTimers({
+        toFake: [
+            'performance',
+            'setTimeout',
+            'clearTimeout',
+        ],
+    });
     vault = await createTestVault({});
     untrackedTimes = new Map();
     // The real one records the note as tracked.
@@ -72,6 +83,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+    vi.useRealTimers();
+
     for (const { relativePath } of listTrackedNotes()) {
         deleteTrackedNote(relativePath);
     }

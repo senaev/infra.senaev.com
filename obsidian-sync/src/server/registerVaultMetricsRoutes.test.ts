@@ -65,7 +65,7 @@ it('serves the scrape metrics', async () => {
     expect(metrics.headers['content-type']).toMatch(/^text\/plain; version=0\.0\.4/u);
     expect(metrics.body).toContain('obsidian_vault_files_total 1');
     expect(metrics.body).toContain('obsidian_vault_scan_success 1');
-    expect(metrics.body).toContain('\nobsidian_vault_store_reads_total{source="mcp"} 1\n');
+    expect(metrics.body).toContain('\nobsidian_vault_store_reads_total{source="mcp",from="disk"} 1\n');
 });
 
 it('indicates scan failure instead of serving stale inventory as healthy', async () => {

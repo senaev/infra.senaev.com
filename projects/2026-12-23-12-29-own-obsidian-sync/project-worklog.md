@@ -1,5 +1,31 @@
 # Worklog
 
+## 2026-12-24 09:30 — The store keeps files in memory for one second (step 1.5)
+
+Step 1.4c works in production: no restarts, no warnings or errors in the logs, the same file counts, and the
+smoke test passes. After the start, the pass every 15 seconds read no notes, because none had changed. No
+post was pushed again. The milestones were not opened there.
+
+Chosen by the agent:
+
+- **`lru-cache` does the caching:** age, memory limit and the least recently used files. The service already
+  had it through another package.
+- A file that changes while it is read is not kept.
+- After a failed write, for example a conflict, its files are forgotten, so the retry reads the disk.
+- `readPart`, for downloads in parts, always reads the disk.
+- The counters of reads have a new label, `from`: `memory` or `disk`.
+
+Decided by the owner: `stat` does not compare the file with its copy in memory. So when `ob` changes a note
+less than a second after it was read, the Telegram post sync can miss that edit until the next one. The case
+is too rare for extra code, and it ends with `ob`.
+
+Asked by the owner: by the end of the project the file tree is in memory too, in a separate instance, and the
+cache of the contents is named `VaultFileMemoryCache`. The agent put the tree into step 7.3, after `ob` is
+gone: until then, the tree in memory could differ from the disk.
+
+The dashboard **Obsidian Vault** has two new rows, "Memory cache" and "Reads and writes". With a time of
+1 second, the memory is almost always empty at the moment of a scrape.
+
 ## 2026-12-24 07:19 — Milestones and the Telegram post sync use the store (step 1.4c)
 
 Step 1.4b works in production: no restarts, no warnings or errors in the logs, the same file counts as before,

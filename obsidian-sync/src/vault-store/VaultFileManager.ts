@@ -28,6 +28,7 @@ import {
 } from '../vault-tools/access/vaultFiles';
 
 import { type FilePart, readFilePart } from './readFilePart';
+import type { VaultFileMemoryCache } from './VaultFileMemoryCache';
 import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
@@ -76,6 +77,10 @@ function assertPlainPath(path: RelativePath): void {
     }
 }
 
+function isUnchanged(before: Stats, after: Stats): boolean {
+    return before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
+}
+
 function pathsOf(write: VaultWrite): RelativePath[] {
     return write.operation === 'move'
         ? [
@@ -104,32 +109,51 @@ function newPathOf(write: VaultWrite): RelativePath | null {
 export class VaultFileManager {
     private readonly root: AbsolutePath;
     private readonly source: VaultSource;
+    private readonly fileCache: VaultFileMemoryCache;
     private readonly metrics: VaultStoreMetrics;
     private readonly notifyChange: (change: VaultChange) => void;
 
     public constructor({
-        root, source, metrics, notifyChange,
+        root, source, fileCache, metrics, notifyChange,
     }: {
         root: AbsolutePath;
         source: VaultSource;
+        fileCache: VaultFileMemoryCache;
         metrics: VaultStoreMetrics;
         notifyChange: (change: VaultChange) => void;
     }) {
         this.root = root;
         this.source = source;
+        this.fileCache = fileCache;
         this.metrics = metrics;
         this.notifyChange = notifyChange;
     }
 
-    /** Fails with `not_found` when there is no such file. */
+    /**
+     * Fails with `not_found` when there is no such file. The bytes come from the memory when it has
+     * them, and other readers get the same buffer, so the caller must not change it.
+     */
     public async read(options: FileTarget & { maxBytes: Bytes }): Promise<Buffer> {
-        assertPlainPath(options.path);
-        const startedAt = performance.now();
-        const { bytes } = await this.readFromDisk(options);
+        const {
+            path, execution, maxBytes,
+        } = options;
 
-        this.reportRead(bytes.byteLength, startedAt);
+        assertPlainPath(path);
+        const remembered = this.fileCache.get(path);
 
-        return bytes;
+        if (remembered === undefined) {
+            return this.readAndRemember(options);
+        }
+
+        await execution.checkpoint();
+
+        if (remembered.byteLength > maxBytes) {
+            throw new CommandError('file_too_large', `File exceeds ${maxBytes} bytes`);
+        }
+
+        this.metrics.recordMemoryRead(this.source, remembered.byteLength);
+
+        return remembered;
     }
 
     /** Like `read`, but also fails when the file is not text; see `decodeTextFile`. */
@@ -141,7 +165,7 @@ export class VaultFileManager {
 
     /**
      * A part of a file, with the size and the hash of the whole file, for files too large to keep in
-     * memory. `maxBytes` limits the whole file. Fails with `not_found` when there is no such file.
+     * memory, so it always reads the disk. `maxBytes` limits the whole file. Fails with `not_found` when there is no such file.
      */
     public async readPart({
         path, offset, length, maxBytes, execution,
@@ -160,7 +184,7 @@ export class VaultFileManager {
             }),
         });
 
-        this.reportRead(part.size, startedAt);
+        this.reportDiskRead(part.size, startedAt);
 
         return part;
     }
@@ -284,32 +308,48 @@ export class VaultFileManager {
             throw invalidArguments('One path cannot be both a file and a folder in the same command');
         }
 
-        await withExclusiveFileWrites({
-            paths: paths.map((path) => join(this.root, path)),
-            execution,
-            run: async () => {
-                await this.assertWritesPossible(writes, execution);
+        try {
+            await withExclusiveFileWrites({
+                paths: paths.map((path) => join(this.root, path)),
+                execution,
+                run: async () => {
+                    await this.assertWritesPossible(writes, execution);
 
-                for (const write of writes) {
-                    await this.makeWrite(write, execution);
-                }
-            },
-        });
+                    for (const write of writes) {
+                        await this.makeWrite(write, execution);
+                    }
+                },
+            });
+        } catch (error) {
+            // The write could be based on an old copy: the caller must read the disk before a retry.
+            paths.forEach((path) => this.fileCache.forget(path));
+            throw error;
+        }
     }
 
-    private readFromDisk({
+    private async readAndRemember({
         path, execution, maxBytes,
-    }: FileTarget & { maxBytes: Bytes }): Promise<{ absolutePath: AbsolutePath; bytes: Buffer }> {
-        return this.withExistingFile({
+    }: FileTarget & { maxBytes: Bytes }): Promise<Buffer> {
+        const startedAt = performance.now();
+        const bytes = await this.withExistingFile({
             path,
             execution,
-            run: async (absolutePath) => {
-                return {
-                    absolutePath,
-                    bytes: await readFileBytes(absolutePath, execution, maxBytes),
-                };
+            run: async (absolutePath, stats) => {
+                const currentBytes = await readFileBytes(absolutePath, execution, maxBytes);
+                const statsAfterRead = await stat(absolutePath);
+
+                // A file that changes during the read can give old or mixed contents.
+                if (isUnchanged(stats, statsAfterRead)) {
+                    this.fileCache.remember(path, currentBytes);
+                }
+
+                return currentBytes;
             },
         });
+
+        this.reportDiskRead(bytes.byteLength, startedAt);
+
+        return bytes;
     }
 
     /** Runs `run` for a regular file, and fails with `not_found` when it is missing or disappears meanwhile. */
@@ -339,13 +379,19 @@ export class VaultFileManager {
         }
     }
 
+    /** Always reads the disk: a write based on the memory could overwrite a change by `ob`. */
     private async readExpectedVersion({
         path, execution, expectedHash,
     }: FileTarget & { expectedHash: string }): Promise<AbsolutePath> {
-        const { absolutePath, bytes } = await this.readFromDisk({
+        const { absolutePath, bytes } = await this.withExistingFile({
             path,
             execution,
-            maxBytes: Infinity,
+            run: async (currentPath) => {
+                return {
+                    absolutePath: currentPath,
+                    bytes: await readFileBytes(currentPath, execution, Infinity),
+                };
+            },
         });
 
         try {
@@ -473,6 +519,7 @@ export class VaultFileManager {
                 signal: execution.signal,
             }),
         });
+        this.rememberWritten(path, content);
         this.reportWrite({
             path,
             execution,
@@ -493,6 +540,7 @@ export class VaultFileManager {
         });
 
         if (hashBytes(content) === expectedHash) {
+            this.rememberWritten(path, content);
             this.metrics.recordUnchangedWrite(this.source);
 
             return;
@@ -503,6 +551,7 @@ export class VaultFileManager {
             content,
             signal: execution.signal,
         });
+        this.rememberWritten(path, content);
         this.reportWrite({
             path,
             execution,
@@ -524,6 +573,7 @@ export class VaultFileManager {
 
         execution.throwIfAborted();
         await unlink(absolutePath);
+        this.fileCache.forget(path);
         this.reportWrite({
             path,
             execution,
@@ -549,6 +599,7 @@ export class VaultFileManager {
             execution,
             publish: (newAbsolutePath) => link(oldAbsolutePath, newAbsolutePath),
         });
+        this.fileCache.forget(newPath);
         this.reportWrite({
             path: newPath,
             execution,
@@ -560,6 +611,7 @@ export class VaultFileManager {
         const removeStartedAt = performance.now();
 
         await unlink(oldAbsolutePath);
+        this.fileCache.forget(path);
         this.reportWrite({
             path,
             execution,
@@ -591,10 +643,17 @@ export class VaultFileManager {
         }
     }
 
-    private reportRead(bytes: Bytes, startedAt: Milliseconds): void {
+    private rememberWritten(path: RelativePath, content: Uint8Array): void {
+        // A copy, because the caller can use its own bytes again.
+        const copy = Buffer.from(content);
+
+        this.fileCache.remember(path, copy);
+    }
+
+    private reportDiskRead(bytes: Bytes, startedAt: Milliseconds): void {
         const duration = millisecondsSince(startedAt);
 
-        this.metrics.recordRead({
+        this.metrics.recordDiskRead({
             source: this.source,
             bytes,
             duration,

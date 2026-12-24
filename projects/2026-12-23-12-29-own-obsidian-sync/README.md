@@ -2,8 +2,9 @@
 
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
-**Status:** the owner approved the design. Stage 1 is in progress: the whole service reads and writes the
-vault through the store (1.1–1.4), and an ESLint rule keeps it so. The memory cache (1.5) is next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
+**Status:** the owner approved the design. Stage 1 is complete in the code: the whole service reads and
+writes the vault through the store (1.1–1.4), and the store keeps files in memory for 1 second (1.5). When
+1.5 works in production, stage 2 is next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 ## Goal
 
@@ -130,6 +131,16 @@ This is the final state. While `ob` runs, the stricter rules of the next section
 A search reads every note, so after the first search all Markdown (9 MB) is in memory and the
 next ones do not read the disk.
 
+### File tree in memory, inside the store
+
+At the end of the project the store also keeps the file tree in memory: the path, size and time of every
+file. Then a list, a search by name, `stat` and the file counts do not read the disk.
+
+It is a separate class, not a part of the cache of the contents (`VaultFileMemoryCache`). A file can leave
+that cache at any time and is read again, but a tree without one file is wrong. So the tree is always
+complete: it has no age and no limit. It is filled at start by the comparison of the disk with the index
+(3.1), and each write updates it.
+
 ### While `ob` still runs
 
 `ob` and our sync work in `/vault` in parallel until the last device has moved, so the memory cannot be
@@ -139,6 +150,9 @@ trusted for long. Until then:
   written, not from the last use. Otherwise a file that is read all the time would never be refreshed.
 - **A write always reads the current file from the disk first,** never from memory, so it cannot put an
   old copy over a change by `ob`. A gap of some milliseconds stays, the same as today.
+- **A reader can get the old text with the new time of a file,** when the file was read less than a second
+  before `ob` changed it. Then the Telegram post sync misses that edit until the next one. Accepted by the
+  owner: it is rare, and it ends with `ob`.
 - **A scan every 5 seconds** compares size and `mtime` of all files with the index, to find the changes by
   `ob` and send them to the moved devices. It reads only changed files. A file watcher is not enough:
   it misses changes of files that the service has replaced (see `watchVaultForNoteChanges.ts`).
@@ -256,7 +270,7 @@ sync working. A stage starts when the one before it works in production.
   - [x] 1.4b Short links, public files, the file counts in the metrics. Not `public-static`: the library
     that serves it reads the disk itself.
   - [x] 1.4c Milestones and Telegram post sync. The ESLint rule is turned on.
-- [ ] 1.5 The memory cache with a time of 1 second, its metrics, and the dashboard rows for the cache and
+- [x] 1.5 The memory cache with a time of 1 second, its metrics, and the dashboard rows for the cache and
   for reads and writes.
 
 **Stage 2. Sync engine** in senaev-utils. Not used yet.
@@ -296,7 +310,8 @@ syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
 - [ ] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
 - [ ] 7.2 Raise the memory time to one day, let writes use the memory, and remove the 5-second scan.
-- [ ] 7.3 The owner cancels the subscription (not a pull request).
+- [ ] 7.3 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
+- [ ] 7.4 The owner cancels the subscription (not a pull request).
 
 ## Risks
 
