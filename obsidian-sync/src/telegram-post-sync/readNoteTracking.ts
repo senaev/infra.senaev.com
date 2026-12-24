@@ -1,5 +1,6 @@
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 
@@ -52,19 +53,21 @@ export async function readNoteTracking(
             execution,
         });
     } catch (error) {
-        // Only the store's own errors say something about the note itself, e.g. that it is not text.
-        if (!(error instanceof CommandError)) {
-            throw error;
+        if (isCommandErrorWithCode(error, 'not_found')) {
+            return null;
         }
 
-        if (error.code !== 'not_found') {
+        // Only the store's own errors say something about the note itself, e.g. that it is not text.
+        if (error instanceof CommandError) {
             logger.warn({
                 err: error,
                 relativePath,
             }, '⚠️ Could not read note, so it will not be synced');
+
+            return null;
         }
 
-        return null;
+        throw error;
     }
 
     const { frontmatter } = stripFrontmatter(content);
