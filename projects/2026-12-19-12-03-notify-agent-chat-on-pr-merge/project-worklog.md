@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-24 08:20 — The new workflow runs; failed and cancelled deploys seen for real
+
+The user merged the new workflow (PR #621). Its first two runs, the merge of #621 and its deploy,
+answered `{"status":"skipped"}`: the user opened that pull request, so it has no chat. The pull
+request that removes the old format is the first one that gets its messages through the new workflow.
+
+PRs #620, #617 and #619 were merged within two minutes. The chat got "failed" for #620 (its image
+builds stopped because `main` had a newer commit), "cancelled" for #617 and "succeeded" for #619,
+whose deploy included all three.
+
+Decision (user, in the Claude Code chat, 2026-12-24): keep it like this. Rejected as too complicated:
+a "replaced by a newer deploy" message, and the result of the newer deploy for every pull request in
+it.
+
 ## 2026-12-24 07:20 — The workflow will only forward the events
 
 The user proposed in the Claude Code chat (2026-12-24) to send the description of the pull request

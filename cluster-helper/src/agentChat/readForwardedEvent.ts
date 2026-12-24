@@ -11,8 +11,15 @@ const AGENT_CHAT_MARKER = /<!-- agent-chat: ([a-z]+:[0-9a-zA-Z_-]+) -->/;
 
 type JsonObject = Record<string, unknown>;
 
+type EventName =
+    | 'pull-request-approved'
+    | 'pull-request-merged'
+    | 'deploy-succeeded'
+    | 'deploy-failed'
+    | 'deploy-cancelled';
+
 export type AgentChatEvent = {
-    event: string;
+    event: EventName;
     pullRequestNumber: unknown;
     agentChat: string;
 };
@@ -25,7 +32,7 @@ function getLogin(user: unknown): unknown {
     return toObject(user).login;
 }
 
-function getDeployEventName(conclusion: unknown): string {
+function getDeployEventName(conclusion: unknown): EventName {
     switch (conclusion) {
     case 'success':
         return 'deploy-succeeded';
@@ -36,7 +43,7 @@ function getDeployEventName(conclusion: unknown): string {
     }
 }
 
-type PullRequestEvent = { event: string; pullRequest: JsonObject };
+type PullRequestEvent = { event: EventName; pullRequest: JsonObject };
 
 function readMerge(payload: JsonObject): PullRequestEvent | undefined {
     const pullRequest = toObject(payload.pull_request);

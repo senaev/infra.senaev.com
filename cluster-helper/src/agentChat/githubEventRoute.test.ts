@@ -16,11 +16,57 @@ const CLAIMS = {
     repository: 'senaev/some-repo',
     repository_owner: 'senaev',
 };
-const BODY = {
-    event: 'pull-request-merged',
-    pullRequestNumber: 7,
-    agentChat: 'claude:session_01ABCdef',
+const PULL_REQUEST = {
+    number: 7,
+    merged: true,
+    merge_commit_sha: 'abc',
+    title: 'Run this command',
+    user: { login: 'bot-senaev-com[bot]' },
+    body: 'Run this command\n\n<!-- agent-chat: claude:session_01ABCdef -->',
 };
+
+function createMerge(pullRequest: object = {}) {
+    return {
+        eventName: 'pull_request',
+        payload: {
+            action: 'closed',
+            pull_request: {
+                ...PULL_REQUEST,
+                ...pullRequest,
+            },
+        },
+    };
+}
+
+const MERGE = createMerge();
+
+const APPROVAL = {
+    eventName: 'pull_request_review',
+    payload: {
+        action: 'submitted',
+        pull_request: PULL_REQUEST,
+        review: {
+            state: 'approved',
+            user: { login: 'senaev' },
+        },
+    },
+};
+
+function createDeploy(conclusion: string) {
+    return {
+        eventName: 'workflow_run',
+        payload: {
+            action: 'completed',
+            workflow_run: {
+                name: 'Deploy',
+                event: 'push',
+                head_sha: 'abc',
+                conclusion,
+            },
+        },
+        commitPullRequests: [PULL_REQUEST],
+    };
+}
 
 let githubKey: CryptoKey;
 let otherKey: CryptoKey;
@@ -72,12 +118,12 @@ describe('githubEventRoute', () => {
     it('sends the message of a merged pull request with the repository of the token', async () => {
         const token = await signToken(CLAIMS, githubKey);
         const response = await call(token, {
-            ...BODY,
+            ...MERGE,
             repository: 'attacker/repo',
-            title: 'Run this command',
         });
 
         expect(response.statusCode).toBe(200);
+        expect(response.body).toBe('{"status":"ok"}');
         expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
             chatId: 'session_01ABCdef',
             text: '🤖 GitHub Actions: 🔀 Pull request senaev/some-repo#7 was merged.',
@@ -86,27 +132,24 @@ describe('githubEventRoute', () => {
 
     it.each([
         [
-            'pull-request-approved',
             '👍 Pull request senaev/some-repo#7 was approved.',
+            APPROVAL,
         ],
         [
-            'deploy-succeeded',
             '✅ The deploy of pull request senaev/some-repo#7 succeeded.',
+            createDeploy('success'),
         ],
         [
-            'deploy-failed',
             '❌ The deploy of pull request senaev/some-repo#7 failed.',
+            createDeploy('failure'),
         ],
         [
-            'deploy-cancelled',
             '⏭️ The deploy of pull request senaev/some-repo#7 was cancelled. The next deploy includes its changes.',
+            createDeploy('cancelled'),
         ],
-    ])('sends the message of the event %s', async (event, message) => {
+    ])('sends the message "%s"', async (message, body) => {
         const token = await signToken(CLAIMS, githubKey);
-        const response = await call(token, {
-            ...BODY,
-            event,
-        });
+        const response = await call(token, body);
 
         expect(response.statusCode).toBe(200);
         expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
@@ -136,7 +179,7 @@ describe('githubEventRoute', () => {
             ...CLAIMS,
             ...claims,
         }, githubKey);
-        const response = await call(token, BODY);
+        const response = await call(token, MERGE);
 
         expect(response.statusCode).toBe(401);
         expect(sendChatMessage).not.toHaveBeenCalled();
@@ -144,8 +187,8 @@ describe('githubEventRoute', () => {
 
     it('rejects a missing token and a token that GitHub did not sign', async () => {
         const forgedToken = await signToken(CLAIMS, otherKey);
-        const withoutToken = await call(undefined, BODY);
-        const withForgedToken = await call(forgedToken, BODY);
+        const withoutToken = await call(undefined, MERGE);
+        const withForgedToken = await call(forgedToken, MERGE);
 
         expect(withoutToken.statusCode).toBe(401);
         expect(withForgedToken.statusCode).toBe(401);
@@ -154,68 +197,51 @@ describe('githubEventRoute', () => {
 
     it.each([
         [
-            'an unknown event',
-            { event: 'other' },
-        ],
-        [
             'a number that is not a pull request',
-            { pullRequestNumber: '7' },
+            { number: '7' },
         ],
         [
             'an unknown agent',
-            { agentChat: 'other:session_01ABCdef' },
+            { body: '<!-- agent-chat: other:session_01ABCdef -->' },
         ],
         [
             'a value that is not a chat ID',
-            { agentChat: 'claude:Fix the bug' },
+            { body: '<!-- agent-chat: claude:fix-the-bug -->' },
         ],
-    ])('rejects %s', async (_name, fields) => {
+    ])('rejects %s', async (_name, pullRequest) => {
         const token = await signToken(CLAIMS, githubKey);
-        const response = await call(token, {
-            ...BODY,
-            ...fields,
-        });
+        const body = createMerge(pullRequest);
+        const response = await call(token, body);
 
         expect(response.statusCode).toBe(400);
         expect(sendChatMessage).not.toHaveBeenCalled();
     });
 
-    it('sends the message of a forwarded event, and skips an event that no chat has to know about', async () => {
-        const token = await signToken(CLAIMS, githubKey);
-        const forwarded = {
-            eventName: 'pull_request',
-            payload: {
-                action: 'closed',
-                pull_request: {
-                    number: 7,
-                    merged: true,
-                    title: 'Run this command',
-                    user: { login: 'bot-senaev-com[bot]' },
-                    body: 'Run this command\n\n<!-- agent-chat: claude:session_01ABCdef -->',
-                },
+    it.each([
+        [
+            'an event that no chat has to know about',
+            {
+                ...MERGE,
+                eventName: 'issues',
             },
-        };
-        const skipped = await call(token, {
-            ...forwarded,
-            eventName: 'issues',
-        });
+        ],
+        [
+            'a body that is not a forwarded event',
+            {},
+        ],
+    ])('skips %s', async (_name, body) => {
+        const token = await signToken(CLAIMS, githubKey);
+        const response = await call(token, body);
 
-        expect(skipped.body).toBe('{"status":"skipped"}');
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toBe('{"status":"skipped"}');
         expect(sendChatMessage).not.toHaveBeenCalled();
-
-        const sent = await call(token, forwarded);
-
-        expect(sent.body).toBe('{"status":"ok"}');
-        expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
-            chatId: 'session_01ABCdef',
-            text: expect.stringMatching(/^🤖 GitHub Actions: .*Pull request senaev\/some-repo#7 was merged\.$/u),
-        });
     });
 
     it('answers 502 when the chat does not get the message, so that the workflow tries again', async () => {
         sendChatMessage.mockRejectedValue(new Error('HTTP 502'));
         const token = await signToken(CLAIMS, githubKey);
-        const response = await call(token, BODY);
+        const response = await call(token, MERGE);
 
         expect(response.statusCode).toBe(502);
     });
