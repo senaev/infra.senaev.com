@@ -5,18 +5,20 @@ on:
     types: [closed]
   pull_request_review:
     types: [submitted]
+  issue_comment:
+    types: [created, edited]
   workflow_run:
     workflows: [Deploy]
     types: [completed]
-    branches: [main]
 
 # Forwards the event as it is. What to do with it is decided in cluster-helper/src/agentChat/.
 jobs:
   notify:
-    # GitHub gives no OIDC token to a pull request from a fork.
+    # Skips the pull requests from forks, and all comments except those of Codex.
     if: >-
-      github.event_name == 'workflow_run'
-      || github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository
+      || github.event.workflow_run.head_repository.full_name == github.repository
+      || github.event.comment.user.login == 'chatgpt-codex-connector[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
