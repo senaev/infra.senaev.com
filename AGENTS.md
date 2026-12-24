@@ -121,7 +121,7 @@ After the Code Review Loop passes and all review threads are resolved, enable Gi
 (`gh pr merge <number> --auto --squash`). GitHub merges the pull request once it has the required
 approval and all required checks pass.
 
-If the user requests changes, make them and repeat the review and auto-merge steps.
+If the user requests changes, make them and repeat the Code Review Loop.
 
 ### Messages from GitHub
 
