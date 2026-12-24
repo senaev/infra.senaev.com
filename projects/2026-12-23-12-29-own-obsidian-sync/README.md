@@ -294,7 +294,7 @@ sync working. A stage starts when the one before it works in production.
 - [x] 2.1 The merge rules, with a test for each case of the table.
 - [ ] 2.2 The client engine. It reports each action, for the sync log:
   - [x] 2.2a The types: what the engine gets from the device and from the server, and the actions.
-  - [ ] 2.2b A server in memory, for tests only.
+  - [x] 2.2b A server in memory, for tests only.
   - [ ] 2.2c Upload and download without conflicts, deletes included.
   - [ ] 2.2d Conflicts by the merge rules, and the repeat after `409`.
   - [ ] 2.2e Moves without a second upload of the contents, and lost connections.
