@@ -3,6 +3,7 @@ import {
 	findMonthMilestone,
 	formatMonthsAge,
 } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import { CalendarDay, toCalendarDay } from './calendarDay';
 import { ruleOccursOn } from './milestoneRule';
 import {
@@ -25,7 +26,7 @@ export interface DailyMilestone {
 /** Picks the emoji for a milestone, given the type it belongs to. */
 type ResolveEmoji = (type: MilestoneType) => string;
 
-type Frontmatter = Record<string, unknown>;
+type Frontmatter = JsonObject;
 
 /** Whether a note opts out of milestones with `milestones-hidden: true`. */
 function isMilestonesHidden(frontmatter: Frontmatter): boolean {

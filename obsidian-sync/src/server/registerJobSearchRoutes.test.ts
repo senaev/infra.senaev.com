@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { prependRecommendationsRecord } from '../jobSearch/prependRecommendationsRecord';
 import { logger } from '../logger';
@@ -33,7 +34,7 @@ afterEach(async () => {
     await server.close();
 });
 
-function post(payload: Record<string, unknown>) {
+function post(payload: JsonObject) {
     return server.inject({
         method: 'POST',
         url: '/job-search/recommendations',

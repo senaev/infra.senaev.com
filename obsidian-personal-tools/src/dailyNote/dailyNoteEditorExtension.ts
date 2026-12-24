@@ -14,6 +14,7 @@ import { createDailyReminderList } from '../reminders/createDailyReminderList';
 import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
 import { readDiaryCheckValue } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 const WIDGET_CLASS = 'senaev-daily-note-widget';
 
@@ -29,7 +30,7 @@ interface WidgetContext {
 const editorReminders = new WeakMap<HTMLElement, MarkdownRenderChild>();
 
 /** The frontmatter of the editor text, which is newer than the metadata cache while typing. */
-function readFrontmatter(text: string): Readonly<Record<string, unknown>> | undefined {
+function readFrontmatter(text: string): Readonly<JsonObject> | undefined {
 	const { frontmatter } = stripFrontmatter(text);
 
 	if (frontmatter === '') {
@@ -39,14 +40,14 @@ function readFrontmatter(text: string): Readonly<Record<string, unknown>> | unde
 	try {
 		const parsed: unknown = parseYaml(frontmatter);
 
-		return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : undefined;
+		return parsed && typeof parsed === 'object' ? parsed as JsonObject : undefined;
 	} catch {
 		return undefined;
 	}
 }
 
 /** What the widgets show of the definitions and the note, so a widget redraws only when it changes. */
-function widgetKey(definitions: DailyDefinitions, frontmatter: Readonly<Record<string, unknown>> | undefined): string {
+function widgetKey(definitions: DailyDefinitions, frontmatter: Readonly<JsonObject> | undefined): string {
 	return JSON.stringify([
 		definitions.scores.revision,
 		definitions.checks.revision,

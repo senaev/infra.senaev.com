@@ -2,6 +2,7 @@ import {
     afterEach, beforeEach, expect, it,
 } from 'vitest';
 import { completeOperation } from 'senaev-utils/src/operations/test-utils/completeOperation.test-util';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import Fastify, { type FastifyInstance } from 'fastify';
 
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
@@ -24,7 +25,7 @@ afterEach(async () => {
     await vault.remove();
 });
 
-async function call(tool: string, payload: Record<string, unknown>) {
+async function call(tool: string, payload: JsonObject) {
     const response = await server.inject({
         method: 'POST',
         url: `/vault/${tool}`,
@@ -36,7 +37,7 @@ async function call(tool: string, payload: Record<string, unknown>) {
     return response.json();
 }
 
-async function query(payload: Record<string, unknown>) {
+async function query(payload: JsonObject) {
     const started = await call('sqlite_query', {
         path: 'data.sqlite',
         ...payload,

@@ -1,4 +1,5 @@
 import milestonesConfig from 'senaev-utils/src/obsidianMilestones/milestones.json';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import {
     describe, expect, it,
 } from 'vitest';
@@ -9,7 +10,7 @@ import { parseMilestonesConfig } from './milestonesConfig';
 
 const CONFIG = parseMilestonesConfig(milestonesConfig);
 
-function note(path: string, frontmatter: Record<string, unknown>): VaultNote {
+function note(path: string, frontmatter: JsonObject): VaultNote {
     return {
         path,
         basename: (path.split('/').pop() ?? '').replace(/\.md$/, ''),
@@ -108,7 +109,7 @@ describe('collectMilestones', () => {
 });
 
 describe('calculated milestones (`holiday-rule`)', () => {
-    const mothersDay = (extra: Record<string, unknown> = {}) => [
+    const mothersDay = (extra: JsonObject = {}) => [
         note('_wiki/milestones/Mother\'s Day.md', {
             'holiday-rule': 'FREQ=YEARLY;BYMONTH=11;BYDAY=-1SU',
             ...extra,

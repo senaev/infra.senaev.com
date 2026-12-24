@@ -2,6 +2,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { replaceExactlyOnceAsync } from 'senaev-utils/src/files/textEdits';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { editTextFile } from '../access/editTextFile';
 import { assertFilePath, assertTextFileType } from '../access/vaultFiles';
@@ -14,7 +15,7 @@ export type PatchOperation =
     | { type: 'append'; text: string; section: string | undefined }
     | { type: 'replace'; find: string; replace: string }
     | { type: 'replaceSection'; section: string; content: string }
-    | { type: 'setFrontmatter'; properties: Record<string, unknown> };
+    | { type: 'setFrontmatter'; properties: JsonObject };
 
 type Operation = (content: string) => string | Promise<string>;
 

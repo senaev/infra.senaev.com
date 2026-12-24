@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { hashContent } from 'senaev-utils/src/files/contentHash';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import {
     afterEach, describe, expect, it,
 } from 'vitest';
@@ -102,7 +103,7 @@ describe('remindersListTool', () => {
             'home.md': '- [ ] Pay electricity\n',
         });
 
-        const listDescriptions = async (args: Record<string, unknown>) => (await remindersListTool(testVault.config, args)).reminders.map((reminder) => reminder.description);
+        const listDescriptions = async (args: JsonObject) => (await remindersListTool(testVault.config, args)).reminders.map((reminder) => reminder.description);
 
         const listDescriptionsResult7 = await listDescriptions({
             status: [

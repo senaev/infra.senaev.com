@@ -1,6 +1,7 @@
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 /**
  * Mirrors `milestones.schema.json` of the senaev-personal-tools Obsidian plugin, which owns
@@ -23,7 +24,7 @@ export interface MilestonesConfig {
 
 const SUPPORTED_VERSION = 1;
 
-function requireNonEmptyString(source: Record<string, unknown>, key: string): string {
+function requireNonEmptyString(source: JsonObject, key: string): string {
     const value = source[key];
 
     if (!isString(value) || value === '') {

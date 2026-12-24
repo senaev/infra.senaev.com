@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { completeOperation, awaitOperation } from 'senaev-utils/src/operations/test-utils/completeOperation.test-util';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
@@ -33,7 +34,7 @@ async function setup() {
     await server.ready();
 }
 
-async function call(tool: string, body: Record<string, unknown> = {}) {
+async function call(tool: string, body: JsonObject = {}) {
     const reply = await server.inject({
         method: 'POST',
         url: `/vault/${tool}`,
@@ -48,7 +49,7 @@ function terminal(id: string) {
 }
 
 /** Even small worker-backed calls may outlive observation on a busy runner. */
-async function completed(tool: string, args: Record<string, unknown> = {}) {
+async function completed(tool: string, args: JsonObject = {}) {
     const callResult = await call(tool, args);
 
     return completeOperation(callResult, (input) => call('operation_result', input));
@@ -90,7 +91,7 @@ describe('managed vault routes', { timeout: 60000 }, () => {
         'parallel',
     ] as const)('runs every real domain handler through the %s manager and retains its result', async (executionPolicy) => {
         await setup();
-        const requests: [string, Record<string, unknown>][] = [
+        const requests: [string, JsonObject][] = [
             [
                 'list',
                 {},

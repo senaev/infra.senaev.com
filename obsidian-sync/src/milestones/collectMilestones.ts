@@ -1,5 +1,6 @@
 import { findMonthMilestone } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { readAliases } from '../vault-tools/markdown/frontmatter';
 
@@ -14,7 +15,7 @@ export interface VaultNote {
     path: string;
     /** File name without `.md`. */
     basename: string;
-    frontmatter: Record<string, unknown>;
+    frontmatter: JsonObject;
 }
 
 export interface Milestone {
