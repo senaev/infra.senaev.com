@@ -27,8 +27,11 @@ type EventName =
 export type AgentChatEvent = {
     event: EventName;
     pullRequestNumber: unknown;
-    /** The commit of the checks or of the review: a newer one can already be in the pull request. */
-    commit?: unknown;
+    /**
+     * The commit of the checks or of the review, `null` for another event: a newer commit can
+     * already be in the pull request.
+     */
+    commit: unknown;
     agentChat: string;
 };
 
@@ -62,6 +65,7 @@ function readMerge(payload: JsonObject): PullRequestEvent | undefined {
 
     return {
         event: 'pull-request-merged',
+        commit: null,
         pullRequest,
     };
 }
@@ -80,6 +84,7 @@ function readApproval(payload: JsonObject): PullRequestEvent | undefined {
 
     return {
         event: 'pull-request-approved',
+        commit: null,
         pullRequest: toObject(payload.pull_request),
     };
 }
@@ -93,6 +98,7 @@ function readDeploy(run: JsonObject, pullRequests: JsonObject[]): PullRequestEve
 
     return {
         event: getDeployEventName(run.conclusion),
+        commit: null,
         pullRequest,
     };
 }

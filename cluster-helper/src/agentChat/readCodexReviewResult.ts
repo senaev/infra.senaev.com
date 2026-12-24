@@ -8,9 +8,11 @@ const REVIEW_STATE = /<!-- codex-review-state:v1 (\{.*\}) -->/;
 
 type CompletedReview = { commit: unknown; hasFindings: boolean };
 
-export type CodexReviewResult =
-    | { event: 'codex-review-clean' | 'codex-review-findings'; commit: unknown }
-    | { event: 'codex-review-failed' };
+export type CodexReviewResult = {
+    event: 'codex-review-clean' | 'codex-review-findings' | 'codex-review-failed';
+    /** `null` for a failed review: its comment does not name the commit. */
+    commit: unknown;
+};
 
 function parseJson(text: string): unknown {
     try {
@@ -49,7 +51,10 @@ export function readCodexReviewResult({
     previousText: unknown;
 }): CodexReviewResult | undefined {
     if (action === 'created' && isString(text) && !text.includes(CODEX_MARKER)) {
-        return { event: 'codex-review-failed' };
+        return {
+            event: 'codex-review-failed',
+            commit: null,
+        };
     }
 
     const review = readCompletedReview(text);
