@@ -6,7 +6,7 @@ export type SyncItem =
     | { type: 'folder' }
     | { type: 'deleted' };
 
-export type ConflictResolution =
+export type PathConflictResolution =
     | 'take_server'
     /** The local version stays, and is sent to the server. */
     | 'keep_local'
@@ -30,7 +30,7 @@ function isJsonPath(path: RelativePath): boolean {
  * What a device does with a path that changed both on it and on the server. The rules are those of
  * Obsidian Sync. Equal contents or two folders are not a conflict and must not get here.
  */
-export function chooseConflictResolution({
+export function choosePathConflictResolution({
     path, local, server, isFirstSync,
 }: {
     path: RelativePath;
@@ -38,7 +38,7 @@ export function chooseConflictResolution({
     server: SyncItem;
     /** Whether the device has never finished a sync, so its files can be much older than the server's. */
     isFirstSync: boolean;
-}): ConflictResolution {
+}): PathConflictResolution {
     // A change wins over a deletion.
     if (local.type === 'deleted') {
         return 'take_server';

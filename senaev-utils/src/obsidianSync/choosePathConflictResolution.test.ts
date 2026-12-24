@@ -2,7 +2,7 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { chooseConflictResolution, type SyncItem } from './chooseConflictResolution';
+import { choosePathConflictResolution, type SyncItem } from './choosePathConflictResolution';
 
 const OLDER: SyncItem = {
     type: 'file',
@@ -15,7 +15,7 @@ const NEWER: SyncItem = {
 const FOLDER: SyncItem = { type: 'folder' };
 const DELETED: SyncItem = { type: 'deleted' };
 
-describe('chooseConflictResolution', () => {
+describe('choosePathConflictResolution', () => {
     it.each([
         {
             name: 'merges a note',
@@ -76,7 +76,7 @@ describe('chooseConflictResolution', () => {
     ])('$name', ({
         path, local, server, expected,
     }) => {
-        const resolution = chooseConflictResolution({
+        const resolution = choosePathConflictResolution({
             path,
             local,
             server,
@@ -100,13 +100,13 @@ describe('chooseConflictResolution', () => {
             whenLocalIsNewer: 'merge_settings',
         },
     ])('takes a newer server version of $path in the first sync, and never an older one', ({ path, whenLocalIsNewer }) => {
-        const withNewerServer = chooseConflictResolution({
+        const withNewerServer = choosePathConflictResolution({
             path,
             local: OLDER,
             server: NEWER,
             isFirstSync: true,
         });
-        const withNewerLocal = chooseConflictResolution({
+        const withNewerLocal = choosePathConflictResolution({
             path,
             local: NEWER,
             server: OLDER,
