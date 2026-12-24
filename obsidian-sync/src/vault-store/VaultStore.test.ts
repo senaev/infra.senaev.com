@@ -5,7 +5,7 @@ import {
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import {
-    afterEach, describe, expect, it, vi,
+    afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
 import { hashBytes } from '../vault-tools/access/vaultFiles';
@@ -122,21 +122,214 @@ describe('VaultStore', () => {
 
             await expect(reading).rejects.toMatchObject({ code: 'forbidden_path' });
         });
+    });
 
-        it('sees a file that another program changed on the disk', async () => {
-            const { files, execution } = await setUp({ 'note.md': OLD });
-            const notePath = vault.path('note.md');
-            const read = () => files.read({
+    describe('memory', () => {
+        /** The change of another program, e.g. `ob`. Its size differs from `OLD`, so its version does too. */
+        const OTHER = Buffer.from('changed by another program\n');
+
+        async function setUpNote(content: Uint8Array) {
+            const {
+                store, files, execution,
+            } = await setUp({ 'note.md': content });
+            const telegramFiles = store.createFileManagerForSource('telegram');
+            const target = {
                 path: 'note.md',
-                maxBytes: MAX_FILE_BYTES,
                 execution,
+            };
+            const readWith = (manager: typeof files) => manager.read({
+                ...target,
+                maxBytes: MAX_FILE_BYTES,
             });
 
+            return {
+                files,
+                execution,
+                target,
+                read: () => readWith(files),
+                readByTelegram: () => readWith(telegramFiles),
+                write: (write: VaultWrite) => files.write({
+                    writes: [write],
+                    execution,
+                }),
+                changeOnDisk: () => {
+                    const notePath = vault.path('note.md');
+
+                    return writeFile(notePath, OTHER);
+                },
+                metricLines: async () => {
+                    const metrics = await store.renderMetrics();
+
+                    return metrics.split('\n');
+                },
+            };
+        }
+
+        beforeEach(() => {
+            vi.useFakeTimers({
+                toFake: [
+                    'performance',
+                    'setTimeout',
+                    'clearTimeout',
+                ],
+            });
+            // The fake clock starts at 0, which lru-cache takes for "no start time".
+            vi.advanceTimersByTime(1);
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it('serves a file to all features for one second after it was read, not after its last use', async () => {
+            const {
+                read, readByTelegram, changeOnDisk, metricLines,
+            } = await setUpNote(OLD);
+
             await read();
-            await writeFile(notePath, NEW);
+            await changeOnDisk();
+            vi.advanceTimersByTime(900);
+            const early = await readByTelegram();
+            const linesBefore = await metricLines();
+
+            vi.advanceTimersByTime(200);
+            const linesAfter = await metricLines();
+            const late = await readByTelegram();
+
+            expect(early).toEqual(OLD);
+            expect(late).toEqual(OTHER);
+            const expectedLinesBefore = expect.arrayContaining([
+                'obsidian_vault_store_reads_total{source="mcp",from="disk"} 1',
+                'obsidian_vault_store_reads_total{source="telegram",from="memory"} 1',
+                'obsidian_vault_store_read_bytes_total{source="telegram",from="memory"} 4',
+                'obsidian_vault_store_memory_files 1',
+                'obsidian_vault_store_memory_bytes 4',
+            ]);
+            const expectedLinesAfter = expect.arrayContaining([
+                'obsidian_vault_store_memory_files 0',
+                'obsidian_vault_store_memory_bytes 0',
+                'obsidian_vault_store_memory_removals_total{reason="age"} 1',
+            ]);
+
+            expect(linesBefore).toEqual(expectedLinesBefore);
+            expect(linesAfter).toEqual(expectedLinesAfter);
+        });
+
+        it('serves the written contents, also when the caller changes its bytes later', async () => {
+            const { read, write } = await setUpNote(OLD);
+            const content = Buffer.from(NEW);
+
+            await read();
+            await write({
+                operation: 'replace',
+                path: 'note.md',
+                content,
+                expectedHash: OLD_HASH,
+            });
+            content.fill(0);
             const result = await read();
 
             expect(result).toEqual(NEW);
+        });
+
+        it('does not serve a removed file', async () => {
+            const { read, write } = await setUpNote(OLD);
+
+            await read();
+            await write({
+                operation: 'remove',
+                path: 'note.md',
+                expectedHash: OLD_HASH,
+            });
+            const reading = read();
+
+            await expect(reading).rejects.toMatchObject({ code: 'not_found' });
+        });
+
+        it('does not serve a moved file at its old path', async () => {
+            const { read, write } = await setUpNote(OLD);
+
+            await read();
+            await write({
+                operation: 'move',
+                path: 'note.md',
+                newPath: 'moved.md',
+                expectedHash: OLD_HASH,
+            });
+            const reading = read();
+
+            await expect(reading).rejects.toMatchObject({ code: 'not_found' });
+        });
+
+        it('compares a write with the disk, and reads the disk again after the conflict', async () => {
+            const {
+                read, write, changeOnDisk,
+            } = await setUpNote(OLD);
+
+            await read();
+            await changeOnDisk();
+            const writing = write({
+                operation: 'replace',
+                path: 'note.md',
+                content: NEW,
+                expectedHash: OLD_HASH,
+            });
+
+            await expect(writing).rejects.toMatchObject({ code: 'conflict' });
+            const result = await read();
+
+            expect(result).toEqual(OTHER);
+        });
+
+        it.each([
+            'stat',
+            'listWithStats',
+        ] as const)('never serves contents older than the last %s', async (method) => {
+            const {
+                files, execution, target, read, changeOnDisk,
+            } = await setUpNote(OLD);
+            const askForTime = {
+                stat: () => files.stat(target),
+                listWithStats: () => files.listWithStats({
+                    folder: '',
+                    filters: {},
+                    execution,
+                }),
+            };
+
+            await read();
+            await changeOnDisk();
+            await askForTime[method]();
+            const result = await read();
+
+            expect(result).toEqual(OTHER);
+        });
+
+        it('keeps the file in memory when its time has not changed', async () => {
+            const {
+                files, target, read, metricLines,
+            } = await setUpNote(OLD);
+
+            await read();
+            await files.stat(target);
+            await read();
+            const lines = await metricLines();
+
+            expect(lines).toContain('obsidian_vault_store_reads_total{source="mcp",from="memory"} 1');
+        });
+
+        it('applies the size limit of the reader to a file in memory', async () => {
+            const {
+                files, target, read,
+            } = await setUpNote(OLD);
+
+            await read();
+            const reading = files.read({
+                ...target,
+                maxBytes: 3,
+            });
+
+            await expect(reading).rejects.toMatchObject({ code: 'file_too_large' });
         });
     });
 
@@ -1015,8 +1208,8 @@ describe('VaultStore', () => {
             const lines = metrics.split('\n');
             const expectedLines = expect.arrayContaining([
                 '# TYPE obsidian_vault_store_reads_total counter',
-                'obsidian_vault_store_reads_total{source="mcp"} 1',
-                'obsidian_vault_store_read_bytes_total{source="mcp"} 4',
+                'obsidian_vault_store_reads_total{source="mcp",from="disk"} 1',
+                'obsidian_vault_store_read_bytes_total{source="mcp",from="disk"} 4',
                 'obsidian_vault_store_writes_total{source="telegram",operation="replace"} 1',
                 'obsidian_vault_store_written_bytes_total{source="telegram"} 4',
                 'obsidian_vault_store_unchanged_writes_total{source="telegram"} 1',

@@ -3,6 +3,7 @@ import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import { logger } from '../logger';
 
 import { VaultFileManager, type VaultChange } from './VaultFileManager';
+import { VaultMemory } from './VaultMemory';
 import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
 
 /**
@@ -12,6 +13,7 @@ import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
 export class VaultStore {
     private readonly root: AbsolutePath;
     private readonly metrics = createVaultStoreMetrics();
+    private readonly memory = new VaultMemory(this.metrics.recordMemoryRemoval);
     private readonly listeners = new Set<(change: VaultChange) => void>();
 
     public constructor(root: AbsolutePath) {
@@ -22,6 +24,7 @@ export class VaultStore {
         return new VaultFileManager({
             root: this.root,
             source,
+            memory: this.memory,
             metrics: this.metrics,
             notifyChange: (change) => {
                 this.notifyListeners(change);
@@ -40,7 +43,9 @@ export class VaultStore {
 
     /** The metrics of all file managers in the Prometheus text format. */
     public renderMetrics(): Promise<string> {
-        return this.metrics.render();
+        const memoryUsage = this.memory.usage();
+
+        return this.metrics.render(memoryUsage);
     }
 
     private notifyListeners(change: VaultChange): void {

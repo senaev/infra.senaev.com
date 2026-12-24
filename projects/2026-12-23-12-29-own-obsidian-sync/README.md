@@ -2,8 +2,9 @@
 
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
-**Status:** the owner approved the design. Stage 1 is in progress: the whole service reads and writes the
-vault through the store (1.1–1.4), and an ESLint rule keeps it so. The memory cache (1.5) is next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
+**Status:** the owner approved the design. Stage 1 is complete in the code: the whole service reads and
+writes the vault through the store (1.1–1.4), and the store keeps files in memory for 1 second (1.5). When
+1.5 works in production, stage 2 is next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 ## Goal
 
@@ -139,6 +140,8 @@ trusted for long. Until then:
   written, not from the last use. Otherwise a file that is read all the time would never be refreshed.
 - **A write always reads the current file from the disk first,** never from memory, so it cannot put an
   old copy over a change by `ob`. A gap of some milliseconds stays, the same as today.
+- **Asking for the time of a file forgets its copy in memory when the file has changed.** So a reader that
+  asks for the time first, such as the Telegram post sync, never takes old contents for the new version.
 - **A scan every 5 seconds** compares size and `mtime` of all files with the index, to find the changes by
   `ob` and send them to the moved devices. It reads only changed files. A file watcher is not enough:
   it misses changes of files that the service has replaced (see `watchVaultForNoteChanges.ts`).
@@ -256,7 +259,7 @@ sync working. A stage starts when the one before it works in production.
   - [x] 1.4b Short links, public files, the file counts in the metrics. Not `public-static`: the library
     that serves it reads the disk itself.
   - [x] 1.4c Milestones and Telegram post sync. The ESLint rule is turned on.
-- [ ] 1.5 The memory cache with a time of 1 second, its metrics, and the dashboard rows for the cache and
+- [x] 1.5 The memory cache with a time of 1 second, its metrics, and the dashboard rows for the cache and
   for reads and writes.
 
 **Stage 2. Sync engine** in senaev-utils. Not used yet.
