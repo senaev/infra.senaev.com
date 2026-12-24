@@ -10,17 +10,13 @@ on:
     types: [completed]
     branches: [main]
 
+# Forwards the event as it is. What to do with it is decided in cluster-helper/src/agentChat/.
 jobs:
   notify:
-    # Anyone can submit an approving review in a public repository, so only the owner's one counts.
+    # GitHub gives no OIDC token to a pull request from a fork.
     if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.merged)
-      || (
-        github.event_name == 'pull_request_review'
-        && github.event.review.state == 'approved'
-        && github.event.review.user.login == github.repository_owner
-      )
-      || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push')
+      github.event_name == 'workflow_run'
+      || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -28,43 +24,20 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Tell the chat that opened the pull request
+      - name: Forward the event to cluster-helper
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          DEPLOY_COMMIT: ${{ github.event.workflow_run.head_sha }}
-          DEPLOY_RESULT: ${{ github.event.workflow_run.conclusion }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
           API: https://api.senaev.com
         run: |
-          case "$GITHUB_EVENT_NAME:$DEPLOY_RESULT" in
-            pull_request:*) event=pull-request-merged ;;
-            pull_request_review:*) event=pull-request-approved ;;
-            workflow_run:success) event=deploy-succeeded ;;
-            workflow_run:cancelled) event=deploy-cancelled ;;
-            *) event=deploy-failed ;;
-          esac
-
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
-            NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEPLOY_COMMIT/pulls" \
-              | jq -r --arg commit "$DEPLOY_COMMIT" 'map(select(.merge_commit_sha == $commit))[0].number // empty')
-            if [[ -z "$NUMBER" ]]; then
-              echo "The commit $DEPLOY_COMMIT has no pull request"
-              exit 0
-            fi
+          pull_requests='[]'
+          if [[ -n "$COMMIT" ]]; then
+            pull_requests=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls")
           fi
-
-          pull_request=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER")
-          author=$(jq -r .user.login <<< "$pull_request")
-          agent_chat=$(jq -r '.body // ""' <<< "$pull_request" \
-            | grep -oP '<!-- agent-chat: \K[a-z]+:[0-9a-zA-Z_-]+(?= -->)' | head -1 || true)
-          if [[ "$author" != 'bot-senaev-com[bot]' || -z "$agent_chat" ]]; then
-            echo "No agent chat opened the pull request #$NUMBER"
-            exit 0
-          fi
+          jq --arg name "$GITHUB_EVENT_NAME" --slurpfile event "$GITHUB_EVENT_PATH" \
+            '{eventName: $name, payload: $event[0], commitPullRequests: .}' <<< "$pull_requests" > body.json
 
           token=$(curl -fsS --retry 3 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$API" | jq -r .value)
-          jq -n --arg event "$event" --argjson number "$NUMBER" --arg chat "$agent_chat" \
-            '{event: $event, pullRequestNumber: $number, agentChat: $chat}' |
-            curl -fsS --retry 5 --retry-delay 20 -H "Authorization: Bearer $token" \
-              -H 'Content-Type: application/json' --data @- "$API/github/event"
+          curl -fsS --retry 5 --retry-delay 20 -H "Authorization: Bearer $token" \
+            -H 'Content-Type: application/json' --data-binary @body.json "$API/github/event"
