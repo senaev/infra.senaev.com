@@ -1,4 +1,5 @@
 import { parseJsonObject } from '../utils/Object/parseJsonObject/parseJsonObject';
+import { prettyStringify } from '../utils/prettyStringify';
 
 /**
  * Merges two versions of a settings file by its top-level keys; the server value wins. The result is
@@ -17,5 +18,5 @@ export function mergeSettings(localText: string, serverText: string): string {
         ...server,
     };
 
-    return JSON.stringify(merged, null, 2);
+    return prettyStringify(merged);
 }
