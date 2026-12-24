@@ -5,7 +5,7 @@ import { logger } from '../logger';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 import { collectVaultMarkdownFiles } from './collectVaultMarkdownFiles';
-import { readNoteTracking } from './readNoteTracking';
+import { type NoteTracking, readNoteTracking } from './readNoteTracking';
 import { syncNoteToTelegramPost } from './syncNoteToTelegramPost';
 import { deleteTrackedNote, getTrackedNote } from './trackedNotes';
 
@@ -51,7 +51,18 @@ export async function reconcileTrackedNotes({
             continue;
         }
 
-        const result = await readNoteTracking(files, relativePath);
+        let result: NoteTracking | null;
+
+        try {
+            result = await readNoteTracking(files, relativePath);
+        } catch (error) {
+            // Its time is not kept, so the next pass reads the note again.
+            logger.warn({
+                err: error,
+                relativePath,
+            }, '⚠️ Could not read note, trying again in the next pass');
+            continue;
+        }
 
         if (result === null) {
             untrackedTimes.set(relativePath, mtimeMs);

@@ -1,5 +1,5 @@
+import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 
@@ -26,7 +26,8 @@ export type NoteTracking = {
  * so one typo can't stop the other mirrors from updating.
  *
  * Returns null when the file is gone or is not text, carries no `telegram-post-clone` key, or
- * has no usable link left — all of which mean "not tracked" rather than "error".
+ * has no usable link left — all of which mean "not tracked" rather than "error". Fails when the
+ * disk does, because then it is not known whether the note is tracked.
  */
 export async function readNoteTracking(
     files: Pick<VaultFileManager, 'readText' | 'stat'>,
@@ -51,7 +52,12 @@ export async function readNoteTracking(
             execution,
         });
     } catch (error) {
-        if (!isCommandErrorWithCode(error, 'not_found')) {
+        // Only the store's own errors say something about the note itself, e.g. that it is not text.
+        if (!(error instanceof CommandError)) {
+            throw error;
+        }
+
+        if (error.code !== 'not_found') {
             logger.warn({
                 err: error,
                 relativePath,

@@ -32,7 +32,13 @@ const SECOND_TIME = new Date('2026-12-24T11:00:00Z');
 let vault: TestVault;
 let untrackedTimes: Map<string, number>;
 
-async function writeNote(name: string, text: string, time: Date): Promise<void> {
+async function writeNote({
+    name, text, time,
+}: {
+    name: string;
+    text: string;
+    time: Date;
+}): Promise<void> {
     const path = vault.path(name);
 
     await writeFile(path, text);
@@ -75,8 +81,16 @@ afterEach(async () => {
 
 describe('reconcileTrackedNotes', () => {
     it('reads a note again only after it changes', async () => {
-        await writeNote('tracked.md', TRACKED_NOTE, FIRST_TIME);
-        await writeNote('plain.md', 'Text', FIRST_TIME);
+        await writeNote({
+            name: 'tracked.md',
+            text: TRACKED_NOTE,
+            time: FIRST_TIME,
+        });
+        await writeNote({
+            name: 'plain.md',
+            text: 'Text',
+            time: FIRST_TIME,
+        });
         const readText = vi.spyOn(vault.config.files, 'readText');
 
         await reconcile();
@@ -86,32 +100,81 @@ describe('reconcileTrackedNotes', () => {
         await reconcile();
         expect(readText).toHaveBeenCalledTimes(2);
 
-        await writeNote('tracked.md', `${TRACKED_NOTE} 2`, SECOND_TIME);
+        await writeNote({
+            name: 'tracked.md',
+            text: `${TRACKED_NOTE} 2`,
+            time: SECOND_TIME,
+        });
         await reconcile();
         expect(readText).toHaveBeenCalledTimes(3);
         expect(syncNoteToTelegramPost).toHaveBeenCalledTimes(2);
     });
 
     it('pushes a note that becomes tracked', async () => {
-        await writeNote('note.md', 'Text', FIRST_TIME);
+        await writeNote({
+            name: 'note.md',
+            text: 'Text',
+            time: FIRST_TIME,
+        });
         await reconcile();
         expect(syncNoteToTelegramPost).not.toHaveBeenCalled();
 
-        await writeNote('note.md', TRACKED_NOTE, SECOND_TIME);
+        await writeNote({
+            name: 'note.md',
+            text: TRACKED_NOTE,
+            time: SECOND_TIME,
+        });
         await reconcile();
         expect(syncNoteToTelegramPost).toHaveBeenCalledTimes(1);
     });
 
-    it('forgets a note that is no longer tracked, and pushes it when the old version comes back', async () => {
-        await writeNote('note.md', TRACKED_NOTE, FIRST_TIME);
+    it('tries a note again in the next pass after the disk failed, and goes on with the others', async () => {
+        await writeNote({
+            name: 'first.md',
+            text: TRACKED_NOTE,
+            time: FIRST_TIME,
+        });
+        await writeNote({
+            name: 'second.md',
+            text: TRACKED_NOTE,
+            time: FIRST_TIME,
+        });
+        const diskError = new Error('EIO: i/o error');
+
+        vi.spyOn(vault.config.files, 'readText').mockRejectedValueOnce(diskError);
+
         await reconcile();
-        await writeNote('note.md', 'Text', SECOND_TIME);
+        expect(syncNoteToTelegramPost).toHaveBeenCalledTimes(1);
+
+        await reconcile();
+        expect(syncNoteToTelegramPost).toHaveBeenCalledTimes(2);
+        const trackedNotes = listTrackedNotes();
+
+        expect(trackedNotes).toHaveLength(2);
+    });
+
+    it('forgets a note that is no longer tracked, and pushes it when the old version comes back', async () => {
+        await writeNote({
+            name: 'note.md',
+            text: TRACKED_NOTE,
+            time: FIRST_TIME,
+        });
+        await reconcile();
+        await writeNote({
+            name: 'note.md',
+            text: 'Text',
+            time: SECOND_TIME,
+        });
         await reconcile();
         const trackedNotes = listTrackedNotes();
 
         expect(trackedNotes).toEqual([]);
 
-        await writeNote('note.md', TRACKED_NOTE, FIRST_TIME);
+        await writeNote({
+            name: 'note.md',
+            text: TRACKED_NOTE,
+            time: FIRST_TIME,
+        });
         await reconcile();
         expect(syncNoteToTelegramPost).toHaveBeenCalledTimes(2);
     });

@@ -2,7 +2,7 @@ import { logger } from '../logger';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 import { collectVaultMarkdownFiles } from './collectVaultMarkdownFiles';
-import { readNoteTracking } from './readNoteTracking';
+import { type NoteTracking, readNoteTracking } from './readNoteTracking';
 import { setTrackedNote, type TrackedNote } from './trackedNotes';
 
 /** Walks the vault once at startup and registers every note carrying the tracking key. */
@@ -14,7 +14,17 @@ export async function scanVaultForTrackedNotes(files: VaultFileManager): Promise
     const tracked: TrackedNote[] = [];
 
     for (const { path: relativePath } of markdownFiles) {
-        const result = await readNoteTracking(files, relativePath);
+        let result: NoteTracking | null;
+
+        try {
+            result = await readNoteTracking(files, relativePath);
+        } catch (error) {
+            logger.warn({
+                err: error,
+                relativePath,
+            }, '⚠️ Could not read note, the first reconcile tries again');
+            continue;
+        }
 
         if (result === null) {
             continue;
