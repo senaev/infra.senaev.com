@@ -1,5 +1,28 @@
 # Worklog
 
+## 2026-12-24 07:19 — Milestones and the Telegram post sync use the store (step 1.4c)
+
+Step 1.4b works in production: no restarts, no warnings or errors in the logs, the same file counts as before,
+and a public note, a public image and a short link open. Creating a short link was not tested there. The job
+search round of the night wrote its record through the store (1.4a).
+
+Now only the store reads and writes the vault, and an ESLint rule keeps it so. Its exceptions, chosen by the
+agent: the store itself with its byte reader, `public-static` (see step 1.4b), and the watcher of the
+Telegram post sync, which reads no files.
+
+Chosen by the agent:
+
+- The Telegram post sync hears from the store about each note that the service itself changes. The watcher and
+  the pass every 15 seconds stay for the changes by `ob`.
+- That pass read every note of the vault each time. Now it reads only the notes whose time changed.
+- When a note changes while the link of its new post is written into it, the write fails and the change is
+  kept. The next pass writes the link again.
+- The images of a post are read through the store, so `TelegramRichMessageMedia` in senaev-utils has the
+  contents of a file instead of its path.
+- An image in `.trash` or `.obsidian` is not used in a post any more.
+- The stored hashes of the pushed notes keep their format. Otherwise every note with an image would be
+  pushed again after the deploy.
+
 ## 2026-12-23 23:10 — Short links, public files and the file counts use the store (step 1.4b)
 
 Step 1.4a works in production: no restarts, no warnings or errors in the logs, and the diary has its own

@@ -37,6 +37,7 @@ async function sendPublicFile({
         const path = await findFileByName({
             files,
             folder: PUBLIC_FOLDER,
+            includeFolder: () => true,
             name,
             execution,
         });

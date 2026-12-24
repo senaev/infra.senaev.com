@@ -1,9 +1,11 @@
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
+import { OBSIDIAN_VAULT_PATH } from './env';
 import { logger } from './logger';
 import { createVaultSync } from './obsidian-cli/createVaultSync';
 import { runVaultServer } from './server/runVaultServer';
 import { startTelegramPostSyncInBackground } from './telegram-post-sync/startTelegramPostSync';
+import { VaultStore } from './vault-store/VaultStore';
 
 const subscribeShutdown = createShutdownController(
     process,
@@ -19,11 +21,13 @@ async function main(): Promise<void> {
 
     await sync.setUp();
 
-    const server = await runVaultServer();
+    // One store for the whole process: it is the only code that reads and writes the vault.
+    const store = new VaultStore(OBSIDIAN_VAULT_PATH);
+    const server = await runVaultServer(store);
 
     subscribeShutdown(() => server.close());
 
-    const background = startTelegramPostSyncInBackground();
+    const background = startTelegramPostSyncInBackground(store);
 
     subscribeShutdown(() => background.close());
 

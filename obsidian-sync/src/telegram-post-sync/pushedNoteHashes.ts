@@ -1,56 +1,69 @@
-import {
-    mkdirSync, readFileSync, writeFileSync,
-} from 'node:fs';
-import { dirname } from 'node:path';
-
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
-import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import { isString } from 'senaev-utils/src/utils/String/isString';
-import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+import { makeAsyncFunctionCallsSimultaneous } from 'senaev-utils/src/utils/makeAsyncFunctionCallsSimultaneous/makeAsyncFunctionCallsSimultaneous';
 import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
+import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { logger } from '../logger';
+import { createOrReplaceFile } from '../vault-store/createOrReplaceFile';
+import { readTextIfExists } from '../vault-store/readTextIfExists';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import { TELEGRAM_SYNC_HASHES_FILE_PATH } from '../vaultPaths';
+
+type HashFiles = Pick<VaultFileManager, 'readText' | 'write'>;
 
 const pushedNoteHashes = new Map<string, string>();
 
-function save(): void {
-    try {
-        const hashesByNote = fromEntries(pushedNoteHashes);
+// One after another: two notes pushed at once would write over the same version, and one would fail.
+const save = makeAsyncFunctionCallsSimultaneous(async (files: HashFiles): Promise<void> => {
+    const execution = createCommandExecution();
 
-        writeFileSync(
-            TELEGRAM_SYNC_HASHES_FILE_PATH,
-            `${JSON.stringify(hashesByNote, undefined, 4)}\n`,
-            'utf8'
-        );
+    try {
+        const existingText = await readTextIfExists({
+            files,
+            path: TELEGRAM_SYNC_HASHES_FILE_PATH,
+            execution,
+        });
+        const hashesByNote = fromEntries(pushedNoteHashes);
+        const write = createOrReplaceFile({
+            path: TELEGRAM_SYNC_HASHES_FILE_PATH,
+            existingText,
+            newText: `${JSON.stringify(hashesByNote, undefined, 4)}\n`,
+        });
+
+        await files.write({
+            writes: [write],
+            execution,
+        });
     } catch (error) {
         logger.warn({
             err: error,
             path: TELEGRAM_SYNC_HASHES_FILE_PATH,
         }, '⚠️ Could not persist pushed note hashes');
     }
-}
+});
 
-export function loadPushedNoteHashes(): void {
-    const hashesDirectory = dirname(TELEGRAM_SYNC_HASHES_FILE_PATH);
-
-    mkdirSync(hashesDirectory, { recursive: true });
-
-    let content: string;
+export async function loadPushedNoteHashes(files: HashFiles): Promise<void> {
+    let content: string | undefined;
 
     try {
-        content = readFileSync(TELEGRAM_SYNC_HASHES_FILE_PATH, 'utf8');
+        content = await readTextIfExists({
+            files,
+            path: TELEGRAM_SYNC_HASHES_FILE_PATH,
+            execution: createCommandExecution(),
+        });
     } catch (error) {
-        if (!isNotFoundError(error)) {
-            logger.warn({
-                err: error,
-                path: TELEGRAM_SYNC_HASHES_FILE_PATH,
-            }, '⚠️ Could not read pushed note hashes, starting from an empty map');
+        logger.warn({
+            err: error,
+            path: TELEGRAM_SYNC_HASHES_FILE_PATH,
+        }, '⚠️ Could not read pushed note hashes, starting from an empty map');
 
-            return;
-        }
+        return;
+    }
 
-        save();
+    if (content === undefined) {
+        await save(files);
         logger.info(
             { path: TELEGRAM_SYNC_HASHES_FILE_PATH },
             '🆕 Created the pushed note hashes file, every tracked note will be pushed once'
@@ -103,13 +116,19 @@ export function getPushedNoteHash(relativePath: string): string | undefined {
     return pushedNoteHashes.get(relativePath);
 }
 
-export function setPushedNoteHash(relativePath: string, hash: string): void {
+export async function setPushedNoteHash({
+    files, relativePath, hash,
+}: {
+    files: HashFiles;
+    relativePath: string;
+    hash: string;
+}): Promise<void> {
     pushedNoteHashes.set(relativePath, hash);
-    save();
+    await save(files);
 }
 
-export function deletePushedNoteHash(relativePath: string): void {
+export async function deletePushedNoteHash(files: HashFiles, relativePath: string): Promise<void> {
     if (pushedNoteHashes.delete(relativePath)) {
-        save();
+        await save(files);
     }
 }

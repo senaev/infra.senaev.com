@@ -1,4 +1,5 @@
 import { logger } from '../logger';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 import { parseTelegramPostLink } from './parseTelegramPostLink';
 import { TRACKING_KEY } from './readNoteTracking';
@@ -11,48 +12,54 @@ import { updateNoteFrontmatter } from './updateNoteFrontmatter';
  *
  * This is the only place obsidian-sync writes to a note the user authored, so it is
  * deliberately narrow: the file is re-read immediately beforehand, exactly one item is
- * rewritten, and the result is swapped in via an atomic rename so a crash can't leave a
- * half-written note.
+ * rewritten, and the vault store refuses the write when the note changed meanwhile.
  *
  * Throws rather than writing anything it can't justify — the caller relies on that to avoid
  * ever publishing a second post for the same entry.
  */
-export async function replaceTrackingLinkInFrontmatter(
-    relativePath: string,
-    originalLink: string,
-    postLink: string
-): Promise<void> {
+export async function replaceTrackingLinkInFrontmatter({
+    files, relativePath, originalLink, postLink,
+}: {
+    files: Pick<VaultFileManager, 'readText' | 'write'>;
+    relativePath: string;
+    originalLink: string;
+    postLink: string;
+}): Promise<void> {
     // Checked before touching the file: writing an unusable value would make the note look
     // untracked, and the next edit would publish yet another post.
     if (parseTelegramPostLink(postLink)?.kind !== 'post') {
         throw new Error(`Refusing to write an unusable ${TRACKING_KEY} link: ${postLink}`);
     }
 
-    await updateNoteFrontmatter(relativePath, ({ lines, closingIndex }) => {
-        // Matching includes the colon, so this cannot latch onto a longer key the tracking key
-        // happens to be a prefix of.
-        const keyIndex = lines.findIndex((line, index) =>
-            index > 0 && index < closingIndex && line.trim().startsWith(`${TRACKING_KEY}:`));
-        const keyLine = keyIndex === -1 ? undefined : lines[keyIndex];
+    await updateNoteFrontmatter({
+        files,
+        relativePath,
+        rewrite: ({ lines, closingIndex }) => {
+            // Matching includes the colon, so this cannot latch onto a longer key the tracking key
+            // happens to be a prefix of.
+            const keyIndex = lines.findIndex((line, index) =>
+                index > 0 && index < closingIndex && line.trim().startsWith(`${TRACKING_KEY}:`));
+            const keyLine = keyIndex === -1 ? undefined : lines[keyIndex];
 
-        if (keyLine === undefined) {
-            throw new Error(`Note "${relativePath}" no longer has a ${TRACKING_KEY} key`);
-        }
+            if (keyLine === undefined) {
+                throw new Error(`Note "${relativePath}" no longer has a ${TRACKING_KEY} key`);
+            }
 
-        const replacedLines = replaceItem({
-            lines,
-            keyIndex,
-            keyLine,
-            closingIndex,
-            originalLink,
-            postLink,
-        });
+            const replacedLines = replaceItem({
+                lines,
+                keyIndex,
+                keyLine,
+                closingIndex,
+                originalLink,
+                postLink,
+            });
 
-        if (replacedLines === null) {
-            throw new Error(`Note "${relativePath}" no longer lists ${originalLink} under ${TRACKING_KEY}`);
-        }
+            if (replacedLines === null) {
+                throw new Error(`Note "${relativePath}" no longer lists ${originalLink} under ${TRACKING_KEY}`);
+            }
 
-        return replacedLines;
+            return replacedLines;
+        },
     });
 
     logger.info({

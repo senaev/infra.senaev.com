@@ -1,8 +1,8 @@
 import { type CommandExecution, createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { makeAsyncFunctionCallsSimultaneous } from 'senaev-utils/src/utils/makeAsyncFunctionCallsSimultaneous/makeAsyncFunctionCallsSimultaneous';
 
+import { nullIfNotFound } from '../vault-store/nullIfNotFound';
 import type {
     VaultFileManager, VaultFileStats, VaultWrite,
 } from '../vault-store/VaultFileManager';
@@ -30,19 +30,6 @@ export type ShortLinksStore = {
      */
     create: (targetUrl: string) => Promise<string>;
 };
-
-/** The result of `read`, or `null` when there is no file. */
-async function nullIfNotFound<T>(read: Promise<T>): Promise<T | null> {
-    try {
-        return await read;
-    } catch (error) {
-        if (isCommandErrorWithCode(error, 'not_found')) {
-            return null;
-        }
-
-        throw error;
-    }
-}
 
 function readImage(files: ShortLinksFiles, execution: CommandExecution): Promise<Uint8Array | null> {
     const reading = files.read({

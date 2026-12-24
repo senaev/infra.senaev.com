@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { basename } from 'node:path';
-
 import { promiseTimeout } from '../timers/promiseTimeout/promiseTimeout';
 import { getObjectEntries } from '../Object/getObjectEntries/getObjectEntries';
 
@@ -21,11 +18,11 @@ export type RichMessageCallResult<T> = { status: 'ok'; result: T } | { status: '
  * Builds the multipart body. Rebuilt per attempt because a FormData holding Blobs can't be
  * reliably reused once fetch has consumed it.
  */
-async function buildForm(
+function buildForm(
     base: Record<string, string>,
     markdown: string | undefined,
     media: TelegramRichMessageMedia[]
-): Promise<FormData> {
+): FormData {
     const form = new FormData();
 
     for (const [
@@ -54,14 +51,13 @@ async function buildForm(
 
     form.append('rich_message', serialized);
 
-    for (const { id, absolutePath } of media) {
-        const bytes = await readFile(absolutePath);
-
+    for (const {
+        id, fileName, content,
+    } of media) {
         // Copied into a plain Uint8Array because this package is typed against the DOM lib,
         // whose Blob rejects a Node Buffer: its backing store is ArrayBufferLike, which may
         // be a SharedArrayBuffer.
-        const blob = new Blob([new Uint8Array(bytes)]);
-        const fileName = basename(absolutePath);
+        const blob = new Blob([new Uint8Array(content)]);
 
         form.append(`${id}_file`, blob, fileName);
     }
@@ -98,7 +94,7 @@ export async function callTelegramRichMessageMethod<T>({
     for (let attempt = 0; attempt <= MAX_RATE_LIMIT_RETRIES; attempt++) {
         const response = await fetch(url, {
             method: 'POST',
-            body: await buildForm(base, markdown, media),
+            body: buildForm(base, markdown, media),
         });
         const payload = (await response.json()) as TelegramApiResponse<T>;
 

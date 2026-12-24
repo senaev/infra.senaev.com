@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => {
         sync: vi.fn(),
         watch: vi.fn(),
         closeWatch: vi.fn(),
+        onChange: vi.fn(),
+        stopListening: vi.fn(),
         report: vi.fn(),
     };
 });
@@ -36,11 +38,21 @@ vi.mock('./reportSyncError', () => {
     return { reportSyncError: mocks.report };
 });
 
+import { VaultStore } from '../vault-store/VaultStore';
+import type { VaultChange } from '../vault-store/VaultFileManager';
+
 import { startTelegramPostSyncInBackground } from './startTelegramPostSync';
+
+const files = new VaultStore('/unused-vault').createFileManagerForSource('telegram');
+const store = {
+    createFileManagerForSource: () => files,
+    onChange: mocks.onChange,
+};
 
 beforeEach(() => {
     vi.useFakeTimers();
     vi.resetAllMocks();
+    mocks.onChange.mockReturnValue(mocks.stopListening);
     mocks.scan.mockResolvedValue([]);
     mocks.sync.mockResolvedValue(undefined);
     mocks.reconcile.mockResolvedValue(undefined);
@@ -56,7 +68,7 @@ describe('background sync cleanup', () => {
         const gate = new Promise<void>((resolve) => {
             release = resolve;
         });
-        const background = startTelegramPostSyncInBackground();
+        const background = startTelegramPostSyncInBackground(store);
 
         await vi.advanceTimersByTimeAsync(0);
         const changed = mocks.watch.mock.calls[0]?.[0] as (path: string) => void;
@@ -89,7 +101,7 @@ describe('background sync cleanup', () => {
         mocks.scan.mockReturnValue(new Promise((resolve) => {
             release = resolve;
         }));
-        const background = startTelegramPostSyncInBackground();
+        const background = startTelegramPostSyncInBackground(store);
         const closing = background.close();
 
         release([{ relativePath: 'A.md' }]);
@@ -99,5 +111,32 @@ describe('background sync cleanup', () => {
         const timerCount = vi.getTimerCount();
 
         expect(timerCount).toBe(0);
+    });
+});
+
+describe('changes made through the store', () => {
+    it('pushes the changed notes, but not other files, until it is closed', async () => {
+        const background = startTelegramPostSyncInBackground(store);
+
+        await vi.advanceTimersByTimeAsync(0);
+        const report = mocks.onChange.mock.calls[0]?.[0] as (change: VaultChange) => void;
+
+        for (const path of [
+            'folder/A.md',
+            '.trash/B.md',
+            'data.json',
+        ]) {
+            report({
+                path,
+                operation: 'replace',
+                source: 'mcp',
+            });
+        }
+
+        expect(mocks.sync).toHaveBeenCalledExactlyOnceWith(files, 'folder/A.md');
+        expect(mocks.stopListening).not.toHaveBeenCalled();
+
+        await background.close();
+        expect(mocks.stopListening).toHaveBeenCalledTimes(1);
     });
 });

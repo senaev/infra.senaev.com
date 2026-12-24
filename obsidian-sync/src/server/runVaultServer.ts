@@ -4,9 +4,8 @@ import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsF
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
 import { watchDiaryTrackingItemsMessages } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
-import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
-import { VaultStore } from '../vault-store/VaultStore';
+import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
@@ -26,9 +25,8 @@ const CLUSTER_HELPER_URL = 'https://cluster-helper.senaev-com.svc.cluster.local:
  * The same certificate is the client certificate for cluster-helper, which hears about the changes
  * of the daily notes with a diary tracking items message.
  */
-export async function runVaultServer(): Promise<{ close: () => Promise<void> }> {
+export async function runVaultServer(store: VaultStore): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
-    const store = new VaultStore(OBSIDIAN_VAULT_PATH);
     const diaryFiles = store.createFileManagerForSource('diary');
     const clusterHelper = createMtlsClient({
         origin: CLUSTER_HELPER_URL,

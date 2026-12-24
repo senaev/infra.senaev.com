@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 
-import { TelegramRichMessageMedia } from 'senaev-utils/src/utils/TelegramApi/types';
+import { OBSIDIAN_VAULT_PATH } from '../env';
+
+import type { EmbeddedImage } from './render/resolveImageEmbeds';
 
 /** Long enough that a collision is not a practical concern, short enough to sit in a note. */
 const HASH_LENGTH = 16;
 
 export type HashInput = {
     markdown: string;
-    media: TelegramRichMessageMedia[];
+    media: EmbeddedImage[];
     /** The posts this content was pushed to, so gaining a mirror forces a push. */
     telegramPostCloneLinks: string[];
 };
@@ -37,7 +40,11 @@ export function hashRenderedNote({
     // values can be rearranged into the same digest.
     hash.update(markdown);
     for (const embed of media) {
-        hash.update(`\u0000${embed.id}\u0000${embed.absolutePath}`);
+        // The absolute path, as in the stored hashes: another form would push every note with an
+        // image once more.
+        const absolutePath = join(OBSIDIAN_VAULT_PATH, embed.path);
+
+        hash.update(`\u0000${embed.id}\u0000${absolutePath}`);
     }
 
     for (const link of [...telegramPostCloneLinks].sort()) {

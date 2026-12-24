@@ -32,12 +32,13 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
     const jobSearchConfig = createVaultToolsConfig(jobSearchFiles);
     const shortLinkFiles = store.createFileManagerForSource('short_links');
     const shortLinks = createShortLinksStore(shortLinkFiles);
+    const milestoneFiles = store.createFileManagerForSource('milestones');
 
     registerVaultToolRoutes(server, mcpConfig);
     registerReminderRoutes(server, reminderConfig);
     registerJobSearchRoutes(server, jobSearchConfig);
     registerShortLinkRoutes(server, shortLinks);
-    registerMilestoneRoutes(server);
+    registerMilestoneRoutes(server, milestoneFiles);
     registerPublicStaticRoutes(server);
 }
 
