@@ -2,6 +2,7 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 /**
  * The answer of a job search round, as step 5 of the "LLM Job Search Playbook" note asks for it.
@@ -56,7 +57,7 @@ function nullableStringSchema(description: string) {
 }
 
 /** An object whose properties are all required, as the strict schemas of Codex need. */
-function objectSchema(properties: Record<string, Record<string, unknown>>) {
+function objectSchema(properties: Record<string, JsonObject>) {
     return {
         type: 'object',
         properties,
@@ -69,7 +70,7 @@ function objectSchema(properties: Record<string, Record<string, unknown>>) {
  * The JSON Schema of `JobSearchRoundAnswer`, given to the CLI, which makes the answer match it.
  * Its descriptions are how the LLM learns what goes where.
  */
-export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: Record<string, unknown> = objectSchema({
+export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: JsonObject = objectSchema({
     apply: objectSchema({
         title: stringSchema('the company and the role, or what to say when nothing is worth applying'),
         text: stringSchema('what to do and why'),
@@ -97,7 +98,7 @@ export const JOB_SEARCH_ROUND_ANSWER_FORMAT = 'Answer with the JSON object of th
 
 class InvalidAnswerError extends Error {}
 
-function readString(object: Record<string, unknown>, key: string): string {
+function readString(object: JsonObject, key: string): string {
     const value = object[key];
 
     if (!isString(value) || value.trim() === '') {
@@ -108,7 +109,7 @@ function readString(object: Record<string, unknown>, key: string): string {
 }
 
 /** An absent field may also come as `null` or an empty string. */
-function readOptionalString(object: Record<string, unknown>, key: string): string | undefined {
+function readOptionalString(object: JsonObject, key: string): string | undefined {
     const value = object[key];
 
     if (value === undefined || value === null || value === '') {
@@ -122,7 +123,7 @@ function readOptionalString(object: Record<string, unknown>, key: string): strin
     return value;
 }
 
-function readObject(object: Record<string, unknown>, key: string): Record<string, unknown> {
+function readObject(object: JsonObject, key: string): JsonObject {
     const value = object[key];
 
     if (!isObject(value)) {

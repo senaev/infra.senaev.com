@@ -6,6 +6,7 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 
@@ -156,7 +157,7 @@ function isIntegerInRange(value: unknown, min: number, max: number): value is nu
     return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 }
 
-function findUnknownKey(args: Record<string, unknown>, keys: ReadonlySet<string>): string | undefined {
+function findUnknownKey(args: JsonObject, keys: ReadonlySet<string>): string | undefined {
     return getObjectKeys(args).find((key) => !keys.has(key));
 }
 

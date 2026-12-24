@@ -9,6 +9,7 @@ import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTele
 import { formatUtcDateTime } from 'senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { TG_CLUSTER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from '../env';
 import { logger } from '../logger';
@@ -65,7 +66,7 @@ const ALERT_SEVERITIES = {
 const TELEGRAM_LINE_BREAK = '  \n';
 
 function getStringField(record: object, key: string): string | null {
-    const value = (record as Record<string, unknown>)[key];
+    const value = (record as JsonObject)[key];
 
     return isString(value) && value !== '' ? value : null;
 }
@@ -90,7 +91,7 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
         throw new Error(`❌ Received Alertmanager webhook with invalid body=[${requestBody}]`);
     }
 
-    const { alerts } = requestBody as Record<string, unknown>;
+    const { alerts } = requestBody as JsonObject;
 
     if (!Array.isArray(alerts)) {
         throw new Error(`❌ Received Alertmanager webhook with invalid alerts=[${alerts}]`);
@@ -129,7 +130,7 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
             throw new Error(`❌ Received Alertmanager webhook with invalid alert labels=[${labels}]`);
         }
 
-        const { severity, alertname } = labels as Record<string, unknown>;
+        const { severity, alertname } = labels as JsonObject;
 
         if (!isString(alertname)) {
             throw new Error(`❌ Received Alertmanager webhook with invalid alertname label=[${alertname}]`);

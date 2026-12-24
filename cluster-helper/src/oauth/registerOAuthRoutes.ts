@@ -6,6 +6,7 @@ import { httpRateLimit } from 'senaev-utils/src/utils/http/httpRateLimit';
 import { registerHttpRequestSupport } from 'senaev-utils/src/utils/http/registerHttpRequestSupport';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import type {
     AuthorizationServer, AuthorizeOutcome, AuthorizeRequest, LoginAttempt,
@@ -46,7 +47,7 @@ const TRANSACTION_COOKIE_OPTIONS: CookieSerializeOptions = {
     sameSite: 'lax',
 };
 
-function asParams(value: unknown): Record<string, unknown> {
+function asParams(value: unknown): JsonObject {
     return isObjectOrArray(value) ? value : {};
 }
 

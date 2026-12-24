@@ -1,10 +1,12 @@
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
+
 import { SUPABASE_PROJECT_URL, SUPABASE_PUBLISHABLE_KEY } from './env';
 
 const SUPABASE_WRITE_TIMEOUT_MS = 30_000;
 
 export async function insertSupabaseRows(
     table: string,
-    rows: Record<string, unknown> | Record<string, unknown>[]
+    rows: JsonObject | JsonObject[]
 ): Promise<void> {
     const response = await fetch(`${SUPABASE_PROJECT_URL}/rest/v1/${table}`, {
         method: 'POST',

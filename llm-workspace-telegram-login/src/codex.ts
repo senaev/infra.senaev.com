@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import type { CommandRunner } from './claude';
 import {
@@ -184,7 +185,7 @@ export function parseCodexPairing(stdout: string): CodexPairing {
         throw new Error('codex remote-control pair did not print a JSON object');
     }
 
-    const { manualPairingCode, expiresAt } = parsed as Record<string, unknown>;
+    const { manualPairingCode, expiresAt } = parsed as JsonObject;
 
     if (!isString(manualPairingCode) || manualPairingCode === '') {
         throw new Error('codex remote-control pair printed no manual pairing code');

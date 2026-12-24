@@ -1,5 +1,6 @@
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { TelegramMessage, TelegramUser } from 'senaev-utils/src/utils/TelegramApi/types';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { describeTelegramUpdate } from './describeTelegramUpdate';
 import {
@@ -34,7 +35,7 @@ export async function processTelegramWebhookData({
     diaryTrackingItemsReminder,
 }: {
     botUser: TelegramUser;
-    update: Record<string, unknown>;
+    update: JsonObject;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'addObsidianReminders' | 'createShortLink'>;
     nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;

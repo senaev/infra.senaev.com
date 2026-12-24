@@ -1,5 +1,6 @@
 import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 type SubscriptionEntry = {
     name: string;
@@ -18,7 +19,7 @@ function parseEntries(raw: string): SubscriptionEntry[] {
             throw new Error(`Subscription entry at index ${index} must be an object`);
         }
 
-        const { name, link } = entry as Record<string, unknown>;
+        const { name, link } = entry as JsonObject;
 
         if (!isString(name) || name.length === 0) {
             throw new Error(`Subscription entry at index ${index} must have a non-empty string name`);

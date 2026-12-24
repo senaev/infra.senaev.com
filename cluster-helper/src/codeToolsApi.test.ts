@@ -1,6 +1,7 @@
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { createCodeToolsApi } from './codeToolsApi';
 
@@ -33,7 +34,7 @@ describe('code operation proxy', () => {
             'operation_result',
             'operation_cancel',
         ]) {
-            let args: Record<string, unknown> = { id: 'code-id' };
+            let args: JsonObject = { id: 'code-id' };
 
             if (name === 'run') {
                 args = {

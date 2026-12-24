@@ -3,6 +3,7 @@ import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { logger } from '../logger';
 
@@ -30,7 +31,7 @@ export type McpServerOptions = {
     serverName?: string;
     signal?: AbortSignal;
     /** Per-tool auth policy that ChatGPT reads to show its account linking UI. */
-    securitySchemes?: readonly Record<string, unknown>[];
+    securitySchemes?: readonly JsonObject[];
 };
 
 type JsonRpcId = string | number | null;
@@ -59,7 +60,7 @@ function failure(id: JsonRpcId, code: number, message: string): JsonRpcResponse 
     };
 }
 
-function toolResult(text: string, isError: boolean, structuredContent?: Record<string, unknown>) {
+function toolResult(text: string, isError: boolean, structuredContent?: JsonObject) {
     return {
         content: [
             {
@@ -94,7 +95,7 @@ async function forwardToolCall(family: ToolFamily, toolName: string, args: unkno
     const serialized = JSON.stringify(reply.body);
     const result = toolResult(serialized, reply.isError, reply.body);
     // Only promote resource links from our download command, including its completed operation result.
-    let payload: Record<string, unknown> | null = null;
+    let payload: JsonObject | null = null;
 
     const isObsidian = family.prefix === 'obsidian-';
 

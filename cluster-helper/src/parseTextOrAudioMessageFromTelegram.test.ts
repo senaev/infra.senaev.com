@@ -1,4 +1,5 @@
 import { TelegramMessage } from 'senaev-utils/src/utils/TelegramApi/types';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -10,7 +11,7 @@ vi.mock('./transcribeAudioFile', () => {
     return { transcribeAudioFile: vi.fn() };
 });
 
-function buildMessage(overrides: Record<string, unknown> = {}): TelegramMessage {
+function buildMessage(overrides: JsonObject = {}): TelegramMessage {
     return {
         message_id: 1,
         date: 0,

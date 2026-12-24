@@ -3,13 +3,14 @@ import { EventEmitter } from 'node:events';
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { createCodexRemoteControl } from './codexRemoteControl';
 
 type Request = {
     id?: number;
     method: string;
-    params?: Record<string, unknown>;
+    params?: JsonObject;
 };
 
 const respond = vi.fn<(request: Request) => unknown>();
@@ -36,7 +37,7 @@ vi.mock('ws', () => {
                 const notification = Buffer.from('{"method":"notification"}');
                 const json = JSON.stringify({
                     id: request.id,
-                    ...reply as Record<string, unknown>,
+                    ...reply as JsonObject,
                 });
                 const message = Buffer.from(json);
 

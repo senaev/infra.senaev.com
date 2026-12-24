@@ -5,6 +5,7 @@ import { parseBearerToken } from 'senaev-utils/src/utils/auth/bearerToken/bearer
 import { sha256 } from 'senaev-utils/src/utils/crypto/sha256/sha256';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 // A minimal OAuth 2.1 authorization server for one user, shaped by what ChatGPT needs
 // from an MCP server: authorization code + PKCE S256, CIMD client ids, RFC 9207 `iss`
@@ -99,7 +100,7 @@ export type AuthorizeOutcome =
 
 export type TokenResponse = {
     status: number;
-    body: Record<string, unknown>;
+    body: JsonObject;
 };
 
 export type AccessTokenCheck =
@@ -107,7 +108,7 @@ export type AccessTokenCheck =
     | { kind: 'missing' }
     | { kind: 'invalid' };
 
-type Params = Record<string, unknown>;
+type Params = JsonObject;
 
 type IssuedCode = {
     request: AuthorizeRequest;
@@ -283,7 +284,7 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
         };
     }
 
-    function readProvenance(payload: Record<string, unknown>): TokenProvenance | null {
+    function readProvenance(payload: JsonObject): TokenProvenance | null {
         return payload.idp === 'google' && isString(payload.email_hash)
             ? {
                 idp: 'google',

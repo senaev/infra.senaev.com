@@ -2,6 +2,7 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 import { escapeTelegramMarkdown } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { TG_TOKEN_SENAEV_COM_BOT, OBSIDIAN_TASKS_CHAT_ID } from '../env';
 import { getRandomValueFromArray } from '../getRandomValueFromArray';
@@ -24,13 +25,13 @@ export function handleAlisaRequest(body: unknown, obsidianSyncApi: TrickyDadObsi
             throw new Error('Missing request body');
         }
 
-        const { request } = body as Record<string, unknown>;
+        const { request } = body as JsonObject;
 
         if (!request) {
             throw new Error('Missing request field in body');
         }
 
-        const { command } = request as Record<string, unknown>;
+        const { command } = request as JsonObject;
 
         if (!isString(command)) {
             throw new Error('Missing command field in request');

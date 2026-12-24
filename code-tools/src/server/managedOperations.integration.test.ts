@@ -2,6 +2,7 @@ import { completeOperation } from 'senaev-utils/src/operations/test-utils/comple
 import type { OperationLaunchReply, OperationObservation } from 'senaev-utils/src/operations/operationTypes';
 import { OperationManager } from 'senaev-utils/src/operations/OperationManager';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -18,7 +19,7 @@ type Reply = {
     operation: { id: string; state: string; timeoutSeconds: number };
     operations?: { id: string; state: string }[];
     logs?: { text: string }[];
-    result?: Record<string, unknown>;
+    result?: JsonObject;
     files?: { hash: string; content: string }[];
     hash?: string;
     stdout?: string;
@@ -52,7 +53,7 @@ describe('managed execution HTTP contract', () => {
         vi.useRealTimers();
     });
 
-    function call(tool: string, payload: Record<string, unknown> = {}) {
+    function call(tool: string, payload: JsonObject = {}) {
         return server.inject({
             method: 'POST',
             url: `/code/${tool}`,
@@ -60,7 +61,7 @@ describe('managed execution HTTP contract', () => {
         });
     }
 
-    async function completed(tool: string, payload: Record<string, unknown>) {
+    async function completed(tool: string, payload: JsonObject) {
         const body = (await call(tool, payload)).json<OperationLaunchReply>();
 
         return await completeOperation(
@@ -69,7 +70,7 @@ describe('managed execution HTTP contract', () => {
         ) as unknown as Reply;
     }
 
-    function list(args: Record<string, unknown> = {}) {
+    function list(args: JsonObject = {}) {
         return call('list', {
             folder: repos.root,
             ...args,
