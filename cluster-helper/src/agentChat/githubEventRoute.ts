@@ -5,11 +5,10 @@ import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { parseBearerToken } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
-import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { SendChatMessage } from './chatMessageApi';
 import { verifyGithubActionsToken } from './githubActionsToken';
-import { readForwardedEvent } from './readForwardedEvent';
+import { type AgentChatEvent, readForwardedEvent } from './readForwardedEvent';
 
 export const GITHUB_EVENT_PATH = '/github/event';
 
@@ -24,8 +23,8 @@ export type GithubEventRouteOptions = {
     sendChatMessage: SendChatMessage;
 };
 
-function parseChatId(agentChat: unknown): string | undefined {
-    if (!isString(agentChat) || !agentChat.startsWith(CLAUDE_CHAT_PREFIX)) {
+function parseChatId(agentChat: string): string | undefined {
+    if (!agentChat.startsWith(CLAUDE_CHAT_PREFIX)) {
         return undefined;
     }
 
@@ -35,40 +34,20 @@ function parseChatId(agentChat: unknown): string | undefined {
 }
 
 /**
- * The message of an event, or `undefined` for an unknown event or wrong fields. The chats run
- * without approvals, so a message never holds text that other people can write, such as a title.
+ * The message of each event about a pull request, `<repository>#<number>`. The chats run without
+ * approvals, so a message never holds text that other people can write, such as a title.
  */
-function createEventMessage(repository: string, fields: Record<string, unknown>): string | undefined {
-    const { event, pullRequestNumber } = fields;
-
-    if (!isPositiveInteger(pullRequestNumber)) {
-        return undefined;
-    }
-
-    const pullRequest = `${repository}#${pullRequestNumber}`;
-
-    switch (event) {
-    case 'pull-request-approved':
-        return `👍 Pull request ${pullRequest} was approved.`;
-    case 'pull-request-merged':
-        return `🔀 Pull request ${pullRequest} was merged.`;
-    case 'deploy-succeeded':
-        return `✅ The deploy of pull request ${pullRequest} succeeded.`;
-    case 'deploy-failed':
-        return `❌ The deploy of pull request ${pullRequest} failed.`;
-    case 'deploy-cancelled':
-        return `⏭️ The deploy of pull request ${pullRequest} was cancelled. The next deploy includes its changes.`;
-    default:
-        return undefined;
-    }
-}
+const EVENT_MESSAGES: Record<AgentChatEvent['event'], (pullRequest: string) => string> = {
+    'pull-request-approved': (pullRequest) => `👍 Pull request ${pullRequest} was approved.`,
+    'pull-request-merged': (pullRequest) => `🔀 Pull request ${pullRequest} was merged.`,
+    'deploy-succeeded': (pullRequest) => `✅ The deploy of pull request ${pullRequest} succeeded.`,
+    'deploy-failed': (pullRequest) => `❌ The deploy of pull request ${pullRequest} failed.`,
+    'deploy-cancelled': (pullRequest) => `⏭️ The deploy of pull request ${pullRequest} was cancelled. The next deploy includes its changes.`,
+};
 
 /**
  * GitHub Actions workflows call it with their OIDC token to forward an event of GitHub, see
  * `readForwardedEvent`. The repository comes from the token, not from the body.
- *
- * The old body, `{ "event": "<name>", "agentChat": "claude:session_...", "pullRequestNumber": 1 }`,
- * works until the workflow forwards the events.
  */
 export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = (instance, {
     apiDomain, githubActionsKeys, sendChatMessage,
@@ -95,20 +74,22 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
         }
 
         const body = isObject(request.body) ? request.body : {};
-        const fields = body.eventName === undefined ? body : readForwardedEvent(body);
+        const agentChatEvent = readForwardedEvent(body);
 
-        if (fields === undefined) {
+        if (agentChatEvent === undefined) {
             return reply.send({ status: 'skipped' });
         }
 
-        const chatId = parseChatId(fields.agentChat);
-        const message = createEventMessage(repository, fields);
+        const {
+            event, pullRequestNumber, agentChat,
+        } = agentChatEvent;
+        const chatId = parseChatId(agentChat);
 
-        if (chatId === undefined || message === undefined) {
-            return reply.code(400).send({ error: 'Unknown event, or wrong fields' });
+        if (chatId === undefined || !isPositiveInteger(pullRequestNumber)) {
+            return reply.code(400).send({ error: 'Wrong agent chat or pull request number' });
         }
 
-        const { event } = fields;
+        const message = EVENT_MESSAGES[event](`${repository}#${pullRequestNumber}`);
 
         try {
             await sendChatMessage({

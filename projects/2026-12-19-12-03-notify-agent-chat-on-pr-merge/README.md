@@ -53,7 +53,7 @@ It works for Claude Code. Codex waits until the user has tokens for the test.
     only a token that GitHub signed for `https://api.senaev.com` and for a workflow in a repository
     of `senaev`, and takes the repository from it. GitHub gives no such token to the `pull_request`
     workflow of a fork;
-  - the workflow acts only when the author of the pull request is `bot-senaev-com[bot]`, the GitHub
+  - cluster-helper acts only when the author of the pull request is `bot-senaev-com[bot]`, the GitHub
     App that opens the pull requests of the agents;
   - an approval counts only from the owner of the repository: the repository is public, so anyone
     can submit an approving review;
@@ -92,9 +92,11 @@ It works for Claude Code. Codex waits until the user has tokens for the test.
     deploy was cancelled, but not how the newer one ended.
 11. ✅ `AGENTS.md` tells the agents to wait for the message instead of monitoring a deploy.
     PR [#608](https://github.com/senaev/infra.senaev.com/pull/608).
-12. ⏳ The workflow forwards the event of GitHub as it is, and cluster-helper decides what to do with it.
-    First cluster-helper accepts both formats, then the user changes the workflow, then the old
-    format is removed.
+12. ✅ The workflow forwards the event of GitHub as it is, and cluster-helper decides what to do with it.
+    cluster-helper first accepted both formats
+    (PR [#619](https://github.com/senaev/infra.senaev.com/pull/619)), then the user changed the
+    workflow (PR [#621](https://github.com/senaev/infra.senaev.com/pull/621)), then the old format was
+    removed.
 13. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
 
 ## Verification
