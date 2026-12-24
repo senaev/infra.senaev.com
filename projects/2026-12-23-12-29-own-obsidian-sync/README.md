@@ -150,8 +150,9 @@ trusted for long. Until then:
   written, not from the last use. Otherwise a file that is read all the time would never be refreshed.
 - **A write always reads the current file from the disk first,** never from memory, so it cannot put an
   old copy over a change by `ob`. A gap of some milliseconds stays, the same as today.
-- **Asking for the time of a file forgets its copy in memory when the file has changed.** So a reader that
-  asks for the time first, such as the Telegram post sync, never takes old contents for the new version.
+- **A reader can get the old text with the new time of a file,** when the file was read less than a second
+  before `ob` changed it. Then the Telegram post sync misses that edit until the next one. Accepted by the
+  owner: it is rare, and it ends with `ob`.
 - **A scan every 5 seconds** compares size and `mtime` of all files with the index, to find the changes by
   `ob` and send them to the moved devices. It reads only changed files. A file watcher is not enough:
   it misses changes of files that the service has replaced (see `watchVaultForNoteChanges.ts`).

@@ -28,7 +28,7 @@ import {
 } from '../vault-tools/access/vaultFiles';
 
 import { type FilePart, readFilePart } from './readFilePart';
-import { isSameFileVersion, type VaultFileMemoryCache } from './VaultFileMemoryCache';
+import type { VaultFileMemoryCache } from './VaultFileMemoryCache';
 import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
@@ -75,6 +75,10 @@ function assertPlainPath(path: RelativePath): void {
     if (normalized !== path) {
         throw invalidArguments(`"${path}" must be written as "${normalized}"`);
     }
+}
+
+function isUnchanged(before: Stats, after: Stats): boolean {
+    return before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
 }
 
 function pathsOf(write: VaultWrite): RelativePath[] {
@@ -189,17 +193,15 @@ export class VaultFileManager {
     public async stat({ path, execution }: FileTarget): Promise<VaultFileStats> {
         assertPlainPath(path);
 
-        const stats = await this.withExistingFile({
+        const { size, mtime } = await this.withExistingFile({
             path,
             execution,
-            run: (_absolutePath, currentStats) => Promise.resolve(currentStats),
+            run: (_absolutePath, stats) => Promise.resolve(stats),
         });
 
-        this.fileCache.forgetOtherVersions(path, stats);
-
         return {
-            size: stats.size,
-            modifiedAt: stats.mtime,
+            size,
+            modifiedAt: mtime,
         };
     }
 
@@ -262,7 +264,6 @@ export class VaultFileManager {
                 const stats = await lstat(absolutePath);
 
                 if (stats.isFile()) {
-                    this.fileCache.forgetOtherVersions(path, stats);
                     files.push({
                         path,
                         size: stats.size,
@@ -338,11 +339,8 @@ export class VaultFileManager {
                 const statsAfterRead = await stat(absolutePath);
 
                 // A file that changes during the read can give old or mixed contents.
-                if (isSameFileVersion(stats, statsAfterRead)) {
-                    this.fileCache.remember(path, {
-                        bytes: currentBytes,
-                        version: stats,
-                    });
+                if (isUnchanged(stats, statsAfterRead)) {
+                    this.fileCache.remember(path, currentBytes);
                 }
 
                 return currentBytes;
@@ -646,11 +644,10 @@ export class VaultFileManager {
     }
 
     private rememberWritten(path: RelativePath, content: Uint8Array): void {
-        this.fileCache.remember(path, {
-            // A copy, because the caller can use its own bytes again.
-            bytes: Buffer.from(content),
-            version: null,
-        });
+        // A copy, because the caller can use its own bytes again.
+        const copy = Buffer.from(content);
+
+        this.fileCache.remember(path, copy);
     }
 
     private reportDiskRead(bytes: Bytes, startedAt: Milliseconds): void {

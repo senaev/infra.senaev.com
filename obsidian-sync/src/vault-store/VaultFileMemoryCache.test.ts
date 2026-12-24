@@ -14,10 +14,7 @@ function setUp() {
     return {
         cache,
         onRemoval,
-        remember: (path: string, bytes: Buffer) => cache.remember(path, {
-            bytes,
-            version: null,
-        }),
+        remember: (path: string, bytes: Buffer) => cache.remember(path, bytes),
     };
 }
 

@@ -281,43 +281,6 @@ describe('VaultStore', () => {
             expect(result).toEqual(OTHER);
         });
 
-        it.each([
-            'stat',
-            'listWithStats',
-        ] as const)('never serves contents older than the last %s', async (method) => {
-            const {
-                files, execution, target, read, changeOnDisk,
-            } = await setUpNote(OLD);
-            const askForTime = {
-                stat: () => files.stat(target),
-                listWithStats: () => files.listWithStats({
-                    folder: '',
-                    filters: {},
-                    execution,
-                }),
-            };
-
-            await read();
-            await changeOnDisk();
-            await askForTime[method]();
-            const result = await read();
-
-            expect(result).toEqual(OTHER);
-        });
-
-        it('keeps the file in memory when its time has not changed', async () => {
-            const {
-                files, target, read, metricLines,
-            } = await setUpNote(OLD);
-
-            await read();
-            await files.stat(target);
-            await read();
-            const lines = await metricLines();
-
-            expect(lines).toContain('obsidian_vault_store_reads_total{source="mcp",from="memory"} 1');
-        });
-
         it('applies the size limit of the reader to a file in memory', async () => {
             const {
                 files, target, read,
