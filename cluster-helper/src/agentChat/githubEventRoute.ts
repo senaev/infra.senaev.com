@@ -43,6 +43,11 @@ const EVENT_MESSAGES: Record<AgentChatEvent['event'], (pullRequest: string) => s
     'deploy-succeeded': (pullRequest) => `✅ The deploy of pull request ${pullRequest} succeeded.`,
     'deploy-failed': (pullRequest) => `❌ The deploy of pull request ${pullRequest} failed.`,
     'deploy-cancelled': (pullRequest) => `⏭️ The deploy of pull request ${pullRequest} was cancelled. The next deploy includes its changes.`,
+    'checks-passed': (pullRequest) => `🟢 The checks of pull request ${pullRequest} passed.`,
+    'checks-failed': (pullRequest) => `🔴 The checks of pull request ${pullRequest} failed.`,
+    'codex-review-clean': (pullRequest) => `👌 Codex reviewed pull request ${pullRequest}: no findings.`,
+    'codex-review-findings': (pullRequest) => `💬 Codex reviewed pull request ${pullRequest}: it has findings.`,
+    'codex-review-failed': (pullRequest) => `⚠️ Codex could not review pull request ${pullRequest}. Its comment there tells why.`,
 };
 
 /**

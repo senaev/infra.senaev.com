@@ -1,10 +1,13 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { type CodexReviewEventName, getCodexReviewEventName } from './getCodexReviewEventName';
 import { REPOSITORY_OWNER } from './githubActionsToken';
 
 /** The GitHub App that opens the pull requests of the agents. */
 const AGENTS_LOGIN = 'bot-senaev-com[bot]';
+
+const CODEX_LOGIN = 'chatgpt-codex-connector[bot]';
 
 // Printed by scripts/agent-chat-marker.sh
 const AGENT_CHAT_MARKER = /<!-- agent-chat: ([a-z]+:[0-9a-zA-Z_-]+) -->/;
@@ -16,7 +19,10 @@ type EventName =
     | 'pull-request-merged'
     | 'deploy-succeeded'
     | 'deploy-failed'
-    | 'deploy-cancelled';
+    | 'deploy-cancelled'
+    | 'checks-passed'
+    | 'checks-failed'
+    | CodexReviewEventName;
 
 export type AgentChatEvent = {
     event: EventName;
@@ -76,18 +82,8 @@ function readApproval(payload: JsonObject): PullRequestEvent | undefined {
     };
 }
 
-function readDeploy(payload: JsonObject, commitPullRequests: unknown): PullRequestEvent | undefined {
-    const run = toObject(payload.workflow_run);
-
-    if (payload.action !== 'completed' || run.name !== 'Deploy' || run.event !== 'push') {
-        return undefined;
-    }
-
-    if (!Array.isArray(commitPullRequests)) {
-        return undefined;
-    }
-
-    const pullRequest = commitPullRequests.map(toObject).find((candidate) => candidate.merge_commit_sha === run.head_sha);
+function readDeploy(run: JsonObject, pullRequests: JsonObject[]): PullRequestEvent | undefined {
+    const pullRequest = pullRequests.find((candidate) => candidate.merge_commit_sha === run.head_sha);
 
     if (pullRequest === undefined) {
         return undefined;
@@ -96,6 +92,65 @@ function readDeploy(payload: JsonObject, commitPullRequests: unknown): PullReque
     return {
         event: getDeployEventName(run.conclusion),
         pullRequest,
+    };
+}
+
+function readChecks(run: JsonObject, pullRequests: JsonObject[]): PullRequestEvent | undefined {
+    // A pull request with a newer commit gets the result of that commit.
+    const pullRequest = pullRequests.find((candidate) => toObject(candidate.head).sha === run.head_sha);
+
+    // GitHub cancels a waiting run when a newer one replaces it.
+    if (pullRequest === undefined || run.conclusion === 'cancelled') {
+        return undefined;
+    }
+
+    return {
+        event: run.conclusion === 'success' ? 'checks-passed' : 'checks-failed',
+        pullRequest,
+    };
+}
+
+/** The Deploy workflow runs the checks of a pull request, and deploys a push to `main`. */
+function readDeployWorkflowRun(payload: JsonObject, commitPullRequests: unknown): PullRequestEvent | undefined {
+    const run = toObject(payload.workflow_run);
+
+    if (payload.action !== 'completed' || run.name !== 'Deploy' || !Array.isArray(commitPullRequests)) {
+        return undefined;
+    }
+
+    const pullRequests = commitPullRequests.map(toObject);
+
+    switch (run.event) {
+    case 'push':
+        return readDeploy(run, pullRequests);
+    case 'pull_request':
+        return readChecks(run, pullRequests);
+    default:
+        return undefined;
+    }
+}
+
+function readCodexReview(payload: JsonObject): PullRequestEvent | undefined {
+    const comment = toObject(payload.comment);
+
+    if (getLogin(comment.user) !== CODEX_LOGIN) {
+        return undefined;
+    }
+
+    const event = getCodexReviewEventName({
+        action: payload.action,
+        text: comment.body,
+        previousText: toObject(toObject(payload.changes).body).from,
+    });
+
+    if (event === undefined) {
+        return undefined;
+    }
+
+    return {
+        event,
+        // GitHub sends a comment of a pull request as a comment of an issue.
+        pullRequest: toObject(payload.issue),
     };
 }
 
@@ -108,7 +163,9 @@ function readPullRequestEvent(body: JsonObject): PullRequestEvent | undefined {
     case 'pull_request_review':
         return readApproval(payload);
     case 'workflow_run':
-        return readDeploy(payload, body.commitPullRequests);
+        return readDeployWorkflowRun(payload, body.commitPullRequests);
+    case 'issue_comment':
+        return readCodexReview(payload);
     default:
         return undefined;
     }

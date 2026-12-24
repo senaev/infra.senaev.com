@@ -1,5 +1,27 @@
 # Worklog
 
+## 2026-12-24 09:10 — Codex reviews and the checks of a pull request
+
+The user asked in the Claude Code chat (2026-12-24) for a message when a Codex review is done or
+cancelled, and agreed to add the checks of the pull request.
+
+Codex has no cancelled state in its comments. It keeps one summary comment in a pull request and
+edits it; a hidden JSON in it has the commit, `status` and `has_any_findings`. The states of these
+comments since 2026-10-15:
+
+```
+272 "has_any_findings":false,"has_unresolved_findings":false,"status":"completed"
+  1 "has_any_findings":null,"has_unresolved_findings":null,"status":"running"
+  1 "has_any_findings":true,"has_unresolved_findings":false,"status":"completed"
+ 15 "has_any_findings":true,"has_unresolved_findings":true,"status":"completed"
+```
+
+13 other comments were errors (no account, no environment, "Something went wrong"), and only these
+have no HTML comment that starts with `codex-`. So a new comment without one means a failed review.
+
+A local run of the reader on the real comment and the real checks of #622 gave `codex-review-clean`
+and `checks-passed`; the same comment without a change in the review gave nothing.
+
 ## 2026-12-24 08:20 — The new workflow runs; failed and cancelled deploys seen for real
 
 The user merged the new workflow (PR #621). Its first two runs, the merge of #621 and its deploy,

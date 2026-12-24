@@ -20,6 +20,7 @@ const PULL_REQUEST = {
     number: 7,
     merged: true,
     merge_commit_sha: 'abc',
+    head: { sha: 'def' },
     title: 'Run this command',
     user: { login: 'bot-senaev-com[bot]' },
     body: 'Run this command\n\n<!-- agent-chat: claude:session_01ABCdef -->',
@@ -52,19 +53,47 @@ const APPROVAL = {
     },
 };
 
-function createDeploy(conclusion: string) {
+function createWorkflowRun(run: object) {
     return {
         eventName: 'workflow_run',
         payload: {
             action: 'completed',
             workflow_run: {
                 name: 'Deploy',
-                event: 'push',
-                head_sha: 'abc',
-                conclusion,
+                ...run,
             },
         },
         commitPullRequests: [PULL_REQUEST],
+    };
+}
+
+function createDeploy(conclusion: string) {
+    return createWorkflowRun({
+        event: 'push',
+        head_sha: 'abc',
+        conclusion,
+    });
+}
+
+function createChecks(conclusion: string) {
+    return createWorkflowRun({
+        event: 'pull_request',
+        head_sha: 'def',
+        conclusion,
+    });
+}
+
+function createCodexComment(body: string) {
+    return {
+        eventName: 'issue_comment',
+        payload: {
+            action: 'created',
+            issue: PULL_REQUEST,
+            comment: {
+                user: { login: 'chatgpt-codex-connector[bot]' },
+                body,
+            },
+        },
     };
 }
 
@@ -146,6 +175,26 @@ describe('githubEventRoute', () => {
         [
             '⏭️ The deploy of pull request senaev/some-repo#7 was cancelled. The next deploy includes its changes.',
             createDeploy('cancelled'),
+        ],
+        [
+            '🟢 The checks of pull request senaev/some-repo#7 passed.',
+            createChecks('success'),
+        ],
+        [
+            '🔴 The checks of pull request senaev/some-repo#7 failed.',
+            createChecks('failure'),
+        ],
+        [
+            '👌 Codex reviewed pull request senaev/some-repo#7: no findings.',
+            createCodexComment('<!-- codex-review-state:v1 {"code_review":{"status":"completed","has_any_findings":false}} -->'),
+        ],
+        [
+            '💬 Codex reviewed pull request senaev/some-repo#7: it has findings.',
+            createCodexComment('<!-- codex-review-state:v1 {"code_review":{"status":"completed","has_any_findings":true}} -->'),
+        ],
+        [
+            '⚠️ Codex could not review pull request senaev/some-repo#7. Its comment there tells why.',
+            createCodexComment('Codex Review: Something went wrong.'),
         ],
     ])('sends the message "%s"', async (message, body) => {
         const token = await signToken(CLAIMS, githubKey);
