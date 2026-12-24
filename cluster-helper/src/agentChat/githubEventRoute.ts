@@ -9,6 +9,7 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { SendChatMessage } from './chatMessageApi';
 import { verifyGithubActionsToken } from './githubActionsToken';
+import { readForwardedEvent } from './readForwardedEvent';
 
 export const GITHUB_EVENT_PATH = '/github/event';
 
@@ -63,9 +64,11 @@ function createEventMessage(repository: string, fields: Record<string, unknown>)
 }
 
 /**
- * GitHub Actions workflows call it with their OIDC token to tell an agent chat about an event:
- * `{ "event": "<name>", "agentChat": "claude:session_...", ...fields of the event }`.
- * The repository comes from the token, not from the body.
+ * GitHub Actions workflows call it with their OIDC token to forward an event of GitHub, see
+ * `readForwardedEvent`. The repository comes from the token, not from the body.
+ *
+ * The old body, `{ "event": "<name>", "agentChat": "claude:session_...", "pullRequestNumber": 1 }`,
+ * works until the workflow forwards the events.
  */
 export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = (instance, {
     apiDomain, githubActionsKeys, sendChatMessage,
@@ -91,7 +94,13 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
             return reply.code(401).send({ error: 'Unauthorized' });
         }
 
-        const fields = isObject(request.body) ? request.body : {};
+        const body = isObject(request.body) ? request.body : {};
+        const fields = body.eventName === undefined ? body : readForwardedEvent(body);
+
+        if (fields === undefined) {
+            return reply.send({ status: 'skipped' });
+        }
+
         const chatId = parseChatId(fields.agentChat);
         const message = createEventMessage(repository, fields);
 
