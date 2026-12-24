@@ -2,9 +2,9 @@
 
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
-**Status:** the owner approved the design. Stage 1 is complete in the code: the whole service reads and
-writes the vault through the store (1.1–1.4), and the store keeps files in memory for 1 second (1.5). When
-1.5 works in production, stage 2 is next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
+**Status:** the owner approved the design. Stage 1 works in production: the whole service reads and
+writes the vault through the store, which keeps files in memory for 1 second. Stage 2 is in progress: the
+merge rules are ready (2.1), the client engine is next (2.2). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 ## Goal
 
@@ -52,19 +52,29 @@ The device that receives a server change while it has an unsynced change of its 
 
 | Case | Result today, and in our sync |
 | --- | --- |
-| Markdown changed on both sides | Three-way merge with diff-match-patch: the diff from the last synced version to the local text is applied to the server text. A piece that no longer fits is dropped |
+| The first sync of a device, and the server file is newer | The server version wins, whatever the type of the file. Otherwise the rules below apply, but Markdown is not merged: the local version stays |
+| Markdown changed on both sides | Three-way merge with diff-match-patch: the diff from the last synced version to the local text is applied to the server text. A piece that no longer fits is dropped. If one side is empty, the other one wins |
 | Markdown, no common version (created on both sides) | The server version wins if the local file is under 3 minutes old; otherwise the newer `mtime` wins |
-| `.json` in `.obsidian/` | Merged by top-level key; the server value wins. The [Obsidian docs](https://obsidian.md/help/sync/troubleshoot) say the opposite: the local value wins |
+| `.json` in `.obsidian/` | Merged by top-level key; the server value wins. If one side is not a JSON object, for example a list, the server version wins. The [Obsidian docs](https://obsidian.md/help/sync/troubleshoot) say the opposite: the local value wins |
 | Any other file (image, canvas, SQLite) | The local version stays and is uploaded, so the last upload wins. The docs call this "last modified wins" |
 | Changed on one side, deleted on the other | The change wins and the file comes back |
-| A file on one side, a folder on the other | The local file is renamed to `… (Conflicted copy)` |
+| A local file, a folder on the server | The local file is renamed to `… (Conflicted copy)` |
+| A local folder, a file on the server | Today the server file is rejected. In our sync it is saved as `… (Conflicted copy)`, so nothing is lost |
 
 The 3-minute rule matters for us: two devices can both create today's daily note from the template.
 
-**New: a lost edit is visible.** When a piece is dropped, the client sends the result of the merge
-with the merged file: how many pieces were dropped, and the local text before the merge. The server
-counts it, logs the path, the device and the number of pieces (never the text), and keeps that local
-text in the history. The note itself is the same as today.
+**New: a lost edit is visible.** After each merge, the client sends with the merged file how many
+pieces were dropped, and the local text before the merge. The server counts it, logs the path, the
+device and the number of pieces (never the text), and keeps that local text in the history.
+
+The history keeps the local text of every merge, not only of those with dropped pieces, because the
+count does not show every loss: when the server no longer has the edited line, the edit can go to a
+similar line nearby, and it counts as applied. Today's client has the same limit.
+
+**New: a more exact comparison of texts.** Today's client compares the local text with the last synced
+one only roughly. Because of that, a merge can silently lose the edit of the other device between
+several local edits. We use the normal comparison of the same library, which kept those edits in our
+experiments.
 
 ### Existing solutions
 
@@ -203,6 +213,12 @@ this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB l
 - On `409` it downloads the new version, merges by the table above, and sends the result again.
 - A download is written only if the local file did not change meanwhile (`Vault.process` for notes).
 - A status bar item and a settings tab: state, last sync, pending files, errors, "Sync now", pause.
+- A command "Open sync log": a tab that shows in real time what the sync does on this device.
+  - Each line has the time, the path and the action: uploaded, downloaded, deleted, merged (with the number
+    of dropped pieces), another conflict and its rule, a repeat after `409`, connection lost or back, an error.
+  - The lines never contain the text of a note or the token.
+  - The engine reports each action through a callback, and the plugin shows it.
+  - The last 1,000 lines stay on the device, outside the vault, so they survive a restart and never sync.
 - `.obsidian/` syncs with the same exclusions as today (`workspace.json`, `workspace-mobile.json`,
   `node_modules`), plus **the plugin's own folder**: BRAT updates it. Otherwise one bad build would
   reach every device through the sync that it broke.
@@ -275,21 +291,24 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 2. Sync engine** in senaev-utils. Not used yet.
 
-- [ ] 2.1 The merge rules, with a test for each case of the table.
+- [x] 2.1 The merge rules, with a test for each case of the table.
 - [ ] 2.2 The client engine, with random tests of several devices in memory: after any order of
   edits, moves, deletes and lost connections, all are equal and every dropped piece is reported.
+  It reports each action, for the sync log.
 
 **Stage 3. Sync server,** reachable only inside the container.
 
 - [ ] 3.1 The index, the comparison with the disk at start, and the scan every 5 seconds.
-- [ ] 3.2 The history, with its limits.
+- [ ] 3.2 The history, with its limits. It also keeps the local text of every merge.
 - [ ] 3.3 The protocol.
 - [ ] 3.4 Protection from mass loss, metrics, dashboard rows and alerts.
 
 **Stage 4. Plugin client.**
 
-- [ ] 4.1 The engine in the plugin, for notes and attachments, with the settings and the status. Tested
-  on a separate test vault with a local server.
+- [ ] 4.1 The engine in the plugin, for notes and attachments. Tested on a separate test vault with a
+  local server:
+  - [ ] 4.1a The engine, with the settings and the status.
+  - [ ] 4.1b The command "Open sync log".
 - [ ] 4.2 `.obsidian/`.
 - [ ] 4.3 The public route and the token. The owner adds the token to Vault.
 
@@ -334,7 +353,7 @@ syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
 1. A note edited on the phone appears on the laptop within 5 seconds, and the other way round.
 2. Two devices edit different paragraphs of a note offline: both edits are in the result.
-3. Two devices edit the same line offline: the result is the same as today, a dropped piece appears in
+3. Two devices edit the same line offline: the merge follows the table, a dropped piece appears in
    the logs and on the dashboard, and the local text is in the history.
 4. A diary record from the MCP tool arrives while the note is open and being edited: nothing is lost.
 5. An image, a canvas and a SQLite file sync with equal hashes.

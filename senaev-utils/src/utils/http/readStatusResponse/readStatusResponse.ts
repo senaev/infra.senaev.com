@@ -1,15 +1,5 @@
 import { isString } from '../../String/isString';
-import { isObject } from '../../../types/Object/Object';
-
-function parseJsonObject(text: string): Record<string, unknown> | null {
-    try {
-        const value: unknown = JSON.parse(text);
-
-        return isObject(value) ? value : null;
-    } catch {
-        return null;
-    }
-}
+import { parseJsonObject } from '../../Object/parseJsonObject/parseJsonObject';
 
 /**
  * Reads the reply of one of our APIs. The HTTP status alone tells success from failure: the
