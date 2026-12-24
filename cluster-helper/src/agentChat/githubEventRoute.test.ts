@@ -5,6 +5,7 @@ import {
 import {
     beforeAll, beforeEach, describe, expect, it, type Mock, vi,
 } from 'vitest';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import type { SendChatMessage } from './chatMessageApi';
 import { GITHUB_EVENT_PATH, githubEventRoute } from './githubEventRoute';
@@ -116,7 +117,7 @@ let githubActionsKeys: JWTVerifyGetKey;
 let server: FastifyInstance;
 let sendChatMessage: Mock<SendChatMessage>;
 
-function signToken(claims: Record<string, unknown>, key: CryptoKey): Promise<string> {
+function signToken(claims: JsonObject, key: CryptoKey): Promise<string> {
     return new SignJWT(claims)
         .setProtectedHeader({ alg: 'RS256' })
         .setIssuedAt()

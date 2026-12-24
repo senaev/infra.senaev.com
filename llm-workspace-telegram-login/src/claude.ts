@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 export type AuthStatus = {
     loggedIn: boolean;
@@ -44,7 +45,7 @@ export function parseAuthStatus(stdout: string): AuthStatus {
         throw new Error('claude auth status did not print a JSON object');
     }
 
-    const { loggedIn, loginExpiresAt } = parsed as Record<string, unknown>;
+    const { loggedIn, loginExpiresAt } = parsed as JsonObject;
 
     if (!isBoolean(loggedIn)) {
         throw new Error('claude auth status did not print the loggedIn field');

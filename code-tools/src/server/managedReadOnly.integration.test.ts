@@ -1,5 +1,6 @@
 import { createCommandExecution, type CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { withCommandExecution } from 'senaev-utils/src/commands/test-utils/withCommandExecution.test-util';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -67,7 +68,7 @@ describe('managed search and list', () => {
         fakeRunProcess.reset();
         metadata.beforeStat = () => undefined;
     });
-    function call(tool: string, payload: Record<string, unknown> = {}) {
+    function call(tool: string, payload: JsonObject = {}) {
         return server.inject({
             method: 'POST',
             url: `/code/${tool}`,

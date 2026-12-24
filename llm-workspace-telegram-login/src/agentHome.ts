@@ -8,6 +8,7 @@ import { sha256Hex } from 'senaev-utils/src/utils/crypto/sha256/sha256';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import { ensureSymlink } from 'senaev-utils/src/utils/fs/symlink/symlink';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 // This container has a HOME of its own, apart from the agents, which have no approvals and can
 // write anything in theirs: `claude` and `codex` run here with the bot token next to them, so
@@ -25,7 +26,7 @@ export async function writeClaudeMcpServers(homeFolder: string, mcpServersJson: 
     }
 
     const configPath = join(homeFolder, '.claude.json');
-    let config: Record<string, unknown> = {};
+    let config: JsonObject = {};
 
     try {
         const text = await readFile(configPath, 'utf8');

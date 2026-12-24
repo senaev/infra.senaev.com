@@ -1,4 +1,5 @@
 import { RUN_LIMITS } from 'senaev-utils/src/codeTools/codeToolLimits';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -38,7 +39,7 @@ describe('managed shell execution', () => {
         fakeRunProcess.reset();
         vi.useRealTimers();
     });
-    function call(tool: string, payload: Record<string, unknown> = {}) {
+    function call(tool: string, payload: JsonObject = {}) {
         return server.inject({
             method: 'POST',
             url: `/code/${tool}`,
@@ -46,7 +47,7 @@ describe('managed shell execution', () => {
         });
     }
 
-    function run(command: string, args: Record<string, unknown> = {}) {
+    function run(command: string, args: JsonObject = {}) {
         return call('run', {
             cwd: repos.path('demo'),
             command,

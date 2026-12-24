@@ -4,10 +4,11 @@ import type { ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition'
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 export type ToolReply = {
     isError: boolean;
-    body: Record<string, unknown>;
+    body: JsonObject;
 };
 
 /** Runs one backend tool with the arguments exactly as ChatGPT sent them. */

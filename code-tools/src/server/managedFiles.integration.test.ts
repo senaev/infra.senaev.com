@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { completeOperation } from 'senaev-utils/src/operations/test-utils/completeOperation.test-util';
 import type { OperationLaunchReply, OperationObservation } from 'senaev-utils/src/operations/operationTypes';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -16,7 +17,7 @@ type Reply = {
     status: string; code?: string;
     operation: { id: string; state: string; startedAt: number | null; changedPaths: string[]; timeoutSeconds: number };
     files?: { content: string; hash: string }[];
-    hash?: string; result?: Record<string, unknown>; logs?: { text: string }[];
+    hash?: string; result?: JsonObject; logs?: { text: string }[];
 };
 
 describe('all managed file tools', { timeout: 60000 }, () => {
@@ -33,7 +34,7 @@ describe('all managed file tools', { timeout: 60000 }, () => {
         vi.restoreAllMocks();
         vi.useRealTimers();
     });
-    function call(tool: string, payload: Record<string, unknown> = {}) {
+    function call(tool: string, payload: JsonObject = {}) {
         return server.inject({
             method: 'POST',
             url: `/code/${tool}`,
@@ -41,7 +42,7 @@ describe('all managed file tools', { timeout: 60000 }, () => {
         });
     }
 
-    async function completed(tool: string, payload: Record<string, unknown>) {
+    async function completed(tool: string, payload: JsonObject) {
         const body = (await call(tool, payload)).json<OperationLaunchReply>();
 
         return await completeOperation(
@@ -50,7 +51,7 @@ describe('all managed file tools', { timeout: 60000 }, () => {
         ) as unknown as Reply;
     }
 
-    function args(tool: string, suffix: string): Record<string, unknown> {
+    function args(tool: string, suffix: string): JsonObject {
         if (tool === 'write') {
             return {
                 path: repos.path('demo', `${suffix}.md`),

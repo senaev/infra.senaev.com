@@ -1,5 +1,6 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { REPOSITORY_OWNER } from './githubActionsToken';
 import { type CodexReviewResult, readCodexReviewResult } from './readCodexReviewResult';
@@ -11,8 +12,6 @@ const CODEX_LOGIN = 'chatgpt-codex-connector[bot]';
 
 // Printed by scripts/agent-chat-marker.sh
 const AGENT_CHAT_MARKER = /<!-- agent-chat: ([a-z]+:[0-9a-zA-Z_-]+) -->/;
-
-type JsonObject = Record<string, unknown>;
 
 type EventName =
     | 'pull-request-approved'
