@@ -28,7 +28,7 @@ import {
 } from '../vault-tools/access/vaultFiles';
 
 import { type FilePart, readFilePart } from './readFilePart';
-import { isSameFileVersion, type VaultMemory } from './VaultMemory';
+import { isSameFileVersion, type VaultFileMemoryCache } from './VaultFileMemoryCache';
 import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
@@ -105,22 +105,22 @@ function newPathOf(write: VaultWrite): RelativePath | null {
 export class VaultFileManager {
     private readonly root: AbsolutePath;
     private readonly source: VaultSource;
-    private readonly memory: VaultMemory;
+    private readonly fileCache: VaultFileMemoryCache;
     private readonly metrics: VaultStoreMetrics;
     private readonly notifyChange: (change: VaultChange) => void;
 
     public constructor({
-        root, source, memory, metrics, notifyChange,
+        root, source, fileCache, metrics, notifyChange,
     }: {
         root: AbsolutePath;
         source: VaultSource;
-        memory: VaultMemory;
+        fileCache: VaultFileMemoryCache;
         metrics: VaultStoreMetrics;
         notifyChange: (change: VaultChange) => void;
     }) {
         this.root = root;
         this.source = source;
-        this.memory = memory;
+        this.fileCache = fileCache;
         this.metrics = metrics;
         this.notifyChange = notifyChange;
     }
@@ -135,7 +135,7 @@ export class VaultFileManager {
         } = options;
 
         assertPlainPath(path);
-        const remembered = this.memory.get(path);
+        const remembered = this.fileCache.get(path);
 
         if (remembered === undefined) {
             return this.readAndRemember(options);
@@ -195,7 +195,7 @@ export class VaultFileManager {
             run: (_absolutePath, currentStats) => Promise.resolve(currentStats),
         });
 
-        this.memory.forgetOtherVersions(path, stats);
+        this.fileCache.forgetOtherVersions(path, stats);
 
         return {
             size: stats.size,
@@ -262,7 +262,7 @@ export class VaultFileManager {
                 const stats = await lstat(absolutePath);
 
                 if (stats.isFile()) {
-                    this.memory.forgetOtherVersions(path, stats);
+                    this.fileCache.forgetOtherVersions(path, stats);
                     files.push({
                         path,
                         size: stats.size,
@@ -321,7 +321,7 @@ export class VaultFileManager {
             });
         } catch (error) {
             // The write could be based on an old copy: the caller must read the disk before a retry.
-            paths.forEach((path) => this.memory.forget(path));
+            paths.forEach((path) => this.fileCache.forget(path));
             throw error;
         }
     }
@@ -339,7 +339,7 @@ export class VaultFileManager {
 
                 // A file that changes during the read can give old or mixed contents.
                 if (isSameFileVersion(stats, statsAfterRead)) {
-                    this.memory.remember(path, {
+                    this.fileCache.remember(path, {
                         bytes: currentBytes,
                         version: stats,
                     });
@@ -575,7 +575,7 @@ export class VaultFileManager {
 
         execution.throwIfAborted();
         await unlink(absolutePath);
-        this.memory.forget(path);
+        this.fileCache.forget(path);
         this.reportWrite({
             path,
             execution,
@@ -601,7 +601,7 @@ export class VaultFileManager {
             execution,
             publish: (newAbsolutePath) => link(oldAbsolutePath, newAbsolutePath),
         });
-        this.memory.forget(newPath);
+        this.fileCache.forget(newPath);
         this.reportWrite({
             path: newPath,
             execution,
@@ -613,7 +613,7 @@ export class VaultFileManager {
         const removeStartedAt = performance.now();
 
         await unlink(oldAbsolutePath);
-        this.memory.forget(path);
+        this.fileCache.forget(path);
         this.reportWrite({
             path,
             execution,
@@ -646,7 +646,7 @@ export class VaultFileManager {
     }
 
     private rememberWritten(path: RelativePath, content: Uint8Array): void {
-        this.memory.remember(path, {
+        this.fileCache.remember(path, {
             // A copy, because the caller can use its own bytes again.
             bytes: Buffer.from(content),
             version: null,

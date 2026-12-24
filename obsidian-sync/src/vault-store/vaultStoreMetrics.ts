@@ -5,7 +5,7 @@ import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 
-import type { VaultMemoryRemovalReason, VaultMemoryUsage } from './VaultMemory';
+import type { VaultFileMemoryCacheRemovalReason, VaultFileMemoryCacheUsage } from './VaultFileMemoryCache';
 
 /** The feature of the service that uses the vault, as a metric label. */
 export type VaultSource =
@@ -117,7 +117,7 @@ export function createVaultStoreMetrics() {
             readBytes.inc(labels, bytes);
             diskSeconds.inc({ operation: 'read' }, duration / MILLISECONDS_IN_SECOND);
         },
-        recordMemoryRemoval: (reason: VaultMemoryRemovalReason): void => {
+        recordMemoryRemoval: (reason: VaultFileMemoryCacheRemovalReason): void => {
             memoryRemovals.inc({ reason });
         },
         recordWrite: ({
@@ -142,7 +142,7 @@ export function createVaultStoreMetrics() {
             conflicts.inc({ source });
         },
         /** The metrics in the Prometheus text format. */
-        render: ({ files, bytes }: VaultMemoryUsage): Promise<string> => {
+        render: ({ files, bytes }: VaultFileMemoryCacheUsage): Promise<string> => {
             memoryFiles.set(files);
             memoryBytes.set(bytes);
 

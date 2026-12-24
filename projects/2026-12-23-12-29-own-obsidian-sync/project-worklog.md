@@ -17,6 +17,10 @@ Chosen by the agent:
 - `readPart`, for downloads in parts, always reads the disk.
 - The counters of reads have a new label, `from`: `memory` or `disk`.
 
+Asked by the owner: by the end of the project the file tree is in memory too, in a separate instance, and the
+cache of the contents is named `VaultFileMemoryCache`. The agent put the tree into step 7.3, after `ob` is
+gone: until then, the tree in memory could differ from the disk.
+
 The dashboard **Obsidian Vault** has two new rows, "Memory cache" and "Reads and writes". With a time of
 1 second, the memory is almost always empty at the moment of a scrape.
 

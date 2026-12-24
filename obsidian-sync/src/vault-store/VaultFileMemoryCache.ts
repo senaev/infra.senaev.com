@@ -21,13 +21,13 @@ type RememberedFile = {
     version: FileVersion | null;
 };
 
-export type VaultMemoryUsage = {
+export type VaultFileMemoryCacheUsage = {
     files: UnsignedInteger;
     bytes: Bytes;
 };
 
 /** Why a file left the memory by itself. */
-export type VaultMemoryRemovalReason = 'age' | 'limit';
+export type VaultFileMemoryCacheRemovalReason = 'age' | 'limit';
 
 export function isSameFileVersion(a: FileVersion, b: FileVersion): boolean {
     return a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
@@ -38,10 +38,10 @@ export function isSameFileVersion(a: FileVersion, b: FileVersion): boolean {
  * The age counts from the read or the write, not from the last use: otherwise a file that is read
  * all the time would never be read from the disk again.
  */
-export class VaultMemory {
+export class VaultFileMemoryCache {
     private readonly files: LRUCache<RelativePath, RememberedFile>;
 
-    public constructor(onRemoval: (reason: VaultMemoryRemovalReason) => void) {
+    public constructor(onRemoval: (reason: VaultFileMemoryCacheRemovalReason) => void) {
         this.files = new LRUCache({
             ttl: MAX_AGE,
             ttlAutopurge: true,
@@ -92,7 +92,7 @@ export class VaultMemory {
         }
     }
 
-    public usage(): VaultMemoryUsage {
+    public usage(): VaultFileMemoryCacheUsage {
         return {
             files: this.files.size,
             bytes: this.files.calculatedSize,

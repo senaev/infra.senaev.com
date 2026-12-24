@@ -3,28 +3,28 @@ import {
     describe, expect, it, vi,
 } from 'vitest';
 
-import { VaultMemory } from './VaultMemory';
+import { VaultFileMemoryCache } from './VaultFileMemoryCache';
 
 const MEGABYTE: Bytes = 1024 * 1024;
 
 function setUp() {
     const onRemoval = vi.fn();
-    const memory = new VaultMemory(onRemoval);
+    const cache = new VaultFileMemoryCache(onRemoval);
 
     return {
-        memory,
+        cache,
         onRemoval,
-        remember: (path: string, bytes: Buffer) => memory.remember(path, {
+        remember: (path: string, bytes: Buffer) => cache.remember(path, {
             bytes,
             version: null,
         }),
     };
 }
 
-describe('VaultMemory', () => {
+describe('VaultFileMemoryCache', () => {
     it('removes the least recently used files over the memory limit', () => {
         const {
-            memory, onRemoval, remember,
+            cache, onRemoval, remember,
         } = setUp();
         // One buffer for all files: the limit counts its size for each of them.
         const content = Buffer.alloc(8 * MEGABYTE);
@@ -33,12 +33,12 @@ describe('VaultMemory', () => {
             remember(`${index}.png`, content);
         }
 
-        memory.get('0.png');
+        cache.get('0.png');
         remember('32.png', content);
 
-        const usedAgain = memory.get('0.png');
-        const leastRecentlyUsed = memory.get('1.png');
-        const usage = memory.usage();
+        const usedAgain = cache.get('0.png');
+        const leastRecentlyUsed = cache.get('1.png');
+        const usage = cache.usage();
 
         expect(usedAgain).toBe(content);
         expect(leastRecentlyUsed).toBeUndefined();
@@ -50,23 +50,23 @@ describe('VaultMemory', () => {
     });
 
     it('does not keep a file over 10 MB, nor its older copy', () => {
-        const { memory, remember } = setUp();
+        const { cache, remember } = setUp();
         const small = Buffer.from('small');
         const large = Buffer.alloc((10 * MEGABYTE) + 1);
 
         remember('file.bin', small);
         remember('file.bin', large);
-        const remembered = memory.get('file.bin');
+        const remembered = cache.get('file.bin');
 
         expect(remembered).toBeUndefined();
     });
 
     it('keeps an empty file', () => {
-        const { memory, remember } = setUp();
+        const { cache, remember } = setUp();
         const empty = Buffer.alloc(0);
 
         remember('empty.md', empty);
-        const remembered = memory.get('empty.md');
+        const remembered = cache.get('empty.md');
 
         expect(remembered).toBe(empty);
     });

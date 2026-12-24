@@ -131,6 +131,16 @@ This is the final state. While `ob` runs, the stricter rules of the next section
 A search reads every note, so after the first search all Markdown (9 MB) is in memory and the
 next ones do not read the disk.
 
+### File tree in memory, inside the store
+
+At the end of the project the store also keeps the file tree in memory: the path, size and time of every
+file. Then a list, a search by name, `stat` and the file counts do not read the disk.
+
+It is a separate class, not a part of the cache of the contents (`VaultFileMemoryCache`). A file can leave
+that cache at any time and is read again, but a tree without one file is wrong. So the tree is always
+complete: it has no age and no limit. It is filled at start by the comparison of the disk with the index
+(3.1), and each write updates it.
+
 ### While `ob` still runs
 
 `ob` and our sync work in `/vault` in parallel until the last device has moved, so the memory cannot be
@@ -299,7 +309,8 @@ syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
 - [ ] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
 - [ ] 7.2 Raise the memory time to one day, let writes use the memory, and remove the 5-second scan.
-- [ ] 7.3 The owner cancels the subscription (not a pull request).
+- [ ] 7.3 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
+- [ ] 7.4 The owner cancels the subscription (not a pull request).
 
 ## Risks
 
