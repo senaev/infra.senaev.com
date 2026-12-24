@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { type ExtractedLink, extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import { logger } from '../../logger';
@@ -8,8 +9,6 @@ import { findFileByName } from '../../vault-store/findFileByName';
 import { nullIfNotFound } from '../../vault-store/nullIfNotFound';
 import type { VaultFileManager } from '../../vault-store/VaultFileManager';
 import { isIgnoredPath } from '../ignoredPaths';
-
-const EMBED = /!\[\[([^\]]+)\]\]/g;
 
 // Only still images are supported. GIFs are excluded on purpose: Telegram treats them as
 // animations, and declaring one as `type: "photo"` risks failing the whole edit, which
@@ -40,20 +39,21 @@ function brokenMarker(name: string): string {
 
 /** The markdown for one embed. Adds its image to `media`, unless it is already there. */
 async function resolveEmbed({
-    files, rawTarget, media,
+    files, link, media,
 }: {
     files: ListableFiles;
-    rawTarget: string;
+    link: ExtractedLink;
     media: EmbeddedImage[];
 }): Promise<string> {
-    // `|` separates the display size in Obsidian embeds, not an alias.
-    const target = (rawTarget.split('|')[0] ?? '').trim();
-    const fileName = posix.basename(target);
+    const fileName = posix.basename(link.target);
 
     if (!fileName) {
-        logger.warn({ rawTarget }, '⚠️ Empty image embed target');
+        logger.warn({ embed: link.raw }, '⚠️ Empty image embed target');
 
-        return brokenMarker(rawTarget);
+        // Without the brackets: a later step would take them for a link.
+        const content = link.raw.slice('![['.length, -']]'.length);
+
+        return brokenMarker(content);
     }
 
     const extension = posix.extname(fileName).toLowerCase();
@@ -108,26 +108,25 @@ async function resolveEmbed({
  * Files are located by filename anywhere in the vault, matching how Obsidian itself
  * resolves embeds. Anything that can't be resolved — a missing file, a note
  * transclusion, or an unsupported image type — is replaced with an inline broken marker
- * so the rest of the note still syncs.
+ * so the rest of the note still syncs. An embed inside code is left as it is.
  */
 export async function resolveImageEmbeds(files: ListableFiles, body: string): Promise<ResolveImageEmbedsResult> {
     const media: EmbeddedImage[] = [];
     let markdown = '';
     let position = 0;
 
-    for (const match of body.matchAll(EMBED)) {
-        const [
-            embed,
-            rawTarget = '',
-        ] = match;
+    for (const link of extractLinks(body)) {
+        if (link.kind !== 'wikilink' || !link.embed) {
+            continue;
+        }
 
-        markdown += body.slice(position, match.index);
+        markdown += body.slice(position, link.offset);
         markdown += await resolveEmbed({
             files,
-            rawTarget,
+            link,
             media,
         });
-        position = match.index + embed.length;
+        position = link.offset + link.raw.length;
     }
 
     return {

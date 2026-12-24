@@ -49,6 +49,18 @@ describe('resolveImageEmbeds', () => {
         });
     });
 
+    it('resolves a sized image in a table, and leaves embeds in code alone', async () => {
+        vault = await createTestVault({ 'cat.png': 'cat' });
+
+        const { markdown, media } = await resolveImageEmbeds(
+            vault.config.files,
+            '| Cat |\n| --- |\n| ![[cat.png\\|300]] |\n\nWrite `![[cat.png]]`.'
+        );
+
+        expect(markdown).toBe('| Cat |\n| --- |\n| ![](tg://photo?id=img0) |\n\nWrite `![[cat.png]]`.');
+        expect(media).toHaveLength(1);
+    });
+
     it('marks the embeds that cannot be sent', async () => {
         vault = await createTestVault({
             '.trash/deleted.png': 'deleted',
