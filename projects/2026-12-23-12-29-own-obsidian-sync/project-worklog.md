@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-24 12:36 — The types of the client engine (step 2.2a)
+
+Step 2.2 is split into six pull requests, because the target size of one is now 250 changed lines (decided by
+the owner).
+
+Chosen by the agent:
+
+- A change of a local file names the content that it replaces. When the file has other content by then, for
+  example because the user is typing, nothing is written, and the engine looks at the file again.
+- The hash will come from Web Crypto: the helper `sha256Hex` uses `node:crypto`, which a phone does not have.
+
 ## 2026-12-24 12:20 — The plugin gets a sync log
 
 Asked by the owner: the plugin has a command "Open sync log" that shows the updates and actions of the sync
