@@ -1,10 +1,10 @@
 import {
-    mkdir, readFile, rm, writeFile,
+    mkdir, readFile, utimes, writeFile,
 } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 
 import {
-    afterAll, afterEach, beforeEach, describe, expect, it, vi,
+    afterEach, beforeEach, describe, expect, it,
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
@@ -15,54 +15,41 @@ import { logger } from '../logger';
 import {
     addShortLink, createShortLinksDatabase, readShortLinks,
 } from '../short-links/shortLinksDatabase';
+import { createShortLinksStore } from '../short-links/shortLinksStore';
+import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
 import { registerShortLinkRoutes } from './registerShortLinkRoutes';
 
-vi.mock('../vaultPaths', async () => {
-    const fs = await import('node:fs');
-    const os = await import('node:os');
-    const vault = fs.mkdtempSync(`${os.tmpdir()}/short-links-test-`);
-
-    return {
-        SHORT_LINKS_FILE_PATH: `${vault}/short_links/short_links.sqlite`,
-    };
-});
-
-const dirnameResult = dirname(SHORT_LINKS_FILE_PATH);
-const paths = {
-    vault: dirname(dirnameResult),
-    database: SHORT_LINKS_FILE_PATH,
-};
-
+let vault: TestVault;
+let databasePath: string;
 let server: FastifyInstance;
 
 beforeEach(async () => {
-    const shortLinksPath = join(paths.vault, 'short_links');
-
-    await mkdir(shortLinksPath, { recursive: true });
+    vault = await createTestVault({});
+    databasePath = vault.path(SHORT_LINKS_FILE_PATH);
     server = Fastify({
         loggerInstance: logger,
     });
-    registerShortLinkRoutes(server);
+    const shortLinks = createShortLinksStore(vault.config.files);
+
+    registerShortLinkRoutes(server, shortLinks);
     await server.ready();
 });
 
 afterEach(async () => {
     await server.close();
-    const shortLinksPath = join(paths.vault, 'short_links');
-
-    await rm(shortLinksPath, {
-        recursive: true,
-        force: true,
-    });
+    await vault.remove();
 });
 
-afterAll(async () => {
-    await rm(paths.vault, {
-        recursive: true,
-        force: true,
-    });
-});
+/** Writes the database as another program, with only this link. */
+async function writeDatabase(link: { id: string; url: string }) {
+    const empty = createShortLinksDatabase();
+    const image = addShortLink(empty, link);
+    const folder = dirname(databasePath);
+
+    await mkdir(folder, { recursive: true });
+    await writeFile(databasePath, image);
+}
 
 async function resolve(id: string) {
     const response = await server.inject({
@@ -95,20 +82,33 @@ describe('short link routes', () => {
         const absolutePath2 = await resolve(secondId);
 
         expect(absolutePath2).toBe('https://example.com/?b=1,2');
-        const image = await readFile(paths.database);
+        const image = await readFile(databasePath);
         const links = readShortLinks(image);
 
         expect(links.size).toBe(2);
     });
 
+    it('keeps both links of two requests at the same time', async () => {
+        const responses = await Promise.all([
+            create('https://example.com/a'),
+            create('https://example.com/b'),
+        ]);
+        const statuses = responses.map(({ statusCode }) => statusCode);
+        const image = await readFile(databasePath);
+        const links = readShortLinks(image);
+
+        expect(statuses).toEqual([
+            201,
+            201,
+        ]);
+        expect(links.size).toBe(2);
+    });
+
     it('reads a database changed by another tool, and keeps its links', async () => {
-        const empty = createShortLinksDatabase();
-        const image = addShortLink(empty, {
+        await writeDatabase({
             id: 'a1',
             url: 'https://example.com/a',
         });
-
-        await writeFile(paths.database, image);
         const { id } = (await create('https://example.com/b')).json<{ id: string }>();
         const existingUrl = await resolve('a1');
         const createdUrl = await resolve(id);
@@ -119,11 +119,31 @@ describe('short link routes', () => {
         expect(unknownUrl).toBe(404);
     });
 
+    it('resolves a link again after another tool changed the database', async () => {
+        await writeDatabase({
+            id: 'a1',
+            url: 'https://example.com/old',
+        });
+        const oldUrl = await resolve('a1');
+
+        await writeDatabase({
+            id: 'a1',
+            url: 'https://example.com/new',
+        });
+        const later = new Date('2099-01-01T00:00:00Z');
+
+        await utimes(databasePath, later, later);
+        const newUrl = await resolve('a1');
+
+        expect(oldUrl).toBe('https://example.com/old');
+        expect(newUrl).toBe('https://example.com/new');
+    });
+
     it('answers 409 while another tool edits the table', async () => {
         let release!: () => void;
         const commandExecution = createCommandExecution();
         const editing = withExclusiveFileWrite({
-            path: paths.database,
+            path: databasePath,
             execution: commandExecution,
             run: () => new Promise<void>((done) => {
                 release = done;

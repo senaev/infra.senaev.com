@@ -1,5 +1,5 @@
 import {
-    readdir, readFile, symlink, utimes, writeFile,
+    readdir, readFile, rm, symlink, utimes, writeFile,
 } from 'node:fs/promises';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
@@ -786,6 +786,64 @@ describe('VaultStore', () => {
             });
 
             await expect(listing).rejects.toMatchObject({ code });
+        });
+    });
+
+    describe('listWithStats', () => {
+        it('lists the files that pass the filters with their size and time', async () => {
+            const { files, execution } = await setUp({
+                'a/note.md': OLD,
+                'a/image.png': OLD,
+            });
+            const modifiedAt = new Date('2026-01-02T03:04:05Z');
+            const notePath = vault.path('a/note.md');
+            const linkPath = vault.path('link.md');
+
+            await utimes(notePath, modifiedAt, modifiedAt);
+            await symlink(notePath, linkPath);
+
+            const result = await files.listWithStats({
+                folder: '',
+                filters: { includeFile: (path) => path.endsWith('.md') },
+                execution,
+            });
+
+            expect(result).toEqual({
+                files: [
+                    {
+                        path: 'a/note.md',
+                        size: OLD.byteLength,
+                        modifiedAt,
+                    },
+                ],
+                errors: [],
+            });
+        });
+
+        it('leaves out a file that disappears during the listing', async () => {
+            const { files, execution } = await setUp({
+                'gone.md': OLD,
+                'note.md': OLD,
+            });
+            const gonePath = vault.path('gone.md');
+            const list = files.list.bind(files);
+
+            vi.spyOn(files, 'list').mockImplementation(async (options) => {
+                const result = await list(options);
+
+                await rm(gonePath);
+
+                return result;
+            });
+
+            const result = await files.listWithStats({
+                folder: '',
+                filters: {},
+                execution,
+            });
+            const paths = result.files.map(({ path }) => path);
+
+            expect(paths).toEqual(['note.md']);
         });
     });
 

@@ -1,14 +1,12 @@
-import type { Stats } from 'node:fs';
-import {
-    mkdir, readFile, stat,
-} from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { type CommandExecution, createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
+import { makeAsyncFunctionCallsSimultaneous } from 'senaev-utils/src/utils/makeAsyncFunctionCallsSimultaneous/makeAsyncFunctionCallsSimultaneous';
 
-import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
-import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
-
+import type {
+    VaultFileManager, VaultFileStats, VaultWrite,
+} from '../vault-store/VaultFileManager';
+import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { SHORT_LINKS_FILE_PATH } from '../vaultPaths';
 
 import { generateUniqueShortLinkId } from './generateUniqueShortLinkId';
@@ -16,22 +14,29 @@ import {
     addShortLink, createShortLinksDatabase, readShortLinks,
 } from './shortLinksDatabase';
 
+type ShortLinksFiles = Pick<VaultFileManager, 'read' | 'stat' | 'write'>;
+
 type ShortLinksCache = {
-    mtimeMs: number;
-    size: number;
-    image: Uint8Array;
+    stats: VaultFileStats;
     links: Map<string, string>;
 };
 
-// In-memory mirror of the database, refreshed only when the file's mtime/size change.
-let cache: ShortLinksCache | null = null;
-let writeQueue: Promise<unknown> = Promise.resolve();
+export type ShortLinksStore = {
+    /** Resolves a short link id to its target url, or `null` if unknown. */
+    getUrl: (id: string) => Promise<string | null>;
+    /**
+     * Adds a new short link and returns its newly assigned id. Fails with `conflict`, and writes
+     * nothing, when something else, e.g. obsidian-sqlite_query, changes the database at the same time.
+     */
+    create: (targetUrl: string) => Promise<string>;
+};
 
-async function statIfExists(path: string): Promise<Stats | null> {
+/** The result of `read`, or `null` when there is no file. */
+async function nullIfNotFound<T>(read: Promise<T>): Promise<T | null> {
     try {
-        return await stat(path);
+        return await read;
     } catch (error) {
-        if (isNotFoundError(error)) {
+        if (isCommandErrorWithCode(error, 'not_found')) {
             return null;
         }
 
@@ -39,94 +44,95 @@ async function statIfExists(path: string): Promise<Stats | null> {
     }
 }
 
-/** Ensures the cache reflects the file on disk, reloading only if it changed. `null` if there is no file. */
-async function ensureCacheFresh(): Promise<ShortLinksCache | null> {
-    const fileStat = await statIfExists(SHORT_LINKS_FILE_PATH);
+function readImage(files: ShortLinksFiles, execution: CommandExecution): Promise<Uint8Array | null> {
+    const reading = files.read({
+        path: SHORT_LINKS_FILE_PATH,
+        maxBytes: MAX_FILE_BYTES,
+        execution,
+    });
 
-    if (fileStat === null) {
-        cache = null;
-
-        return null;
-    }
-
-    if (cache && cache.mtimeMs === fileStat.mtimeMs && cache.size === fileStat.size) {
-        return cache;
-    }
-
-    const image = await readFile(SHORT_LINKS_FILE_PATH);
-
-    cache = {
-        mtimeMs: fileStat.mtimeMs,
-        size: fileStat.size,
-        image,
-        links: readShortLinks(image),
-    };
-
-    return cache;
+    return nullIfNotFound(reading);
 }
 
-/** Runs `task` only after all previously queued short-link writes have settled. */
-function withWriteLock<T>(task: () => Promise<T>): Promise<T> {
-    const run = writeQueue.then(task, task);
-
-    writeQueue = run.then(
-        () => undefined,
-        () => undefined
-    );
-
-    return run;
-}
-
-/** Resolves a short link id to its target url, or `null` if unknown. */
-export async function getShortLinkUrl(id: string): Promise<string | null> {
-    const freshCache = await ensureCacheFresh();
-
-    return freshCache?.links.get(id) ?? null;
-}
-
-/**
- * Adds a new short link and returns its newly assigned id. The path lock is the one of
- * obsidian-sqlite_query, so an edit of the database at the same time fails instead of losing
- * this link.
- */
-export async function createShortLink(targetUrl: string): Promise<string> {
-    return await withWriteLock(() => {
-        const execution = createCommandExecution();
-
-        return withExclusiveFileWrite({
+/** Creates the database with the first link, or replaces the version that was read. */
+function writeOfImage(existingImage: Uint8Array | null, image: Uint8Array): VaultWrite {
+    if (existingImage === null) {
+        return {
+            operation: 'create',
             path: SHORT_LINKS_FILE_PATH,
-            execution,
-            run: async () => {
-                // Read again: the cache may be older than the file, and the whole file is written back.
-                cache = null;
-                const current = await ensureCacheFresh();
-                const id = generateUniqueShortLinkId(current?.links ?? new Map());
-                const image = addShortLink(current?.image ?? createShortLinksDatabase(), {
-                    id,
-                    url: targetUrl,
-                });
+            content: image,
+        };
+    }
 
-                if (current === null) {
-                    const linksDirectory = dirname(SHORT_LINKS_FILE_PATH);
+    return {
+        operation: 'replace',
+        path: SHORT_LINKS_FILE_PATH,
+        content: image,
+        expectedHash: hashBytes(existingImage),
+    };
+}
 
-                    await mkdir(linksDirectory, { recursive: true });
-                    await createFileIfNotExists({
-                        absolutePath: SHORT_LINKS_FILE_PATH,
-                        content: image,
-                        signal: undefined,
-                    });
-                } else {
-                    await replaceFileAtomically({
-                        absolutePath: SHORT_LINKS_FILE_PATH,
-                        content: image,
-                        signal: undefined,
-                    });
+async function addLink(files: ShortLinksFiles, targetUrl: string): Promise<string> {
+    const execution = createCommandExecution();
+    const existingImage = await readImage(files, execution);
+    const image = existingImage ?? createShortLinksDatabase();
+    const links = readShortLinks(image);
+    const id = generateUniqueShortLinkId(links);
+    const newImage = addShortLink(image, {
+        id,
+        url: targetUrl,
+    });
+
+    await files.write({
+        writes: [writeOfImage(existingImage, newImage)],
+        execution,
+    });
+
+    return id;
+}
+
+export function createShortLinksStore(files: ShortLinksFiles): ShortLinksStore {
+    // The links of the database, read again only when the time or the size of the file changes.
+    let cache: ShortLinksCache | null = null;
+
+    return {
+        getUrl: async (id) => {
+            const execution = createCommandExecution();
+            const statsReading = files.stat({
+                path: SHORT_LINKS_FILE_PATH,
+                execution,
+            });
+            const stats = await nullIfNotFound(statsReading);
+
+            if (stats === null) {
+                return null;
+            }
+
+            const isCacheFresh = cache !== null && cache.stats.size === stats.size && cache.stats.modifiedAt.getTime() === stats.modifiedAt.getTime();
+
+            if (cache === null || !isCacheFresh) {
+                const image = await readImage(files, execution);
+
+                if (image === null) {
+                    return null;
                 }
 
-                cache = null;
+                cache = {
+                    stats,
+                    links: readShortLinks(image),
+                };
+            }
 
-                return id;
-            },
-        });
-    });
+            return cache.links.get(id) ?? null;
+        },
+        // One after another: two at once would be based on the same version, and one would fail.
+        create: makeAsyncFunctionCallsSimultaneous(async (targetUrl: string) => {
+            const id = await addLink(files, targetUrl);
+
+            // Two writes in the same millisecond would look the same to `getUrl`.
+            cache = null;
+
+            return id;
+        }),
+    };
 }

@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 
 import { logger } from '../logger';
 import { renderVaultMetrics, scanVaultInventory } from '../telemetry/vaultInventory';
@@ -7,10 +6,11 @@ import type { VaultStore } from '../vault-store/VaultStore';
 
 const METRICS_CACHE_MS = 15_000;
 
-export function registerVaultMetricsRoutes(server: Pick<FastifyInstance, 'get'>, { root, store }: {
-    root: AbsolutePath;
-    store: Pick<VaultStore, 'renderMetrics'>;
-}): void {
+export function registerVaultMetricsRoutes(
+    server: Pick<FastifyInstance, 'get'>,
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'renderMetrics'>
+): void {
+    const files = store.createFileManagerForSource('metrics');
     let lastScanAt = 0;
     let lastSuccessfulScan = 0;
     let lastMetrics: string | undefined;
@@ -22,7 +22,7 @@ export function registerVaultMetricsRoutes(server: Pick<FastifyInstance, 'get'>,
         }
 
         if (!running) {
-            running = scanVaultInventory(root).then((snapshot) => {
+            running = scanVaultInventory(files).then((snapshot) => {
                 lastSuccessfulScan = snapshot.scannedAt;
 
                 return renderVaultMetrics(snapshot);

@@ -1,6 +1,5 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
@@ -13,46 +12,10 @@ import {
     readDiaryTrackingItemExplanation, readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
 } from '../diary-tracking-items/diaryTrackingItems';
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
-import { logger } from '../logger';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-const ERROR_STATUS: Partial<Record<CommandError['code'], number>> = {
-    invalid_arguments: 400,
-    not_found: 404,
-    conflict: 409,
-};
-
-function sendBadRequest(reply: FastifyReply, message: string) {
-    return reply.code(400).send({
-        status: 'error',
-        message,
-    });
-}
-
-function sendError({
-    reply, error, action,
-}: {
-    reply: FastifyReply;
-    error: unknown;
-    action: string;
-}) {
-    const status = error instanceof CommandError ? ERROR_STATUS[error.code] : undefined;
-
-    if (status !== undefined && error instanceof CommandError) {
-        return reply.code(status).send({
-            status: 'error',
-            code: error.code,
-            message: error.message,
-        });
-    }
-
-    logger.error(error, `❌ Failed to ${action}`);
-
-    return reply.code(500).send({
-        status: 'error',
-        message: 'Internal Server Error',
-    });
-}
+import { sendBadRequest } from './sendBadRequest';
+import { sendError } from './sendError';
 
 function isScoreValue(value: unknown): value is Integer {
     if (!isInteger(value)) {

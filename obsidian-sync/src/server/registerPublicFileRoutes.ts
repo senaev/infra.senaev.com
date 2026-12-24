@@ -1,24 +1,60 @@
-import { readFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import { findFileRecursively } from '../public-files/findFileRecursively';
 import {
     getMimeTypeByExtension,
     MARKDOWN_MIME_TYPE,
 } from '../public-files/getMimeTypeByExtension';
-import { logger } from '../logger';
-import { PUBLIC_DIR } from '../vaultPaths';
+import { findFileByName } from '../vault-store/findFileByName';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import { PUBLIC_FOLDER } from '../vaultPaths';
+
+import { sendBadRequest } from './sendBadRequest';
+import { sendError } from './sendError';
+
+type PublicFiles = Pick<VaultFileManager, 'list' | 'read'>;
 
 type PublicFileQuery = {
     note?: unknown;
     file?: unknown;
 };
 
-function badRequest(reply: FastifyReply, message: string): FastifyReply {
-    return reply.code(400).type('text/plain').send(message);
+/** Answers with the file called `name` in any folder below PUBLIC_FOLDER. */
+async function sendPublicFile({
+    files, name, mimeType, reply,
+}: {
+    files: PublicFiles;
+    name: string;
+    mimeType: string;
+    reply: FastifyReply;
+}): Promise<FastifyReply> {
+    const execution = createCommandExecution();
+
+    try {
+        const path = await findFileByName({
+            files,
+            folder: PUBLIC_FOLDER,
+            name,
+            execution,
+        });
+
+        const content = await files.read({
+            path,
+            maxBytes: Infinity,
+            execution,
+        });
+
+        return reply.code(200).type(mimeType).send(content);
+    } catch (error) {
+        return sendError({
+            reply,
+            error,
+            action: 'read a public file from the vault',
+        });
+    }
 }
 
 /**
@@ -26,47 +62,41 @@ function badRequest(reply: FastifyReply, message: string): FastifyReply {
  * `?file=<name.ext>` requires an extension and picks the MIME type from it.
  *
  * `basename` strips any directory component, so a crafted `note`/`file` value
- * cannot escape PUBLIC_DIR.
+ * cannot escape PUBLIC_FOLDER.
  */
-async function servePublicFile(
-    query: PublicFileQuery,
-    reply: FastifyReply
-): Promise<FastifyReply> {
+function servePublicFile({
+    files, query, reply,
+}: {
+    files: PublicFiles;
+    query: PublicFileQuery;
+    reply: FastifyReply;
+}): FastifyReply | Promise<FastifyReply> {
     const { note, file } = query;
 
     if (note !== undefined && file !== undefined) {
-        return badRequest(reply, 'Use either "note" or "file" parameter, not both');
+        return sendBadRequest(reply, 'Use either "note" or "file" parameter, not both');
     }
 
     if (note !== undefined) {
         if (!isString(note) || note.trim() === '') {
-            return badRequest(reply, 'Parameter "note" must not be empty');
+            return sendBadRequest(reply, 'Parameter "note" must not be empty');
         }
 
         const trimmedNote = note.trim();
 
         const safeName = basename(trimmedNote);
-        const fileName = safeName.endsWith('.md') ? safeName : `${safeName}.md`;
-        const filePath = findFileRecursively(PUBLIC_DIR, fileName);
 
-        if (!filePath) {
-            return reply.code(404).type('text/plain').send('Not found');
-        }
-
-        try {
-            const content = await readFile(filePath, 'utf8');
-
-            return reply.code(200).type(MARKDOWN_MIME_TYPE).send(content);
-        } catch (error) {
-            logger.error(error, '❌ Failed to read note from vault');
-
-            return reply.code(500).type('text/plain').send('Internal Server Error');
-        }
+        return sendPublicFile({
+            files,
+            name: safeName.endsWith('.md') ? safeName : `${safeName}.md`,
+            mimeType: MARKDOWN_MIME_TYPE,
+            reply,
+        });
     }
 
     if (file !== undefined) {
         if (!isString(file) || file.trim() === '') {
-            return badRequest(reply, 'Parameter "file" must not be empty');
+            return sendBadRequest(reply, 'Parameter "file" must not be empty');
         }
 
         const trimmedFile = file.trim();
@@ -75,37 +105,30 @@ async function servePublicFile(
         const extension = extname(safeName).toLowerCase();
 
         if (!extension) {
-            return badRequest(reply, 'Parameter "file" must include a file extension');
+            return sendBadRequest(reply, 'Parameter "file" must include a file extension');
         }
 
-        const filePath = findFileRecursively(PUBLIC_DIR, safeName);
-
-        if (!filePath) {
-            return reply.code(404).type('text/plain').send('Not found');
-        }
-
-        try {
-            const content = await readFile(filePath);
-            const response = reply.code(200);
-            const mimeType = getMimeTypeByExtension(extension);
-
-            return response.type(mimeType).send(content);
-        } catch (error) {
-            logger.error(error, '❌ Failed to read file from vault');
-
-            return reply.code(500).type('text/plain').send('Internal Server Error');
-        }
+        return sendPublicFile({
+            files,
+            name: safeName,
+            mimeType: getMimeTypeByExtension(extension),
+            reply,
+        });
     }
 
-    return badRequest(reply, 'Missing required query parameter: "note" or "file"');
+    return sendBadRequest(reply, 'Missing required query parameter: "note" or "file"');
 }
 
 /**
  * The published notes and files. Only for the scope of `PUBLISHED_FILE_CALLERS` (nextjs-app): see
  * `registerVaultServerRoutes`.
  */
-export function registerPublicFileRoutes(server: Pick<FastifyInstance, 'get'>): void {
+export function registerPublicFileRoutes(server: Pick<FastifyInstance, 'get'>, files: PublicFiles): void {
     // Only the root: the listener is shared with the vault API, so a catch-all would collide with
     // its routes. nextjs-app asks for `/?note=` and `/?file=`.
-    server.get<{ Querystring: PublicFileQuery }>('/', (request, reply) => servePublicFile(request.query, reply));
+    server.get<{ Querystring: PublicFileQuery }>('/', (request, reply) => servePublicFile({
+        files,
+        query: request.query,
+        reply,
+    }));
 }

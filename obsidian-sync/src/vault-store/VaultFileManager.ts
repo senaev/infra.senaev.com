@@ -19,7 +19,7 @@ import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExis
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import {
-    walkDirectory, type WalkDirectoryFilters, type WalkDirectoryResult,
+    walkDirectory, type WalkDirectoryError, type WalkDirectoryFilters, type WalkDirectoryResult,
 } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
@@ -36,6 +36,8 @@ export type VaultFileStats = {
     size: Bytes;
     modifiedAt: Date;
 };
+
+export type VaultListedFile = VaultFileStats & { path: RelativePath };
 
 export type VaultFolderEntry = {
     path: RelativePath;
@@ -218,6 +220,43 @@ export class VaultFileManager {
         });
 
         return walkDirectory(this.root, folder, filters, execution);
+    }
+
+    /** Like `list`, with the size and the time of each file. A file that disappears meanwhile is left out. */
+    public async listWithStats(options: {
+        folder: RelativePath;
+        filters: WalkDirectoryFilters;
+        execution: CommandExecution;
+    }): Promise<{ files: VaultListedFile[]; errors: WalkDirectoryError[] }> {
+        const { files: paths, errors } = await this.list(options);
+        const files: VaultListedFile[] = [];
+
+        for (const path of paths) {
+            options.execution.throwIfAborted();
+            const absolutePath = join(this.root, path);
+
+            try {
+                // Not `this.stat`: its check of every folder on the path is slow for thousands of files.
+                const stats = await lstat(absolutePath);
+
+                if (stats.isFile()) {
+                    files.push({
+                        path,
+                        size: stats.size,
+                        modifiedAt: stats.mtime,
+                    });
+                }
+            } catch (error) {
+                if (!isNotFoundError(error)) {
+                    throw error;
+                }
+            }
+        }
+
+        return {
+            files,
+            errors,
+        };
     }
 
     /**

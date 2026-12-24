@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
+import { createShortLinksStore } from '../short-links/shortLinksStore';
 import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
@@ -30,11 +30,13 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
     const reminderConfig = createVaultToolsConfig(reminderFiles);
     const jobSearchFiles = store.createFileManagerForSource('job_search');
     const jobSearchConfig = createVaultToolsConfig(jobSearchFiles);
+    const shortLinkFiles = store.createFileManagerForSource('short_links');
+    const shortLinks = createShortLinksStore(shortLinkFiles);
 
     registerVaultToolRoutes(server, mcpConfig);
     registerReminderRoutes(server, reminderConfig);
     registerJobSearchRoutes(server, jobSearchConfig);
-    registerShortLinkRoutes(server);
+    registerShortLinkRoutes(server, shortLinks);
     registerMilestoneRoutes(server);
     registerPublicStaticRoutes(server);
 }
@@ -47,24 +49,23 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
  * also covers the 404 handler.
  */
 export async function registerVaultServerRoutes(server: FastifyInstance, {
-    root, store, diaryTrackingItemsWatch,
+    store, diaryTrackingItemsWatch,
 }: {
-    root: AbsolutePath;
     store: VaultStore;
     diaryTrackingItemsWatch: Pick<DiaryTrackingItemsMessageWatch, 'track'>;
 }): Promise<void> {
     const diaryFiles = store.createFileManagerForSource('diary');
+    const publicFiles = store.createFileManagerForSource('public_files');
 
     await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, (scope) => {
         registerProtectedVaultRoutes(scope, store);
     });
     await createMtlsScopeForFastifyServer(server, METRICS_CALLERS, (scope) => {
-        registerVaultMetricsRoutes(scope, {
-            root,
-            store,
-        });
+        registerVaultMetricsRoutes(scope, store);
     });
-    await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, registerPublicFileRoutes);
+    await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, (scope) => {
+        registerPublicFileRoutes(scope, publicFiles);
+    });
     await createMtlsScopeForFastifyServer(server, DIARY_TRACKING_ITEMS_CALLERS, (scope) => {
         registerDiaryTrackingItemsRoutes(scope, {
             config: createVaultToolsConfig(diaryFiles),

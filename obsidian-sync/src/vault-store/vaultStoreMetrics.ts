@@ -12,7 +12,8 @@ export type VaultSource =
     | 'short_links'
     | 'job_search'
     | 'milestones'
-    | 'public_files';
+    | 'public_files'
+    | 'metrics';
 
 export type VaultWriteOperation = 'create' | 'replace' | 'remove';
 
