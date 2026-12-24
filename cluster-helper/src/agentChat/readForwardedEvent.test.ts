@@ -8,6 +8,7 @@ const PULL_REQUEST = {
     number: 7,
     merged: true,
     merge_commit_sha: 'abc',
+    head: { sha: 'def' },
     user: { login: 'bot-senaev-com[bot]' },
     body: 'Some text\n\n<!-- agent-chat: claude:session_01ABCdef -->',
 };
@@ -57,6 +58,41 @@ function createDeploy(run: object = {}, commitPullRequests: unknown = [PULL_REQU
     };
 }
 
+function createChecks(run: object = {}) {
+    return createDeploy({
+        event: 'pull_request',
+        head_sha: 'def',
+        ...run,
+    });
+}
+
+function createComment(comment: object = {}) {
+    return {
+        eventName: 'issue_comment',
+        payload: {
+            action: 'created',
+            comment: {
+                user: { login: 'chatgpt-codex-connector[bot]' },
+                body: 'Codex Review: Something went wrong.',
+                ...comment,
+            },
+        },
+        commentPullRequest: PULL_REQUEST,
+    };
+}
+
+function createCodexReview(commit: string) {
+    const state = JSON.stringify({
+        code_review: {
+            commit_sha: commit,
+            has_any_findings: false,
+            status: 'completed',
+        },
+    });
+
+    return createComment({ body: `<!-- codex-review-state:v1 ${state} -->` });
+}
+
 describe('readForwardedEvent', () => {
     it.each([
         [
@@ -83,10 +119,26 @@ describe('readForwardedEvent', () => {
             'deploy-failed',
             createDeploy({ conclusion: 'timed_out' }),
         ],
+        [
+            'checks-passed',
+            createChecks(),
+        ],
+        [
+            'checks-failed',
+            createChecks({ conclusion: 'failure' }),
+        ],
+        [
+            'codex-review-clean',
+            createCodexReview('def'),
+        ],
+        [
+            'codex-review-failed',
+            createComment(),
+        ],
     ])('reads %s', (event, body) => {
         const result = readForwardedEvent(body);
 
-        expect(result).toEqual({
+        expect(result).toMatchObject({
             event,
             pullRequestNumber: 7,
             agentChat: 'claude:session_01ABCdef',
@@ -123,8 +175,24 @@ describe('readForwardedEvent', () => {
             createReview({ state: 'commented' }),
         ],
         [
-            'a deploy check of a pull request',
-            createDeploy({ event: 'pull_request' }),
+            'the checks of a commit that is no longer the newest one',
+            createChecks({ head_sha: 'old' }),
+        ],
+        [
+            'the review of a commit that is no longer the newest one',
+            createCodexReview('old'),
+        ],
+        [
+            'cancelled checks',
+            createChecks({ conclusion: 'cancelled' }),
+        ],
+        [
+            'a run that a person started',
+            createDeploy({ event: 'workflow_dispatch' }),
+        ],
+        [
+            'a comment of another account',
+            createComment({ user: { login: 'attacker' } }),
         ],
         [
             'a run of another workflow',

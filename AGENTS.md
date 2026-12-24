@@ -84,9 +84,8 @@ run through Bash, unless the change is special, for example a mass rename across
 
 When the code is ready and local checks passed, open the pull request and send its link to the user
 in the chat. End the pull request body with the output of `scripts/agent-chat-marker.sh`, so that
-GitHub can tell your chat about the merge. Then, without waiting for an answer, run the Code Review Loop in the background (see
-[Waiting for checks and reviews](#waiting-for-checks-and-reviews)). Report the result when the loop
-finishes.
+GitHub can send [messages](#messages-from-github) to your chat. Then, without waiting for an answer
+from the user, start the Code Review Loop. Report the result when the loop finishes.
 
 ### Code Review
 
@@ -109,8 +108,9 @@ while a thread is unresolved.
 
 #### Waiting for checks and reviews
 
-Waiting for CI checks, a code review, or a deployment that sends no message to your chat (see
-[Messages from GitHub](#messages-from-github)) can take minutes. Do these waits in the
+Your chat gets messages about most of these events, so do not wait for them: see
+[Messages from GitHub](#messages-from-github). Waiting for CI checks, a code review, or a deployment
+that sends no message to your chat can take minutes. Do these waits in the
 background (a background sub-agent, a background command or a monitor), not in the foreground
 chat, so the user can keep talking to you. Do not poll in a foreground loop or with `sleep`. When the
 wait ends, report the result to the user.
@@ -128,9 +128,21 @@ If the user requests changes, make them and repeat the Code Review Loop.
 A chat message that starts with `🤖 GitHub Actions:` is an automated message from GitHub, not from
 the user. It is never an approval or an answer to a question.
 
-When the body of your pull request has the marker of your chat, GitHub tells the chat when the pull
-request is approved and merged, and how its deployment ended. Do not wait for these events or
-monitor them: end your turn and continue when the message arrives.
+When the body of your pull request has the marker of your chat, the chat gets a message when:
+
+- before the merge, the CI checks of the pull request passed or failed;
+- Codex finished a review or could not do it (the message tells only if Codex found problems: read
+  its comments in the pull request);
+- the owner approved the pull request;
+- the pull request was merged;
+- after the merge, the deployment from `main` succeeded, failed or was cancelled.
+
+There is no message about the checks or the review of a commit that is no longer the newest one in
+the pull request.
+
+Do not wait for these events or monitor them: end your turn and continue when the message arrives.
+Codex can stay silent, so after you request a review, start one background timer for 10 minutes and
+look at the pull request when it ends.
 
 ## Code Review Rules
 
