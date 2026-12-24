@@ -2,10 +2,15 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import { VaultStore } from '../../vault-store/VaultStore';
+
 import { renderNoteForTelegram } from './renderNoteForTelegram';
 
+// These notes have no images, so the vault is never read.
+const files = new VaultStore('/unused-vault').createFileManagerForSource('telegram');
+
 describe('renderNoteForTelegram', () => {
-    it('preserves lines within verses and paragraph spacing between verses', () => {
+    it('preserves lines within verses and paragraph spacing between verses', async () => {
         const note = [
             '---',
             'telegram-post-clone: https://t.me/c/123/4',
@@ -22,7 +27,7 @@ describe('renderNoteForTelegram', () => {
             'Last line',
         ].join('\n');
 
-        const { markdown } = renderNoteForTelegram(note);
+        const { markdown } = await renderNoteForTelegram(files, note);
         const expectedMarkdown = [
             '# 🪨 Song',
             '',
@@ -39,7 +44,7 @@ describe('renderNoteForTelegram', () => {
         expect(markdown).toBe(expectedMarkdown);
     });
 
-    it('preserves paragraph breaks around escaped autolinks', () => {
+    it('preserves paragraph breaks around escaped autolinks', async () => {
         const note = [
             '# Song',
             '',
@@ -52,7 +57,7 @@ describe('renderNoteForTelegram', () => {
             'Last',
         ].join('\n');
 
-        const { markdown } = renderNoteForTelegram(note);
+        const { markdown } = await renderNoteForTelegram(files, note);
         const expectedMarkdown = [
             '# 🪨 Song',
             '',
@@ -68,7 +73,7 @@ describe('renderNoteForTelegram', () => {
         expect(markdown).toBe(expectedMarkdown);
     });
 
-    it('keeps existing hard breaks and block structure around paragraph breaks', () => {
+    it('keeps existing hard breaks and block structure around paragraph breaks', async () => {
         const note = [
             '# Song',
             '',
@@ -95,7 +100,7 @@ describe('renderNoteForTelegram', () => {
             'Next line',
         ].join('\n');
 
-        const { markdown } = renderNoteForTelegram(note);
+        const { markdown } = await renderNoteForTelegram(files, note);
         const expectedMarkdown = [
             '# 🪨 Song',
             '',

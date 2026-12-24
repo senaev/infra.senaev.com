@@ -25,9 +25,4 @@ export const SHORT_LINKS_FILE_PATH: RelativePath = 'short_links/short_links.sqli
  * state, and keeping it under the vault plugins folder keeps it out of search results,
  * out of the graph, and out of the vault walk, which only looks at `.md`.
  */
-export const TELEGRAM_SYNC_HASHES_FILE_PATH = join(
-    OBSIDIAN_VAULT_PATH,
-    'plugins',
-    'senaev-personal-tools',
-    'telegram-sync-hashes.json'
-);
+export const TELEGRAM_SYNC_HASHES_FILE_PATH: RelativePath = 'plugins/senaev-personal-tools/telegram-sync-hashes.json';

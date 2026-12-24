@@ -2,10 +2,8 @@
 
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
-**Status:** the owner approved the design. Stage 1 is in progress: the MCP tools read and write
-through the store (1.2 and 1.3), and so do the reminders, the job search, the diary tracking items
-(1.4a), the short links, the public files and the file counts (1.4b). The milestones and the Telegram
-post sync (1.4c) are next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
+**Status:** the owner approved the design. Stage 1 is in progress: the whole service reads and writes the
+vault through the store (1.1–1.4), and an ESLint rule keeps it so. The memory cache (1.5) is next. The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 ## Goal
 
@@ -253,11 +251,11 @@ sync working. A stage starts when the one before it works in production.
   reads and writes. Not used yet.
 - [x] 1.2 The MCP tools that read use it.
 - [x] 1.3 The MCP tools that write use it, SQLite included.
-- [ ] 1.4 Everything else uses it:
+- [x] 1.4 Everything else uses it:
   - [x] 1.4a Reminders, job search, diary tracking items.
   - [x] 1.4b Short links, public files, the file counts in the metrics. Not `public-static`: the library
     that serves it reads the disk itself.
-  - [ ] 1.4c Milestones and Telegram post sync. The ESLint rule is turned on.
+  - [x] 1.4c Milestones and Telegram post sync. The ESLint rule is turned on.
 - [ ] 1.5 The memory cache with a time of 1 second, its metrics, and the dashboard rows for the cache and
   for reads and writes.
 
@@ -309,8 +307,6 @@ syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 - **Turning Obsidian Sync off on one device may turn it off on the others,** because
   `core-plugins.json` is synced. Disconnect the remote vault on the device instead of disabling the
   core plugin, and check this on the test vault first.
-- **Not every local write takes the file lock.** `telegram-post-sync/updateNoteFrontmatter.ts` calls
-  `replaceFileAtomically` directly. Moving it to the store fixes this.
 - **File names differ between systems:** letter case, Unicode forms (NFC, NFD), and characters that
   Android forbids. The server rejects a new path that would collide with an existing one.
 - **Changes in `.obsidian/` have no documented event** in the plugin API, so the client scans that

@@ -38,6 +38,8 @@ const TEST_CODE_IMPORT_PATTERN = {
     message: 'Only *.test.* and *.test-util.* files may import a test or a test utility.',
 };
 
+const VAULT_FILE_ACCESS_MESSAGE = 'Read and write the vault through `VaultFileManager` (obsidian-sync/src/vault-store).';
+
 // Native `Object.*` helpers and their typed senaev-utils replacements.
 const UNTYPED_OBJECT_HELPERS = [
     [
@@ -683,6 +685,46 @@ export default [
             'no-restricted-imports': [
                 'error',
                 { patterns: [TEST_CODE_IMPORT_PATTERN] },
+            ],
+        },
+    },
+    {
+        // Only the vault store reads and writes the vault. This is the typescript-eslint version of
+        // the rule, so it does not replace the options of `no-restricted-imports`.
+        files: ['obsidian-sync/src/**/*.ts'],
+        ignores: [
+            ...TEST_FILES,
+            'obsidian-sync/src/vault-store/**',
+            // The byte reader that the store uses.
+            'obsidian-sync/src/vault-tools/access/vaultFiles.ts',
+            // `@fastify/static` can read only from the disk.
+            'obsidian-sync/src/server/registerPublicStaticRoutes.ts',
+            // Watches for the changes by `ob`, and reads no files.
+            'obsidian-sync/src/telegram-post-sync/watchVaultForNoteChanges.ts',
+        ],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                {
+                    paths: [
+                        {
+                            name: 'senaev-utils/src/files/readTextFile',
+                            importNames: ['readTextFile'],
+                            message: VAULT_FILE_ACCESS_MESSAGE,
+                        },
+                    ],
+                    patterns: [
+                        {
+                            regex: String.raw`^(node:)?fs(/|$)`,
+                            message: VAULT_FILE_ACCESS_MESSAGE,
+                        },
+                        {
+                            regex: '^senaev-utils/src/(utils/fs/|files/(withExclusiveFileWrite|updateTextFileExclusively)$)',
+                            allowTypeImports: true,
+                            message: VAULT_FILE_ACCESS_MESSAGE,
+                        },
+                    ],
+                },
             ],
         },
     },

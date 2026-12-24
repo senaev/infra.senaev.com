@@ -3,7 +3,7 @@ import { watch, type FSWatcher } from 'node:fs';
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
 
-import { isIgnoredPath } from './ignoredPaths';
+import { isSyncableNote } from './ignoredPaths';
 
 /** How long to wait before rebuilding a watch that died, so a failing mount can't spin. */
 const RESTART_DELAY_MS = 5_000;
@@ -28,7 +28,7 @@ function startWatching(): void {
 
             const relativePath = fileName.toString();
 
-            if (!relativePath.endsWith('.md') || isIgnoredPath(relativePath)) {
+            if (!isSyncableNote(relativePath)) {
                 return;
             }
 

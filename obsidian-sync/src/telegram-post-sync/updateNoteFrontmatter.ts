@@ -1,9 +1,8 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
-
-import { OBSIDIAN_VAULT_PATH } from '../env';
+import { createOrReplaceFile } from '../vault-store/createOrReplaceFile';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 export type FrontmatterRewrite = (input: {
     lines: string[];
@@ -12,30 +11,36 @@ export type FrontmatterRewrite = (input: {
 }) => string[];
 
 /**
- * Re-reads a note, hands its lines to `rewrite`, and swaps the result back in atomically.
+ * Re-reads a note, hands its lines to `rewrite`, and replaces the note with the result.
  *
  * Every write to a note the user authored goes through here, so all of them inherit the same
  * guarantees: the file is read immediately before the change instead of reusing a copy from
- * earlier, the frontmatter block is proven to exist first, and the result lands through a
- * rename so a crash cannot leave a half-written note behind.
+ * earlier, and the frontmatter block is proven to exist first. The write fails with `conflict`
+ * when the note changes meanwhile, so that change is kept.
  *
  * `rewrite` is expected to throw when it cannot justify a change, which aborts the write and
  * leaves the note untouched.
  *
- * Use this sparingly. Writing to a note the user may be editing is inherently unsafe: the
- * read above and the rename below are not one atomic step, so an edit that `ob sync` applies
- * in between is lost, and the version uploaded afterwards can carry that stale body back to
- * every other device. The rename also detaches the inotify watch from this path for good,
- * leaving reconcileTrackedNotes as the only thing that still notices edits to this note.
+ * Use this sparingly. The write replaces the file through a rename, which detaches the inotify
+ * watch from this path for good, leaving reconcileTrackedNotes as the only thing that still
+ * notices the edits that `ob sync` makes to this note.
  *
  * Today the only caller is the post-link write-back, which runs once per note.
  */
-export async function updateNoteFrontmatter(
-    relativePath: string,
-    rewrite: FrontmatterRewrite
-): Promise<void> {
-    const absolutePath = join(OBSIDIAN_VAULT_PATH, relativePath);
-    const lines = (await readFile(absolutePath, 'utf8')).split('\n');
+export async function updateNoteFrontmatter({
+    files, relativePath, rewrite,
+}: {
+    files: Pick<VaultFileManager, 'readText' | 'write'>;
+    relativePath: string;
+    rewrite: FrontmatterRewrite;
+}): Promise<void> {
+    const execution = createCommandExecution();
+    const existingText = await files.readText({
+        path: relativePath,
+        maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
+        execution,
+    });
+    const lines = existingText.split('\n');
 
     if (lines[0]?.trim() !== '---') {
         throw new Error(`Note "${relativePath}" has no frontmatter to update`);
@@ -51,12 +56,14 @@ export async function updateNoteFrontmatter(
         lines,
         closingIndex,
     });
+    const write = createOrReplaceFile({
+        path: relativePath,
+        existingText,
+        newText: updated.join('\n'),
+    });
 
-    const updatedContent = updated.join('\n');
-
-    await replaceFileAtomically({
-        absolutePath,
-        content: updatedContent,
-        signal: undefined,
+    await files.write({
+        writes: [write],
+        execution,
     });
 }
