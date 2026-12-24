@@ -9,7 +9,7 @@ const MEGABYTE: Bytes = 1024 * 1024;
 
 function setUp() {
     const onRemoval = vi.fn();
-    const cache = new VaultFileMemoryCache(onRemoval);
+    const cache = new VaultFileMemoryCache({ onRemoval });
 
     return {
         cache,

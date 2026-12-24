@@ -13,7 +13,7 @@ import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
 export class VaultStore {
     private readonly root: AbsolutePath;
     private readonly metrics = createVaultStoreMetrics();
-    private readonly fileCache = new VaultFileMemoryCache(this.metrics.recordMemoryRemoval);
+    private readonly fileCache = new VaultFileMemoryCache({ onRemoval: this.metrics.recordMemoryRemoval });
     private readonly listeners = new Set<(change: VaultChange) => void>();
 
     public constructor(root: AbsolutePath) {

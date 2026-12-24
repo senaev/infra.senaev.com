@@ -41,7 +41,7 @@ export function isSameFileVersion(a: FileVersion, b: FileVersion): boolean {
 export class VaultFileMemoryCache {
     private readonly files: LRUCache<RelativePath, RememberedFile>;
 
-    public constructor(onRemoval: (reason: VaultFileMemoryCacheRemovalReason) => void) {
+    public constructor({ onRemoval }: { onRemoval: (reason: VaultFileMemoryCacheRemovalReason) => void }) {
         this.files = new LRUCache({
             ttl: MAX_AGE,
             ttlAutopurge: true,
