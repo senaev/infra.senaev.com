@@ -6,7 +6,7 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 // https://docs.github.com/en/actions/reference/security/oidc
 const GITHUB_ACTIONS_ISSUER = 'https://token.actions.githubusercontent.com';
 
-const REPOSITORY_OWNER = 'senaev';
+export const REPOSITORY_OWNER = 'senaev';
 
 export const githubActionsKeys: JWTVerifyGetKey = createRemoteJWKSet(new URL(`${GITHUB_ACTIONS_ISSUER}/.well-known/jwks`));
 

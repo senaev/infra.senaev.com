@@ -92,7 +92,10 @@ It works for Claude Code. Codex waits until the user has tokens for the test.
     deploy was cancelled, but not how the newer one ended.
 11. ✅ `AGENTS.md` tells the agents to wait for the message instead of monitoring a deploy.
     PR [#608](https://github.com/senaev/infra.senaev.com/pull/608).
-12. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
+12. ⏳ The workflow forwards the event of GitHub as it is, and cluster-helper decides what to do with it.
+    First cluster-helper accepts both formats, then the user changes the workflow, then the old
+    format is removed.
+13. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
 
 ## Verification
 

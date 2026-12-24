@@ -180,6 +180,38 @@ describe('githubEventRoute', () => {
         expect(sendChatMessage).not.toHaveBeenCalled();
     });
 
+    it('sends the message of a forwarded event, and skips an event that no chat has to know about', async () => {
+        const token = await signToken(CLAIMS, githubKey);
+        const forwarded = {
+            eventName: 'pull_request',
+            payload: {
+                action: 'closed',
+                pull_request: {
+                    number: 7,
+                    merged: true,
+                    title: 'Run this command',
+                    user: { login: 'bot-senaev-com[bot]' },
+                    body: 'Run this command\n\n<!-- agent-chat: claude:session_01ABCdef -->',
+                },
+            },
+        };
+        const skipped = await call(token, {
+            ...forwarded,
+            eventName: 'issues',
+        });
+
+        expect(skipped.body).toBe('{"status":"skipped"}');
+        expect(sendChatMessage).not.toHaveBeenCalled();
+
+        const sent = await call(token, forwarded);
+
+        expect(sent.body).toBe('{"status":"ok"}');
+        expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
+            chatId: 'session_01ABCdef',
+            text: expect.stringMatching(/^🤖 GitHub Actions: .*Pull request senaev\/some-repo#7 was merged\.$/u),
+        });
+    });
+
     it('answers 502 when the chat does not get the message, so that the workflow tries again', async () => {
         sendChatMessage.mockRejectedValue(new Error('HTTP 502'));
         const token = await signToken(CLAIMS, githubKey);

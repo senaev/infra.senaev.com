@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-24 07:20 — The workflow will only forward the events
+
+The user proposed in the Claude Code chat (2026-12-24) to send the description of the pull request
+and to parse it in cluster-helper. The agent proposed to forward the whole event, and the user
+agreed. Why: the agent cannot push workflow files, so the user pastes each change of them by hand;
+the rules become tested TypeScript instead of shell in YAML. The cost: text that other people write
+reaches cluster-helper. It is only searched for the marker, never logged or sent to a chat.
+
 ## 2026-12-23 22:05 — The result of a deploy reaches the chat
 
 PR #608 was merged at 21:59:12. Its Deploy run ended at 22:01:44, the notify run took from 22:01:46
