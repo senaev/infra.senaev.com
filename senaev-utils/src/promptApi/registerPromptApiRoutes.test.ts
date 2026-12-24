@@ -4,6 +4,8 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import type { JsonObject } from '../types/Object/JsonObject';
+
 import {
     MAX_PROMPT_LENGTH, type PromptApiRequest, type PromptRunner, type PromptRunResult,
 } from './promptApiContract';
@@ -122,7 +124,7 @@ describe('registerPromptApiRoutes', () => {
             url: '/run',
             payload: { prompt: 'x' },
         });
-        const body = response.json<Record<string, unknown>>();
+        const body = response.json<JsonObject>();
 
         expect(body).not.toHaveProperty('costUsd');
     });

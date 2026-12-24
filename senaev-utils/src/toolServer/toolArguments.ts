@@ -4,8 +4,9 @@ import { isNumber } from '../types/Number/Number';
 import { isObject } from '../types/Object/Object';
 import { invalidArguments } from '../commands/CommandError';
 import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
+import type { JsonObject } from '../types/Object/JsonObject';
 
-export type ToolArguments = Record<string, unknown>;
+export type ToolArguments = JsonObject;
 
 /**
  * Commands validate untrusted inputs through these helpers. Unknown keys are rejected so that a typo in

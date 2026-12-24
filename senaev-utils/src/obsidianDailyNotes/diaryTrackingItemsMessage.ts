@@ -1,6 +1,7 @@
 import type { Integer } from '../types/Number/Integer';
 import type { DateString } from '../types/Time/DateString/DateString';
 import { isPositiveInteger, type PositiveInteger } from '../types/Number/PositiveInteger';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 /**
  * The evening Telegram message that asks for today's diary tracking items. cluster-helper sends and edits
@@ -39,7 +40,7 @@ export type DiaryTrackingItemsState = {
 };
 
 /** The message id kept in a daily note's frontmatter, or `null` when there is none or it is not an id. */
-export function readDiaryTrackingItemsMessageId(frontmatter: Readonly<Record<string, unknown>> | undefined): PositiveInteger | null {
+export function readDiaryTrackingItemsMessageId(frontmatter: Readonly<JsonObject> | undefined): PositiveInteger | null {
     const value = frontmatter?.[DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY];
 
     return isPositiveInteger(value) ? value : null;

@@ -2,6 +2,7 @@ import type { Logger } from 'pino';
 
 import { OperationError } from '../operations/OperationError';
 import { type CommandErrorCode, CommandError } from '../commands/CommandError';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 const HTTP_STATUS_BY_CODE: Record<CommandErrorCode | OperationError['code'], number> = {
     file_too_large: 413,
@@ -21,7 +22,7 @@ const HTTP_STATUS_BY_CODE: Record<CommandErrorCode | OperationError['code'], num
 
 export type ToolCallReply = {
     statusCode: number;
-    body: Record<string, unknown>;
+    body: JsonObject;
 };
 
 /**
@@ -33,7 +34,7 @@ export type ToolCallReply = {
  */
 export async function runToolCall({
     name, logger, run,
-}: { name: string; logger: Pick<Logger, 'info' | 'error'>; run: () => Promise<Record<string, unknown>> }): Promise<ToolCallReply> {
+}: { name: string; logger: Pick<Logger, 'info' | 'error'>; run: () => Promise<JsonObject> }): Promise<ToolCallReply> {
     const startedAt = performance.now();
 
     try {
