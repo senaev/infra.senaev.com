@@ -14,7 +14,7 @@ export type PathConflictResolution =
     | 'merge_markdown'
     /** See `mergeSettings`. */
     | 'merge_settings'
-    /** One side has a file where the other has a folder: the file gets the name of `conflictedCopyPath`. */
+    /** The new path of the file comes from `createConflictedCopyPath`. */
     | 'keep_server_folder_and_rename_local_file'
     | 'keep_local_folder_and_rename_server_file';
 

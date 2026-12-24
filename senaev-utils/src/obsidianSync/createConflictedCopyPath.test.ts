@@ -2,9 +2,9 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { conflictedCopyPath } from './conflictedCopyPath';
+import { createConflictedCopyPath } from './createConflictedCopyPath';
 
-describe('conflictedCopyPath', () => {
+describe('createConflictedCopyPath', () => {
     it.each([
         {
             path: 'a.b/note.md',
@@ -19,17 +19,23 @@ describe('conflictedCopyPath', () => {
             expected: 'a/.hidden (Conflicted copy)',
         },
     ])('adds the mark before the extension of $path', ({ path, expected }) => {
-        const copyPath = conflictedCopyPath(path, () => false);
+        const copyPath = createConflictedCopyPath({
+            path,
+            isPathTaken: () => false,
+        });
 
         expect(copyPath).toBe(expected);
     });
 
-    it('skips the names that are taken', () => {
+    it('skips the paths that are taken', () => {
         const taken = [
             'note (Conflicted copy).md',
             'note (Conflicted copy 2).md',
         ];
-        const copyPath = conflictedCopyPath('note.md', (path) => taken.includes(path));
+        const copyPath = createConflictedCopyPath({
+            path: 'note.md',
+            isPathTaken: (path) => taken.includes(path),
+        });
 
         expect(copyPath).toBe('note (Conflicted copy 3).md');
     });
