@@ -213,6 +213,12 @@ this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB l
 - On `409` it downloads the new version, merges by the table above, and sends the result again.
 - A download is written only if the local file did not change meanwhile (`Vault.process` for notes).
 - A status bar item and a settings tab: state, last sync, pending files, errors, "Sync now", pause.
+- A command "Open sync log": a tab that shows in real time what the sync does on this device.
+  - Each line has the time, the path and the action: uploaded, downloaded, deleted, merged (with the number
+    of dropped pieces), another conflict and its rule, a repeat after `409`, connection lost or back, an error.
+  - The lines never contain the text of a note or the token.
+  - The engine reports each action through a callback, and the plugin shows it.
+  - The last 1,000 lines stay on the device, outside the vault, so they survive a restart and never sync.
 - `.obsidian/` syncs with the same exclusions as today (`workspace.json`, `workspace-mobile.json`,
   `node_modules`), plus **the plugin's own folder**: BRAT updates it. Otherwise one bad build would
   reach every device through the sync that it broke.
@@ -288,6 +294,7 @@ sync working. A stage starts when the one before it works in production.
 - [x] 2.1 The merge rules, with a test for each case of the table.
 - [ ] 2.2 The client engine, with random tests of several devices in memory: after any order of
   edits, moves, deletes and lost connections, all are equal and every dropped piece is reported.
+  It reports each action, for the sync log.
 
 **Stage 3. Sync server,** reachable only inside the container.
 
@@ -298,8 +305,10 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 4. Plugin client.**
 
-- [ ] 4.1 The engine in the plugin, for notes and attachments, with the settings and the status. Tested
-  on a separate test vault with a local server.
+- [ ] 4.1 The engine in the plugin, for notes and attachments. Tested on a separate test vault with a
+  local server:
+  - [ ] 4.1a The engine, with the settings and the status.
+  - [ ] 4.1b The command "Open sync log".
 - [ ] 4.2 `.obsidian/`.
 - [ ] 4.3 The public route and the token. The owner adds the token to Vault.
 

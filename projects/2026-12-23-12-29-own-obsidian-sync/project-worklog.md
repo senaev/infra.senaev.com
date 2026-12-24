@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-24 12:20 — The plugin gets a sync log
+
+Asked by the owner: the plugin has a command "Open sync log" that shows the updates and actions of the sync
+in real time. It is step 4.1b, and the engine (2.2) reports the actions for it.
+
+Chosen by the agent: the log opens in a tab, never contains the text of notes, and keeps the last 1,000
+lines on the device, outside the vault. So after a restart it still shows why a note changed.
+
 ## 2026-12-24 10:10 — The merge rules (step 2.1)
 
 Step 1.5 works in production: no restarts, no warnings or errors in the logs, the same file counts, and the
