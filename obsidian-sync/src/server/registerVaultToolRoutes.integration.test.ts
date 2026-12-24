@@ -4,6 +4,7 @@ import {
     afterAll, beforeAll, describe, expect, it, vi,
 } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import * as downloadModule from '../vault-tools/tools/downloadTool';
 import { downloadTool } from '../vault-tools/tools/downloadTool';
@@ -33,7 +34,7 @@ function callTool(tool: string, body: unknown) {
     return server.inject({
         method: 'POST',
         url: `/vault/${tool}`,
-        payload: body as Record<string, unknown>,
+        payload: body as JsonObject,
     });
 }
 

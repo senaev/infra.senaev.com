@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import {
     afterEach, beforeEach, expect, it,
 } from 'vitest';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
 import { hashBytes } from '../access/vaultFiles';
@@ -40,7 +41,7 @@ afterEach(async () => {
     await vault.remove();
 });
 
-async function query(input: Record<string, unknown>) {
+async function query(input: JsonObject) {
     return await sqliteQueryTool(vault.config, {
         path: PATH,
         ...input,

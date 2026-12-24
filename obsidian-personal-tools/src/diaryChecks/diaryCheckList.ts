@@ -5,6 +5,7 @@ import {
 	type DiaryCheck,
 	type DiaryCheckValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import { renderNoteLabel } from '../dailyNote/noteLabel';
 import { DIARY_CHECK_CANCELLED_COLOR, DIARY_CHECK_DONE_COLOR } from './diaryCheckColors';
 
@@ -34,7 +35,7 @@ export function renderDiaryCheckList(
 	dailyNote: TFile,
 	day: string,
 	habits: readonly DiaryCheck[],
-	frontmatter: Readonly<Record<string, unknown>> | undefined,
+	frontmatter: Readonly<JsonObject> | undefined,
 ): void {
 	containerEl.empty();
 	const listEl = containerEl.createEl('ul', { cls: LIST_CLASS });
@@ -69,7 +70,7 @@ export function renderDiaryCheckList(
 			value = next;
 			show();
 
-			void app.fileManager.processFrontMatter(dailyNote, (data: Record<string, unknown>) => {
+			void app.fileManager.processFrontMatter(dailyNote, (data: JsonObject) => {
 				data[habit.property] = next;
 			}).catch((error: unknown) => {
 				console.error('Could not save diary check', habit.property, error);

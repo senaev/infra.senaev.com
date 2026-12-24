@@ -4,6 +4,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { normalizeVaultPath, assertNotePath } from '../access/vaultAccess';
 import { formatFrontmatterBlock } from '../markdown/frontmatter';
@@ -17,7 +18,7 @@ export function withNoteExtension(config: VaultToolsConfig, path: string): strin
 export type CreateCommandInput = {
     path: string;
     content: string;
-    frontmatter: Record<string, unknown> | undefined;
+    frontmatter: JsonObject | undefined;
 };
 
 /** Creates a new note, with missing parent folders. Fails if anything already exists there. */

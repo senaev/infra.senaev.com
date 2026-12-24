@@ -1,9 +1,10 @@
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import { parse } from 'yaml';
 
 /** The frontmatter of a note as an object, or `null` when it has none. Throws for bad YAML. */
-export function parseNoteFrontmatter(content: string): Record<string, unknown> | null {
+export function parseNoteFrontmatter(content: string): JsonObject | null {
     const normalizedContent = content.replaceAll('\r\n', '\n');
 
     const { frontmatter } = stripFrontmatter(normalizedContent);

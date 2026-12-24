@@ -2,6 +2,7 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { prependReminderLine } from '../reminders/prependReminderLine';
 import { logger } from '../logger';
@@ -32,7 +33,7 @@ afterEach(async () => {
     await server.close();
 });
 
-async function createReminder(payload: Record<string, unknown>) {
+async function createReminder(payload: JsonObject) {
     return await server.inject({
         method: 'POST',
         url: '/reminders',

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { App } from 'obsidian';
 import { getDailyNoteMilestones } from './milestones';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 /** A note as the stub vault sees it: a path plus its frontmatter. */
 interface StubNote {
 	path: string;
-	frontmatter?: Record<string, unknown>;
+	frontmatter?: JsonObject;
 }
 
 /**
@@ -43,7 +44,7 @@ void describe('calculated milestones (`holiday-rule`)', () => {
 	const MOTHERS_DAY_RULE = 'FREQ=YEARLY;BYMONTH=11;BYDAY=-1SU';
 	const MOTHERS_DAY_2026 = day(2026, 11, 29);
 
-	function mothersDayApp(extra: Record<string, unknown> = {}): App {
+	function mothersDayApp(extra: JsonObject = {}): App {
 		return stubApp([
 			{ path: MOTHERS_DAY_PATH, frontmatter: { 'holiday-rule': MOTHERS_DAY_RULE, ...extra } },
 		]);

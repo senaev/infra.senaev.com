@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { logger } from '../logger';
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
@@ -33,7 +34,7 @@ async function readVaultNote(
         return null;
     }
 
-    let frontmatter: Record<string, unknown> | null;
+    let frontmatter: JsonObject | null;
 
     try {
         frontmatter = parseNoteFrontmatter(content);
