@@ -174,8 +174,8 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         return await readStatusResponse(response) as DiaryTrackingItemExplanation;
     }
 
-    /** Sets a diary tracking item of the daily note of `date`. */
-    async function setDiaryTrackingItem(value: { date: DateString; id: string; value: Integer }): Promise<void> {
+    /** Sets a diary tracking item of the daily note of `date`; `null` clears it. */
+    async function setDiaryTrackingItem(value: { date: DateString; id: string; value: Integer | null }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/value', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

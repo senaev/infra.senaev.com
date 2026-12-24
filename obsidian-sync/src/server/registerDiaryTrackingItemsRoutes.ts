@@ -17,7 +17,12 @@ import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 import { sendBadRequest } from './sendBadRequest';
 import { sendError } from './sendError';
 
-function isScoreValue(value: unknown): value is Integer {
+/** `null` clears the score. */
+function isScoreValue(value: unknown): value is Integer | null {
+    if (value === null) {
+        return true;
+    }
+
     if (!isInteger(value)) {
         return false;
     }
@@ -111,7 +116,7 @@ export function registerDiaryTrackingItemsRoutes(
         } = body;
 
         if (!isDateString(date) || !isString(id) || !isScoreValue(value)) {
-            return sendBadRequest(reply, `Expected { date: "YYYY-MM-DD", id: string, value: ${DIARY_SCORE_MIN}..${DIARY_SCORE_MAX} }`);
+            return sendBadRequest(reply, `Expected { date: "YYYY-MM-DD", id: string, value: ${DIARY_SCORE_MIN}..${DIARY_SCORE_MAX} or null }`);
         }
 
         try {

@@ -29,7 +29,7 @@ const STATE = {
 };
 
 describe('formatDiaryTrackingItemsMessage', () => {
-    it('shows a dated heading and puts each empty score and its values 0 to 10 in the keyboard', () => {
+    it('shows a dated heading, the values 0 to 10 of each empty score and one button for each set score', () => {
         const { text, replyMarkup } = formatDiaryTrackingItemsMessage(STATE, undefined);
         const labels = replyMarkup.inline_keyboard.map((row) => row.map((button) => button.text));
 
@@ -51,6 +51,7 @@ describe('formatDiaryTrackingItemsMessage', () => {
                 '9',
                 '10',
             ],
+            ['✅ Energy: 6/10'],
             ['😴 Sleep quality'],
             [
                 '0',
@@ -97,6 +98,34 @@ describe('formatDiaryTrackingItemsMessage', () => {
             date: '2026-12-13',
             id: 'diary_score-mood',
             value: 10,
+        });
+    });
+
+    it.each([
+        '🙂 Mood',
+        '❤️ Mood',
+        '🧘‍♀️ Mood',
+        'Mood',
+    ])('shows the set score "%s" with a check mark instead of its emoji, on a button that clears it', (name) => {
+        const { replyMarkup } = formatDiaryTrackingItemsMessage({
+            ...STATE,
+            items: [
+                {
+                    id: 'diary_score-mood',
+                    name,
+                    value: 0,
+                },
+            ],
+        }, undefined);
+        const button = replyMarkup.inline_keyboard[0]?.[0];
+
+        expect(replyMarkup.inline_keyboard).toHaveLength(1);
+        expect(button?.text).toBe('✅ Mood: 0/10');
+        expect(button && 'callback_data' in button && parseDiaryTrackingItemButton(button.callback_data)).toEqual({
+            kind: 'value',
+            date: '2026-12-13',
+            id: 'diary_score-mood',
+            value: null,
         });
     });
 

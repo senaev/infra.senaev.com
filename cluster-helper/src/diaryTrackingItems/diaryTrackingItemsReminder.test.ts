@@ -107,7 +107,7 @@ beforeEach(() => {
 });
 
 describe('send', () => {
-    it('sends the message for the empty scores and keeps its id in the daily note', async () => {
+    it('sends the message for the scores and keeps its id in the daily note', async () => {
         const { vault, reminder } = setUpDay({
             messageId: null,
             mood: null,
@@ -122,8 +122,9 @@ describe('send', () => {
             date: DATE,
         });
         expect(chat.send).toHaveBeenCalledOnce();
-        expect(keyboard).toHaveLength(3);
+        expect(keyboard).toHaveLength(4);
         expect(keyboard?.[0]?.[0]?.text).toBe('Mood');
+        expect(keyboard?.[3]?.[0]?.text).toBe('✅ Energy: 4/10');
         expect(vault.state().messageId).toBe(77);
     });
 
@@ -231,7 +232,7 @@ describe('send', () => {
 });
 
 describe('pressButton', () => {
-    it('sets the score, updates the message without it and answers the press', async () => {
+    it('sets the score, shows its value in the message and answers the press', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
@@ -250,12 +251,54 @@ describe('pressButton', () => {
             value: 8,
         });
         expect(chat.edit).toHaveBeenCalledOnce();
-        expect(keyboard).toHaveLength(3);
-        expect(keyboard?.[0]?.[0]?.text).toBe('Energy');
+        expect(keyboard).toHaveLength(4);
+        expect(keyboard?.[0]?.[0]?.text).toBe('✅ Mood: 8/10');
+        expect(keyboard?.[1]?.[0]?.text).toBe('Energy');
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '✅ 8');
     });
 
-    it('deletes the message once the last score is set, and keeps its id, so no second message comes that day', async () => {
+    it('clears a set score by its button and shows its values again', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: 8,
+            energy: 4,
+        });
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-tracking-item:${DATE}:mood:-`,
+        });
+        const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
+
+        expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
+            date: DATE,
+            id: MOOD,
+            value: null,
+        });
+        expect(keyboard).toHaveLength(4);
+        expect(keyboard?.[0]?.[0]?.text).toBe('Mood');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Score cleared');
+    });
+
+    it('updates an outdated message instead of explaining or clearing a score that is already set', async () => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: 8,
+            energy: null,
+        });
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-tracking-item:${DATE}:mood`,
+        });
+
+        expect(chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard[0]?.[0]?.text).toBe('✅ Mood: 8/10');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'This score is already set');
+        expect(vault.getDiaryTrackingItemExplanation).not.toHaveBeenCalled();
+        expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
+    });
+
+    it('keeps the message with every value once the last score is set, and sends no second one that day', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: 3,
@@ -267,9 +310,14 @@ describe('pressButton', () => {
             data: `diary-tracking-item:${DATE}:energy:0`,
         });
         const result = await reminder.send(DATE);
+        const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
+        const labels = keyboard?.map((row) => row.map((button) => button.text));
 
-        expect(chat.delete).toHaveBeenCalledWith(77);
-        expect(chat.edit).not.toHaveBeenCalled();
+        expect(labels).toEqual([
+            ['✅ Mood: 3/10'],
+            ['✅ Energy: 0/10'],
+        ]);
+        expect(chat.delete).not.toHaveBeenCalled();
         expect(chat.send).not.toHaveBeenCalled();
         expect(result.status).toBe('already_sent');
         expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
@@ -363,7 +411,7 @@ describe('pressButton', () => {
 
         expect(explanationEdit?.[1].text).toContain('How you felt across the day.');
         expect(ratingEdit?.[1].text).toBe('**Diary tracking, 2026\\-12\\-13:**');
-        expect(ratingEdit?.[1].replyMarkup.inline_keyboard[0]?.[0]?.text).toBe('Energy');
+        expect(ratingEdit?.[1].replyMarkup.inline_keyboard[0]?.[0]?.text).toBe('✅ Mood: 8/10');
         expect(chat.send).not.toHaveBeenCalled();
     });
 
@@ -436,8 +484,14 @@ describe('pressButton', () => {
             }),
         ]);
 
-        expect(chat.edit).toHaveBeenCalledOnce();
-        expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
+        const lastKeyboard = chat.edit.mock.lastCall?.[1].replyMarkup.inline_keyboard;
+        const labels = lastKeyboard?.map((row) => row.map((button) => button.text));
+
+        expect(chat.edit).toHaveBeenCalledTimes(2);
+        expect(labels).toEqual([
+            ['✅ Mood: 8/10'],
+            ['✅ Energy: 2/10'],
+        ]);
         expect(vault.state().messageId).toBe(77);
     });
 });
@@ -454,8 +508,8 @@ describe('noteChanged', () => {
         const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
 
         expect(chat.edit).toHaveBeenCalledOnce();
-        expect(keyboard).toHaveLength(3);
-        expect(keyboard?.[0]?.[0]?.text).toBe('Energy');
+        expect(keyboard).toHaveLength(4);
+        expect(keyboard?.[0]?.[0]?.text).toBe('✅ Mood: 5/10');
     });
 
     it('does nothing for a day without a message', async () => {
@@ -468,7 +522,6 @@ describe('noteChanged', () => {
         await reminder.noteChanged(DATE);
 
         expect(chat.edit).not.toHaveBeenCalled();
-        expect(chat.delete).not.toHaveBeenCalled();
     });
 
     it('leaves alone a message that the owner deleted in Telegram, and sends no new one', async () => {
@@ -489,7 +542,7 @@ describe('noteChanged', () => {
         expect(chat.send).not.toHaveBeenCalled();
     });
 
-    it('fails when Telegram cannot delete the message for another reason, so a later change retries', async () => {
+    it('fails when Telegram cannot edit the message for another reason, so a later change retries', async () => {
         const { reminder } = setUpDay({
             messageId: 77,
             mood: 5,
@@ -497,29 +550,13 @@ describe('noteChanged', () => {
         });
         const error = new Error('Too Many Requests: retry after 5');
 
-        chat.delete.mockRejectedValueOnce(error);
+        chat.edit.mockRejectedValueOnce(error);
         const changing = reminder.noteChanged(DATE);
 
         await expect(changing).rejects.toThrow('Too Many Requests');
 
         await reminder.noteChanged(DATE);
 
-        expect(chat.delete).toHaveBeenCalledTimes(2);
-    });
-
-    it('does nothing more when Telegram says the message is already deleted', async () => {
-        const { vault, reminder } = setUpDay({
-            messageId: 77,
-            mood: 5,
-            energy: 5,
-        });
-        const error = new Error('Bad Request: message to delete not found');
-
-        chat.delete.mockRejectedValueOnce(error);
-
-        await reminder.noteChanged(DATE);
-
-        expect(vault.state().messageId).toBe(77);
-        expect(vault.setDiaryTrackingItemsMessage).not.toHaveBeenCalled();
+        expect(chat.edit).toHaveBeenCalledTimes(2);
     });
 });

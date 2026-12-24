@@ -318,6 +318,26 @@ describe('POST /diary-tracking-items/value', () => {
         expect(note).toContain('diary_score-mood: 8\n');
     });
 
+    it('clears a score with null and keeps its property', async () => {
+        const { server: app } = await serverWith({
+            [DAY]: dailyNoteWith('diary_score-mood: 8\n'),
+        });
+
+        const response = await app.inject({
+            method: 'POST',
+            url: '/diary-tracking-items/value',
+            payload: {
+                date: DATE,
+                id: 'diary_score-mood',
+                value: null,
+            },
+        });
+        const note = await readDayNote();
+
+        expect(response.statusCode).toBe(204);
+        expect(note).toMatch(/^diary_score-mood:\s*$/m);
+    });
+
     it('refuses a check, a score the day does not have and a value out of range, and writes nothing', async () => {
         const before = dailyNoteWith('diary_check-shower:\n');
         const { server: app } = await serverWith({ [DAY]: before });
