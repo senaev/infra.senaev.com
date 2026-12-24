@@ -2,7 +2,7 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { conflictedCopyPath } from './syncPaths';
+import { conflictedCopyPath } from './conflictedCopyPath';
 
 describe('conflictedCopyPath', () => {
     it.each([

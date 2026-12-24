@@ -1,14 +1,5 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
-export function isMarkdownPath(path: RelativePath): boolean {
-    return path.toLowerCase().endsWith('.md');
-}
-
-/** A `.json` file with settings of Obsidian or of a plugin. */
-export function isSettingsPath(path: RelativePath): boolean {
-    return path.startsWith('.obsidian/') && path.toLowerCase().endsWith('.json');
-}
-
 /** A free name for the file that loses its own one, e.g. `a/note (Conflicted copy).md`. */
 export function conflictedCopyPath(path: RelativePath, isTaken: (path: RelativePath) => boolean): RelativePath {
     const nameStart = path.lastIndexOf('/') + 1;

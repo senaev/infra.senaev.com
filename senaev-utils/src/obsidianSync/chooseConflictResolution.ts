@@ -1,8 +1,6 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 
-import { isMarkdownPath, isSettingsPath } from './syncPaths';
-
 export type SyncItem =
     | { type: 'file'; modifiedAt: UnixTimeMs }
     | { type: 'folder' }
@@ -19,6 +17,14 @@ export type ConflictResolution =
     /** One side has a file where the other has a folder: the file gets the name of `conflictedCopyPath`. */
     | 'rename_local_file'
     | 'rename_server_file';
+
+function isMdPath(path: RelativePath): boolean {
+    return path.toLowerCase().endsWith('.md');
+}
+
+function isJsonPath(path: RelativePath): boolean {
+    return path.toLowerCase().endsWith('.json');
+}
 
 /**
  * What a device does with a path that changed both on it and on the server. The rules are those of
@@ -54,11 +60,11 @@ export function chooseConflictResolution({
         return 'take_server';
     }
 
-    if (isMarkdownPath(path) && !isFirstSync) {
+    if (isMdPath(path) && !isFirstSync) {
         return 'merge_markdown';
     }
 
-    if (isSettingsPath(path)) {
+    if (path.startsWith('.obsidian/') && isJsonPath(path)) {
         return 'merge_settings';
     }
 
