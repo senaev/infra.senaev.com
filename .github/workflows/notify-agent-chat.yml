@@ -5,18 +5,20 @@ on:
     types: [closed]
   pull_request_review:
     types: [submitted]
+  issue_comment:
+    types: [created, edited]
   workflow_run:
     workflows: [Deploy]
     types: [completed]
-    branches: [main]
 
 # Forwards the event as it is. What to do with it is decided in cluster-helper/src/agentChat/.
 jobs:
   notify:
-    # GitHub gives no OIDC token to a pull request from a fork.
+    # Skips the pull requests from forks, and all comments except those of Codex in a pull request.
     if: >-
-      github.event_name == 'workflow_run'
-      || github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository
+      || github.event.workflow_run.head_repository.full_name == github.repository
+      || (github.event.issue.pull_request && github.event.comment.user.login == 'chatgpt-codex-connector[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -28,14 +30,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ github.event.workflow_run.head_sha }}
+          COMMENTED_PULL_REQUEST: ${{ github.event.issue.number }}
           API: https://api.senaev.com
         run: |
-          pull_requests='[]'
+          commit_pull_requests='[]'
           if [[ -n "$COMMIT" ]]; then
-            pull_requests=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls")
+            commit_pull_requests=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls")
           fi
-          jq --arg name "$GITHUB_EVENT_NAME" --slurpfile event "$GITHUB_EVENT_PATH" \
-            '{eventName: $name, payload: $event[0], commitPullRequests: .}' <<< "$pull_requests" > body.json
+          comment_pull_request='null'
+          if [[ -n "$COMMENTED_PULL_REQUEST" ]]; then
+            comment_pull_request=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$COMMENTED_PULL_REQUEST")
+          fi
+          jq -n --arg name "$GITHUB_EVENT_NAME" --slurpfile event "$GITHUB_EVENT_PATH" \
+            '{eventName: $name, payload: $event[0], commitPullRequests: input, commentPullRequest: input}' \
+            <<< "$commit_pull_requests $comment_pull_request" > body.json
 
           token=$(curl -fsS --retry 3 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$API" | jq -r .value)
