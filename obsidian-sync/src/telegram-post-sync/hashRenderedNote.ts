@@ -1,5 +1,6 @@
-import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+
+import { sha256Hex } from 'senaev-utils/src/utils/crypto/sha256/sha256';
 
 import { OBSIDIAN_VAULT_PATH } from '../env';
 
@@ -34,22 +35,19 @@ export type HashInput = {
 export function hashRenderedNote({
     markdown, media, telegramPostCloneLinks,
 }: HashInput): string {
-    const hash = createHash('sha256');
-
+    // The absolute path, as in the stored hashes: another form would push every note with an
+    // image once more.
+    const mediaFields = media.flatMap(({ id, path }) => [
+        id,
+        join(OBSIDIAN_VAULT_PATH, path),
+    ]);
     // Fields are separated by a NUL, which cannot occur in any of them, so no combination of
     // values can be rearranged into the same digest.
-    hash.update(markdown);
-    for (const embed of media) {
-        // The absolute path, as in the stored hashes: another form would push every note with an
-        // image once more.
-        const absolutePath = join(OBSIDIAN_VAULT_PATH, embed.path);
+    const content = [
+        markdown,
+        ...mediaFields,
+        ...[...telegramPostCloneLinks].sort(),
+    ].join('\u0000');
 
-        hash.update(`\u0000${embed.id}\u0000${absolutePath}`);
-    }
-
-    for (const link of [...telegramPostCloneLinks].sort()) {
-        hash.update(`\u0000${link}`);
-    }
-
-    return hash.digest('hex').slice(0, HASH_LENGTH);
+    return sha256Hex(content).slice(0, HASH_LENGTH);
 }
