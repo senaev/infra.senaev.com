@@ -3,6 +3,7 @@ import { isInteger } from '../types/Number/Integer';
 import { isNumber } from '../types/Number/Number';
 import { isBoolean } from '../types/Boolean';
 import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 import type { ReminderNote } from './dailyReminders';
 
@@ -137,7 +138,7 @@ export function readDiaryScores(
 }
 
 /** The value of `metric` in a daily note's frontmatter, or `undefined` when it is missing or out of range. */
-export function readDiaryScoreValue(metric: Pick<DiaryScore, 'property'>, frontmatter: Readonly<Record<string, unknown>> | undefined): number | undefined {
+export function readDiaryScoreValue(metric: Pick<DiaryScore, 'property'>, frontmatter: Readonly<JsonObject> | undefined): number | undefined {
     const raw = frontmatter?.[metric.property];
     const value = isString(raw) && raw.trim() !== '' ? Number(raw) : raw;
 
@@ -150,7 +151,7 @@ export function readDiaryScoreValue(metric: Pick<DiaryScore, 'property'>, frontm
  */
 export function diaryScoresOfNote(
     metrics: readonly DiaryScore[],
-    frontmatter: Readonly<Record<string, unknown>> | undefined
+    frontmatter: Readonly<JsonObject> | undefined
 ): DiaryScore[] {
     // Object.hasOwn needs ES2022, newer than the plugin's target.
     return frontmatter === undefined

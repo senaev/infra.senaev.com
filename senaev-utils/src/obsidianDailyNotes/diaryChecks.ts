@@ -3,6 +3,7 @@ import { isBoolean } from '../types/Boolean';
 import { isString } from '../utils/String/isString';
 import { dateStringToUtcDate } from '../types/Time/DateString/DateString';
 import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 import { isDiaryName } from './diaryScores';
 import {
@@ -237,7 +238,7 @@ export function readDiaryChecks(
  */
 export function readDiaryCheckValue(
     habit: Pick<DiaryCheck, 'property'>,
-    frontmatter: Readonly<Record<string, unknown>> | undefined
+    frontmatter: Readonly<JsonObject> | undefined
 ): DiaryCheckValue | undefined {
     // Object.hasOwn needs ES2022, newer than the plugin's target.
     if (frontmatter === undefined || !hasOwnProperty(frontmatter, habit.property)) {
@@ -253,7 +254,7 @@ export function readDiaryCheckValue(
 export function diaryChecksOfNote(
     habits: readonly DiaryCheck[],
     section: DiaryCheckSection,
-    frontmatter: Readonly<Record<string, unknown>> | undefined
+    frontmatter: Readonly<JsonObject> | undefined
 ): DiaryCheck[] {
     return habits.filter((habit) => habit.section === section && readDiaryCheckValue(habit, frontmatter) !== undefined);
 }

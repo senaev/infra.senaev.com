@@ -6,6 +6,7 @@ import {
 
 import { createCommandExecution, type CommandExecution } from '../commands/CommandExecution';
 import { scheduleDeadline } from '../utils/process/scheduleDeadline';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 import { OperationManager, executionTimeout } from './OperationManager';
 
@@ -47,7 +48,7 @@ describe('OperationManager', () => {
     it('enforces the observation boundary without charging queued work', async () => {
         vi.useFakeTimers();
         const manager = new OperationManager('code');
-        const gate = deferred<Record<string, unknown>>();
+        const gate = deferred<JsonObject>();
         let observed = false;
         const launch = manager.launch({
             tool: 'read',
@@ -112,7 +113,7 @@ describe('OperationManager', () => {
 
     it('keeps active work discoverable after terminal history fills', async () => {
         const manager = new OperationManager('code');
-        const gate = deferred<Record<string, unknown>>();
+        const gate = deferred<JsonObject>();
         const launch = manager.launch({
             tool: 'run',
             args: {},
@@ -146,7 +147,7 @@ describe('OperationManager', () => {
 
     it('validates record-specific cursors before cancelling', async () => {
         const manager = new OperationManager('code');
-        const gate = deferred<Record<string, unknown>>();
+        const gate = deferred<JsonObject>();
         let signal: AbortSignal | undefined;
         const launch = manager.launch({
             tool: 'run',
@@ -211,9 +212,9 @@ describe('OperationManager', () => {
 
     it('bypasses a full FIFO without a parallel cap and preserves retries and cleanup', async () => {
         const { manager } = createManager();
-        const gates: { resolve: (value: Record<string, unknown>) => void }[] = [];
-        const start = (args: Record<string, unknown>) => {
-            const gate = deferred<Record<string, unknown>>();
+        const gates: { resolve: (value: JsonObject) => void }[] = [];
+        const start = (args: JsonObject) => {
+            const gate = deferred<JsonObject>();
 
             gates.push(gate);
 
@@ -355,7 +356,7 @@ describe('OperationManager', () => {
         }
 
         expect(run).not.toHaveBeenCalled();
-        const abortable = (execution: CommandExecution) => new Promise<Record<string, unknown>>((resolve) => {
+        const abortable = (execution: CommandExecution) => new Promise<JsonObject>((resolve) => {
             execution?.signal.addEventListener('abort', () => resolve({}), { once: true });
         });
         const timingOut = manager.launch({
@@ -452,7 +453,7 @@ describe('OperationManager', () => {
     it('observes for 5 seconds, admits five queued jobs immediately and cancels without executing', async () => {
         vi.useFakeTimers();
         const { manager } = createManager();
-        const gate = deferred<Record<string, unknown>>();
+        const gate = deferred<JsonObject>();
         const running = manager.launch({
             tool: 'run',
             args: {
@@ -518,7 +519,7 @@ describe('OperationManager', () => {
     it('executes FIFO across tool types and holds the slot while abort cleanup is pending', async () => {
         const { manager } = createManager();
         const started = deferred<void>();
-        const cleanup = deferred<Record<string, unknown>>();
+        const cleanup = deferred<JsonObject>();
         const order: string[] = [];
         const active = manager.launch({
             tool: 'run',

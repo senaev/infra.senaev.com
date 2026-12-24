@@ -1,3 +1,5 @@
+import type { JsonObject } from '../../types/Object/JsonObject';
+
 import { createTelegramApiBaseUrl } from './createTelegramApiBaseUrl';
 import { TelegramApiResponse } from './types';
 
@@ -8,7 +10,7 @@ export async function callTelegramApi<T>({
 }: {
     method: string;
     token: string;
-    body?: Record<string, unknown> | undefined;
+    body?: JsonObject | undefined;
 }): Promise<T> {
     const telegramApiBaseUrl = createTelegramApiBaseUrl(token);
     const res = await fetch(

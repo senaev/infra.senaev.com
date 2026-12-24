@@ -7,6 +7,7 @@ import { scheduleDeadline } from '../utils/process/scheduleDeadline';
 import { createCommandExecution, type CommandExecution } from '../commands/CommandExecution';
 import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 import { OperationError } from './OperationError';
 import { DEFAULT_TIMEOUT_SECONDS, OBSERVATION_MS } from './operationLimits';
@@ -46,12 +47,12 @@ type RecordData = {
 type Entry = {
     data: RecordData;
     controller: AbortController;
-    run: (execution: CommandExecution) => Promise<Record<string, unknown>>;
+    run: (execution: CommandExecution) => Promise<JsonObject>;
     done: Promise<void>;
     finish: () => void;
 };
 
-function serializeResult(result: Record<string, unknown>, reportFailure: (error: unknown) => void): string {
+function serializeResult(result: JsonObject, reportFailure: (error: unknown) => void): string {
     let serialized: string;
 
     try {
@@ -82,7 +83,7 @@ function canonical(value: unknown): string {
     }
 
     if (value !== null && typeof value === 'object') {
-        return `{${getObjectEntries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))
+        return `{${getObjectEntries(value as JsonObject).sort(([a], [b]) => a.localeCompare(b))
             .map(([
                 key,
                 item,
@@ -172,7 +173,7 @@ export class OperationManager {
     }
 
     public async launch(options: {
-        tool: string; args: Record<string, unknown>; run: (execution: CommandExecution) => Promise<Record<string, unknown>>;
+        tool: string; args: JsonObject; run: (execution: CommandExecution) => Promise<JsonObject>;
     }): Promise<OperationLaunchReply> {
         const {
             tool, args, run,
@@ -287,7 +288,7 @@ export class OperationManager {
 
         if (terminal(data.state) && data.resultJson !== undefined) {
             return {
-                ...JSON.parse(data.resultJson) as Record<string, unknown>,
+                ...JSON.parse(data.resultJson) as JsonObject,
                 operation: this.view(data),
             };
         }
@@ -298,7 +299,7 @@ export class OperationManager {
         };
     }
 
-    public async control(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    public async control(name: string, args: JsonObject): Promise<JsonObject> {
         this.prune();
         if (name === 'operations') {
             // Retention bounds terminal history; active work must always be discoverable.
@@ -397,7 +398,7 @@ export class OperationManager {
             }
         }
 
-        const response: Record<string, unknown> = {
+        const response: JsonObject = {
             operation: this.view(entry.data),
             logs,
             nextCursor,
@@ -416,7 +417,7 @@ export class OperationManager {
             }
 
             if (serialized.length <= PAGE_CHARS) {
-                response.result = JSON.parse(serialized) as Record<string, unknown>;
+                response.result = JSON.parse(serialized) as JsonObject;
             } else {
                 response.resultJson = serialized.slice(offset, offset + PAGE_CHARS);
                 response.nextOffset = offset + PAGE_CHARS < serialized.length ? offset + PAGE_CHARS : null;
@@ -524,7 +525,7 @@ export class OperationManager {
 
             controller.signal.throwIfAborted();
             data.resultJson = serializeResult(result, (error) => this.reportFailure(error, data));
-            const retained = JSON.parse(data.resultJson) as Record<string, unknown>;
+            const retained = JSON.parse(data.resultJson) as JsonObject;
 
             data.state = retained.status === 'error' || hasOwnProperty(retained, 'exitCode') && retained.exitCode !== 0 ? 'failed' : 'completed';
         } catch (error) {

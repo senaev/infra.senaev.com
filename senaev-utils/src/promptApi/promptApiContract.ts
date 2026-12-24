@@ -1,6 +1,7 @@
 import { isObject } from '../types/Object/Object';
 import { isString } from '../utils/String/isString';
 import { isUuid, type Uuid } from '../utils/String/Uuid/Uuid';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 /**
  * The prompt API of the LLM workspaces: Claude Code and Codex each serve it, and cluster-helper
@@ -13,7 +14,7 @@ export const MAX_PROMPT_LENGTH = 100_000;
 export type PromptApiRequest = {
     prompt: string;
     /** The JSON Schema of the answer: the CLI makes the answer match it, and `result` is its JSON text. */
-    jsonSchema: Record<string, unknown> | undefined;
+    jsonSchema: JsonObject | undefined;
     /**
      * The session to add the prompt to as a new turn, instead of a new session: the ID that the CLI
      * gives its session (`$CLAUDE_CODE_SESSION_ID` in Claude Code). Only a UUID, so it cannot be

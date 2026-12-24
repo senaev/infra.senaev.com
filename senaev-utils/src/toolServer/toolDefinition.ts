@@ -1,12 +1,13 @@
 import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
+import type { JsonObject } from '../types/Object/JsonObject';
 /** An MCP tool as ChatGPT sees it in `tools/list`, without its name. */
 export type ToolDefinition = {
-    _meta?: Record<string, unknown>;
+    _meta?: JsonObject;
     title: string;
     description: string;
     inputSchema: {
         type: 'object';
-        properties: Record<string, unknown>;
+        properties: JsonObject;
         required?: readonly string[];
         additionalProperties: false;
     };
