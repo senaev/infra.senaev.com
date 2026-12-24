@@ -1,8 +1,8 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import { type CodexReviewEventName, getCodexReviewEventName } from './getCodexReviewEventName';
 import { REPOSITORY_OWNER } from './githubActionsToken';
+import { type CodexReviewResult, readCodexReviewResult } from './readCodexReviewResult';
 
 /** The GitHub App that opens the pull requests of the agents. */
 const AGENTS_LOGIN = 'bot-senaev-com[bot]';
@@ -22,11 +22,13 @@ type EventName =
     | 'deploy-cancelled'
     | 'checks-passed'
     | 'checks-failed'
-    | CodexReviewEventName;
+    | CodexReviewResult['event'];
 
 export type AgentChatEvent = {
     event: EventName;
     pullRequestNumber: unknown;
+    /** The commit of the checks or of the review: a newer one can already be in the pull request. */
+    commit?: unknown;
     agentChat: string;
 };
 
@@ -49,7 +51,7 @@ function getDeployEventName(conclusion: unknown): EventName {
     }
 }
 
-type PullRequestEvent = { event: EventName; pullRequest: JsonObject };
+type PullRequestEvent = Pick<AgentChatEvent, 'event' | 'commit'> & { pullRequest: JsonObject };
 
 function readMerge(payload: JsonObject): PullRequestEvent | undefined {
     const pullRequest = toObject(payload.pull_request);
@@ -106,6 +108,7 @@ function readChecks(run: JsonObject, pullRequests: JsonObject[]): PullRequestEve
 
     return {
         event: run.conclusion === 'success' ? 'checks-passed' : 'checks-failed',
+        commit: run.head_sha,
         pullRequest,
     };
 }
@@ -137,18 +140,18 @@ function readCodexReview(payload: JsonObject): PullRequestEvent | undefined {
         return undefined;
     }
 
-    const event = getCodexReviewEventName({
+    const result = readCodexReviewResult({
         action: payload.action,
         text: comment.body,
         previousText: toObject(toObject(payload.changes).body).from,
     });
 
-    if (event === undefined) {
+    if (result === undefined) {
         return undefined;
     }
 
     return {
-        event,
+        ...result,
         // GitHub sends a comment of a pull request as a comment of an issue.
         pullRequest: toObject(payload.issue),
     };
@@ -183,7 +186,9 @@ export function readForwardedEvent(body: JsonObject): AgentChatEvent | undefined
         return undefined;
     }
 
-    const { event, pullRequest } = pullRequestEvent;
+    const {
+        event, commit, pullRequest,
+    } = pullRequestEvent;
     const { body: description, number: pullRequestNumber } = pullRequest;
     const agentChat = isString(description) ? AGENT_CHAT_MARKER.exec(description)?.[1] : undefined;
 
@@ -195,6 +200,7 @@ export function readForwardedEvent(body: JsonObject): AgentChatEvent | undefined
     return {
         event,
         pullRequestNumber,
+        commit,
         agentChat,
     };
 }

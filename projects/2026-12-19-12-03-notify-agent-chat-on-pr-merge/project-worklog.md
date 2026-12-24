@@ -22,6 +22,9 @@ have no HTML comment that starts with `codex-`. So a new comment without one mea
 A local run of the reader on the real comment and the real checks of #622 gave `codex-review-clean`
 and `checks-passed`; the same comment without a change in the review gave nothing.
 
+The user proposed to name the reviewed commit in the message: a result of an older push can come
+after a new push. The messages about checks and reviews end with the short commit.
+
 ## 2026-12-24 08:20 — The new workflow runs; failed and cancelled deploys seen for real
 
 The user merged the new workflow (PR #621). Its first two runs, the merge of #621 and its deploy,

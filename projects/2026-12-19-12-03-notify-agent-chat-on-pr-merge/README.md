@@ -98,9 +98,10 @@ It works for Claude Code. Codex waits until the user has tokens for the test.
     workflow (PR [#621](https://github.com/senaev/infra.senaev.com/pull/621)), then the old format was
     removed (PR [#622](https://github.com/senaev/infra.senaev.com/pull/622)).
 13. ⏳ The end of a Codex review and of the checks of a pull request, so that an agent does not poll
-    GitHub after a push. First cluster-helper reads the events, then the user adds them to the
-    workflow, then `AGENTS.md` tells the agents to wait for the messages. Codex can also stay silent,
-    so an agent still needs a time limit.
+    GitHub after a push. cluster-helper reads the events and `AGENTS.md` lists the messages
+    (PR [#623](https://github.com/senaev/infra.senaev.com/pull/623)); the user adds the events to the
+    workflow (PR [#624](https://github.com/senaev/infra.senaev.com/pull/624)). Codex can also stay
+    silent, so an agent still needs a time limit. Not tested with a real pull request yet.
 14. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
 
 ## Verification

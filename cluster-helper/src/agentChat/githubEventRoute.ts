@@ -5,6 +5,7 @@ import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { parseBearerToken } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { SendChatMessage } from './chatMessageApi';
 import { verifyGithubActionsToken } from './githubActionsToken';
@@ -13,6 +14,8 @@ import { type AgentChatEvent, readForwardedEvent } from './readForwardedEvent';
 export const GITHUB_EVENT_PATH = '/github/event';
 
 const CLAUDE_CHAT_PREFIX = 'claude:';
+
+const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 // AGENTS.md tells the agents what a message with this prefix is: change both together.
 const MESSAGE_PREFIX = '🤖 GitHub Actions:';
@@ -50,6 +53,11 @@ const EVENT_MESSAGES: Record<AgentChatEvent['event'], (pullRequest: string) => s
     'codex-review-failed': (pullRequest) => `⚠️ Codex could not review pull request ${pullRequest}. Its comment there tells why.`,
 };
 
+/** The end of a message with the commit, empty for an event without one. */
+function formatCommit(commit: unknown): string {
+    return isString(commit) && COMMIT_SHA.test(commit) ? ` Commit: ${commit.slice(0, 8)}.` : '';
+}
+
 /**
  * GitHub Actions workflows call it with their OIDC token to forward an event of GitHub, see
  * `readForwardedEvent`. The repository comes from the token, not from the body.
@@ -86,7 +94,7 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
         }
 
         const {
-            event, pullRequestNumber, agentChat,
+            event, pullRequestNumber, commit, agentChat,
         } = agentChatEvent;
         const chatId = parseChatId(agentChat);
 
@@ -99,7 +107,7 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
         try {
             await sendChatMessage({
                 chatId,
-                text: `${MESSAGE_PREFIX} ${message}`,
+                text: `${MESSAGE_PREFIX} ${message}${formatCommit(commit)}`,
             });
         } catch (error) {
             request.log.error({

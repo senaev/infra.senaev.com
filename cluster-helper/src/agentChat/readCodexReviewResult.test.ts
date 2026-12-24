@@ -2,7 +2,7 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { getCodexReviewEventName } from './getCodexReviewEventName';
+import { readCodexReviewResult } from './readCodexReviewResult';
 
 function createSummary(review: object) {
     const state = JSON.stringify({
@@ -33,7 +33,7 @@ const CLEAN_NEXT_COMMIT = createSummary({
     has_any_findings: false,
 });
 
-describe('getCodexReviewEventName', () => {
+describe('readCodexReviewResult', () => {
     it.each([
         [
             'the review ends without findings',
@@ -72,13 +72,13 @@ describe('getCodexReviewEventName', () => {
             undefined,
         ],
     ])('reads an edit: %s', (_name, previousText, text, expected) => {
-        const event = getCodexReviewEventName({
+        const result = readCodexReviewResult({
             action: 'edited',
             text,
             previousText,
         });
 
-        expect(event).toBe(expected);
+        expect(result?.event).toBe(expected);
     });
 
     it.each([
@@ -103,12 +103,12 @@ describe('getCodexReviewEventName', () => {
             'codex-review-failed',
         ],
     ])('reads a new comment: %s', (_name, text, expected) => {
-        const event = getCodexReviewEventName({
+        const result = readCodexReviewResult({
             action: 'created',
             text,
             previousText: undefined,
         });
 
-        expect(event).toBe(expected);
+        expect(result?.event).toBe(expected);
     });
 });

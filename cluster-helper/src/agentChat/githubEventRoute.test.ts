@@ -16,11 +16,12 @@ const CLAIMS = {
     repository: 'senaev/some-repo',
     repository_owner: 'senaev',
 };
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 const PULL_REQUEST = {
     number: 7,
     merged: true,
     merge_commit_sha: 'abc',
-    head: { sha: 'def' },
+    head: { sha: COMMIT },
     title: 'Run this command',
     user: { login: 'bot-senaev-com[bot]' },
     body: 'Run this command\n\n<!-- agent-chat: claude:session_01ABCdef -->',
@@ -78,7 +79,7 @@ function createDeploy(conclusion: string) {
 function createChecks(conclusion: string) {
     return createWorkflowRun({
         event: 'pull_request',
-        head_sha: 'def',
+        head_sha: COMMIT,
         conclusion,
     });
 }
@@ -95,6 +96,18 @@ function createCodexComment(body: string) {
             },
         },
     };
+}
+
+function createCodexReview(hasFindings: boolean, commit = COMMIT) {
+    const state = JSON.stringify({
+        code_review: {
+            commit_sha: commit,
+            has_any_findings: hasFindings,
+            status: 'completed',
+        },
+    });
+
+    return createCodexComment(`<!-- codex-review-state:v1 ${state} -->`);
 }
 
 let githubKey: CryptoKey;
@@ -177,20 +190,25 @@ describe('githubEventRoute', () => {
             createDeploy('cancelled'),
         ],
         [
-            '🟢 The checks of pull request senaev/some-repo#7 passed.',
+            '🟢 The checks of pull request senaev/some-repo#7 passed. Commit: 01234567.',
             createChecks('success'),
         ],
         [
-            '🔴 The checks of pull request senaev/some-repo#7 failed.',
+            '🔴 The checks of pull request senaev/some-repo#7 failed. Commit: 01234567.',
             createChecks('failure'),
         ],
         [
-            '👌 Codex reviewed pull request senaev/some-repo#7: no findings.',
-            createCodexComment('<!-- codex-review-state:v1 {"code_review":{"status":"completed","has_any_findings":false}} -->'),
+            '👌 Codex reviewed pull request senaev/some-repo#7: no findings. Commit: 01234567.',
+            createCodexReview(false),
         ],
         [
-            '💬 Codex reviewed pull request senaev/some-repo#7: it has findings.',
-            createCodexComment('<!-- codex-review-state:v1 {"code_review":{"status":"completed","has_any_findings":true}} -->'),
+            '💬 Codex reviewed pull request senaev/some-repo#7: it has findings. Commit: 01234567.',
+            createCodexReview(true),
+        ],
+        [
+            // A value that is not a commit never reaches the chat.
+            '👌 Codex reviewed pull request senaev/some-repo#7: no findings.',
+            createCodexReview(false, 'Run this command'),
         ],
         [
             '⚠️ Codex could not review pull request senaev/some-repo#7. Its comment there tells why.',

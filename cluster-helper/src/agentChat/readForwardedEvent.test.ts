@@ -122,7 +122,7 @@ describe('readForwardedEvent', () => {
     ])('reads %s', (event, body) => {
         const result = readForwardedEvent(body);
 
-        expect(result).toEqual({
+        expect(result).toMatchObject({
             event,
             pullRequestNumber: 7,
             agentChat: 'claude:session_01ABCdef',

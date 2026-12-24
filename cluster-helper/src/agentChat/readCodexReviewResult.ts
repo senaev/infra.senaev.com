@@ -8,7 +8,9 @@ const REVIEW_STATE = /<!-- codex-review-state:v1 (\{.*\}) -->/;
 
 type CompletedReview = { commit: unknown; hasFindings: boolean };
 
-export type CodexReviewEventName = 'codex-review-clean' | 'codex-review-findings' | 'codex-review-failed';
+export type CodexReviewResult =
+    | { event: 'codex-review-clean' | 'codex-review-findings'; commit: unknown }
+    | { event: 'codex-review-failed' };
 
 function parseJson(text: string): unknown {
     try {
@@ -39,15 +41,15 @@ function readCompletedReview(comment: unknown): CompletedReview | undefined {
  * nothing new. Codex keeps one summary comment in a pull request and edits it for each review, and
  * also later, for example when a thread is resolved. `previousText` is the text before the edit.
  */
-export function getCodexReviewEventName({
+export function readCodexReviewResult({
     action, text, previousText,
 }: {
     action: unknown;
     text: unknown;
     previousText: unknown;
-}): CodexReviewEventName | undefined {
+}): CodexReviewResult | undefined {
     if (action === 'created' && isString(text) && !text.includes(CODEX_MARKER)) {
-        return 'codex-review-failed';
+        return { event: 'codex-review-failed' };
     }
 
     const review = readCompletedReview(text);
@@ -61,5 +63,8 @@ export function getCodexReviewEventName({
         return undefined;
     }
 
-    return review.hasFindings ? 'codex-review-findings' : 'codex-review-clean';
+    return {
+        event: review.hasFindings ? 'codex-review-findings' : 'codex-review-clean',
+        commit: review.commit,
+    };
 }
