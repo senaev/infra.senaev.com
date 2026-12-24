@@ -1,5 +1,30 @@
 # Worklog
 
+## 2026-12-24 10:10 — The merge rules (step 2.1)
+
+Step 1.5 works in production: no restarts, no warnings or errors in the logs, the same file counts, and the
+smoke test passes. Only about 0.1–0.5% of the reads came from memory, because files stay there for just one
+second. The new dashboard rows are in Grafana, but nobody has looked at the drawn panels yet.
+
+The rules are in `senaev-utils/src/obsidianSync/`, not used yet. Reading the code of `obsidian-headless`
+0.0.14 again showed a rule that the design had missed: in the first sync of a device, a newer server file
+wins. Without it, a device with old files would upload them over newer ones in stage 5.
+
+Experiments with `diff-match-patch-es` 2.0.1:
+
+- With the rough comparison that today's client uses, a merge lost the server edit between several local edits
+  in two cases, and reported no dropped pieces. The normal comparison kept it in both.
+- When the server had deleted the edited line and a similar line was next to it, the edit went to that line
+  and counted as applied. For example, a tick on a deleted task went to the next task.
+
+Chosen by the agent:
+
+- The normal comparison instead of the rough one, although the results can differ from today's.
+- The history will keep the local text of every merge, because the count of dropped pieces does not show
+  every loss. Merges are rare, so it costs little.
+- Where a device has a folder and the server a file with the same name, the server file is saved as a
+  conflicted copy. Today it is rejected.
+
 ## 2026-12-24 09:30 — The store keeps files in memory for one second (step 1.5)
 
 Step 1.4c works in production: no restarts, no warnings or errors in the logs, the same file counts, and the
