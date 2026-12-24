@@ -25,6 +25,11 @@ and `checks-passed`; the same comment without a change in the review gave nothin
 The user proposed to name the reviewed commit in the message: a result of an older push can come
 after a new push. The messages about checks and reviews end with the short commit.
 
+The user then asked not to send a result of an older commit at all (2026-12-24). The checks already
+worked so. The event of a comment does not have the newest commit of the pull request, so the
+workflow adds the pull request as `commentPullRequest`. The error comments of Codex name no commit,
+so these are always sent.
+
 ## 2026-12-24 08:20 — The new workflow runs; failed and cancelled deploys seen for real
 
 The user merged the new workflow (PR #621). Its first two runs, the merge of #621 and its deploy,

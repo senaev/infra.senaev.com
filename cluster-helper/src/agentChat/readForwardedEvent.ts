@@ -27,10 +27,7 @@ type EventName =
 export type AgentChatEvent = {
     event: EventName;
     pullRequestNumber: unknown;
-    /**
-     * The commit of the checks or of the review, `null` for another event: a newer commit can
-     * already be in the pull request.
-     */
+    /** The commit of the checks or of the review, `null` for another event. */
     commit: unknown;
     agentChat: string;
 };
@@ -139,8 +136,9 @@ function readDeployWorkflowRun(payload: JsonObject, commitPullRequests: unknown)
     }
 }
 
-function readCodexReview(payload: JsonObject): PullRequestEvent | undefined {
+function readCodexReview(payload: JsonObject, commentPullRequest: unknown): PullRequestEvent | undefined {
     const comment = toObject(payload.comment);
+    const pullRequest = toObject(commentPullRequest);
 
     if (getLogin(comment.user) !== CODEX_LOGIN) {
         return undefined;
@@ -156,10 +154,14 @@ function readCodexReview(payload: JsonObject): PullRequestEvent | undefined {
         return undefined;
     }
 
+    // A pull request with a newer commit gets the review of that commit.
+    if (result.commit !== null && result.commit !== toObject(pullRequest.head).sha) {
+        return undefined;
+    }
+
     return {
         ...result,
-        // GitHub sends a comment of a pull request as a comment of an issue.
-        pullRequest: toObject(payload.issue),
+        pullRequest,
     };
 }
 
@@ -174,7 +176,7 @@ function readPullRequestEvent(body: JsonObject): PullRequestEvent | undefined {
     case 'workflow_run':
         return readDeployWorkflowRun(payload, body.commitPullRequests);
     case 'issue_comment':
-        return readCodexReview(payload);
+        return readCodexReview(payload, body.commentPullRequest);
     default:
         return undefined;
     }
@@ -182,8 +184,9 @@ function readPullRequestEvent(body: JsonObject): PullRequestEvent | undefined {
 
 /**
  * Reads an event that a workflow forwarded as it got it from GitHub:
- * `{ eventName, payload, commitPullRequests }`, where `commitPullRequests` are the pull requests of
- * the commit of a `workflow_run`. Returns `undefined` when no agent chat has to know about it.
+ * `{ eventName, payload, commitPullRequests, commentPullRequest }`. `commitPullRequests` are the pull
+ * requests of the commit of a `workflow_run`, `commentPullRequest` is the one of an `issue_comment`.
+ * Returns `undefined` when no agent chat has to know about it.
  */
 export function readForwardedEvent(body: JsonObject): AgentChatEvent | undefined {
     const pullRequestEvent = readPullRequestEvent(body);

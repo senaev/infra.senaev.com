@@ -71,14 +71,26 @@ function createComment(comment: object = {}) {
         eventName: 'issue_comment',
         payload: {
             action: 'created',
-            issue: PULL_REQUEST,
             comment: {
                 user: { login: 'chatgpt-codex-connector[bot]' },
                 body: 'Codex Review: Something went wrong.',
                 ...comment,
             },
         },
+        commentPullRequest: PULL_REQUEST,
     };
+}
+
+function createCodexReview(commit: string) {
+    const state = JSON.stringify({
+        code_review: {
+            commit_sha: commit,
+            has_any_findings: false,
+            status: 'completed',
+        },
+    });
+
+    return createComment({ body: `<!-- codex-review-state:v1 ${state} -->` });
 }
 
 describe('readForwardedEvent', () => {
@@ -114,6 +126,10 @@ describe('readForwardedEvent', () => {
         [
             'checks-failed',
             createChecks({ conclusion: 'failure' }),
+        ],
+        [
+            'codex-review-clean',
+            createCodexReview('def'),
         ],
         [
             'codex-review-failed',
@@ -161,6 +177,10 @@ describe('readForwardedEvent', () => {
         [
             'the checks of a commit that is no longer the newest one',
             createChecks({ head_sha: 'old' }),
+        ],
+        [
+            'the review of a commit that is no longer the newest one',
+            createCodexReview('old'),
         ],
         [
             'cancelled checks',

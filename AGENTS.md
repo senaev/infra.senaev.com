@@ -136,8 +136,8 @@ When the body of your pull request has the marker of your chat, the chat gets a 
 - the pull request was merged;
 - after the merge, the deployment from `main` succeeded, failed or was cancelled.
 
-The messages about checks and reviews name the commit: ignore a message about an older commit than
-your last push. The findings are not in the message: read them in the pull request.
+There is no message about the checks or the review of a commit that is no longer the newest one in
+the pull request. The findings are not in the message: read them in the pull request.
 
 Do not wait for these events or monitor them: end your turn and continue when the message arrives.
 Codex can stay silent, so after you request a review, start one background timer for 10 minutes and

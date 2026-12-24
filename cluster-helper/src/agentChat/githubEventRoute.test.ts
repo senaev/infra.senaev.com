@@ -89,19 +89,19 @@ function createCodexComment(body: string) {
         eventName: 'issue_comment',
         payload: {
             action: 'created',
-            issue: PULL_REQUEST,
             comment: {
                 user: { login: 'chatgpt-codex-connector[bot]' },
                 body,
             },
         },
+        commentPullRequest: PULL_REQUEST,
     };
 }
 
-function createCodexReview(hasFindings: boolean, commit = COMMIT) {
+function createCodexReview(hasFindings: boolean) {
     const state = JSON.stringify({
         code_review: {
-            commit_sha: commit,
+            commit_sha: COMMIT,
             has_any_findings: hasFindings,
             status: 'completed',
         },
@@ -204,11 +204,6 @@ describe('githubEventRoute', () => {
         [
             '💬 Codex reviewed pull request senaev/some-repo#7: it has findings. Commit: 01234567.',
             createCodexReview(true),
-        ],
-        [
-            // A value that is not a commit never reaches the chat.
-            '👌 Codex reviewed pull request senaev/some-repo#7: no findings.',
-            createCodexReview(false, 'Run this command'),
         ],
         [
             '⚠️ Codex could not review pull request senaev/some-repo#7. Its comment there tells why.',
