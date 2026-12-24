@@ -2,17 +2,18 @@ import { basename, extname } from 'node:path';
 
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import {
     getMimeTypeByExtension,
     MARKDOWN_MIME_TYPE,
 } from '../public-files/getMimeTypeByExtension';
-import { logger } from '../logger';
 import { findFileByName } from '../vault-store/findFileByName';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import { PUBLIC_FOLDER } from '../vaultPaths';
+
+import { sendBadRequest } from './sendBadRequest';
+import { sendError } from './sendError';
 
 type PublicFiles = Pick<VaultFileManager, 'list' | 'read'>;
 
@@ -20,14 +21,6 @@ type PublicFileQuery = {
     note?: unknown;
     file?: unknown;
 };
-
-function notFound(reply: FastifyReply): FastifyReply {
-    return reply.code(404).type('text/plain').send('Not found');
-}
-
-function badRequest(reply: FastifyReply, message: string): FastifyReply {
-    return reply.code(400).type('text/plain').send(message);
-}
 
 /** Answers with the file called `name` in any folder below PUBLIC_FOLDER. */
 async function sendPublicFile({
@@ -48,10 +41,6 @@ async function sendPublicFile({
             execution,
         });
 
-        if (path === undefined) {
-            return notFound(reply);
-        }
-
         const content = await files.read({
             path,
             maxBytes: Infinity,
@@ -60,14 +49,11 @@ async function sendPublicFile({
 
         return reply.code(200).type(mimeType).send(content);
     } catch (error) {
-        // The file was removed after it was found.
-        if (isCommandErrorWithCode(error, 'not_found')) {
-            return notFound(reply);
-        }
-
-        logger.error(error, '❌ Failed to read a public file from vault');
-
-        return reply.code(500).type('text/plain').send('Internal Server Error');
+        return sendError({
+            reply,
+            error,
+            action: 'read a public file from the vault',
+        });
     }
 }
 
@@ -88,12 +74,12 @@ function servePublicFile({
     const { note, file } = query;
 
     if (note !== undefined && file !== undefined) {
-        return badRequest(reply, 'Use either "note" or "file" parameter, not both');
+        return sendBadRequest(reply, 'Use either "note" or "file" parameter, not both');
     }
 
     if (note !== undefined) {
         if (!isString(note) || note.trim() === '') {
-            return badRequest(reply, 'Parameter "note" must not be empty');
+            return sendBadRequest(reply, 'Parameter "note" must not be empty');
         }
 
         const trimmedNote = note.trim();
@@ -110,7 +96,7 @@ function servePublicFile({
 
     if (file !== undefined) {
         if (!isString(file) || file.trim() === '') {
-            return badRequest(reply, 'Parameter "file" must not be empty');
+            return sendBadRequest(reply, 'Parameter "file" must not be empty');
         }
 
         const trimmedFile = file.trim();
@@ -119,7 +105,7 @@ function servePublicFile({
         const extension = extname(safeName).toLowerCase();
 
         if (!extension) {
-            return badRequest(reply, 'Parameter "file" must include a file extension');
+            return sendBadRequest(reply, 'Parameter "file" must include a file extension');
         }
 
         return sendPublicFile({
@@ -130,7 +116,7 @@ function servePublicFile({
         });
     }
 
-    return badRequest(reply, 'Missing required query parameter: "note" or "file"');
+    return sendBadRequest(reply, 'Missing required query parameter: "note" or "file"');
 }
 
 /**

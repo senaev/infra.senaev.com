@@ -17,6 +17,9 @@ Chosen by the agent:
 - When several public files have the same name, the first path in alphabetical order is served. Before, it
   depended on the order on the disk.
 
+Asked by the owner in the review (#615): reuse the existing error answers. `sendError` and `sendBadRequest`
+of the diary routes are shared now, so the public file routes answer errors as JSON, not as plain text.
+
 ## 2026-12-23 22:40 — Reminders, job search and diary tracking items use the store (step 1.4a)
 
 After the faster link search (#611), the same test in the real vault took 7.3 s for the delete (21.9 s
