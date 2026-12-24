@@ -48,15 +48,15 @@ function createEventMessage(repository: string, fields: Record<string, unknown>)
 
     switch (event) {
     case 'pull-request-approved':
-        return `Pull request ${pullRequest} was approved.`;
+        return `👍 Pull request ${pullRequest} was approved.`;
     case 'pull-request-merged':
-        return `Pull request ${pullRequest} was merged.`;
+        return `🔀 Pull request ${pullRequest} was merged.`;
     case 'deploy-succeeded':
-        return `The deploy of pull request ${pullRequest} succeeded.`;
+        return `✅ The deploy of pull request ${pullRequest} succeeded.`;
     case 'deploy-failed':
-        return `The deploy of pull request ${pullRequest} failed.`;
+        return `❌ The deploy of pull request ${pullRequest} failed.`;
     case 'deploy-cancelled':
-        return `The deploy of pull request ${pullRequest} was cancelled. The next deploy includes its changes.`;
+        return `⏭️ The deploy of pull request ${pullRequest} was cancelled. The next deploy includes its changes.`;
     default:
         return undefined;
     }
