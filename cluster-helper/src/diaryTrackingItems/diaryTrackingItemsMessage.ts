@@ -20,9 +20,16 @@ const VALUES_PER_ROW = 6;
 /** `diary_score-mood` gives `mood`, which keeps the button data short. */
 const SCORE_PROPERTY_PREFIX = diaryScoreProperty('');
 
+/** Stands in the button data for the value of a button that clears its score. */
+const CLEAR_VALUE = '-';
+
+/** The emoji that a score name can start with, e.g. `🙂 Mood`. */
+const LEADING_EMOJI = /^\p{Extended_Pictographic}\S*\s+/u;
+
 export type DiaryTrackingItemButtonPress =
-    | { kind: 'value'; date: DateString; id: string; value: Integer }
-    /** The button with the name of a score, above its values. */
+    /** A value of an empty score, or `null`: the button of a set score, which clears it. */
+    | { kind: 'value'; date: DateString; id: string; value: Integer | null }
+    /** The button with the name of an empty score, above its values. */
     | { kind: 'name'; date: DateString; id: string };
 
 function callbackData(parts: readonly (string | number)[]): string {
@@ -41,6 +48,24 @@ function scoreName(id: string): string {
 
 function scoreButtons(date: DateString, score: DiaryTrackingItemState): InlineKeyboardButton[][] {
     const name = scoreName(score.id);
+
+    if (score.value !== null) {
+        const label = score.name.replace(LEADING_EMOJI, '');
+
+        return [
+            [
+                {
+                    text: `✅ ${label}: ${score.value}/${DIARY_SCORE_MAX}`,
+                    callback_data: callbackData([
+                        date,
+                        name,
+                        CLEAR_VALUE,
+                    ]),
+                },
+            ],
+        ];
+    }
+
     const values = Array.from({ length: DIARY_SCORE_MAX - DIARY_SCORE_MIN + 1 }, (_, index) => DIARY_SCORE_MIN + index);
     const rows: InlineKeyboardButton[][] = [
         [
@@ -97,17 +122,16 @@ function formatScoreExplanation({
     ].filter((section) => section !== '').join('\n\n');
 }
 
-/** The dated prompt and keyboard for the empty scores in `state`. */
+/** The dated prompt and the keyboard: the values of each empty score and one button for each set score. */
 export function formatDiaryTrackingItemsMessage(
     state: DiaryTrackingItemsState,
     explanation: DiaryTrackingItemExplanation | undefined
 ): { text: string; replyMarkup: InlineKeyboardMarkup } {
-    const empty = emptyDiaryTrackingItems(state);
     const heading = telegramBold(`Diary tracking, ${state.date}:`);
 
     return {
         text: explanation === undefined ? heading : `${heading}\n\n${formatScoreExplanation(explanation)}`,
-        replyMarkup: { inline_keyboard: empty.flatMap((score) => scoreButtons(state.date, score)) },
+        replyMarkup: { inline_keyboard: state.items.flatMap((score) => scoreButtons(state.date, score)) },
     };
 }
 
@@ -144,6 +168,15 @@ export function parseDiaryTrackingItemButton(data: string | undefined): DiaryTra
             kind: 'name',
             date,
             id,
+        };
+    }
+
+    if (value === CLEAR_VALUE) {
+        return {
+            kind: 'value',
+            date,
+            id,
+            value: null,
         };
     }
 

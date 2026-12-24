@@ -149,14 +149,14 @@ export async function readDiaryTrackingItemsMessageIdOfDay({
     return readDiaryTrackingItemsMessageId(frontmatter);
 }
 
-/** Sets a score of the daily note of `date`. Only a score that the daily note has can be set. */
+/** Sets a score of the daily note of `date`, or clears it with `null`. Only a score that the daily note has can be set. */
 export async function setDiaryTrackingItem({
     config, date, id, value, execution,
 }: {
     config: VaultToolsConfig;
     date: DateString;
     id: string;
-    value: Integer;
+    value: Integer | null;
     execution: CommandExecution;
 }): Promise<void> {
     const state = await readDiaryTrackingItemsState({

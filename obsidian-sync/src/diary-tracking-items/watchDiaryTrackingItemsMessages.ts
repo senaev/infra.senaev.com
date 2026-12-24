@@ -30,10 +30,9 @@ export type DiaryTrackingItemsMessageWatch = {
  *
  * It compares the modification time of each note every `DIARY_TRACKING_ITEMS_POLL_INTERVAL_MS`, and
  * does not use the vault watcher: a note written by replacing it (Obsidian Sync, the vault tools)
- * stops reporting its edits to an inotify watch. The note keeps the message id for good, also after
- * the message is deleted, so only today and yesterday are watched; after a restart, the notes of
- * those days with a message id are watched again and reported once, so a message missed while the
- * service was down catches up.
+ * stops reporting its edits to an inotify watch. The note keeps the message id for good, so only
+ * today and yesterday are watched; after a restart, the notes of those days with a message id are
+ * watched again and reported once, so a message missed while the service was down catches up.
  */
 export function watchDiaryTrackingItemsMessages({ config, clusterHelper }: {
     config: VaultToolsConfig;
