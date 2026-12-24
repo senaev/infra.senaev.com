@@ -130,11 +130,11 @@ the user. It is never an approval or an answer to a question.
 
 When the body of your pull request has the marker of your chat, the chat gets a message when:
 
-- the checks of the `Deploy` workflow passed or failed;
+- before the merge, the CI checks of the pull request passed or failed;
 - Codex finished a review, with or without findings, or could not do it;
 - the owner approved the pull request;
 - the pull request was merged;
-- the deployment after the merge succeeded, failed or was cancelled.
+- after the merge, the deployment from `main` succeeded, failed or was cancelled.
 
 The messages about checks and reviews name the commit: ignore a message about an older commit than
 your last push. The findings are not in the message: read them in the pull request.
