@@ -36,42 +36,42 @@ describe('choosePathConflictResolution', () => {
             path: 'data/app.json',
             local: OLDER,
             server: NEWER,
-            expected: 'keep_local',
+            expected: 'keep_local_version',
         },
         {
             name: 'keeps the local version of any other file, also when the server has a newer one',
             path: 'image.png',
             local: OLDER,
             server: NEWER,
-            expected: 'keep_local',
+            expected: 'keep_local_version',
         },
         {
             name: 'takes the server change of a file deleted here',
             path: 'note.md',
             local: DELETED,
             server: OLDER,
-            expected: 'take_server',
+            expected: 'take_server_version',
         },
         {
             name: 'keeps the local change of a file deleted on the server',
             path: 'note.md',
             local: OLDER,
             server: DELETED,
-            expected: 'keep_local',
+            expected: 'keep_local_version',
         },
         {
             name: 'renames the local file where the server has a folder',
             path: 'name',
             local: NEWER,
             server: FOLDER,
-            expected: 'rename_local_file',
+            expected: 'keep_server_folder_and_rename_local_file',
         },
         {
             name: 'renames the server file where this device has a folder',
             path: 'name',
             local: FOLDER,
             server: NEWER,
-            expected: 'rename_server_file',
+            expected: 'keep_local_folder_and_rename_server_file',
         },
     ])('$name', ({
         path, local, server, expected,
@@ -89,11 +89,11 @@ describe('choosePathConflictResolution', () => {
     it.each([
         {
             path: 'note.md',
-            whenLocalIsNewer: 'keep_local',
+            whenLocalIsNewer: 'keep_local_version',
         },
         {
             path: 'image.png',
-            whenLocalIsNewer: 'keep_local',
+            whenLocalIsNewer: 'keep_local_version',
         },
         {
             path: '.obsidian/app.json',
@@ -113,7 +113,7 @@ describe('choosePathConflictResolution', () => {
             isFirstSync: true,
         });
 
-        expect(withNewerServer).toBe('take_server');
+        expect(withNewerServer).toBe('take_server_version');
         expect(withNewerLocal).toBe(whenLocalIsNewer);
     });
 });

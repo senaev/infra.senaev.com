@@ -9,8 +9,8 @@ import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 const NEW_FILE_AGE: Milliseconds = 3 * MILLISECONDS_IN_MINUTE;
 
 export type MarkdownMerge =
-    | { result: 'take_server' }
-    | { result: 'keep_local' }
+    | { result: 'take_server_version' }
+    | { result: 'keep_local_version' }
     /** `droppedPieces`: how many pieces of the local change found no place in the server text. */
     | { result: 'merged'; text: string; droppedPieces: UnsignedInteger };
 
@@ -30,21 +30,21 @@ export function mergeMarkdown({
     now: UnixTimeMs;
 }): MarkdownMerge {
     if (local.text === '') {
-        return { result: 'take_server' };
+        return { result: 'take_server_version' };
     }
 
     if (server.text === '' || server.text === local.text || server.text === baseText) {
-        return { result: 'keep_local' };
+        return { result: 'keep_local_version' };
     }
 
     if (baseText === '') {
         const isNew = Math.abs(now - local.createdAt) < NEW_FILE_AGE;
 
         if (isNew || server.modifiedAt > local.modifiedAt) {
-            return { result: 'take_server' };
+            return { result: 'take_server_version' };
         }
 
-        return { result: 'keep_local' };
+        return { result: 'keep_local_version' };
     }
 
     const patches = patchMake(baseText, local.text);

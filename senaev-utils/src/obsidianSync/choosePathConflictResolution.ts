@@ -7,16 +7,16 @@ export type SyncItem =
     | { type: 'deleted' };
 
 export type PathConflictResolution =
-    | 'take_server'
+    | 'take_server_version'
     /** The local version stays, and is sent to the server. */
-    | 'keep_local'
+    | 'keep_local_version'
     /** See `mergeMarkdown`. */
     | 'merge_markdown'
     /** See `mergeSettings`. */
     | 'merge_settings'
     /** One side has a file where the other has a folder: the file gets the name of `conflictedCopyPath`. */
-    | 'rename_local_file'
-    | 'rename_server_file';
+    | 'keep_server_folder_and_rename_local_file'
+    | 'keep_local_folder_and_rename_server_file';
 
 function isMdPath(path: RelativePath): boolean {
     return path.toLowerCase().endsWith('.md');
@@ -41,23 +41,23 @@ export function choosePathConflictResolution({
 }): PathConflictResolution {
     // A change wins over a deletion.
     if (local.type === 'deleted') {
-        return 'take_server';
+        return 'take_server_version';
     }
 
     if (server.type === 'deleted') {
-        return 'keep_local';
+        return 'keep_local_version';
     }
 
     if (local.type === 'folder') {
-        return 'rename_server_file';
+        return 'keep_local_folder_and_rename_server_file';
     }
 
     if (server.type === 'folder') {
-        return 'rename_local_file';
+        return 'keep_server_folder_and_rename_local_file';
     }
 
     if (isFirstSync && server.modifiedAt > local.modifiedAt) {
-        return 'take_server';
+        return 'take_server_version';
     }
 
     if (isMdPath(path) && !isFirstSync) {
@@ -68,5 +68,5 @@ export function choosePathConflictResolution({
         return 'merge_settings';
     }
 
-    return 'keep_local';
+    return 'keep_local_version';
 }
