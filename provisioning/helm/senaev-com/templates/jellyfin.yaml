@@ -55,7 +55,7 @@ spec:
               readOnly: true
       containers:
         - name: jellyfin
-          image: lscr.io/linuxserver/jellyfin:10.11.6
+          image: lscr.io/linuxserver/jellyfin:10.11.11
           # Not privileged: the GPU comes from the Intel GPU device plugin (intel-gpu-plugin.yaml).
           # The linuxserver image starts as root, takes ownership of /config, then runs Jellyfin
           # as PUID through s6. Only the capabilities for that are kept.
