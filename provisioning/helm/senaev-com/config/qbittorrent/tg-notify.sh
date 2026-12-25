@@ -25,7 +25,7 @@ JSON=$(printf '{"event":"%s","name":"%s","category":"%s","tags":"%s","contentPat
   "$(json_escape "$SIZE_BYTES")" \
   "$(json_escape "$TRACKER")")
 
-# mTLS with the Secret qbittorrent-tls; curl reads the files on every call, so renewals need no restart.
+# mTLS with the client certificate of this qBittorrent; curl reads the files on every call, so renewals need no restart.
 until curl -fsS -X POST https://cluster-helper.senaev-com.svc.cluster.local:8443/qbittorrent/torrent-event \
   --cacert /etc/mtls/ca.crt \
   --cert /etc/mtls/tls.crt \

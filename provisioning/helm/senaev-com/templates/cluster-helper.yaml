@@ -78,7 +78,7 @@ spec:
               "name" $name
               "telegramChatId" $workspace.telegramChatId
               "domain" $workspace.domain
-              "qbittorrentMtlsName" (printf "%s.%s.svc.cluster.local" $workspace.qbittorrentServiceName $.Release.Namespace)
+              "qbittorrentMtlsName" (printf "%s-qbittorrent.%s.svc.cluster.local" $name $.Release.Namespace)
             ) }}
             {{- end }}
             - name: MEDIA_WORKSPACES

@@ -38,7 +38,7 @@ has a library.
 Login on the page https://qbittorrent.senaev.com/ with password from Qbittorrent output
 
 ```shell
-ssh $control_plane_user@$control_plane_ip "kubectl -n senaev-com logs deploy/qbittorrent | grep password"
+ssh $control_plane_user@$control_plane_ip "kubectl -n senaev-com logs deploy/ekb-qbittorrent | grep password"
 ```
 
 ### WebDAV

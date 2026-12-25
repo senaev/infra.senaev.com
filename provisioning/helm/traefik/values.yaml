@@ -26,7 +26,7 @@ ingressRoutes:
     namespace: senaev-com
     routes:
       - host: qbittorrent.senaev.com
-        service: qbittorrent
+        service: ekb-qbittorrent
         port: 9001
       - host: filebrowser.senaev.com
         service: filebrowser
@@ -107,7 +107,7 @@ ingressRoutes:
         service: jellyfin
         port: 8096
       - host: qbittorrent.senaev.ru
-        service: qbittorrent
+        service: ekb-qbittorrent
         port: 9001
       - host: filebrowser.senaev.ru
         service: filebrowser
