@@ -2,7 +2,7 @@ import {
     afterEach, beforeEach, expect, it, vi,
 } from 'vitest';
 
-import { searchProwlarr } from './prowlarr';
+import { downloadProwlarrRelease, searchProwlarr } from './prowlarr';
 
 vi.mock('./env', () => {
     return {
@@ -96,4 +96,48 @@ it('throws other errors', async () => {
     const result = searchProwlarr('query');
 
     await expect(result).rejects.toThrow('fetch failed');
+});
+
+function answerWithDownloadClients() {
+    const clientsResponse = Response.json([
+        {
+            id: 1,
+            name: 'first',
+        },
+        {
+            id: 7,
+            name: 'second',
+        },
+    ]);
+
+    fetchProwlarr.mockResolvedValueOnce(clientsResponse);
+}
+
+it('sends the release to the download client with the given name', async () => {
+    const downloadResponse = new Response();
+
+    answerWithDownloadClients();
+    fetchProwlarr.mockResolvedValueOnce(downloadResponse);
+
+    await downloadProwlarrRelease({ guid: 'release' }, 'second');
+
+    const { lastCall } = fetchProwlarr.mock;
+    const bodyText = String(lastCall?.[1]?.body);
+    const body: unknown = JSON.parse(bodyText);
+
+    expect(lastCall?.[0]).toBe('http://prowlarr/api/v1/search');
+    expect(body).toEqual({
+        guid: 'release',
+        downloadClientId: 7,
+    });
+});
+
+it('does not download when Prowlarr has no client with the given name', async () => {
+    answerWithDownloadClients();
+
+    const result = downloadProwlarrRelease({ guid: 'release' }, 'third');
+
+    await expect(result).rejects.toThrow('no download client with name=[third]');
+
+    expect(fetchProwlarr).toHaveBeenCalledOnce();
 });
