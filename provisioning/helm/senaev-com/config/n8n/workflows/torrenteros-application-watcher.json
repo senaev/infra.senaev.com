@@ -45,7 +45,6 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 10000,
-      "onError": "continueErrorOutput",
       "position": [
         -240,
         0
@@ -53,7 +52,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const { data, headers } = $input.first().json;\n\n// Browserless answers 200 even when the site itself fails, and puts the\n// status of the site in this header. An error page says nothing about the\n// applications, so report it and keep the saved state.\nconst siteStatus = headers?.['x-response-code'];\nif (Number(siteStatus) !== 200) {\n  return [{\n    json: {\n      text: `⚠️ Failed to check Torrenteros application page: the site answered with status ${siteStatus ?? 'unknown'}`,\n    },\n  }];\n}\n\n// The page is server-rendered; when applications are closed it contains\n// the Spanish text \"Las aplicaciones estan cerradas\" (Applications are\n// closed). Absence of that marker means the page changed - most likely\n// because applications opened.\nconst html = String(data ?? '');\nconst isClosed = /cerradas/i.test(html);\nconst available = html.length > 0 && !isClosed;\n\n// Persist state across executions (n8n workflow static data) so we only\n// notify once on the closed -> open transition, not on every 3-hour check\n// while it stays open. Closed checks never notify.\nconst staticData = $getWorkflowStaticData('global');\n// Not the old `wasAvailable` key: an error page could have set it to true,\n// which would hide the next real opening.\nconst wasAvailable = staticData.applicationsOpen === true;\nstaticData.applicationsOpen = available;\nstaticData.lastCheckedAt = new Date().toISOString();\n\nif (!available || wasAvailable) {\n  // Still closed, or already notified for this open window: stop here by\n  // returning no items so the downstream Telegram node does not run.\n  return [];\n}\n\nreturn [{\n  json: {\n    text: `\ud83c\udf89 Torrenteros applications are OPEN!\\nhttps://torrenteros.org/application\\nChecked at: ${staticData.lastCheckedAt}`,\n  },\n}];"
+        "jsCode": "const { data, headers } = $input.first().json;\n\n// Browserless answers 200 even when the site itself fails, and puts the\n// status of the site in this header. An error page says nothing about the\n// applications, so keep the saved state. A failed check only\n// fails the n8n execution: Telegram gets a message only about an opening.\nconst siteStatus = headers?.['x-response-code'];\nif (Number(siteStatus) !== 200) {\n  throw new Error(`The site answered with status ${siteStatus ?? 'unknown'}`);\n}\n\n// The page is server-rendered; when applications are closed it contains\n// the Spanish text \"Las aplicaciones estan cerradas\" (Applications are\n// closed). Absence of that marker means the page changed - most likely\n// because applications opened.\nconst html = String(data ?? '');\nconst isClosed = /cerradas/i.test(html);\nconst available = html.length > 0 && !isClosed;\n\n// Persist state across executions (n8n workflow static data) so we only\n// notify once on the closed -> open transition, not on every 3-hour check\n// while it stays open. Closed checks never notify.\nconst staticData = $getWorkflowStaticData('global');\n// Not the old `wasAvailable` key: an error page could have set it to true,\n// which would hide the next real opening.\nconst wasAvailable = staticData.applicationsOpen === true;\nstaticData.applicationsOpen = available;\nstaticData.lastCheckedAt = new Date().toISOString();\n\nif (!available || wasAvailable) {\n  // Still closed, or already notified for this open window: stop here by\n  // returning no items so the downstream Telegram node does not run.\n  return [];\n}\n\nreturn [{\n  json: {\n    text: `\ud83c\udf89 Torrenteros applications are OPEN!\\nhttps://torrenteros.org/application\\nChecked at: ${staticData.lastCheckedAt}`,\n  },\n}];"
       },
       "id": "check-availability",
       "name": "Check availability",
@@ -62,19 +61,6 @@
       "position": [
         -20,
         -80
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// The HTTP request to Browserless failed after retries (e.g. network\n// error, Cloudflare block, Browserless down). Always notify on error -\n// unlike the closed/open check, this path is not deduplicated, since each\n// failure is worth knowing about.\nconst item = $input.first().json;\nconst err = item.error ?? item;\nconst message = (err && err.message) ? err.message : JSON.stringify(err).slice(0, 300);\n\nreturn [{\n  json: {\n    text: `\u26a0\ufe0f Failed to check Torrenteros application page: ${message}`,\n  },\n}];"
-      },
-      "id": "format-error",
-      "name": "Format error message",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        -20,
-        120
       ]
     },
     {
@@ -121,28 +107,10 @@
             "type": "main",
             "index": 0
           }
-        ],
-        [
-          {
-            "node": "Format error message",
-            "type": "main",
-            "index": 0
-          }
         ]
       ]
     },
     "Check availability": {
-      "main": [
-        [
-          {
-            "node": "Notify Telegram",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Format error message": {
       "main": [
         [
           {
