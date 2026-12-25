@@ -1,7 +1,11 @@
 import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 
+import { parseMediaWorkspaces } from './mediaWorkspaces/parseMediaWorkspaces';
+
+const mediaWorkspacesText = requireEnv('MEDIA_WORKSPACES');
+
+export const MEDIA_WORKSPACES = parseMediaWorkspaces(mediaWorkspacesText);
 export const TG_TOKEN_SENAEV_COM_BOT = requireEnv('TG_TOKEN_SENAEV_COM_BOT');
-export const TG_MEDIA_SERVER_CHAT_ID = requireEnv('TG_MEDIA_SERVER_CHAT_ID');
 export const TG_CLUSTER_CHAT_ID = requireEnv('TG_CLUSTER_CHAT_ID');
 export const API_DOMAIN = requireEnv('API_DOMAIN');
 /** Comma-separated Yandex user IDs (session.user.user_id) that the Alisa webhook accepts. */

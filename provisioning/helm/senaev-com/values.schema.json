@@ -10,9 +10,35 @@
   "type": "object",
   "required": [
     "llmWorkspaces",
-    "llmSecrets"
+    "llmSecrets",
+    "mediaWorkspaces"
   ],
   "properties": {
+    "mediaWorkspaces": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{0,29}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "telegramChatId",
+          "domain"
+        ],
+        "properties": {
+          "telegramChatId": {
+            "description": "A string: Helm turns a large number into the exponent form",
+            "type": "string",
+            "pattern": "^-[0-9]+$"
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "llmSecrets": {
       "type": "object",
       "additionalProperties": false,

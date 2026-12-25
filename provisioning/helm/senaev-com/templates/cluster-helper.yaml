@@ -72,8 +72,17 @@ spec:
               value: {{ .Values.clusterHelper.mcpDomain }}
             - name: TG_CLUSTER_CHAT_ID
               value: {{ .Values.global.telegramClusterChatId | quote }}
-            - name: TG_MEDIA_SERVER_CHAT_ID
-              value: {{ .Values.global.telegramMediaServerChatId | quote }}
+            {{- $mediaWorkspaces := list }}
+            {{- range $name, $workspace := .Values.mediaWorkspaces }}
+            {{- $mediaWorkspaces = append $mediaWorkspaces (dict
+              "name" $name
+              "telegramChatId" $workspace.telegramChatId
+              "domain" $workspace.domain
+              "qbittorrentMtlsName" (printf "%s-qbittorrent.%s.svc.cluster.local" $name $.Release.Namespace)
+            ) }}
+            {{- end }}
+            - name: MEDIA_WORKSPACES
+              value: {{ $mediaWorkspaces | toJson | quote }}
             - name: TG_VPN_SUBSCRIPTION_CHAT_ID
               value: {{ .Values.global.telegramVpnSubscriptionChatId | quote }}
             - name: OBSIDIAN_TASKS_CHAT_ID

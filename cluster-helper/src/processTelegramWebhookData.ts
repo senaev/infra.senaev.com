@@ -4,9 +4,9 @@ import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { describeTelegramUpdate } from './describeTelegramUpdate';
 import {
+    MEDIA_WORKSPACES,
     OBSIDIAN_TASKS_CHAT_ID,
     TG_CLUSTER_CHAT_ID,
-    TG_MEDIA_SERVER_CHAT_ID,
     TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
     TRICKY_DAD_CHAT_ID,
 } from './env';
@@ -81,12 +81,17 @@ export async function processTelegramWebhookData({
             throw new Error(`❌ Received Telegram callback query with unknown button data=[${data}] in owner direct message chat`);
         }
 
-        if (chatIdStr !== TG_MEDIA_SERVER_CHAT_ID) {
+        const mediaWorkspace = MEDIA_WORKSPACES.find(({ telegramChatId }) => telegramChatId === chatIdStr);
+
+        if (!mediaWorkspace) {
             throw new Error(`❌ Received Telegram callback query from unexpected chat id=[${chatIdStr}]`);
         }
 
         logger.info(
-            { callbackQueryId: callback_query.id },
+            {
+                mediaWorkspace: mediaWorkspace.name,
+                callbackQueryId: callback_query.id,
+            },
             '🆕 Received callback query in media server chat'
         );
         await processMediaServerCallbackQuery({
@@ -130,9 +135,14 @@ export async function processTelegramWebhookData({
         throw new Error('❌ Telegram message chat has no id');
     }
 
-    if (chatIdStr === TG_MEDIA_SERVER_CHAT_ID) {
+    const mediaWorkspace = MEDIA_WORKSPACES.find(({ telegramChatId }) => telegramChatId === chatIdStr);
+
+    if (mediaWorkspace) {
         logger.info(
-            { messageId: message.message_id },
+            {
+                mediaWorkspace: mediaWorkspace.name,
+                messageId: message.message_id,
+            },
             '🆕 Received new message in media server chat'
         );
         await processMediaServerChatMessage({ message: message as TelegramMessage });

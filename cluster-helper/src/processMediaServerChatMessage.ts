@@ -7,7 +7,7 @@ import { TelegramMessage } from 'senaev-utils/src/utils/TelegramApi/types';
 import { escapeTelegramMarkdown } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import { type TelegramProgressMessage } from 'senaev-utils/src/utils/TelegramApi/startTelegramProgressMessage';
 
-import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
+import { TG_TOKEN_SENAEV_COM_BOT } from './env';
 import { logger } from './logger';
 import { parseTextOrAudioMessageFromTelegram } from './parseTextOrAudioMessageFromTelegram';
 import { searchProwlarr } from './prowlarr';
@@ -42,7 +42,7 @@ async function processMediaServerChatMessageInternal({ message, progress }: {
         logger.info({ query }, '👉 Searching torrents in Prowlarr');
 
         const progressMessage = startTelegramMarkdownProgressMessage({
-            chatId: TG_MEDIA_SERVER_CHAT_ID,
+            chatId: String(message.chat.id),
             replyToMessageId: message.message_id,
             buildText: (elapsedSeconds) => buildTorrentSearchProgressText({
                 elapsedSeconds,
@@ -155,7 +155,7 @@ export async function processMediaServerChatMessage({ message }: {
             logger.info({ responseMessage }, '👉 Sending response message');
             await sendTelegramMessage({
                 token: TG_TOKEN_SENAEV_COM_BOT,
-                chatId: TG_MEDIA_SERVER_CHAT_ID,
+                chatId: String(message.chat.id),
                 text: escapeTelegramMarkdown(responseMessage),
                 replyToMessageId: message.message_id,
             });
@@ -177,7 +177,7 @@ export async function processMediaServerChatMessage({ message }: {
         logger.info('👉 Sending error message');
         await sendTelegramMessage({
             token: TG_TOKEN_SENAEV_COM_BOT,
-            chatId: TG_MEDIA_SERVER_CHAT_ID,
+            chatId: String(message.chat.id),
             text: escapeTelegramMarkdown(errorMessage),
             replyToMessageId: message.message_id,
         });

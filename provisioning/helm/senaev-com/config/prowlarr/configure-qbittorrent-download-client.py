@@ -243,7 +243,7 @@ def build_qbittorrent_client(api_key: str, current: dict[str, Any] | None) -> di
     client["enable"] = True
     client["priority"] = 1
 
-    set_field(client, "host", "qbittorrent")
+    set_field(client, "host", "ekb-qbittorrent")
     set_field(client, "port", int(get_required_env("QBITTORRENT_WEBUI_PORT")))
     set_field(client, "useSsl", False)
     set_field(client, "urlBase", "")

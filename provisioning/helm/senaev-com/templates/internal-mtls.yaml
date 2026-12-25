@@ -69,12 +69,12 @@ spec:
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: qbittorrent-tls
+  name: ekb-qbittorrent-tls
   namespace: {{ .Release.Namespace }}
 spec:
-  secretName: qbittorrent-tls
+  secretName: ekb-qbittorrent-tls
   dnsNames:
-    - qbittorrent.{{ .Release.Namespace }}.svc.cluster.local
+    - ekb-qbittorrent.{{ .Release.Namespace }}.svc.cluster.local
   usages:
     - digital signature
     - client auth

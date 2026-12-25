@@ -8,7 +8,7 @@ import {
 } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
-    ALERTMANAGER, N8N, OBSIDIAN_SYNC, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, OBSIDIAN_SYNC, TRAEFIK, VPN_SUBSCRIPTION,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
@@ -40,7 +40,20 @@ vi.mock('./dailyOverview/sendDailyOverview', () => {
 vi.mock('./env', () => {
     return {
         TG_TOKEN_SENAEV_COM_BOT: 'bot-token',
-        TG_MEDIA_SERVER_CHAT_ID: 'media-chat',
+        MEDIA_WORKSPACES: [
+            {
+                name: 'first',
+                telegramChatId: 'first-media-chat',
+                domain: 'first.test',
+                qbittorrentMtlsName: 'first-qbittorrent.test',
+            },
+            {
+                name: 'second',
+                telegramChatId: 'second-media-chat',
+                domain: 'second.test',
+                qbittorrentMtlsName: 'second-qbittorrent.test',
+            },
+        ],
     };
 });
 
@@ -85,6 +98,7 @@ let otherServiceClient: MtlsClient;
 let obsidianSyncClient: MtlsClient;
 let alertmanagerClient: MtlsClient;
 let qbittorrentClient: MtlsClient;
+let secondQbittorrentClient: MtlsClient;
 let n8nClient: MtlsClient;
 let traefikClient: MtlsClient;
 let serverFiles: TlsFiles;
@@ -164,7 +178,8 @@ beforeAll(async () => {
     otherServiceClient = createClient(issueTestCertificateResult2);
     obsidianSyncClient = await createCallerClient(OBSIDIAN_SYNC);
     alertmanagerClient = await createCallerClient(ALERTMANAGER);
-    qbittorrentClient = await createCallerClient(QBITTORRENT);
+    qbittorrentClient = await createCallerClient('first-qbittorrent.test');
+    secondQbittorrentClient = await createCallerClient('second-qbittorrent.test');
     n8nClient = await createCallerClient(N8N);
     traefikClient = await createCallerClient(TRAEFIK);
 });
@@ -193,6 +208,7 @@ afterAll(async () => {
         obsidianSyncClient.close(),
         alertmanagerClient.close(),
         qbittorrentClient.close(),
+        secondQbittorrentClient.close(),
         n8nClient.close(),
         traefikClient.close(),
         server.close(),
@@ -256,16 +272,35 @@ describe('the mTLS server of cluster-helper', () => {
         expect(sendTelegramMessage).not.toHaveBeenCalled();
     });
 
-    it('posts a torrent event from qBittorrent to the media server chat', async () => {
+    it('posts a torrent event to the chat of the media workspace of its qBittorrent', async () => {
         const request = postJson(TORRENT_EVENT);
-        const response = await qbittorrentClient.fetch('/qbittorrent/torrent-event', request);
-        const expectedMessage = expect.objectContaining({
-            chatId: 'media-chat',
-            token: 'bot-token',
-        });
+        const responses = [
+            await qbittorrentClient.fetch('/qbittorrent/torrent-event', request),
+            await secondQbittorrentClient.fetch('/qbittorrent/torrent-event', request),
+        ];
 
-        expect(response.status).toBe(204);
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(expectedMessage);
+        const statuses = responses.map(({ status }) => status);
+
+        expect(statuses).toEqual([
+            204,
+            204,
+        ]);
+        expect(sendTelegramMessage.mock.calls).toEqual([
+            [
+                {
+                    chatId: 'first-media-chat',
+                    token: 'bot-token',
+                    text: expect.stringContaining('https://qbittorrent.first.test/') as string,
+                },
+            ],
+            [
+                {
+                    chatId: 'second-media-chat',
+                    token: 'bot-token',
+                    text: expect.stringContaining('https://qbittorrent.second.test/') as string,
+                },
+            ],
+        ]);
     });
 
     it('refuses the torrent event to Alertmanager and the alerts to qBittorrent', async () => {

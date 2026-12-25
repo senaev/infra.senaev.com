@@ -16,6 +16,13 @@ nextjs:
     limits:
       memory: 256Mi
 
+# Media servers, each with its own Telegram chat.
+# The values of the `ekb` services are still at the top level below.
+mediaWorkspaces:
+  ekb:
+    telegramChatId: "-1003923897462"
+    domain: senaev.ru
+
 webdavSenaevRu:
   enabled: true
   vps: senaev-media

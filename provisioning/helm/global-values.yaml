@@ -17,7 +17,6 @@ global:
       group: cert-manager.io
 
   telegramClusterChatId: "-1003971743999"
-  telegramMediaServerChatId: "-1003923897462"
   telegramVpnSubscriptionChatId: "-1003702952069"
   obsidianTasksChatId: "-5365516821"
   trickyDadChatId: "-5242876030"
