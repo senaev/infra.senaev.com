@@ -34,12 +34,17 @@ A score button press takes about 7.5 s: each obsidian-sync call walks the whole 
 
 ## Plan
 
-This project starts after the [own Obsidian sync](../2026-12-23-12-29-own-obsidian-sync/README.md)
-project is finished. The details of each step are decided when it starts.
+The owner started the first step on 2026-12-25, before the own Obsidian sync project is finished. The
+details of each step are decided when it starts.
 
 - [ ] **Standard check notes.** Give check notes a fixed body, like score notes, so that the code reads
-  the description of a check (what counts as done) from its note. Parse and validate it in senaev-utils
-  and migrate the existing check notes.
+  the description of a check (what counts as done) from its note. The owner's decisions (2026-12-25):
+  - Each check has its own note, like a score. A check now defined in a person, wiki or topic note
+    (7 of the 15) moves to a new note in `@senaev/habits/` that links to it.
+  - The body is minimal: `# <title>`, `## Key question` (one yes or no question) and `## Criteria`
+    (what counts as done, when skipping is fine). Other sections, such as dated logs, may follow.
+  - [ ] Parser in senaev-utils: `diaryCheckNote.ts`, sharing the note reader with score notes (`diaryTrackingNote.ts`)
+  - [ ] Migrate the 15 check notes; the owner reviews the text before it is written
 - [ ] **Checks in Telegram.** Add the empty checks to the diary tracking message, with buttons that work
   the same way as the score buttons: set a value, change it, clear it.
 - [ ] **Scores for a second person.** Scores of the owner's wife in the owner's daily notes, as their own
