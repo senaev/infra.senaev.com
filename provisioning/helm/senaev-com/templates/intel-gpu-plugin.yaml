@@ -37,8 +37,8 @@ spec:
           args:
             # The host /dev is mounted at /host/dev.
             - -prefix=/host
-            # Containers that can use the GPU at once: Jellyfin, and Unmanic and llm-server
-            # when they move to the plugin.
+            # Containers that can use the GPU at once: Jellyfin, and llm-server when it moves
+            # to the plugin.
             - -shared-dev-num=3
           env:
             - name: NODE_NAME
