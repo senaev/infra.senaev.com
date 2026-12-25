@@ -29,10 +29,9 @@ GPU device plugin (`provisioning/helm/senaev-com/templates/intel-gpu-plugin.yaml
 `Pending` with `Insufficient gpu.intel.com/i915`, check that the plugin pod runs on the node and
 that the node's GPU driver is `i915` (with `xe`, the resource is `gpu.intel.com/xe`).
 
-Add two libraries as "Home Videos and Photos" (to preserve folder structure):
-
-- /media/downloads/completed
-- /media/never_remove
+On a new server, `provisioning/helm/senaev-com/config/jellyfin/init-config.sh` adds the two libraries
+as "Home Videos and Photos" (to preserve folder structure). It adds nothing when the server already
+has a library.
 
 ### Qbittorrent
 

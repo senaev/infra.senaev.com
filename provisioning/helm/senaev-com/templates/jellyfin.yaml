@@ -7,6 +7,8 @@ metadata:
 data:
   encoding.xml: |
 {{ .Files.Get "config/jellyfin/encoding.xml" | indent 4 }}
+  init-config.sh: |
+{{ .Files.Get "config/jellyfin/init-config.sh" | indent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -17,6 +19,9 @@ metadata:
     app: jellyfin
 spec:
   replicas: 1
+  strategy:
+    # Two pods must not use the same database, above all while a new version migrates it.
+    type: Recreate
   selector:
     matchLabels:
       app: jellyfin
@@ -25,7 +30,7 @@ spec:
       labels:
         app: jellyfin
       annotations:
-        checksum/encoding: {{ .Files.Get "config/jellyfin/encoding.xml" | sha256sum }}
+        checksum/config: {{ (.Files.Glob "config/jellyfin/*").AsConfig | sha256sum }}
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -38,15 +43,14 @@ spec:
       nodeSelector:
         vps: {{ .Values.jellyfin.vps }}
       initContainers:
-        # A copy, not a mount: Jellyfin writes to encoding.xml on every start.
-        - name: init-encoding-config
+        - name: init-config
           image: busybox:1.37.0-uclibc
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
               add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
-          command: ["install", "-o", "1000", "-g", "1000", "-m", "644", "/provisioned/encoding.xml", "/config/encoding.xml"]
+          command: ["sh", "/provisioned/init-config.sh"]
           volumeMounts:
             - name: config
               mountPath: /config
@@ -55,7 +59,7 @@ spec:
               readOnly: true
       containers:
         - name: jellyfin
-          image: lscr.io/linuxserver/jellyfin:10.11.11
+          image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls65
           # Not privileged: the GPU comes from the Intel GPU device plugin (intel-gpu-plugin.yaml).
           # The linuxserver image starts as root, takes ownership of /config, then runs Jellyfin
           # as PUID through s6. Only the capabilities for that are kept.
