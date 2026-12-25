@@ -23,6 +23,7 @@ import {
 import {
     API_DOMAIN,
     JOB_SEARCH_FRAMEWORK_CHAT_ID,
+    MEDIA_WORKSPACES,
     TG_CLUSTER_CHAT_ID,
     TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
     TG_TOKEN_SENAEV_COM_BOT,
@@ -34,7 +35,6 @@ import {
     CLAUDE_CODE_PROMPT_API_URL,
     CODE_TOOLS_URL,
     CODEX_PROMPT_API_URL,
-    MEDIA_SERVER_HELPER_URL,
     NODE_SHELL_URL,
     OBSIDIAN_SYNC_URL,
 } from './mtlsServiceUrls';
@@ -96,7 +96,12 @@ export async function run(): Promise<void> {
     const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
     const codeToolsClient = createServiceClient(CODE_TOOLS_URL, undefined);
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
-    const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL, undefined);
+    const mediaServerHelpers = MEDIA_WORKSPACES.map(({ name, mediaServerHelperUrl }) => {
+        return {
+            workspaceName: name,
+            client: createServiceClient(mediaServerHelperUrl, undefined),
+        };
+    });
     const nodeShellClient = createServiceClient(NODE_SHELL_URL, undefined);
     // They answer only when the prompt ends, which can take up to an hour.
     const claudeCodeClient = createServiceClient(CLAUDE_CODE_PROMPT_API_URL, PROMPT_API_RESPONSE_TIMEOUT_MS);
@@ -198,12 +203,16 @@ export async function run(): Promise<void> {
     // Before the servers and the clients close: it reports the stopped round to Telegram.
     subscribeShutdown(() => jobSearchRound.stop());
 
-    await startTorrentOutboxProcessor({
-        client: mediaServerHelperClient,
-        subscribeShutdown,
-    });
-    logger.info('✅ Torrent outbox processor started');
-    logStartupStep('torrent outbox processor started');
+    for (const { workspaceName, client } of mediaServerHelpers) {
+        await startTorrentOutboxProcessor({
+            workspaceName,
+            client,
+            subscribeShutdown,
+        });
+    }
+
+    logger.info('✅ Torrent outbox processors started');
+    logStartupStep('torrent outbox processors started');
 
     alertingHeartbeatMonitor.start();
 

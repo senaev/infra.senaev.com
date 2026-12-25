@@ -12,19 +12,22 @@ import { logger } from './logger';
 
 type MediaServerHelperClient = Pick<MtlsClient, 'fetch'>;
 
-const TORRENT_OUTBOX_DIR = '/torrent-outbox';
+/** Has one directory for each media workspace, so an unreachable server does not block the others. */
+const TORRENT_OUTBOX_DIR = '/persistent-state/torrent-outbox';
 const RETRY_INTERVAL_MS = 5_000;
 const DELIVERY_TIMEOUT_MS = 30_000;
 
 type EnqueueTorrentFileInput = {
+    workspaceName: string;
     buffer: Buffer;
     fileName: string;
 };
 
 export async function enqueueTorrentFile(input: EnqueueTorrentFileInput): Promise<string> {
     const id = randomUUID();
-    const tempDir = join(TORRENT_OUTBOX_DIR, `.${id}.tmp`);
-    const targetDir = join(TORRENT_OUTBOX_DIR, id);
+    const outboxDir = join(TORRENT_OUTBOX_DIR, input.workspaceName);
+    const tempDir = join(outboxDir, `.${id}.tmp`);
+    const targetDir = join(outboxDir, id);
 
     await mkdir(tempDir, { recursive: true });
     const fileName2 = sanitizeFileName(input.fileName);
@@ -36,14 +39,20 @@ export async function enqueueTorrentFile(input: EnqueueTorrentFileInput): Promis
     return id;
 }
 
-/** Delivers the queued files through the mTLS client of media-server-helper until the shutdown. */
+/**
+ * Delivers the queued files of one media workspace through the mTLS client of its
+ * media-server-helper until the shutdown.
+ */
 export async function startTorrentOutboxProcessor({
-    client, subscribeShutdown,
+    workspaceName, client, subscribeShutdown,
 }: {
+    workspaceName: string;
     client: MediaServerHelperClient;
     subscribeShutdown: (close: () => void) => void;
 }): Promise<void> {
-    await mkdir(TORRENT_OUTBOX_DIR, { recursive: true });
+    const outboxDir = join(TORRENT_OUTBOX_DIR, workspaceName);
+
+    await mkdir(outboxDir, { recursive: true });
 
     // Only to end the sleep between two passes at once.
     const sleepAbortController = new AbortController();
@@ -51,13 +60,23 @@ export async function startTorrentOutboxProcessor({
     subscribeShutdown(() => {
         sleepAbortController.abort();
     });
-    void runTorrentOutboxProcessor(client, sleepAbortController.signal);
+    void runTorrentOutboxProcessor({
+        outboxDir,
+        client,
+        signal: sleepAbortController.signal,
+    });
 }
 
-async function runTorrentOutboxProcessor(client: MediaServerHelperClient, signal: AbortSignal): Promise<void> {
+async function runTorrentOutboxProcessor({
+    outboxDir, client, signal,
+}: {
+    outboxDir: string;
+    client: MediaServerHelperClient;
+    signal: AbortSignal;
+}): Promise<void> {
     while (!signal.aborted) {
         try {
-            await processTorrentOutbox(client);
+            await processTorrentOutbox(client, outboxDir);
             await setTimeout(RETRY_INTERVAL_MS, undefined, { signal });
         } catch (error) {
             if (signal.aborted) {
@@ -69,31 +88,32 @@ async function runTorrentOutboxProcessor(client: MediaServerHelperClient, signal
     }
 }
 
-async function processTorrentOutbox(client: MediaServerHelperClient): Promise<void> {
-    const entries = await readdir(TORRENT_OUTBOX_DIR, { withFileTypes: true });
+async function processTorrentOutbox(client: MediaServerHelperClient, outboxDir: string): Promise<void> {
+    const entries = await readdir(outboxDir, { withFileTypes: true });
     const itemNames = entries
         .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
         .map((entry) => entry.name)
         .sort();
 
     for (const itemName of itemNames) {
-        await processTorrentOutboxItem(client, itemName);
+        const itemDir = join(outboxDir, itemName);
+
+        await processTorrentOutboxItem(client, itemDir);
     }
 }
 
-async function processTorrentOutboxItem(client: MediaServerHelperClient, itemName: string): Promise<void> {
-    const itemDir = join(TORRENT_OUTBOX_DIR, itemName);
+async function processTorrentOutboxItem(client: MediaServerHelperClient, itemDir: string): Promise<void> {
     const [fileName] = await readdir(itemDir);
 
     if (!fileName) {
-        throw new Error(`Queued torrent item has no file: id=[${itemName}]`);
+        throw new Error(`Queued torrent item has no file: directory=[${itemDir}]`);
     }
 
     const joinedPath = join(itemDir, fileName);
     const payload = await readFile(joinedPath);
 
     logger.info({
-        itemName,
+        itemDir,
         fileName,
     }, '📤 Sending queued torrent file to media-server-helper');
 
@@ -117,5 +137,5 @@ async function processTorrentOutboxItem(client: MediaServerHelperClient, itemNam
         recursive: true,
         force: true,
     });
-    logger.info({ itemName }, '✅ Delivered queued torrent file and removed outbox item');
+    logger.info({ itemDir }, '✅ Delivered queued torrent file and removed outbox item');
 }

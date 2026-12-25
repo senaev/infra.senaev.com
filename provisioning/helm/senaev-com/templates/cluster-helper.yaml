@@ -38,6 +38,10 @@ spec:
             - sh
             - -c
             - |
+              # The torrent files queued before the outbox had one directory for each media workspace.
+              # Remove this with the torrent-outbox volume when /torrent-outbox is empty.
+              mkdir -p /persistent-state/torrent-outbox/ekb
+              find /torrent-outbox -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec mv {} /persistent-state/torrent-outbox/ekb/ \;
               for dir in /torrent-outbox /persistent-state; do
                 mkdir -p "$dir"
                 chown -R 1000:1000 "$dir"
@@ -79,6 +83,7 @@ spec:
               "telegramChatId" $workspace.telegramChatId
               "domain" $workspace.domain
               "qbittorrentMtlsName" (printf "%s-qbittorrent.%s.svc.cluster.local" $name $.Release.Namespace)
+              "mediaServerHelperUrl" (printf "https://%s-media-server-helper.%s.svc.cluster.local:8443" $name $.Release.Namespace)
             ) }}
             {{- end }}
             - name: MEDIA_WORKSPACES

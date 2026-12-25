@@ -24,8 +24,11 @@ interface SearchProgress {
     message?: TelegramProgressMessage;
 }
 
-async function processMediaServerChatMessageInternal({ message, progress }: {
+async function processMediaServerChatMessageInternal({
+    message, workspaceName, progress,
+}: {
     message: TelegramMessage;
+    workspaceName: string;
     progress: SearchProgress;
 }): Promise<string | undefined> {
     const text = await parseTextOrAudioMessageFromTelegram(message);
@@ -111,6 +114,7 @@ async function processMediaServerChatMessageInternal({ message, progress }: {
 
     logger.info({ fileName }, '👉 Queueing torrent file');
     const outboxItemId = await enqueueTorrentFile({
+        workspaceName,
         buffer,
         fileName,
     });
@@ -120,8 +124,10 @@ async function processMediaServerChatMessageInternal({ message, progress }: {
     return undefined;
 }
 
-export async function processMediaServerChatMessage({ message }: {
+export async function processMediaServerChatMessage({ message, workspaceName }: {
     message: TelegramMessage;
+    /** The media workspace of the chat: it gets the torrent files. */
+    workspaceName: string;
 }): Promise<void> {
     try {
         await setTelegramMessageReaction({
@@ -146,6 +152,7 @@ export async function processMediaServerChatMessage({ message }: {
         logger.info('👉 Start processing message in processMediaServerChatMessage');
         const responseMessage = await processMediaServerChatMessageInternal({
             message,
+            workspaceName,
             progress,
         });
 

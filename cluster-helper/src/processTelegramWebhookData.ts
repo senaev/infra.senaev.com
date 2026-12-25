@@ -145,7 +145,10 @@ export async function processTelegramWebhookData({
             },
             '🆕 Received new message in media server chat'
         );
-        await processMediaServerChatMessage({ message: message as TelegramMessage });
+        await processMediaServerChatMessage({
+            message: message as TelegramMessage,
+            workspaceName: mediaWorkspace.name,
+        });
 
         return;
     }

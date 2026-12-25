@@ -9,6 +9,8 @@ export interface MediaWorkspace {
     domain: string;
     /** The DNS name in the client certificate of its qBittorrent. */
     qbittorrentMtlsName: string;
+    /** The mTLS origin of its media-server-helper, which takes the torrent files. */
+    mediaServerHelperUrl: string;
 }
 
 function isMediaWorkspace(value: unknown): value is MediaWorkspace {
@@ -17,6 +19,7 @@ function isMediaWorkspace(value: unknown): value is MediaWorkspace {
         value.telegramChatId,
         value.domain,
         value.qbittorrentMtlsName,
+        value.mediaServerHelperUrl,
     ].every(isNonEmptyString);
 }
 
@@ -32,10 +35,11 @@ export function parseMediaWorkspaces(text: string): readonly MediaWorkspace[] {
         'name',
         'telegramChatId',
         'qbittorrentMtlsName',
+        'mediaServerHelperUrl',
     ] as const) {
         const values = new Set(workspaces.map((workspace) => workspace[field]));
 
-        // They select the workspace of a message or an event, so a duplicate would mix two of them.
+        // They select the workspace of a message, an event or a torrent file, so a duplicate would mix two of them.
         if (values.size !== workspaces.length) {
             throw new Error(`MEDIA_WORKSPACES has two workspaces with the same ${field}`);
         }

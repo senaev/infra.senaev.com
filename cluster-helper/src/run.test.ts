@@ -35,6 +35,16 @@ const mocks = vi.hoisted(() => {
 vi.mock('./env', () => {
     return {
         API_DOMAIN: 'api.test',
+        MEDIA_WORKSPACES: [
+            {
+                name: 'first',
+                mediaServerHelperUrl: 'https://first-helper.test:8443',
+            },
+            {
+                name: 'second',
+                mediaServerHelperUrl: 'https://second-helper.test:8443',
+            },
+        ],
         TG_CLUSTER_CHAT_ID: 1,
         TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID: 'owner-chat',
         TG_TOKEN_SENAEV_COM_BOT: 'token',
@@ -90,9 +100,12 @@ vi.mock('./createPublicRoutes', () => {
 });
 vi.mock('./torrentOutbox', () => {
     return {
-        startTorrentOutboxProcessor: ({ subscribeShutdown }: { subscribeShutdown: (close: () => void) => void }) => {
+        startTorrentOutboxProcessor: ({ workspaceName, subscribeShutdown }: {
+            workspaceName: string;
+            subscribeShutdown: (close: () => void) => void;
+        }) => {
             subscribeShutdown(() => {
-                mocks.closed.push('torrent outbox');
+                mocks.closed.push(`${workspaceName} torrent outbox`);
             });
 
             return Promise.resolve();
@@ -165,14 +178,16 @@ describe('run', () => {
 
         expect(await exited).toBe(0);
         expect(mocks.closed).toEqual([
-            'torrent outbox',
+            'second torrent outbox',
+            'first torrent outbox',
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
             'senaev-codex client',
             'senaev-claude-code client',
             'node-shell client',
-            'media-server-helper client',
+            'second-helper client',
+            'first-helper client',
             'senaev-code-tools client',
             'obsidian-sync client',
             'certificate watcher',
@@ -187,14 +202,16 @@ describe('run', () => {
 
         expect(await exited).toBe(1);
         expect(mocks.closed).toEqual([
-            'torrent outbox',
+            'second torrent outbox',
+            'first torrent outbox',
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
             'senaev-codex client',
             'senaev-claude-code client',
             'node-shell client',
-            'media-server-helper client',
+            'second-helper client',
+            'first-helper client',
             'senaev-code-tools client',
             'obsidian-sync client',
             'certificate watcher',

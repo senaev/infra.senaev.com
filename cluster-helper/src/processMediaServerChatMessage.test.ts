@@ -52,6 +52,7 @@ it('searches and sends results when the Telegram reaction connection resets', as
     });
 
     await processMediaServerChatMessage({
+        workspaceName: 'first',
         message: {
             message_id: 42,
             chat: {
@@ -116,6 +117,7 @@ it.each<{ expectedText: string; searchResult: ProwlarrSearchResult }>([
     vi.mocked(searchProwlarr).mockResolvedValue(searchResult);
 
     await processMediaServerChatMessage({
+        workspaceName: 'first',
         message: {
             message_id: 42,
             chat: {
