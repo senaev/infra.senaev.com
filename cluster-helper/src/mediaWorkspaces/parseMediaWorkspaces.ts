@@ -1,5 +1,5 @@
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
-import { isString } from 'senaev-utils/src/utils/String/isString';
+import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
 
 /** One media server: an entry of `mediaWorkspaces` in the senaev-com Helm chart. */
 export interface MediaWorkspace {
@@ -17,7 +17,7 @@ function isMediaWorkspace(value: unknown): value is MediaWorkspace {
         value.telegramChatId,
         value.domain,
         value.qbittorrentMtlsName,
-    ].every((field) => isString(field) && field !== '');
+    ].every(isNonEmptyString);
 }
 
 /** Parses the `MEDIA_WORKSPACES` environment variable, a JSON array that the Helm chart builds. */
