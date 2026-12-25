@@ -7,10 +7,7 @@ import { processMediaServerChatMessage } from './processMediaServerChatMessage';
 import { type ProwlarrSearchResult, searchProwlarr } from './prowlarr';
 
 vi.mock('./env', () => {
-    return {
-        TG_MEDIA_SERVER_CHAT_ID: '123',
-        TG_TOKEN_SENAEV_COM_BOT: 'test-token',
-    };
+    return { TG_TOKEN_SENAEV_COM_BOT: 'test-token' };
 });
 
 vi.mock('./logger', () => {

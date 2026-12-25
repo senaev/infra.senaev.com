@@ -2,9 +2,10 @@ import Fastify, { type FastifyPluginAsync } from 'fastify';
 import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
+import type { FastifyRequestWithMtls } from 'senaev-utils/src/utils/mtls/registerMtlsAuthentication';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
-    ALERTMANAGER, N8N, OBSIDIAN_SYNC, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, OBSIDIAN_SYNC, TRAEFIK, VPN_SUBSCRIPTION,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
@@ -13,11 +14,11 @@ import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
 import { sendDailyOverview } from './dailyOverview/sendDailyOverview';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import { registerDiaryTrackingItemsChangedRoute, registerSendDiaryTrackingItemsRoute } from './diaryTrackingItems/registerDiaryTrackingItemsRoutes';
-import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
+import { MEDIA_WORKSPACES, TG_TOKEN_SENAEV_COM_BOT } from './env';
 import type { JobSearchRound } from './jobSearchRound/jobSearchRound';
 import { registerJobSearchRoundRoute } from './jobSearchRound/registerJobSearchRoundRoute';
 import { logger } from './logger';
-import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
+import { ALLOWED_CALLERS, QBITTORRENT_CALLERS } from './MTLS_CLIENTS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
 import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageRoute';
@@ -67,20 +68,28 @@ export async function createMtlsServer({
         });
     });
 
-    await createMtlsScopeForFastifyServer(server, [QBITTORRENT], (scope) => {
+    await createMtlsScopeForFastifyServer(server, QBITTORRENT_CALLERS, (scope) => {
         scope.post<{ Body: unknown }>('/qbittorrent/torrent-event', async (request, reply) => {
+            const { mtlsCaller } = request as FastifyRequestWithMtls;
+            const mediaWorkspace = MEDIA_WORKSPACES.find(({ qbittorrentMtlsName }) => mtlsCaller?.hasDnsName(qbittorrentMtlsName));
+
+            if (!mediaWorkspace) {
+                throw new Error('The qBittorrent of the torrent event has no media workspace');
+            }
+
             if (!isTorrentEvent(request.body)) {
                 throw new Error('Invalid qBittorrent torrent event payload');
             }
 
             logger.info({
+                mediaWorkspace: mediaWorkspace.name,
                 event: request.body.event,
                 name: request.body.name,
             }, '🆕 Received qBittorrent torrent event');
 
             await sendTelegramMessage({
-                text: formatTorrentEvent(request.body),
-                chatId: TG_MEDIA_SERVER_CHAT_ID,
+                text: formatTorrentEvent(request.body, mediaWorkspace.domain),
+                chatId: mediaWorkspace.telegramChatId,
                 token: TG_TOKEN_SENAEV_COM_BOT,
             });
             reply.code(204).send();

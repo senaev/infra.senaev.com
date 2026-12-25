@@ -16,6 +16,16 @@ nextjs:
     limits:
       memory: 256Mi
 
+# Media servers, each with its own Telegram chat. cluster-helper gets the list as MEDIA_WORKSPACES.
+# The services of `ekb` are still the top-level values below.
+mediaWorkspaces:
+  ekb:
+    telegramChatId: "-1003923897462"
+    # The web interfaces are at <service>.<domain>.
+    domain: senaev.ru
+    # The Service of its qBittorrent, also the name in its client certificate.
+    qbittorrentServiceName: qbittorrent
+
 webdavSenaevRu:
   enabled: true
   vps: senaev-media

@@ -69,7 +69,7 @@ spec:
                   key: TG_TOKEN_SENAEV_COM_BOT
                   optional: false
             - name: TG_MEDIA_SERVER_CHAT_ID
-              value: {{ .Values.global.telegramMediaServerChatId | quote }}
+              value: {{ .Values.mediaWorkspaces.ekb.telegramChatId | quote }}
           volumeMounts:
             - name: watch-torrent-files
               mountPath: /watch-torrent-files
