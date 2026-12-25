@@ -16,13 +16,11 @@ nextjs:
     limits:
       memory: 256Mi
 
-# Media servers, each with its own Telegram chat. cluster-helper gets the list as MEDIA_WORKSPACES.
-# The names of its services start with the name of the workspace: ekb-qbittorrent.
+# Media servers, each with its own Telegram chat.
 # The values of the `ekb` services are still at the top level below.
 mediaWorkspaces:
   ekb:
     telegramChatId: "-1003923897462"
-    # The web interfaces are at <service>.<domain>.
     domain: senaev.ru
 
 webdavSenaevRu:
