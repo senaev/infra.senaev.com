@@ -1,11 +1,19 @@
 import { readdir } from 'node:fs/promises';
 
+import type { MtlsFetch } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
-    afterEach, expect, it, vi,
+    expect, it, vi,
 } from 'vitest';
 
 import { enqueueTorrentFile, startTorrentOutboxProcessor } from './torrentOutbox';
 
+const mocks = vi.hoisted(() => {
+    return { sleep: vi.fn<() => Promise<void>>() };
+});
+
+vi.mock('node:timers/promises', () => {
+    return { setTimeout: mocks.sleep };
+});
 vi.mock('./logger', () => {
     return {
         logger: {
@@ -15,26 +23,37 @@ vi.mock('./logger', () => {
     };
 });
 
-const closers: (() => void)[] = [];
+function waitForever<T>(): Promise<T> {
+    return new Promise(() => undefined);
+}
 
-afterEach(() => {
-    closers.splice(0).forEach((close) => close());
-});
-
-function startProcessor(workspaceName: string, fetchHelper: () => Promise<Response>) {
-    const fetch = vi.fn<(path: string, init?: { body?: unknown }) => Promise<Response>>(fetchHelper);
-
-    return {
-        fetch,
-        started: startTorrentOutboxProcessor({
-            workspaceName,
-            client: { fetch } as unknown as Parameters<typeof startTorrentOutboxProcessor>[0]['client'],
-            subscribeShutdown: (close) => closers.push(close),
-        }),
-    };
+function startProcessor(workspaceName: string, fetch: MtlsFetch): Promise<void> {
+    return startTorrentOutboxProcessor({
+        workspaceName,
+        client: { fetch },
+        subscribeShutdown: () => undefined,
+    });
 }
 
 it('delivers a file only to the server of its workspace, also when another server is unreachable', async () => {
+    const firstRequest = Promise.withResolvers<void>();
+    const secondPass = Promise.withResolvers<void>();
+    const secondResponse = new Response();
+    const fetchFirst = vi.fn<MtlsFetch>(() => {
+        firstRequest.resolve();
+
+        // Never answers, as a server that is offline.
+        return waitForever();
+    });
+    const fetchSecond = vi.fn<MtlsFetch>().mockResolvedValue(secondResponse);
+
+    // A processor sleeps only after it has gone through its whole queue.
+    mocks.sleep.mockImplementation(() => {
+        secondPass.resolve();
+
+        return waitForever();
+    });
+
     await enqueueTorrentFile({
         workspaceName: 'first',
         buffer: Buffer.from('first content'),
@@ -45,32 +64,22 @@ it('delivers a file only to the server of its workspace, also when another serve
         buffer: Buffer.from('second content'),
         fileName: 'second.torrent',
     });
-
-    // Never answers, as a server that is offline.
-    const first = startProcessor('first', () => new Promise(() => undefined));
-    const second = startProcessor('second', () => {
-        const response = new Response();
-
-        return Promise.resolve(response);
-    });
-
+    await startProcessor('first', fetchFirst);
+    await startProcessor('second', fetchSecond);
     await Promise.all([
-        first.started,
-        second.started,
+        firstRequest.promise,
+        secondPass.promise,
     ]);
-    await vi.waitFor(async () => {
-        const left = await readdir('/persistent-state/torrent-outbox/second');
-
-        expect(left).toEqual([]);
-    }, { interval: 1 });
 
     const firstQueue = await readdir('/persistent-state/torrent-outbox/first');
-    const secondBody = String(second.fetch.mock.calls[0]?.[1]?.body);
+    const secondQueue = await readdir('/persistent-state/torrent-outbox/second');
+    const secondBody = String(fetchSecond.mock.calls[0]?.[1]?.body);
     const secondFile: unknown = JSON.parse(secondBody);
 
     expect(firstQueue).toHaveLength(1);
-    expect(first.fetch).toHaveBeenCalledOnce();
-    expect(second.fetch).toHaveBeenCalledOnce();
+    expect(secondQueue).toEqual([]);
+    expect(fetchFirst).toHaveBeenCalledOnce();
+    expect(fetchSecond).toHaveBeenCalledOnce();
     expect(secondFile).toEqual({
         fileName: 'second.torrent',
         contentBase64: Buffer.from('second content').toString('base64'),
