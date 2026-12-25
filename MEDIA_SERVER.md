@@ -19,7 +19,17 @@ After deploying main cluster, you have to set up components of the media server
 
 Login https://jellyfin.senaev.com/
 
-Dashboard → Playback → Transcoding → Hardware Acceleration → Intel Quicksync (QSV)
+Dashboard → Playback → Transcoding, then Save:
+
+- Hardware acceleration: Intel QuickSync (QSV)
+- Enable hardware decoding for: H264, HEVC, HEVC 10bit, VP9, VP9 10bit. Select only the codecs that
+  the GPU can decode: with an unsupported one, playback can fail.
+- Enable hardware encoding ✅
+- Enable Tone mapping ✅ (converts HDR to SDR; without it, the colors can look washed out)
+
+The settings are for the whole server and are stored in `/config`, so they survive a restart. Without
+HEVC 10bit, a 4K HDR film is decoded on the CPU, which can be too slow for playback. To check, play
+such a film: the `ffmpeg` command in the Jellyfin logs must have `-hwaccel`.
 
 Jellyfin is not privileged: it gets the GPU as the resource `gpu.intel.com/i915` from the Intel
 GPU device plugin (`provisioning/helm/senaev-com/templates/intel-gpu-plugin.yaml`). If the pod is
