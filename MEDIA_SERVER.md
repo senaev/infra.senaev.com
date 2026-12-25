@@ -54,31 +54,6 @@ WebDAV and Filebrowser show the media folder `/mnt/sdb1/media`: `downloads` (wit
 the rest of the media disk, which holds the config of the services
 (`provisioning/helm/senaev-com/templates/_media.tpl`).
 
-### Unmanic
-
-https://unmanic.senaev.com/
-
-Settings → Plugins → INSTALL PLUGIN FROM FILE → `./unmanic-plugins`:
-
-- `Ignore video files under size`: https://github.com/Unmanic/plugin.ignore_under_size/releases
-- `Mover v2`: https://github.com/Unmanic/plugin.mover2/releases
-- `Transcode Video Files`: https://github.com/Unmanic/plugin.video_transcoder/releases
-- `Audio Encoder AAC`: https://github.com/Unmanic/plugin.encoder_audio_aac/releases
-
-Settings → Library → Libraries → and configure default library:
-
-- Name: `Convert files to mobile format`
-- Library path: `/downloads/complete`
-- Configure Library for receiving remote files only ❌
-- Enable library scanner for this library ✅
-- Enable file monitor for this library ✅
-- Plugins → ➕ → Add all plugins
-
-Settings → Workers → Worker groups → ➕
-
-- Group name: `Worker group`
-- Worker count: `1`
-
 ### Prowlarr
 
 https://prowlarr.senaev.ru/

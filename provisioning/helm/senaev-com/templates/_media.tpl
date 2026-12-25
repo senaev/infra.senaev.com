@@ -1,5 +1,5 @@
 {{/* The media folder on the node: downloads and never_remove of qBittorrent, apart from the
-config of any service. qBittorrent, Jellyfin, Unmanic and media-server-helper mount folders of it.
+config of any service. qBittorrent, Jellyfin and media-server-helper mount folders of it.
 Filebrowser and WebDAV mount all of it as one volume at /data, so a move between downloads and
 never_remove is a rename on one file system: with a mount per folder, the kernel refuses it
 (EXDEV) and both apps fail the move. */}}

@@ -50,18 +50,6 @@ filebrowser:
     limits:
       memory: 128Mi
 
-unmanic:
-  enabled: false
-  vps: senaev-media
-  volumePath: volumes/unmanic
-  resources:
-    requests:
-      cpu: 512m
-      memory: 512Mi
-    limits:
-      cpu: 2048m
-      memory: 2Gi
-
 prowlarr:
   enabled: true
   # The home IP address: from hetzner, Cloudflare rejects most requests even with a solved challenge.
