@@ -35,6 +35,7 @@ import {
 } from './env';
 import { logger } from './logger';
 import { mcpEndpoints, mcpResources } from './mcpEndpoints';
+import type { MediaServerHelperApi } from './mediaServerHelperApi';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createNodeShellToolFamily } from './nodeShell/nodeShellToolFamily';
 import { nodeShellWaitFinished } from './nodeShell/nodeShellWaitFinished';
@@ -109,10 +110,11 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, mediaServerHelperApi, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
 }: {
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
+    mediaServerHelperApi: MediaServerHelperApi;
     nodeCommandRequests: NodeCommandRequests;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
     sendChatMessage: SendChatMessage;
@@ -344,6 +346,7 @@ export function createPublicRoutes({
                 botUser,
                 update: update as TelegramUpdate,
                 obsidianSyncApi,
+                mediaServerHelperApi,
                 nodeCommandRequests,
                 diaryTrackingItemsReminder,
             }).then(

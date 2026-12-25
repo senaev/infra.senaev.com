@@ -1,8 +1,10 @@
+import type { TelegramMessage } from 'senaev-utils/src/utils/TelegramApi/types';
 import {
     afterEach, expect, it, vi,
 } from 'vitest';
 
 import { logger } from './logger';
+import { createMediaServerHelperApi } from './mediaServerHelperApi';
 import { processMediaServerChatMessage } from './processMediaServerChatMessage';
 import { type ProwlarrSearchResult, searchProwlarr } from './prowlarr';
 
@@ -52,6 +54,7 @@ it('searches and sends results when the Telegram reaction connection resets', as
     });
 
     await processMediaServerChatMessage({
+        mediaServerHelperApi: { sendTorrentFile: vi.fn() },
         message: {
             message_id: 42,
             chat: {
@@ -78,6 +81,72 @@ it('searches and sends results when the Telegram reaction connection resets', as
         },
         '⚠️ Failed to react to media server message'
     );
+});
+
+it.each([
+    {
+        helperStatus: 200,
+        expectedMethods: [
+            'setMessageReaction',
+            'getFile',
+            'example.torrent',
+        ],
+    },
+    {
+        helperStatus: 500,
+        expectedMethods: [
+            'setMessageReaction',
+            'getFile',
+            'example.torrent',
+            'sendRichMessage',
+        ],
+    },
+])('sends a torrent file once when media-server-helper answers $helperStatus', async ({ helperStatus, expectedMethods }) => {
+    const fetchTelegram = vi.fn<typeof fetch>((url) => {
+        const response = String(url).endsWith('/example.torrent')
+            ? new Response('torrent')
+            : Response.json({
+                ok: true,
+                result: {
+                    message_id: 43,
+                    file_path: 'documents/example.torrent',
+                },
+            });
+
+        return Promise.resolve(response);
+    });
+    const helperResponse = new Response(null, { status: helperStatus });
+    const fetchHelper = vi.fn().mockResolvedValue(helperResponse);
+
+    vi.stubGlobal('fetch', fetchTelegram);
+
+    await processMediaServerChatMessage({
+        mediaServerHelperApi: createMediaServerHelperApi({ fetch: fetchHelper }),
+        message: {
+            message_id: 42,
+            chat: {
+                id: 123,
+                type: 'supergroup',
+            },
+            date: 0,
+            document: {
+                file_id: 'file',
+                file_name: 'Example.torrent',
+            },
+        } as TelegramMessage,
+    });
+
+    const expectedRequest = expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+            fileName: 'Example.torrent',
+            contentBase64: Buffer.from('torrent').toString('base64'),
+        }),
+    });
+    const methods = fetchTelegram.mock.calls.map(([url]) => String(url).split('/').at(-1));
+
+    expect(fetchHelper).toHaveBeenCalledExactlyOnceWith('/torrent-files', expectedRequest);
+    expect(methods).toEqual(expectedMethods);
 });
 
 it.each<{ expectedText: string; searchResult: ProwlarrSearchResult }>([
@@ -116,6 +185,7 @@ it.each<{ expectedText: string; searchResult: ProwlarrSearchResult }>([
     vi.mocked(searchProwlarr).mockResolvedValue(searchResult);
 
     await processMediaServerChatMessage({
+        mediaServerHelperApi: { sendTorrentFile: vi.fn() },
         message: {
             message_id: 42,
             chat: {

@@ -12,6 +12,7 @@ import {
 } from './env';
 import { IGNORED_CHATS_WHITELIST } from './ignoredChatsWhitelist';
 import { logger } from './logger';
+import type { MediaServerHelperApi } from './mediaServerHelperApi';
 import { processClusterChatMessage } from './processClusterChatMessage';
 import {
     processMediaServerCallbackQuery,
@@ -31,12 +32,14 @@ export async function processTelegramWebhookData({
     botUser,
     update,
     obsidianSyncApi,
+    mediaServerHelperApi,
     nodeCommandRequests,
     diaryTrackingItemsReminder,
 }: {
     botUser: TelegramUser;
     update: JsonObject;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'addObsidianReminders' | 'createShortLink'>;
+    mediaServerHelperApi: MediaServerHelperApi;
     nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
 }): Promise<void> {
@@ -145,7 +148,10 @@ export async function processTelegramWebhookData({
             },
             '🆕 Received new message in media server chat'
         );
-        await processMediaServerChatMessage({ message: message as TelegramMessage });
+        await processMediaServerChatMessage({
+            message: message as TelegramMessage,
+            mediaServerHelperApi,
+        });
 
         return;
     }

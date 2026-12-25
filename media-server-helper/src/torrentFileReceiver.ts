@@ -9,7 +9,7 @@ import { logger } from './logger';
 import { registerTorrentFileRoutes } from './registerTorrentFileRoutes';
 
 const PORT = 8443;
-// The outbox sends the Base64-encoded torrent inside a JSON body.
+// cluster-helper sends the Base64-encoded torrent inside a JSON body.
 const BODY_LIMIT_BYTES = 50 * 1024 * 1024;
 
 export function createTorrentFileReceiver(
@@ -33,7 +33,7 @@ export function createTorrentFileReceiver(
 
 /**
  * Receives torrent files on an mTLS port. There is no plain HTTP port and no probe: the only
- * caller is cluster-helper, which keeps the files in its outbox until the delivery works.
+ * caller is cluster-helper, which reports a failed delivery to the Telegram chat.
  */
 export async function runTorrentFileReceiver(writeFile: (buffer: Buffer, fileName: string) => string): Promise<void> {
     const certificates = await watchTlsCredentials({ logger });

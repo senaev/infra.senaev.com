@@ -9,9 +9,9 @@ import { type TelegramProgressMessage } from 'senaev-utils/src/utils/TelegramApi
 
 import { TG_TOKEN_SENAEV_COM_BOT } from './env';
 import { logger } from './logger';
+import type { MediaServerHelperApi } from './mediaServerHelperApi';
 import { parseTextOrAudioMessageFromTelegram } from './parseTextOrAudioMessageFromTelegram';
 import { searchProwlarr } from './prowlarr';
-import { enqueueTorrentFile } from './torrentOutbox';
 import { startTelegramMarkdownProgressMessage } from './telegramMarkdownMessages';
 import {
     buildTorrentSearchProgressText,
@@ -24,8 +24,11 @@ interface SearchProgress {
     message?: TelegramProgressMessage;
 }
 
-async function processMediaServerChatMessageInternal({ message, progress }: {
+async function processMediaServerChatMessageInternal({
+    message, mediaServerHelperApi, progress,
+}: {
     message: TelegramMessage;
+    mediaServerHelperApi: MediaServerHelperApi;
     progress: SearchProgress;
 }): Promise<string | undefined> {
     const text = await parseTextOrAudioMessageFromTelegram(message);
@@ -109,19 +112,19 @@ async function processMediaServerChatMessageInternal({ message, progress }: {
 
     logger.info({ sizeBytes: buffer.length }, '✅ Downloaded file from Telegram');
 
-    logger.info({ fileName }, '👉 Queueing torrent file');
-    const outboxItemId = await enqueueTorrentFile({
+    logger.info({ fileName }, '👉 Sending torrent file to media-server-helper');
+    await mediaServerHelperApi.sendTorrentFile({
         buffer,
         fileName,
     });
-
-    logger.info({ outboxItemId }, '✅ File stored in torrent outbox');
+    logger.info({ fileName }, '✅ Sent torrent file to media-server-helper');
 
     return undefined;
 }
 
-export async function processMediaServerChatMessage({ message }: {
+export async function processMediaServerChatMessage({ message, mediaServerHelperApi }: {
     message: TelegramMessage;
+    mediaServerHelperApi: MediaServerHelperApi;
 }): Promise<void> {
     try {
         await setTelegramMessageReaction({
@@ -146,6 +149,7 @@ export async function processMediaServerChatMessage({ message }: {
         logger.info('👉 Start processing message in processMediaServerChatMessage');
         const responseMessage = await processMediaServerChatMessageInternal({
             message,
+            mediaServerHelperApi,
             progress,
         });
 
