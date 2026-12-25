@@ -1,4 +1,13 @@
 {{- if .Values.jellyfin.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jellyfin-config
+  namespace: {{ .Release.Namespace }}
+data:
+  encoding.xml: |
+{{ .Files.Get "config/jellyfin/encoding.xml" | indent 4 }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -15,6 +24,8 @@ spec:
     metadata:
       labels:
         app: jellyfin
+      annotations:
+        checksum/encoding: {{ .Files.Get "config/jellyfin/encoding.xml" | sha256sum }}
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -26,6 +37,22 @@ spec:
           type: RuntimeDefault
       nodeSelector:
         vps: {{ .Values.jellyfin.vps }}
+      initContainers:
+        # A copy, not a mount: Jellyfin writes to encoding.xml on every start.
+        - name: init-encoding-config
+          image: busybox:1.37.0-uclibc
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+          command: ["install", "-o", "1000", "-g", "1000", "-m", "644", "/provisioned/encoding.xml", "/config/encoding.xml"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: provisioned-config
+              mountPath: /provisioned
+              readOnly: true
       containers:
         - name: jellyfin
           image: lscr.io/linuxserver/jellyfin:10.11.6
@@ -58,6 +85,9 @@ spec:
             - name: never-remove
               mountPath: /media/never_remove
       volumes:
+        - name: provisioned-config
+          configMap:
+            name: jellyfin-config
         - name: config
           hostPath:
             path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.jellyfin.volumePath }}/config
