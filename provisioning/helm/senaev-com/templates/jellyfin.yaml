@@ -20,8 +20,12 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    # Two pods must not use the same database, above all while a new version migrates it.
-    type: Recreate
+    # Two pods must not use the same database, above all while a new version migrates it. Not
+    # `Recreate`: Helm cannot remove the live rollingUpdate field, which is forbidden with it.
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: jellyfin
