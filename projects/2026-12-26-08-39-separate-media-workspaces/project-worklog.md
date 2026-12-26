@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-26 10:02 — All services of `madrid` run
+
+- #650 is deployed: Filebrowser and WebDAV of `madrid` started and are ready, the old Filebrowser still
+  works. Not verified: a login and files in the new services, they had no public address.
+- The deploy of #651 stopped before it changed the server, because #652 was already merged. The deploy of
+  #652 includes both.
+- The media domains on `senaev.com` and `senaev.ru` all have DNS records that point to the right server.
+
 ## 2026-12-26 09:55 — media-server-helper of `madrid` runs
 
 - #649 is deployed: the service started and is ready. Not verified: a download in the `madrid` chat and
