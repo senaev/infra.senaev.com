@@ -1,0 +1,5 @@
+parsers:
+  # The tag without its prefix: <namespace>_<pod>_<uid>.<container>
+  - name: pod_path
+    format: regex
+    regex: ^(?<namespace_name>[^_]+)_(?<pod_name>[^_]+)_(?<pod_uid>[^.]+)\.(?<container_name>[^.]+)$

@@ -1,0 +1,68 @@
+service:
+  flush: 1
+  log_level: info
+  http_server: on
+  http_port: 2020
+  parsers_file: /etc/fluent-bit/parsers.yaml
+  storage.path: /var/lib/fluent-bit/storage
+  storage.sync: full
+  # One chunk is about 2 MB. The default 128 would exceed the memory limit when the gateway is down.
+  storage.max_chunks_up: 16
+  storage.backlog.mem_limit: 16M
+  # Retry at least every 30 seconds. The default cap is 2000.
+  scheduler.base: 1
+  scheduler.cap: 30
+
+pipeline:
+  inputs:
+    - name: tail
+      path: /var/log/pods/*/*/*.log
+      # The gateway reads the names of the pod and the container from this field.
+      path_key: log.file.path
+      # Failures of the pipeline must not generate more traffic for the same pipeline.
+      exclude_path: >-
+        /var/log/pods/telemetry_fluent-bit-*_*/*/*.log,/var/log/pods/telemetry_otel-agent-*_*/*/*.log,/var/log/pods/telemetry_otel-gateway-*_*/*/*.log,/var/log/pods/telemetry_clickhouse-logs-*_*/*/*.log
+      tag: kube.<pod>.<container>
+      tag_regex: ^/var/log/pods/(?<pod>[^/]+)/(?<container>[^/]+)/
+      multiline.parser: cri
+      db: /var/lib/fluent-bit/tail.db
+      storage.type: filesystem
+      # A file that is rotated twice between two scans is lost. The default is 60.
+      refresh_interval: 5
+      skip_long_lines: on
+
+  filters:
+    - name: kubernetes
+      match: kube.*
+      kube_tag_prefix: kube.
+      regex_parser: pod_path
+      # No limit: the description of a pod can be longer than the default 32 KB.
+      buffer_size: 0
+      labels: on
+      annotations: off
+      owner_references: on
+    # The gateway recognizes the records of Fluent Bit by this field.
+    - name: modify
+      match: kube.*
+      set: k8s.node.name ${K8S_NODE_NAME}
+
+  outputs:
+    - name: opentelemetry
+      match: kube.*
+      # The host is the DNS name in the server certificate of the gateway.
+      host: otel-gateway.telemetry.svc.cluster.local
+      port: 4317
+      grpc: on
+      logs_body_key: $log
+      logs_body_key_attributes: true
+      log_response_payload: false
+      retry_limit: no_limits
+      storage.total_limit_size: 64M
+      # Fluent Bit reads the files again when the kubelet renews the certificate.
+      tls: on
+      tls.verify: on
+      tls.verify_hostname: on
+      tls.min_version: TLSv1.3
+      tls.ca_file: /etc/mtls/ca.crt
+      tls.crt_file: /etc/mtls/tls.crt
+      tls.key_file: /etc/mtls/tls.key

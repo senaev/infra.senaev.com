@@ -1,5 +1,31 @@
 # Worklog
 
+## 2026-12-26 13:31 — Fluent Bit for firstvds is ready and tested outside the cluster
+
+- The nodes with Fluent Bit are in `fluentBit.vpsList` of the logs chart; `otel-agent` runs on all the others.
+  The way back for a node is to remove it from this list (or to revert the pull request).
+- The files of the chart passed two tests with the real programs. The records are equal to those of the old
+  agent (24 of 24). With the gateway down, a `SIGKILL`, a new pod and a rotation, nothing is lost:
+
+  ```
+  gateway down; rss MiB 31
+  after kill and 30000 more lines; rss MiB 28 | queue on disk KiB 52680
+  after the outage; rss MiB 24 | alive True | queue KiB 8
+  written 35700 | delivered 35700 | missing [] | duplicates 0 | ... | long message [(1048594, True, True)]
+  ```
+
+- The queue holds the pod metadata with every line, so 64 MB is about 40,000 lines of 600 bytes. firstvds
+  writes about 1,500 lines in the busiest minute of an hour and 40 in a normal one.
+- `storage.max_chunks_up` is 16: the default 128 allows about 256 MB in memory while the gateway is down.
+- The memory limit stays 128Mi for the comparison; the last step of the plan chooses the final one.
+
+## 2026-12-26 13:27 — The gateway change is deployed, the old records are the same
+
+- The new pod of the gateway is ready, without restarts and refused records. The logs of firstvds, hetzner,
+  senaev-madrid and senaev-media have the same field names as before, and each has a `ServiceName`.
+- `proxmox-madrid` writes only once in about 50 minutes, so it had no new lines to check yet.
+- The gateway uses 245 MiB instead of 100 MiB (the limit is 512 MiB), a few minutes after its start. Watch it.
+
 ## 2026-12-26 13:16 — The gateway gives Fluent Bit records the field names of the old agent
 
 - Tested outside the cluster with the real programs: `otelcol-k8s` 0.165.0 and Fluent Bit 5.2.2 read the same
