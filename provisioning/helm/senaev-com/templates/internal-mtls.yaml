@@ -10,10 +10,6 @@
 {{ include "internalMtls.certificate" (dict "root" . "service" "node-shell" "usages" (list "server auth")) }}
 ---
 {{- end }}
-{{- if .Values.qbittorrent.enabled }}
-{{ include "internalMtls.certificate" (dict "root" . "service" "ekb-qbittorrent" "usages" (list "client auth")) }}
----
-{{- end }}
 {{- if .Values.n8n.enabled }}
 {{ include "internalMtls.certificate" (dict "root" . "service" "n8n" "usages" (list "client auth")) }}
 ---

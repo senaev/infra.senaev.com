@@ -17,7 +17,6 @@ nextjs:
       memory: 256Mi
 
 # Media servers, each with its own Telegram chat.
-# The values of qBittorrent of `ekb` are still at the top level below.
 mediaWorkspaces:
   ekb:
     telegramChatId: "-1003923897462"
@@ -25,6 +24,7 @@ mediaWorkspaces:
     vps: senaev-media
     storageRoot: /mnt/sdb1
     jellyfin: {}
+    qbittorrent: {}
     mediaServerHelper:
       percentTriggerToRemove: 95
       percentRemoveTarget: 90
@@ -42,25 +42,6 @@ mediaWorkspaces:
       percentRemoveTarget: 80
     filebrowser: {}
     webdav: {}
-
-# Downloads and never_remove, apart from the config of any service (templates/_media.tpl).
-media:
-  volumePath: media
-
-qbittorrent:
-  enabled: true
-  volumePath: volumes/qbittorrent
-  vps: senaev-media
-  webuiUsername: qbittorrent_admin
-  webuiPort: 9001
-  torrentPort: 6881
-  paths:
-    completed: /downloads/completed
-    incomplete: /downloads/incomplete
-    watch: /downloads/watch-torrent-files
-    archiveTorrents: /downloads/archive-torrent-files
-    convertedForMobile: /downloads/converted-for-mobile
-    neverRemove: /never_remove
 
 prowlarr:
   enabled: true

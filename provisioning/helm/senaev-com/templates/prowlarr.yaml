@@ -105,9 +105,9 @@ spec:
             - name: MEDIA_WORKSPACE_NAMES
               value: {{ keys .Values.mediaWorkspaces | sortAlpha | toJson | quote }}
             - name: QBITTORRENT_WEBUI_PORT
-              value: {{ .Values.qbittorrent.webuiPort | quote }}
+              value: "9001"
             - name: QBITTORRENT_WEBUI_USERNAME
-              value: {{ .Values.qbittorrent.webuiUsername | quote }}
+              value: qbittorrent_admin
             - name: QBITTORRENT_WEBUI_PASSWORD
               valueFrom:
                 secretKeyRef:
