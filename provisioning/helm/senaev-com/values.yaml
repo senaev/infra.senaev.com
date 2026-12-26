@@ -193,8 +193,8 @@ logGenerator:
 mediaServerHelper:
   enabled: true
   vps: senaev-media
-  percentTriggerToRemove: 98
-  percentRemoveTarget: 95
+  percentTriggerToRemove: 95
+  percentRemoveTarget: 90
 
 nodeShell:
   enabled: true
