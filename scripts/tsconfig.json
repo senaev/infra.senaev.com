@@ -5,6 +5,7 @@
     "moduleResolution": "bundler",
     "lib": ["esnext"],
     "types": ["node"],
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
   "include": ["*.ts", "*.mts"]
