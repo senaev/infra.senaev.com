@@ -104,7 +104,7 @@ ingressRoutes:
     namespace: senaev-com
     routes:
       - host: webdav.senaev.ru
-        service: webdav-senaev-ru
+        service: ekb-webdav
         port: 80
       - host: jellyfin.senaev.ru
         service: jellyfin
@@ -113,7 +113,7 @@ ingressRoutes:
         service: ekb-qbittorrent
         port: 9001
       - host: filebrowser.senaev.ru
-        service: filebrowser
+        service: ekb-filebrowser
         port: 8080
   - name: senaev-ru-prowlarr
     traefik: firstvds

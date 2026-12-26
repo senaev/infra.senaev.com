@@ -48,10 +48,15 @@ Rules agreed with the owner:
   ([#654](https://github.com/senaev/infra.senaev.com/pull/654/changes)).
 - [x] Switch the media routes on `senaev.com` to `madrid`
   ([#653](https://github.com/senaev/infra.senaev.com/pull/653/changes)).
-- [ ] Send the cleanup notifications through cluster-helper, because `ekb` cannot reach Telegram.
-  media-server-helper gets no Telegram secrets; the chat comes from its client certificate.
-- [ ] Move the `ekb` services to the same templates. Stop the old service before the new one starts,
-  because they share the SQLite files.
+- [x] Send the cleanup notifications through cluster-helper, because `ekb` cannot reach Telegram.
+  media-server-helper gets no Telegram secrets; the chat comes from its client certificate
+  ([#656](https://github.com/senaev/infra.senaev.com/pull/656/changes)).
+- [ ] Move the `ekb` services to the same templates:
+  - [ ] Filebrowser and WebDAV. Only one process can open the database of Filebrowser, so the
+    new one starts only after the old one stops.
+  - [ ] media-server-helper.
+  - [ ] qBittorrent and Jellyfin. Stop the old service before the new one starts, because they share the
+    SQLite files.
 - [ ] Remove what is left of the old layout: unused values, constants and alerts.
 
 ### Simplify the mTLS names
