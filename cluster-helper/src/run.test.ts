@@ -35,6 +35,10 @@ const mocks = vi.hoisted(() => {
 vi.mock('./env', () => {
     return {
         API_DOMAIN: 'api.test',
+        MEDIA_WORKSPACES: [
+            { mediaServerHelperUrl: 'https://first-helper.test:8443' },
+            { mediaServerHelperUrl: 'https://second-helper.test:8443' },
+        ],
         TG_CLUSTER_CHAT_ID: 1,
         TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID: 'owner-chat',
         TG_TOKEN_SENAEV_COM_BOT: 'token',
@@ -160,7 +164,8 @@ describe('run', () => {
             'senaev-codex client',
             'senaev-claude-code client',
             'node-shell client',
-            'media-server-helper client',
+            'second-helper client',
+            'first-helper client',
             'senaev-code-tools client',
             'obsidian-sync client',
             'certificate watcher',
@@ -181,7 +186,8 @@ describe('run', () => {
             'senaev-codex client',
             'senaev-claude-code client',
             'node-shell client',
-            'media-server-helper client',
+            'second-helper client',
+            'first-helper client',
             'senaev-code-tools client',
             'obsidian-sync client',
             'certificate watcher',

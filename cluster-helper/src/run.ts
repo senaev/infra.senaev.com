@@ -23,6 +23,7 @@ import {
 import {
     API_DOMAIN,
     JOB_SEARCH_FRAMEWORK_CHAT_ID,
+    MEDIA_WORKSPACES,
     TG_CLUSTER_CHAT_ID,
     TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
     TG_TOKEN_SENAEV_COM_BOT,
@@ -35,7 +36,6 @@ import {
     CLAUDE_CODE_PROMPT_API_URL,
     CODE_TOOLS_URL,
     CODEX_PROMPT_API_URL,
-    MEDIA_SERVER_HELPER_URL,
     NODE_SHELL_URL,
     OBSIDIAN_SYNC_URL,
 } from './mtlsServiceUrls';
@@ -96,8 +96,14 @@ export async function run(): Promise<void> {
     const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
     const codeToolsClient = createServiceClient(CODE_TOOLS_URL, undefined);
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
-    const mediaServerHelperClient = createServiceClient(MEDIA_SERVER_HELPER_URL, undefined);
-    const mediaServerHelperApi = createMediaServerHelperApi(mediaServerHelperClient);
+    const mediaWorkspaces = MEDIA_WORKSPACES.map((workspace) => {
+        const client = createServiceClient(workspace.mediaServerHelperUrl, undefined);
+
+        return {
+            ...workspace,
+            mediaServerHelperApi: createMediaServerHelperApi(client),
+        };
+    });
     const nodeShellClient = createServiceClient(NODE_SHELL_URL, undefined);
     // They answer only when the prompt ends, which can take up to an hour.
     const claudeCodeClient = createServiceClient(CLAUDE_CODE_PROMPT_API_URL, PROMPT_API_RESPONSE_TIMEOUT_MS);
@@ -135,7 +141,7 @@ export async function run(): Promise<void> {
     const publicRoutes = createPublicRoutes({
         obsidianSyncApi,
         codeToolsApi,
-        mediaServerHelperApi,
+        mediaWorkspaces,
         nodeCommandRequests,
         diaryTrackingItemsReminder,
         sendChatMessage: createSendChatMessage(claudeCodeClient),

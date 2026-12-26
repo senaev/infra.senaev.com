@@ -9,12 +9,14 @@ const FIRST: MediaWorkspace = {
     telegramChatId: '-1',
     domain: 'first.test',
     qbittorrentMtlsName: 'first-qbittorrent.test',
+    mediaServerHelperUrl: 'https://first-helper.test',
 };
 const SECOND: MediaWorkspace = {
     name: 'second',
     telegramChatId: '-2',
     domain: 'second.test',
     qbittorrentMtlsName: 'second-qbittorrent.test',
+    mediaServerHelperUrl: 'https://second-helper.test',
 };
 
 function parse(value: unknown): readonly MediaWorkspace[] {
@@ -61,6 +63,7 @@ describe('parseMediaWorkspaces', () => {
         'name',
         'telegramChatId',
         'qbittorrentMtlsName',
+        'mediaServerHelperUrl',
     ] as const)('refuses two workspaces with the same %s', (field) => {
         const duplicate = {
             ...SECOND,

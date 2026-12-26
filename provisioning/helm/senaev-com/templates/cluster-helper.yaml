@@ -76,6 +76,7 @@ spec:
               "telegramChatId" $workspace.telegramChatId
               "domain" $workspace.domain
               "qbittorrentMtlsName" (printf "%s-qbittorrent.%s.svc.cluster.local" $name $.Release.Namespace)
+              "mediaServerHelperUrl" (printf "https://%s-media-server-helper.%s.svc.cluster.local:8443" $name $.Release.Namespace)
             ) }}
             {{- end }}
             - name: MEDIA_WORKSPACES

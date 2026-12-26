@@ -35,7 +35,6 @@ import {
 } from './env';
 import { logger } from './logger';
 import { mcpEndpoints, mcpResources } from './mcpEndpoints';
-import type { MediaServerHelperApi } from './mediaServerHelperApi';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createNodeShellToolFamily } from './nodeShell/nodeShellToolFamily';
 import { nodeShellWaitFinished } from './nodeShell/nodeShellWaitFinished';
@@ -46,7 +45,7 @@ import { createGoogleLogin, parseGoogleAdminEmails } from './oauth/googleLogin';
 import { GOOGLE_CALLBACK_PATH } from './oauth/registerOAuthRoutes';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
-import { processTelegramWebhookData } from './processTelegramWebhookData';
+import { type ConnectedMediaWorkspace, processTelegramWebhookData } from './processTelegramWebhookData';
 import { proxyPublicStaticFile } from './publicStaticProxy';
 import { TELEGRAM_MCP_CHANNELS } from './telegramMcp/telegramMcpChannels';
 import { createTelegramToolFamily } from './telegramMcp/telegramToolFamily';
@@ -110,11 +109,11 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, mediaServerHelperApi, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
 }: {
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
-    mediaServerHelperApi: MediaServerHelperApi;
+    mediaWorkspaces: readonly ConnectedMediaWorkspace[];
     nodeCommandRequests: NodeCommandRequests;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
     sendChatMessage: SendChatMessage;
@@ -346,7 +345,7 @@ export function createPublicRoutes({
                 botUser,
                 update: update as TelegramUpdate,
                 obsidianSyncApi,
-                mediaServerHelperApi,
+                mediaWorkspaces,
                 nodeCommandRequests,
                 diaryTrackingItemsReminder,
             }).then(
