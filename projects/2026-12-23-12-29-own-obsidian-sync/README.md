@@ -4,22 +4,23 @@
 
 **Status:** the owner approved the design. Stage 1 works in production: the whole service reads and
 writes the vault through the store, which keeps files in memory for 1 second. Stage 2 is in progress: the
-merge rules are ready (2.1), the client engine is next (2.2). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
+merge rules are ready (2.1), the client engine is next (2.2). Every case that the engine must handle is in
+[2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 ## Goal
 
 Today the `obsidian-sync` container is one more client of the paid Obsidian Sync service: it runs
 the `ob` CLI (`obsidian-headless`). We want to own the whole path:
 
-- The `obsidian-sync` container is the only control plane. It holds the vault and its history.
+- The `obsidian-sync` container is the only control plane. It holds the vault.
 - Every device syncs with it through the Senaev Personal Tools plugin, with a token from Vault.
 - Conflicts are resolved the way they are today, but each lost edit is logged and counted.
 - The vault is memory-first: a file stays in memory for one day after its last use.
 - A Grafana dashboard shows the cache, the reads and writes, the sync and the conflicts.
 - The MCP tools, the Telegram post sync, the reminders and the static files keep their behavior.
 
-Not in scope: several vaults, several users, live co-editing, a backup (the owner has one in a Git
-repository), end-to-end encryption (the container must read the notes; the current setup passes no
+Not in scope: several vaults, several users, live co-editing, a backup and old versions of files (the
+owner has a backup in a Git repository), end-to-end encryption (the container must read the notes; the current setup passes no
 encryption password either).
 
 ## Context
@@ -64,12 +65,10 @@ The device that receives a server change while it has an unsynced change of its 
 The 3-minute rule matters for us: two devices can both create today's daily note from the template.
 
 **New: a lost edit is visible.** After each merge, the client sends with the merged file how many
-pieces were dropped, and the local text before the merge. The server counts it, logs the path, the
-device and the number of pieces (never the text), and keeps that local text in the history.
-
-The history keeps the local text of every merge, not only of those with dropped pieces, because the
-count does not show every loss: when the server no longer has the edited line, the edit can go to a
-similar line nearby, and it counts as applied. Today's client has the same limit.
+pieces were dropped. The server counts it and logs the path, the device and the number of pieces (never
+the text). The dropped text itself cannot be restored. The count does not show every loss: when the server
+no longer has the edited line, the edit can go to a similar line nearby, and it counts as applied. Today's
+client has the same limit.
 
 **New: a more exact comparison of texts.** Today's client compares the local text with the last synced
 one only roughly. Because of that, a merge can silently lose the edit of the other device between
@@ -82,7 +81,7 @@ None fits as a whole, because the server must hold plain files that our own code
 
 | Solution | Why not |
 | --- | --- |
-| [Self-hosted LiveSync](https://github.com/vrtmrz/obsidian-livesync) | The most mature one. But the notes are chunks in CouchDB, so we would run CouchDB, its plugin and [livesync-bridge](https://github.com/vrtmrz/livesync-bridge), which calls itself unreleased and warns that its file watcher can miss changes |
+| [Self-hosted LiveSync](https://github.com/vrtmrz/obsidian-livesync) | The most mature one. Its [command-line program](https://github.com/vrtmrz/obsidian-livesync/tree/main/src/apps/cli) syncs a plain folder with CouchDB, so it could replace `ob`. But CouchDB would be the control plane, not the container, so the vault could not be memory-first; overlapping edits wait for the user; and the program skips hidden folders, `.obsidian` included |
 | [avbel/obsidian-sync](https://github.com/avbel/obsidian-sync), [synch](https://github.com/hjinco/synch), [obsync](https://github.com/nanderLP/obsync) | The server stores only encrypted data, so the container could not read the vault |
 | [khan990/self-hosted-obsidian-sync](https://github.com/khan990/self-hosted-obsidian-sync) | Plain contents, but in a database and blobs, not a vault folder. Skips `.obsidian`. A very young project |
 | Syncthing, Git, Remotely Save | No merge like today's, and more manual work on phones |
@@ -96,6 +95,18 @@ So we write a small server and client, and reuse the parts that are hard to get 
 
 ## Design
 
+The approach is **state-based three-way synchronization with a central server**. For each path the
+client compares three states: the local one, the one on the server, and the last synced one, which it
+stores itself. The last synced state shows which side changed, and it is the base of a merge. The parts
+are well known:
+
+- the three states: [a simple synchronization algorithm](https://unterwaditzer.net/2016/sync-algorithm.html),
+  [Dropbox](https://dropbox.tech/infrastructure/rewriting-the-heart-of-our-sync-engine),
+  [Unison](https://www.cis.upenn.edu/~bcpierce/papers/unisonspec.pdf);
+- the changes since a known point: [WebDAV Sync, RFC 6578](https://www.rfc-editor.org/rfc/rfc6578);
+- a write that names what it replaces: `If-Match` in [HTTP, RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html);
+- random tests of the whole: [Dropbox](https://dropbox.tech/infrastructure/-testing-our-new-sync-engine).
+
 ```
 Obsidian + Senaev Personal Tools (each device)
         │ HTTPS, shared bearer token
@@ -106,7 +117,7 @@ Traefik (hetzner), host sync.senaev.com, only /sync/v1/
 obsidian-sync
    sync API ─┐
    MCP tools ├─► vault store ──► /vault        plain files: the truth
-   Telegram, │   (memory cache)  /sync-state   index and history (SQLite) + old versions
+   Telegram, │   (memory cache)  /sync-state   index (SQLite)
    reminders ┘
 ```
 
@@ -120,9 +131,9 @@ the memory is always right, and a file in memory is used without looking at the 
 - An ESLint rule forbids file access elsewhere in the service, with a list of exceptions.
 - One process: the Deployment has one replica with `strategy: Recreate`, so two never run together.
 - The store tells the sync index and the Telegram post sync about each change that goes through it.
-- At start, with an empty memory, the store compares the disk with the index once. After `ob` is gone,
-  nobody edits `/vault` by hand on the node while the service runs: such an edit is not seen until a
-  restart and can be overwritten. Use a device or the MCP tools.
+- At start, with an empty memory, the store [compares the disk with the index](#the-disk-is-compared-with-the-index). After `ob` is gone,
+  nobody edits `/vault` by hand on the node while the service runs: such an edit is not seen until the
+  next check and can be overwritten. Use a device or the MCP tools.
 
 ### Memory cache, inside the store
 
@@ -166,8 +177,6 @@ trusted for long. Until then:
 - **A scan every 5 seconds** compares size and `mtime` of all files with the index, to find the changes by
   `ob` and send them to the moved devices. It reads only changed files. A file watcher is not enough:
   it misses changes of files that the service has replaced (see `watchVaultForNoteChanges.ts`).
-- **The history saves each version when it appears,** not when it is replaced: `ob` replaces a file
-  without asking us, and then the old text would be gone. It costs one more copy of the vault (70 MB).
 - **`ob` sees the changes of the moved devices** as local edits and uploads them, as it does now with the
   edits by the MCP tools.
 
@@ -177,13 +186,42 @@ time is one setting, so going back is a small change.
 ### Sync server
 
 1. **The files on disk are the truth; the index describes them.** Each path has a row: SHA-256, size,
-   times, deleted or not, and a version from one growing counter.
-2. **A write must name the version it replaces.** If that is not the latest version, the server
-   answers `409` and changes nothing. So the server never merges.
-3. **Every replaced or deleted version is kept for 90 days, up to 3 GB.** Over the limit, the oldest
-   versions go first. Of a file over 10 MB only the last replaced version is kept, so one large
-   file cannot push out the history of all notes.
-4. `/sync-state` is a separate volume, outside the vault, so it is never synced.
+   times, deleted or not, and a version from one growing counter. Only the last change of a path is
+   kept, not old versions of files. A deleted path keeps its row, so an offline device learns about it.
+2. **The index has a random state ID.** Versions can be compared only within one state ID.
+3. **A write must name the state ID and the version it replaces.** If they are not the latest ones, the
+   server answers `409` and changes nothing. So the server never merges.
+4. **A deletion is written to the index first, then the file is removed.** So a file that is in the index
+   and not on the disk was lost, not deleted.
+5. `/sync-state` is a separate volume, outside the vault, so it is never synced.
+
+### The disk is compared with the index
+
+After `ob` is gone, only the store writes to `/vault`, so every difference is an incident. The contents are
+compared by hash:
+
+- all files at start and once an hour (the interval is set after a measurement on hetzner);
+- one file each time it is read from the disk.
+
+| Difference | What the server does |
+| --- | --- |
+| A file is missing | Marks its row as lost and takes a new state ID. A lost path is not in the list for the devices, so they compare everything and upload it |
+| The hash is different | Keeps the file on the disk and accepts it as a new change |
+| A file is not in the index | Accepts it as a new file |
+
+- Each difference is one line in the console: the path, the problem, the expected and the actual hash, the
+  expected and the actual modification time, and the action. Never the contents.
+- Differences raise one Telegram alert with their number and no paths. For a missing file it stays until
+  the file is back, from a device or from the Git backup.
+- A write by the store itself is not a difference: before the check reports a file, it locks the path and
+  compares again.
+- An error while reading the disk is not a missing file: the check stops and changes nothing.
+- A deleted path whose file is still there, because the service stopped between the two steps: when the
+  hash is that of the deleted file, the deletion is finished. Otherwise the file is accepted as a new one.
+
+**While `ob` runs,** it changes files directly, so differences are normal: they are logged and there is no
+alert. A file that disappears while the service runs is a deletion by `ob`. A file that is missing at start
+is lost, because `ob` runs only inside this container.
 
 ### Protocol
 
@@ -191,10 +229,9 @@ Plain HTTP requests, versioned by the path `/sync/v1/`:
 
 | Request | Purpose |
 | --- | --- |
-| `GET /changes?since=<version>` | Changes after a version. With nothing new, it waits up to 25 s (long polling), so a change arrives almost at once |
+| `GET /changes?stateId=<id>&since=<version>` | The last change of each path after a version. Without parameters, or with another state ID: every path at once. With nothing new, it waits up to 25 s (long polling), so a change arrives almost at once |
 | `GET /blobs/<hash>` | File contents |
-| `PUT /files`, `DELETE /files` | Write or delete with the replaced version, and the result of a merge if there was one |
-| `GET /history`, `POST /restore` | Old versions of a file, and deleted files |
+| `PUT /files`, `DELETE /files` | Write or delete with the state ID and the replaced version, and the number of dropped pieces after a merge |
 
 Long polling instead of a WebSocket: it works through Obsidian's `requestUrl` on every platform,
 keeps the token in a header, and needs no reconnect protocol.
@@ -209,7 +246,10 @@ this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB l
 
 - The sync engine has no Obsidian imports: files, network, clock and storage are passed in. It
   lives in senaev-utils, so tests can run several devices and a server in memory.
-- It keeps the last synced version of each file on the device: it is the base of the merge.
+- It keeps the last synced state of each path on the device: the version and the hash, and for a note also
+  the text (9 MB for the vault), the base of its merge.
+- It saves the last handled change only after all changes up to it are handled. After a crash it asks for
+  them again, and what is already equal is skipped.
 - On `409` it downloads the new version, merges by the table above, and sends the result again.
 - A download is written only if the local file did not change meanwhile (`Vault.process` for notes).
 - A status bar item and a settings tab: state, last sync, pending files, errors, "Sync now", pause.
@@ -231,8 +271,8 @@ sync server".
 
 - One token for all devices, random, 32 bytes, in Vault. After a lost phone, replace it in Vault and
   enter the new one on the other devices.
-- Each device also sends its name, set in the plugin. It is for the logs and the history only, not a
-  proof of identity.
+- Each device also sends its name, set in the plugin. It is for the logs only, not a proof of
+  identity.
 - On the device the token is in Obsidian's `SecretStorage`, never in `data.json`: that file is in the
   vault and is synced.
 - The token gives read and write access to the whole vault from the internet. So: a constant-time
@@ -240,14 +280,20 @@ sync server".
 - `obsidian-sync` adds Traefik to its allowed callers for the `/sync/v1/` scope only. The other
   routes stay closed to it.
 
-### Protection from mass loss
+### After a new state ID
 
-The worst failure is an empty or wrong folder that looks like "everything was deleted":
+The server takes a new state ID when it starts with an empty index and when it finds that files were lost.
+A device that knows another state ID gets every path and compares all of them:
 
-- `hostPath` becomes `type: Directory`. Today it is `DirectoryOrCreate`, which silently creates an
-  empty vault.
-- The state has a random ID. When it changes, clients compare all files by hash and delete nothing.
-- More than 50 deletions or 10% of the files at once stop the sync on that side until the owner confirms.
+- **A path that the server does not know is not a deletion.** The device uploads its file. Only a path that
+  the server lists as deleted is a deletion.
+- **A path that only the server has comes to the device,** also when the device deleted it while offline.
+- **Different files, and only one side changed since the last sync of the device:** the newer
+  modification time wins. So a phone that connects after a month offline neither replaces newer notes nor
+  is stuck with a server that another old device refilled.
+- **Different files, and both sides changed:** the usual conflict rules.
+
+There is no limit on the number of deletions: a real deletion of a large folder looks the same.
 
 ### Statistics
 
@@ -260,11 +306,10 @@ paths go to the logs, not to metric labels.
 | Reads and writes | Count and bytes by source (sync, MCP, Telegram, reminders, public files), from memory or disk, skipped writes without changes, disk time |
 | Sync | Uploads, downloads and deletes by device; last contact of each device; time from a change to its delivery |
 | Conflicts | Rejected writes (`409`), merges by result (clean, with dropped pieces), dropped pieces, other conflicts by rule |
-| History | Versions, bytes of the 3 GB, versions removed by age or by limit |
-| Problems | Failed logins, errors, stops by the mass deletion rule |
+| Problems | Failed logins, errors, differences between the disk and the index by kind |
 
-Alerts to Telegram: a file over 10 MB, failed logins, a stop by the mass deletion rule, repeated sync
-errors. A merge with dropped pieces has a log and a metric, but no alert.
+Alerts to Telegram: a file over 10 MB, failed logins, repeated sync errors, and, after `ob` is gone, a
+difference between the disk and the index. A merge with dropped pieces has a log and a metric, but no alert.
 
 The alert `obsidian-vault-file-too-large` exists with a limit of 4.5 MB, because Obsidian Sync rejects
 files over 5 MB. It changes to 10 MB (with `OVERSIZE_THRESHOLD_BYTES` in `vaultInventory.ts`) only when
@@ -292,21 +337,24 @@ sync working. A stage starts when the one before it works in production.
 **Stage 2. Sync engine** in senaev-utils. Not used yet.
 
 - [x] 2.1 The merge rules, with a test for each case of the table.
-- [ ] 2.2 The client engine. It reports each action, for the sync log:
+- [ ] 2.2 The client engine. It reports each action, for the sync log. Each step adds the tests of its
+  [scenarios](2026-12-26-20-17-sync-scenarios.md):
   - [x] 2.2a The types: what the engine gets from the device and from the server, and the actions.
-  - [x] 2.2b A server in memory, for tests only.
-  - [ ] 2.2c Upload and download without conflicts, deletes included.
-  - [ ] 2.2d Conflicts by the merge rules, and the repeat after `409`.
-  - [ ] 2.2e Moves without a second upload of the contents, and lost connections.
-  - [ ] 2.2f Random tests of several devices in memory: after any order of edits, moves, deletes and
-    lost connections, all are equal and every dropped piece is reported.
+  - [x] 2.2b A server in memory, for tests only. It can lose files or everything.
+  - [ ] 2.2c Changes on one side, folders and deletions included (A, F).
+  - [ ] 2.2d Conflicts by the merge rules, the first sync, and the repeat after `409` (B, C).
+  - [ ] 2.2e A new state ID after a loss on the server (D).
+  - [ ] 2.2f Moves without a second upload of the contents, lost connections, crashes and edits during a
+    sync (E, G).
+  - [ ] 2.2g Random tests of several devices in memory: after any order of edits, moves, deletes, lost
+    connections and losses on the server, all are equal and every dropped piece is reported.
 
 **Stage 3. Sync server,** reachable only inside the container.
 
-- [ ] 3.1 The index, the comparison with the disk at start, and the scan every 5 seconds.
-- [ ] 3.2 The history, with its limits. It also keeps the local text of every merge.
-- [ ] 3.3 The protocol.
-- [ ] 3.4 Protection from mass loss, metrics, dashboard rows and alerts.
+- [ ] 3.1 The index, the comparison with the disk at start and on each read from it, with its logs, and the
+  scan every 5 seconds (H).
+- [ ] 3.2 The protocol.
+- [ ] 3.3 Metrics, dashboard rows and alerts.
 
 **Stage 4. Plugin client.**
 
@@ -317,6 +365,9 @@ sync working. A stage starts when the one before it works in production.
 - [ ] 4.2 `.obsidian/`.
 - [ ] 4.3 The public route and the token. The owner adds the token to Vault.
 
+**Before stage 5,** restore a note from the Git backup on the Mac: without old versions on the server, it is
+the only way back after a wrong deletion.
+
 **Stage 5. Move the devices one by one.** These steps are not pull requests. No device ever runs both
 syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
@@ -326,14 +377,13 @@ syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
   the backup has no mass deletions.
 - [ ] 5.3 The other devices.
 
-**Stage 6. History and restore** in the plugin.
-
-- [ ] 6.1 The list of versions and deleted files, and the restore.
+Stage 6, old versions and their restore, is dropped (decided by the owner on 2026-12-26).
 
 **Stage 7. Remove Obsidian Sync,** after two weeks without problems on all devices.
 
 - [ ] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
-- [ ] 7.2 Raise the memory time to one day, let writes use the memory, and remove the 5-second scan.
+- [ ] 7.2 Raise the memory time to one day, let writes use the memory, remove the 5-second scan, and
+  turn on the hourly check of the disk and its alert.
 - [ ] 7.3 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
 - [ ] 7.4 The owner cancels the subscription (not a pull request).
 
@@ -342,7 +392,13 @@ syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 - **An old copy in memory** would be served and then written over a newer file. So while `ob` runs, a
   file stays in memory for 1 second and a write never trusts the memory. One day starts only in 7.2.
 - **Two syncs write to `/vault` during stage 5.** A mass deletion by one would reach the devices of the
-  other, so the mass deletion rule and the history are ready before the first device moves.
+  other. The way back is the Git backup, so a restore from it is tested before the first device moves.
+- **A deletion on a device is always trusted.** If a device loses files without the user, they are deleted
+  everywhere. The client must not compare before Obsidian has loaded the whole vault, because until then the
+  list of files is not complete.
+- **An edit between two backups, and an edit dropped by a merge, cannot be restored.** Accepted by the owner.
+- **Damaged contents on the disk of the server reach the devices** as a normal change. It is logged and
+  raises the alert, and the way back is the Git backup.
 - **Turning Obsidian Sync off on one device may turn it off on the others,** because
   `core-plugins.json` is synced. Disconnect the remote vault on the device instead of disabling the
   core plugin, and check this on the test vault first.
@@ -359,7 +415,7 @@ syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 1. A note edited on the phone appears on the laptop within 5 seconds, and the other way round.
 2. Two devices edit different paragraphs of a note offline: both edits are in the result.
 3. Two devices edit the same line offline: the merge follows the table, a dropped piece appears in
-   the logs and on the dashboard, and the local text is in the history.
+   the logs and on the dashboard.
 4. A diary record from the MCP tool arrives while the note is open and being edited: nothing is lost.
 5. An image, a canvas and a SQLite file sync with equal hashes.
 6. After stage 7, a second read of a file does not read the disk, and a file not used for a day is not

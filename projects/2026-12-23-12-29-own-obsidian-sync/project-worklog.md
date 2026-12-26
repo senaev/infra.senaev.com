@@ -1,5 +1,34 @@
 # Worklog
 
+## 2026-12-26 20:17 — Existing solutions checked again, the design is simpler
+
+The owner asked whether we invent something that is already solved. Checked again: Self-hosted LiveSync now has
+a command-line program that syncs a plain folder, so it could replace `ob`. Syncthing does not merge texts.
+The design itself is a known approach; the sources are in the README.
+
+Decided by the owner in the chat:
+
+- Continue with our own server and plugin. An approach to implement is wanted, not a ready tool.
+- No old versions of files on the server and no restore: over-engineering, there is a Git backup. This drops
+  step 3.2 and stage 6, and the local text is no longer sent after a merge. Later steps of stage 3 have new numbers.
+- No limit on mass deletions: it only adds complexity. Instead, the server compares the disk with its index at
+  start and while it runs, logs each difference with the hashes and the times, and alerts.
+- A missing file is asked from the devices.
+- A file with a different hash is kept as it is, for simplicity. It is not asked from the devices.
+- While `ob` runs, differences are logged without an alert.
+- Tests must cover all scenarios: losses on the server, conflicts, deletions. They are listed in
+  [2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md).
+
+Chosen by the agent:
+
+- The state ID goes with every request. Without it, a write could replace the wrong text when a version number
+  of the old state also exists in the new one.
+- To ask for a lost file, the server takes a new state ID, so it needs no other mechanism.
+- After a new state ID, a file that changed on one side only: the newer modification time wins.
+- A recorded deletion is still a deletion after a new state ID. Only a missing record is not.
+- Every read from the disk and an hourly check compare the contents.
+- A restore from the Git backup is tested before the first device moves.
+
 ## 2026-12-24 12:36 — The types of the client engine (step 2.2a)
 
 Step 2.2 is split into six pull requests, because the target size of one is now 250 changed lines (decided by
