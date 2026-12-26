@@ -4,7 +4,7 @@
 {{- $secretName := printf "%s-code-tools-env" .Values.name }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
 ---
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" (printf "%s-code-tools" .Values.name) "usages" (list "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" (printf "%s-code-tools" .Values.name) "usages" (list "server auth")) }}
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -65,8 +65,10 @@ Limits:
 
 - Traefik, vmagent, Alertmanager, n8n and qBittorrent are only callers. Their name is an identity, not
   an address, so the address needs a separate function.
-- The n8n workflows, `tg-notify.sh` and the Alertmanager config cannot call our code and keep the full
-  addresses.
+- The n8n workflows and `tg-notify.sh` cannot call our code. They get the address of cluster-helper from
+  `CLUSTER_HELPER_URL`, which Helm sets.
+- The Alertmanager config keeps the full address: it is a value of a third-party chart, which does not
+  render templates in it.
 - The change of senaev-utils rebuilds and restarts every service that uses it from the repository.
 
 ## Verification

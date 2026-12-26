@@ -1,13 +1,1 @@
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: grafana-clickhouse-tls
-  namespace: {{ .Release.Namespace }}
-spec:
-  secretName: grafana-clickhouse-tls
-  dnsNames:
-    - grafana.{{ .Release.Namespace }}.svc.cluster.local
-  usages:
-    - digital signature
-    - client auth
-  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "grafana" "secretName" "grafana-clickhouse-tls" "usages" (list "client auth")) }}
