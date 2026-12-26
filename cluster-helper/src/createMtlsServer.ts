@@ -18,7 +18,9 @@ import { MEDIA_WORKSPACES, TG_TOKEN_SENAEV_COM_BOT } from './env';
 import type { JobSearchRound } from './jobSearchRound/jobSearchRound';
 import { registerJobSearchRoundRoute } from './jobSearchRound/registerJobSearchRoundRoute';
 import { logger } from './logger';
-import { ALLOWED_CALLERS, QBITTORRENT_CALLERS } from './MTLS_CLIENTS';
+import {
+    ALLOWED_CALLERS, getQbittorrentMtlsName, QBITTORRENT_CALLERS,
+} from './MTLS_CLIENTS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
 import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageRoute';
@@ -71,7 +73,11 @@ export async function createMtlsServer({
     await createMtlsScopeForFastifyServer(server, QBITTORRENT_CALLERS, (scope) => {
         scope.post<{ Body: unknown }>('/qbittorrent/torrent-event', async (request, reply) => {
             const { mtlsCaller } = request as FastifyRequestWithMtls;
-            const mediaWorkspace = MEDIA_WORKSPACES.find(({ qbittorrentMtlsName }) => mtlsCaller?.hasDnsName(qbittorrentMtlsName));
+            const mediaWorkspace = MEDIA_WORKSPACES.find(({ name }) => {
+                const qbittorrentMtlsName = getQbittorrentMtlsName(name);
+
+                return mtlsCaller?.hasDnsName(qbittorrentMtlsName);
+            });
 
             if (!mediaWorkspace) {
                 throw new Error('The qBittorrent of the torrent event has no media workspace');
