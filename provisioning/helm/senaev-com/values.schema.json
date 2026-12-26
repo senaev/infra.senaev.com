@@ -35,7 +35,26 @@
           "domain": {
             "type": "string",
             "minLength": 1
+          },
+          "vps": {
+            "type": "string",
+            "minLength": 1
+          },
+          "storageRoot": {
+            "description": "The mount point of the media disk on the node",
+            "type": "string",
+            "pattern": "^/.*[^/]$"
+          },
+          "jellyfin": {
+            "type": "object",
+            "additionalProperties": false
           }
+        },
+        "dependencies": {
+          "jellyfin": [
+            "vps",
+            "storageRoot"
+          ]
         }
       }
     },

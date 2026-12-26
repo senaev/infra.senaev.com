@@ -22,6 +22,12 @@ mediaWorkspaces:
   ekb:
     telegramChatId: "-1003923897462"
     domain: senaev.ru
+  madrid:
+    telegramChatId: "-1006009202737"
+    domain: senaev.com
+    vps: senaev-madrid
+    storageRoot: /mnt/media
+    jellyfin: {}
 
 webdavSenaevRu:
   enabled: true

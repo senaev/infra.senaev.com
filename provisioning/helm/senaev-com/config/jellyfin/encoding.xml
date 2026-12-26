@@ -8,7 +8,7 @@
   <EnableDecodingColorDepth10Hevc>true</EnableDecodingColorDepth10Hevc>
   <EnableDecodingColorDepth10Vp9>true</EnableDecodingColorDepth10Vp9>
   <EnableHardwareEncoding>true</EnableHardwareEncoding>
-  <!-- Only codecs that the GPU of the node (Intel N150) decodes: Jellyfin does not check it. -->
+  <!-- Only codecs that the GPU of every Jellyfin node (Intel N150, UHD 770) decodes: Jellyfin does not check it. -->
   <HardwareDecodingCodecs>
     <string>h264</string>
     <string>hevc</string>
