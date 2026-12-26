@@ -48,10 +48,18 @@
           "jellyfin": {
             "type": "object",
             "additionalProperties": false
+          },
+          "qbittorrent": {
+            "type": "object",
+            "additionalProperties": false
           }
         },
         "dependencies": {
           "jellyfin": [
+            "vps",
+            "storageRoot"
+          ],
+          "qbittorrent": [
             "vps",
             "storageRoot"
           ]

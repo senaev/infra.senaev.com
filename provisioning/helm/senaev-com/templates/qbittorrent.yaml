@@ -8,13 +8,13 @@ metadata:
     app: qbittorrent
 data:
   qBittorrent.conf: |
-{{ tpl (.Files.Get "config/qbittorrent/qBittorrent.conf") . | nindent 4 }}
+{{ .Files.Get "config/qbittorrent/qBittorrent.conf" | nindent 4 }}
   tg-notify.sh: |
 {{ .Files.Get "config/qbittorrent/tg-notify.sh" | nindent 4 }}
   configure-webui-credentials.py: |
 {{ .Files.Get "config/qbittorrent/configure-webui-credentials.py" | nindent 4 }}
   watched_folders.json: |
-{{ tpl (.Files.Get "config/qbittorrent/watched_folders.json") . | nindent 4 }}
+{{ .Files.Get "config/qbittorrent/watched_folders.json" | nindent 4 }}
 ---
 apiVersion: v1
 kind: ServiceAccount

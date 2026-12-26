@@ -28,6 +28,7 @@ mediaWorkspaces:
     vps: senaev-madrid
     storageRoot: /mnt/media
     jellyfin: {}
+    qbittorrent: {}
 
 webdavSenaevRu:
   enabled: true
