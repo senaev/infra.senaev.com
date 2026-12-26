@@ -1,7 +1,8 @@
 """Does the setup wizard of a new Jellyfin: creates the administrator and completes the wizard.
 
 Until the wizard is completed, Jellyfin lets anyone create the administrator. READY_FILE is the
-readiness probe of the container, so the Service sends no requests to the pod before that.
+readiness probe of the container, so the Service sends no requests to the pod before that. The host
+port does not wait for it: on a new server, the home network can reach the wizard for some seconds.
 """
 import json
 import os
