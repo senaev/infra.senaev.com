@@ -17,13 +17,14 @@ nextjs:
       memory: 256Mi
 
 # Media servers, each with its own Telegram chat.
-# The values of the other `ekb` services are still at the top level below.
+# The values of qBittorrent of `ekb` are still at the top level below.
 mediaWorkspaces:
   ekb:
     telegramChatId: "-1003923897462"
     domain: senaev.ru
     vps: senaev-media
     storageRoot: /mnt/sdb1
+    jellyfin: {}
     mediaServerHelper:
       percentTriggerToRemove: 95
       percentRemoveTarget: 90
@@ -156,12 +157,6 @@ prowlarr:
           value: 0
         - name: "torrentBaseSettings.preferMagnetUrl"
           value: false
-
-jellyfin:
-  enabled: true
-  volumePath: volumes/jellyfin
-  vps: senaev-media
-  webuiPort: 8096
 
 clusterHelper:
   enabled: true

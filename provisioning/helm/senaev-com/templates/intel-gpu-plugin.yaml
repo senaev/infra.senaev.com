@@ -1,4 +1,3 @@
-{{- if .Values.jellyfin.enabled }}
 # Intel's GPU device plugin on the Jellyfin nodes: it registers the node's Intel GPU as the
 # resource gpu.intel.com/i915. A pod that requests this resource gets only the /dev/dri nodes
 # of the GPU, so it needs neither privileged mode nor a hostPath of /dev/dri.
@@ -35,7 +34,6 @@ spec:
                   - key: vps
                     operator: In
                     values:
-                      - {{ .Values.jellyfin.vps }}
                       {{- range .Values.mediaWorkspaces }}
                       {{- if hasKey . "jellyfin" }}
                       - {{ .vps }}
@@ -99,4 +97,3 @@ spec:
           hostPath:
             path: /var/run/cdi
             type: DirectoryOrCreate
-{{- end }}

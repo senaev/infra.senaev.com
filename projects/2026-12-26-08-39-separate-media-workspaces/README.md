@@ -55,9 +55,11 @@ Rules agreed with the owner:
   - [x] Filebrowser and WebDAV. Only one process can open the database of Filebrowser, so the
     new one starts only after the old one stops
     ([#657](https://github.com/senaev/infra.senaev.com/pull/657/changes)).
-  - [ ] media-server-helper. It no longer cleans `downloads/converted-for-mobile`, the folder of Unmanic.
-  - [ ] qBittorrent and Jellyfin. Stop the old service before the new one starts, because they share the
-    SQLite files.
+  - [x] media-server-helper. It no longer cleans `downloads/converted-for-mobile`, the folder of Unmanic
+    ([#658](https://github.com/senaev/infra.senaev.com/pull/658/changes)).
+  - [ ] Jellyfin. Two processes must not use its SQLite files at the same time, and the new Deployment has
+    another name. A pod anti-affinity rule keeps the new pod waiting until the old one is gone.
+  - [ ] qBittorrent. Its Deployment already has the final name, so it is updated in place.
 - [ ] Remove what is left of the old layout: unused values, constants and alerts.
 
 ### Simplify the mTLS names
