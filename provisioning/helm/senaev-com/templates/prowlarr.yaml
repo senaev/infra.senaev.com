@@ -102,6 +102,8 @@ spec:
                   name: senaev-com-kv-secrets
                   key: PROWLARR_API_KEY
                   optional: false
+            - name: MEDIA_WORKSPACE_NAMES
+              value: {{ keys .Values.mediaWorkspaces | sortAlpha | toJson | quote }}
             - name: QBITTORRENT_WEBUI_PORT
               value: {{ .Values.qbittorrent.webuiPort | quote }}
             - name: QBITTORRENT_WEBUI_USERNAME
