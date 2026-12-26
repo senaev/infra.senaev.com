@@ -37,7 +37,7 @@ spec:
                     values:
                       - {{ .Values.jellyfin.vps }}
                       {{- range .Values.mediaWorkspaces }}
-                      {{- if .jellyfin }}
+                      {{- if hasKey . "jellyfin" }}
                       - {{ .vps }}
                       {{- end }}
                       {{- end }}

@@ -27,8 +27,7 @@ mediaWorkspaces:
     domain: senaev.com
     vps: senaev-madrid
     storageRoot: /mnt/media
-    jellyfin:
-      renderGroupId: 992
+    jellyfin: {}
 
 webdavSenaevRu:
   enabled: true

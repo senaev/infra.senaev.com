@@ -38,10 +38,6 @@ spec:
     spec:
       automountServiceAccountToken: false
       securityContext:
-        # The video (44) and render groups own /dev/dri on the node.
-        supplementalGroups:
-          - 44
-          - {{ .Values.jellyfin.renderGroupId }}
         seccompProfile:
           type: RuntimeDefault
       nodeSelector:
@@ -66,8 +62,9 @@ spec:
         - name: jellyfin
           image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls65
           # Not privileged: the GPU comes from the Intel GPU device plugin (intel-gpu-plugin.yaml).
-          # The linuxserver image starts as root, takes ownership of /config, then runs Jellyfin
-          # as PUID through s6. Only the capabilities for that are kept.
+          # The linuxserver image starts as root, takes ownership of /config, adds the user to the
+          # group of /dev/dri, then runs Jellyfin as PUID through s6. Only the capabilities for
+          # that are kept.
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

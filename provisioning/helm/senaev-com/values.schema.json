@@ -47,16 +47,7 @@
           },
           "jellyfin": {
             "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "renderGroupId"
-            ],
-            "properties": {
-              "renderGroupId": {
-                "description": "The group of /dev/dri/renderD128 on the node",
-                "type": "integer"
-              }
-            }
+            "additionalProperties": false
           }
         },
         "dependencies": {
