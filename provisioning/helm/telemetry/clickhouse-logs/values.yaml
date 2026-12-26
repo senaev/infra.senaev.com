@@ -264,6 +264,93 @@ otel-gateway:
         check_interval: 1s
         limit_mib: 400
         spike_limit_mib: 100
+      # Gives the records of Fluent Bit the field names of otel-agent. Fluent Bit puts all fields
+      # on the record, otel-agent puts k8s.node.name on the resource: its records do not match.
+      transform/fluent_bit:
+        error_mode: ignore
+        log_statements:
+          - context: log
+            conditions:
+              - log.attributes["k8s.node.name"] != nil
+            statements:
+              # The names come from the path, so they are right even without the Kubernetes API.
+              - >-
+                set(log.cache["path"], ExtractPatterns(log.attributes["log.file.path"],
+                "^/var/log/pods/(?P<namespace>[^_/]+)_(?P<pod>[^_/]+)_(?P<uid>[^/]+)/(?P<container>[^/]+)/(?P<restarts>[0-9]+)"))
+              - set(log.attributes["k8s.namespace.name"], log.cache["path"]["namespace"])
+              - set(log.attributes["k8s.pod.name"], log.cache["path"]["pod"])
+              - set(log.attributes["k8s.pod.uid"], log.cache["path"]["uid"])
+              - set(log.attributes["k8s.container.name"], log.cache["path"]["container"])
+              - set(log.attributes["k8s.container.restart_count"], log.cache["path"]["restarts"])
+              - set(log.attributes["service.namespace"], log.cache["path"]["namespace"])
+              - set(log.attributes["log.iostream"], log.attributes["stream"])
+              - set(log.attributes["logtag"], log.attributes["_p"])
+              # The rest needs the pod metadata of the Kubernetes API.
+              - set(log.cache["pod"], log.attributes["kubernetes"]) where log.attributes["kubernetes"]["pod_id"] != nil
+              - delete_matching_keys(log.attributes, "^(kubernetes|stream|time|_p)$$")
+              - set(log.cache["owner"], log.cache["pod"]["ownerReferences"][0]) where log.cache["pod"]["ownerReferences"] != nil
+              - set(log.attributes["k8s.replicaset.name"], log.cache["owner"]["name"]) where log.cache["owner"]["kind"] == "ReplicaSet"
+              - set(log.attributes["k8s.replicaset.uid"], log.cache["owner"]["uid"]) where log.cache["owner"]["kind"] == "ReplicaSet"
+              - set(log.attributes["k8s.statefulset.name"], log.cache["owner"]["name"]) where log.cache["owner"]["kind"] == "StatefulSet"
+              - set(log.attributes["k8s.statefulset.uid"], log.cache["owner"]["uid"]) where log.cache["owner"]["kind"] == "StatefulSet"
+              - set(log.attributes["k8s.daemonset.name"], log.cache["owner"]["name"]) where log.cache["owner"]["kind"] == "DaemonSet"
+              - set(log.attributes["k8s.daemonset.uid"], log.cache["owner"]["uid"]) where log.cache["owner"]["kind"] == "DaemonSet"
+              - set(log.attributes["k8s.job.name"], log.cache["owner"]["name"]) where log.cache["owner"]["kind"] == "Job"
+              - set(log.attributes["k8s.job.uid"], log.cache["owner"]["uid"]) where log.cache["owner"]["kind"] == "Job"
+              # A ReplicaSet is named <deployment>-<pod-template-hash>.
+              - >-
+                set(log.cache["deployment"], ExtractPatterns(log.attributes["k8s.replicaset.name"], "^(?P<name>.+)-[^-]+$$"))
+                where log.attributes["k8s.replicaset.name"] != nil
+              - set(log.attributes["k8s.deployment.name"], log.cache["deployment"]["name"]) where log.cache["deployment"] != nil
+              # The image can have a registry port, a tag and a digest.
+              - >-
+                set(log.cache["image"], ExtractPatterns(log.cache["pod"]["container_image"],
+                "^(?P<name>.+?)(?::(?P<version>(?P<tag>[^:/@]+)(?:@.+)?))?(?:@.+)?$$")) where log.cache["pod"]["container_image"] != nil
+              - set(log.attributes["container.image.name"], log.cache["image"]["name"]) where log.cache["image"] != nil
+              - set(log.attributes["container.image.tags"], ["latest"]) where log.cache["image"] != nil
+              - set(log.attributes["container.image.tags"], [log.cache["image"]["tag"]]) where log.cache["image"]["tag"] != nil and log.cache["image"]["tag"] != ""
+              - set(log.attributes["service.version"], log.cache["image"]["version"]) where log.cache["image"]["version"] != nil and log.cache["image"]["version"] != ""
+              - >-
+                set(log.attributes["service.version"], log.cache["pod"]["labels"]["app.kubernetes.io/version"])
+                where log.cache["pod"]["labels"]["app.kubernetes.io/version"] != nil
+              - >-
+                set(log.attributes["service.instance.id"], Concat([log.attributes["k8s.namespace.name"],
+                log.attributes["k8s.pod.name"], log.attributes["k8s.container.name"]], ".")) where log.cache["pod"] != nil
+              # The last match wins, so the order is from the weakest source to the strongest. Without
+              # the condition, a missing value would replace the name with an empty one.
+              - set(log.attributes["service.name"], log.cache["pod"]["pod_name"]) where log.cache["pod"] != nil
+              - set(log.attributes["service.name"], log.cache["owner"]["name"]) where log.cache["owner"] != nil
+              - set(log.attributes["service.name"], log.attributes["k8s.deployment.name"]) where log.attributes["k8s.deployment.name"] != nil
+              - >-
+                set(log.attributes["service.name"], log.cache["pod"]["labels"]["app.kubernetes.io/name"])
+                where log.cache["pod"]["labels"]["app.kubernetes.io/name"] != nil
+              - >-
+                set(log.attributes["service.name"], log.cache["pod"]["labels"]["app.kubernetes.io/instance"])
+                where log.cache["pod"]["labels"]["app.kubernetes.io/instance"] != nil
+      # Moves these fields from the record to the resource. A record without them stays as it is.
+      groupbyattrs/fluent_bit:
+        keys:
+          - container.image.name
+          - container.image.tags
+          - k8s.container.name
+          - k8s.container.restart_count
+          - k8s.daemonset.name
+          - k8s.daemonset.uid
+          - k8s.deployment.name
+          - k8s.job.name
+          - k8s.job.uid
+          - k8s.namespace.name
+          - k8s.node.name
+          - k8s.pod.name
+          - k8s.pod.uid
+          - k8s.replicaset.name
+          - k8s.replicaset.uid
+          - k8s.statefulset.name
+          - k8s.statefulset.uid
+          - service.instance.id
+          - service.name
+          - service.namespace
+          - service.version
     exporters:
       clickhouse:
         # The user otel_writer is the DNS name of otel-gateway-tls (files/users.xml).
@@ -305,5 +392,5 @@ otel-gateway:
       pipelines:
         logs:
           receivers: [otlp]
-          processors: [memory_limiter]
+          processors: [memory_limiter, transform/fluent_bit, groupbyattrs/fluent_bit]
           exporters: [clickhouse]

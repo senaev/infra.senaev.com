@@ -1,5 +1,22 @@
 # Worklog
 
+## 2026-12-26 13:16 — The gateway gives Fluent Bit records the field names of the old agent
+
+- Tested outside the cluster with the real programs: `otelcol-k8s` 0.165.0 and Fluent Bit 5.2.2 read the same
+  files of 8 pods (Deployment, DaemonSet, StatefulSet, Job, no owner, unknown to the API) and sent them over
+  mTLS to `otelcol-contrib` 0.165.0 with the rendered gateway config:
+
+  ```
+  records 24 24 24 | expected 24
+  old agent unchanged by the new gateway: True
+  records without differences (pod.start_time, cluster.uid ignored): 24
+  ```
+
+- Decided by the agent: more fields than the README asked for (image, owner, restart count, `service.*`),
+  because real rows in ClickHouse have them and the owner wants the same fields.
+- A trap: in the `transform` processor, `set` with a missing key of `log.cache` writes an empty value and does
+  not skip the statement. `ServiceName` became empty until each statement got a `where ... != nil`.
+
 ## 2026-12-26 13:10 — The owner chose Fluent Bit for all nodes
 
 - Decided by the owner in the chat, after a second measurement with equal conditions (mTLS and pod

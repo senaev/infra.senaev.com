@@ -73,30 +73,21 @@ resource attributes. Two places can fix it:
 
 | Place | Work |
 |---|---|
-| Gateway (recommended) | About 12 lines: the processors `transform` and `groupbyattrs`. No migration |
+| Gateway (chosen) | The processors `transform` and `groupbyattrs`. No migration |
 | ClickHouse | New expressions for 7 `k8s.*` columns, a rewrite of the logs of up to 450 days, and another way to fill `ServiceName`, which is in the sorting key. The logs view of Grafana expects the OpenTelemetry names (`otelEnabled`), so its settings change too |
 
-The gateway way is tested with this configuration; the output has the same resource attributes as today
-for the namespace, pod, container and node:
+The processors `transform/fluent_bit` and `groupbyattrs/fluent_bit` of the gateway are in the
+[logs chart](../../provisioning/helm/telemetry/clickhouse-logs/values.yaml). They need this from Fluent Bit:
 
-```yaml
-transform:
-  error_mode: ignore
-  log_statements:
-    - set(log.attributes["k8s.namespace.name"], log.attributes["kubernetes"]["namespace_name"])
-    - set(log.attributes["k8s.pod.name"], log.attributes["kubernetes"]["pod_name"])
-    - set(log.attributes["k8s.pod.uid"], log.attributes["kubernetes"]["pod_id"])
-    - set(log.attributes["k8s.container.name"], log.attributes["kubernetes"]["container_name"])
-    - set(log.attributes["k8s.node.name"], log.attributes["kubernetes"]["host"])
-    - set(log.attributes["log.iostream"], log.attributes["stream"])
-    - delete_matching_keys(log.attributes, "^(kubernetes|stream|time|_p)$")
-groupbyattrs:
-  keys: [k8s.namespace.name, k8s.pod.name, k8s.pod.uid, k8s.container.name, k8s.node.name]
-```
+- The input reads `/var/log/pods/*/*/*.log` with `path_key: log.file.path`. The namespace, pod, UID, container
+  and restart count come from this path, so they are right even when the Kubernetes API does not answer.
+- The filter `modify` sets `k8s.node.name` on each record. The gateway knows the records of Fluent Bit by
+  this field: the old agent has it on the resource, so its records are not touched.
+- The filter `kubernetes` has `labels: on` and `owner_references: on`. `ServiceName` is the label
+  `app.kubernetes.io/instance`, then `app.kubernetes.io/name`, then the name of the owner or the pod, as today.
 
-Not done yet: `service.name` (the column `ServiceName`) and `k8s.deployment.name`. The filter option
-`owner_references: on` gives the ReplicaSet, and its name holds the name of the Deployment. Not tested yet:
-records of the old agent, which pass through the same gateway during the change and must stay as they are.
+Two resource attributes of the old agent are lost, and nothing in this repository reads them:
+`k8s.pod.start_time` and `k8s.cluster.uid`. The columns `ScopeName` and `ScopeVersion` are empty.
 
 ### Known bug: split records
 
@@ -107,7 +98,7 @@ lines. No text is lost, but a JSON line split in this way cannot be parsed. The 
 
 ## Plan
 
-- [ ] Gateway: add the two processors, `service.name` and `k8s.deployment.name`. Compare with real rows of
+- [x] Gateway: add the two processors, `service.name` and `k8s.deployment.name`. Compare with real rows of
   the old agent in ClickHouse. Records of the old agent must not change.
 - [ ] Add Fluent Bit 5.2.2 or newer as a DaemonSet, on firstvds only; remove `otel-agent` from that node.
   Use the image `ghcr.io/fluent/fluent-bit`: senaev-media cannot download from Docker Hub.
