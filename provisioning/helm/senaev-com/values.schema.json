@@ -52,9 +52,34 @@
           "qbittorrent": {
             "type": "object",
             "additionalProperties": false
+          },
+          "mediaServerHelper": {
+            "description": "When the disk is fuller than the trigger, the oldest downloads are removed down to the target",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "percentTriggerToRemove",
+              "percentRemoveTarget"
+            ],
+            "properties": {
+              "percentTriggerToRemove": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "percentRemoveTarget": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              }
+            }
           }
         },
         "dependencies": {
+          "mediaServerHelper": [
+            "vps",
+            "storageRoot"
+          ],
           "jellyfin": [
             "vps",
             "storageRoot"
