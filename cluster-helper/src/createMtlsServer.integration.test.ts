@@ -45,13 +45,11 @@ vi.mock('./env', () => {
                 name: 'first',
                 telegramChatId: 'first-media-chat',
                 domain: 'first.test',
-                qbittorrentMtlsName: 'first-qbittorrent.test',
             },
             {
                 name: 'second',
                 telegramChatId: 'second-media-chat',
                 domain: 'second.test',
-                qbittorrentMtlsName: 'second-qbittorrent.test',
             },
         ],
     };
@@ -178,8 +176,8 @@ beforeAll(async () => {
     otherServiceClient = createClient(issueTestCertificateResult2);
     obsidianSyncClient = await createCallerClient(OBSIDIAN_SYNC);
     alertmanagerClient = await createCallerClient(ALERTMANAGER);
-    qbittorrentClient = await createCallerClient('first-qbittorrent.test');
-    secondQbittorrentClient = await createCallerClient('second-qbittorrent.test');
+    qbittorrentClient = await createCallerClient('first-qbittorrent.senaev-com.svc.cluster.local');
+    secondQbittorrentClient = await createCallerClient('second-qbittorrent.senaev-com.svc.cluster.local');
     n8nClient = await createCallerClient(N8N);
     traefikClient = await createCallerClient(TRAEFIK);
 });

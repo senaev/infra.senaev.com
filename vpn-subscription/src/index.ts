@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { CLUSTER_HELPER } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { getMtlsUrl } from 'senaev-utils/src/utils/mtls/mtlsName';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 import {
@@ -24,9 +26,6 @@ import {
     XRAY_USER_UUID,
 } from './env';
 import { renderInstructionsPage } from './renderInstructionsPage';
-
-// The host must match the DNS name in cluster-helper's certificate.
-const CLUSTER_HELPER_ORIGIN = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';
 
 const TITLE = 'Senaev🔐VPN';
 const ANNOUNCEMENTS = [
@@ -279,7 +278,7 @@ async function main(): Promise<void> {
     subscribeShutdown(() => certificates.stop());
 
     const clusterHelperClient = createMtlsClient({
-        origin: CLUSTER_HELPER_ORIGIN,
+        origin: getMtlsUrl(CLUSTER_HELPER),
         credentials: certificates.credentials,
         responseTimeoutMs: undefined,
     });

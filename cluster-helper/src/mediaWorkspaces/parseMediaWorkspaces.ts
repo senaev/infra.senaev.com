@@ -7,10 +7,6 @@ export interface MediaWorkspace {
     telegramChatId: string;
     /** Its web interfaces are at `<service>.<domain>`. */
     domain: string;
-    /** The DNS name in the client certificate of its qBittorrent. */
-    qbittorrentMtlsName: string;
-    /** The mTLS origin of its media-server-helper, which takes the torrent files. */
-    mediaServerHelperUrl: string;
 }
 
 function isMediaWorkspace(value: unknown): value is MediaWorkspace {
@@ -18,8 +14,6 @@ function isMediaWorkspace(value: unknown): value is MediaWorkspace {
         value.name,
         value.telegramChatId,
         value.domain,
-        value.qbittorrentMtlsName,
-        value.mediaServerHelperUrl,
     ].every(isNonEmptyString);
 }
 
@@ -34,8 +28,6 @@ export function parseMediaWorkspaces(text: string): readonly MediaWorkspace[] {
     for (const field of [
         'name',
         'telegramChatId',
-        'qbittorrentMtlsName',
-        'mediaServerHelperUrl',
     ] as const) {
         const values = new Set(workspaces.map((workspace) => workspace[field]));
 

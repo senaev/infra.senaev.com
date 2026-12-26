@@ -1,5 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { CLUSTER_HELPER } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { getMtlsUrl } from 'senaev-utils/src/utils/mtls/mtlsName';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
@@ -14,9 +16,6 @@ import { registerVaultServerRoutes } from './registerVaultRoutes';
 const HOST = '0.0.0.0';
 const PORT = 8443;
 
-// Must match the DNS name in cluster-helper's certificate.
-const CLUSTER_HELPER_URL = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';
-
 /**
  * Starts the vault HTTPS server (mTLS, no plain HTTP port) and resolves once it accepts
  * connections. Every caller uses this one port; each route group checks the name in the
@@ -29,7 +28,7 @@ export async function runVaultServer(store: VaultStore): Promise<{ close: () => 
     const certificates = await watchTlsCredentials({ logger });
     const diaryFiles = store.createFileManagerForSource('diary');
     const clusterHelper = createMtlsClient({
-        origin: CLUSTER_HELPER_URL,
+        origin: getMtlsUrl(CLUSTER_HELPER),
         credentials: certificates.credentials,
         responseTimeoutMs: undefined,
     });

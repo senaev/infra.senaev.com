@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
 
 import { createNodeShellApi } from 'senaev-utils/src/nodeShell/nodeShellApi';
+import { OBSIDIAN_SYNC } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { getMtlsUrl } from 'senaev-utils/src/utils/mtls/mtlsName';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 import { callTelegramApi } from 'senaev-utils/src/utils/TelegramApi/callTelegramApi';
@@ -33,12 +35,8 @@ import { createPromptApi, PROMPT_API_RESPONSE_TIMEOUT_MS } from './jobSearchRoun
 import { logger } from './logger';
 import { createMediaServerHelperApi } from './mediaServerHelperApi';
 import {
-    CLAUDE_CODE_PROMPT_API_URL,
-    CODE_TOOLS_URL,
-    CODEX_PROMPT_API_URL,
-    NODE_SHELL_URL,
-    OBSIDIAN_SYNC_URL,
-} from './mtlsServiceUrls';
+    CLAUDE_CODE, CODE_TOOLS, CODEX, getMediaServerHelperMtlsName, NODE_SHELL,
+} from './MTLS_SERVERS';
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createObsidianSyncApi } from './obsidianSyncApi';
 import { logStartupStep } from './startupTimer';
@@ -81,9 +79,9 @@ export async function run(): Promise<void> {
     subscribeShutdown(() => certificates.stop());
 
     // One client for each service, because a client sends its certificate to one origin only.
-    const createServiceClient = (origin: string, responseTimeoutMs: number | undefined) => {
+    const createServiceClient = (mtlsName: string, responseTimeoutMs: number | undefined) => {
         const client = createMtlsClient({
-            origin,
+            origin: getMtlsUrl(mtlsName),
             credentials: certificates.credentials,
             responseTimeoutMs,
         });
@@ -92,22 +90,23 @@ export async function run(): Promise<void> {
 
         return client;
     };
-    const obsidianSyncClient = createServiceClient(OBSIDIAN_SYNC_URL, undefined);
+    const obsidianSyncClient = createServiceClient(OBSIDIAN_SYNC, undefined);
     const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
-    const codeToolsClient = createServiceClient(CODE_TOOLS_URL, undefined);
+    const codeToolsClient = createServiceClient(CODE_TOOLS, undefined);
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
     const mediaWorkspaces = MEDIA_WORKSPACES.map((workspace) => {
-        const client = createServiceClient(workspace.mediaServerHelperUrl, undefined);
+        const mtlsName = getMediaServerHelperMtlsName(workspace.name);
+        const client = createServiceClient(mtlsName, undefined);
 
         return {
             ...workspace,
             mediaServerHelperApi: createMediaServerHelperApi(client),
         };
     });
-    const nodeShellClient = createServiceClient(NODE_SHELL_URL, undefined);
+    const nodeShellClient = createServiceClient(NODE_SHELL, undefined);
     // They answer only when the prompt ends, which can take up to an hour.
-    const claudeCodeClient = createServiceClient(CLAUDE_CODE_PROMPT_API_URL, PROMPT_API_RESPONSE_TIMEOUT_MS);
-    const codexClient = createServiceClient(CODEX_PROMPT_API_URL, PROMPT_API_RESPONSE_TIMEOUT_MS);
+    const claudeCodeClient = createServiceClient(CLAUDE_CODE, PROMPT_API_RESPONSE_TIMEOUT_MS);
+    const codexClient = createServiceClient(CODEX, PROMPT_API_RESPONSE_TIMEOUT_MS);
     const nodeCommandRequests = new NodeCommandRequests({
         nodeShell: createNodeShellApi(nodeShellClient),
         postApprovalMessage: ({
