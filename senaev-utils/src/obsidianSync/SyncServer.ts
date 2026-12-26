@@ -22,39 +22,44 @@ export type ServerChange = {
     entry: SyncEntry;
 };
 
-export type ServerChanges = {
-    /** Another ID means that the server lost its state, so its versions cannot be compared with the known ones. */
+export type LastHandledChange = {
+    /** The server takes another ID when it lost files or its index. Then the versions of the old ID mean nothing. */
     stateId: string;
-    /** The version to ask from the next time. */
     version: ServerVersion;
+};
+
+export type ServerChanges = {
+    /** What to ask after the next time. Another `stateId` than the asked one means that `changes` has every path. */
+    lastChange: LastHandledChange;
     /** Only the last change of each path. */
     changes: ServerChange[];
 };
 
-/** Sent with a merged note, so that the server can log the merge and keep the local text in the history. */
-export type MergeReport = {
-    localText: string;
-    droppedPieces: UnsignedInteger;
-};
-
 export type ServerWrite = {
     path: RelativePath;
+    /** The state that `replacedVersion` belongs to. */
+    stateId: string;
     /** The version that the device has seen, or 0 for a new path. */
     replacedVersion: ServerVersion;
     change:
-        | { type: 'file'; file: SyncFile; content: Uint8Array; merge: MergeReport | null }
+        /** `droppedPieces` is for the log of the server. It is `null` when the file is not the result of a merge. */
+        | { type: 'file'; file: SyncFile; content: Uint8Array; droppedPieces: UnsignedInteger | null }
         | { type: 'folder' }
         | { type: 'deleted' };
 };
 
 export type ServerWriteResult =
     | { result: 'saved'; version: ServerVersion }
-    /** The path has a newer version than the replaced one, and nothing was changed: HTTP 409. */
+    /**
+     * Nothing was changed: the path has a newer version than the replaced one, or the server has another
+     * `stateId`. The device asks for the changes and tries again. HTTP 409.
+     */
     | { result: 'outdated' };
 
 /** The server as the sync engine sees it. A call rejects when there is no connection. */
 export type SyncServer = {
-    getChanges: (since: ServerVersion) => Promise<ServerChanges>;
+    /** `null` asks for every path. */
+    getChanges: (after: LastHandledChange | null) => Promise<ServerChanges>;
     readContent: (hash: string) => Promise<Uint8Array>;
     write: (write: ServerWrite) => Promise<ServerWriteResult>;
 };

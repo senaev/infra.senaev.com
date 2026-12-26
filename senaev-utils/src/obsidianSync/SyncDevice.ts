@@ -2,7 +2,9 @@ import type { RelativePath } from '../types/Path/RelativePath';
 import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 
 import type { SyncAction } from './SyncAction';
-import type { ServerVersion, SyncEntry } from './SyncServer';
+import type {
+    LastHandledChange, ServerVersion, SyncEntry,
+} from './SyncServer';
 
 export type LocalFile = {
     content: Uint8Array;
@@ -39,8 +41,9 @@ export type SyncedEntry = {
 /** The memory of the sync on the device, outside the vault. It must survive a restart. */
 export type SyncStorage = {
     /** `null` before the first sync has finished. */
-    readPosition: () => Promise<{ stateId: string; version: ServerVersion } | null>;
-    writePosition: (position: { stateId: string; version: ServerVersion }) => Promise<void>;
+    readLastHandledChange: () => Promise<LastHandledChange | null>;
+    /** Only after all changes up to this one are handled. After a crash, the device asks for them again. */
+    writeLastHandledChange: (lastHandledChange: LastHandledChange) => Promise<void>;
     readSyncedEntries: () => Promise<Map<RelativePath, SyncedEntry>>;
     writeSyncedEntry: (path: RelativePath, synced: SyncedEntry) => Promise<void>;
 };
