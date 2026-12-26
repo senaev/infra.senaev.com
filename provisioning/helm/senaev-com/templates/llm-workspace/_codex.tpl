@@ -4,19 +4,7 @@
 {{- $secretName := printf "%s-codex-env" .Values.name }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
 ---
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: {{ printf "%s-codex-tls" .Values.name }}
-  namespace: {{ .Release.Namespace }}
-spec:
-  secretName: {{ printf "%s-codex-tls" .Values.name }}
-  dnsNames:
-    - {{ printf "%s-codex.%s.svc.cluster.local" .Values.name .Release.Namespace }}
-  usages:
-    - digital signature
-    - server auth
-  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" (printf "%s-codex" .Values.name) "usages" (list "server auth")) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
