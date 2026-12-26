@@ -1,6 +1,6 @@
 # Media workspaces
 
-- [ ] Two separate media servers, `ekb` and `madrid`, run from the same templates, each with its own Telegram chat
+- [x] Two separate media servers, `ekb` and `madrid`, run from the same templates, each with its own Telegram chat
 
 ## Goal
 
@@ -99,3 +99,8 @@ Limits:
 - The media addresses on `senaev.ru` open `ekb`, those on `senaev.com` open `madrid`.
 - After the mTLS task: the rendered chart has the same certificates as before, and the logs of the
   services have no failed mTLS calls.
+
+## Result
+
+Both media servers run from the same templates, and nothing of the old layout is left. The owner checked
+the services and confirmed that everything works. There are no open points.

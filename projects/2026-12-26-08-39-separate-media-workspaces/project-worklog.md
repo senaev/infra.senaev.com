@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-12-26 12:15 — The project is complete
+
+- #661 is deployed: all services of both workspaces are ready, the deploy did not restart them, and both
+  alert rules about the nodes are loaded and do not fire.
+- The owner checked the services in the chat: "everything works".
+- The owner deleted `downloads/converted-for-mobile` of `ekb` by hand.
+
 ## 2026-12-26 12:00 — All `ekb` services use the shared templates, the old layout is removed
 
 - #658, #659 and #660 are deployed. The services start without errors in their logs, and all eight media
