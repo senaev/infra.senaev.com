@@ -28,7 +28,7 @@ def log(level: int, message: str) -> None:
     }, ensure_ascii=False), flush=True)
 
 
-def request_jellyfin(method: str, path: str, body: dict[str, str] | None = None) -> Any:
+def request_jellyfin(*, method: str, path: str, body: dict[str, str] | None = None) -> Any:
     request = urllib.request.Request(
         f"{JELLYFIN_URL}{path}",
         data=json.dumps(body).encode("utf-8") if body is not None else None,
@@ -42,14 +42,19 @@ def request_jellyfin(method: str, path: str, body: dict[str, str] | None = None)
 
 
 def is_wizard_completed() -> bool:
-    return request_jellyfin("GET", "/System/Info/Public")["StartupWizardCompleted"] is True
+    info = request_jellyfin(method="GET", path="/System/Info/Public")
+    return info["StartupWizardCompleted"] is True
 
 
 def set_administrator(username: str, password: str) -> None:
     # Creates the first user, which the next request renames.
-    request_jellyfin("GET", "/Startup/User")
+    request_jellyfin(method="GET", path="/Startup/User")
     try:
-        request_jellyfin("POST", "/Startup/User", {"Name": username, "Password": password})
+        request_jellyfin(
+            method="POST",
+            path="/Startup/User",
+            body={"Name": username, "Password": password},
+        )
     except urllib.error.HTTPError as error:
         # The user already has a password: an earlier run stopped before it completed the wizard.
         if error.code != 403:
@@ -63,7 +68,7 @@ def ensure_first_setup(username: str, password: str) -> None:
 
     log(PINO_INFO, f"👉 New server, creating the administrator [{username}]...")
     set_administrator(username, password)
-    request_jellyfin("POST", "/Startup/Complete")
+    request_jellyfin(method="POST", path="/Startup/Complete")
 
     if not is_wizard_completed():
         raise RuntimeError("Jellyfin still asks for the setup wizard")
