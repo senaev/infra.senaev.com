@@ -73,9 +73,25 @@
                 "maximum": 99
               }
             }
+          },
+          "filebrowser": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "webdav": {
+            "type": "object",
+            "additionalProperties": false
           }
         },
         "dependencies": {
+          "filebrowser": [
+            "vps",
+            "storageRoot"
+          ],
+          "webdav": [
+            "vps",
+            "storageRoot"
+          ],
           "mediaServerHelper": [
             "vps",
             "storageRoot"

@@ -30,14 +30,17 @@ Rules agreed with the owner:
 - [x] Add the list `mediaWorkspaces` and rename qBittorrent to `ekb-qbittorrent`
   ([#640](https://github.com/senaev/infra.senaev.com/pull/640/changes)).
 - [x] Remove the torrent outbox ([#643](https://github.com/senaev/infra.senaev.com/pull/643/changes)).
-- [ ] Give each workspace its own media-server-helper
+- [x] Give each workspace its own media-server-helper
   ([#641](https://github.com/senaev/infra.senaev.com/pull/641/changes)).
-- [ ] Send a download to the qBittorrent of the workspace of the chat
+- [x] Send a download to the qBittorrent of the workspace of the chat
   ([#642](https://github.com/senaev/infra.senaev.com/pull/642/changes)).
-- [ ] **Simplify the mTLS names**, see [below](#simplify-the-mtls-names). Before the `madrid` services,
+- [x] **Simplify the mTLS names**, see [below](#simplify-the-mtls-names). Before the `madrid` services,
   which need the same names and certificates.
-- [ ] Add the templates of a media workspace and the `madrid` services: Jellyfin, qBittorrent,
-  media-server-helper, Filebrowser and WebDAV.
+- [ ] Add the templates of a media workspace and the `madrid` services:
+  - [x] Jellyfin ([#647](https://github.com/senaev/infra.senaev.com/pull/647/changes)).
+  - [x] qBittorrent ([#648](https://github.com/senaev/infra.senaev.com/pull/648/changes)).
+  - [ ] media-server-helper ([#649](https://github.com/senaev/infra.senaev.com/pull/649/changes)).
+  - [ ] Filebrowser and WebDAV.
 - [ ] Connect `madrid` to Prowlarr and to its Telegram chat.
 - [ ] Switch the media routes on `senaev.com` to `madrid`.
 - [ ] Move the `ekb` services to the same templates. Stop the old service before the new one starts,
@@ -47,9 +50,10 @@ Rules agreed with the owner:
 ### Simplify the mTLS names
 
 The address of each of our mTLS servers is always `https://<mTLS name>:8443`, and the mTLS name is always
-`<service>.<namespace>.svc.cluster.local`. Today the names and the addresses are declared separately.
+`<service>.<namespace>.svc.cluster.local`. Before this task the names and the addresses were declared
+separately.
 
-- [ ] **Names and addresses in the code.** Add `getMtlsName({ service, namespace })` and
+- [x] **Names and addresses in the code** ([#645](https://github.com/senaev/infra.senaev.com/pull/645/changes)). Add `getMtlsName({ service, namespace })` and
   `getMtlsUrl(mtlsName)` to `senaev-utils/src/utils/mtls/`.
   - Build the constants of `MTLS_CLIENTS.ts` with `getMtlsName`, and remove the unused `QBITTORRENT`.
   - Replace the address constants of cluster-helper (`mtlsServiceUrls.ts`), obsidian-sync,
@@ -57,7 +61,7 @@ The address of each of our mTLS servers is always `https://<mTLS name>:8443`, an
   - Remove `qbittorrentMtlsName` and `mediaServerHelperUrl` from `MEDIA_WORKSPACES`: the code gets both
     from the name of the workspace.
   - The allowlists of callers stay explicit.
-- [ ] **Certificates in Helm.** Replace the repeated `Certificate` blocks of
+- [x] **Certificates in Helm** ([#646](https://github.com/senaev/infra.senaev.com/pull/646/changes)). Replace the repeated `Certificate` blocks of
   `provisioning/helm/senaev-com/templates/internal-mtls.yaml` with one template that takes the service
   name and the usages.
 

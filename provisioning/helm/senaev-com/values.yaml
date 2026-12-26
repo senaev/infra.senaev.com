@@ -32,6 +32,8 @@ mediaWorkspaces:
     mediaServerHelper:
       percentTriggerToRemove: 90
       percentRemoveTarget: 80
+    filebrowser: {}
+    webdav: {}
 
 webdavSenaevRu:
   enabled: true
