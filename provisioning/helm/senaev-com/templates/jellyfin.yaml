@@ -29,6 +29,7 @@ spec:
     metadata:
       labels:
         app: jellyfin
+        media-workspace: ekb
       annotations:
         checksum/config: {{ (.Files.Glob "config/jellyfin/*").AsConfig | sha256sum }}
     spec:
@@ -114,6 +115,7 @@ spec:
   type: ClusterIP
   selector:
     app: jellyfin
+    media-workspace: ekb
   ports:
     - name: webui
       port: {{ .Values.jellyfin.webuiPort }}
