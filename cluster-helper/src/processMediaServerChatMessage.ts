@@ -9,9 +9,9 @@ import { type TelegramProgressMessage } from 'senaev-utils/src/utils/TelegramApi
 
 import { TG_TOKEN_SENAEV_COM_BOT } from './env';
 import { logger } from './logger';
+import type { MediaServerHelperApi } from './mediaServerHelperApi';
 import { parseTextOrAudioMessageFromTelegram } from './parseTextOrAudioMessageFromTelegram';
 import { searchProwlarr } from './prowlarr';
-import { enqueueTorrentFile } from './torrentOutbox';
 import { startTelegramMarkdownProgressMessage } from './telegramMarkdownMessages';
 import {
     buildTorrentSearchProgressText,
@@ -25,10 +25,10 @@ interface SearchProgress {
 }
 
 async function processMediaServerChatMessageInternal({
-    message, workspaceName, progress,
+    message, mediaServerHelperApi, progress,
 }: {
     message: TelegramMessage;
-    workspaceName: string;
+    mediaServerHelperApi: MediaServerHelperApi;
     progress: SearchProgress;
 }): Promise<string | undefined> {
     const text = await parseTextOrAudioMessageFromTelegram(message);
@@ -112,22 +112,19 @@ async function processMediaServerChatMessageInternal({
 
     logger.info({ sizeBytes: buffer.length }, '✅ Downloaded file from Telegram');
 
-    logger.info({ fileName }, '👉 Queueing torrent file');
-    const outboxItemId = await enqueueTorrentFile({
-        workspaceName,
+    logger.info({ fileName }, '👉 Sending torrent file to media-server-helper');
+    await mediaServerHelperApi.sendTorrentFile({
         buffer,
         fileName,
     });
-
-    logger.info({ outboxItemId }, '✅ File stored in torrent outbox');
+    logger.info({ fileName }, '✅ Sent torrent file to media-server-helper');
 
     return undefined;
 }
 
-export async function processMediaServerChatMessage({ message, workspaceName }: {
+export async function processMediaServerChatMessage({ message, mediaServerHelperApi }: {
     message: TelegramMessage;
-    /** The media workspace of the chat: it gets the torrent files. */
-    workspaceName: string;
+    mediaServerHelperApi: MediaServerHelperApi;
 }): Promise<void> {
     try {
         await setTelegramMessageReaction({
@@ -152,7 +149,7 @@ export async function processMediaServerChatMessage({ message, workspaceName }: 
         logger.info('👉 Start processing message in processMediaServerChatMessage');
         const responseMessage = await processMediaServerChatMessageInternal({
             message,
-            workspaceName,
+            mediaServerHelperApi,
             progress,
         });
 

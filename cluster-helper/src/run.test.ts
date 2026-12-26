@@ -36,14 +36,8 @@ vi.mock('./env', () => {
     return {
         API_DOMAIN: 'api.test',
         MEDIA_WORKSPACES: [
-            {
-                name: 'first',
-                mediaServerHelperUrl: 'https://first-helper.test:8443',
-            },
-            {
-                name: 'second',
-                mediaServerHelperUrl: 'https://second-helper.test:8443',
-            },
+            { mediaServerHelperUrl: 'https://first-helper.test:8443' },
+            { mediaServerHelperUrl: 'https://second-helper.test:8443' },
         ],
         TG_CLUSTER_CHAT_ID: 1,
         TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID: 'owner-chat',
@@ -95,20 +89,6 @@ vi.mock('./createPublicRoutes', () => {
             mocks.publicServerWebhookSecretToken = webhookSecretToken;
 
             return () => Promise.resolve();
-        },
-    };
-});
-vi.mock('./torrentOutbox', () => {
-    return {
-        startTorrentOutboxProcessor: ({ workspaceName, subscribeShutdown }: {
-            workspaceName: string;
-            subscribeShutdown: (close: () => void) => void;
-        }) => {
-            subscribeShutdown(() => {
-                mocks.closed.push(`${workspaceName} torrent outbox`);
-            });
-
-            return Promise.resolve();
         },
     };
 });
@@ -169,7 +149,7 @@ beforeEach(() => {
 });
 
 describe('run', () => {
-    it('after SIGTERM stops the outbox, closes the servers, then the heartbeat monitor, the clients and the certificate watcher, and exits', async () => {
+    it('after SIGTERM closes the servers, then the heartbeat monitor, the clients and the certificate watcher, and exits', async () => {
         await run();
 
         expect(mocks.closed).toEqual([]);
@@ -178,8 +158,6 @@ describe('run', () => {
 
         expect(await exited).toBe(0);
         expect(mocks.closed).toEqual([
-            'second torrent outbox',
-            'first torrent outbox',
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
@@ -202,8 +180,6 @@ describe('run', () => {
 
         expect(await exited).toBe(1);
         expect(mocks.closed).toEqual([
-            'second torrent outbox',
-            'first torrent outbox',
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',

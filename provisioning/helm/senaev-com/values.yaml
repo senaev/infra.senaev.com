@@ -172,7 +172,6 @@ clusterHelper:
   # Host of the OAuth-protected MCP endpoints. The tokens are issued for it, so changing it
   # makes every issued token invalid too.
   mcpDomain: mcp.senaev.com
-  torrentOutboxVolumePath: volumes/webhook-endpoint/torrent-outbox
   persistentStateVolumePath: volumes/cluster-helper/persistent-state
 
 logGenerator:

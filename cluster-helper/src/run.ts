@@ -31,6 +31,7 @@ import {
 import { createJobSearchRound } from './jobSearchRound/jobSearchRound';
 import { createPromptApi, PROMPT_API_RESPONSE_TIMEOUT_MS } from './jobSearchRound/promptApi';
 import { logger } from './logger';
+import { createMediaServerHelperApi } from './mediaServerHelperApi';
 import {
     CLAUDE_CODE_PROMPT_API_URL,
     CODE_TOOLS_URL,
@@ -41,7 +42,6 @@ import {
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createObsidianSyncApi } from './obsidianSyncApi';
 import { logStartupStep } from './startupTimer';
-import { startTorrentOutboxProcessor } from './torrentOutbox';
 
 const HOST = '0.0.0.0';
 
@@ -96,10 +96,12 @@ export async function run(): Promise<void> {
     const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
     const codeToolsClient = createServiceClient(CODE_TOOLS_URL, undefined);
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
-    const mediaServerHelpers = MEDIA_WORKSPACES.map(({ name, mediaServerHelperUrl }) => {
+    const mediaWorkspaces = MEDIA_WORKSPACES.map((workspace) => {
+        const client = createServiceClient(workspace.mediaServerHelperUrl, undefined);
+
         return {
-            workspaceName: name,
-            client: createServiceClient(mediaServerHelperUrl, undefined),
+            ...workspace,
+            mediaServerHelperApi: createMediaServerHelperApi(client),
         };
     });
     const nodeShellClient = createServiceClient(NODE_SHELL_URL, undefined);
@@ -139,6 +141,7 @@ export async function run(): Promise<void> {
     const publicRoutes = createPublicRoutes({
         obsidianSyncApi,
         codeToolsApi,
+        mediaWorkspaces,
         nodeCommandRequests,
         diaryTrackingItemsReminder,
         sendChatMessage: createSendChatMessage(claudeCodeClient),
@@ -202,17 +205,6 @@ export async function run(): Promise<void> {
     });
     // Before the servers and the clients close: it reports the stopped round to Telegram.
     subscribeShutdown(() => jobSearchRound.stop());
-
-    for (const { workspaceName, client } of mediaServerHelpers) {
-        await startTorrentOutboxProcessor({
-            workspaceName,
-            client,
-            subscribeShutdown,
-        });
-    }
-
-    logger.info('✅ Torrent outbox processors started');
-    logStartupStep('torrent outbox processors started');
 
     alertingHeartbeatMonitor.start();
 
