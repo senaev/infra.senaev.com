@@ -3,18 +3,31 @@ import type {
     ServerChange, ServerVersion, ServerWrite, ServerWriteResult, SyncServer,
 } from '../SyncServer';
 
+export type MemorySyncServer = {
+    server: SyncServer;
+    /** The files disappear from the disk, and the server finds it: it forgets them and takes a new state ID. */
+    loseFiles: (paths: RelativePath[]) => void;
+    /** The server starts again with an empty disk and an empty index. */
+    loseEverything: () => void;
+};
+
 /** A sync server that keeps everything in memory and follows the rules of the real one. */
-export function createMemorySyncServer(): SyncServer {
+export function createMemorySyncServer(): MemorySyncServer {
     const changes = new Map<RelativePath, ServerChange>();
     const contents = new Map<string, Uint8Array>();
     let lastVersion: ServerVersion = 0;
+    let stateNumber = 1;
+
+    function getStateId(): string {
+        return `state-${stateNumber}`;
+    }
 
     function write({
-        path, replacedVersion, change,
+        path, stateId, replacedVersion, change,
     }: ServerWrite): ServerWriteResult {
         const currentVersion = changes.get(path)?.version ?? 0;
 
-        if (currentVersion !== replacedVersion) {
+        if (stateId !== getStateId() || currentVersion !== replacedVersion) {
             return { result: 'outdated' };
         }
 
@@ -36,28 +49,47 @@ export function createMemorySyncServer(): SyncServer {
     }
 
     return {
-        getChanges: (since) => Promise.resolve({
-            stateId: 'memory',
-            version: lastVersion,
-            changes: [...changes.values()]
-                .filter(({ version }) => version > since)
-                .sort((a, b) => a.version - b.version),
-        }),
-        readContent: (hash) => {
-            const content = contents.get(hash);
+        server: {
+            getChanges: (after) => {
+                const stateId = getStateId();
+                const since = after?.stateId === stateId ? after.version : 0;
 
-            if (content === undefined) {
-                const error = new Error(`The server has no content with the hash ${hash}`);
+                return Promise.resolve({
+                    lastChange: {
+                        stateId,
+                        version: lastVersion,
+                    },
+                    changes: [...changes.values()]
+                        .filter(({ version }) => version > since)
+                        .sort((a, b) => a.version - b.version),
+                });
+            },
+            readContent: (hash) => {
+                const content = contents.get(hash);
 
-                return Promise.reject(error);
-            }
+                if (content === undefined) {
+                    const error = new Error(`The server has no content with the hash ${hash}`);
 
-            return Promise.resolve(content);
+                    return Promise.reject(error);
+                }
+
+                return Promise.resolve(content);
+            },
+            write: (serverWrite) => {
+                const result = write(serverWrite);
+
+                return Promise.resolve(result);
+            },
         },
-        write: (serverWrite) => {
-            const result = write(serverWrite);
-
-            return Promise.resolve(result);
+        loseFiles: (paths) => {
+            paths.forEach((path) => changes.delete(path));
+            stateNumber += 1;
+        },
+        loseEverything: () => {
+            changes.clear();
+            contents.clear();
+            lastVersion = 0;
+            stateNumber += 1;
         },
     };
 }

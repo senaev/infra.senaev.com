@@ -17,76 +17,96 @@ function createFile(hash: string): SyncFile {
     };
 }
 
-function writeNote({
-    server, replacedVersion, hash,
+function writeFile({
+    server, path, stateId, replacedVersion, hash,
 }: {
     server: SyncServer;
+    path: string;
+    stateId: string;
     replacedVersion: ServerVersion;
     hash: string;
 }): Promise<ServerWriteResult> {
     return server.write({
-        path: 'note.md',
+        path,
+        stateId,
         replacedVersion,
         change: {
             type: 'file',
             file: createFile(hash),
             content: new TextEncoder().encode(`text of ${hash}`),
-            merge: null,
+            droppedPieces: null,
         },
     });
 }
 
 describe('createMemorySyncServer', () => {
     it('refuses a write that replaces an old version, and changes nothing', async () => {
-        const server = createMemorySyncServer();
-        const first = await writeNote({
+        const { server } = createMemorySyncServer();
+        const write = {
             server,
+            path: 'note.md',
+            stateId: 'state-1',
             replacedVersion: 0,
+        };
+        const first = await writeFile({
+            ...write,
             hash: 'one',
         });
-        const outdated = await writeNote({
-            server,
-            replacedVersion: 0,
+        const outdated = await writeFile({
+            ...write,
             hash: 'two',
         });
-        const { version, changes } = await server.getChanges(0);
+        const all = await server.getChanges(null);
 
         expect(first).toEqual({
             result: 'saved',
             version: 1,
         });
         expect(outdated).toEqual({ result: 'outdated' });
-        expect(version).toBe(1);
-        expect(changes).toEqual([
-            {
-                path: 'note.md',
+        expect(all).toEqual({
+            lastChange: {
+                stateId: 'state-1',
                 version: 1,
-                entry: createFile('one'),
             },
-        ]);
+            changes: [
+                {
+                    path: 'note.md',
+                    version: 1,
+                    entry: createFile('one'),
+                },
+            ],
+        });
     });
 
-    it('returns only the last change of each path after the given version, deletions included', async () => {
-        const server = createMemorySyncServer();
+    it('returns only the last change of each path after the given one, deletions included', async () => {
+        const { server } = createMemorySyncServer();
+        const stateId = 'state-1';
 
         await server.write({
             path: 'folder',
+            stateId,
             replacedVersion: 0,
             change: { type: 'folder' },
         });
-        await writeNote({
+        await writeFile({
             server,
+            path: 'note.md',
+            stateId,
             replacedVersion: 0,
             hash: 'one',
         });
         await server.write({
             path: 'note.md',
+            stateId,
             replacedVersion: 2,
             change: { type: 'deleted' },
         });
-        const { version, changes } = await server.getChanges(1);
+        const { lastChange, changes } = await server.getChanges({
+            stateId,
+            version: 1,
+        });
 
-        expect(version).toBe(3);
+        expect(lastChange.version).toBe(3);
         expect(changes).toEqual([
             {
                 path: 'note.md',
@@ -97,10 +117,12 @@ describe('createMemorySyncServer', () => {
     });
 
     it('gives a content by its hash', async () => {
-        const server = createMemorySyncServer();
+        const { server } = createMemorySyncServer();
 
-        await writeNote({
+        await writeFile({
             server,
+            path: 'note.md',
+            stateId: 'state-1',
             replacedVersion: 0,
             hash: 'one',
         });
@@ -110,5 +132,76 @@ describe('createMemorySyncServer', () => {
 
         expect(text).toBe('text of one');
         await expect(unknown).rejects.toThrow('no content');
+    });
+
+    it('after losing a file, returns every other path and refuses writes for the old state', async () => {
+        const { server, loseFiles } = createMemorySyncServer();
+        const stateId = 'state-1';
+
+        await writeFile({
+            server,
+            path: 'kept.md',
+            stateId,
+            replacedVersion: 0,
+            hash: 'one',
+        });
+        await writeFile({
+            server,
+            path: 'lost.md',
+            stateId,
+            replacedVersion: 0,
+            hash: 'two',
+        });
+        loseFiles(['lost.md']);
+        const { lastChange, changes } = await server.getChanges({
+            stateId,
+            version: 2,
+        });
+        const oldState = await writeFile({
+            server,
+            path: 'kept.md',
+            stateId,
+            replacedVersion: 1,
+            hash: 'three',
+        });
+        const paths = changes.map(({ path }) => path);
+
+        expect(lastChange.stateId).toBe('state-2');
+        expect(paths).toEqual(['kept.md']);
+        expect(oldState).toEqual({ result: 'outdated' });
+    });
+
+    it('after losing everything, refuses a write whose version has the same number in the new state', async () => {
+        const { server, loseEverything } = createMemorySyncServer();
+        const write = {
+            server,
+            path: 'note.md',
+            replacedVersion: 0,
+            hash: 'one',
+        };
+
+        await writeFile({
+            ...write,
+            stateId: 'state-1',
+        });
+        loseEverything();
+        const { changes } = await server.getChanges(null);
+        const refilled = await writeFile({
+            ...write,
+            stateId: 'state-2',
+        });
+        const oldState = await writeFile({
+            ...write,
+            stateId: 'state-1',
+            replacedVersion: 1,
+            hash: 'two',
+        });
+
+        expect(changes).toEqual([]);
+        expect(refilled).toEqual({
+            result: 'saved',
+            version: 1,
+        });
+        expect(oldState).toEqual({ result: 'outdated' });
     });
 });
