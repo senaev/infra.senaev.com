@@ -1,5 +1,20 @@
 # Worklog
 
+## 2026-12-26 12:00 — All `ekb` services use the shared templates, the old layout is removed
+
+- #658, #659 and #660 are deployed. The services start without errors in their logs, and all eight media
+  addresses on both domains answer.
+- Jellyfin of `ekb`: the old process closed its database 7 seconds before the new one started, and the
+  data is kept.
+- The last pull request removes the unused global values and the component switches of a media workspace:
+  both workspaces run every component. The alert about a node that is not ready now covers the nodes of
+  both workspaces. If senaev-madrid itself is down, only the alerting heartbeat reports it, because the
+  alerting stack runs there.
+- Still open, needs the owner:
+  - a login and playback in Jellyfin, and a login in Filebrowser and WebDAV, on both domains;
+  - a torrent file sent to each chat;
+  - what to do with `downloads/converted-for-mobile` of `ekb`.
+
 ## 2026-12-26 11:36 — Filebrowser and WebDAV of `ekb` use the shared templates
 
 - #657 is deployed: both services started without restarts and their addresses on `senaev.ru` answer. Not

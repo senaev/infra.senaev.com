@@ -51,7 +51,7 @@ Rules agreed with the owner:
 - [x] Send the cleanup notifications through cluster-helper, because `ekb` cannot reach Telegram.
   media-server-helper gets no Telegram secrets; the chat comes from its client certificate
   ([#656](https://github.com/senaev/infra.senaev.com/pull/656/changes)).
-- [ ] Move the `ekb` services to the same templates:
+- [x] Move the `ekb` services to the same templates:
   - [x] Filebrowser and WebDAV. Only one process can open the database of Filebrowser, so the
     new one starts only after the old one stops
     ([#657](https://github.com/senaev/infra.senaev.com/pull/657/changes)).
@@ -60,8 +60,9 @@ Rules agreed with the owner:
   - [x] Jellyfin. Two processes must not use its SQLite files at the same time, and the new Deployment has
     another name. A pod anti-affinity rule keeps the new pod waiting until the old one is gone
     ([#659](https://github.com/senaev/infra.senaev.com/pull/659/changes)).
-  - [ ] qBittorrent. Its Deployment already has the final name, so it is updated in place.
-- [ ] Remove what is left of the old layout: unused values, constants and alerts.
+  - [x] qBittorrent. Its Deployment already has the final name, so it is updated in place
+    ([#660](https://github.com/senaev/infra.senaev.com/pull/660/changes)).
+- [x] Remove what is left of the old layout: unused values, constants and alerts.
 
 ### Simplify the mTLS names
 

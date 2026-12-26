@@ -12,7 +12,7 @@ minio:
   enabled: false
   vps: senaev-media
   rootUser: senaev_media_s3_admin
-  volumePath: volumes/minio
+  hostPath: /mnt/sdb1/volumes/minio
 
 # curl -u "admin_with_emoji_password:ñew 🆕 pAsSw⭕️rd" https://test.senaev.com/test-elasticsearch/my-index/_search
 elasticsearch:

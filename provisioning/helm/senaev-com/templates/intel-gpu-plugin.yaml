@@ -35,9 +35,7 @@ spec:
                     operator: In
                     values:
                       {{- range .Values.mediaWorkspaces }}
-                      {{- if hasKey . "jellyfin" }}
                       - {{ .vps }}
-                      {{- end }}
                       {{- end }}
       containers:
         - name: intel-gpu-plugin
