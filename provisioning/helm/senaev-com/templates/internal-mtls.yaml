@@ -6,10 +6,6 @@
 {{ include "internalMtls.certificate" (dict "root" . "service" "nextjs-app" "usages" (list "client auth" "server auth")) }}
 ---
 {{- end }}
-{{- if .Values.mediaServerHelper.enabled }}
-{{ include "internalMtls.certificate" (dict "root" . "service" "ekb-media-server-helper" "usages" (list "client auth" "server auth")) }}
----
-{{- end }}
 {{- if .Values.nodeShell.enabled }}
 {{ include "internalMtls.certificate" (dict "root" . "service" "node-shell" "usages" (list "server auth")) }}
 ---
