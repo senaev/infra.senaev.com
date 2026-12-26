@@ -38,24 +38,17 @@ spec:
             - sh
             - -c
             - |
-              # The torrent files queued before the outbox had one directory for each media workspace.
-              # Remove this with the torrent-outbox volume when /torrent-outbox is empty.
-              mkdir -p /persistent-state/torrent-outbox/ekb
-              find /torrent-outbox -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec mv {} /persistent-state/torrent-outbox/ekb/ \;
-              for dir in /torrent-outbox /persistent-state; do
-                mkdir -p "$dir"
-                chown -R 1000:1000 "$dir"
-                chmod -R u+rwX,g+rwX "$dir"
-                bad_paths="$(find "$dir" \( -not -user 1000 -o -not -group 1000 -o -not -perm -u+w \) | head -n 20)"
-                if [ -n "$bad_paths" ]; then
-                  echo "Permissions in $dir are still invalid after repair:"
-                  echo "$bad_paths"
-                  exit 1
-                fi
-              done
+              dir=/persistent-state
+              mkdir -p "$dir"
+              chown -R 1000:1000 "$dir"
+              chmod -R u+rwX,g+rwX "$dir"
+              bad_paths="$(find "$dir" \( -not -user 1000 -o -not -group 1000 -o -not -perm -u+w \) | head -n 20)"
+              if [ -n "$bad_paths" ]; then
+                echo "Permissions in $dir are still invalid after repair:"
+                echo "$bad_paths"
+                exit 1
+              fi
           volumeMounts:
-            - name: torrent-outbox
-              mountPath: /torrent-outbox
             - name: persistent-state
               mountPath: /persistent-state
       containers:
@@ -193,18 +186,12 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
           volumeMounts:
-            - name: torrent-outbox
-              mountPath: /torrent-outbox
             - name: persistent-state
               mountPath: /persistent-state
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true
       volumes:
-        - name: torrent-outbox
-          hostPath:
-            path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.torrentOutboxVolumePath }}
-            type: DirectoryOrCreate
         - name: persistent-state
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.persistentStateVolumePath }}

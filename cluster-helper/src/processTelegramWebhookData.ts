@@ -4,7 +4,6 @@ import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { describeTelegramUpdate } from './describeTelegramUpdate';
 import {
-    MEDIA_WORKSPACES,
     OBSIDIAN_TASKS_CHAT_ID,
     TG_CLUSTER_CHAT_ID,
     TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
@@ -12,6 +11,8 @@ import {
 } from './env';
 import { IGNORED_CHATS_WHITELIST } from './ignoredChatsWhitelist';
 import { logger } from './logger';
+import type { MediaServerHelperApi } from './mediaServerHelperApi';
+import type { MediaWorkspace } from './mediaWorkspaces/parseMediaWorkspaces';
 import { processClusterChatMessage } from './processClusterChatMessage';
 import {
     processMediaServerCallbackQuery,
@@ -27,16 +28,23 @@ import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { processOwnerDirectMessage } from './processOwnerDirectMessage';
 import { processTrickyDadChatMessage } from './trickyDad/processTrickyDadChatMessage';
 
+/** A media workspace with the client of its own media-server-helper. */
+export type ConnectedMediaWorkspace = Pick<MediaWorkspace, 'name' | 'telegramChatId'> & {
+    mediaServerHelperApi: MediaServerHelperApi;
+};
+
 export async function processTelegramWebhookData({
     botUser,
     update,
     obsidianSyncApi,
+    mediaWorkspaces,
     nodeCommandRequests,
     diaryTrackingItemsReminder,
 }: {
     botUser: TelegramUser;
     update: JsonObject;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'addObsidianReminders' | 'createShortLink'>;
+    mediaWorkspaces: readonly ConnectedMediaWorkspace[];
     nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
 }): Promise<void> {
@@ -81,7 +89,7 @@ export async function processTelegramWebhookData({
             throw new Error(`❌ Received Telegram callback query with unknown button data=[${data}] in owner direct message chat`);
         }
 
-        const mediaWorkspace = MEDIA_WORKSPACES.find(({ telegramChatId }) => telegramChatId === chatIdStr);
+        const mediaWorkspace = mediaWorkspaces.find(({ telegramChatId }) => telegramChatId === chatIdStr);
 
         if (!mediaWorkspace) {
             throw new Error(`❌ Received Telegram callback query from unexpected chat id=[${chatIdStr}]`);
@@ -135,7 +143,7 @@ export async function processTelegramWebhookData({
         throw new Error('❌ Telegram message chat has no id');
     }
 
-    const mediaWorkspace = MEDIA_WORKSPACES.find(({ telegramChatId }) => telegramChatId === chatIdStr);
+    const mediaWorkspace = mediaWorkspaces.find(({ telegramChatId }) => telegramChatId === chatIdStr);
 
     if (mediaWorkspace) {
         logger.info(
@@ -147,7 +155,7 @@ export async function processTelegramWebhookData({
         );
         await processMediaServerChatMessage({
             message: message as TelegramMessage,
-            workspaceName: mediaWorkspace.name,
+            mediaServerHelperApi: mediaWorkspace.mediaServerHelperApi,
         });
 
         return;
