@@ -92,4 +92,27 @@ spec:
     - name: mtls
       port: 8443
       targetPort: mtls
+---
+# Only cluster-helper reaches the mTLS port, and the server also allows it by the name in its
+# certificate. There is no plain HTTP port and no probe.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: media-server-helper
+      media-workspace: {{ .Values.name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cluster-helper
+      ports:
+        - protocol: TCP
+          port: 8443
 {{- end -}}
