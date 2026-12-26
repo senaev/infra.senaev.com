@@ -241,6 +241,7 @@ def get_qbittorrent_host(media_workspace: str) -> str:
 
 
 def build_qbittorrent_client(
+    *,
     api_key: str,
     current: dict[str, Any] | None,
     media_workspace: str,
@@ -277,7 +278,11 @@ def upsert_qbittorrent_client(api_key: str, media_workspace: str) -> None:
     host = get_qbittorrent_host(media_workspace)
     # By the host, not by the name, so that a client with another name is renamed.
     current = next((client for client in clients if has_host(client, host)), None)
-    client = build_qbittorrent_client(api_key, current, media_workspace)
+    client = build_qbittorrent_client(
+        api_key=api_key,
+        current=current,
+        media_workspace=media_workspace,
+    )
 
     if current is None:
         logger.info(f"👉 Creating download client [{media_workspace}] in Prowlarr...")
