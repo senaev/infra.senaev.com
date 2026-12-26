@@ -88,17 +88,6 @@ vi.mock('./createPublicRoutes', () => {
         },
     };
 });
-vi.mock('./torrentOutbox', () => {
-    return {
-        startTorrentOutboxProcessor: ({ subscribeShutdown }: { subscribeShutdown: (close: () => void) => void }) => {
-            subscribeShutdown(() => {
-                mocks.closed.push('torrent outbox');
-            });
-
-            return Promise.resolve();
-        },
-    };
-});
 vi.mock('senaev-utils/src/utils/mtls/watchTlsCredentials', () => {
     return {
         watchTlsCredentials: () => Promise.resolve({
@@ -156,7 +145,7 @@ beforeEach(() => {
 });
 
 describe('run', () => {
-    it('after SIGTERM stops the outbox, closes the servers, then the heartbeat monitor, the clients and the certificate watcher, and exits', async () => {
+    it('after SIGTERM closes the servers, then the heartbeat monitor, the clients and the certificate watcher, and exits', async () => {
         await run();
 
         expect(mocks.closed).toEqual([]);
@@ -165,7 +154,6 @@ describe('run', () => {
 
         expect(await exited).toBe(0);
         expect(mocks.closed).toEqual([
-            'torrent outbox',
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
@@ -187,7 +175,6 @@ describe('run', () => {
 
         expect(await exited).toBe(1);
         expect(mocks.closed).toEqual([
-            'torrent outbox',
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
