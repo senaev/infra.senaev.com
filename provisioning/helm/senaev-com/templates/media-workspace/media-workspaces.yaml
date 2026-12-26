@@ -1,7 +1,7 @@
 {{- range $name, $workspace := .Values.mediaWorkspaces }}
 {{- $values := merge (dict "name" $name "global" $.Values.global) $workspace }}
 {{- $context := dict "Values" $values "Release" $.Release "Files" $.Files }}
-{{- range $component := list "jellyfin" "qbittorrent" "mediaServerHelper" }}
+{{- range $component := list "jellyfin" "qbittorrent" "mediaServerHelper" "filebrowser" "webdav" }}
 {{- if hasKey $workspace $component }}
 ---
 {{ include (printf "senaev-com.mediaWorkspace.%s" $component) $context }}

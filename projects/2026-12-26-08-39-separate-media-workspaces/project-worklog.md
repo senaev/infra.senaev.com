@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-26 09:43 — Jellyfin and qBittorrent of `madrid` run
+
+- #641 and #642 are deployed. The owner downloaded with the search and with a torrent file in the `ekb`
+  chat; the logs show the qBittorrent event of each.
+- The mTLS task (#645, #646) is deployed: the rendered chart has the same certificates and the logs have no
+  failed mTLS calls. Not verified: the calls of cluster-helper to the other services with the new code.
+- #647 and #648 are deployed: both services started on senaev-madrid without errors, and `ekb` still works.
+  Not verified: transcoding on the GPU, a download in `madrid`.
+- `renderGroupId` and `supplementalGroups` of Jellyfin were removed: the image adds its user to the group of
+  the GPU device itself, so they had no effect.
+- During the deploy of #647 the node rejected 12 pods of the old Jellyfin in 5 seconds
+  (`UnexpectedAdmissionError`), then one started. Probable cause: the GPU plugin restarted at the same time.
+  The failed pods are still listed in the cluster.
+
 ## 2026-12-26 08:39 — mTLS names are simplified; certificates stay in Helm
 
 Decided by the owner in the chat, 2026-12-26. The project folder was created with this record; before,
