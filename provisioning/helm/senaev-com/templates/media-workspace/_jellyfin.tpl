@@ -44,6 +44,16 @@ spec:
           type: RuntimeDefault
       nodeSelector:
         vps: {{ .Values.vps }}
+      affinity:
+        # The same for a pod of another Deployment, which Recreate does not cover: the new pod
+        # waits until the old one is gone.
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: jellyfin
+                  media-workspace: {{ .Values.name }}
       initContainers:
         - name: init-config
           image: busybox:1.37.0-uclibc

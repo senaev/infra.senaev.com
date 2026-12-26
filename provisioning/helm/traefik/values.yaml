@@ -107,7 +107,7 @@ ingressRoutes:
         service: ekb-webdav
         port: 80
       - host: jellyfin.senaev.ru
-        service: jellyfin
+        service: ekb-jellyfin
         port: 8096
       - host: qbittorrent.senaev.ru
         service: ekb-qbittorrent

@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-26 11:36 — Filebrowser and WebDAV of `ekb` use the shared templates
+
+- #657 is deployed: both services started without restarts and their addresses on `senaev.ru` answer. Not
+  verified: a login.
+- #658 is merged, its deploy is running.
+- `downloads/converted-for-mobile` of `ekb` still has 57 files of Unmanic, 17 GB. The automatic cleanup
+  skips this folder since #658. The owner has not decided yet what to do with the files.
+
 ## 2026-12-26 11:16 — Cleanup notifications go through cluster-helper
 
 #656 is deployed: the services started and the logs have no failed mTLS calls. A test message from the
