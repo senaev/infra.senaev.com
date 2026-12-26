@@ -95,6 +95,10 @@ spec:
           ports:
             - name: webui
               containerPort: 8096
+              # A TV in the same home network plays from http://<LAN IP of the node>:8096, not
+              # through the public Traefik. Only IPv4: an IPv6 address of the node can be public.
+              hostPort: 8096
+              hostIP: 0.0.0.0
           volumeMounts:
             - name: volumes
               mountPath: /config
