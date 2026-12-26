@@ -2,6 +2,7 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import type { RelativePath } from '../../types/Path/RelativePath';
 import type {
     ServerVersion, ServerWriteResult, SyncFile, SyncServer,
 } from '../SyncServer';
@@ -21,7 +22,7 @@ function writeFile({
     server, path, stateId, replacedVersion, hash,
 }: {
     server: SyncServer;
-    path: string;
+    path: RelativePath;
     stateId: string;
     replacedVersion: ServerVersion;
     hash: string;
