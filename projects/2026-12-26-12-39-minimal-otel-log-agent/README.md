@@ -40,14 +40,21 @@ memory.
 
 ### Comparison
 
-One run outside the cluster, all three at the same time, without a memory limit and without mTLS: 8 files,
-about 160 lines per second, OTLP to a local Collector, resident memory after 90 seconds.
+Runs outside the cluster, without a memory limit and without mTLS: 8 files, about 160 lines per second, OTLP
+to a local Collector, memory after 90 seconds. The two Collectors ran the rendered configuration of the
+chart with an empty fake Kubernetes API; in the cluster the list of pods takes more memory.
 
 | | Executable | Own memory (`RssAnon`) | Resident memory (`VmRSS`) |
 |---|---|---|---|
-| `otelcol-k8s` 0.165.0, the current one | 187 MiB | 56 MiB | 144 MiB |
-| Minimal build of 0.165.0 | 42 MiB | 21 MiB | 51 MiB |
-| Fluent Bit 5.2.2 | 76 MiB | 12 MiB | 27 MiB |
+| `otelcol-k8s` 0.165.0, the current one | 187 MiB | 58 MiB | 147 MiB |
+| Minimal build of 0.165.0 | 73 MiB | 24 MiB | 70 MiB |
+| Minimal build without `k8s_attributes` | 42 MiB | 21 MiB | 51 MiB |
+| Fluent Bit 5.2.2 without Kubernetes metadata | 76 MiB | 12 MiB | 27 MiB |
+
+The processor `k8s_attributes` comes from the preset `kubernetesAttributes` of the chart. It adds the names
+of the Deployment, the image and so on. Without it, only the fields from the path of the log file stay:
+namespace, pod, container. Removing it is a possible next step if 70 MiB is still too much, but it changes
+the fields in ClickHouse, so the owner decides.
 
 The owner chose the minimal build: it keeps the configuration and the data format. Fluent Bit is the
 fallback. The other candidates are in the [worklog](project-worklog.md).
@@ -64,6 +71,7 @@ dist:
 receivers:
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.165.0
 processors:
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/k8sattributesprocessor v1.4.0
   - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.165.0
 exporters:
   - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.165.0
@@ -75,8 +83,9 @@ providers:
   - gomod: go.opentelemetry.io/collector/confmap/provider/fileprovider v1.71.0
 ```
 
-Not tested yet: mTLS with the renewal of certificates, the health check, and the feature gate
-`stanza.synchronousLogEmitter`.
+This build started with the rendered configuration, answered the health check and accepted the feature gate
+`stanza.synchronousLogEmitter`. Not tested yet: mTLS with the renewal of certificates, a real Kubernetes
+API, and the fields that come from the path of the log file.
 
 ## Plan
 
