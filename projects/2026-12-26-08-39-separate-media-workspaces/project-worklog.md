@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-26 09:55 — media-server-helper of `madrid` runs
+
+- #649 is deployed: the service started and is ready. Not verified: a download in the `madrid` chat and
+  its notifications.
+- #650 is merged, its deploy is still running.
+- Prowlarr configures the download clients last, one by one: it rejects a client that it cannot reach, so a
+  media server that is down must not block the indexers or the other server.
+
 ## 2026-12-26 09:43 — Jellyfin and qBittorrent of `madrid` run
 
 - #641 and #642 are deployed. The owner downloaded with the search and with a torrent file in the `ekb`

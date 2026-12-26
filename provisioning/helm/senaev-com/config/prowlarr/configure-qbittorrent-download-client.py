@@ -36,9 +36,6 @@ logger = logging.getLogger("configure-qbittorrent-download-client")
 
 PROWLARR_INDEXERS_FILE = Path("/scripts/indexers.json")
 RETRY_INTERVAL_SECONDS = 30
-# cluster-helper finds the client by the name of the media workspace.
-QBITTORRENT_CLIENT_NAME = "ekb"
-QBITTORRENT_HOST = "ekb-qbittorrent"
 FLARESOLVERR_PROXY_NAME = "FlareSolverr"
 
 
@@ -239,13 +236,23 @@ def remove_non_provisionable_indexer_fields(indexer: dict[str, Any]) -> None:
     ]
 
 
-def build_qbittorrent_client(api_key: str, current: dict[str, Any] | None) -> dict[str, Any]:
+def get_qbittorrent_host(media_workspace: str) -> str:
+    return f"{media_workspace}-qbittorrent"
+
+
+def build_qbittorrent_client(
+    *,
+    api_key: str,
+    current: dict[str, Any] | None,
+    media_workspace: str,
+) -> dict[str, Any]:
     client = current if current is not None else find_qbittorrent_schema(api_key)
-    client["name"] = QBITTORRENT_CLIENT_NAME
+    # cluster-helper finds the client by the name of the media workspace.
+    client["name"] = media_workspace
     client["enable"] = True
     client["priority"] = 1
 
-    set_field(client, "host", QBITTORRENT_HOST)
+    set_field(client, "host", get_qbittorrent_host(media_workspace))
     set_field(client, "port", int(get_required_env("QBITTORRENT_WEBUI_PORT")))
     set_field(client, "useSsl", False)
     set_field(client, "urlBase", "")
@@ -259,33 +266,53 @@ def build_qbittorrent_client(api_key: str, current: dict[str, Any] | None) -> di
     return client
 
 
-def has_qbittorrent_host(client: dict[str, Any]) -> bool:
+def has_host(client: dict[str, Any], host: str) -> bool:
     return any(
-        field.get("name") == "host" and field.get("value") == QBITTORRENT_HOST
+        field.get("name") == "host" and field.get("value") == host
         for field in client.get("fields", [])
     )
 
 
-def upsert_qbittorrent_client(api_key: str) -> None:
+def upsert_qbittorrent_client(api_key: str, media_workspace: str) -> None:
     clients = prowlarr_request(api_key=api_key, path="/api/v1/downloadclient", method="GET")
+    host = get_qbittorrent_host(media_workspace)
     # By the host, not by the name, so that a client with another name is renamed.
-    current = next((client for client in clients if has_qbittorrent_host(client)), None)
-    client = build_qbittorrent_client(api_key, current)
+    current = next((client for client in clients if has_host(client, host)), None)
+    client = build_qbittorrent_client(
+        api_key=api_key,
+        current=current,
+        media_workspace=media_workspace,
+    )
 
     if current is None:
-        logger.info("👉 Creating qBittorrent download client in Prowlarr...")
+        logger.info(f"👉 Creating download client [{media_workspace}] in Prowlarr...")
         prowlarr_request(api_key=api_key, path="/api/v1/downloadclient", method="POST", body=client)
-        logger.info("✅ Created qBittorrent download client in Prowlarr")
+        logger.info(f"✅ Created download client [{media_workspace}] in Prowlarr")
         return
 
-    logger.info("👉 Updating qBittorrent download client in Prowlarr...")
+    logger.info(f"👉 Updating download client [{media_workspace}] in Prowlarr...")
     prowlarr_request(
         api_key=api_key,
         path=f"/api/v1/downloadclient/{current['id']}",
         method="PUT",
         body=client,
     )
-    logger.info("✅ Updated qBittorrent download client in Prowlarr")
+    logger.info(f"✅ Updated download client [{media_workspace}] in Prowlarr")
+
+
+def upsert_qbittorrent_clients(api_key: str) -> None:
+    failed = []
+    for media_workspace in json.loads(get_required_env("MEDIA_WORKSPACE_NAMES")):
+        # Prowlarr rejects a client that it cannot reach. A media server that is down must not
+        # block the others.
+        try:
+            upsert_qbittorrent_client(api_key, media_workspace)
+        except RuntimeError as error:
+            logger.error(f"❌ Failed to configure download client [{media_workspace}]: {error}")
+            failed.append(media_workspace)
+
+    if failed:
+        raise RuntimeError(f"Download clients are not configured: {', '.join(failed)}")
 
 
 def build_flaresolverr_proxy(
@@ -404,9 +431,9 @@ def main() -> None:
 
     while True:
         try:
-            upsert_qbittorrent_client(api_key)
             upsert_flaresolverr_proxy(api_key)
             upsert_indexers(api_key)
+            upsert_qbittorrent_clients(api_key)
             wait_forever()
         except Exception as error:
             logger.error(f"❌ Failed to configure Prowlarr: {error}")

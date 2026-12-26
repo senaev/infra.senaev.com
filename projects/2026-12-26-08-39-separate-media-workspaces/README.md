@@ -39,9 +39,10 @@ Rules agreed with the owner:
 - [ ] Add the templates of a media workspace and the `madrid` services:
   - [x] Jellyfin ([#647](https://github.com/senaev/infra.senaev.com/pull/647/changes)).
   - [x] qBittorrent ([#648](https://github.com/senaev/infra.senaev.com/pull/648/changes)).
-  - [ ] media-server-helper ([#649](https://github.com/senaev/infra.senaev.com/pull/649/changes)).
-  - [ ] Filebrowser and WebDAV.
-- [ ] Connect `madrid` to Prowlarr and to its Telegram chat.
+  - [x] media-server-helper ([#649](https://github.com/senaev/infra.senaev.com/pull/649/changes)).
+  - [ ] Filebrowser and WebDAV ([#650](https://github.com/senaev/infra.senaev.com/pull/650/changes)).
+- [ ] Connect `madrid` to Prowlarr and to its Telegram chat: each workspace gets its own download client
+  in Prowlarr, and cluster-helper already knows the chat.
 - [ ] Switch the media routes on `senaev.com` to `madrid`.
 - [ ] Move the `ekb` services to the same templates. Stop the old service before the new one starts,
   because they share the SQLite files.
