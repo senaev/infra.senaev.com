@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-26 10:54 — `madrid` is public; cleanup notifications of `ekb` were lost
+
+- #651–#655 are deployed. All 10 media addresses in both domains answer with valid certificates. The owner
+  confirmed that a torrent file and a search download work in the `madrid` chat, and that the sites show
+  the files. Not verified: transcoding on the GPU, a scheduled n8n run with `CLUSTER_HELPER_URL`.
+- Jellyfin of `madrid` had an open setup wizard, so #654 was deployed before the routes (#653).
+- The cleanup of `ekb` now starts at 95% and goes down to 90% (#655, decided by the owner). The first run
+  removed 10 files, 49.4 GB, and the disk went from 97% to 87.6%.
+- The notification about that cleanup did not arrive: the request to Telegram timed out and was not
+  repeated. A check on senaev-media showed that it cannot connect to `api.telegram.org` at all, over IPv4
+  or IPv6, so retries alone do not help. The owner decided to send the notifications through
+  cluster-helper and to take the Telegram secrets away from media-server-helper.
+
 ## 2026-12-26 10:02 — All services of `madrid` run
 
 - #650 is deployed: Filebrowser and WebDAV of `madrid` started and are ready, the old Filebrowser still
