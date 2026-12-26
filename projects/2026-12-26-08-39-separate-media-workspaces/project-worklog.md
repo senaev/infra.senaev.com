@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-26 11:16 — Cleanup notifications go through cluster-helper
+
+#656 is deployed: the services started and the logs have no failed mTLS calls. A test message from the
+media-server-helper container of `ekb` was accepted (204), and the container has no Telegram variables.
+Not verified: a message from `madrid`, and the notification of a real cleanup.
+
 ## 2026-12-26 10:54 — `madrid` is public; cleanup notifications of `ekb` were lost
 
 - #651–#655 are deployed. All 10 media addresses in both domains answer with valid certificates. The owner
