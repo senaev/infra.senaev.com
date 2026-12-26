@@ -26,6 +26,13 @@ global:
   # The vm-stack chart creates this Grafana admin; mcp-grafana in senaev-com logs in with it.
   grafanaAdminUser: grafana_admin
 
+  # Traefik's ACME store on each Traefik node: written by Traefik as ownerUid (uid and gid of the
+  # Traefik container), mode 0600. The xray-hysteria certificate exporter (vpn chart) reads it
+  # as the same user.
+  traefikAcme:
+    storagePath: /k3s-cluster/volumes/traefik/acme
+    ownerUid: 65532
+
   mediaServerNodeName: "senaev-media"
   mediaServerStoragePath: /mnt/sdb1
 

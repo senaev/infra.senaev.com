@@ -23,9 +23,42 @@ spec:
       nodeSelector:
         vps: {{ .vps }}
       serviceAccountName: traefik-ingress-controller
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        # Lets the non-root Traefik bind 80 and 443 in the pod's own network namespace without
+        # any capability. A namespaced, safe sysctl: it does not change the node.
+        sysctls:
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "80"
+      initContainers:
+        # The ACME store was written by a root Traefik, and hostPath ignores fsGroup. The only
+        # root step left: CHOWN alone, on this folder alone, on every start (a no-op after the
+        # first one).
+        - name: acme-owner
+          image: "{{ $.Values.image }}"
+          command: ["chown", "-R", "{{ $.Values.global.traefikAcme.ownerUid }}:{{ $.Values.global.traefikAcme.ownerUid }}", "/acme-data"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN"]
+          volumeMounts:
+            - name: acme-data
+              mountPath: /acme-data
       containers:
         - name: traefik
           image: "{{ $.Values.image }}"
+          securityContext:
+            runAsUser: {{ $.Values.global.traefikAcme.ownerUid }}
+            runAsGroup: {{ $.Values.global.traefikAcme.ownerUid }}
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           args:
             - "--log.level=INFO"
             - "--providers.kubernetescrd=true"
@@ -55,12 +88,16 @@ spec:
             - name: acme-data
               mountPath: /acme-data
               readOnly: false
+            - name: tmp
+              mountPath: /tmp
           resources:
 {{ toYaml $.Values.resources | indent 12 }}
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: acme-data
           hostPath:
-            path: {{ $.Values.acmeStoragePath }}
+            path: {{ $.Values.global.traefikAcme.storagePath }}
             type: DirectoryOrCreate
 ---
 apiVersion: v1
