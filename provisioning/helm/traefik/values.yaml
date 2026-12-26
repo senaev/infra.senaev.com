@@ -25,15 +25,18 @@ ingressRoutes:
     traefik: hetzner
     namespace: senaev-com
     routes:
+      - host: webdav.senaev.com
+        service: madrid-webdav
+        port: 80
+      - host: jellyfin.senaev.com
+        service: madrid-jellyfin
+        port: 8096
       - host: qbittorrent.senaev.com
-        service: ekb-qbittorrent
+        service: madrid-qbittorrent
         port: 9001
       - host: filebrowser.senaev.com
-        service: filebrowser
+        service: madrid-filebrowser
         port: 8080
-      - host: jellyfin.senaev.com
-        service: jellyfin
-        port: 8096
       - host: api.senaev.com
         service: cluster-helper
         port: 8443

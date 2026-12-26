@@ -36,14 +36,16 @@ Rules agreed with the owner:
   ([#642](https://github.com/senaev/infra.senaev.com/pull/642/changes)).
 - [x] **Simplify the mTLS names**, see [below](#simplify-the-mtls-names). Before the `madrid` services,
   which need the same names and certificates.
-- [ ] Add the templates of a media workspace and the `madrid` services:
+- [x] Add the templates of a media workspace and the `madrid` services:
   - [x] Jellyfin ([#647](https://github.com/senaev/infra.senaev.com/pull/647/changes)).
   - [x] qBittorrent ([#648](https://github.com/senaev/infra.senaev.com/pull/648/changes)).
   - [x] media-server-helper ([#649](https://github.com/senaev/infra.senaev.com/pull/649/changes)).
-  - [ ] Filebrowser and WebDAV ([#650](https://github.com/senaev/infra.senaev.com/pull/650/changes)).
+  - [x] Filebrowser and WebDAV ([#650](https://github.com/senaev/infra.senaev.com/pull/650/changes)).
 - [ ] Connect `madrid` to Prowlarr and to its Telegram chat: each workspace gets its own download client
-  in Prowlarr, and cluster-helper already knows the chat.
-- [ ] Switch the media routes on `senaev.com` to `madrid`.
+  in Prowlarr, and cluster-helper already knows the chat
+  ([#652](https://github.com/senaev/infra.senaev.com/pull/652/changes)).
+- [ ] Switch the media routes on `senaev.com` to `madrid`. First finish the setup of its Jellyfin: until
+  then, the first visitor can create the administrator.
 - [ ] Move the `ekb` services to the same templates. Stop the old service before the new one starts,
   because they share the SQLite files.
 - [ ] Remove what is left of the old layout: unused values, constants and alerts.
