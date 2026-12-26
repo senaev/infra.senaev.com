@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-25 12:58 — Format of check notes decided
+
+The owner asked to start the first step now (chat, 2026-12-25), and chose, from two options each:
+
+- "Own habit note": each check gets its own note like the scores, instead of a `## Diary check` section in
+  any note. 7 of the 15 checks are defined in other notes: people, wiki and topic notes.
+- "Minimal": `# <title>`, `## Key question`, `## Criteria`; not the full score format with Description
+  and Guidance.
+
+Survey of the check notes (2026-12-25, obsidian-search `diary_check: `): 15 checks, none with a fixed
+body. "Cold shower" has `## Criteria` and `## Reason`, "Full-body exercises" a line "Criteria: …",
+"Plan the next day" only dated logs.
+
 ## 2026-12-25 12:14 — Project created with the next steps
 
 The owner asked to document this work and add the next tasks (chat, 2026-12-25):

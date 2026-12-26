@@ -6,7 +6,8 @@ import { CommandError, invalidArguments } from 'senaev-utils/src/commands/Comman
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
-import { DiaryScoreNoteError, parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
+import { parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
+import { DiaryTrackingNoteError } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingNote';
 import {
     DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState,
     type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
@@ -121,7 +122,7 @@ export async function readDiaryTrackingItemExplanation({
     try {
         return { explanation: parseDiaryScoreExplanation(content) };
     } catch (error) {
-        if (error instanceof DiaryScoreNoteError) {
+        if (error instanceof DiaryTrackingNoteError) {
             return {
                 error,
                 notePath: score.notePath,
