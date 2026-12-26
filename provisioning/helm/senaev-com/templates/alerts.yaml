@@ -133,15 +133,17 @@ spec:
             description: "Vault inventory scanning or metrics scraping has failed for more than five minutes."
     - name: node-connectivity
       rules:
-        - alert: node-connectivity-failed-to-node-media
+        {{- range .Values.mediaWorkspaces }}
+        - alert: node-connectivity-failed-to-{{ .vps }}
           expr: |
-            kube_node_status_condition{node="{{ .Values.global.mediaServerNodeName }}", condition="Ready", status="true"} != 1
+            kube_node_status_condition{node="{{ .vps }}", condition="Ready", status="true"} != 1
             or
-            absent(kube_node_status_condition{node="{{ .Values.global.mediaServerNodeName }}"})
+            absent(kube_node_status_condition{node="{{ .vps }}"})
           for: 60s
           labels:
             severity: critical
             route: senaev-com-alerts
+        {{- end }}
     # The internal mTLS leaves last 168 h and renew 72 h before the end (global-values.yaml), so a
     # renewal that fails shows as a failure of the services only days later.
     - name: internal-certificates

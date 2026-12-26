@@ -55,7 +55,7 @@ spec:
       volumes:
         - name: data
           hostPath:
-            path: {{ .Values.global.mediaServerStoragePath }}/{{ .Values.minio.volumePath }}
+            path: {{ .Values.minio.hostPath }}
             type: DirectoryOrCreate
 ---
 apiVersion: v1

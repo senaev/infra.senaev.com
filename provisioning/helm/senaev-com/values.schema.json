@@ -24,7 +24,10 @@
         "additionalProperties": false,
         "required": [
           "telegramChatId",
-          "domain"
+          "domain",
+          "vps",
+          "storageRoot",
+          "mediaServerHelper"
         ],
         "properties": {
           "telegramChatId": {
@@ -44,14 +47,6 @@
             "description": "The mount point of the media disk on the node",
             "type": "string",
             "pattern": "^/.*[^/]$"
-          },
-          "jellyfin": {
-            "type": "object",
-            "additionalProperties": false
-          },
-          "qbittorrent": {
-            "type": "object",
-            "additionalProperties": false
           },
           "mediaServerHelper": {
             "description": "When the disk is fuller than the trigger, the oldest downloads are removed down to the target",
@@ -73,37 +68,7 @@
                 "maximum": 99
               }
             }
-          },
-          "filebrowser": {
-            "type": "object",
-            "additionalProperties": false
-          },
-          "webdav": {
-            "type": "object",
-            "additionalProperties": false
           }
-        },
-        "dependencies": {
-          "filebrowser": [
-            "vps",
-            "storageRoot"
-          ],
-          "webdav": [
-            "vps",
-            "storageRoot"
-          ],
-          "mediaServerHelper": [
-            "vps",
-            "storageRoot"
-          ],
-          "jellyfin": [
-            "vps",
-            "storageRoot"
-          ],
-          "qbittorrent": [
-            "vps",
-            "storageRoot"
-          ]
         }
       }
     },
