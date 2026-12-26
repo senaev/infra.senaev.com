@@ -104,6 +104,7 @@ export async function processTelegramWebhookData({
         );
         await processMediaServerCallbackQuery({
             callbackQuery: callback_query as unknown as TelegramCallbackQuery,
+            workspaceName: mediaWorkspace.name,
         });
 
         return;

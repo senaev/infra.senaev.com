@@ -92,6 +92,7 @@ function processDownloadPress() {
     });
 
     return processMediaServerCallbackQuery({
+        workspaceName: 'first',
         callbackQuery: {
             id: 'test-callback',
             data: `torrent:download:${sessionId}:0`,
@@ -151,7 +152,7 @@ it('edits the download confirmation with separate Markdown blocks and list items
 
     await processDownloadPress();
 
-    expect(downloadProwlarrRelease).toHaveBeenCalledExactlyOnceWith(release);
+    expect(downloadProwlarrRelease).toHaveBeenCalledExactlyOnceWith(release, 'first');
     const edit = fetchTelegram.mock.calls.find(([url]) => String(url).endsWith('/editMessageText'));
     const body = edit?.[1]?.body;
 

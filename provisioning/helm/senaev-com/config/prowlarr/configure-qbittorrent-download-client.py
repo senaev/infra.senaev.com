@@ -36,7 +36,9 @@ logger = logging.getLogger("configure-qbittorrent-download-client")
 
 PROWLARR_INDEXERS_FILE = Path("/scripts/indexers.json")
 RETRY_INTERVAL_SECONDS = 30
-QBITTORRENT_CLIENT_NAME = "qBittorrent"
+# cluster-helper finds the client by the name of the media workspace.
+QBITTORRENT_CLIENT_NAME = "ekb"
+QBITTORRENT_HOST = "ekb-qbittorrent"
 FLARESOLVERR_PROXY_NAME = "FlareSolverr"
 
 
@@ -243,7 +245,7 @@ def build_qbittorrent_client(api_key: str, current: dict[str, Any] | None) -> di
     client["enable"] = True
     client["priority"] = 1
 
-    set_field(client, "host", "ekb-qbittorrent")
+    set_field(client, "host", QBITTORRENT_HOST)
     set_field(client, "port", int(get_required_env("QBITTORRENT_WEBUI_PORT")))
     set_field(client, "useSsl", False)
     set_field(client, "urlBase", "")
@@ -257,9 +259,17 @@ def build_qbittorrent_client(api_key: str, current: dict[str, Any] | None) -> di
     return client
 
 
+def has_qbittorrent_host(client: dict[str, Any]) -> bool:
+    return any(
+        field.get("name") == "host" and field.get("value") == QBITTORRENT_HOST
+        for field in client.get("fields", [])
+    )
+
+
 def upsert_qbittorrent_client(api_key: str) -> None:
     clients = prowlarr_request(api_key=api_key, path="/api/v1/downloadclient", method="GET")
-    current = next((client for client in clients if client.get("name") == QBITTORRENT_CLIENT_NAME), None)
+    # By the host, not by the name, so that a client with another name is renamed.
+    current = next((client for client in clients if has_qbittorrent_host(client)), None)
     client = build_qbittorrent_client(api_key, current)
 
     if current is None:
