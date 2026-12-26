@@ -124,7 +124,7 @@ spec:
         caFile: /etc/vm/secrets/vmagent-tls/ca.crt
         certFile: /etc/vm/secrets/vmagent-tls/tls.crt
         keyFile: /etc/vm/secrets/vmagent-tls/tls.key
-        serverName: obsidian-sync.{{ .Release.Namespace }}.svc.cluster.local
+        serverName: {{ include "internalMtls.name" (dict "service" "obsidian-sync" "namespace" .Release.Namespace) }}
 ---
 # Egress is not limited, because `ob sync` needs the internet. k3s enforces this with its
 # built-in kube-router policy controller.

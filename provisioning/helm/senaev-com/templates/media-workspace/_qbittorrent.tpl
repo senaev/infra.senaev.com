@@ -1,6 +1,6 @@
 {{- define "senaev-com.mediaWorkspace.qbittorrent" -}}
 {{- $fullName := printf "%s-qbittorrent" .Values.name -}}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" $fullName "usages" (list "client auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" $fullName "usages" (list "client auth")) }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -116,6 +116,9 @@ spec:
               value: "9001"
             - name: TORRENTING_PORT
               value: "6881"
+            # For tg-notify.sh.
+            - name: CLUSTER_HELPER_URL
+              value: {{ include "internalMtls.url" (dict "service" "cluster-helper" "namespace" .Release.Namespace) }}
           ports:
             - name: webui
               containerPort: 9001

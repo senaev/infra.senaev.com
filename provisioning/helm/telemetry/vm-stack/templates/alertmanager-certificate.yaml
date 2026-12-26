@@ -1,13 +1,1 @@
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: alertmanager-tls
-  namespace: {{ .Release.Namespace }}
-spec:
-  secretName: alertmanager-tls
-  dnsNames:
-    - alertmanager.{{ .Release.Namespace }}.svc.cluster.local
-  usages:
-    - digital signature
-    - client auth
-  {{- toYaml .Values.global.internalMtlsCertificate | nindent 2 }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "alertmanager" "usages" (list "client auth")) }}

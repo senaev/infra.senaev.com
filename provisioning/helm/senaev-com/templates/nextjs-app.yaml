@@ -99,7 +99,7 @@ spec:
         caFile: /etc/vm/secrets/vmagent-tls/ca.crt
         certFile: /etc/vm/secrets/vmagent-tls/tls.crt
         keyFile: /etc/vm/secrets/vmagent-tls/tls.key
-        serverName: nextjs-app.{{ .Release.Namespace }}.svc.cluster.local
+        serverName: {{ include "internalMtls.name" (dict "service" "nextjs-app" "namespace" .Release.Namespace) }}
 ---
 # Only Traefik (both instances) and vmagent reach the mTLS port; the health port is left to the
 # kubelet, which is not a pod. k3s enforces this with its built-in kube-router policy controller.

@@ -25,7 +25,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/job-search/round",
+        "url": "={{ $env.CLUSTER_HELPER_URL }}/job-search/round",
         "provideSslCertificates": true,
         "options": {
           "timeout": 60000

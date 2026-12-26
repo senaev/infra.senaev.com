@@ -135,6 +135,9 @@ spec:
               value: "{{ .Values.qbittorrent.webuiPort }}"
             - name: TORRENTING_PORT
               value: "{{ .Values.qbittorrent.torrentPort }}"
+            # For tg-notify.sh.
+            - name: CLUSTER_HELPER_URL
+              value: {{ include "internalMtls.url" (dict "service" "cluster-helper" "namespace" .Release.Namespace) }}
           ports:
             - name: webui
               containerPort: {{ .Values.qbittorrent.webuiPort }} 

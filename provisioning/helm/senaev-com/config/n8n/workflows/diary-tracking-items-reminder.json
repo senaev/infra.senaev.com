@@ -26,7 +26,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/diary-tracking-items/send",
+        "url": "={{ $env.CLUSTER_HELPER_URL }}/diary-tracking-items/send",
         "provideSslCertificates": true,
         "sendBody": true,
         "specifyBody": "json",

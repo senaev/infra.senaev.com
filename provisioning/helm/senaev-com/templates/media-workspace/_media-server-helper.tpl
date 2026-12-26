@@ -1,6 +1,6 @@
 {{- define "senaev-com.mediaWorkspace.mediaServerHelper" -}}
 {{- $fullName := printf "%s-media-server-helper" .Values.name -}}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" $fullName "usages" (list "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" $fullName "usages" (list "server auth")) }}
 ---
 apiVersion: apps/v1
 kind: Deployment

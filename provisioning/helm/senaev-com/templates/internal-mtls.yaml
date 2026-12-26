@@ -1,27 +1,27 @@
 {{- if .Values.obsidianSync.enabled }}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" "obsidian-sync" "usages" (list "client auth" "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "obsidian-sync" "usages" (list "client auth" "server auth")) }}
 ---
 {{- end }}
 {{- if .Values.nextjs.enabled }}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" "nextjs-app" "usages" (list "client auth" "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "nextjs-app" "usages" (list "client auth" "server auth")) }}
 ---
 {{- end }}
 {{- if .Values.mediaServerHelper.enabled }}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" "ekb-media-server-helper" "usages" (list "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "ekb-media-server-helper" "usages" (list "server auth")) }}
 ---
 {{- end }}
 {{- if .Values.nodeShell.enabled }}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" "node-shell" "usages" (list "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "node-shell" "usages" (list "server auth")) }}
 ---
 {{- end }}
 {{- if .Values.qbittorrent.enabled }}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" "ekb-qbittorrent" "usages" (list "client auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "ekb-qbittorrent" "usages" (list "client auth")) }}
 ---
 {{- end }}
 {{- if .Values.n8n.enabled }}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" "n8n" "usages" (list "client auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "n8n" "usages" (list "client auth")) }}
 ---
 {{- end }}
 {{- if .Values.clusterHelper.enabled }}
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" "cluster-helper" "usages" (list "client auth" "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "cluster-helper" "usages" (list "client auth" "server auth")) }}
 {{- end }}

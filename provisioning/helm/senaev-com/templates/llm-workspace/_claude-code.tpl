@@ -14,7 +14,7 @@ them into the user config. */}}
 {{- $secretName := printf "%s-claude-code-env" .Values.name }}
 {{ include "senaev-com.llmWorkspace.componentSecret" (dict "name" $secretName "namespace" .Release.Namespace "keys" $keys) }}
 ---
-{{ include "senaev-com.mtlsCertificate" (dict "root" . "service" (printf "%s-claude-code" .Values.name) "usages" (list "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" (printf "%s-claude-code" .Values.name) "usages" (list "server auth")) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
