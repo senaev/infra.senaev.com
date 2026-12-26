@@ -10,6 +10,8 @@ data:
 {{ .Files.Get "config/jellyfin/encoding.xml" | indent 4 }}
   init-config.sh: |
 {{ .Files.Get "config/jellyfin/init-config.sh" | indent 4 }}
+  complete-first-setup.py: |
+{{ .Files.Get "config/jellyfin/complete-first-setup.py" | indent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -93,6 +95,33 @@ spec:
             - name: media
               mountPath: /media/never_remove
               subPath: never_remove
+        - name: first-setup
+          image: python:3.13-alpine
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          command: ["python", "/provisioned/complete-first-setup.py"]
+          env:
+            - name: JELLYFIN_ADMIN_USERNAME
+              value: jellyfin_admin
+            - name: JELLYFIN_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: senaev-com-kv-secrets
+                  key: JELLYFIN_ADMIN_PASSWORD
+                  optional: false
+          readinessProbe:
+            exec:
+              command: ["test", "-f", "/tmp/ready"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: provisioned-config
+              mountPath: /provisioned
+              readOnly: true
       volumes:
         - name: provisioned-config
           configMap:
