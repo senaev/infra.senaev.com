@@ -41,11 +41,15 @@ Rules agreed with the owner:
   - [x] qBittorrent ([#648](https://github.com/senaev/infra.senaev.com/pull/648/changes)).
   - [x] media-server-helper ([#649](https://github.com/senaev/infra.senaev.com/pull/649/changes)).
   - [x] Filebrowser and WebDAV ([#650](https://github.com/senaev/infra.senaev.com/pull/650/changes)).
-- [ ] Connect `madrid` to Prowlarr and to its Telegram chat: each workspace gets its own download client
+- [x] Connect `madrid` to Prowlarr and to its Telegram chat: each workspace gets its own download client
   in Prowlarr, and cluster-helper already knows the chat
   ([#652](https://github.com/senaev/infra.senaev.com/pull/652/changes)).
-- [ ] Switch the media routes on `senaev.com` to `madrid`. First finish the setup of its Jellyfin: until
-  then, the first visitor can create the administrator.
+- [x] Complete the first setup of Jellyfin automatically, so that no visitor can create the administrator
+  ([#654](https://github.com/senaev/infra.senaev.com/pull/654/changes)).
+- [x] Switch the media routes on `senaev.com` to `madrid`
+  ([#653](https://github.com/senaev/infra.senaev.com/pull/653/changes)).
+- [ ] Send the cleanup notifications through cluster-helper, because `ekb` cannot reach Telegram.
+  media-server-helper gets no Telegram secrets; the chat comes from its client certificate.
 - [ ] Move the `ekb` services to the same templates. Stop the old service before the new one starts,
   because they share the SQLite files.
 - [ ] Remove what is left of the old layout: unused values, constants and alerts.

@@ -243,6 +243,10 @@ spec:
         - podSelector:
             matchLabels:
               app: qbittorrent
+        # Sends the notifications about the cleanup of the disk.
+        - podSelector:
+            matchLabels:
+              app: media-server-helper
         - podSelector:
             matchLabels:
               app: n8n

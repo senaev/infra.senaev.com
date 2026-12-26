@@ -1,6 +1,6 @@
 {{- define "senaev-com.mediaWorkspace.mediaServerHelper" -}}
 {{- $fullName := printf "%s-media-server-helper" .Values.name -}}
-{{ include "internalMtls.certificate" (dict "root" . "service" $fullName "usages" (list "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" $fullName "usages" (list "client auth" "server auth")) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -24,8 +24,6 @@ spec:
         tags.datadoghq.com/service: media-server-helper
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
-      annotations:
-        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
     spec:
       securityContext:
         runAsUser: 1000
@@ -62,14 +60,6 @@ spec:
               value: {{ .Values.mediaServerHelper.percentRemoveTarget | quote }}
             - name: DISK_USAGE_PATH
               value: /downloads/completed
-            - name: TG_TOKEN_SENAEV_COM_BOT
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: TG_TOKEN_SENAEV_COM_BOT
-                  optional: false
-            - name: TG_MEDIA_SERVER_CHAT_ID
-              value: {{ .Values.telegramChatId | quote }}
           volumeMounts:
             - name: media
               mountPath: /downloads/completed

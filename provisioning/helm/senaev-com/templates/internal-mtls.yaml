@@ -7,7 +7,7 @@
 ---
 {{- end }}
 {{- if .Values.mediaServerHelper.enabled }}
-{{ include "internalMtls.certificate" (dict "root" . "service" "ekb-media-server-helper" "usages" (list "server auth")) }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "ekb-media-server-helper" "usages" (list "client auth" "server auth")) }}
 ---
 {{- end }}
 {{- if .Values.nodeShell.enabled }}

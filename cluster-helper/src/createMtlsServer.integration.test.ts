@@ -97,6 +97,8 @@ let obsidianSyncClient: MtlsClient;
 let alertmanagerClient: MtlsClient;
 let qbittorrentClient: MtlsClient;
 let secondQbittorrentClient: MtlsClient;
+let mediaServerHelperClient: MtlsClient;
+let secondMediaServerHelperClient: MtlsClient;
 let n8nClient: MtlsClient;
 let traefikClient: MtlsClient;
 let serverFiles: TlsFiles;
@@ -178,6 +180,8 @@ beforeAll(async () => {
     alertmanagerClient = await createCallerClient(ALERTMANAGER);
     qbittorrentClient = await createCallerClient('first-qbittorrent.senaev-com.svc.cluster.local');
     secondQbittorrentClient = await createCallerClient('second-qbittorrent.senaev-com.svc.cluster.local');
+    mediaServerHelperClient = await createCallerClient('first-media-server-helper.senaev-com.svc.cluster.local');
+    secondMediaServerHelperClient = await createCallerClient('second-media-server-helper.senaev-com.svc.cluster.local');
     n8nClient = await createCallerClient(N8N);
     traefikClient = await createCallerClient(TRAEFIK);
 });
@@ -207,6 +211,8 @@ afterAll(async () => {
         alertmanagerClient.close(),
         qbittorrentClient.close(),
         secondQbittorrentClient.close(),
+        mediaServerHelperClient.close(),
+        secondMediaServerHelperClient.close(),
         n8nClient.close(),
         traefikClient.close(),
         server.close(),
@@ -308,6 +314,68 @@ describe('the mTLS server of cluster-helper', () => {
         expect((await qbittorrentClient.fetch('/alertmanager/heartbeat', { method: 'POST' })).status).toBe(403);
         expect(sendTelegramMessage).not.toHaveBeenCalled();
         expect(recordHeartbeat).not.toHaveBeenCalled();
+    });
+
+    it('posts a cleanup notification to the chat of the media workspace of its media-server-helper', async () => {
+        const request = postJson({ text: 'cleaned' });
+        const responses = [
+            await mediaServerHelperClient.fetch('/media-server/cleanup-notification', request),
+            await secondMediaServerHelperClient.fetch('/media-server/cleanup-notification', request),
+        ];
+
+        const statuses = responses.map(({ status }) => status);
+
+        expect(statuses).toEqual([
+            204,
+            204,
+        ]);
+        expect(sendTelegramMessage.mock.calls).toEqual([
+            [
+                {
+                    chatId: 'first-media-chat',
+                    token: 'bot-token',
+                    text: 'cleaned',
+                },
+            ],
+            [
+                {
+                    chatId: 'second-media-chat',
+                    token: 'bot-token',
+                    text: 'cleaned',
+                },
+            ],
+        ]);
+    });
+
+    it('refuses a cleanup notification without a text', async () => {
+        const request = postJson({});
+        const response = await mediaServerHelperClient.fetch('/media-server/cleanup-notification', request);
+
+        expect(response.status).toBe(400);
+        expect(sendTelegramMessage).not.toHaveBeenCalled();
+    });
+
+    it('refuses the cleanup notification to the other callers and the other routes to media-server-helper', async () => {
+        const request = postJson({ text: 'cleaned' });
+
+        for (const client of [
+            vpnSubscriptionClient,
+            alertmanagerClient,
+            qbittorrentClient,
+            n8nClient,
+            traefikClient,
+            obsidianSyncClient,
+            otherServiceClient,
+        ]) {
+            expect((await client.fetch('/media-server/cleanup-notification', request)).status).toBe(403);
+        }
+
+        const sendMessageRequestResult = sendMessageRequest();
+        const torrentEventRequest = postJson(TORRENT_EVENT);
+
+        expect((await mediaServerHelperClient.fetch('/telegram/send-message', sendMessageRequestResult)).status).toBe(403);
+        expect((await mediaServerHelperClient.fetch('/qbittorrent/torrent-event', torrentEventRequest)).status).toBe(403);
+        expect(sendTelegramMessage).not.toHaveBeenCalled();
     });
 
     it('sends the daily overview for n8n', async () => {

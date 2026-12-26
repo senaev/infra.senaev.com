@@ -21,8 +21,6 @@ spec:
         tags.datadoghq.com/service: media-server-helper
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
-      annotations:
-        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
     spec:
       securityContext:
         runAsUser: 1000
@@ -64,14 +62,6 @@ spec:
               value: {{ .Values.mediaServerHelper.percentRemoveTarget | quote }}
             - name: DISK_USAGE_PATH
               value: {{ .Values.qbittorrent.paths.completed | quote }}
-            - name: TG_TOKEN_SENAEV_COM_BOT
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: TG_TOKEN_SENAEV_COM_BOT
-                  optional: false
-            - name: TG_MEDIA_SERVER_CHAT_ID
-              value: {{ .Values.mediaWorkspaces.ekb.telegramChatId | quote }}
           volumeMounts:
             - name: watch-torrent-files
               mountPath: /watch-torrent-files

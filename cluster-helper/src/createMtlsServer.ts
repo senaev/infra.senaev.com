@@ -19,17 +19,37 @@ import type { JobSearchRound } from './jobSearchRound/jobSearchRound';
 import { registerJobSearchRoundRoute } from './jobSearchRound/registerJobSearchRoundRoute';
 import { logger } from './logger';
 import {
-    ALLOWED_CALLERS, getQbittorrentMtlsName, QBITTORRENT_CALLERS,
+    ALLOWED_CALLERS, getQbittorrentMtlsName, MEDIA_SERVER_HELPER_CALLERS, QBITTORRENT_CALLERS,
 } from './MTLS_CLIENTS';
+import { getMediaServerHelperMtlsName } from './MTLS_SERVERS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
 import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageRoute';
+
+/** The media workspace whose service, named by `getCallerMtlsName`, sent the request. */
+function getMediaWorkspaceOfCaller(
+    { mtlsCaller }: Pick<FastifyRequestWithMtls, 'mtlsCaller'>,
+    getCallerMtlsName: (workspaceName: string) => string
+) {
+    const mediaWorkspace = MEDIA_WORKSPACES.find(({ name }) => {
+        const callerMtlsName = getCallerMtlsName(name);
+
+        return mtlsCaller?.hasDnsName(callerMtlsName);
+    });
+
+    if (!mediaWorkspace) {
+        throw new Error('The caller has no media workspace');
+    }
+
+    return mediaWorkspace;
+}
 
 /**
  * The routes for the services with a certificate of the internal CA. Only the services in
  * `ALLOWED_CALLERS` reach the server at all, and each group of routes below is a scope with an
  * allowlist of its one caller: Alertmanager cannot send arbitrary Telegram messages,
- * vpn-subscription cannot fake an alert, and obsidian-sync can only report a changed daily note.
+ * vpn-subscription cannot fake an alert, obsidian-sync can only report a changed daily note, and
+ * a media-server-helper can only write to the chat of its own media workspace.
  */
 export async function createMtlsServer({
     credentials, alertingHeartbeatMonitor, obsidianSyncApi, jobSearchRound, diaryTrackingItemsReminder, publicRoutes,
@@ -72,16 +92,7 @@ export async function createMtlsServer({
 
     await createMtlsScopeForFastifyServer(server, QBITTORRENT_CALLERS, (scope) => {
         scope.post<{ Body: unknown }>('/qbittorrent/torrent-event', async (request, reply) => {
-            const { mtlsCaller } = request as FastifyRequestWithMtls;
-            const mediaWorkspace = MEDIA_WORKSPACES.find(({ name }) => {
-                const qbittorrentMtlsName = getQbittorrentMtlsName(name);
-
-                return mtlsCaller?.hasDnsName(qbittorrentMtlsName);
-            });
-
-            if (!mediaWorkspace) {
-                throw new Error('The qBittorrent of the torrent event has no media workspace');
-            }
+            const mediaWorkspace = getMediaWorkspaceOfCaller(request as FastifyRequestWithMtls, getQbittorrentMtlsName);
 
             if (!isTorrentEvent(request.body)) {
                 throw new Error('Invalid qBittorrent torrent event payload');
@@ -95,6 +106,38 @@ export async function createMtlsServer({
 
             await sendTelegramMessage({
                 text: formatTorrentEvent(request.body, mediaWorkspace.domain),
+                chatId: mediaWorkspace.telegramChatId,
+                token: TG_TOKEN_SENAEV_COM_BOT,
+            });
+            reply.code(204).send();
+        });
+    });
+
+    await createMtlsScopeForFastifyServer(server, MEDIA_SERVER_HELPER_CALLERS, (scope) => {
+        scope.post<{ Body: { text: string } }>('/media-server/cleanup-notification', {
+            schema: {
+                body: {
+                    type: 'object',
+                    required: ['text'],
+                    properties: {
+                        text: {
+                            type: 'string',
+                            minLength: 1,
+                        },
+                    },
+                },
+            },
+        }, async (request, reply) => {
+            const mediaWorkspace = getMediaWorkspaceOfCaller(request as FastifyRequestWithMtls, getMediaServerHelperMtlsName);
+            const { text } = request.body;
+
+            logger.info({
+                mediaWorkspace: mediaWorkspace.name,
+                textLength: text.length,
+            }, '🆕 Received media server cleanup notification');
+
+            await sendTelegramMessage({
+                text,
                 chatId: mediaWorkspace.telegramChatId,
                 token: TG_TOKEN_SENAEV_COM_BOT,
             });
