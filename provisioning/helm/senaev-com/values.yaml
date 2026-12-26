@@ -29,6 +29,9 @@ mediaWorkspaces:
     storageRoot: /mnt/media
     jellyfin: {}
     qbittorrent: {}
+    mediaServerHelper:
+      percentTriggerToRemove: 90
+      percentRemoveTarget: 80
 
 webdavSenaevRu:
   enabled: true
