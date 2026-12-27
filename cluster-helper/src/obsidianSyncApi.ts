@@ -189,7 +189,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
 
     /** Creates the daily note of `date` from the template when it is missing, so it has the empty items of the day. */
     async function createMissingDailyNote(date: DateString): Promise<void> {
-        const response = await fetchObsidianSync('/diary-tracking-items/daily-note', {
+        const response = await fetchObsidianSync('/daily-notes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ date }),
