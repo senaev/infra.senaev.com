@@ -9,7 +9,7 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
 
 import {
-    readDiaryTrackingItemExplanation, readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
+    createMissingDailyNote, readDiaryTrackingItemExplanation, readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
 } from '../diary-tracking-items/diaryTrackingItems';
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
@@ -136,6 +136,31 @@ export function registerDiaryTrackingItemsRoutes(
                 reply,
                 error,
                 action: 'set a diary tracking item',
+            });
+        }
+    });
+
+    server.post<{ Body: unknown }>('/diary-tracking-items/daily-note', async (request, reply) => {
+        const { body } = request;
+        const date = isObject(body) ? body.date : undefined;
+
+        if (!isDateString(date)) {
+            return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD" }');
+        }
+
+        try {
+            const created = await createMissingDailyNote({
+                config,
+                date,
+                execution: createCommandExecution(),
+            });
+
+            return reply.code(200).send({ created });
+        } catch (error) {
+            return sendError({
+                reply,
+                error,
+                action: 'create the daily note',
             });
         }
     });

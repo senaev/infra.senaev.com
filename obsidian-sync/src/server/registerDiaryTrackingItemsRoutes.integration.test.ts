@@ -384,6 +384,73 @@ describe('POST /diary-tracking-items/value', () => {
     });
 });
 
+describe('POST /diary-tracking-items/daily-note', () => {
+    function createNote(app: FastifyInstance) {
+        return app.inject({
+            method: 'POST',
+            url: '/diary-tracking-items/daily-note',
+            payload: { date: DATE },
+        });
+    }
+
+    it('creates a missing daily note from the template, with the empty scores of the day, once', async () => {
+        const { server: app } = await serverWith({});
+
+        const first = await createNote(app);
+        const created = await readDayNote();
+        const second = await createNote(app);
+        const afterSecond = await readDayNote();
+        const items = await app.inject({
+            method: 'GET',
+            url: `/diary-tracking-items?date=${DATE}`,
+        });
+
+        const firstBody: unknown = first.json();
+        const secondBody: unknown = second.json();
+        const itemsBody: unknown = items.json();
+
+        expect(firstBody).toEqual({ created: true });
+        expect(secondBody).toEqual({ created: false });
+        expect(afterSecond).toBe(created);
+        expect(itemsBody).toEqual({
+            date: DATE,
+            messageId: null,
+            items: [
+                {
+                    id: 'diary_score-mood',
+                    name: 'Mood',
+                    value: null,
+                },
+            ],
+        });
+    });
+
+    it('keeps a daily note that has content as it is', async () => {
+        const before = dailyNoteWith('diary_check-shower: true\n');
+        const { server: app } = await serverWith({ [DAY]: before });
+
+        const response = await createNote(app);
+        const note = await readDayNote();
+
+        const body: unknown = response.json();
+
+        expect(body).toEqual({ created: false });
+        expect(note).toBe(before);
+    });
+
+    it('requires the date', async () => {
+        const { server: app } = await serverWith({});
+
+        const response = await app.inject({
+            method: 'POST',
+            url: '/diary-tracking-items/daily-note',
+            payload: { date: 'today' },
+        });
+
+        expect(response.statusCode).toBe(400);
+    });
+});
+
 describe('PUT /diary-tracking-items/message', () => {
     it('keeps the message id in the daily note and starts watching it', async () => {
         const { server: app } = await serverWith({

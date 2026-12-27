@@ -5,7 +5,9 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
-import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import {
+    dailyNotePath, initializeDailyNote, isBlankDailyNote,
+} from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { DiaryScoreNoteError, parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import {
     DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState,
@@ -15,6 +17,7 @@ import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diar
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
+import { createOrReplaceFile } from '../vault-store/createOrReplaceFile';
 import { readTextIfExists } from '../vault-store/readTextIfExists';
 import { readDailyContentSource, readTrackingItems } from '../vault-tools/diaryTracking/dailyContentSource';
 import { readDailyNote } from '../vault-tools/diaryTracking/readDailyNote';
@@ -178,6 +181,48 @@ export async function setDiaryTrackingItem({
             },
         ],
     }, execution);
+}
+
+/**
+ * Creates the daily note of `date` from the template when it is missing or blank, as the Obsidian plugin
+ * does, so that it has the empty tracking items of that day. Returns whether it wrote the note; a note
+ * with any content stays as it is.
+ */
+export async function createMissingDailyNote({
+    config, date, execution,
+}: {
+    config: VaultToolsConfig;
+    date: DateString;
+    execution: CommandExecution;
+}): Promise<boolean> {
+    const path = dailyNotePath(date);
+    const existing = await readDailyNote({
+        config,
+        path,
+        execution,
+    });
+
+    if (existing !== undefined && !isBlankDailyNote(path, existing)) {
+        return false;
+    }
+
+    // It reads the whole vault: the template takes the tracking items expected that day.
+    const source = await readDailyContentSource(config, execution);
+    const content = initializeDailyNote(path, existing ?? '', source);
+
+    assertWritableText(content);
+    await config.files.write({
+        writes: [
+            createOrReplaceFile({
+                path,
+                existingText: existing,
+                newText: content,
+            }),
+        ],
+        execution,
+    });
+
+    return true;
 }
 
 /** Keeps `messageId` in the daily note of `date`, for good: the message of a day is sent once. */
