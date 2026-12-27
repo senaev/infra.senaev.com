@@ -187,6 +187,19 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         });
     }
 
+    /** Creates the daily note of `date` from the template when it is missing, so it has the empty items of the day. */
+    async function createMissingDailyNote(date: DateString): Promise<void> {
+        const response = await fetchObsidianSync('/daily-notes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date }),
+        });
+
+        await readStatusResponse(response).catch((error: unknown) => {
+            throw new Error(`Failed to create the daily note: ${stringifyUnknownError(error)}`, { cause: error });
+        });
+    }
+
     /** Keeps the id of the diary tracking items message in the daily note of `date`. */
     async function setDiaryTrackingItemsMessage(message: { date: DateString; messageId: PositiveInteger }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/message', {
@@ -222,6 +235,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         getDiaryTrackingItemExplanation,
         setDiaryTrackingItem,
         setDiaryTrackingItemsMessage,
+        createMissingDailyNote,
         readVaultResource,
     };
 }
