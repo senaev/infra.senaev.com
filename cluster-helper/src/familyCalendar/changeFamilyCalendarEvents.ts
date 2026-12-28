@@ -76,10 +76,15 @@ function toGoogleContent({
     };
 }
 
-function toChangedEvent(event: CalendarEvent, timeZone: string): ChangedFamilyCalendarEvent {
+function toChangedEvent(event: CalendarEvent, calendarTimeZone: string): ChangedFamilyCalendarEvent {
+    const recurrence = event.recurrence ?? [];
+    // A series repeats at the local time of its own zone. In another zone it would move when only one of
+    // them changes the clocks.
+    const seriesTimeZone = recurrence.length > 0 ? event.start?.timeZone : null;
+
     return {
-        ...toFamilyCalendarEvent(event, timeZone),
-        recurrence: event.recurrence ?? [],
+        ...toFamilyCalendarEvent(event, seriesTimeZone ?? calendarTimeZone),
+        recurrence,
     };
 }
 

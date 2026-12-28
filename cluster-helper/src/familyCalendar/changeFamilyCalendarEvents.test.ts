@@ -168,6 +168,32 @@ describe('a series', () => {
         });
     });
 
+    it('is returned in its own time zone, so that it repeats at the same local time when created again', async () => {
+        api.getEvent.mockResolvedValue({
+            ...SERIES,
+            start: {
+                dateTime: '2026-12-30T10:50:00+01:00',
+                timeZone: 'America/New_York',
+            },
+            end: {
+                dateTime: '2026-12-30T11:20:00+01:00',
+                timeZone: 'America/New_York',
+            },
+        });
+
+        const deleted = await deleteFamilyCalendarEvent(api, {
+            id: 'class',
+            scope: 'series',
+        });
+
+        expect(deleted.time).toEqual({
+            type: 'timed',
+            start: '2026-12-30T04:50:00-05:00',
+            end: '2026-12-30T05:20:00-05:00',
+            timeZone: 'America/New_York',
+        });
+    });
+
     it('stays when one occurrence is deleted', async () => {
         await deleteFamilyCalendarEvent(api, {
             id: 'class_20270106',
