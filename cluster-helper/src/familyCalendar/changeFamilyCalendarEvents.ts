@@ -8,20 +8,12 @@ import {
     type FamilyCalendarEvent, type FamilyCalendarEventTime, toFamilyCalendarEvent,
 } from './listFamilyCalendarEvents';
 
-export type NewFamilyCalendarEvent = {
-    title: string;
-    /** `start` and `end` can also have no UTC offset. Then they are local times in `timeZone`. */
-    time: FamilyCalendarEventTime;
-    location: string | null;
-    description: string | null;
-};
+/** `start` and `end` of the time can also have no UTC offset. Then they are local times in its `timeZone`. */
+export type NewFamilyCalendarEvent = Pick<FamilyCalendarEvent, 'title' | 'time' | 'location' | 'description'>;
 
 /** `null` leaves the value unchanged, and an empty string clears it. */
 export type FamilyCalendarEventChanges = {
-    title: string | null;
-    time: FamilyCalendarEventTime | null;
-    location: string | null;
-    description: string | null;
+    [Key in keyof NewFamilyCalendarEvent]: NewFamilyCalendarEvent[Key] | null;
 };
 
 /** The fields of the other type are `null`, so that an update can make a timed event all-day and back. */
