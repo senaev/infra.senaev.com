@@ -42,8 +42,9 @@ never syncs. If it is lost, the device does its first sync again and deletes not
 - The server has one counter for the whole vault. Each change of any file takes the next number, and this
   number is the **version** of that file. For example, `Tasks.md` gets 121, `Plan.md` 122, and the next edit
   of `Tasks.md` 123.
-- Only the last change of each file is kept. A deleted file stays in the index as deleted, so a device that
-  was offline learns about it.
+- The index is not a history. It has one row for each path, and a new change overwrites the row.
+- The row of a deleted file stays forever, marked as deleted. Without it, a device that was offline would never
+  learn about the deletion and would keep the file. A row has no contents, so it takes almost no space.
 - The **state ID** is a random name of the index. If the server loses data, it takes a new one. Then the
   old version numbers mean nothing, and the devices compare everything.
 

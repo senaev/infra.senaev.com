@@ -190,7 +190,7 @@ time is one setting, so going back is a small change.
 
 1. **The files on disk are the truth; the index describes them.** Each path has a row: SHA-256, size,
    times, deleted or not, and a version from one growing counter. Only the last change of a path is
-   kept, not old versions of files. A deleted path keeps its row, so an offline device learns about it.
+   kept, not old versions of files. A deleted path keeps its row forever, so an offline device learns about it.
 2. **The index has a random state ID.** Versions can be compared only within one state ID.
 3. **A write must name the state ID and the version it replaces.** If they are not the latest ones, the
    server answers `409` and changes nothing. So the server never merges.
