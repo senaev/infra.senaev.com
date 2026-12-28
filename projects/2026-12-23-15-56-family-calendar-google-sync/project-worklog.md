@@ -8,6 +8,7 @@ Decided by the owner in the chat:
 - The first version of the tools supports repeating events. The owner first wanted them later, and then
   changed the decision.
 - The confirmation of the MCP client is enough. There is no approval in Telegram.
+- One event type for all the functions, with `recurrence` that is empty for an event that does not repeat.
 
 Chosen by the agent, to be approved with the pull requests:
 

@@ -2,17 +2,17 @@ import {
     describe, expect, it, vi,
 } from 'vitest';
 
-import type { CalendarEventDetails, GoogleCalendarApi } from './googleCalendarApi';
+import type { CalendarEvent, GoogleCalendarApi } from './googleCalendarApi';
 import { listFamilyCalendarEventsOfDays } from './listFamilyCalendarEventsOfDays';
 
-function timed(start: string, end: string): Pick<CalendarEventDetails, 'start' | 'end'> {
+function timed(start: string, end: string): Pick<CalendarEvent, 'start' | 'end'> {
     return {
         start: { dateTime: `${start}+01:00` },
         end: { dateTime: `${end}+01:00` },
     };
 }
 
-function allDay(start: string, end: string): Pick<CalendarEventDetails, 'start' | 'end'> {
+function allDay(start: string, end: string): Pick<CalendarEvent, 'start' | 'end'> {
     return {
         start: { date: start },
         end: { date: end },

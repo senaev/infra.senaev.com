@@ -27,6 +27,7 @@ function timedEvent({
         },
         location: null,
         description: null,
+        recurrence: [],
         url: null,
     };
 }

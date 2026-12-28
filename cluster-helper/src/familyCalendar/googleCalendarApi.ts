@@ -10,19 +10,10 @@ const REQUEST_TIMEOUT_MS = 10 * MILLISECONDS_IN_SECOND;
 const MAX_EVENTS_PER_PAGE = 2500;
 /** No titles, places or guests: they are private, and nothing here needs them. */
 const EVENT_LIST_FIELDS = 'nextPageToken,nextSyncToken,items(id,status,created,updated)';
-const EVENT_FIELDS = 'id,recurringEventId,summary,start,end,location,description,htmlLink';
-const EVENT_FIELDS_WITH_RECURRENCE = `${EVENT_FIELDS},status,recurrence`;
+const EVENT_FIELDS = 'id,status,recurringEventId,summary,start,end,location,description,recurrence,htmlLink';
 const EVENT_DETAILS_FIELDS = `nextPageToken,timeZone,items(${EVENT_FIELDS})`;
 
 export type CalendarEventChange = Pick<calendar_v3.Schema$Event, 'id' | 'status' | 'created' | 'updated'>;
-
-export type CalendarEventDetails = Pick<
-    calendar_v3.Schema$Event,
-    'id' | 'recurringEventId' | 'summary' | 'start' | 'end' | 'location' | 'description' | 'htmlLink'
->;
-
-/** `recurrence` is set only for a series, not for its occurrences. */
-export type CalendarEvent = CalendarEventDetails & Pick<calendar_v3.Schema$Event, 'status' | 'recurrence'>;
 
 /** An absent field stays unchanged in an update. */
 export type CalendarEventContent = Pick<
@@ -30,8 +21,14 @@ export type CalendarEventContent = Pick<
     'summary' | 'start' | 'end' | 'location' | 'description' | 'recurrence'
 >;
 
+/** `recurrence` is set only for a series, not for its occurrences. */
+export type CalendarEvent = CalendarEventContent & Pick<
+    calendar_v3.Schema$Event,
+    'id' | 'status' | 'recurringEventId' | 'htmlLink'
+>;
+
 export type CalendarEvents = {
-    events: CalendarEventDetails[];
+    events: CalendarEvent[];
     /** The time zone from the settings of the calendar. The times of the events are in it. */
     timeZone: string;
 };
@@ -144,7 +141,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
             // second of the range would be left out.
             const timeMaxSeconds = Math.ceil(timeMax.getTime() / MILLISECONDS_IN_SECOND);
             const timeMaxWholeSecond = new Date(timeMaxSeconds * MILLISECONDS_IN_SECOND);
-            const events: CalendarEventDetails[] = [];
+            const events: CalendarEvent[] = [];
             let pageToken: string | undefined;
 
             for (;;) {
@@ -195,7 +192,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
                 const { data } = await client.events.get({
                     calendarId,
                     eventId,
-                    fields: EVENT_FIELDS_WITH_RECURRENCE,
+                    fields: EVENT_FIELDS,
                 });
 
                 return data;
@@ -210,7 +207,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
         createEvent: async (content) => {
             const { data } = await client.events.insert({
                 calendarId,
-                fields: EVENT_FIELDS_WITH_RECURRENCE,
+                fields: EVENT_FIELDS,
                 requestBody: content,
             });
 
@@ -220,7 +217,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
             const { data } = await client.events.patch({
                 calendarId,
                 eventId,
-                fields: EVENT_FIELDS_WITH_RECURRENCE,
+                fields: EVENT_FIELDS,
                 requestBody: changes,
             });
 

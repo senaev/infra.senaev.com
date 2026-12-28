@@ -54,6 +54,7 @@ describe('listFamilyCalendarEvents', () => {
                 },
                 location: null,
                 description: null,
+                recurrence: [],
                 url: null,
             },
             {
@@ -68,6 +69,7 @@ describe('listFamilyCalendarEvents', () => {
                 },
                 location: 'Medical center',
                 description: 'Bring the card',
+                recurrence: [],
                 url: 'https://calendar.google.com/event',
             },
         ]);
