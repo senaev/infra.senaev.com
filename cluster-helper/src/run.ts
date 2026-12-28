@@ -142,11 +142,12 @@ export async function run(): Promise<void> {
         chat: diaryTrackingItemsChat,
     });
     const familyCalendarWebhookToken = randomBytes(32).toString('hex');
+    const familyCalendarApi = createGoogleCalendarApi({
+        serviceAccountKey: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY,
+        calendarId: FAMILY_CALENDAR_ID,
+    });
     const familyCalendarWatcher = createFamilyCalendarWatcher({
-        api: createGoogleCalendarApi({
-            serviceAccountKey: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY,
-            calendarId: FAMILY_CALENDAR_ID,
-        }),
+        api: familyCalendarApi,
         webhookUrl: `https://${API_DOMAIN}${FAMILY_CALENDAR_WEBHOOK_PATH}`,
         webhookToken: familyCalendarWebhookToken,
     });
@@ -155,6 +156,7 @@ export async function run(): Promise<void> {
 
     const webhookSecretToken = randomBytes(32).toString('hex');
     const publicRoutes = createPublicRoutes({
+        familyCalendarApi,
         familyCalendarWatcher,
         familyCalendarWebhookToken,
         obsidianSyncApi,

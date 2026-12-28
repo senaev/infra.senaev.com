@@ -242,6 +242,7 @@ and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndp
 | `/grafana` | proxied to `mcp-grafana` (`provisioning/helm/telemetry/vm-stack/templates/mcp-grafana.yaml`) |
 | `/telegram` | cluster-helper itself: `telegram-send_message`, posted by the senaev.com bot |
 | `/node-shell` | Request commands on cluster nodes with Telegram approval |
+| `/family-calendar` | cluster-helper itself: `family-calendar-list_events`, reads the shared Google calendar (`cluster-helper/src/familyCalendar/`) |
 
 The Telegram MCP has one tool, `telegram-send_message(channel, text)`: `text` is Telegram Rich
 Markdown (`sendRichMessage`, up to 32000 characters), sent unchanged. `channel` is a name from

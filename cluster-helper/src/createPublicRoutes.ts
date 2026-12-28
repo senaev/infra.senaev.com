@@ -33,8 +33,10 @@ import {
     TG_CLUSTER_CHAT_ID,
     TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
+import { createFamilyCalendarToolFamily } from './familyCalendar/familyCalendarToolFamily';
 import type { FamilyCalendarWatcher } from './familyCalendar/familyCalendarWatcher';
 import { FAMILY_CALENDAR_WEBHOOK_PATH, familyCalendarWebhook } from './familyCalendar/familyCalendarWebhook';
+import type { GoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import { logger } from './logger';
 import { mcpEndpoints, mcpResources } from './mcpEndpoints';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
@@ -113,8 +115,9 @@ function notifyLoginAttempt({
  */
 export function createPublicRoutes({
     obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
-    familyCalendarWatcher, familyCalendarWebhookToken,
+    familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken,
 }: {
+    familyCalendarApi: Pick<GoogleCalendarApi, 'listEvents'>;
     familyCalendarWatcher: Pick<FamilyCalendarWatcher, 'notifyChanged'>;
     familyCalendarWebhookToken: string;
     obsidianSyncApi: ObsidianSyncApi;
@@ -128,7 +131,7 @@ export function createPublicRoutes({
 }): FastifyPluginAsync {
     const alisaAllowedUserIds = parseAlisaAllowedUserIds(ALISA_ALLOWED_USER_IDS);
 
-    // Four MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
+    // The MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
     // which does all vault work, the code-* tools to code-tools, and the
     // telegram-* tools post with the senaev.com bot to the chats of TELEGRAM_MCP_CHANNELS.
     const obsidianMcpServer: LocalMcpServer = {
@@ -176,6 +179,14 @@ export function createPublicRoutes({
             securitySchemes: MCP_SECURITY_SCHEMES,
         },
         logMessage: '🖥️ Node shell MCP message',
+    };
+    const familyCalendarMcpServer: LocalMcpServer = {
+        families: [createFamilyCalendarToolFamily({ api: familyCalendarApi })],
+        options: {
+            serverName: 'senaev-family-calendar',
+            securitySchemes: MCP_SECURITY_SCHEMES,
+        },
+        logMessage: '📅 Family calendar MCP message',
     };
     const resourceReads = new ResourceReadGate();
 
@@ -380,6 +391,7 @@ export function createPublicRoutes({
             replyToCodeMessage: (message, reply) => replyToMcpMessage(message, reply, codeMcpServer),
             replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
             replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
+            replyToFamilyCalendarMessage: (message, reply) => replyToMcpMessage(message, reply, familyCalendarMcpServer),
             grafanaUpstreamUrl: MCP_GRAFANA_URL,
         });
 

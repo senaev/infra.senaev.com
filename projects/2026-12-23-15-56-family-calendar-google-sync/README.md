@@ -37,12 +37,14 @@ Other options that we rejected:
 
 ## Plan
 
-Each step from 2 on is one pull request.
+Each step from 2 on is one pull request; step 3 is two, reading the events and then the tool.
 
 - [x] 1. The owner sets up Google and Vault, [see below](#setup).
-- [ ] 2. cluster-helper gets the secret from Vault, subscribes to the calendar and logs each change.
-- [ ] 3. API: create, change, delete and list events. The scope in the code changes to write access.
-- [ ] 4. The user interface. To be decided by the owner.
+- [x] 2. cluster-helper gets the secret from Vault, subscribes to the calendar and logs each change.
+- [ ] 3. Read-only MCP tool `family-calendar-list_events` at `https://mcp.senaev.com/family-calendar`. It
+  lists each occurrence of the repeating events that members created.
+- [ ] 4. Tools to create, change and delete events. The scope in the code changes to write access.
+- [ ] 5. The user interface. To be decided by the owner.
 
 Not a pull request: the owner shares the calendar with the family members and tests it on their devices.
 
@@ -52,7 +54,7 @@ Not a pull request: the owner shares the calendar with the family members and te
 2. In Google Cloud Console, create a project, enable the **Google Calendar API**, and create a service
    account without roles and a JSON key for it.
 3. Share the calendar with the email of the service account: **Make changes and see all event details**.
-   Step 2 only reads; step 3 of the plan needs the write access.
+   Steps 2 and 3 only read; step 4 of the plan needs the write access.
 4. Add two properties to `senaev-com-kv` in Vault, next to the existing ones:
    - `FAMILY_CALENDAR_ID`: the Calendar ID;
    - `FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY`: the whole content of the JSON key file.
@@ -68,6 +70,10 @@ Of step 2, in the logs of cluster-helper:
    event ID and `created or updated` or `deleted`.
 
 The logs have no titles, places or guests, because they are private.
+
+Of step 3: connect an MCP client to `https://mcp.senaev.com/family-calendar`, sign in with Google and ask
+for the events of a week that has a timed, an all-day and a repeating event. The days and times match
+Google Calendar, and cluster-helper logs `📅 Family calendar MCP message`.
 
 ## Limits of step 2
 
