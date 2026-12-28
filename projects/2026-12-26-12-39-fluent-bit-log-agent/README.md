@@ -107,17 +107,19 @@ lines. No text is lost, but a JSON line split in this way cannot be parsed. The 
   - It has its own storage folder and starts at the end of the files.
 - [x] Watch firstvds for 24 hours and compare with the numbers above. Result: no restarts, and the node
   reads 12 MB/s instead of 60 ([worklog](project-worklog.md)).
-- [ ] Move all the other nodes together (decision of the owner). The change does not touch their network.
+- [ ] Move all the other nodes together (decision of the owner) and remove `otel-agent` from the chart. The
+  change does not touch the network of the nodes.
 - [ ] After 2026-12-29 22:38 UTC, when the first client certificate of the running agents has expired, check
   that the logs still arrive.
-- [ ] Choose the memory limit from the measured use. Remove `otel-agent` and its storage folders on the
-  nodes; ask the owner before deleting them. Update the section "Telemetry" in `AGENTS.md`.
+- [ ] Choose the memory limit from the measured use.
+- [ ] Remove the storage folders of `otel-agent` on the nodes. Ask the owner before deleting them.
 - [ ] Remove the prefix `docker.io/` from `container.image.name` in the gateway: the old agent did not have it.
 - [ ] At the end, after some days on all nodes, compare the logs in ClickHouse with those in Datadog, which
   has its own agent, to make sure that Fluent Bit loses nothing (asked by the owner).
 
 A short gap or some duplicates in the logs during the change are acceptable for the owner. If Fluent Bit
-fails, the way back is `otel-agent` on that node: its storage folder stays until the last step.
+fails, the way back is to revert the pull request that removed `otel-agent`: its storage folders stay until
+the owner agrees to delete them.
 
 ## Verification
 

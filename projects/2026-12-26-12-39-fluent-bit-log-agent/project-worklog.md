@@ -11,6 +11,9 @@
 - The memory limit stays 128Mi: the maximum on firstvds was 42 MiB, but hetzner and senaev-madrid write
   more logs. The last step chooses the final one.
 - The owner asked to compare the logs with Datadog at the end of the project.
+- The owner asked if the list of nodes is necessary. It is not, when all nodes have the same agent: the list
+  and `otel-agent` are removed from the chart, and a new node gets Fluent Bit without any setting. The way
+  back is now only a revert for all nodes, not for one.
 
 ## 2026-12-27 13:45 — 24 hours of Fluent Bit on firstvds
 

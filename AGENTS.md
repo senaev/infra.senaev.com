@@ -419,7 +419,7 @@ there; `values.yaml` lists the current ones.
 ## Telemetry
 
 - **Metrics and alerts:** VictoriaMetrics with vmalert and Alertmanager; alerts go to Telegram.
-- **Logs:** OpenTelemetry agents on every node send container logs to ClickHouse.
+- **Logs:** Fluent Bit on every node sends container logs to ClickHouse through an OpenTelemetry gateway.
 - **Grafana:** dashboards over VictoriaMetrics and ClickHouse; LLM agents read it through the Grafana MCP.
 - **Datadog:** logs, metrics and Kubernetes data. Traces are off; never turn them on: they keep
   every URL and error of a request, with any secret in them.
