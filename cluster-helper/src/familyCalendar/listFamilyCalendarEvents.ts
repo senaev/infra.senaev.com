@@ -1,14 +1,12 @@
-import {
-    type DateString, dateStringToUtcDate, shiftDateString,
-} from 'senaev-utils/src/types/Time/DateString/DateString';
+import { type DateString, shiftDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 
 import type { CalendarEventDetails, GoogleCalendarApi } from './googleCalendarApi';
 
-const LOCAL_MINUTE_LENGTH = 'YYYY-MM-DDTHH:mm'.length;
-const LOCAL_SECOND_LENGTH = 'YYYY-MM-DDTHH:mm:ss'.length;
-
 export type FamilyCalendarEventTime =
-    /** `start` and `end` are the local time in `timeZone`, `YYYY-MM-DDTHH:mm`. */
+    /**
+     * `start` and `end` are exact, with the UTC offset of `timeZone`, for example
+     * `2026-12-30T10:50:00+01:00`.
+     */
     | { type: 'timed'; start: string; end: string; timeZone: string }
     /** `lastDay` is a day of the event. */
     | { type: 'allDay'; firstDay: DateString; lastDay: DateString };
@@ -26,9 +24,9 @@ export type FamilyCalendarEvent = {
 };
 
 export type FamilyCalendarEventsQuery = {
-    from: DateString;
-    /** The last day, included. */
-    to: DateString;
+    from: Date;
+    /** The first moment after the range. */
+    to: Date;
     query: string | null;
 };
 
@@ -45,8 +43,8 @@ function readEventTime({ start, end }: CalendarEventDetails, timeZone: string): 
     if (start?.dateTime && end?.dateTime) {
         return {
             type: 'timed',
-            start: start.dateTime.slice(0, LOCAL_MINUTE_LENGTH),
-            end: end.dateTime.slice(0, LOCAL_MINUTE_LENGTH),
+            start: start.dateTime,
+            end: end.dateTime,
             timeZone,
         };
     }
@@ -70,35 +68,18 @@ function toFamilyCalendarEvent(event: CalendarEventDetails, timeZone: string): F
     };
 }
 
-/** Compares the local days and times as strings. The end of an all-day event is the day after it. */
-function isWithinDays({ start, end }: CalendarEventDetails, { from, to }: Pick<FamilyCalendarEventsQuery, 'from' | 'to'>): boolean {
-    const localStart = start?.dateTime ?? start?.date ?? '';
-    const localEnd = (end?.dateTime ?? end?.date ?? '').slice(0, LOCAL_SECOND_LENGTH);
-
-    // An event that ends at midnight is not an event of the day that starts then.
-    return localStart.slice(0, to.length) <= to && (localStart >= from || localEnd > `${from}T00:00:00`);
-}
-
-/** The events of the days from `from` to `to` in the time zone of the calendar, by start. */
+/** The events that overlap the range, by start, in the time zone of the calendar. */
 export async function listFamilyCalendarEvents(
     api: Pick<GoogleCalendarApi, 'listEvents'>,
     {
         from, to, query,
     }: FamilyCalendarEventsQuery
 ): Promise<FamilyCalendarEvent[]> {
-    // Google takes the range in UTC. Ask for one more day on each side and select by the local days.
-    const dayBefore = shiftDateString(from, -1);
-    const endOfDayAfter = shiftDateString(to, 2);
     const { events, timeZone } = await api.listEvents({
-        timeMin: dateStringToUtcDate(dayBefore),
-        timeMax: dateStringToUtcDate(endOfDayAfter),
+        timeMin: from,
+        timeMax: to,
         query,
     });
 
-    return events
-        .filter((event) => isWithinDays(event, {
-            from,
-            to,
-        }))
-        .map((event) => toFamilyCalendarEvent(event, timeZone));
+    return events.map((event) => toFamilyCalendarEvent(event, timeZone));
 }
