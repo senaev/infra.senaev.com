@@ -10,8 +10,20 @@ const REQUEST_TIMEOUT_MS = 10 * MILLISECONDS_IN_SECOND;
 const MAX_EVENTS_PER_PAGE = 2500;
 /** No titles, places or guests: they are private, and nothing here needs them. */
 const EVENT_LIST_FIELDS = 'nextPageToken,nextSyncToken,items(id,status,created,updated)';
+const EVENT_DETAILS_FIELDS = 'nextPageToken,timeZone,items(id,recurringEventId,summary,start,end,location,description,htmlLink)';
 
 export type CalendarEventChange = Pick<calendar_v3.Schema$Event, 'id' | 'status' | 'created' | 'updated'>;
+
+export type CalendarEventDetails = Pick<
+    calendar_v3.Schema$Event,
+    'id' | 'recurringEventId' | 'summary' | 'start' | 'end' | 'location' | 'description' | 'htmlLink'
+>;
+
+export type CalendarEvents = {
+    events: CalendarEventDetails[];
+    /** The time zone from the settings of the calendar. The times of the events are in it. */
+    timeZone: string;
+};
 
 export type CalendarChanges = {
     events: CalendarEventChange[];
@@ -28,6 +40,13 @@ export type NotificationChannel = {
 export type GoogleCalendarApi = {
     /** With `null` it lists the whole calendar, to get the first sync token. */
     listChanges: (syncToken: string | null) => Promise<CalendarChanges>;
+    /** The events that overlap the time range, by start. A repeating event gives each of its occurrences. */
+    listEvents: (options: {
+        timeMin: Date;
+        timeMax: Date;
+        /** Google searches the text of the events. */
+        query: string | null;
+    }) => Promise<CalendarEvents>;
     openChannel: (options: { id: string; token: string; webhookUrl: string }) => Promise<NotificationChannel>;
     closeChannel: (channel: NotificationChannel) => Promise<void>;
 };
@@ -98,6 +117,46 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
                 }
 
                 pageToken = data.nextPageToken;
+            }
+        },
+        listEvents: async ({
+            timeMin, timeMax, query,
+        }) => {
+            // Google ignores the milliseconds. Without rounding up, an event that starts in the last
+            // second of the range would be left out.
+            const timeMaxSeconds = Math.ceil(timeMax.getTime() / MILLISECONDS_IN_SECOND);
+            const timeMaxWholeSecond = new Date(timeMaxSeconds * MILLISECONDS_IN_SECOND);
+            const events: CalendarEventDetails[] = [];
+            let pageToken: string | undefined;
+
+            for (;;) {
+                const { data } = await client.events.list({
+                    calendarId,
+                    maxResults: MAX_EVENTS_PER_PAGE,
+                    fields: EVENT_DETAILS_FIELDS,
+                    singleEvents: true,
+                    orderBy: 'startTime',
+                    timeMin: timeMin.toISOString(),
+                    timeMax: timeMaxWholeSecond.toISOString(),
+                    ...query !== null && { q: query },
+                    ...pageToken !== undefined && { pageToken },
+                });
+
+                events.push(...data.items ?? []);
+
+                if (data.nextPageToken) {
+                    pageToken = data.nextPageToken;
+                    continue;
+                }
+
+                if (!data.timeZone) {
+                    throw new Error('Google Calendar returned no time zone of the calendar');
+                }
+
+                return {
+                    events,
+                    timeZone: data.timeZone,
+                };
             }
         },
         openChannel: async ({

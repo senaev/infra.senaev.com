@@ -59,6 +59,52 @@ describe('createGoogleCalendarApi', () => {
         expect(list).toHaveBeenLastCalledWith(secondRequest);
     });
 
+    it('lists the occurrences of the events from all pages, with the time zone of the calendar', async () => {
+        list
+            .mockResolvedValueOnce({
+                data: {
+                    items: [{ id: 'a' }],
+                    nextPageToken: 'page-2',
+                    timeZone: 'Europe/Madrid',
+                },
+            })
+            .mockResolvedValueOnce({
+                data: {
+                    items: [{ id: 'b' }],
+                    timeZone: 'Europe/Madrid',
+                },
+            });
+
+        const api = createGoogleCalendarApi({
+            serviceAccountKey: '{"client_email":"robot@test","private_key":"key"}',
+            calendarId: 'calendar-id',
+        });
+        const events = await api.listEvents({
+            timeMin: new Date('2026-12-29T00:00:00Z'),
+            timeMax: new Date('2026-12-31T23:59:59.500Z'),
+            query: 'visit',
+        });
+
+        expect(events).toEqual({
+            events: [
+                { id: 'a' },
+                { id: 'b' },
+            ],
+            timeZone: 'Europe/Madrid',
+        });
+
+        const secondRequest = expect.objectContaining({
+            singleEvents: true,
+            orderBy: 'startTime',
+            timeMin: '2026-12-29T00:00:00.000Z',
+            timeMax: '2027-01-01T00:00:00.000Z',
+            q: 'visit',
+            pageToken: 'page-2',
+        });
+
+        expect(list).toHaveBeenLastCalledWith(secondRequest);
+    });
+
     it.each([
         [
             'private-key-text',
