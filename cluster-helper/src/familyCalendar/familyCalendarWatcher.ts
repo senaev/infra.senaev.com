@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { MILLISECONDS_IN_DAY, MILLISECONDS_IN_MINUTE } from 'senaev-utils/src/types/Time/const';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
 import { logger } from '../logger';
@@ -12,8 +13,8 @@ import {
  * Google closes a channel after 7 days and cannot renew it, so a new one is opened every day. The
  * sync after it also finds the changes whose notification was lost.
  */
-export const CHANNEL_RENEWAL_INTERVAL_MS = 24 * 60 * 60_000;
-export const CHANNEL_RETRY_INTERVAL_MS = 5 * 60_000;
+export const CHANNEL_RENEWAL_INTERVAL_MS = MILLISECONDS_IN_DAY;
+export const CHANNEL_RETRY_INTERVAL_MS = 5 * MILLISECONDS_IN_MINUTE;
 
 export type FamilyCalendarWatcher = {
     start: () => void;

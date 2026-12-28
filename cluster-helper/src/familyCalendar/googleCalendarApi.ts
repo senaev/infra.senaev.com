@@ -2,9 +2,10 @@ import {
     auth, calendar as createCalendarClient, type calendar_v3,
 } from '@googleapis/calendar';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 10 * MILLISECONDS_IN_SECOND;
 const MAX_EVENTS_PER_PAGE = 2500;
 /** No titles, places or guests: they are private, and nothing here needs them. */
 const EVENT_LIST_FIELDS = 'nextPageToken,nextSyncToken,items(id,status,created,updated)';
