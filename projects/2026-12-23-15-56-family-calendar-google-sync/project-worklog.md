@@ -1,5 +1,32 @@
 # Worklog
 
+## 2026-12-28 23:51 — The write tools work in production
+
+Tested by the agent with Claude Code on the real calendar, after the deployment of #686. The test events
+were in 2027 and 2028, and all of them are deleted. The results are read from the answers of the tools,
+not from the Google Calendar website. cluster-helper logged no errors.
+
+Worked as expected:
+
+- Timed, all-day, several-day and over-midnight events; timed to all-day and back, also for one
+  occurrence.
+- Repeating every day, second week, month and year. The time stays the same when the clocks change. A
+  monthly event on the 31st skips the shorter months.
+- One occurrence changed, moved after the last day of the series, and deleted. A deleted occurrence stays
+  deleted when the last day of the series changes.
+- The title, place, description and rule of a series; a single event made to repeat.
+- Wrong arguments and a wrong scope are refused. A deleted or unknown event gives `not_found`.
+
+What Google does with the occurrences that were changed separately:
+
+- A field that is changed for the series also replaces the own value of these occurrences: a new title of
+  the series replaced the own title of one occurrence. The other fields keep their own values.
+- After a new rule, a changed occurrence stays only if the rule still includes its original day. If not,
+  it is removed, also when it was moved to another day.
+
+Found, not fixed: an event that starts in the hour that the clocks skip in spring (02:30 to 03:30 on
+2028-03-26) is accepted and saved as 03:30 to 03:30, so it has no length.
+
 ## 2026-12-28 22:45 — The design of the write tools
 
 Decided by the owner in the chat:

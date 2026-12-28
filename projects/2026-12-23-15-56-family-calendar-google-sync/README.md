@@ -44,13 +44,13 @@ is one for each part.
 - [x] 2. cluster-helper gets the secret from Vault, subscribes to the calendar and logs each change.
 - [ ] 3. Read-only MCP tool `family-calendar-list_events` at `https://mcp.senaev.com/family-calendar`. It
   lists each occurrence of the repeating events that members created.
-- [ ] 4. Tools to create, change and delete events, also repeating ones:
-  - [ ] 4.1. Internal functions for single events and one occurrence of a repeating event
+- [x] 4. Tools to create, change and delete events, also repeating ones:
+  - [x] 4.1. Internal functions for single events and one occurrence of a repeating event
     (`changeFamilyCalendarEvents.ts`), and the write scope in the code;
-  - [ ] 4.2. Internal functions to create a repeating event, and to change or delete a whole series;
-  - [ ] 4.3. MCP tool `family-calendar-create_event`;
-  - [ ] 4.4. MCP tools `family-calendar-update_event` and `family-calendar-delete_event`;
-  - [ ] 4.5. `family-calendar-update_event` also changes how an event repeats.
+  - [x] 4.2. Internal functions to create a repeating event, and to change or delete a whole series;
+  - [x] 4.3. MCP tool `family-calendar-create_event`;
+  - [x] 4.4. MCP tools `family-calendar-update_event` and `family-calendar-delete_event`;
+  - [x] 4.5. `family-calendar-update_event` also changes how an event repeats.
 - [ ] 5. The user interface. To be decided by the owner.
 
 Not a pull request: the owner shares the calendar with the family members and tests it on their devices.
@@ -86,7 +86,8 @@ Of step 4: with the MCP client, on temporary events that are deleted at the end:
 
 1. Create a timed, an all-day and a repeating event. They appear in Google Calendar at the right times.
 2. Change the timed event to all-day and back, one occurrence of the repeating event, and the title and
-   the last day of the whole series. The changed occurrence stays changed. Make a single event repeat.
+   the last day of the whole series. The changed occurrence keeps its own time, but gets the new title.
+   Make a single event repeat.
 3. Delete one occurrence, then the series. Delete the same event a second time: the answer is `not_found`.
 
 ## Limits of step 2
