@@ -6,6 +6,7 @@ import {
 	type DiaryCheckValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
+import { processFrontMatterWithoutScroll } from '../dailyNote/frontmatterWriteWithoutScroll';
 import { renderNoteLabel } from '../dailyNote/noteLabel';
 import { DIARY_CHECK_CANCELLED_COLOR, DIARY_CHECK_DONE_COLOR } from './diaryCheckColors';
 
@@ -70,7 +71,7 @@ export function renderDiaryCheckList(
 			value = next;
 			show();
 
-			void app.fileManager.processFrontMatter(dailyNote, (data: JsonObject) => {
+			void processFrontMatterWithoutScroll(app, dailyNote, (data: JsonObject) => {
 				data[habit.property] = next;
 			}).catch((error: unknown) => {
 				console.error('Could not save diary check', habit.property, error);
