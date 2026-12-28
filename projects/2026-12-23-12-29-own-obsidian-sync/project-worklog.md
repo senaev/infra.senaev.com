@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-28 10:17 — The specification is approved, 2.1b is ready
+
+The owner approved the description of the sync (#671), so the code continues. First the finished parts change to
+the new design (2.1b, 2.1c), then the engine.
+
+2.1b: `diff3` by lines, then by words, with `node-diff3` instead of `diff-match-patch-es`. The merge also returns
+the number of lines kept twice, and in the types a conflict report replaces the dropped pieces. A test with 500
+random merges checks that no added or changed word is lost.
+
 ## 2026-12-28 10:08 — An alert when a conflict keeps something twice
 
 Decided by the owner in the chat: a conflict that duplicates information is logged and raises an alert. Until now a

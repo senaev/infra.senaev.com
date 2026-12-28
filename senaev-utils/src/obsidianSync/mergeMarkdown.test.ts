@@ -2,183 +2,217 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { MILLISECONDS_IN_MINUTE } from '../types/Time/const';
-
 import { mergeMarkdown } from './mergeMarkdown';
-
-const NOW = Date.parse('2026-12-24T12:00:00Z');
-const HOUR_AGO = NOW - (60 * MILLISECONDS_IN_MINUTE);
-
-/** Merges two changes of a note that was synced before. */
-function merge({
-    base, local, server,
-}: {
-    base: string;
-    local: string;
-    server: string;
-}) {
-    return mergeMarkdown({
-        baseText: base,
-        local: {
-            text: local,
-            createdAt: HOUR_AGO,
-            modifiedAt: NOW,
-        },
-        server: {
-            text: server,
-            modifiedAt: NOW,
-        },
-        now: NOW,
-    });
-}
 
 function lines(...items: string[]): string {
     return items.join('\n');
 }
 
+/** The same numbers on every run. */
+function createRandomInteger(seed: number): (max: number) => number {
+    let state = seed;
+
+    return (max) => {
+        state = ((state * 1_103_515_245) + 12_345) % 2_147_483_648;
+
+        return Math.floor(state / 65_536) % max;
+    };
+}
+
+/** Changes, adds and deletes a few lines. Every change has the next word that is nowhere else. */
+function editRandomly({
+    text, getRandomInteger, createWord,
+}: {
+    text: string;
+    getRandomInteger: (max: number) => number;
+    createWord: () => string;
+}): string {
+    const result = text.split('\n');
+
+    for (let edit = 0; edit < 3; edit += 1) {
+        const index = getRandomInteger(result.length);
+        const words = (result[index] ?? '').split(' ');
+
+        switch (getRandomInteger(4)) {
+        case 0:
+            result.splice(index, 0, `- ${createWord()}`);
+            break;
+        case 1:
+            words[getRandomInteger(words.length)] = createWord();
+            result[index] = words.join(' ');
+            break;
+        case 2:
+            result[index] += ` ${createWord()}`;
+            break;
+        default:
+            result.splice(index, 1, ...(result.length === 1 ? [createWord()] : []));
+        }
+    }
+
+    return result.join('\n');
+}
+
 describe('mergeMarkdown', () => {
-    it('keeps the edits of different lines by both sides', () => {
-        const result = merge({
-            base: lines('# Plan', 'First thing', 'Some text between them', 'Second thing', 'The end'),
-            local: lines('# Plan', 'First thing, done at home', 'Some text between them', 'Second thing', 'The end, at last'),
-            server: lines('# Plan', 'First thing', 'Some text between them', 'Second thing, from the phone', 'The end'),
-        });
-
-        expect(result).toEqual({
-            result: 'merged',
-            text: lines('# Plan', 'First thing, done at home', 'Some text between them', 'Second thing, from the phone', 'The end, at last'),
-            droppedPieces: 0,
-        });
-    });
-
-    it('keeps a server edit between many local edits', () => {
-        const base = Array.from({ length: 20 }, (_, index) => `Line ${index} has some words about topic ${index * 7}.`);
-        const withEdits = (edits: Record<number, string>) => base.map((line, index) => edits[index] ?? line).join('\n');
-        const localEdits = {
-            2: 'local two',
-            7: 'local seven',
-            13: 'local thirteen',
-            18: 'local eighteen',
-        };
-        const serverEdits = { 10: 'server ten' };
-        const result = merge({
-            base: withEdits({}),
-            local: withEdits(localEdits),
-            server: withEdits(serverEdits),
-        });
-
-        expect(result).toEqual({
-            result: 'merged',
-            text: withEdits({
-                ...localEdits,
-                ...serverEdits,
-            }),
-            droppedPieces: 0,
-        });
-    });
-
-    it('drops and counts a piece whose place is gone', () => {
-        const server = lines('Intro paragraph.', '', 'Last paragraph.');
-        const result = merge({
-            base: lines('Intro paragraph.', 'Buy milk and bread tomorrow.', 'Last paragraph.'),
-            local: lines('Intro paragraph.', 'Buy milk, eggs and bread tomorrow.', 'Last paragraph.'),
-            server,
-        });
-
-        expect(result).toEqual({
-            result: 'merged',
-            text: server,
-            droppedPieces: 1,
-        });
-    });
-
-    it('can put a piece on a similar line without counting it, as Obsidian Sync does', () => {
-        const result = merge({
-            base: lines('- [ ] Call the bank about the card', '- [ ] Call the bank about the loan', '- [ ] Buy milk', ''),
-            local: lines('- [ ] Call the bank about the card', '- [x] Call the bank about the loan', '- [ ] Buy milk', ''),
-            server: lines('- [ ] Call the bank about the card', '- [ ] Buy milk', ''),
-        });
-
-        expect(result).toEqual({
-            result: 'merged',
-            text: lines('- [ ] Call the bank about the card', '- [x] Buy milk', ''),
-            droppedPieces: 0,
-        });
-    });
-
     it.each([
         {
-            name: 'takes the server text when the local one is empty',
+            name: 'B1: keeps the edits of different lines',
+            base: lines('milk', 'bread', 'tea'),
+            local: lines('milk 2 l', 'bread', 'tea'),
+            server: lines('milk', 'bread', 'tea', 'eggs'),
+            expected: lines('milk 2 l', 'bread', 'tea', 'eggs'),
+            linesKeptTwice: 0,
+        },
+        {
+            name: 'B2: joins the edits of different words of a line',
+            base: '- [ ] Meet on Monday at 10',
+            local: '- [x] Meet on Tuesday at 10',
+            server: '- [ ] Meet on Monday at 12',
+            expected: '- [x] Meet on Tuesday at 12',
+            linesKeptTwice: 0,
+        },
+        {
+            name: 'B2a: keeps both lines when the same word changed',
+            base: lines('# Plan', 'Meet on Monday', 'End'),
+            local: lines('# Plan', 'Meet on Tuesday', 'End'),
+            server: lines('# Plan', 'Meet on Friday', 'End'),
+            expected: lines('# Plan', 'Meet on Friday', 'Meet on Tuesday', 'End'),
+            linesKeptTwice: 1,
+        },
+        {
+            name: 'B2a: keeps both versions when lines were also added there',
+            base: lines('# Plan', 'call the bank', 'End'),
+            local: lines('# Plan', 'call the bank today', 'buy milk', 'End'),
+            server: lines('# Plan', 'call the bank about the card', 'End'),
+            expected: lines('# Plan', 'call the bank about the card', 'call the bank today', 'buy milk', 'End'),
+            linesKeptTwice: 1,
+        },
+        {
+            name: 'B2b: keeps a line that is changed here and deleted there',
+            base: lines('A', 'old text', 'B'),
+            local: lines('A', 'old text, new idea', 'B'),
+            server: lines('A', 'B'),
+            expected: lines('A', 'old text, new idea', 'B'),
+            linesKeptTwice: 0,
+        },
+        {
+            name: 'B2b: keeps a line that is deleted here and changed there',
+            base: lines('A', 'old text', 'B'),
+            local: lines('A', 'B'),
+            server: lines('A', 'old text, new idea', 'B'),
+            expected: lines('A', 'old text, new idea', 'B'),
+            linesKeptTwice: 0,
+        },
+        {
+            name: 'deletes a line that only one side deleted',
+            base: lines('A', 'old text', 'B', 'C', 'D'),
+            local: lines('A', 'B', 'C', 'D'),
+            server: lines('A', 'old text', 'B', 'C', 'D2'),
+            expected: lines('A', 'B', 'C', 'D2'),
+            linesKeptTwice: 0,
+        },
+        {
+            name: 'has the same edit of both sides once',
+            base: lines('A', 'B'),
+            local: lines('A', 'new', 'B'),
+            server: lines('A', 'new', 'B'),
+            expected: lines('A', 'new', 'B'),
+            linesKeptTwice: 0,
+        },
+        {
+            name: 'B3: takes the server text when the local one is empty',
+            base: 'base',
             local: '',
             server: 'server',
-            expected: 'take_server_version',
+            expected: 'server',
+            linesKeptTwice: 0,
         },
         {
-            name: 'keeps the local text when the server one is empty',
+            name: 'B3: keeps the local text when the server one is empty',
+            base: 'base',
             local: 'local',
             server: '',
-            expected: 'keep_local_version',
+            expected: 'local',
+            linesKeptTwice: 0,
         },
         {
-            name: 'keeps the local text when the server one has not changed',
-            local: 'local',
-            server: 'base',
-            expected: 'keep_local_version',
+            name: 'B4: without a last synced text, has equal lines once and all different ones',
+            base: '',
+            local: lines('# Day', 'from phone', '## Notes', ''),
+            server: lines('# Day', 'from Mac', '## Notes', ''),
+            expected: lines('# Day', 'from Mac', 'from phone', '## Notes', ''),
+            linesKeptTwice: 1,
         },
         {
-            name: 'keeps the local text when both are equal',
-            local: 'same',
-            server: 'same',
-            expected: 'keep_local_version',
+            name: 'B5: keeps a filled daily note when the other side has a fresh one',
+            base: '',
+            local: lines('# Day', '- [ ] run', '- [ ] read', '## Notes', ''),
+            server: lines('# Day', '- [x] run', '- [ ] read', '## Notes', 'Good day', ''),
+            expected: lines('# Day', '- [x] run', '- [ ] run', '- [ ] read', '## Notes', 'Good day', ''),
+            linesKeptTwice: 1,
+        },
+        {
+            name: 'B16: keeps the lines that both sides added in the same place, and none of them is there twice',
+            base: lines('# Day', '- run'),
+            local: lines('# Day', '- run', '- from phone'),
+            server: lines('# Day', '- run', '- from Mac'),
+            expected: lines('# Day', '- run', '- from Mac', '- from phone'),
+            linesKeptTwice: 0,
         },
     ])('$name', ({
-        local, server, expected,
-    }) => {
-        const result = merge({
-            base: 'base',
-            local,
-            server,
-        });
-
-        expect(result).toEqual({ result: expected });
-    });
-
-    it.each([
-        {
-            name: 'takes the server version when the local note is under 3 minutes old',
-            createdAt: NOW - (2 * MILLISECONDS_IN_MINUTE),
-            serverModifiedAt: HOUR_AGO,
-            expected: 'take_server_version',
-        },
-        {
-            name: 'takes a newer server version',
-            createdAt: HOUR_AGO,
-            serverModifiedAt: NOW + 1,
-            expected: 'take_server_version',
-        },
-        {
-            name: 'keeps a newer local version',
-            createdAt: HOUR_AGO,
-            serverModifiedAt: NOW - 1,
-            expected: 'keep_local_version',
-        },
-    ])('without a common version, $name', ({
-        createdAt, serverModifiedAt, expected,
+        base, local, server, expected, linesKeptTwice,
     }) => {
         const result = mergeMarkdown({
-            baseText: '',
-            local: {
-                text: 'local',
-                createdAt,
-                modifiedAt: NOW,
-            },
-            server: {
-                text: 'server',
-                modifiedAt: serverModifiedAt,
-            },
-            now: NOW,
+            baseText: base,
+            localText: local,
+            serverText: server,
         });
 
-        expect(result).toEqual({ result: expected });
+        expect(result).toEqual({
+            text: expected,
+            linesKeptTwice,
+        });
+    });
+
+    it('B2c: loses no added or changed word in random merges', () => {
+        const getRandomInteger = createRandomInteger(1);
+        const baseText = lines('# Plan', '- call the bank', '- buy milk and bread', '', 'Some text here', 'The end');
+        let lastWord = 0;
+        const lostWords: string[] = [];
+
+        for (let round = 0; round < 500; round += 1) {
+            const firstWord = lastWord;
+            const createWord = () => {
+                lastWord += 1;
+
+                return `new${lastWord}`;
+            };
+            const localText = editRandomly({
+                text: baseText,
+                getRandomInteger,
+                createWord,
+            });
+            const serverText = editRandomly({
+                text: baseText,
+                getRandomInteger,
+                createWord,
+            });
+            const { text: mergedText } = mergeMarkdown({
+                baseText,
+                localText,
+                serverText,
+            });
+            const mergedWords = new Set(mergedText.split(/\s+/));
+
+            // A later edit can delete the word of an earlier one, so only the words that are still there count.
+            const newWords = `${localText}\n${serverText}`.split(/\s+/)
+                .filter((word) => word.startsWith('new'));
+
+            expect(lastWord).toBeGreaterThan(firstWord);
+            const lostNewWords = newWords.filter((word) => !mergedWords.has(word));
+
+            lostWords.push(...lostNewWords);
+        }
+
+        expect(lostWords).toEqual([]);
     });
 });
