@@ -5,7 +5,7 @@ named by its number, in the step that is written next to its group. X, Y and Z a
 "—" is no file, and "last" is the last synced state of the device.
 
 After each scenario, unless it says otherwise: all devices and the server have the same files, a second
-sync does nothing, and no edit is lost without a report in the log.
+sync does nothing, and no added or changed text of a note is lost.
 
 ## A. One side changed (2.2c)
 
@@ -30,10 +30,13 @@ sync does nothing, and no edit is lost without a report in the log.
 | # | Last | Local | Server | Result |
 | --- | --- | --- | --- | --- |
 | B1 | X | Y | Z, a note, other lines | Merge, both edits stay |
-| B2 | X | Y | Z, a note, the same line | Merge, the dropped pieces are counted and logged |
+| B2 | X | Y | Z, a note, the same line, other words | One line with both edits |
+| B2a | X | Y | Z, a note, the same words | Both lines, the server one first |
+| B2b | X | a line is changed | the line is deleted, and the other way round | The changed line stays |
+| B2c | X | Y | Z, random edits of a note | Every added or changed word is in the result |
 | B3 | X | empty | Z, a note | The side that is not empty wins, and the other way round |
-| B4 | — | Y | Z, a note, local under 3 minutes old | The server version |
-| B5 | — | Y | Z, a note, local older | The newer modification time |
+| B4 | — | Y | Z, a note | Equal lines once, all different lines are kept |
+| B5 | — | a fresh daily note from the template | The same note, already filled | The filled text stays, with an extra line for each changed template line |
 | B6 | X | Y | Z, `.json` in `.obsidian/` | Merge by top-level key, the server value wins |
 | B7 | X | Y | Z, any other file | The local version |
 | B8 | X | — | Z | Edited there, deleted here: the file comes back |

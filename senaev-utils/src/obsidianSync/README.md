@@ -97,8 +97,7 @@ For each path the device compares three states: **local**, **server** and **last
 
 | Conflict | Result |
 | --- | --- |
-| A note | The device merges both edits, see [below](#how-two-notes-are-merged), and uploads the whole result |
-| A note created on both sides | The server version if the local file is under 3 minutes old, otherwise the newer one |
+| A note, also when both sides created it | The device merges both edits, see [below](#how-two-notes-are-merged), and uploads the whole result |
 | `.json` in `.obsidian/` | Merged by top-level key, the server value wins |
 | Any other file | The local version |
 | Changed on one side, deleted on the other | The change wins, the file comes back |
@@ -109,24 +108,28 @@ it wins. Otherwise the table applies, but the local version of a note stays, wit
 
 ## How two notes are merged
 
-The merge is done by the device, in `mergeMarkdown.ts`, with the library diff-match-patch:
+The device merges the texts so that **no added or changed text is lost**. The method is `diff3`, the one that Git
+uses, first by lines and then by words:
 
-1. It compares the last synced text with the local text. The result is a list of small local edits, each with
-   some text around it.
-2. It takes the server text and makes each local edit in it, at the most similar place near the old one.
-3. An edit that finds no similar place is dropped, counted and logged.
+1. Compare the last synced text with the local one and with the server one, line by line.
+2. A line that only one side changed, added or deleted: take that change.
+3. A line that both sides changed: compare its words in the same way. If they changed different words, the
+   result is one line with both edits.
+4. If they changed the same words, **keep both lines**, the server one first.
+5. A line that one side changed and the other deleted stays, with the change.
 
-The result has both edits when they are in different places. The user is never asked, and no conflict marks
-are added to the note.
+If both sides created the note, there is no last synced text. Then equal lines are kept once, and different lines
+are all kept. The user is never asked, and no conflict marks are added.
 
 | Last synced | Local | Server | Result |
 | --- | --- | --- | --- |
 | `milk`, `tea` | `milk 2 l`, `tea` | `milk`, `tea`, `eggs` | `milk 2 l`, `tea`, `eggs` |
 | `Monday at 10` | `Tuesday at 10` | `Monday at 12` | `Tuesday at 12` |
-| `Meet on Monday` | `Meet on Tuesday` | `Meet on Friday` | `Meet on Tuesday`: the server edit is lost, without a log |
-| A paragraph | One word is added to it | The paragraph is deleted | It stays deleted: the local edit is dropped and logged |
+| `Meet on Monday` | `Meet on Tuesday` | `Meet on Friday` | `Meet on Friday`, `Meet on Tuesday` |
+| `old text` | `old text, new idea` | deleted | `old text, new idea` |
+| no file | `# Day`, `from phone` | `# Day`, `from Mac` | `# Day`, `from Mac`, `from phone` |
 
-When one side is empty, the other one wins.
+The price is that sometimes an extra line stays, and the user deletes it. When one side is empty, the other one wins.
 
 ## When the server loses data
 

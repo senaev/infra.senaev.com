@@ -1,5 +1,22 @@
 # Worklog
 
+## 2026-12-28 09:56 — Another merge of notes, long polling stays
+
+Decided by the owner in the chat:
+
+- Long polling, not server-sent events.
+- The merge of notes keeps as much information as possible.
+- No 3-minute rule.
+
+An example showed that diff-match-patch can lose the server edit without reporting it: from "Meet on Monday", the
+local "Meet on Tuesday" and the server "Meet on Friday" it made "Meet on Tuesday". Six methods were compared on
+examples and on 20,000 random merges. The results are in the README.
+
+Chosen by the agent, for the owner's review: `diff3` by lines, then by words, and both lines stay when the same
+words changed. reconcile-text is made for this case, but it can glue lines together and move words to another line, and
+it ships WebAssembly. The first sync of a device still takes one version of a note: merging a vault that
+is months old would bring back old lines in every note.
+
 ## 2026-12-28 09:23 — The client keeps its state in IndexedDB
 
 Decided by the owner in the chat: the last synced state is in a database, because files can be slow on a phone,
