@@ -15,7 +15,7 @@ import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 import { logger } from '../logger';
 
 import type { GoogleCalendarApi } from './googleCalendarApi';
-import { type FamilyCalendarEventsQuery, listFamilyCalendarEvents } from './listFamilyCalendarEvents';
+import { type FamilyCalendarDaysQuery, listFamilyCalendarEventsOfDays } from './listFamilyCalendarEventsOfDays';
 
 const MAX_DAYS = 366;
 const MAX_QUERY_LENGTH = 200;
@@ -65,7 +65,7 @@ function requiredDay(args: ToolArguments, key: string): DateString {
     return value;
 }
 
-function parseListEventsArguments(input: unknown): FamilyCalendarEventsQuery {
+function parseListEventsArguments(input: unknown): FamilyCalendarDaysQuery {
     const allowedKeys = getToolArgumentKeys(LIST_EVENTS_DEFINITION);
     const args = readToolArguments(input, allowedKeys);
     const from = requiredDay(args, 'from');
@@ -107,7 +107,7 @@ export function createFamilyCalendarToolFamily({ api }: { api: Pick<GoogleCalend
         call: async (_toolName, input) => {
             try {
                 const query = parseListEventsArguments(input);
-                const events = await listFamilyCalendarEvents(api, query);
+                const events = await listFamilyCalendarEventsOfDays(api, query);
 
                 return {
                     isError: false,

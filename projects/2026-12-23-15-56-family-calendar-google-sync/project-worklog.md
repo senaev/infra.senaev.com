@@ -6,6 +6,8 @@ Decided by the owner in the chat, after the agent showed a design with list, cre
 
 - The first version only queries events, and the path is `/family-calendar`.
 - No creation of repeating events. The existing ones are listed.
+- The MCP tool can stay simple, with whole days and local times, but the internal function
+  (`listFamilyCalendarEvents`) is exact: it takes moments and returns times with the UTC offset.
 
 Chosen by the agent, to be approved with the pull request:
 
