@@ -1,3 +1,4 @@
+import { getParentPath } from '../files/getParentPath';
 import type { RelativePath } from '../types/Path/RelativePath';
 
 import type { SyncedEntry } from './SyncDevice';
@@ -47,9 +48,13 @@ function isAlreadySynced({
 }
 
 function getParentFolders(path: RelativePath): RelativePath[] {
-    const names = path.split('/').slice(0, -1);
+    const folders: RelativePath[] = [];
 
-    return names.map((_, index) => names.slice(0, index + 1).join('/'));
+    for (let folder = getParentPath(path); folder !== ''; folder = getParentPath(folder)) {
+        folders.push(folder);
+    }
+
+    return folders;
 }
 
 /** A folder stays when something in it stays, also when one side deleted it or never listed it. */
