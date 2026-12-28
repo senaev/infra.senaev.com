@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { MILLISECONDS_IN_DAY, MILLISECONDS_IN_MINUTE } from 'senaev-utils/src/types/Time/const';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+import { makeAsyncFunctionCallsSimultaneous } from 'senaev-utils/src/utils/makeAsyncFunctionCallsSimultaneous/makeAsyncFunctionCallsSimultaneous';
 
 import { logger } from '../logger';
 
@@ -41,8 +42,6 @@ export function createFamilyCalendarWatcher({
     let channel: NotificationChannel | null = null;
     let renewalTimer: NodeJS.Timeout | undefined;
     let renewal = Promise.resolve();
-    let lastSync = Promise.resolve();
-    let isSyncWaiting = false;
     let isStopped = false;
 
     async function readFirstSyncToken(): Promise<void> {
@@ -85,23 +84,14 @@ export function createFamilyCalendarWatcher({
         }
     }
 
-    /** Runs one sync at a time. A sync that has not started yet also covers the later calls. */
-    function sync(): Promise<void> {
-        if (!isSyncWaiting) {
-            isSyncWaiting = true;
-            lastSync = lastSync.then(async () => {
-                isSyncWaiting = false;
-
-                try {
-                    await logChanges();
-                } catch (error) {
-                    logger.error({ error: stringifyUnknownError(error) }, '❌ Failed to read the family calendar changes');
-                }
-            });
+    // One at a time: two reads with the same sync token would log a change twice.
+    const sync = makeAsyncFunctionCallsSimultaneous<void, void>(async () => {
+        try {
+            await logChanges();
+        } catch (error) {
+            logger.error({ error: stringifyUnknownError(error) }, '❌ Failed to read the family calendar changes');
         }
-
-        return lastSync;
-    }
+    });
 
     async function closeChannel(oldChannel: NotificationChannel): Promise<void> {
         try {

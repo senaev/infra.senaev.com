@@ -132,14 +132,13 @@ describe('createFamilyCalendarWatcher', () => {
         expect(listChanges).toHaveBeenLastCalledWith('second');
     });
 
-    it('reads once more after notifications that arrive during a read', async () => {
+    it('waits for the current read before the next one, which uses the new sync token', async () => {
         await startWithSyncToken('first');
         listChanges.mockClear();
 
         const read = Promise.withResolvers<CalendarChanges>();
 
         listChanges.mockReturnValueOnce(read.promise);
-        await notify();
         await notify();
         await notify();
 
