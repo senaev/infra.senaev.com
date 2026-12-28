@@ -19,6 +19,20 @@ const VISIT_TIME = {
     end: '2026-12-30T11:20:00+01:00',
     timeZone: 'Europe/Madrid',
 };
+const VISIT_TARGET = {
+    id: 'visit',
+    scope: 'occurrence' as const,
+};
+const SERIES: CalendarEvent = {
+    ...VISIT,
+    id: 'class',
+    recurrence: ['RRULE:FREQ=WEEKLY'],
+};
+const OCCURRENCE: CalendarEvent = {
+    ...VISIT,
+    id: 'class_20270106',
+    recurringEventId: 'class',
+};
 const NO_CHANGES = {
     title: null,
     time: null,
@@ -49,6 +63,7 @@ describe('createFamilyCalendarEvent', () => {
             time: VISIT_TIME,
             location: 'Medical center',
             description: null,
+            recurrence: [],
         });
 
         expect(api.createEvent).toHaveBeenCalledExactlyOnceWith({
@@ -68,6 +83,7 @@ describe('createFamilyCalendarEvent', () => {
         expect(event).toMatchObject({
             id: 'visit',
             time: VISIT_TIME,
+            recurrence: [],
         });
     });
 
@@ -94,16 +110,94 @@ describe('createFamilyCalendarEvent', () => {
             },
             location: null,
             description: null,
+            recurrence: [],
         });
 
         expect(event.time).toEqual(VISIT_TIME);
+    });
+
+    it('creates a repeating event with its rules', async () => {
+        api.createEvent.mockResolvedValue(SERIES);
+
+        const event = await createFamilyCalendarEvent(api, {
+            title: 'Class',
+            time: VISIT_TIME,
+            location: null,
+            description: null,
+            recurrence: ['RRULE:FREQ=WEEKLY'],
+        });
+
+        const request = expect.objectContaining({ recurrence: ['RRULE:FREQ=WEEKLY'] });
+
+        expect(api.createEvent).toHaveBeenCalledExactlyOnceWith(request);
+        expect(event.recurrence).toEqual(['RRULE:FREQ=WEEKLY']);
+    });
+});
+
+describe('a series', () => {
+    beforeEach(() => {
+        api.getEvent.mockImplementation((id) => Promise.resolve(id === 'class' ? SERIES : OCCURRENCE));
+        api.updateEvent.mockResolvedValue(SERIES);
+    });
+
+    it.each([
+        'class',
+        'class_20270106',
+    ])('is updated and deleted by the id %s', async (id) => {
+        const target = {
+            id,
+            scope: 'series' as const,
+        };
+
+        await updateFamilyCalendarEvent(api, {
+            target,
+            changes: {
+                ...NO_CHANGES,
+                title: 'New title',
+            },
+        });
+
+        expect(api.updateEvent).toHaveBeenCalledExactlyOnceWith('class', { summary: 'New title' });
+
+        const deleted = await deleteFamilyCalendarEvent(api, target);
+
+        expect(api.deleteEvent).toHaveBeenCalledExactlyOnceWith('class');
+        expect(deleted).toMatchObject({
+            id: 'class',
+            recurrence: ['RRULE:FREQ=WEEKLY'],
+        });
+    });
+
+    it('stays when one occurrence is deleted', async () => {
+        await deleteFamilyCalendarEvent(api, {
+            id: 'class_20270106',
+            scope: 'occurrence',
+        });
+
+        expect(api.deleteEvent).toHaveBeenCalledExactlyOnceWith('class_20270106');
+    });
+
+    it('does not get a new time', async () => {
+        const update = updateFamilyCalendarEvent(api, {
+            target: {
+                id: 'class',
+                scope: 'series',
+            },
+            changes: {
+                ...NO_CHANGES,
+                time: VISIT_TIME,
+            },
+        });
+
+        await expect(update).rejects.toMatchObject({ code: 'invalid_arguments' });
+        expect(api.updateEvent).not.toHaveBeenCalled();
     });
 });
 
 describe('updateFamilyCalendarEvent', () => {
     it('sends only the changed fields, and an empty string to clear one', async () => {
         await updateFamilyCalendarEvent(api, {
-            id: 'visit',
+            target: VISIT_TARGET,
             changes: {
                 ...NO_CHANGES,
                 title: 'New title',
@@ -119,7 +213,7 @@ describe('updateFamilyCalendarEvent', () => {
 
     it('makes a timed event all-day, with the day after as the end', async () => {
         await updateFamilyCalendarEvent(api, {
-            id: 'visit',
+            target: VISIT_TARGET,
             changes: {
                 ...NO_CHANGES,
                 time: {
@@ -147,7 +241,7 @@ describe('updateFamilyCalendarEvent', () => {
 
 describe('deleteFamilyCalendarEvent', () => {
     it('deletes the event and returns it as it was', async () => {
-        const event = await deleteFamilyCalendarEvent(api, 'visit');
+        const event = await deleteFamilyCalendarEvent(api, VISIT_TARGET);
 
         expect(api.deleteEvent).toHaveBeenCalledExactlyOnceWith('visit');
         expect(event).toMatchObject({
@@ -161,6 +255,7 @@ describe.each([
     {
         name: 'an unknown event',
         event: null,
+        scope: 'occurrence' as const,
         code: 'not_found',
     },
     {
@@ -169,28 +264,39 @@ describe.each([
             ...VISIT,
             status: 'cancelled',
         },
+        scope: 'occurrence' as const,
         code: 'not_found',
     },
     {
-        name: 'a whole series',
-        event: {
-            ...VISIT,
-            recurrence: ['RRULE:FREQ=WEEKLY'],
-        },
+        name: 'a series without the scope for it',
+        event: SERIES,
+        scope: 'occurrence' as const,
         code: 'invalid_arguments',
     },
-])('$name', ({ event, code }) => {
+    {
+        name: 'a single event with the scope of a series',
+        event: VISIT,
+        scope: 'series' as const,
+        code: 'invalid_arguments',
+    },
+])('$name', ({
+    event, scope, code,
+}) => {
     it('is neither updated nor deleted', async () => {
         api.getEvent.mockResolvedValue(event);
 
-        const update = updateFamilyCalendarEvent(api, {
+        const target = {
             id: 'visit',
+            scope,
+        };
+        const update = updateFamilyCalendarEvent(api, {
+            target,
             changes: NO_CHANGES,
         });
 
         await expect(update).rejects.toMatchObject({ code });
 
-        const deletion = deleteFamilyCalendarEvent(api, 'visit');
+        const deletion = deleteFamilyCalendarEvent(api, target);
 
         await expect(deletion).rejects.toMatchObject({ code });
         expect(api.updateEvent).not.toHaveBeenCalled();

@@ -11,6 +11,7 @@ const MAX_EVENTS_PER_PAGE = 2500;
 /** No titles, places or guests: they are private, and nothing here needs them. */
 const EVENT_LIST_FIELDS = 'nextPageToken,nextSyncToken,items(id,status,created,updated)';
 const EVENT_FIELDS = 'id,recurringEventId,summary,start,end,location,description,htmlLink';
+const EVENT_FIELDS_WITH_RECURRENCE = `${EVENT_FIELDS},status,recurrence`;
 const EVENT_DETAILS_FIELDS = `nextPageToken,timeZone,items(${EVENT_FIELDS})`;
 
 export type CalendarEventChange = Pick<calendar_v3.Schema$Event, 'id' | 'status' | 'created' | 'updated'>;
@@ -26,7 +27,7 @@ export type CalendarEvent = CalendarEventDetails & Pick<calendar_v3.Schema$Event
 /** An absent field stays unchanged in an update. */
 export type CalendarEventContent = Pick<
     calendar_v3.Schema$Event,
-    'summary' | 'start' | 'end' | 'location' | 'description'
+    'summary' | 'start' | 'end' | 'location' | 'description' | 'recurrence'
 >;
 
 export type CalendarEvents = {
@@ -61,8 +62,8 @@ export type GoogleCalendarApi = {
     getTimeZone: () => Promise<string>;
     /** `null` when there is no such event. A deleted one can still be returned, as `cancelled`. */
     getEvent: (eventId: string) => Promise<CalendarEvent | null>;
-    createEvent: (content: CalendarEventContent) => Promise<CalendarEventDetails>;
-    updateEvent: (eventId: string, changes: CalendarEventContent) => Promise<CalendarEventDetails>;
+    createEvent: (content: CalendarEventContent) => Promise<CalendarEvent>;
+    updateEvent: (eventId: string, changes: CalendarEventContent) => Promise<CalendarEvent>;
     deleteEvent: (eventId: string) => Promise<void>;
     openChannel: (options: { id: string; token: string; webhookUrl: string }) => Promise<NotificationChannel>;
     closeChannel: (channel: NotificationChannel) => Promise<void>;
@@ -194,7 +195,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
                 const { data } = await client.events.get({
                     calendarId,
                     eventId,
-                    fields: `${EVENT_FIELDS},status,recurrence`,
+                    fields: EVENT_FIELDS_WITH_RECURRENCE,
                 });
 
                 return data;
@@ -209,7 +210,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
         createEvent: async (content) => {
             const { data } = await client.events.insert({
                 calendarId,
-                fields: EVENT_FIELDS,
+                fields: EVENT_FIELDS_WITH_RECURRENCE,
                 requestBody: content,
             });
 
@@ -219,7 +220,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
             const { data } = await client.events.patch({
                 calendarId,
                 eventId,
-                fields: EVENT_FIELDS,
+                fields: EVENT_FIELDS_WITH_RECURRENCE,
                 requestBody: changes,
             });
 

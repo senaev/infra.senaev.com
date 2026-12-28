@@ -9,6 +9,13 @@ Decided by the owner in the chat:
   changed the decision.
 - The confirmation of the MCP client is enough. There is no approval in Telegram.
 
+Chosen by the agent, to be approved with the pull requests:
+
+- The internal functions take the rules of a repeating event as Google stores them (RFC 5545). The MCP
+  tool will have a simpler form and convert it.
+- One occurrence or the whole series is an explicit choice, so that a wrong ID cannot delete a series.
+- The time and the rules of a series cannot be changed: delete the series and create a new one.
+
 Not answered by the Google documentation, to be tested on a temporary event after the deployment: an
 update from timed to all-day and back, and the deletion of an already deleted event.
 
