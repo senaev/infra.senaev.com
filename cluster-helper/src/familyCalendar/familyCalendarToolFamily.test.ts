@@ -13,16 +13,53 @@ vi.mock('../logger', () => {
 
 const listEvents = vi.fn<GoogleCalendarApi['listEvents']>();
 const createEvent = vi.fn<GoogleCalendarApi['createEvent']>();
+const getEvent = vi.fn<GoogleCalendarApi['getEvent']>();
+const updateEvent = vi.fn<GoogleCalendarApi['updateEvent']>();
+const deleteEvent = vi.fn<GoogleCalendarApi['deleteEvent']>();
 const { call } = createFamilyCalendarToolFamily({
     api: {
         listEvents,
         createEvent,
+        getEvent,
+        updateEvent,
+        deleteEvent,
         getTimeZone: () => Promise.resolve('Europe/Madrid'),
     },
 });
 
+const OCCURRENCE = {
+    id: 'series_1',
+    recurringEventId: 'series',
+    summary: 'Class',
+    start: { dateTime: '2026-12-30T09:00:00Z' },
+    end: { dateTime: '2026-12-30T10:00:00Z' },
+};
+const SERIES = {
+    id: 'series',
+    summary: 'Class',
+    start: {
+        dateTime: '2026-12-02T10:00:00+01:00',
+        timeZone: 'Europe/Madrid',
+    },
+    end: {
+        dateTime: '2026-12-02T11:00:00+01:00',
+        timeZone: 'Europe/Madrid',
+    },
+    recurrence: ['RRULE:FREQ=WEEKLY'],
+};
+
 beforeEach(() => {
     listEvents.mockReset();
+    getEvent.mockReset().mockImplementation((id) => {
+        const event = [
+            OCCURRENCE,
+            SERIES,
+        ].find((candidate) => candidate.id === id);
+
+        return Promise.resolve(event ?? null);
+    });
+    updateEvent.mockReset().mockResolvedValue(OCCURRENCE);
+    deleteEvent.mockReset().mockResolvedValue();
     // Like Google, it answers with the event that it got.
     createEvent.mockReset().mockImplementation((content) => Promise.resolve({
         ...content,
@@ -197,6 +234,122 @@ describe('family-calendar-create_event', () => {
                 code: 'google_unavailable',
                 message: expect.stringContaining('it can already be there') as string,
             },
+        });
+    });
+});
+
+describe('family-calendar-update_event', () => {
+    it('sends only the changed fields of one occurrence, with the local time of the calendar', async () => {
+        const reply = await call('update_event', {
+            id: 'series_1',
+            time: TIMED,
+            location: '',
+        });
+
+        expect(updateEvent).toHaveBeenCalledExactlyOnceWith('series_1', {
+            start: {
+                date: null,
+                dateTime: '2026-12-30T10:50:00',
+                timeZone: 'Europe/Madrid',
+            },
+            end: {
+                date: null,
+                dateTime: '2026-12-30T11:20:00',
+                timeZone: 'Europe/Madrid',
+            },
+            location: '',
+        });
+        expect(reply).toMatchObject({
+            isError: false,
+            body: {
+                event: {
+                    id: 'series_1',
+                    time: { start: '2026-12-30T10:00' },
+                },
+            },
+        });
+    });
+
+    it('changes the whole series by the id of an occurrence', async () => {
+        await call('update_event', {
+            id: 'series_1',
+            scope: 'series',
+            title: 'Lesson',
+        });
+
+        expect(updateEvent).toHaveBeenCalledExactlyOnceWith('series', { summary: 'Lesson' });
+    });
+
+    it.each([
+        {
+            args: { title: 'A' },
+            message: '"id" is required',
+        },
+        {
+            args: { id: 'series_1' },
+            message: 'Nothing to change: send at least one of title, time, location, description',
+        },
+        {
+            args: {
+                id: 'series_1',
+                title: '',
+            },
+            message: '"title" must not be empty',
+        },
+        {
+            args: {
+                id: 'series_1',
+                scope: 'all',
+                title: 'A',
+            },
+            message: '"scope" must be one of: occurrence, series',
+        },
+    ])('rejects the arguments: $message', async ({ args, message }) => {
+        const reply = await call('update_event', args);
+
+        expect(reply).toMatchObject({
+            isError: true,
+            body: {
+                code: 'invalid_arguments',
+                message,
+            },
+        });
+        expect(updateEvent).not.toHaveBeenCalled();
+    });
+});
+
+describe('family-calendar-delete_event', () => {
+    it('deletes one occurrence and returns it', async () => {
+        const reply = await call('delete_event', { id: 'series_1' });
+
+        expect(deleteEvent).toHaveBeenCalledExactlyOnceWith('series_1');
+        expect(reply).toMatchObject({
+            isError: false,
+            body: {
+                deletedEvent: {
+                    title: 'Class',
+                    time: { start: '2026-12-30T10:00' },
+                },
+            },
+        });
+    });
+
+    it('does not delete a series without the scope', async () => {
+        const reply = await call('delete_event', { id: 'series' });
+
+        expect(reply).toMatchObject({
+            isError: true,
+            body: { code: 'invalid_arguments' },
+        });
+        expect(deleteEvent).not.toHaveBeenCalled();
+    });
+
+    it('tells that the event does not exist', async () => {
+        const reply = await call('delete_event', { id: 'unknown' });
+
+        expect(reply).toMatchObject({
+            isError: true,
+            body: { code: 'not_found' },
         });
     });
 });

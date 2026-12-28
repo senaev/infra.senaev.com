@@ -10,8 +10,11 @@ import {
 import { isTimeOfDayString } from 'senaev-utils/src/types/Time/TimeOfDayString/TimeOfDayString';
 import { WEEKDAYS } from 'senaev-utils/src/types/Time/Weekday/Weekday';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
+import { getObjectValues } from 'senaev-utils/src/utils/Object/getObjectValues';
 
-import type { NewFamilyCalendarEvent } from './changeFamilyCalendarEvents';
+import type {
+    FamilyCalendarEventChanges, FamilyCalendarEventTarget, NewFamilyCalendarEvent,
+} from './changeFamilyCalendarEvents';
 import {
     type EventRepeat, REPEAT_PERIODS, toRecurrenceRule,
 } from './eventRepeat';
@@ -21,6 +24,11 @@ const MAX_TITLE_LENGTH = 500;
 const MAX_LOCATION_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 8000;
 const MAX_INTERVAL = 100;
+
+const EVENT_SCOPES: FamilyCalendarEventTarget['scope'][] = [
+    'occurrence',
+    'series',
+];
 
 const TIME_SCHEMA = {
     type: 'object',
@@ -123,6 +131,78 @@ export const CREATE_EVENT_DEFINITION: ToolDefinition = {
         idempotentHint: false,
         openWorldHint: false,
     },
+};
+
+const TARGET_PROPERTIES = {
+    id: {
+        type: 'string',
+        description: 'The id of the event from the list of events.',
+    },
+    scope: {
+        type: 'string',
+        enum: EVENT_SCOPES,
+        description: [
+            '"occurrence": this event only, which is also the one for an event that does not repeat.',
+            '"series": all the occurrences of a repeating event, also the past ones. The id is then of any occurrence, or the seriesId.',
+            'Default: "occurrence".',
+        ].join(' '),
+    },
+};
+
+const DESTRUCTIVE_ANNOTATIONS = {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+};
+
+export const UPDATE_EVENT_DEFINITION: ToolDefinition = {
+    title: 'Change a family calendar event',
+    description: [
+        'Changes an event of the shared family calendar for the whole family. Send only the fields to change.',
+        'A series cannot get a new time or a new rule: delete it and create a new one, if the user agrees.',
+        'Returns the changed event.',
+    ].join(' '),
+    inputSchema: {
+        type: 'object',
+        properties: {
+            ...TARGET_PROPERTIES,
+            title: {
+                type: 'string',
+                minLength: 1,
+                maxLength: MAX_TITLE_LENGTH,
+            },
+            time: TIME_SCHEMA,
+            location: {
+                type: 'string',
+                maxLength: MAX_LOCATION_LENGTH,
+                description: 'An empty string removes it.',
+            },
+            description: {
+                type: 'string',
+                maxLength: MAX_DESCRIPTION_LENGTH,
+                description: 'Replaces the whole description. An empty string removes it.',
+            },
+        },
+        required: ['id'],
+        additionalProperties: false,
+    },
+    annotations: DESTRUCTIVE_ANNOTATIONS,
+};
+
+export const DELETE_EVENT_DEFINITION: ToolDefinition = {
+    title: 'Delete a family calendar event',
+    description: [
+        'Deletes an event of the shared family calendar for the whole family.',
+        'Returns the event as it was, so that it can be created again.',
+    ].join(' '),
+    inputSchema: {
+        type: 'object',
+        properties: TARGET_PROPERTIES,
+        required: ['id'],
+        additionalProperties: false,
+    },
+    annotations: DESTRUCTIVE_ANNOTATIONS,
 };
 
 export function requiredDay(args: ToolArguments, key: string): DateString {
@@ -258,4 +338,49 @@ export function parseCreateEventArguments(input: unknown, timeZone: string): New
         description: optionalString(args, 'description', MAX_DESCRIPTION_LENGTH) || null,
         recurrence: repeat === null ? [] : [toRecurrenceRule(repeat, time)],
     };
+}
+
+function readTarget(args: ToolArguments): FamilyCalendarEventTarget {
+    return {
+        id: requiredNonEmptyString(args, 'id'),
+        scope: optionalEnum(args, 'scope', EVENT_SCOPES) ?? 'occurrence',
+    };
+}
+
+/** The times in the arguments are local in `timeZone`, the time zone of the calendar. */
+export function parseUpdateEventArguments(
+    input: unknown,
+    timeZone: string
+): { target: FamilyCalendarEventTarget; changes: FamilyCalendarEventChanges } {
+    const allowedKeys = getToolArgumentKeys(UPDATE_EVENT_DEFINITION);
+    const args = readToolArguments(input, allowedKeys);
+    const target = readTarget(args);
+    const timeInput = optionalObject(args, 'time');
+    const changes = {
+        title: optionalString(args, 'title', MAX_TITLE_LENGTH) ?? null,
+        time: timeInput === undefined ? null : readTime(timeInput, timeZone),
+        location: optionalString(args, 'location', MAX_LOCATION_LENGTH) ?? null,
+        description: optionalString(args, 'description', MAX_DESCRIPTION_LENGTH) ?? null,
+        recurrence: null,
+    };
+
+    if (changes.title === '') {
+        throw invalidArguments('"title" must not be empty');
+    }
+
+    if (getObjectValues(changes).every((change) => change === null)) {
+        throw invalidArguments('Nothing to change: send at least one of title, time, location, description');
+    }
+
+    return {
+        target,
+        changes,
+    };
+}
+
+export function parseDeleteEventArguments(input: unknown): FamilyCalendarEventTarget {
+    const allowedKeys = getToolArgumentKeys(DELETE_EVENT_DEFINITION);
+    const args = readToolArguments(input, allowedKeys);
+
+    return readTarget(args);
 }
