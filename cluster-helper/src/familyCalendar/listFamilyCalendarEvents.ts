@@ -1,6 +1,5 @@
-import { MILLISECONDS_IN_DAY } from 'senaev-utils/src/types/Time/const';
 import {
-    type DateString, dateStringToUtcDate, utcDateToDateString,
+    type DateString, dateStringToUtcDate, shiftDateString,
 } from 'senaev-utils/src/types/Time/DateString/DateString';
 
 import type { CalendarEventDetails, GoogleCalendarApi } from './googleCalendarApi';
@@ -35,19 +34,13 @@ export type FamilyCalendarEventsQuery = {
     query: string | null;
 };
 
-function shiftDay(day: DateString, days: number): Date {
-    return new Date(dateStringToUtcDate(day).getTime() + days * MILLISECONDS_IN_DAY);
-}
-
 function readEventTime({ start, end }: CalendarEventDetails): FamilyCalendarEventTime {
     if (start?.date && end?.date) {
-        // Google stores the day after the event as its end.
-        const lastDate = shiftDay(end.date, -1);
-
         return {
             type: 'allDay',
             firstDay: start.date,
-            lastDay: utcDateToDateString(lastDate),
+            // Google stores the day after the event as its end.
+            lastDay: shiftDateString(end.date, -1),
         };
     }
 
@@ -96,9 +89,11 @@ export async function listFamilyCalendarEvents(
     }: FamilyCalendarEventsQuery
 ): Promise<FamilyCalendarEvent[]> {
     // Google takes the range in UTC. Ask for one more day on each side and select by the local days.
+    const dayBefore = shiftDateString(from, -1);
+    const endOfDayAfter = shiftDateString(to, 2);
     const events = await api.listEvents({
-        timeMin: shiftDay(from, -1),
-        timeMax: shiftDay(to, 2),
+        timeMin: dateStringToUtcDate(dayBefore),
+        timeMax: dateStringToUtcDate(endOfDayAfter),
         timeZone: FAMILY_CALENDAR_TIME_ZONE,
         query,
     });
