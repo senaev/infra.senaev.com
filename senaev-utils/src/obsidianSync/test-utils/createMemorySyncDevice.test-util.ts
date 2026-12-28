@@ -1,3 +1,4 @@
+import { getParentPath } from '../../files/getParentPath';
 import type { RelativePath } from '../../types/Path/RelativePath';
 import type { UnixTimeMs } from '../../types/Time/UnixTimeMs';
 import { deepEqual } from '../../utils/Object/deepEqual/deepEqual';
@@ -22,12 +23,6 @@ export type MemorySyncDevice = {
     takeReadPaths: () => RelativePath[];
 };
 
-function getParentFolder(path: RelativePath): RelativePath {
-    const end = path.lastIndexOf('/');
-
-    return end === -1 ? '' : path.slice(0, end);
-}
-
 /** A device with its vault and its storage in memory. */
 export function createMemorySyncDevice(): MemorySyncDevice {
     /** `null` is a folder. */
@@ -38,7 +33,7 @@ export function createMemorySyncDevice(): MemorySyncDevice {
     let readPaths: RelativePath[] = [];
 
     function assertParentExists(path: RelativePath): void {
-        const parent = getParentFolder(path);
+        const parent = getParentPath(path);
 
         if (parent !== '' && vaultItems.get(parent) !== null) {
             throw new Error(`There is no folder for ${path}`);
@@ -63,7 +58,7 @@ export function createMemorySyncDevice(): MemorySyncDevice {
             return;
         }
 
-        const parent = getParentFolder(path);
+        const parent = getParentPath(path);
 
         createFolder(parent);
         vaultItems.set(path, null);
@@ -161,7 +156,7 @@ export function createMemorySyncDevice(): MemorySyncDevice {
         edit: ({
             path, text, modifiedAt,
         }) => {
-            const parent = getParentFolder(path);
+            const parent = getParentPath(path);
 
             createFolder(parent);
             vaultItems.set(path, {
