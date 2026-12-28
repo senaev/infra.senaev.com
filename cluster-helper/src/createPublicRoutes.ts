@@ -117,7 +117,7 @@ export function createPublicRoutes({
     obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
     familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken,
 }: {
-    familyCalendarApi: Pick<GoogleCalendarApi, 'listEvents'>;
+    familyCalendarApi: Pick<GoogleCalendarApi, 'createEvent' | 'getTimeZone' | 'listEvents'>;
     familyCalendarWatcher: Pick<FamilyCalendarWatcher, 'notifyChanged'>;
     familyCalendarWebhookToken: string;
     obsidianSyncApi: ObsidianSyncApi;
