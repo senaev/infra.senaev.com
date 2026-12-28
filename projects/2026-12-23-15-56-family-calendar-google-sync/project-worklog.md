@@ -1,5 +1,35 @@
 # Worklog
 
+## 2026-12-28 14:26 — The first API is one read-only MCP tool
+
+Decided by the owner in the chat, after the agent showed a design with list, create, update and delete:
+
+- The first version only queries events, and the path is `/family-calendar`.
+- No creation of repeating events. The existing ones are listed.
+- The MCP tool can stay simple, with whole days and local times, but the internal function
+  (`listFamilyCalendarEvents`) is exact: it takes moments and returns times with the UTC offset.
+
+Chosen by the agent, to be approved with the pull request:
+
+- The tool takes days, not times, and answers in the time zone from the settings of the calendar, which
+  Google returns with the events. The owner pointed out that it does not belong in a constant. A member
+  can see another time in their own Google Calendar, because its display time zone is a separate setting.
+- `lastDay` of an all-day event is included, while Google stores the day after.
+- The client gets no text of a Google error, and the log gets only its message.
+
+## 2026-12-28 12:02 — Step 2 works in production
+
+#604 was deployed at 11:49 UTC. The owner created, changed and deleted events, and Google notified
+cluster-helper of them. The Datadog logs of cluster-helper, without the event IDs:
+
+```
+11:52:25 📅 Family calendar event changed  change="created or updated" updated=11:52:24.132
+11:57:12 📅 Family calendar event changed  change="created or updated" updated=11:57:03.136
+11:59:27 📅 Family calendar event changed  change="deleted"
+```
+
+A change arrived 1–9 seconds after it was made.
+
 ## 2026-12-28 11:22 — Google and Vault are set up
 
 The owner created the calendar and the service account, shared the calendar and added both properties to
