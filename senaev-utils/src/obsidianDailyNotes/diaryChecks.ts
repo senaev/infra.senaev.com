@@ -131,8 +131,19 @@ export function diaryCheckLinkPath(habit: DiaryCheck, day: string): string {
     return heading === undefined ? target : `${target}#${heading}`;
 }
 
-/** Two missing orders are both Infinity, and Infinity - Infinity is NaN, so equal orders compare first. */
-function compareOrder(left: { order: number }, right: { order: number }): number {
+type OrderedHabit = { habit: DiaryCheck; order: number };
+
+/**
+ * By section, in the order of a day, as the daily note shows them, then by order. Two missing orders
+ * are both Infinity, and Infinity - Infinity is NaN, so equal orders compare first.
+ */
+function compareHabits(left: OrderedHabit, right: OrderedHabit): number {
+    const bySection = DIARY_CHECK_SECTIONS.indexOf(left.habit.section) - DIARY_CHECK_SECTIONS.indexOf(right.habit.section);
+
+    if (bySection !== 0) {
+        return bySection;
+    }
+
     return left.order === right.order ? 0 : left.order - right.order;
 }
 
@@ -146,7 +157,8 @@ export function hasDiaryCheck(frontmatter: ReminderNote['frontmatter']): boolean
 }
 
 /**
- * The habits defined by `notes`, sorted by order, then by note path. A note with an invalid
+ * The habits defined by `notes`, sorted by section (morning, day, evening), then by order, then by
+ * note path. A note with an invalid
  * definition, and a note whose property an earlier note already uses, is skipped and reported with
  * the property at fault.
  */
@@ -154,7 +166,7 @@ export function readDiaryChecks(
     notes: readonly ReminderNote[],
     onInvalidHabit: (path: string, property: string) => void
 ): DiaryCheck[] {
-    const habits: { habit: DiaryCheck; order: number }[] = [];
+    const habits: OrderedHabit[] = [];
     const properties = new Set<string>();
     const sorted = [...notes].sort((left, right) => left.path.localeCompare(right.path));
 
@@ -226,9 +238,9 @@ export function readDiaryChecks(
         });
     }
 
-    // A stable sort keeps the path order among habits with the same order.
+    // A stable sort keeps the path order among habits with the same section and order.
     return habits
-        .sort(compareOrder)
+        .sort(compareHabits)
         .map(({ habit }) => habit);
 }
 
