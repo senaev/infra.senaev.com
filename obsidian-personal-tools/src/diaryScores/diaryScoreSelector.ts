@@ -81,8 +81,12 @@ export function renderDiaryScoreSelector(
 			markSelected();
 
 			// Cleared, the property stays empty: the note shows a selector only for the scores it has.
-			void processFrontMatterWithoutScroll(app, dailyNote, (frontmatter: JsonObject) => {
-				frontmatter[metric.property] = next ?? null;
+			void processFrontMatterWithoutScroll({
+				app,
+				file: dailyNote,
+				change: (frontmatter: JsonObject) => {
+					frontmatter[metric.property] = next ?? null;
+				},
 			}).catch((error: unknown) => {
 				console.error('Could not save diary score', metric.property, error);
 				selected = previous;

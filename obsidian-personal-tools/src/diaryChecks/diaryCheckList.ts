@@ -71,8 +71,12 @@ export function renderDiaryCheckList(
 			value = next;
 			show();
 
-			void processFrontMatterWithoutScroll(app, dailyNote, (data: JsonObject) => {
-				data[habit.property] = next;
+			void processFrontMatterWithoutScroll({
+				app,
+				file: dailyNote,
+				change: (data: JsonObject) => {
+					data[habit.property] = next;
+				},
 			}).catch((error: unknown) => {
 				console.error('Could not save diary check', habit.property, error);
 				value = previous;

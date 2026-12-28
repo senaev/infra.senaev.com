@@ -10,8 +10,6 @@ export class QuietScrollNotes {
 	private readonly writing = new Map<string, number>();
 	private readonly quietUntil = new Map<string, number>();
 
-	constructor(private readonly now: () => number) {}
-
 	/** Runs `write` of the note at `path`, keeping the note quiet. */
 	async keepQuietDuring(path: string, write: () => Promise<void>): Promise<void> {
 		this.writing.set(path, (this.writing.get(path) ?? 0) + 1);
@@ -21,7 +19,7 @@ export class QuietScrollNotes {
 			const left = (this.writing.get(path) ?? 1) - 1;
 			if (left === 0) this.writing.delete(path);
 			else this.writing.set(path, left);
-			this.quietUntil.set(path, this.now() + QUIET_AFTER_WRITE_MS);
+			this.quietUntil.set(path, Date.now() + QUIET_AFTER_WRITE_MS);
 		}
 	}
 
@@ -30,7 +28,7 @@ export class QuietScrollNotes {
 
 		const until = this.quietUntil.get(path);
 		if (until === undefined) return false;
-		if (this.now() < until) return true;
+		if (Date.now() < until) return true;
 
 		this.quietUntil.delete(path);
 		return false;
