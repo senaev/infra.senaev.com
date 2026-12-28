@@ -34,7 +34,7 @@ export type FamilyCalendarWatcher = {
 export function createFamilyCalendarWatcher({
     api, webhookUrl, webhookToken,
 }: {
-    api: GoogleCalendarApi;
+    api: Pick<GoogleCalendarApi, 'listChanges' | 'openChannel' | 'closeChannel'>;
     webhookUrl: string;
     webhookToken: string;
 }): FamilyCalendarWatcher {

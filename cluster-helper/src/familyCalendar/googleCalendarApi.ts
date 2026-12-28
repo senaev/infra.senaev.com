@@ -10,8 +10,14 @@ const REQUEST_TIMEOUT_MS = 10 * MILLISECONDS_IN_SECOND;
 const MAX_EVENTS_PER_PAGE = 2500;
 /** No titles, places or guests: they are private, and nothing here needs them. */
 const EVENT_LIST_FIELDS = 'nextPageToken,nextSyncToken,items(id,status,created,updated)';
+const EVENT_DETAILS_FIELDS = 'nextPageToken,items(id,recurringEventId,summary,start,end,location,description,htmlLink)';
 
 export type CalendarEventChange = Pick<calendar_v3.Schema$Event, 'id' | 'status' | 'created' | 'updated'>;
+
+export type CalendarEventDetails = Pick<
+    calendar_v3.Schema$Event,
+    'id' | 'recurringEventId' | 'summary' | 'start' | 'end' | 'location' | 'description' | 'htmlLink'
+>;
 
 export type CalendarChanges = {
     events: CalendarEventChange[];
@@ -28,6 +34,15 @@ export type NotificationChannel = {
 export type GoogleCalendarApi = {
     /** With `null` it lists the whole calendar, to get the first sync token. */
     listChanges: (syncToken: string | null) => Promise<CalendarChanges>;
+    /** The events that overlap the time range, by start. A repeating event gives each of its occurrences. */
+    listEvents: (options: {
+        timeMin: Date;
+        timeMax: Date;
+        /** The times of the events are in this time zone. */
+        timeZone: string;
+        /** Google searches the text of the events. */
+        query: string | null;
+    }) => Promise<CalendarEventDetails[]>;
     openChannel: (options: { id: string; token: string; webhookUrl: string }) => Promise<NotificationChannel>;
     closeChannel: (channel: NotificationChannel) => Promise<void>;
 };
@@ -99,6 +114,32 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
 
                 pageToken = data.nextPageToken;
             }
+        },
+        listEvents: async ({
+            timeMin, timeMax, timeZone, query,
+        }) => {
+            const events: CalendarEventDetails[] = [];
+            let pageToken: string | undefined;
+
+            do {
+                const { data } = await client.events.list({
+                    calendarId,
+                    maxResults: MAX_EVENTS_PER_PAGE,
+                    fields: EVENT_DETAILS_FIELDS,
+                    singleEvents: true,
+                    orderBy: 'startTime',
+                    timeMin: timeMin.toISOString(),
+                    timeMax: timeMax.toISOString(),
+                    timeZone,
+                    ...query !== null && { q: query },
+                    ...pageToken !== undefined && { pageToken },
+                });
+
+                events.push(...data.items ?? []);
+                pageToken = data.nextPageToken ?? undefined;
+            } while (pageToken !== undefined);
+
+            return events;
         },
         openChannel: async ({
             id, token, webhookUrl,
