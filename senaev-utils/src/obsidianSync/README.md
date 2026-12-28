@@ -11,7 +11,8 @@ The reasons are in the [project](../../../projects/2026-12-23-12-29-own-obsidian
 One server holds the vault. Every device, a Mac or a phone, is an equal client with a full copy.
 Devices never talk to each other.
 
-- **The server** gives every change a number and refuses a write that is based on an old version.
+- **The server** gives every change a number. It accepts a new version of a file only from a device that has
+  already seen the latest one, so no device can erase an edit that it does not know about.
 - **The client** finds what changed, sends and receives files, and resolves conflicts.
 
 ```mermaid
@@ -66,8 +67,15 @@ never syncs. If it is lost, the device does its first sync again and deletes not
    reads and hashes only files with another modification time.
 2. It sends each file with the state ID and the version that it replaces.
 3. If that version is still the latest one, the server saves the file and answers with the new version.
-4. Otherwise the server answers `409` and changes nothing. The device gets the new version, resolves the
-   conflict and sends the result.
+4. Otherwise another device was first. The server answers `409` and changes nothing. The device gets the latest
+   version, resolves the conflict and sends the result.
+
+For example, the Mac and the phone both have version 10 of a note and edit it offline:
+
+1. The Mac connects first and replaces version 10. The server saves its text as version 11.
+2. The phone also wants to replace version 10, but the latest one is 11, so the server refuses.
+3. The phone downloads version 11, merges it with its own edit, and replaces version 11.
+4. The server saves the result as version 12, and the Mac downloads it. Both have both edits.
 
 ## Reconciliation
 
