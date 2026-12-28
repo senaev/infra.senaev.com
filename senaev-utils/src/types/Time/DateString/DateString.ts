@@ -45,6 +45,15 @@ export function utcDateToDateString(date: Date): DateString {
     return date.toISOString().slice(0, 10);
 }
 
+/** The day `days` days after `day`, or before it when `days` is negative. */
+export function shiftDateString(day: DateString, days: number): DateString {
+    const date = dateStringToUtcDate(day);
+
+    date.setUTCDate(date.getUTCDate() + days);
+
+    return utcDateToDateString(date);
+}
+
 /** Today in the given time zone, e.g. `Europe/Madrid`. */
 export function todayDateString(timeZone: string): DateString {
     const now = new Date();

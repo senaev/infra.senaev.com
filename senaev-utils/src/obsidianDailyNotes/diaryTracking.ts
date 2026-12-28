@@ -1,8 +1,6 @@
 import { isBoolean } from '../types/Boolean';
 import { isInteger } from '../types/Number/Integer';
-import {
-    type DateString, dateStringToUtcDate, utcDateToDateString,
-} from '../types/Time/DateString/DateString';
+import { type DateString, shiftDateString } from '../types/Time/DateString/DateString';
 import type { JsonObject } from '../types/Object/JsonObject';
 
 import { noteName } from './dailyReminders';
@@ -120,15 +118,7 @@ export function localTime(timeZone: string, now: Date): { date: DateString; hour
 
 /** `count` days before `day`, oldest first, without `day` itself. */
 export function previousDays(day: DateString, count: number): DateString[] {
-    const start = dateStringToUtcDate(day);
-
-    return Array.from({ length: count }, (_, index) => {
-        const date = new Date(start);
-
-        date.setUTCDate(date.getUTCDate() - (count - index));
-
-        return utcDateToDateString(date);
-    });
+    return Array.from({ length: count }, (_, index) => shiftDateString(day, index - count));
 }
 
 /**
