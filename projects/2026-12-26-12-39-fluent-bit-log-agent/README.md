@@ -100,15 +100,21 @@ lines. No text is lost, but a JSON line split in this way cannot be parsed. The 
 
 - [x] Gateway: add the two processors, `service.name` and `k8s.deployment.name`. Compare with real rows of
   the old agent in ClickHouse. Records of the old agent must not change.
-- [ ] Add Fluent Bit 5.2.2 or newer as a DaemonSet, on firstvds only; remove `otel-agent` from that node.
+- [x] Add Fluent Bit 5.2.2 or newer as a DaemonSet, on firstvds only; remove `otel-agent` from that node.
   Use the image `ghcr.io/fluent/fluent-bit`: senaev-media cannot download from Docker Hub.
   - It needs the certificate `otel-agent-tls` mounted as a directory, the label that the NetworkPolicy of
     the gateway allows, the right to read pods, and the same `exclude` list as today.
   - It has its own storage folder and starts at the end of the files.
-- [ ] Watch firstvds for 24 hours and compare with the numbers above.
-- [ ] Move the other nodes, the home nodes one at a time.
+- [x] Watch firstvds for 24 hours and compare with the numbers above. Result: no restarts, and the node
+  reads 12 MB/s instead of 60 ([worklog](project-worklog.md)).
+- [ ] Move all the other nodes together (decision of the owner). The change does not touch their network.
+- [ ] After 2026-12-29 22:38 UTC, when the first client certificate of the running agents has expired, check
+  that the logs still arrive.
 - [ ] Choose the memory limit from the measured use. Remove `otel-agent` and its storage folders on the
   nodes; ask the owner before deleting them. Update the section "Telemetry" in `AGENTS.md`.
+- [ ] Remove the prefix `docker.io/` from `container.image.name` in the gateway: the old agent did not have it.
+- [ ] At the end, after some days on all nodes, compare the logs in ClickHouse with those in Datadog, which
+  has its own agent, to make sure that Fluent Bit loses nothing (asked by the owner).
 
 A short gap or some duplicates in the logs during the change are acceptable for the owner. If Fluent Bit
 fails, the way back is `otel-agent` on that node: its storage folder stays until the last step.
