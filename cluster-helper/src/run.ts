@@ -204,6 +204,7 @@ export async function run(): Promise<void> {
         credentials: certificates.credentials,
         alertingHeartbeatMonitor,
         obsidianSyncApi,
+        familyCalendarApi,
         jobSearchRound,
         diaryTrackingItemsReminder,
         publicRoutes,

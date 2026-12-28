@@ -47,8 +47,8 @@ function withLocalTime(event: FamilyCalendarEvent): FamilyCalendarEvent {
 }
 
 /**
- * The simplified list for the MCP tool: whole days in the time zone of the calendar, and local times
- * without a UTC offset. Other code uses `listFamilyCalendarEvents`, which is exact.
+ * The simplified list to show to a person or an LLM: whole days in the time zone of the calendar, and
+ * local times without a UTC offset. For calculations use `listFamilyCalendarEvents`, which is exact.
  */
 export async function listFamilyCalendarEventsOfDays(
     api: Pick<GoogleCalendarApi, 'listEvents'>,

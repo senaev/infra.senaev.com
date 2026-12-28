@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-28 21:45 — The events go into the morning Telegram message
+
+Asked by the owner: the daily overview in the family chat also lists the events of today and tomorrow.
+Chosen by the agent, to be approved with the pull request:
+
+- A row has only the time and the title, no place or description.
+- When Google fails, the message is still sent and says that the calendar did not load.
+- cluster-helper no longer logs the text of the message, because the titles are private.
+
 ## 2026-12-28 14:26 — The first API is one read-only MCP tool
 
 Decided by the owner in the chat, after the agent showed a design with list, create, update and delete:
