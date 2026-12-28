@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-28 10:23 — The engine syncs changes on one side (2.2c)
+
+`syncVault` compares the three states of every path, chooses what both sides must have, changes the side that
+differs, and then stores the last synced state. Tested with two devices and a server in memory: the scenarios A
+and F1–F5.
+
+- A conflict and a new state ID are not supported yet: such a path, or the whole sync, is reported and nothing
+  changes.
+- Files are hashed with Web Crypto, because Obsidian on Android has no `node:crypto`.
+- The device storage reads the text of one file at a time, not all texts at start.
+
 ## 2026-12-28 10:20 — 2.1c is ready
 
 Settings are merged by key, or by item for a list. Plain text is merged like a note. Any other file gets a
