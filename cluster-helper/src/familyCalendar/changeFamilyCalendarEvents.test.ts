@@ -70,6 +70,34 @@ describe('createFamilyCalendarEvent', () => {
             time: VISIT_TIME,
         });
     });
+
+    it('returns the time in the zone of the calendar when the event has another one', async () => {
+        api.createEvent.mockResolvedValue({
+            ...VISIT,
+            start: {
+                dateTime: '2026-12-30T04:50:00-05:00',
+                timeZone: 'America/New_York',
+            },
+            end: {
+                dateTime: '2026-12-30T05:20:00-05:00',
+                timeZone: 'America/New_York',
+            },
+        });
+
+        const event = await createFamilyCalendarEvent(api, {
+            title: 'Visit',
+            time: {
+                type: 'timed',
+                start: '2026-12-30T04:50:00',
+                end: '2026-12-30T05:20:00',
+                timeZone: 'America/New_York',
+            },
+            location: null,
+            description: null,
+        });
+
+        expect(event.time).toEqual(VISIT_TIME);
+    });
 });
 
 describe('updateFamilyCalendarEvent', () => {
