@@ -21,13 +21,16 @@ beforeEach(() => {
 
 describe('family-calendar-list_events', () => {
     it('returns the events of the days', async () => {
-        listEvents.mockResolvedValue([
-            {
-                id: 'a',
-                start: { date: '2026-12-30' },
-                end: { date: '2026-12-31' },
-            },
-        ]);
+        listEvents.mockResolvedValue({
+            events: [
+                {
+                    id: 'a',
+                    start: { date: '2026-12-30' },
+                    end: { date: '2026-12-31' },
+                },
+            ],
+            timeZone: 'Europe/Madrid',
+        });
 
         const reply = await call('list_events', {
             from: '2026-12-30',

@@ -15,9 +15,7 @@ import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 import { logger } from '../logger';
 
 import type { GoogleCalendarApi } from './googleCalendarApi';
-import {
-    FAMILY_CALENDAR_TIME_ZONE, type FamilyCalendarEventsQuery, listFamilyCalendarEvents,
-} from './listFamilyCalendarEvents';
+import { type FamilyCalendarEventsQuery, listFamilyCalendarEvents } from './listFamilyCalendarEvents';
 
 const MAX_DAYS = 366;
 const MAX_QUERY_LENGTH = 200;
@@ -25,7 +23,8 @@ const MAX_QUERY_LENGTH = 200;
 const LIST_EVENTS_DEFINITION: ToolDefinition = {
     title: 'List the family calendar events',
     description: [
-        `Lists the events of the shared family calendar from one day to another, by start. Days and times are in ${FAMILY_CALENDAR_TIME_ZONE}.`,
+        'Lists the events of the shared family calendar from one day to another, by start.',
+        'Days and times are in the time zone of the calendar, which each timed event names.',
         'An event that only partly overlaps the days is also listed.',
         'A repeating event is listed once for each occurrence, and all of them have the same seriesId.',
         'The time of an event is "timed" with start and end, or "allDay" with firstDay and lastDay, both included.',

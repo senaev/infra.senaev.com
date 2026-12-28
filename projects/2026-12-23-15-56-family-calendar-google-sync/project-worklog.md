@@ -9,8 +9,9 @@ Decided by the owner in the chat, after the agent showed a design with list, cre
 
 Chosen by the agent, to be approved with the pull request:
 
-- The tool takes days, not times, and answers in Europe/Madrid. The time zone of a member's Google
-  Calendar can differ, and then the same event shows another time there.
+- The tool takes days, not times, and answers in the time zone from the settings of the calendar, which
+  Google returns with the events. The owner pointed out that it does not belong in a constant. A member
+  can see another time in their own Google Calendar, because its display time zone is a separate setting.
 - `lastDay` of an all-day event is included, while Google stores the day after.
 - The client gets no text of a Google error, and the log gets only its message.
 
