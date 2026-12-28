@@ -62,7 +62,7 @@ describe('createGoogleCalendarApi', () => {
     it.each([
         [
             'private-key-text',
-            /^The Google service account key is not valid JSON$/,
+            /^The Google service account key is not a JSON object$/,
         ],
         [
             '{"private_key":"private-key-text"}',

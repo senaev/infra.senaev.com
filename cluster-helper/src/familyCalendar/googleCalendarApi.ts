@@ -3,6 +3,7 @@ import {
 } from '@googleapis/calendar';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
+import { parseJsonObject } from 'senaev-utils/src/utils/Object/parseJsonObject/parseJsonObject';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 const REQUEST_TIMEOUT_MS = 10 * MILLISECONDS_IN_SECOND;
@@ -37,16 +38,13 @@ export function isExpiredSyncTokenError(error: unknown): boolean {
 }
 
 function parseServiceAccountKey(serviceAccountKey: string): { email: string; privateKey: string } {
-    let key: unknown;
+    const key = parseJsonObject(serviceAccountKey);
 
-    try {
-        key = JSON.parse(serviceAccountKey);
-    } catch {
-        // The error of JSON.parse quotes its input, which is a private key.
-        throw new Error('The Google service account key is not valid JSON');
+    if (key === null) {
+        throw new Error('The Google service account key is not a JSON object');
     }
 
-    if (!isObject(key) || !isString(key.client_email) || !isString(key.private_key)) {
+    if (!isString(key.client_email) || !isString(key.private_key)) {
         throw new Error('The Google service account key has no client_email or private_key');
     }
 
