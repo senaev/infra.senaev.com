@@ -8,11 +8,12 @@ import {
     type DateString, isDateString,
 } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { isTimeOfDayString } from 'senaev-utils/src/types/Time/TimeOfDayString/TimeOfDayString';
+import { WEEKDAYS } from 'senaev-utils/src/types/Time/Weekday/Weekday';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import type { NewFamilyCalendarEvent } from './changeFamilyCalendarEvents';
 import {
-    type EventRepeat, REPEAT_PERIODS, toRecurrenceRule, WEEKDAYS,
+    type EventRepeat, REPEAT_PERIODS, toRecurrenceRule,
 } from './eventRepeat';
 import type { FamilyCalendarEventTime } from './listFamilyCalendarEvents';
 

@@ -1,6 +1,9 @@
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { type DateString, dateStringToUtcDate } from 'senaev-utils/src/types/Time/DateString/DateString';
+import {
+    getWeekdayCode, type Weekday, WEEKDAYS,
+} from 'senaev-utils/src/types/Time/Weekday/Weekday';
 import { formatDateInTimeZone } from 'senaev-utils/src/utils/Date/formatDateInTimeZone/formatDateInTimeZone';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
@@ -16,19 +19,6 @@ const FREQUENCIES = {
 export type RepeatPeriod = keyof typeof FREQUENCIES;
 
 export const REPEAT_PERIODS = getObjectKeys(FREQUENCIES);
-
-/** From Sunday, like `Date.getUTCDay`. */
-export const WEEKDAYS = [
-    'sunday',
-    'monday',
-    'tuesday',
-    'wednesday',
-    'thursday',
-    'friday',
-    'saturday',
-] as const;
-
-export type Weekday = (typeof WEEKDAYS)[number];
 
 /** The simplified form of the rule of a repeating event, for the MCP tools. */
 export type EventRepeat = {
@@ -77,7 +67,7 @@ export function toRecurrenceRule({
     ];
 
     if (weekdays.length > 0) {
-        parts.push(`BYDAY=${weekdays.map((weekday) => weekday.slice(0, 2).toUpperCase()).join(',')}`);
+        parts.push(`BYDAY=${weekdays.map(getWeekdayCode).join(',')}`);
     }
 
     if (until !== null) {
