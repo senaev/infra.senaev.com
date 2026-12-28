@@ -85,7 +85,11 @@ describe('syncVault', () => {
         },
         {
             name: 'A2, A3: sends an edit to the other device',
-            changeMac: (mac: MemorySyncDevice) => mac.edit('note.md', 'Y', 2),
+            changeMac: (mac: MemorySyncDevice) => mac.edit({
+                path: 'note.md',
+                text: 'Y',
+                modifiedAt: 2,
+            }),
             changePhone: doNothing,
             contents: { 'note.md': 'Y' },
             macActions: ['uploaded note.md'],
@@ -93,7 +97,11 @@ describe('syncVault', () => {
         },
         {
             name: 'A4, A5, F2: sends a new file in new folders, the folders first',
-            changeMac: (mac: MemorySyncDevice) => mac.edit('a/b/new.png', 'new', 2),
+            changeMac: (mac: MemorySyncDevice) => mac.edit({
+                path: 'a/b/new.png',
+                text: 'new',
+                modifiedAt: 2,
+            }),
             changePhone: doNothing,
             contents: {
                 'note.md': 'X',
@@ -123,12 +131,28 @@ describe('syncVault', () => {
         {
             name: 'A8, A9: sends nothing for the same edit and the same new file on both sides',
             changeMac: (mac: MemorySyncDevice) => {
-                mac.edit('note.md', 'Y', 2);
-                mac.edit('new.md', 'new', 2);
+                mac.edit({
+                    path: 'note.md',
+                    text: 'Y',
+                    modifiedAt: 2,
+                });
+                mac.edit({
+                    path: 'new.md',
+                    text: 'new',
+                    modifiedAt: 2,
+                });
             },
             changePhone: (phone: MemorySyncDevice) => {
-                phone.edit('note.md', 'Y', 3);
-                phone.edit('new.md', 'new', 3);
+                phone.edit({
+                    path: 'note.md',
+                    text: 'Y',
+                    modifiedAt: 3,
+                });
+                phone.edit({
+                    path: 'new.md',
+                    text: 'new',
+                    modifiedAt: 3,
+                });
             },
             contents: {
                 'note.md': 'Y',
@@ -150,7 +174,11 @@ describe('syncVault', () => {
         },
         {
             name: 'A12: sends nothing when only the modification time is new',
-            changeMac: (mac: MemorySyncDevice) => mac.edit('note.md', 'X', 2),
+            changeMac: (mac: MemorySyncDevice) => mac.edit({
+                path: 'note.md',
+                text: 'X',
+                modifiedAt: 2,
+            }),
             changePhone: doNothing,
             contents: { 'note.md': 'X' },
             macActions: [],
@@ -158,7 +186,11 @@ describe('syncVault', () => {
         },
         {
             name: 'A13: sends an empty file, not a deletion',
-            changeMac: (mac: MemorySyncDevice) => mac.edit('note.md', '', 2),
+            changeMac: (mac: MemorySyncDevice) => mac.edit({
+                path: 'note.md',
+                text: '',
+                modifiedAt: 2,
+            }),
             changePhone: doNothing,
             contents: { 'note.md': '' },
             macActions: ['uploaded note.md'],
@@ -186,7 +218,11 @@ describe('syncVault', () => {
             name: 'replaces a file with a folder',
             changeMac: (mac: MemorySyncDevice) => {
                 mac.remove('note.md');
-                mac.edit('note.md/file.md', 'new', 2);
+                mac.edit({
+                    path: 'note.md/file.md',
+                    text: 'new',
+                    modifiedAt: 2,
+                });
             },
             changePhone: doNothing,
             contents: {
@@ -206,7 +242,11 @@ describe('syncVault', () => {
         changeMac, changePhone, contents, macActions, phoneActions,
     }) => {
         const result = await syncAfterChanges({
-            prepare: (mac) => mac.edit('note.md', 'X', 1),
+            prepare: (mac) => mac.edit({
+                path: 'note.md',
+                text: 'X',
+                modifiedAt: 1,
+            }),
             changeMac,
             changePhone,
         });
@@ -238,7 +278,11 @@ describe('syncVault', () => {
         {
             name: 'F4: keeps a deleted folder with a new file from the other device',
             changeMac: (mac: MemorySyncDevice) => mac.remove('a'),
-            changePhone: (phone: MemorySyncDevice) => phone.edit('a/b/new.md', 'new', 2),
+            changePhone: (phone: MemorySyncDevice) => phone.edit({
+                path: 'a/b/new.md',
+                text: 'new',
+                modifiedAt: 2,
+            }),
             contents: {
                 a: null,
                 'a/b': null,
@@ -258,7 +302,11 @@ describe('syncVault', () => {
         },
         {
             name: 'F4: the same when the new file is on the server first',
-            changeMac: (mac: MemorySyncDevice) => mac.edit('a/b/new.md', 'new', 2),
+            changeMac: (mac: MemorySyncDevice) => mac.edit({
+                path: 'a/b/new.md',
+                text: 'new',
+                modifiedAt: 2,
+            }),
             changePhone: (phone: MemorySyncDevice) => phone.remove('a'),
             contents: {
                 a: null,
@@ -277,7 +325,11 @@ describe('syncVault', () => {
             name: 'replaces a folder with a file',
             changeMac: (mac: MemorySyncDevice) => {
                 mac.remove('a');
-                mac.edit('a', 'file', 2);
+                mac.edit({
+                    path: 'a',
+                    text: 'file',
+                    modifiedAt: 2,
+                });
             },
             changePhone: doNothing,
             contents: { a: 'file' },
@@ -296,7 +348,11 @@ describe('syncVault', () => {
         changeMac, changePhone, contents, macActions, phoneActions,
     }) => {
         const result = await syncAfterChanges({
-            prepare: (mac) => mac.edit('a/b/note.md', 'X', 1),
+            prepare: (mac) => mac.edit({
+                path: 'a/b/note.md',
+                text: 'X',
+                modifiedAt: 1,
+            }),
             changeMac,
             changePhone,
         });
@@ -314,11 +370,19 @@ describe('syncVault', () => {
             device, edit, remove, takeActions,
         } = createMemorySyncDevice();
 
-        edit('note.md', 'X', 1);
+        edit({
+            path: 'note.md',
+            text: 'X',
+            modifiedAt: 1,
+        });
         await syncVault(device, server);
         remove('note.md');
         await syncVault(device, server);
-        edit('note.md', 'X', 2);
+        edit({
+            path: 'note.md',
+            text: 'X',
+            modifiedAt: 2,
+        });
         await syncVault(device, server);
 
         const actions = takeActions();
@@ -333,10 +397,22 @@ describe('syncVault', () => {
     it('reads only the files with another modification time', async () => {
         const { readPaths } = await syncAfterChanges({
             prepare: (mac) => {
-                mac.edit('changed.md', 'X', 1);
-                mac.edit('same.md', 'X', 1);
+                mac.edit({
+                    path: 'changed.md',
+                    text: 'X',
+                    modifiedAt: 1,
+                });
+                mac.edit({
+                    path: 'same.md',
+                    text: 'X',
+                    modifiedAt: 1,
+                });
             },
-            changeMac: (mac) => mac.edit('changed.md', 'Y', 2),
+            changeMac: (mac) => mac.edit({
+                path: 'changed.md',
+                text: 'Y',
+                modifiedAt: 2,
+            }),
             changePhone: doNothing,
         });
 
@@ -348,9 +424,21 @@ describe('syncVault', () => {
         const mac = createMemorySyncDevice();
         const phone = createMemorySyncDevice();
 
-        mac.edit('note.md', 'from mac', 1);
-        phone.edit('note.md', 'from phone', 2);
-        phone.edit('other.md', 'other', 2);
+        mac.edit({
+            path: 'note.md',
+            text: 'from mac',
+            modifiedAt: 1,
+        });
+        phone.edit({
+            path: 'note.md',
+            text: 'from phone',
+            modifiedAt: 2,
+        });
+        phone.edit({
+            path: 'other.md',
+            text: 'other',
+            modifiedAt: 2,
+        });
         await syncVault(mac.device, server);
         await syncVault(phone.device, server);
         await syncVault(phone.device, server);
