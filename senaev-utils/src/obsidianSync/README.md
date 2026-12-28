@@ -115,7 +115,8 @@ uses, first by lines and then by words:
 2. A line that only one side changed, added or deleted: take that change.
 3. A line that both sides changed: compare its words in the same way. If they changed different words, the
    result is one line with both edits.
-4. If they changed the same words, **keep both lines**, the server one first.
+4. If they changed the same words, **keep both lines**, the server one first. The same if lines were also added or
+   deleted right there, because then it is not clear which lines belong together.
 5. A line that one side changed and the other deleted stays, with the change.
 
 If both sides created the note, there is no last synced text. Then equal lines are kept once, and different lines

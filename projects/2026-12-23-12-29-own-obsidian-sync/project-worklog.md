@@ -12,8 +12,10 @@ An example showed that diff-match-patch can lose the server edit without reporti
 local "Meet on Tuesday" and the server "Meet on Friday" it made "Meet on Tuesday". Six methods were compared on
 examples and on 20,000 random merges. The results are in the README.
 
-Chosen by the agent, for the owner's review: `diff3` by lines, then by words, and both lines stay when the same
-words changed. reconcile-text is made for this case, but it can glue lines together and move words to another line, and
+Then the owner chose `diff3` by lines, then by words, where both lines stay when the same words changed. No code
+changes, this merge included, until the description of the sync is finished.
+
+Notes of the agent: reconcile-text is made for this case, but it can glue lines together and move words to another line, and
 it ships WebAssembly. The first sync of a device still takes one version of a note: merging a vault that
 is months old would bring back old lines in every note.
 
