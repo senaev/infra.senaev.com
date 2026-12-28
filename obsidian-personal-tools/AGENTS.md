@@ -27,8 +27,8 @@ New frontmatter properties join the words of a part with `_` and the parts with 
 - Register every listener with the `this.register*` helpers, so unload leaves nothing behind.
 - No network calls and no telemetry.
 - senaev-utils is linked by path (`file:../senaev-utils`): a change there is in the next build.
-- A daily note widget writes the frontmatter with `processFrontMatterWithoutScroll`
-  (`src/dailyNote/frontmatterWriteWithoutScroll.ts`), or the editor scrolls to the cursor after a tap.
+- A daily note widget writes the frontmatter with `processFrontMatterFromWidget`
+  (`src/dailyNote/processFrontMatterFromWidget.ts`), or the editor scrolls to the cursor after a tap.
 - Write edited reminders with `serializeReminder` to apply the default field order and spacing.
   Preserve unchanged reminder data, including indentation and block IDs.
 

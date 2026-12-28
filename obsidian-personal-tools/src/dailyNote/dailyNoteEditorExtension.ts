@@ -3,7 +3,6 @@ import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/v
 import { EditorState, Extension, RangeSetBuilder, StateField } from '@codemirror/state';
 import { formatDailyNoteBasename, getDailyNoteDate } from './dailyNotePath';
 import { keepTapsFromEditor } from './keepTapsFromEditor';
-import { keepScrollOnWidgetWrites } from './frontmatterWriteWithoutScroll';
 import {
 	renderDailyNoteFooterContent,
 	renderDailyNoteHeaderContent,
@@ -207,5 +206,5 @@ export function createDailyNoteEditorExtension(context: WidgetContext): Extensio
 		provide: (f) => EditorView.decorations.from(f),
 	});
 
-	return [field, keepScrollOnWidgetWrites];
+	return field;
 }

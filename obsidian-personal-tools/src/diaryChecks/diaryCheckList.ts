@@ -6,7 +6,7 @@ import {
 	type DiaryCheckValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
-import { processFrontMatterWithoutScroll } from '../dailyNote/frontmatterWriteWithoutScroll';
+import { processFrontMatterFromWidget } from '../dailyNote/processFrontMatterFromWidget';
 import { renderNoteLabel } from '../dailyNote/noteLabel';
 import { DIARY_CHECK_CANCELLED_COLOR, DIARY_CHECK_DONE_COLOR } from './diaryCheckColors';
 
@@ -71,7 +71,7 @@ export function renderDiaryCheckList(
 			value = next;
 			show();
 
-			void processFrontMatterWithoutScroll({
+			void processFrontMatterFromWidget({
 				app,
 				file: dailyNote,
 				change: (data: JsonObject) => {
