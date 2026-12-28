@@ -7,6 +7,7 @@ import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInte
 import {
     type DateString, dateStringToUtcDate, isDateString,
 } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { isTimeOfDayString } from 'senaev-utils/src/types/Time/TimeOfDayString/TimeOfDayString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import {
@@ -17,7 +18,6 @@ const MAX_TITLE_LENGTH = 500;
 const MAX_LOCATION_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 8000;
 const MAX_INTERVAL = 100;
-const TIME_OF_DAY = /^(?:[01]\d|2[0-3]):[0-5]\d$/u;
 
 /** Without a time zone: the times are local in the time zone of the calendar. */
 export type LocalEventTime =
@@ -153,7 +153,7 @@ function requiredLocalTime(args: ToolArguments, key: string): string {
         ...rest
     ] = value.split('T');
 
-    if (!isDateString(day) || !TIME_OF_DAY.test(timeOfDay) || rest.length > 0) {
+    if (!isDateString(day) || !isTimeOfDayString(timeOfDay) || rest.length > 0) {
         throw invalidArguments(`"${key}" must be a real local time in YYYY-MM-DDTHH:mm format, without a time zone`);
     }
 
