@@ -7,6 +7,8 @@ writes the vault through the store, which keeps files in memory for 1 second. St
 merge rules are ready (2.1), the client engine is next (2.2). Every case that the engine must handle is in
 [2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
+**Start here:** [how the sync works](2026-12-28-09-04-how-sync-works.md), a short description of the final state.
+
 ## Goal
 
 Today the `obsidian-sync` container is one more client of the paid Obsidian Sync service: it runs

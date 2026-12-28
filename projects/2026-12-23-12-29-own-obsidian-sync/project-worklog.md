@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-28 09:04 — A short description of the sync
+
+Asked by the owner: [one short document](2026-12-28-09-04-how-sync-works.md) about the whole sync. The owner
+reviews it before the implementation continues, so step 2.2c waits for that.
+
 ## 2026-12-26 20:17 — Existing solutions checked again, the design is simpler
 
 The owner asked whether we invent something that is already solved. Checked again: Self-hosted LiveSync now has
