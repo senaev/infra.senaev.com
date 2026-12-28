@@ -9,6 +9,7 @@ import {
 } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { isTimeOfDayString } from 'senaev-utils/src/types/Time/TimeOfDayString/TimeOfDayString';
 import { WEEKDAYS } from 'senaev-utils/src/types/Time/Weekday/Weekday';
+import { parseDateInTimeZone } from 'senaev-utils/src/utils/Date/parseDateInTimeZone/parseDateInTimeZone';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 import { getObjectValues } from 'senaev-utils/src/utils/Object/getObjectValues';
 
@@ -161,6 +162,10 @@ export const UPDATE_EVENT_DEFINITION: ToolDefinition = {
     description: [
         'Changes an event of the shared family calendar for the whole family. Send only the fields to change.',
         'A series cannot get a new time: delete it and create a new one, if the user agrees.',
+        'A change of a series can overwrite or remove the occurrences that were changed separately.',
+        'Before it, list the events of the series, and if there are such occurrences, tell the user which ones and ask.',
+        'A title, location or description that is sent for the series replaces their own one.',
+        'A new "repeat" removes the ones whose original day, which is in their id, is not in the new rule, also when they were moved to another day.',
         'Returns the changed event.',
     ].join(' '),
     inputSchema: {
@@ -222,7 +227,10 @@ export function requiredDay(args: ToolArguments, key: string): DateString {
     return value;
 }
 
-function requiredLocalTime(args: ToolArguments, key: string): string {
+/** With the seconds, because Google requires them. */
+function requiredLocalTime({
+    args, key, timeZone,
+}: { args: ToolArguments; key: string; timeZone: string }): string {
     const value = requiredString(args, key);
     const [
         day,
@@ -234,7 +242,14 @@ function requiredLocalTime(args: ToolArguments, key: string): string {
         throw invalidArguments(`"${key}" must be a real local time in YYYY-MM-DDTHH:mm format, without a time zone`);
     }
 
-    return value;
+    const localTime = `${value}:00`;
+
+    // Google would move such a time, and the event could get no length.
+    if (parseDateInTimeZone(localTime, timeZone) === null) {
+        throw invalidArguments(`"${key}" does not exist in the time zone ${timeZone}: the clocks skip this time on that day`);
+    }
+
+    return localTime;
 }
 
 function readTime(input: ToolArguments, timeZone: string): FamilyCalendarEventTime {
@@ -253,8 +268,16 @@ function readTime(input: ToolArguments, timeZone: string): FamilyCalendarEventTi
             'start',
             'end',
         ]);
-        const start = requiredLocalTime(args, 'start');
-        const end = requiredLocalTime(args, 'end');
+        const start = requiredLocalTime({
+            args,
+            key: 'start',
+            timeZone,
+        });
+        const end = requiredLocalTime({
+            args,
+            key: 'end',
+            timeZone,
+        });
 
         if (end <= start) {
             throw invalidArguments('"end" must be after "start"');
@@ -262,9 +285,8 @@ function readTime(input: ToolArguments, timeZone: string): FamilyCalendarEventTi
 
         return {
             type,
-            // Google requires the seconds.
-            start: `${start}:00`,
-            end: `${end}:00`,
+            start,
+            end,
             timeZone,
         };
     }
