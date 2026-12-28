@@ -8,6 +8,7 @@ import type { CalendarEventDetails, GoogleCalendarApi } from './googleCalendarAp
 export const FAMILY_CALENDAR_TIME_ZONE = 'Europe/Madrid';
 
 const LOCAL_MINUTE_LENGTH = 'YYYY-MM-DDTHH:mm'.length;
+const LOCAL_SECOND_LENGTH = 'YYYY-MM-DDTHH:mm:ss'.length;
 
 export type FamilyCalendarEventTime =
     /** `start` and `end` are the local time in `timeZone`, `YYYY-MM-DDTHH:mm`. */
@@ -78,13 +79,13 @@ function toFamilyCalendarEvent(event: CalendarEventDetails): FamilyCalendarEvent
     };
 }
 
-function isWithinDays(time: FamilyCalendarEventTime, from: DateString, to: DateString): boolean {
-    if (time.type === 'allDay') {
-        return time.firstDay <= to && time.lastDay >= from;
-    }
+/** Compares the local days and times as strings. The end of an all-day event is the day after it. */
+function isWithinDays({ start, end }: CalendarEventDetails, { from, to }: Pick<FamilyCalendarEventsQuery, 'from' | 'to'>): boolean {
+    const localStart = start?.dateTime ?? start?.date ?? '';
+    const localEnd = (end?.dateTime ?? end?.date ?? '').slice(0, LOCAL_SECOND_LENGTH);
 
     // An event that ends at midnight is not an event of the day that starts then.
-    return time.start.slice(0, from.length) <= to && (time.start >= from || time.end > `${from}T00:00`);
+    return localStart.slice(0, to.length) <= to && (localStart >= from || localEnd > `${from}T00:00:00`);
 }
 
 /** The events of the days from `from` to `to` in `FAMILY_CALENDAR_TIME_ZONE`, by start. */
@@ -103,6 +104,9 @@ export async function listFamilyCalendarEvents(
     });
 
     return events
-        .map((event) => toFamilyCalendarEvent(event))
-        .filter(({ time }) => isWithinDays(time, from, to));
+        .filter((event) => isWithinDays(event, {
+            from,
+            to,
+        }))
+        .map((event) => toFamilyCalendarEvent(event));
 }

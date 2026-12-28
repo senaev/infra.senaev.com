@@ -7,17 +7,15 @@ import { listFamilyCalendarEvents } from './listFamilyCalendarEvents';
 
 const listEvents = vi.fn<GoogleCalendarApi['listEvents']>();
 
-function timedEvent(id: string, start: string, end: string): CalendarEventDetails {
+function timed(start: string, end: string): Pick<CalendarEventDetails, 'start' | 'end'> {
     return {
-        id,
-        start: { dateTime: `${start}:00+01:00` },
-        end: { dateTime: `${end}:00+01:00` },
+        start: { dateTime: `${start}+01:00` },
+        end: { dateTime: `${end}+01:00` },
     };
 }
 
-function allDayEvent(id: string, start: string, end: string): CalendarEventDetails {
+function allDay(start: string, end: string): Pick<CalendarEventDetails, 'start' | 'end'> {
     return {
-        id,
         start: { date: start },
         end: { date: end },
     };
@@ -31,11 +29,13 @@ describe('listFamilyCalendarEvents', () => {
     it('returns the timed and the all-day events', async () => {
         listEvents.mockResolvedValue([
             {
-                ...allDayEvent('camp', '2026-12-29', '2026-12-31'),
+                ...allDay('2026-12-29', '2026-12-31'),
+                id: 'camp',
                 summary: 'Camp',
             },
             {
-                ...timedEvent('visit_20261230', '2026-12-30T10:50', '2026-12-30T11:20'),
+                ...timed('2026-12-30T10:50:00', '2026-12-30T11:20:00'),
+                id: 'visit_20261230',
                 recurringEventId: 'visit',
                 summary: 'Visit',
                 location: 'Medical center',
@@ -89,13 +89,34 @@ describe('listFamilyCalendarEvents', () => {
 
     it('leaves out the events of the days around the range', async () => {
         listEvents.mockResolvedValue([
-            allDayEvent('all day before', '2026-12-29', '2026-12-30'),
-            timedEvent('until midnight', '2026-12-29T22:00', '2026-12-30T00:00'),
-            timedEvent('over midnight', '2026-12-29T23:00', '2026-12-30T01:00'),
-            timedEvent('at midnight without a duration', '2026-12-30T00:00', '2026-12-30T00:00'),
-            timedEvent('last minute', '2026-12-30T23:59', '2026-12-31T01:00'),
-            timedEvent('next midnight', '2026-12-31T00:00', '2026-12-31T01:00'),
-            allDayEvent('all day after', '2026-12-31', '2027-01-01'),
+            {
+                ...allDay('2026-12-29', '2026-12-30'),
+                id: 'all day before',
+            },
+            {
+                ...timed('2026-12-29T22:00:00', '2026-12-30T00:00:00'),
+                id: 'until midnight',
+            },
+            {
+                ...timed('2026-12-29T23:00:00', '2026-12-30T00:00:30'),
+                id: 'over midnight',
+            },
+            {
+                ...timed('2026-12-30T00:00:00', '2026-12-30T00:00:00'),
+                id: 'at midnight without a duration',
+            },
+            {
+                ...timed('2026-12-30T23:59:00', '2026-12-31T01:00:00'),
+                id: 'last minute',
+            },
+            {
+                ...timed('2026-12-31T00:00:00', '2026-12-31T01:00:00'),
+                id: 'next midnight',
+            },
+            {
+                ...allDay('2026-12-31', '2027-01-01'),
+                id: 'all day after',
+            },
         ]);
 
         const events = await listFamilyCalendarEvents({ listEvents }, {
