@@ -59,15 +59,21 @@ describe('createGoogleCalendarApi', () => {
         expect(list).toHaveBeenLastCalledWith(secondRequest);
     });
 
-    it('lists the occurrences of the events from all pages', async () => {
+    it('lists the occurrences of the events from all pages, with the time zone of the calendar', async () => {
         list
             .mockResolvedValueOnce({
                 data: {
                     items: [{ id: 'a' }],
                     nextPageToken: 'page-2',
+                    timeZone: 'Europe/Madrid',
                 },
             })
-            .mockResolvedValueOnce({ data: { items: [{ id: 'b' }] } });
+            .mockResolvedValueOnce({
+                data: {
+                    items: [{ id: 'b' }],
+                    timeZone: 'Europe/Madrid',
+                },
+            });
 
         const api = createGoogleCalendarApi({
             serviceAccountKey: '{"client_email":"robot@test","private_key":"key"}',
@@ -76,14 +82,16 @@ describe('createGoogleCalendarApi', () => {
         const events = await api.listEvents({
             timeMin: new Date('2026-12-29T00:00:00Z'),
             timeMax: new Date('2027-01-01T00:00:00Z'),
-            timeZone: 'Europe/Madrid',
             query: 'visit',
         });
 
-        expect(events).toEqual([
-            { id: 'a' },
-            { id: 'b' },
-        ]);
+        expect(events).toEqual({
+            events: [
+                { id: 'a' },
+                { id: 'b' },
+            ],
+            timeZone: 'Europe/Madrid',
+        });
 
         const secondRequest = expect.objectContaining({
             singleEvents: true,

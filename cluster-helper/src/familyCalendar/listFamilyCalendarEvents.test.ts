@@ -21,13 +21,20 @@ function allDay(start: string, end: string): Pick<CalendarEventDetails, 'start' 
     };
 }
 
+function mockEvents(events: CalendarEventDetails[]): void {
+    listEvents.mockResolvedValue({
+        events,
+        timeZone: 'Europe/Madrid',
+    });
+}
+
 beforeEach(() => {
     listEvents.mockReset();
 });
 
 describe('listFamilyCalendarEvents', () => {
     it('returns the timed and the all-day events', async () => {
-        listEvents.mockResolvedValue([
+        mockEvents([
             {
                 ...allDay('2026-12-29', '2026-12-31'),
                 id: 'camp',
@@ -53,7 +60,6 @@ describe('listFamilyCalendarEvents', () => {
         expect(listEvents).toHaveBeenCalledWith({
             timeMin: new Date('2026-12-29T00:00:00Z'),
             timeMax: new Date('2027-01-01T00:00:00Z'),
-            timeZone: 'Europe/Madrid',
             query: 'v',
         });
         expect(events).toEqual([
@@ -88,7 +94,7 @@ describe('listFamilyCalendarEvents', () => {
     });
 
     it('leaves out the events of the days around the range', async () => {
-        listEvents.mockResolvedValue([
+        mockEvents([
             {
                 ...allDay('2026-12-29', '2026-12-30'),
                 id: 'all day before',

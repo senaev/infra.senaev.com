@@ -4,8 +4,6 @@ import {
 
 import type { CalendarEventDetails, GoogleCalendarApi } from './googleCalendarApi';
 
-export const FAMILY_CALENDAR_TIME_ZONE = 'Europe/Madrid';
-
 const LOCAL_MINUTE_LENGTH = 'YYYY-MM-DDTHH:mm'.length;
 const LOCAL_SECOND_LENGTH = 'YYYY-MM-DDTHH:mm:ss'.length;
 
@@ -34,7 +32,7 @@ export type FamilyCalendarEventsQuery = {
     query: string | null;
 };
 
-function readEventTime({ start, end }: CalendarEventDetails): FamilyCalendarEventTime {
+function readEventTime({ start, end }: CalendarEventDetails, timeZone: string): FamilyCalendarEventTime {
     if (start?.date && end?.date) {
         return {
             type: 'allDay',
@@ -49,14 +47,14 @@ function readEventTime({ start, end }: CalendarEventDetails): FamilyCalendarEven
             type: 'timed',
             start: start.dateTime.slice(0, LOCAL_MINUTE_LENGTH),
             end: end.dateTime.slice(0, LOCAL_MINUTE_LENGTH),
-            timeZone: FAMILY_CALENDAR_TIME_ZONE,
+            timeZone,
         };
     }
 
     throw new Error('Google Calendar returned an event without a time');
 }
 
-function toFamilyCalendarEvent(event: CalendarEventDetails): FamilyCalendarEvent {
+function toFamilyCalendarEvent(event: CalendarEventDetails, timeZone: string): FamilyCalendarEvent {
     if (!event.id) {
         throw new Error('Google Calendar returned an event without an id');
     }
@@ -65,7 +63,7 @@ function toFamilyCalendarEvent(event: CalendarEventDetails): FamilyCalendarEvent
         id: event.id,
         seriesId: event.recurringEventId ?? null,
         title: event.summary ?? '',
-        time: readEventTime(event),
+        time: readEventTime(event, timeZone),
         location: event.location ?? null,
         description: event.description ?? null,
         url: event.htmlLink ?? null,
@@ -81,7 +79,7 @@ function isWithinDays({ start, end }: CalendarEventDetails, { from, to }: Pick<F
     return localStart.slice(0, to.length) <= to && (localStart >= from || localEnd > `${from}T00:00:00`);
 }
 
-/** The events of the days from `from` to `to` in `FAMILY_CALENDAR_TIME_ZONE`, by start. */
+/** The events of the days from `from` to `to` in the time zone of the calendar, by start. */
 export async function listFamilyCalendarEvents(
     api: Pick<GoogleCalendarApi, 'listEvents'>,
     {
@@ -91,10 +89,9 @@ export async function listFamilyCalendarEvents(
     // Google takes the range in UTC. Ask for one more day on each side and select by the local days.
     const dayBefore = shiftDateString(from, -1);
     const endOfDayAfter = shiftDateString(to, 2);
-    const events = await api.listEvents({
+    const { events, timeZone } = await api.listEvents({
         timeMin: dateStringToUtcDate(dayBefore),
         timeMax: dateStringToUtcDate(endOfDayAfter),
-        timeZone: FAMILY_CALENDAR_TIME_ZONE,
         query,
     });
 
@@ -103,5 +100,5 @@ export async function listFamilyCalendarEvents(
             from,
             to,
         }))
-        .map((event) => toFamilyCalendarEvent(event));
+        .map((event) => toFamilyCalendarEvent(event, timeZone));
 }
