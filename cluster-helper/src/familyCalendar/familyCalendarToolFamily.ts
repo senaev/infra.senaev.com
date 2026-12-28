@@ -13,8 +13,9 @@ import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 import { logger } from '../logger';
 
 import {
-    createFamilyCalendarEvent, deleteFamilyCalendarEvent, updateFamilyCalendarEvent,
+    createFamilyCalendarEvent, deleteFamilyCalendarEvent, type FamilyCalendarEventChanges, type FamilyCalendarEventTarget, getFamilyCalendarEvent, updateFamilyCalendarEvent,
 } from './changeFamilyCalendarEvents';
+import { type EventRepeat, toRecurrenceRule } from './eventRepeat';
 import {
     CREATE_EVENT_DEFINITION, DELETE_EVENT_DEFINITION, parseCreateEventArguments, parseDeleteEventArguments, parseUpdateEventArguments, requiredDay, UPDATE_EVENT_DEFINITION,
 } from './eventToolArguments';
@@ -96,6 +97,28 @@ function errorReply(code: string, message: string): ToolReply {
 
 export type FamilyCalendarToolApi = Pick<GoogleCalendarApi, 'createEvent' | 'deleteEvent' | 'getEvent' | 'getTimeZone' | 'listEvents' | 'updateEvent'>;
 
+async function addRepeat(
+    api: FamilyCalendarToolApi,
+    {
+        target, changes, repeat,
+    }: { target: FamilyCalendarEventTarget; changes: FamilyCalendarEventChanges; repeat: EventRepeat }
+): Promise<FamilyCalendarEventChanges> {
+    const event = await getFamilyCalendarEvent(api, target);
+    const time = changes.time ?? event.time;
+    // An imported event can also have other lines, such as the days that are left out (`EXDATE`).
+    const otherLines = event.recurrence.filter((line) => !line.startsWith('RRULE'));
+
+    return {
+        ...changes,
+        // A single event can be in another time zone. It must repeat in the zone that its rule is made for.
+        time: target.scope === 'series' ? changes.time : time,
+        recurrence: [
+            ...otherLines,
+            toRecurrenceRule(repeat, time),
+        ],
+    };
+}
+
 type Tool = {
     definition: ToolDefinition;
     /** What the client is told when Google fails. */
@@ -129,8 +152,19 @@ const TOOLS: Record<string, Tool> = {
         googleErrorMessage: 'Google Calendar did not confirm the change. List the events of that day to see if it is there before you try again.',
         run: async (api, input) => {
             const timeZone = await api.getTimeZone();
-            const update = parseUpdateEventArguments(input, timeZone);
-            const event = await updateFamilyCalendarEvent(api, update);
+            const {
+                target, changes, repeat,
+            } = parseUpdateEventArguments(input, timeZone);
+            const event = await updateFamilyCalendarEvent(api, {
+                target,
+                changes: repeat === null
+                    ? changes
+                    : await addRepeat(api, {
+                        target,
+                        changes,
+                        repeat,
+                    }),
+            });
 
             return { event: withLocalTime(event) };
         },

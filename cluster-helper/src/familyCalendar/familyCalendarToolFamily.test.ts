@@ -45,7 +45,21 @@ const SERIES = {
         dateTime: '2026-12-02T11:00:00+01:00',
         timeZone: 'Europe/Madrid',
     },
-    recurrence: ['RRULE:FREQ=WEEKLY'],
+    recurrence: [
+        'EXDATE;TZID=Europe/Madrid:20261209T100000',
+        'RRULE:FREQ=WEEKLY',
+    ],
+};
+const SINGLE = {
+    id: 'single',
+    start: {
+        dateTime: '2026-12-30T04:50:00-05:00',
+        timeZone: 'America/New_York',
+    },
+    end: {
+        dateTime: '2026-12-30T05:20:00-05:00',
+        timeZone: 'America/New_York',
+    },
 };
 
 beforeEach(() => {
@@ -54,6 +68,7 @@ beforeEach(() => {
         const event = [
             OCCURRENCE,
             SERIES,
+            SINGLE,
         ].find((candidate) => candidate.id === id);
 
         return Promise.resolve(event ?? null);
@@ -280,6 +295,45 @@ describe('family-calendar-update_event', () => {
         expect(updateEvent).toHaveBeenCalledExactlyOnceWith('series', { summary: 'Lesson' });
     });
 
+    it('replaces the rule of a series and keeps its left out days', async () => {
+        await call('update_event', {
+            id: 'series_1',
+            scope: 'series',
+            repeat: {
+                every: 'week',
+                until: '2027-06-30',
+            },
+        });
+
+        expect(updateEvent).toHaveBeenCalledExactlyOnceWith('series', {
+            recurrence: [
+                'EXDATE;TZID=Europe/Madrid:20261209T100000',
+                'RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20270630T215959Z',
+            ],
+        });
+    });
+
+    it('makes a single event repeat in the time zone of the calendar', async () => {
+        await call('update_event', {
+            id: 'single',
+            repeat: { every: 'day' },
+        });
+
+        expect(updateEvent).toHaveBeenCalledExactlyOnceWith('single', {
+            start: {
+                date: null,
+                dateTime: '2026-12-30T10:50:00+01:00',
+                timeZone: 'Europe/Madrid',
+            },
+            end: {
+                date: null,
+                dateTime: '2026-12-30T11:20:00+01:00',
+                timeZone: 'Europe/Madrid',
+            },
+            recurrence: ['RRULE:FREQ=DAILY;INTERVAL=1'],
+        });
+    });
+
     it.each([
         {
             args: { title: 'A' },
@@ -287,7 +341,25 @@ describe('family-calendar-update_event', () => {
         },
         {
             args: { id: 'series_1' },
-            message: 'Nothing to change: send at least one of title, time, location, description',
+            message: 'Nothing to change: send at least one of title, time, location, description, repeat',
+        },
+        {
+            args: {
+                id: 'series_1',
+                repeat: { every: 'day' },
+            },
+            message: 'One occurrence cannot repeat by its own rules. Change the rules of the whole series',
+        },
+        {
+            args: {
+                id: 'series',
+                scope: 'series',
+                repeat: {
+                    every: 'week',
+                    until: '2026-12-01',
+                },
+            },
+            message: '"until" must not be before the first occurrence',
         },
         {
             args: {

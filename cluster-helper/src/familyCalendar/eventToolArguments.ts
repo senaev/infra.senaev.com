@@ -160,7 +160,7 @@ export const UPDATE_EVENT_DEFINITION: ToolDefinition = {
     title: 'Change a family calendar event',
     description: [
         'Changes an event of the shared family calendar for the whole family. Send only the fields to change.',
-        'A series cannot get a new time or a new rule: delete it and create a new one, if the user agrees.',
+        'A series cannot get a new time: delete it and create a new one, if the user agrees.',
         'Returns the changed event.',
     ].join(' '),
     inputSchema: {
@@ -182,6 +182,13 @@ export const UPDATE_EVENT_DEFINITION: ToolDefinition = {
                 type: 'string',
                 maxLength: MAX_DESCRIPTION_LENGTH,
                 description: 'Replaces the whole description. An empty string removes it.',
+            },
+            repeat: {
+                ...REPEAT_SCHEMA,
+                description: [
+                    'Replaces the whole rule of a series, for example to end it on another day. Needs "scope": "series".',
+                    'For an event that does not repeat, it makes the event repeat. One occurrence of a series cannot have its own rule.',
+                ].join(' '),
             },
         },
         required: ['id'],
@@ -347,11 +354,14 @@ function readTarget(args: ToolArguments): FamilyCalendarEventTarget {
     };
 }
 
-/** The times in the arguments are local in `timeZone`, the time zone of the calendar. */
+/**
+ * The times in the arguments are local in `timeZone`, the time zone of the calendar. `repeat` is not in
+ * `changes`, because its rule depends on the time of the event in the calendar.
+ */
 export function parseUpdateEventArguments(
     input: unknown,
     timeZone: string
-): { target: FamilyCalendarEventTarget; changes: FamilyCalendarEventChanges } {
+): { target: FamilyCalendarEventTarget; changes: FamilyCalendarEventChanges; repeat: EventRepeat | null } {
     const allowedKeys = getToolArgumentKeys(UPDATE_EVENT_DEFINITION);
     const args = readToolArguments(input, allowedKeys);
     const target = readTarget(args);
@@ -363,18 +373,21 @@ export function parseUpdateEventArguments(
         description: optionalString(args, 'description', MAX_DESCRIPTION_LENGTH) ?? null,
         recurrence: null,
     };
+    const repeatInput = optionalObject(args, 'repeat');
+    const repeat = repeatInput === undefined ? null : readRepeat(repeatInput);
 
     if (changes.title === '') {
         throw invalidArguments('"title" must not be empty');
     }
 
-    if (getObjectValues(changes).every((change) => change === null)) {
-        throw invalidArguments('Nothing to change: send at least one of title, time, location, description');
+    if (repeat === null && getObjectValues(changes).every((change) => change === null)) {
+        throw invalidArguments('Nothing to change: send at least one of title, time, location, description, repeat');
     }
 
     return {
         target,
         changes,
+        repeat,
     };
 }
 

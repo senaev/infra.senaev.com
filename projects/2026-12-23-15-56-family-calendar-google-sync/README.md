@@ -49,7 +49,8 @@ is one for each part.
     (`changeFamilyCalendarEvents.ts`), and the write scope in the code;
   - [ ] 4.2. Internal functions to create a repeating event, and to change or delete a whole series;
   - [ ] 4.3. MCP tool `family-calendar-create_event`;
-  - [ ] 4.4. MCP tools `family-calendar-update_event` and `family-calendar-delete_event`.
+  - [ ] 4.4. MCP tools `family-calendar-update_event` and `family-calendar-delete_event`;
+  - [ ] 4.5. `family-calendar-update_event` also changes how an event repeats.
 - [ ] 5. The user interface. To be decided by the owner.
 
 Not a pull request: the owner shares the calendar with the family members and tests it on their devices.
@@ -84,8 +85,8 @@ Google Calendar, and cluster-helper logs `📅 Family calendar MCP message`.
 Of step 4: with the MCP client, on temporary events that are deleted at the end:
 
 1. Create a timed, an all-day and a repeating event. They appear in Google Calendar at the right times.
-2. Change the timed event to all-day and back, one occurrence of the repeating event, and the title of
-   the whole series.
+2. Change the timed event to all-day and back, one occurrence of the repeating event, and the title and
+   the last day of the whole series. The changed occurrence stays changed. Make a single event repeat.
 3. Delete one occurrence, then the series. Delete the same event a second time: the answer is `not_found`.
 
 ## Limits of step 2

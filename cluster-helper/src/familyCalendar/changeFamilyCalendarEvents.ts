@@ -117,6 +117,17 @@ async function getTargetEvent(
     };
 }
 
+/** The event that an update or a deletion with this target would change. */
+export async function getFamilyCalendarEvent(
+    api: Pick<GoogleCalendarApi, 'getEvent' | 'getTimeZone'>,
+    target: FamilyCalendarEventTarget
+): Promise<FamilyCalendarEvent> {
+    const timeZone = await api.getTimeZone();
+    const event = await getTargetEvent(api, target);
+
+    return toFamilyCalendarEvent(event, timeZone);
+}
+
 export async function createFamilyCalendarEvent(
     api: Pick<GoogleCalendarApi, 'createEvent' | 'getTimeZone'>,
     event: NewFamilyCalendarEvent
