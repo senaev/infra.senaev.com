@@ -44,6 +44,15 @@ describe('toRecurrenceRule', () => {
             rule: 'RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20270201T045959Z',
         },
         {
+            name: 'to the end of the day before the clocks change, east of UTC',
+            repeat: {
+                ...WEEKLY,
+                until: '2027-09-25',
+            },
+            timeZone: 'Pacific/Auckland',
+            rule: 'RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20270925T115959Z',
+        },
+        {
             name: 'an all-day event to a day',
             repeat: {
                 ...WEEKLY,

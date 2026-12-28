@@ -40,10 +40,17 @@ export type EventRepeat = {
 /** The end of the day as a UTC time, `20270630T215959Z`. */
 function endOfDayInUtc(day: DateString, timeZone: string): string {
     const endOfDay = `${day}T23:59:59`;
-    const sameTimeInUtc = new Date(`${endOfDay}Z`);
-    const offset = formatDateInTimeZone(sameTimeInUtc, timeZone).slice(endOfDay.length);
+    const toMoment = (offsetMoment: Date): Date => {
+        const offset = formatDateInTimeZone(offsetMoment, timeZone).slice(endOfDay.length);
 
-    return `${new Date(`${endOfDay}${offset}`).toISOString().slice(0, endOfDay.length).replaceAll(/[-:]/gu, '')}Z`;
+        return new Date(`${endOfDay}${offset}`);
+    };
+    // The first result can have the offset of the next day, when the clocks change then. It is at most
+    // some hours off, so the second one has the offset of the end of this day.
+    const almostEnd = toMoment(new Date(`${endOfDay}Z`));
+    const end = toMoment(almostEnd);
+
+    return `${end.toISOString().slice(0, endOfDay.length).replaceAll(/[-:]/gu, '')}Z`;
 }
 
 /** The rule as Google takes it (RFC 5545). `timeZone` is `null` for an all-day event. */
