@@ -248,8 +248,13 @@ this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB l
 
 - The sync engine has no Obsidian imports: files, network, clock and storage are passed in. It
   lives in senaev-utils, so tests can run several devices and a server in memory.
-- It keeps the last synced state of each path on the device: the version and the hash, and for a note also
-  the text (9 MB for the vault), the base of its merge.
+- It keeps the last synced state of each path on the device: the version, the hash and the times, and for a note
+  also the text (9 MB for the vault), the base of its merge.
+- This state and the last handled change are in IndexedDB: it is built into Obsidian on every platform, and one
+  record changes without rewriting the others. SQLite would have to be shipped in the plugin. Everything except
+  the texts is loaded into memory at start; a text is read only for a merge.
+- It reads and hashes only files whose modification time differs from the last synced one. An edit that keeps
+  the old time is missed.
 - It saves the last handled change only after all changes up to it are handled. After a crash it asks for
   them again, and what is already equal is skipped.
 - On `409` it downloads the new version, merges by the table above, and sends the result again.

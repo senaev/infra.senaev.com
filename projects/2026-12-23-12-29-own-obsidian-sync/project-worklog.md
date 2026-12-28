@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-28 09:23 — The client keeps its state in IndexedDB
+
+Decided by the owner in the chat: the last synced state is in a database, because files can be slow on a phone,
+and the database is IndexedDB. Chosen by the agent: only files with another modification time are read.
+
 ## 2026-12-28 09:04 — A short description of the sync
 
 Asked by the owner: [one short document](2026-12-28-09-04-how-sync-works.md) about the whole sync. The owner
