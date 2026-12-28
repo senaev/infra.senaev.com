@@ -1,7 +1,7 @@
 import { type DateString, shiftDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { formatDateInTimeZone } from 'senaev-utils/src/utils/Date/formatDateInTimeZone/formatDateInTimeZone';
 
-import type { CalendarEventDetails, GoogleCalendarApi } from './googleCalendarApi';
+import type { CalendarEvent, GoogleCalendarApi } from './googleCalendarApi';
 
 export type FamilyCalendarEventTime =
     /**
@@ -20,6 +20,11 @@ export type FamilyCalendarEvent = {
     time: FamilyCalendarEventTime;
     location: string | null;
     description: string | null;
+    /**
+     * The rules of a repeating event (RFC 5545), for example `RRULE:FREQ=WEEKLY`. Empty for a single event
+     * and for one occurrence of a series: Google gives the rules only with the series, see `seriesId`.
+     */
+    recurrence: string[];
     /** Opens the event in Google Calendar. */
     url: string | null;
 };
@@ -31,7 +36,7 @@ export type FamilyCalendarEventsQuery = {
     query: string | null;
 };
 
-function readEventTime({ start, end }: CalendarEventDetails, timeZone: string): FamilyCalendarEventTime {
+function readEventTime({ start, end }: CalendarEvent, timeZone: string): FamilyCalendarEventTime {
     if (start?.date && end?.date) {
         return {
             type: 'allDay',
@@ -57,18 +62,24 @@ function readEventTime({ start, end }: CalendarEventDetails, timeZone: string): 
     throw new Error('Google Calendar returned an event without a time');
 }
 
-export function toFamilyCalendarEvent(event: CalendarEventDetails, timeZone: string): FamilyCalendarEvent {
+export function toFamilyCalendarEvent(event: CalendarEvent, calendarTimeZone: string): FamilyCalendarEvent {
     if (!event.id) {
         throw new Error('Google Calendar returned an event without an id');
     }
+
+    const recurrence = event.recurrence ?? [];
+    // A series repeats at the local time of its own zone. In another zone it would move when only one of
+    // them changes the clocks.
+    const seriesTimeZone = recurrence.length > 0 ? event.start?.timeZone : null;
 
     return {
         id: event.id,
         seriesId: event.recurringEventId ?? null,
         title: event.summary ?? '',
-        time: readEventTime(event, timeZone),
+        time: readEventTime(event, seriesTimeZone ?? calendarTimeZone),
         location: event.location ?? null,
         description: event.description ?? null,
+        recurrence,
         url: event.htmlLink ?? null,
     };
 }
