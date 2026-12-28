@@ -65,7 +65,18 @@ describe('toRecurrenceRule', () => {
     ])('writes $name', ({
         repeat, timeZone, rule,
     }) => {
-        const recurrenceRule = toRecurrenceRule(repeat, timeZone);
+        const recurrenceRule = toRecurrenceRule(repeat, timeZone === null
+            ? {
+                type: 'allDay',
+                firstDay: '2026-12-30',
+                lastDay: '2026-12-30',
+            }
+            : {
+                type: 'timed',
+                start: '2026-12-30T10:50:00',
+                end: '2026-12-30T11:20:00',
+                timeZone,
+            });
 
         expect(recurrenceRule).toBe(rule);
     });

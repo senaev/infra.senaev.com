@@ -13,7 +13,6 @@ import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 import { logger } from '../logger';
 
 import { createFamilyCalendarEvent } from './changeFamilyCalendarEvents';
-import { toRecurrenceRule } from './eventRepeat';
 import {
     CREATE_EVENT_DEFINITION, parseCreateEventArguments, requiredDay,
 } from './eventToolArguments';
@@ -116,26 +115,9 @@ const TOOLS: Record<string, Tool> = {
         definition: CREATE_EVENT_DEFINITION,
         googleErrorMessage: 'Google Calendar did not confirm the new event. List the events of that day before you try again: it can already be there.',
         run: async (api, input) => {
-            const {
-                title, time, location, description, repeat,
-            } = parseCreateEventArguments(input);
             const timeZone = await api.getTimeZone();
-            const isTimed = time.type === 'timed';
-            const event = await createFamilyCalendarEvent(api, {
-                title,
-                time: isTimed
-                    ? {
-                        ...time,
-                        // Google requires the seconds.
-                        start: `${time.start}:00`,
-                        end: `${time.end}:00`,
-                        timeZone,
-                    }
-                    : time,
-                location,
-                description,
-                recurrence: repeat === null ? [] : [toRecurrenceRule(repeat, isTimed ? timeZone : null)],
-            });
+            const newEvent = parseCreateEventArguments(input, timeZone);
+            const event = await createFamilyCalendarEvent(api, newEvent);
 
             return { event: withLocalTime(event) };
         },

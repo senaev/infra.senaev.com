@@ -5,32 +5,21 @@ import {
 import { getToolArgumentKeys, type ToolDefinition } from 'senaev-utils/src/toolServer/toolDefinition';
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import {
-    type DateString, dateStringToUtcDate, isDateString,
+    type DateString, isDateString,
 } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { isTimeOfDayString } from 'senaev-utils/src/types/Time/TimeOfDayString/TimeOfDayString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
+import type { NewFamilyCalendarEvent } from './changeFamilyCalendarEvents';
 import {
-    type EventRepeat, REPEAT_PERIODS, WEEKDAYS,
+    type EventRepeat, REPEAT_PERIODS, toRecurrenceRule, WEEKDAYS,
 } from './eventRepeat';
+import type { FamilyCalendarEventTime } from './listFamilyCalendarEvents';
 
 const MAX_TITLE_LENGTH = 500;
 const MAX_LOCATION_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 8000;
 const MAX_INTERVAL = 100;
-
-/** Without a time zone: the times are local in the time zone of the calendar. */
-export type LocalEventTime =
-    | { type: 'timed'; start: string; end: string }
-    | { type: 'allDay'; firstDay: DateString; lastDay: DateString };
-
-export type CreateEventArguments = {
-    title: string;
-    time: LocalEventTime;
-    location: string | null;
-    description: string | null;
-    repeat: EventRepeat | null;
-};
 
 const TIME_SCHEMA = {
     type: 'object',
@@ -160,7 +149,7 @@ function requiredLocalTime(args: ToolArguments, key: string): string {
     return value;
 }
 
-function readTime(input: ToolArguments): LocalEventTime {
+function readTime(input: ToolArguments, timeZone: string): FamilyCalendarEventTime {
     const type = optionalEnum(input, 'type', [
         'timed',
         'allDay',
@@ -185,8 +174,10 @@ function readTime(input: ToolArguments): LocalEventTime {
 
         return {
             type,
-            start,
-            end,
+            // Google requires the seconds.
+            start: `${start}:00`,
+            end: `${end}:00`,
+            timeZone,
         };
     }
 
@@ -209,7 +200,7 @@ function readTime(input: ToolArguments): LocalEventTime {
     };
 }
 
-function readRepeat(input: ToolArguments, firstDay: DateString): EventRepeat {
+function readRepeat(input: ToolArguments): EventRepeat {
     const allowedKeys = getObjectKeys(REPEAT_SCHEMA.properties);
     const args = readToolArguments(input, allowedKeys);
     const every = optionalEnum(args, 'every', REPEAT_PERIODS);
@@ -231,17 +222,7 @@ function readRepeat(input: ToolArguments, firstDay: DateString): EventRepeat {
         throw invalidArguments('"weekdays" is only for "every": "week"');
     }
 
-    const firstWeekday = WEEKDAYS[dateStringToUtcDate(firstDay).getUTCDay()];
-
-    if (weekdays.length > 0 && !weekdays.some((weekday) => weekday === firstWeekday)) {
-        throw invalidArguments(`The first occurrence is on ${firstWeekday}, which is not in "weekdays"`);
-    }
-
     const until = args.until === undefined || args.until === null ? null : requiredDay(args, 'until');
-
-    if (until !== null && until < firstDay) {
-        throw invalidArguments('"until" must not be before the first occurrence');
-    }
 
     return {
         every,
@@ -254,7 +235,8 @@ function readRepeat(input: ToolArguments, firstDay: DateString): EventRepeat {
     };
 }
 
-export function parseCreateEventArguments(input: unknown): CreateEventArguments {
+/** The times in the arguments are local in `timeZone`, the time zone of the calendar. */
+export function parseCreateEventArguments(input: unknown, timeZone: string): NewFamilyCalendarEvent {
     const allowedKeys = getToolArgumentKeys(CREATE_EVENT_DEFINITION);
     const args = readToolArguments(input, allowedKeys);
     const title = requiredNonEmptyString(args, 'title', MAX_TITLE_LENGTH);
@@ -264,15 +246,15 @@ export function parseCreateEventArguments(input: unknown): CreateEventArguments 
         throw invalidArguments('"time" is required');
     }
 
-    const time = readTime(timeInput);
-    const firstDay = time.type === 'allDay' ? time.firstDay : time.start.slice(0, 'YYYY-MM-DD'.length);
+    const time = readTime(timeInput, timeZone);
     const repeatInput = optionalObject(args, 'repeat');
+    const repeat = repeatInput === undefined ? null : readRepeat(repeatInput);
 
     return {
         title,
         time,
         location: optionalString(args, 'location', MAX_LOCATION_LENGTH) || null,
         description: optionalString(args, 'description', MAX_DESCRIPTION_LENGTH) || null,
-        repeat: repeatInput === undefined ? null : readRepeat(repeatInput, firstDay),
+        recurrence: repeat === null ? [] : [toRecurrenceRule(repeat, time)],
     };
 }

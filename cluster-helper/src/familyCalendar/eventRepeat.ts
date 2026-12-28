@@ -1,7 +1,10 @@
+import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
-import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { type DateString, dateStringToUtcDate } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { formatDateInTimeZone } from 'senaev-utils/src/utils/Date/formatDateInTimeZone/formatDateInTimeZone';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
+
+import type { FamilyCalendarEventTime } from './listFamilyCalendarEvents';
 
 const FREQUENCIES = {
     day: 'DAILY',
@@ -53,10 +56,21 @@ function endOfDayInUtc(day: DateString, timeZone: string): string {
     return `${end.toISOString().slice(0, endOfDay.length).replaceAll(/[-:]/gu, '')}Z`;
 }
 
-/** The rule as Google takes it (RFC 5545). `timeZone` is `null` for an all-day event. */
+/** The rule as Google takes it (RFC 5545). `time` is the time of the first occurrence. */
 export function toRecurrenceRule({
     every, interval, weekdays, until,
-}: EventRepeat, timeZone: string | null): string {
+}: EventRepeat, time: FamilyCalendarEventTime): string {
+    const firstDay = time.type === 'allDay' ? time.firstDay : time.start.slice(0, 'YYYY-MM-DD'.length);
+    const firstWeekday = WEEKDAYS[dateStringToUtcDate(firstDay).getUTCDay()];
+
+    if (weekdays.length > 0 && !weekdays.some((weekday) => weekday === firstWeekday)) {
+        throw invalidArguments(`The first occurrence is on ${firstWeekday}, which is not in "weekdays"`);
+    }
+
+    if (until !== null && until < firstDay) {
+        throw invalidArguments('"until" must not be before the first occurrence');
+    }
+
     const parts = [
         `FREQ=${FREQUENCIES[every]}`,
         `INTERVAL=${interval}`,
@@ -68,7 +82,7 @@ export function toRecurrenceRule({
 
     if (until !== null) {
         // The standard requires a day for an all-day event and a UTC time for a timed one.
-        parts.push(`UNTIL=${timeZone === null ? until.replaceAll('-', '') : endOfDayInUtc(until, timeZone)}`);
+        parts.push(`UNTIL=${time.type === 'allDay' ? until.replaceAll('-', '') : endOfDayInUtc(until, time.timeZone)}`);
     }
 
     return `RRULE:${parts.join(';')}`;
