@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-28 10:05 — The same idea for every type of file
+
+Decided by the owner in the chat, instead of the rules of Obsidian Sync:
+
+- Settings are compared by key with the last synced version. Until now the server value won for every key, so a
+  local change was lost when the other side changed another key.
+- Plain text is merged like a note.
+- Of any other file both versions stay, the local one as a conflicted copy.
+
+Chosen by the agent: in the first sync of a device the newer file wins for every type. Otherwise a device with an old
+vault would make a copy of every file that differs.
+
 ## 2026-12-28 09:56 — Another merge of notes, long polling stays
 
 Decided by the owner in the chat:

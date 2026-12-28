@@ -31,7 +31,7 @@ flowchart LR
 | Server: vault | The current files, nothing older |
 | Server: index | For each path: hash, times, version, deleted or not. And one state ID |
 | Client: vault | The current files |
-| Client: IndexedDB, last synced state | For each path: the hash, the times and the version that the device and the server last had in common. For a note also its text |
+| Client: IndexedDB, last synced state | For each path: the hash, the times and the version that the device and the server last had in common. For a note, a plain text and a settings file also its text, for a merge |
 | Client: IndexedDB, last handled change | The state ID and the version up to which the device knows all changes |
 
 IndexedDB is the database that is built into Obsidian on the Mac and on Android. It is outside the vault, so it
@@ -95,18 +95,21 @@ For each path the device compares three states: **local**, **server** and **last
 
 ## Conflicts
 
+The rule for all files: compare both versions with the last synced one, and keep as much as possible.
+
 | Conflict | Result |
 | --- | --- |
-| A note, also when both sides created it | The device merges both edits, see [below](#how-two-notes-are-merged), and uploads the whole result |
-| `.json` in `.obsidian/` | Merged by top-level key, the server value wins |
-| Any other file | The local version |
+| A note or a plain text (`.md`, `.txt`, `.csv`) | The device [merges the texts](#how-two-texts-are-merged) and uploads the whole result |
+| Settings (`.json` in `.obsidian/`) | The device [merges the settings](#how-two-settings-files-are-merged) and uploads the whole result |
+| Any other file: image, canvas, PDF, SQLite | Both stay: the server file keeps its name, the local one becomes `… (Conflicted copy)` |
+| A text or settings file that cannot be read as such | The same, both stay |
 | Changed on one side, deleted on the other | The change wins, the file comes back |
-| A file on one side, a folder on the other | The file is renamed to `… (Conflicted copy)` |
+| A file on one side, a folder on the other | The file becomes `… (Conflicted copy)` |
 
-In the first sync of a device there is no last synced state. If the files differ and the server one is newer,
-it wins. Otherwise the table applies, but the local version of a note stays, without a merge.
+The first sync of a device is an exception: it has no last synced state, and its files can be very old. If a file
+differs, the newer one wins, without a merge and without a copy.
 
-## How two notes are merged
+## How two texts are merged
 
 The device merges the texts so that **no added or changed text is lost**. The method is `diff3`, the one that Git
 uses, first by lines and then by words:
@@ -119,7 +122,7 @@ uses, first by lines and then by words:
    deleted right there, because then it is not clear which lines belong together.
 5. A line that one side changed and the other deleted stays, with the change.
 
-If both sides created the note, there is no last synced text. Then equal lines are kept once, and different lines
+If both sides created the file, there is no last synced text. Then equal lines are kept once, and different lines
 are all kept. The user is never asked, and no conflict marks are added.
 
 | Last synced | Local | Server | Result |
@@ -131,6 +134,24 @@ are all kept. The user is never asked, and no conflict marks are added.
 | no file | `# Day`, `from phone` | `# Day`, `from Mac` | `# Day`, `from Mac`, `from phone` |
 
 The price is that sometimes an extra line stays, and the user deletes it. When one side is empty, the other one wins.
+
+## How two settings files are merged
+
+This is also `diff3`, but by keys instead of lines, because a line that is there twice would break the file. Each
+top-level key is compared on its own:
+
+| Key | Last synced | Local | Server | Result |
+| --- | --- | --- | --- | --- |
+| `theme`: only one side changed it | light | dark | light | dark |
+| `fontSize`: only one side changed it | 16 | 16 | 18 | 18 |
+| `color`: both changed it | red | green | blue | blue: the server value wins |
+| `width`: one side changed it, the other removed it | 700 | 800 | removed | 800 |
+
+Only the third case loses something, because a setting has one value. If both sides created the file, the keys of
+both stay, and the server value wins for a key that differs.
+
+A file that is a list, such as the enabled plugins, is merged by its items: what either side added stays, and what
+one side removed goes.
 
 ## When the server loses data
 

@@ -37,14 +37,22 @@ sync does nothing, and no added or changed text of a note is lost.
 | B3 | X | empty | Z, a note | The side that is not empty wins, and the other way round |
 | B4 | — | Y | Z, a note | Equal lines once, all different lines are kept |
 | B5 | — | a fresh daily note from the template | The same note, already filled | The filled text stays, with an extra line for each changed template line |
-| B6 | X | Y | Z, `.json` in `.obsidian/` | Merge by top-level key, the server value wins |
-| B7 | X | Y | Z, any other file | The local version |
+| B6 | X | Y | Z, settings, other keys | Both changes stay |
+| B6a | X | Y | Z, settings, the same key | The server value |
+| B6b | X | a key is changed | the key is removed, and the other way round | The changed value stays |
+| B6c | X | a key is removed | the key is not changed, and the other way round | Removed |
+| B6d | — | Y | Z, settings | The keys of both, the server value for a key that differs |
+| B6e | X | an item is added | another item is added or removed, a list | Both changes |
+| B6f | X | Y | Z, one of them is not valid JSON | Both files stay, as in B7 |
+| B7 | X | Y | Z, any other file | The server file, and the local one as `… (Conflicted copy)` on all devices |
+| B7a | X | Y | Z, `.txt` or `.csv` | Merged like a note |
+| B7b | — | Y | Z, any other file | The same as B7 |
 | B8 | X | — | Z | Edited there, deleted here: the file comes back |
 | B9 | X | Y | deleted | Edited here, deleted there: the file comes back on the server |
 | B10 | X | Y | newer than what the device knows | `409`: get the change, merge, upload again |
 | B11 | X | Y | changes again during the repeat | It repeats until it succeeds, and no edit is lost |
 | B12 | X | Y on two offline devices, in both orders of connection | X | The second one merges |
-| B13 | X | invalid text (not UTF-8) in a `.md` file | Z | Not merged as text: the local version |
+| B13 | X | invalid text (not UTF-8) in a `.md` file | Z | Both files stay, as in B7 |
 
 ## C. First sync of a device (2.2d)
 
@@ -55,8 +63,8 @@ The device has no last synced state.
 | C1 | empty vault | full | Download everything |
 | C2 | full | empty | Upload everything |
 | C3 | X | X | Nothing is sent |
-| C4 | Y, older | Z | The server version, also for a note |
-| C5 | Y, newer | Z | The local version, a note is not merged |
+| C4 | Y, older | Z | The server version, for every type of file |
+| C5 | Y, newer | Z | The local version, for every type of file: no merge, no copy |
 | C6 | Y | deleted | The local version is uploaded |
 | C7 | the first sync stops halfway | | The next one is still a first sync, and it finishes |
 
@@ -118,7 +126,7 @@ A move is a delete and a create with a known hash.
 | F5 | A folder on both sides | Nothing |
 | F6 | A local file, a folder on the server | The local file becomes `… (Conflicted copy)` |
 | F7 | A local folder, a file on the server | The server file is saved as `… (Conflicted copy)` |
-| F8 | F6 or F7 when the name of the copy is taken | The next free name |
+| F8 | B7, F6 or F7 when the name of the copy is taken | The next free name |
 
 ## G. Interrupted work (2.2f)
 

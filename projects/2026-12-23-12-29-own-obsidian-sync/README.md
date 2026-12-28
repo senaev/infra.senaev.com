@@ -17,7 +17,8 @@ the `ob` CLI (`obsidian-headless`). We want to own the whole path:
 
 - The `obsidian-sync` container is the only control plane. It holds the vault.
 - Every device syncs with it through the Senaev Personal Tools plugin, with a token from Vault.
-- Conflicts are resolved the way they are today, except notes: their merge loses no added or changed text.
+- Conflicts are resolved the way they are today, except that they keep more: no added or
+  changed text of a note is lost, and of a file that cannot be merged both versions stay.
 - The vault is memory-first: a file stays in memory for one day after its last use.
 - A Grafana dashboard shows the cache, the reads and writes, the sync and the conflicts.
 - The MCP tools, the Telegram post sync, the reminders and the static files keep their behavior.
@@ -56,17 +57,17 @@ The device that receives a server change while it has an unsynced change of its 
 
 | Case | Result today, and in our sync |
 | --- | --- |
-| The first sync of a device, and the server file is newer | The server version wins, whatever the type of the file. Otherwise the rules below apply, but Markdown is not merged: the local version stays |
+| The first sync of a device, and the server file is newer | The server version wins, whatever the type of the file. Otherwise the rules below apply, but Markdown is not merged: the local version stays. **In our sync:** the newer file wins, whatever its type |
 | Markdown changed on both sides | Three-way merge with diff-match-patch: the diff from the last synced version to the local text is applied to the server text. A piece that no longer fits is dropped. If one side is empty, the other one wins. **In our sync:** another merge, see below |
 | Markdown, no common version (created on both sides) | The server version wins if the local file is under 3 minutes old; otherwise the newer `mtime` wins. **In our sync:** merged like any other note |
-| `.json` in `.obsidian/` | Merged by top-level key; the server value wins. If one side is not a JSON object, for example a list, the server version wins. The [Obsidian docs](https://obsidian.md/help/sync/troubleshoot) say the opposite: the local value wins |
-| Any other file (image, canvas, SQLite) | The local version stays and is uploaded, so the last upload wins. The docs call this "last modified wins" |
+| `.json` in `.obsidian/` | Merged by top-level key; the server value wins. If one side is not a JSON object, for example a list, the server version wins. The [Obsidian docs](https://obsidian.md/help/sync/troubleshoot) say the opposite: the local value wins. **In our sync:** compared by key with the last synced version, so changes of different keys both stay |
+| Any other file (image, canvas, SQLite) | The local version stays and is uploaded, so the last upload wins. The docs call this "last modified wins". **In our sync:** plain text is merged like a note, and of any other file both versions stay, the local one as `… (Conflicted copy)` |
 | Changed on one side, deleted on the other | The change wins and the file comes back |
 | A local file, a folder on the server | The local file is renamed to `… (Conflicted copy)` |
 | A local folder, a file on the server | Today the server file is rejected. In our sync it is saved as `… (Conflicted copy)`, so nothing is lost |
 
 **Our merge of notes** is `diff3` by lines, then by words, and it keeps both lines when the same words changed.
-The rules are in [the description of the sync](../../senaev-utils/src/obsidianSync/README.md#how-two-notes-are-merged).
+The rules are in [the description of the sync](../../senaev-utils/src/obsidianSync/README.md#how-two-texts-are-merged).
 Checked on 2026-12-28 with 20,000 random merges, where both sides edit the same or neighboring lines of a small
 note. A word counts as lost when it was added on one side and is not a separate word in the result:
 
@@ -251,8 +252,8 @@ this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB l
 
 - The sync engine has no Obsidian imports: files, network, clock and storage are passed in. It
   lives in senaev-utils, so tests can run several devices and a server in memory.
-- It keeps the last synced state of each path on the device: the version, the hash and the times, and for a note
-  also the text (9 MB for the vault), the base of its merge.
+- It keeps the last synced state of each path on the device: the version, the hash and the times, and for a note,
+  a plain text and a settings file also the text (about 9 MB for the vault), the base of its merge.
 - This state and the last handled change are in IndexedDB: it is built into Obsidian on every platform, and one
   record changes without rewriting the others. SQLite would have to be shipped in the plugin. Everything except
   the texts is loaded into memory at start; a text is read only for a merge.
@@ -349,6 +350,8 @@ sync working. A stage starts when the one before it works in production.
 - [x] 2.1 The merge rules, with a test for each case of the table.
 - [ ] 2.1b The new merge of notes, instead of diff-match-patch and the 3-minute rule. The types lose the dropped
   pieces.
+- [ ] 2.1c The merge of settings by key with the last synced version, plain text merged like notes, and a
+  conflicted copy for any other file.
 - [ ] 2.2 The client engine. It reports each action, for the sync log. Each step adds the tests of its
   [scenarios](2026-12-26-20-17-sync-scenarios.md):
   - [x] 2.2a The types: what the engine gets from the device and from the server, and the actions.
