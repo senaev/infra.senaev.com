@@ -97,7 +97,7 @@ For each path the device compares three states: **local**, **server** and **last
 
 | Conflict | Result |
 | --- | --- |
-| A note | The device merges both edits: it takes the diff from the last synced text to the local text and applies it to the server text. Then it uploads the whole result. If both changed the same line, a part of the local edit can be dropped: it is counted and logged |
+| A note | The device merges both edits, see [below](#how-two-notes-are-merged), and uploads the whole result |
 | A note created on both sides | The server version if the local file is under 3 minutes old, otherwise the newer one |
 | `.json` in `.obsidian/` | Merged by top-level key, the server value wins |
 | Any other file | The local version |
@@ -106,6 +106,27 @@ For each path the device compares three states: **local**, **server** and **last
 
 In the first sync of a device there is no last synced state. If the files differ and the server one is newer,
 it wins. Otherwise the table applies, but the local version of a note stays, without a merge.
+
+## How two notes are merged
+
+The merge is done by the device, in `mergeMarkdown.ts`, with the library diff-match-patch:
+
+1. It compares the last synced text with the local text. The result is a list of small local edits, each with
+   some text around it.
+2. It takes the server text and makes each local edit in it, at the most similar place near the old one.
+3. An edit that finds no similar place is dropped, counted and logged.
+
+The result has both edits when they are in different places. The user is never asked, and no conflict marks
+are added to the note.
+
+| Last synced | Local | Server | Result |
+| --- | --- | --- | --- |
+| `milk`, `tea` | `milk 2 l`, `tea` | `milk`, `tea`, `eggs` | `milk 2 l`, `tea`, `eggs` |
+| `Monday at 10` | `Tuesday at 10` | `Monday at 12` | `Tuesday at 12` |
+| `Meet on Monday` | `Meet on Tuesday` | `Meet on Friday` | `Meet on Tuesday`: the server edit is lost, without a log |
+| A paragraph | One word is added to it | The paragraph is deleted | It stays deleted: the local edit is dropped and logged |
+
+When one side is empty, the other one wins.
 
 ## When the server loses data
 
