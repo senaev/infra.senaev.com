@@ -12,7 +12,7 @@ export type MemorySyncDevice = {
     /** Everything that the sync did, e.g. `uploaded note.md`, since the last call. */
     takeActions: () => string[];
     /** The user writes a file. The parent folders are created too, as Obsidian does. */
-    edit: (path: RelativePath, text: string, modifiedAt: UnixTimeMs) => void;
+    edit: (file: { path: RelativePath; text: string; modifiedAt: UnixTimeMs }) => void;
     createFolder: (path: RelativePath) => void;
     /** The user deletes a file, or a folder with everything in it. */
     remove: (path: RelativePath) => void;
@@ -121,9 +121,10 @@ export function createMemorySyncDevice(): MemorySyncDevice {
             return Promise.resolve(true);
         },
         deleteFolder: (path) => {
+            const isFolder = vaultItems.get(path) === null;
             const isEmpty = [...vaultItems.keys()].every((other) => !other.startsWith(`${path}/`));
 
-            return Promise.resolve(isEmpty && vaultItems.delete(path));
+            return Promise.resolve(isFolder && isEmpty && vaultItems.delete(path));
         },
     };
 
@@ -157,7 +158,9 @@ export function createMemorySyncDevice(): MemorySyncDevice {
 
             return taken;
         },
-        edit: (path, text, modifiedAt) => {
+        edit: ({
+            path, text, modifiedAt,
+        }) => {
             const parent = getParentFolder(path);
 
             createFolder(parent);
