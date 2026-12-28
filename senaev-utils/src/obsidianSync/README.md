@@ -153,6 +153,19 @@ both stay, and the server value wins for a key that differs.
 A file that is a list, such as the enabled plugins, is merged by its items: what either side added stays, and what
 one side removed goes.
 
+## When something is kept twice
+
+Sometimes the user has to clean up after a conflict: both versions of a line stayed, or there is a new
+`… (Conflicted copy)`. The device reports this to the server together with the upload of the result. Then the server:
+
+- **logs** the path, the device, the kind of conflict, the number of lines kept twice, and the hashes of the last
+  synced, the local, the server and the resulting version;
+- **sends an alert** to Telegram with the number of such files. The paths are only in the log.
+
+If both sides only added new lines in the same place, nothing is there twice, so there is no alert. The same for a
+merge that joined all edits. A setting that both sides changed is logged with its key, without the values and
+without an alert.
+
 ## When the server loses data
 
 The server compares its files with the index, by hash: all of them at start and every hour, and one file at

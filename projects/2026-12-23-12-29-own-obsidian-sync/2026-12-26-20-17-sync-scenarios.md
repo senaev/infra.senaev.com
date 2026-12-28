@@ -54,6 +54,17 @@ sync does nothing, and no added or changed text of a note is lost.
 | B12 | X | Y on two offline devices, in both orders of connection | X | The second one merges |
 | B13 | X | invalid text (not UTF-8) in a `.md` file | Z | Both files stay, as in B7 |
 
+What the device reports to the server with the upload (the device in 2.2d, the log and the alert in 3.3):
+
+| # | Case | Result |
+| --- | --- | --- |
+| B14 | Both versions of a line stay (B2a, B4, B5) | Reported with the number of lines: a log line and an alert |
+| B15 | A conflicted copy (B7, F6, F7) | Reported: a log line and an alert |
+| B16 | All edits are joined (B1, B2), a changed line stays (B2b), or both sides only added lines in the same place | Logged as a merge, no alert |
+| B17 | The same setting changed on both sides (B6a) | Logged with the key, without the values, no alert |
+| B18 | The upload of the result gets `409` and is repeated, or its answer is lost | One report, not two |
+| B19 | No log line has text of a file, and the alert has no paths | |
+
 ## C. First sync of a device (2.2d)
 
 The device has no last synced state.

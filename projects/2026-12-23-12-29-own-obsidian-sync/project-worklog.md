@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-28 10:08 — An alert when a conflict keeps something twice
+
+Decided by the owner in the chat: a conflict that duplicates information is logged and raises an alert. Until now a
+merge had no alert.
+
+Chosen by the agent:
+
+- The device reports it with the upload, because the server does not merge and cannot see it.
+- No alert when both sides only added lines in the same place, for example two diary records: nothing is twice.
+- The alert works from the first moved device, also while `ob` runs, because it comes from our own merge.
+
 ## 2026-12-28 10:05 — The same idea for every type of file
 
 Decided by the owner in the chat, instead of the rules of Obsidian Sync:

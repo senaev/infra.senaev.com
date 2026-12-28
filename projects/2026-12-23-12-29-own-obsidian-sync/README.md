@@ -320,7 +320,10 @@ paths go to the logs, not to metric labels.
 | Problems | Failed logins, errors, differences between the disk and the index by kind |
 
 Alerts to Telegram: a file over 10 MB, failed logins, repeated sync errors, and, after `ob` is gone, a
-difference between the disk and the index. A merge has a log and a metric, but no alert.
+difference between the disk and the index. Also a conflict that
+[kept something twice](../../senaev-utils/src/obsidianSync/README.md#when-something-is-kept-twice), from the first
+moved device on, also while `ob` runs: it comes from our own merge. Any other merge has a log and a metric, but no
+alert.
 
 The alert `obsidian-vault-file-too-large` exists with a limit of 4.5 MB, because Obsidian Sync rejects
 files over 5 MB. It changes to 10 MB (with `OVERSIZE_THRESHOLD_BYTES` in `vaultInventory.ts`) only when
@@ -348,8 +351,8 @@ sync working. A stage starts when the one before it works in production.
 **Stage 2. Sync engine** in senaev-utils. Not used yet.
 
 - [x] 2.1 The merge rules, with a test for each case of the table.
-- [ ] 2.1b The new merge of notes, instead of diff-match-patch and the 3-minute rule. The types lose the dropped
-  pieces.
+- [ ] 2.1b The new merge of notes, instead of diff-match-patch and the 3-minute rule. In the types, a report of what
+  was kept twice replaces the dropped pieces.
 - [ ] 2.1c The merge of settings by key with the last synced version, plain text merged like notes, and a
   conflicted copy for any other file.
 - [ ] 2.2 The client engine. It reports each action, for the sync log. Each step adds the tests of its
@@ -429,8 +432,8 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 
 1. A note edited on the phone appears on the laptop within 5 seconds, and the other way round.
 2. Two devices edit different paragraphs of a note offline: both edits are in the result.
-3. Two devices edit the same words of a line offline: both lines are in the result, and the merge is in the
-   logs and on the dashboard.
+3. Two devices edit the same words of a line offline: both lines are in the result, the merge is in the
+   logs and on the dashboard, and an alert comes to Telegram.
 4. A diary record from the MCP tool arrives while the note is open and being edited: nothing is lost.
 5. An image, a canvas and a SQLite file sync with equal hashes.
 6. After stage 7, a second read of a file does not read the disk, and a file not used for a day is not
