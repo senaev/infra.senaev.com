@@ -122,6 +122,10 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
         listEvents: async ({
             timeMin, timeMax, query,
         }) => {
+            // Google ignores the milliseconds. Without rounding up, an event that starts in the last
+            // second of the range would be left out.
+            const timeMaxSeconds = Math.ceil(timeMax.getTime() / MILLISECONDS_IN_SECOND);
+            const timeMaxWholeSecond = new Date(timeMaxSeconds * MILLISECONDS_IN_SECOND);
             const events: CalendarEventDetails[] = [];
             let pageToken: string | undefined;
 
@@ -133,7 +137,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
                     singleEvents: true,
                     orderBy: 'startTime',
                     timeMin: timeMin.toISOString(),
-                    timeMax: timeMax.toISOString(),
+                    timeMax: timeMaxWholeSecond.toISOString(),
                     ...query !== null && { q: query },
                     ...pageToken !== undefined && { pageToken },
                 });
