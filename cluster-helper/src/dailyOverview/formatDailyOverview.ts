@@ -1,8 +1,12 @@
 import { formatMonthsAge } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { escapeTelegramMarkdown } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
-import type { Milestone, MilestonesOverview } from '../obsidianSyncApi';
+import type { FamilyCalendarEvent, FamilyCalendarEventTime } from '../familyCalendar/listFamilyCalendarEvents';
+import type {
+    DayMilestones, Milestone, MilestonesOverview,
+} from '../obsidianSyncApi';
 
 /** Same wording as the templates in the Obsidian plugin's `milestones.json`. */
 const TYPE_LABELS: Record<string, string> = {
@@ -64,17 +68,68 @@ function formatMilestone(milestone: Milestone): string {
 
 const TOMORROW_EMOJI = '🔜';
 
-function formatSection(title: string, milestones: Milestone[], emoji?: string): string | null {
-    if (milestones.length === 0) {
+const FAMILY_EVENT_EMOJI = '📅';
+
+/** The part of the event on `day`, or `null` when it takes the whole day. */
+function formatEventTime(time: FamilyCalendarEventTime, day: DateString): string | null {
+    if (time.type === 'allDay') {
+        return null;
+    }
+
+    // Both are local, `YYYY-MM-DDTHH:mm`.
+    const startTime = time.start.slice('YYYY-MM-DDT'.length);
+    const endTime = time.end.slice('YYYY-MM-DDT'.length);
+    const startsBefore = time.start.slice(0, day.length) < day;
+    const endsAfter = time.end.slice(0, day.length) > day;
+
+    if (startsBefore && endsAfter) {
+        return null;
+    }
+
+    if (startsBefore) {
+        return `до ${endTime}`;
+    }
+
+    if (endsAfter) {
+        return `с ${startTime}`;
+    }
+
+    return startTime === endTime ? startTime : `${startTime}–${endTime}`;
+}
+
+function formatFamilyEvent({ title, time }: FamilyCalendarEvent, day: DateString): string {
+    const titleWithoutMentions = preventMentionLinks(title.trim() || 'Без названия');
+
+    return [
+        formatEventTime(time, day),
+        markdownHighlight(titleWithoutMentions),
+    ].filter((part) => part !== null).join(' ');
+}
+
+function formatSection({
+    title, day, familyEvents, emoji,
+}: {
+    title: string;
+    day: DayMilestones;
+    familyEvents: FamilyCalendarEvent[];
+    /** Replaces the emoji of every row. */
+    emoji: string | null;
+}): string | null {
+    const rows = [
+        ...day.milestones.map((milestone) => formatMilestone({
+            ...milestone,
+            emoji: emoji ?? milestone.emoji,
+        })),
+        ...familyEvents.map((event) => `${formatFamilyEvent(event, day.date)} ${emoji ?? FAMILY_EVENT_EMOJI}`),
+    ];
+
+    if (rows.length === 0) {
         return null;
     }
 
     return [
         `### ${title}`,
-        ...milestones.map((milestone) => `- ${formatMilestone({
-            ...milestone,
-            emoji: emoji ?? milestone.emoji,
-        })}`),
+        ...rows.map((row) => `- ${row}`),
     ].join('\n');
 }
 
@@ -107,10 +162,31 @@ function formatHeader(isoDate: string): string {
     return `## 🔔 Доброе утро ${formatGenitiveRussianDay(isoDate)}`;
 }
 
-export function formatDailyOverview({ today, tomorrow }: MilestonesOverview): string {
+/** The events of the family calendar, with local times (`listFamilyCalendarEventsOfDays`). */
+export type FamilyEventsOverview = {
+    today: FamilyCalendarEvent[];
+    tomorrow: FamilyCalendarEvent[];
+};
+
+export function formatDailyOverview(
+    { today, tomorrow }: MilestonesOverview,
+    /** `null` when the family calendar did not answer. */
+    familyEvents: FamilyEventsOverview | null
+): string {
     const sections = [
-        formatSection('Сегодня', today.milestones),
-        formatSection('Завтра', tomorrow.milestones, TOMORROW_EMOJI),
+        formatSection({
+            title: 'Сегодня',
+            day: today,
+            familyEvents: familyEvents?.today ?? [],
+            emoji: null,
+        }),
+        formatSection({
+            title: 'Завтра',
+            day: tomorrow,
+            familyEvents: familyEvents?.tomorrow ?? [],
+            emoji: TOMORROW_EMOJI,
+        }),
+        familyEvents === null ? 'Не удалось загрузить семейный календарь 😔' : null,
     ].filter((section) => section !== null);
 
     return [

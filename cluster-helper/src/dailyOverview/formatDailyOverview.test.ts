@@ -2,9 +2,34 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import type { FamilyCalendarEvent } from '../familyCalendar/listFamilyCalendarEvents';
 import type { Milestone, MilestonesOverview } from '../obsidianSyncApi';
 
-import { formatDailyOverview } from './formatDailyOverview';
+import { type FamilyEventsOverview, formatDailyOverview } from './formatDailyOverview';
+
+const NO_FAMILY_EVENTS: FamilyEventsOverview = {
+    today: [],
+    tomorrow: [],
+};
+
+function timedEvent({
+    title, start, end,
+}: { title: string; start: string; end: string }): FamilyCalendarEvent {
+    return {
+        id: 'event-id',
+        seriesId: null,
+        title,
+        time: {
+            type: 'timed',
+            start,
+            end,
+            timeZone: 'Europe/Madrid',
+        },
+        location: null,
+        description: null,
+        url: null,
+    };
+}
 
 function milestone(overrides: Partial<Milestone>): Milestone {
     return {
@@ -53,7 +78,7 @@ describe('formatDailyOverview', () => {
                 }),
             ]
         );
-        const text = formatDailyOverview(overviewResult);
+        const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         const joined = [
             '## 🔔 Доброе утро субботы, 29 ноября',
@@ -71,6 +96,72 @@ describe('formatDailyOverview', () => {
         expect(text).toBe(joined);
     });
 
+    it('lists the family calendar events after the milestones, with the time of the part on that day', () => {
+        const overviewResult = overview([milestone({ fileName: 'Day' })], []);
+        const nightTrain = timedEvent({
+            title: 'Night train',
+            start: '2025-11-29T22:15',
+            end: '2025-11-30T07:40',
+        });
+        const text = formatDailyOverview(overviewResult, {
+            today: [
+                {
+                    ...timedEvent({
+                        title: 'School holidays',
+                        start: '',
+                        end: '',
+                    }),
+                    time: {
+                        type: 'allDay',
+                        firstDay: '2025-11-28',
+                        lastDay: '2025-11-29',
+                    },
+                },
+                timedEvent({
+                    title: 'Conference',
+                    start: '2025-11-28T09:00',
+                    end: '2025-11-30T18:00',
+                }),
+                timedEvent({
+                    title: '*Dentist* @clinic',
+                    start: '2025-11-29T10:50',
+                    end: '2025-11-29T11:30',
+                }),
+                timedEvent({
+                    title: '',
+                    start: '2025-11-29T12:00',
+                    end: '2025-11-29T12:00',
+                }),
+                nightTrain,
+            ],
+            tomorrow: [nightTrain],
+        });
+
+        const joined = [
+            '### Сегодня',
+            '- ==Day== birthday 🥳',
+            '- ==School holidays== 📅',
+            '- ==Conference== 📅',
+            '- 10:50–11:30 ==\\*Dentist\\* @⁠clinic== 📅',
+            '- 12:00 ==Без названия== 📅',
+            '- с 22:15 ==Night train== 📅',
+            '',
+            '### Завтра',
+            '- до 07:40 ==Night train== 🔜',
+            '',
+            'Хорошего дня',
+        ].join('\n');
+
+        expect(text).toContain(joined);
+    });
+
+    it('says that the family calendar did not load instead of that there are no events', () => {
+        const overviewResult = overview([], []);
+        const text = formatDailyOverview(overviewResult, null);
+
+        expect(text).toContain('29 ноября\n\nНе удалось загрузить семейный календарь 😔\n\nХорошего дня');
+    });
+
     it('words a death anniversary and falls back to the type name for an unknown type', () => {
         const overviewResult = overview(
             [
@@ -86,7 +177,7 @@ describe('formatDailyOverview', () => {
             ],
             []
         );
-        const text = formatDailyOverview(overviewResult);
+        const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         expect(text).toContain('- ==@\u2060x== death anniversary (31) ⚰️\n- ==@\u2060x== wedding 💍');
     });
@@ -96,7 +187,7 @@ describe('formatDailyOverview', () => {
             [milestone({ ageMonths: 3 })],
             [milestone({ ageMonths: 18 })]
         );
-        const text = formatDailyOverview(overviewResult);
+        const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         expect(text).toContain('- ==@⁠x== birthday (3 months) 🥳');
         expect(text).toContain('- ==@⁠x== birthday (1.5 years) 🔜');
@@ -104,7 +195,7 @@ describe('formatDailyOverview', () => {
 
     it('leaves out an empty day', () => {
         const overviewResult = overview([], [milestone({})]);
-        const text = formatDailyOverview(overviewResult);
+        const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         expect(text).not.toContain('### Сегодня');
         expect(text).toContain('29 ноября\n\n### Завтра');
@@ -112,7 +203,7 @@ describe('formatDailyOverview', () => {
 
     it('says so when both days are empty', () => {
         const overviewResult = overview([], []);
-        const formattedDailyOverview = formatDailyOverview(overviewResult);
+        const formattedDailyOverview = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
         const joined = [
             '## 🔔 Доброе утро субботы, 29 ноября',
             '',
@@ -134,7 +225,7 @@ describe('formatDailyOverview', () => {
                 date: '2027-01-02',
                 milestones: [],
             },
-        });
+        }, NO_FAMILY_EVENTS);
 
         expect(text).toContain('## 🔔 Доброе утро пятницы, 1 января\n');
     });
@@ -157,7 +248,7 @@ describe('formatDailyOverview', () => {
                 date,
                 milestones: [],
             },
-        }).split('\n')[0]);
+        }, NO_FAMILY_EVENTS).split('\n')[0]);
 
         expect(headers).toEqual([
             '## 🔔 Доброе утро воскресенья, 4 января',
@@ -172,7 +263,7 @@ describe('formatDailyOverview', () => {
 
     it('breaks every @username with a word joiner, so Telegram does not link it', () => {
         const overviewResult = overview([milestone({ fileName: '@anna & @bob' })], []);
-        const formattedDailyOverview = formatDailyOverview(overviewResult);
+        const formattedDailyOverview = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         expect(formattedDailyOverview).toContain('- ==@\u2060anna & @\u2060bob== birthday 🥳');
     });
@@ -197,7 +288,7 @@ describe('formatDailyOverview', () => {
                 }),
             ]
         );
-        const text = formatDailyOverview(overviewResult);
+        const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         expect(text).toContain('- ==@⁠mom== (Мама, Mom) birthday (62) 🥳');
         expect(text).toContain('- ==Day== (Some Day) 🔜');
@@ -205,21 +296,21 @@ describe('formatDailyOverview', () => {
 
     it('shows no parentheses for a note without aliases', () => {
         const overviewResult = overview([milestone({ aliases: [] })], []);
-        const text = formatDailyOverview(overviewResult);
+        const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         expect(text).toContain('- ==@⁠x== birthday 🥳');
     });
 
     it('escapes markdown and breaks @usernames in the aliases', () => {
         const overviewResult = overview([milestone({ aliases: ['*Bob* @bob'] })], []);
-        const text = formatDailyOverview(overviewResult);
+        const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         expect(text).toContain('- ==@⁠x== (\\*Bob\\* @⁠bob) birthday 🥳');
     });
 
     it('escapes markdown characters in the note name', () => {
         const overviewResult = overview([milestone({ fileName: '*Tom* & [Jerry] a==b' })], []);
-        const formattedDailyOverview = formatDailyOverview(overviewResult);
+        const formattedDailyOverview = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         expect(formattedDailyOverview).toContain('- ==\\*Tom\\* & \\[Jerry\\] a\\=\\=b== birthday 🥳');
     });
