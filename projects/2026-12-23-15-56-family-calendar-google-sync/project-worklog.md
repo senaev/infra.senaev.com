@@ -9,16 +9,18 @@ Decided by the owner in the chat:
   changed the decision.
 - The confirmation of the MCP client is enough. There is no approval in Telegram.
 - One event type for all the functions, with `recurrence` that is empty for an event that does not repeat.
+- The rules of a series can be changed.
 
 Chosen by the agent, to be approved with the pull requests:
 
 - The internal functions take the rules of a repeating event as Google stores them (RFC 5545). The MCP
   tool will have a simpler form and convert it.
 - One occurrence or the whole series is an explicit choice, so that a wrong ID cannot delete a series.
-- The time and the rules of a series cannot be changed: delete the series and create a new one.
+- The time of a series cannot be changed: delete the series and create a new one.
 
 Not answered by the Google documentation, to be tested on a temporary event after the deployment: an
-update from timed to all-day and back, and the deletion of an already deleted event.
+update from timed to all-day and back, the deletion of an already deleted event, and what happens to the
+separately changed occurrences when the series gets new rules.
 
 ## 2026-12-28 21:45 — The events go into the morning Telegram message
 

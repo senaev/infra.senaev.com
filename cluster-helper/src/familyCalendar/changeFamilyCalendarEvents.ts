@@ -11,9 +11,12 @@ import {
 /** `start` and `end` of the time can also have no UTC offset. Then they are local times in its `timeZone`. */
 export type NewFamilyCalendarEvent = Pick<FamilyCalendarEvent, 'title' | 'time' | 'location' | 'description' | 'recurrence'>;
 
-/** `null` leaves the value unchanged, and an empty string clears it. A series cannot get a new time or new rules. */
+/**
+ * `null` leaves the value unchanged, and an empty one clears it. A series cannot get a new time, and one
+ * occurrence of it cannot get its own rules.
+ */
 export type FamilyCalendarEventChanges = {
-    [Key in Exclude<keyof NewFamilyCalendarEvent, 'recurrence'>]: NewFamilyCalendarEvent[Key] | null;
+    [Key in keyof NewFamilyCalendarEvent]: NewFamilyCalendarEvent[Key] | null;
 };
 
 export type FamilyCalendarEventTarget = {
@@ -56,13 +59,14 @@ function toGoogleTime(time: FamilyCalendarEventTime): Pick<CalendarEventContent,
 }
 
 function toGoogleContent({
-    title, time, location, description,
+    title, time, location, description, recurrence,
 }: FamilyCalendarEventChanges): CalendarEventContent {
     return {
         ...title !== null && { summary: title },
         ...time !== null && toGoogleTime(time),
         ...location !== null && { location },
         ...description !== null && { description },
+        ...recurrence !== null && { recurrence },
     };
 }
 
@@ -119,10 +123,8 @@ export async function createFamilyCalendarEvent(
 ): Promise<FamilyCalendarEvent> {
     // Before the change: if this fails, nothing is created.
     const timeZone = await api.getTimeZone();
-    const created = await api.createEvent({
-        ...toGoogleContent(event),
-        ...event.recurrence.length > 0 && { recurrence: event.recurrence },
-    });
+    const content = toGoogleContent(event);
+    const created = await api.createEvent(content);
 
     return toFamilyCalendarEvent(created, timeZone);
 }
@@ -137,7 +139,12 @@ export async function updateFamilyCalendarEvent(
     }
 
     const timeZone = await api.getTimeZone();
-    const { id } = await getTargetEvent(api, target);
+    const { id, recurringEventId } = await getTargetEvent(api, target);
+
+    if (recurringEventId && changes.recurrence !== null) {
+        throw invalidArguments('One occurrence cannot repeat by its own rules. Change the rules of the whole series');
+    }
+
     const content = toGoogleContent(changes);
     const updated = await api.updateEvent(id, content);
 

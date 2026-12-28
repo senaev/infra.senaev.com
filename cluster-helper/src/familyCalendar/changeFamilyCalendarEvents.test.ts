@@ -38,6 +38,7 @@ const NO_CHANGES = {
     time: null,
     location: null,
     description: null,
+    recurrence: null,
 };
 
 const api = {
@@ -79,6 +80,7 @@ describe('createFamilyCalendarEvent', () => {
                 timeZone: 'Europe/Madrid',
             },
             location: 'Medical center',
+            recurrence: [],
         });
         expect(event).toMatchObject({
             id: 'visit',
@@ -201,6 +203,37 @@ describe('a series', () => {
         });
 
         expect(api.deleteEvent).toHaveBeenCalledExactlyOnceWith('class_20270106');
+    });
+
+    it('gets new rules', async () => {
+        await updateFamilyCalendarEvent(api, {
+            target: {
+                id: 'class_20270106',
+                scope: 'series',
+            },
+            changes: {
+                ...NO_CHANGES,
+                recurrence: ['RRULE:FREQ=DAILY'],
+            },
+        });
+
+        expect(api.updateEvent).toHaveBeenCalledExactlyOnceWith('class', { recurrence: ['RRULE:FREQ=DAILY'] });
+    });
+
+    it('does not let one occurrence get its own rules', async () => {
+        const update = updateFamilyCalendarEvent(api, {
+            target: {
+                id: 'class_20270106',
+                scope: 'occurrence',
+            },
+            changes: {
+                ...NO_CHANGES,
+                recurrence: ['RRULE:FREQ=DAILY'],
+            },
+        });
+
+        await expect(update).rejects.toMatchObject({ code: 'invalid_arguments' });
+        expect(api.updateEvent).not.toHaveBeenCalled();
     });
 
     it('does not get a new time', async () => {
