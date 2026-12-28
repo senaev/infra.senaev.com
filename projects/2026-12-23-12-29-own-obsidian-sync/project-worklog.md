@@ -7,7 +7,8 @@ and the database is IndexedDB. Chosen by the agent: only files with another modi
 
 ## 2026-12-28 09:04 — A short description of the sync
 
-Asked by the owner: [one short document](2026-12-28-09-04-how-sync-works.md) about the whole sync. The owner
+Asked by the owner: [one short document](../../senaev-utils/src/obsidianSync/README.md) about the whole sync. It
+lives next to the code, not in the project, and is kept up to date with every change of the design. The owner
 reviews it before the implementation continues, so step 2.2c waits for that.
 
 ## 2026-12-26 20:17 — Existing solutions checked again, the design is simpler

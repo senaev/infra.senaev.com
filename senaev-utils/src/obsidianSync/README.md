@@ -1,7 +1,13 @@
-# How the sync works
+# How the Obsidian sync works
 
-A short description of the final state, after Obsidian Sync is removed. The reasons and the plan are in
-[README.md](README.md), and every case is in [the scenarios](2026-12-26-20-17-sync-scenarios.md).
+**Keep this document up to date.** It is the current picture of the design of the sync, for the server and the
+clients. A pull request that changes how the sync works also changes this document. Keep it short.
+
+**Not everything is built yet.** Until the project is finished, this is the target design, and the current sync is
+still Obsidian Sync. The [project](../../../projects/2026-12-23-12-29-own-obsidian-sync/README.md) has the
+reasons and the progress, and
+[the scenarios](../../../projects/2026-12-23-12-29-own-obsidian-sync/2026-12-26-20-17-sync-scenarios.md) have every
+case.
 
 ## The idea
 
