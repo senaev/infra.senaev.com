@@ -12,7 +12,7 @@ export function processFrontMatterFromWidget({ app, file, change }: {
 	change: (frontmatter: JsonObject) => void;
 }): Promise<void> {
 	const focused = activeDocument.activeElement;
-	if (focused instanceof HTMLElement && focused.closest('.cm-editor') !== null) focused.blur();
+	if (focused?.instanceOf(HTMLElement) === true && focused.closest('.cm-editor') !== null) focused.blur();
 
 	return app.fileManager.processFrontMatter(file, change);
 }
