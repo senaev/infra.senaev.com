@@ -110,13 +110,13 @@ export type MergedText = {
 };
 
 /**
- * Merges two versions of a note so that no added or changed text is lost: `diff3` by lines, then by words.
+ * Merges two versions of a note or a plain text so that no added or changed text is lost: `diff3` by lines, then by words.
  * When both sides changed the same words, both lines stay.
  */
-export function mergeMarkdown({
+export function mergeTexts({
     baseText, localText, serverText,
 }: {
-    /** The last synced version. Empty when there is none, i.e. both sides created the note. */
+    /** The last synced version. Empty when there is none, i.e. both sides created the file. */
     baseText: string;
     localText: string;
     serverText: string;

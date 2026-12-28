@@ -22,7 +22,14 @@ describe('choosePathConflictResolution', () => {
             path: 'a/note.md',
             local: NEWER,
             server: OLDER,
-            expected: 'merge_markdown',
+            expected: 'merge_texts',
+        },
+        {
+            name: 'B7a: merges a plain text',
+            path: 'table.CSV',
+            local: NEWER,
+            server: OLDER,
+            expected: 'merge_texts',
         },
         {
             name: 'merges settings',
@@ -32,18 +39,18 @@ describe('choosePathConflictResolution', () => {
             expected: 'merge_settings',
         },
         {
-            name: 'keeps the local version of a json file that is not a settings file',
+            name: 'keeps both versions of a json file that is not a settings file',
             path: 'data/app.json',
             local: OLDER,
             server: NEWER,
-            expected: 'keep_local_version',
+            expected: 'keep_server_file_and_rename_local_file',
         },
         {
-            name: 'keeps the local version of any other file, also when the server has a newer one',
+            name: 'B7: keeps both versions of any other file',
             path: 'image.png',
             local: OLDER,
             server: NEWER,
-            expected: 'keep_local_version',
+            expected: 'keep_server_file_and_rename_local_file',
         },
         {
             name: 'takes the server change of a file deleted here',
@@ -87,19 +94,10 @@ describe('choosePathConflictResolution', () => {
     });
 
     it.each([
-        {
-            path: 'note.md',
-            whenLocalIsNewer: 'keep_local_version',
-        },
-        {
-            path: 'image.png',
-            whenLocalIsNewer: 'keep_local_version',
-        },
-        {
-            path: '.obsidian/app.json',
-            whenLocalIsNewer: 'merge_settings',
-        },
-    ])('takes a newer server version of $path in the first sync, and never an older one', ({ path, whenLocalIsNewer }) => {
+        'note.md',
+        'image.png',
+        '.obsidian/app.json',
+    ])('C4, C5: takes the newer version of %s in the first sync', (path) => {
         const withNewerServer = choosePathConflictResolution({
             path,
             local: OLDER,
@@ -114,6 +112,6 @@ describe('choosePathConflictResolution', () => {
         });
 
         expect(withNewerServer).toBe('take_server_version');
-        expect(withNewerLocal).toBe(whenLocalIsNewer);
+        expect(withNewerLocal).toBe('keep_local_version');
     });
 });

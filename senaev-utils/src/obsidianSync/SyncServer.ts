@@ -37,12 +37,15 @@ export type ServerChanges = {
 
 /** What the device did with a file that changed on both sides. For the log and the alert of the server. */
 export type SyncConflictReport = {
-    type: 'merged_text';
-    /** The server raises an alert when it is not 0. */
-    linesKeptTwice: UnsignedInteger;
     /** `null` when both sides created the file. */
     lastSyncedHash: string | null;
     localHash: string;
+    result:
+        /** The server raises an alert when `linesKeptTwice` is not 0. */
+        | { type: 'merged_texts'; linesKeptTwice: UnsignedInteger }
+        | { type: 'merged_settings'; keysWithLostLocalValue: string[] }
+        /** This file is the copy, and the server raises an alert. */
+        | { type: 'conflicted_copy'; originalPath: RelativePath };
 };
 
 export type ServerWrite = {

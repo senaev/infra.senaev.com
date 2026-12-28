@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-28 10:20 — 2.1c is ready
+
+Settings are merged by key, or by item for a list. Plain text is merged like a note. Any other file gets a
+conflicted copy. In the first sync the newer file wins for every type.
+
 ## 2026-12-28 10:17 — The specification is approved, 2.1b is ready
 
 The owner approved the description of the sync (#671), so the code continues. First the finished parts change to

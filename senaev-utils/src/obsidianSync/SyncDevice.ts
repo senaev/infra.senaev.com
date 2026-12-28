@@ -34,7 +34,7 @@ export type LocalVault = {
 export type SyncedEntry = {
     version: ServerVersion;
     entry: SyncEntry;
-    /** The text of a note, the base of its next merge. `null` for everything else. */
+    /** The base of the next merge of a file with a `getMergeType`. `null` for everything else. */
     text: string | null;
 };
 
