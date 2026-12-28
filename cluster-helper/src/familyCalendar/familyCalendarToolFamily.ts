@@ -98,7 +98,7 @@ function errorReply(code: string, message: string): ToolReply {
     };
 }
 
-/** The family-calendar-* MCP tools. They only read the calendar. */
+/** The family-calendar-* MCP tools: the events of the shared family calendar. */
 export function createFamilyCalendarToolFamily({ api }: { api: Pick<GoogleCalendarApi, 'listEvents'> }): ToolFamily {
     return {
         prefix: 'family-calendar-',
