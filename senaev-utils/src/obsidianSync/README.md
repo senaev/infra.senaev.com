@@ -58,7 +58,8 @@ never syncs. If it is lost, the device does its first sync again and deletes not
 
 1. The device asks: "What changed after version 120 of state `a7f3`?"
 2. The server answers with the changed paths, their versions and hashes, without contents. If nothing is
-   new, it keeps the request open for up to 25 seconds, so a change arrives almost at once.
+   new, it does not answer yet, but waits up to 25 seconds for a change. The server cannot contact a device
+   itself, so this waiting request is how a device learns about a change almost at once. Then it asks again.
 3. The device compares each path (see below) and downloads the contents that it needs.
 4. When everything is handled, it stores the new version. After a crash it asks again from 120.
 
