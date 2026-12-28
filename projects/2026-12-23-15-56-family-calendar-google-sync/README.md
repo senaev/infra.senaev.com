@@ -81,6 +81,13 @@ Of step 3: connect an MCP client to `https://mcp.senaev.com/family-calendar`, si
 for the events of a week that has a timed, an all-day and a repeating event. The days and times match
 Google Calendar, and cluster-helper logs `📅 Family calendar MCP message`.
 
+Of step 4: with the MCP client, on temporary events that are deleted at the end:
+
+1. Create a timed, an all-day and a repeating event. They appear in Google Calendar at the right times.
+2. Change the timed event to all-day and back, one occurrence of the repeating event, and the title of
+   the whole series.
+3. Delete one occurrence, then the series. Delete the same event a second time: the answer is `not_found`.
+
 ## Limits of step 2
 
 - Changes made while cluster-helper is down are not logged.

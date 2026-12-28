@@ -12,9 +12,11 @@ import { mapObjectValues } from 'senaev-utils/src/utils/Object/mapObjectValues/m
 import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 import { logger } from '../logger';
 
-import { createFamilyCalendarEvent } from './changeFamilyCalendarEvents';
 import {
-    CREATE_EVENT_DEFINITION, parseCreateEventArguments, requiredDay,
+    createFamilyCalendarEvent, deleteFamilyCalendarEvent, updateFamilyCalendarEvent,
+} from './changeFamilyCalendarEvents';
+import {
+    CREATE_EVENT_DEFINITION, DELETE_EVENT_DEFINITION, parseCreateEventArguments, parseDeleteEventArguments, parseUpdateEventArguments, requiredDay, UPDATE_EVENT_DEFINITION,
 } from './eventToolArguments';
 import type { GoogleCalendarApi } from './googleCalendarApi';
 import {
@@ -92,7 +94,7 @@ function errorReply(code: string, message: string): ToolReply {
     };
 }
 
-type FamilyCalendarToolApi = Pick<GoogleCalendarApi, 'createEvent' | 'getTimeZone' | 'listEvents'>;
+export type FamilyCalendarToolApi = Pick<GoogleCalendarApi, 'createEvent' | 'deleteEvent' | 'getEvent' | 'getTimeZone' | 'listEvents' | 'updateEvent'>;
 
 type Tool = {
     definition: ToolDefinition;
@@ -120,6 +122,27 @@ const TOOLS: Record<string, Tool> = {
             const event = await createFamilyCalendarEvent(api, newEvent);
 
             return { event: withLocalTime(event) };
+        },
+    },
+    update_event: {
+        definition: UPDATE_EVENT_DEFINITION,
+        googleErrorMessage: 'Google Calendar did not confirm the change. List the events of that day to see if it is there before you try again.',
+        run: async (api, input) => {
+            const timeZone = await api.getTimeZone();
+            const update = parseUpdateEventArguments(input, timeZone);
+            const event = await updateFamilyCalendarEvent(api, update);
+
+            return { event: withLocalTime(event) };
+        },
+    },
+    delete_event: {
+        definition: DELETE_EVENT_DEFINITION,
+        googleErrorMessage: 'Google Calendar did not confirm the deletion. List the events of that day to see if the event is still there before you try again.',
+        run: async (api, input) => {
+            const target = parseDeleteEventArguments(input);
+            const event = await deleteFamilyCalendarEvent(api, target);
+
+            return { deletedEvent: withLocalTime(event) };
         },
     },
 };

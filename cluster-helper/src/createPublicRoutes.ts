@@ -33,10 +33,9 @@ import {
     TG_CLUSTER_CHAT_ID,
     TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
-import { createFamilyCalendarToolFamily } from './familyCalendar/familyCalendarToolFamily';
+import { createFamilyCalendarToolFamily, type FamilyCalendarToolApi } from './familyCalendar/familyCalendarToolFamily';
 import type { FamilyCalendarWatcher } from './familyCalendar/familyCalendarWatcher';
 import { FAMILY_CALENDAR_WEBHOOK_PATH, familyCalendarWebhook } from './familyCalendar/familyCalendarWebhook';
-import type { GoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import { logger } from './logger';
 import { mcpEndpoints, mcpResources } from './mcpEndpoints';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
@@ -117,7 +116,7 @@ export function createPublicRoutes({
     obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
     familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken,
 }: {
-    familyCalendarApi: Pick<GoogleCalendarApi, 'createEvent' | 'getTimeZone' | 'listEvents'>;
+    familyCalendarApi: FamilyCalendarToolApi;
     familyCalendarWatcher: Pick<FamilyCalendarWatcher, 'notifyChanged'>;
     familyCalendarWebhookToken: string;
     obsidianSyncApi: ObsidianSyncApi;
