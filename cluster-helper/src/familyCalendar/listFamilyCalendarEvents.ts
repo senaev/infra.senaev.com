@@ -52,7 +52,7 @@ function readEventTime({ start, end }: CalendarEventDetails, timeZone: string): 
     throw new Error('Google Calendar returned an event without a time');
 }
 
-function toFamilyCalendarEvent(event: CalendarEventDetails, timeZone: string): FamilyCalendarEvent {
+export function toFamilyCalendarEvent(event: CalendarEventDetails, timeZone: string): FamilyCalendarEvent {
     if (!event.id) {
         throw new Error('Google Calendar returned an event without an id');
     }

@@ -37,13 +37,19 @@ Other options that we rejected:
 
 ## Plan
 
-Each step from 2 on is one pull request; step 3 is two, reading the events and then the tool.
+Each step from 2 on is one pull request; step 3 is two, reading the events and then the tool, and step 4
+is one for each part.
 
 - [x] 1. The owner sets up Google and Vault, [see below](#setup).
 - [x] 2. cluster-helper gets the secret from Vault, subscribes to the calendar and logs each change.
 - [ ] 3. Read-only MCP tool `family-calendar-list_events` at `https://mcp.senaev.com/family-calendar`. It
   lists each occurrence of the repeating events that members created.
-- [ ] 4. Tools to create, change and delete events. The scope in the code changes to write access.
+- [ ] 4. Tools to create, change and delete events, also repeating ones:
+  - [ ] 4.1. Internal functions for single events and one occurrence of a repeating event
+    (`changeFamilyCalendarEvents.ts`), and the write scope in the code;
+  - [ ] 4.2. Internal functions to create a repeating event, and to change or delete a whole series;
+  - [ ] 4.3. MCP tool `family-calendar-create_event`;
+  - [ ] 4.4. MCP tools `family-calendar-update_event` and `family-calendar-delete_event`.
 - [ ] 5. The user interface. To be decided by the owner.
 
 Not a pull request: the owner shares the calendar with the family members and tests it on their devices.

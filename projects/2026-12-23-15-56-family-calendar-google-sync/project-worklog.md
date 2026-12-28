@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-28 22:45 — The design of the write tools
+
+Decided by the owner in the chat:
+
+- MCP tools create, change and delete events.
+- The first version of the tools supports repeating events. The owner first wanted them later, and then
+  changed the decision.
+- The confirmation of the MCP client is enough. There is no approval in Telegram.
+
+Not answered by the Google documentation, to be tested on a temporary event after the deployment: an
+update from timed to all-day and back, and the deletion of an already deleted event.
+
 ## 2026-12-28 21:45 — The events go into the morning Telegram message
 
 Asked by the owner: the daily overview in the family chat also lists the events of today and tomorrow.

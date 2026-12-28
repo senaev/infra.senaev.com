@@ -10,13 +10,23 @@ const REQUEST_TIMEOUT_MS = 10 * MILLISECONDS_IN_SECOND;
 const MAX_EVENTS_PER_PAGE = 2500;
 /** No titles, places or guests: they are private, and nothing here needs them. */
 const EVENT_LIST_FIELDS = 'nextPageToken,nextSyncToken,items(id,status,created,updated)';
-const EVENT_DETAILS_FIELDS = 'nextPageToken,timeZone,items(id,recurringEventId,summary,start,end,location,description,htmlLink)';
+const EVENT_FIELDS = 'id,recurringEventId,summary,start,end,location,description,htmlLink';
+const EVENT_DETAILS_FIELDS = `nextPageToken,timeZone,items(${EVENT_FIELDS})`;
 
 export type CalendarEventChange = Pick<calendar_v3.Schema$Event, 'id' | 'status' | 'created' | 'updated'>;
 
 export type CalendarEventDetails = Pick<
     calendar_v3.Schema$Event,
     'id' | 'recurringEventId' | 'summary' | 'start' | 'end' | 'location' | 'description' | 'htmlLink'
+>;
+
+/** `recurrence` is set only for a series, not for its occurrences. */
+export type CalendarEvent = CalendarEventDetails & Pick<calendar_v3.Schema$Event, 'status' | 'recurrence'>;
+
+/** An absent field stays unchanged in an update. */
+export type CalendarEventContent = Pick<
+    calendar_v3.Schema$Event,
+    'summary' | 'start' | 'end' | 'location' | 'description'
 >;
 
 export type CalendarEvents = {
@@ -47,6 +57,13 @@ export type GoogleCalendarApi = {
         /** Google searches the text of the events. */
         query: string | null;
     }) => Promise<CalendarEvents>;
+    /** The time zone from the settings of the calendar. */
+    getTimeZone: () => Promise<string>;
+    /** `null` when there is no such event. A deleted one can still be returned, as `cancelled`. */
+    getEvent: (eventId: string) => Promise<CalendarEvent | null>;
+    createEvent: (content: CalendarEventContent) => Promise<CalendarEventDetails>;
+    updateEvent: (eventId: string, changes: CalendarEventContent) => Promise<CalendarEventDetails>;
+    deleteEvent: (eventId: string) => Promise<void>;
     openChannel: (options: { id: string; token: string; webhookUrl: string }) => Promise<NotificationChannel>;
     closeChannel: (channel: NotificationChannel) => Promise<void>;
 };
@@ -84,7 +101,7 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
         auth: new auth.JWT({
             email,
             key: privateKey,
-            scopes: ['https://www.googleapis.com/auth/calendar.events.readonly'],
+            scopes: ['https://www.googleapis.com/auth/calendar.events'],
         }),
         timeout: REQUEST_TIMEOUT_MS,
     });
@@ -158,6 +175,61 @@ export function createGoogleCalendarApi({ serviceAccountKey, calendarId }: {
                     timeZone: data.timeZone,
                 };
             }
+        },
+        getTimeZone: async () => {
+            const { data } = await client.events.list({
+                calendarId,
+                maxResults: 1,
+                fields: 'timeZone',
+            });
+
+            if (!data.timeZone) {
+                throw new Error('Google Calendar returned no time zone of the calendar');
+            }
+
+            return data.timeZone;
+        },
+        getEvent: async (eventId) => {
+            try {
+                const { data } = await client.events.get({
+                    calendarId,
+                    eventId,
+                    fields: `${EVENT_FIELDS},status,recurrence`,
+                });
+
+                return data;
+            } catch (error) {
+                if (isObject(error) && error.status === 404) {
+                    return null;
+                }
+
+                throw error;
+            }
+        },
+        createEvent: async (content) => {
+            const { data } = await client.events.insert({
+                calendarId,
+                fields: EVENT_FIELDS,
+                requestBody: content,
+            });
+
+            return data;
+        },
+        updateEvent: async (eventId, changes) => {
+            const { data } = await client.events.patch({
+                calendarId,
+                eventId,
+                fields: EVENT_FIELDS,
+                requestBody: changes,
+            });
+
+            return data;
+        },
+        deleteEvent: async (eventId) => {
+            await client.events.delete({
+                calendarId,
+                eventId,
+            });
         },
         openChannel: async ({
             id, token, webhookUrl,
