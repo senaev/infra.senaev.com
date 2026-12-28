@@ -1,4 +1,5 @@
 import { type DateString, shiftDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { formatDateInTimeZone } from 'senaev-utils/src/utils/Date/formatDateInTimeZone/formatDateInTimeZone';
 
 import type { CalendarEventDetails, GoogleCalendarApi } from './googleCalendarApi';
 
@@ -41,10 +42,14 @@ function readEventTime({ start, end }: CalendarEventDetails, timeZone: string): 
     }
 
     if (start?.dateTime && end?.dateTime) {
+        const startDate = new Date(start.dateTime);
+        const endDate = new Date(end.dateTime);
+
         return {
             type: 'timed',
-            start: start.dateTime,
-            end: end.dateTime,
+            // Google can answer with the offset of another time zone, for example of the one that the event was created in.
+            start: formatDateInTimeZone(startDate, timeZone),
+            end: formatDateInTimeZone(endDate, timeZone),
             timeZone,
         };
     }
@@ -52,7 +57,7 @@ function readEventTime({ start, end }: CalendarEventDetails, timeZone: string): 
     throw new Error('Google Calendar returned an event without a time');
 }
 
-function toFamilyCalendarEvent(event: CalendarEventDetails, timeZone: string): FamilyCalendarEvent {
+export function toFamilyCalendarEvent(event: CalendarEventDetails, timeZone: string): FamilyCalendarEvent {
     if (!event.id) {
         throw new Error('Google Calendar returned an event without an id');
     }

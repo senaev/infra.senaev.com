@@ -4,21 +4,30 @@ import {
 
 import { createGoogleCalendarApi } from './googleCalendarApi';
 
-const { list } = vi.hoisted(() => {
-    return { list: vi.fn() };
+const { list, get } = vi.hoisted(() => {
+    return {
+        list: vi.fn(),
+        get: vi.fn(),
+    };
 });
 
 vi.mock('@googleapis/calendar', () => {
     return {
         auth: { JWT: vi.fn() },
         calendar: () => {
-            return { events: { list } };
+            return {
+                events: {
+                    list,
+                    get,
+                },
+            };
         },
     };
 });
 
 beforeEach(() => {
     list.mockReset();
+    get.mockReset();
 });
 
 describe('createGoogleCalendarApi', () => {
@@ -103,6 +112,26 @@ describe('createGoogleCalendarApi', () => {
         });
 
         expect(list).toHaveBeenLastCalledWith(secondRequest);
+    });
+
+    it('returns null for an unknown event, and throws the other errors', async () => {
+        const api = createGoogleCalendarApi({
+            serviceAccountKey: '{"client_email":"robot@test","private_key":"key"}',
+            calendarId: 'calendar-id',
+        });
+
+        const notFound = Object.assign(new Error('Not Found'), { status: 404 });
+        const forbidden = Object.assign(new Error('Forbidden'), { status: 403 });
+
+        get.mockRejectedValueOnce(notFound).mockRejectedValueOnce(forbidden);
+
+        const unknownEvent = await api.getEvent('unknown');
+
+        expect(unknownEvent).toBeNull();
+
+        const forbiddenEvent = api.getEvent('forbidden');
+
+        await expect(forbiddenEvent).rejects.toThrow('Forbidden');
     });
 
     it.each([
