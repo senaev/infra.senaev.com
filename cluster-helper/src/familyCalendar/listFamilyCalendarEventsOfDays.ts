@@ -29,7 +29,7 @@ function isWithinDays(time: FamilyCalendarEventTime, { from, to }: Days): boolea
 }
 
 /** Cuts the exact times to the local time, `YYYY-MM-DDTHH:mm`. */
-function withLocalTime(event: FamilyCalendarEvent): FamilyCalendarEvent {
+export function withLocalTime<T extends FamilyCalendarEvent>(event: T): T {
     const { time } = event;
 
     if (time.type === 'allDay') {

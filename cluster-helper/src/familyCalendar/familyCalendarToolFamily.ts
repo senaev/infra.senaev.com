@@ -1,21 +1,26 @@
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
-import {
-    optionalString, readToolArguments, requiredString, type ToolArguments,
-} from 'senaev-utils/src/toolServer/toolArguments';
+import { optionalString, readToolArguments } from 'senaev-utils/src/toolServer/toolArguments';
 import {
     getToolArgumentKeys, READ_ONLY_ANNOTATIONS, type ToolDefinition,
 } from 'senaev-utils/src/toolServer/toolDefinition';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import { MILLISECONDS_IN_DAY } from 'senaev-utils/src/types/Time/const';
-import {
-    type DateString, dateStringToUtcDate, isDateString,
-} from 'senaev-utils/src/types/Time/DateString/DateString';
+import { dateStringToUtcDate } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+import { mapObjectValues } from 'senaev-utils/src/utils/Object/mapObjectValues/mapObjectValues';
 
 import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 import { logger } from '../logger';
 
+import { createFamilyCalendarEvent } from './changeFamilyCalendarEvents';
+import { toRecurrenceRule } from './eventRepeat';
+import {
+    CREATE_EVENT_DEFINITION, parseCreateEventArguments, requiredDay,
+} from './eventToolArguments';
 import type { GoogleCalendarApi } from './googleCalendarApi';
-import { type FamilyCalendarDaysQuery, listFamilyCalendarEventsOfDays } from './listFamilyCalendarEventsOfDays';
+import {
+    type FamilyCalendarDaysQuery, listFamilyCalendarEventsOfDays, withLocalTime,
+} from './listFamilyCalendarEventsOfDays';
 
 const MAX_DAYS = 366;
 const MAX_QUERY_LENGTH = 200;
@@ -55,16 +60,6 @@ const LIST_EVENTS_DEFINITION: ToolDefinition = {
     annotations: READ_ONLY_ANNOTATIONS,
 };
 
-function requiredDay(args: ToolArguments, key: string): DateString {
-    const value = requiredString(args, key);
-
-    if (!isDateString(value)) {
-        throw invalidArguments(`"${key}" must be a real day in YYYY-MM-DD format`);
-    }
-
-    return value;
-}
-
 function parseListEventsArguments(input: unknown): FamilyCalendarDaysQuery {
     const allowedKeys = getToolArgumentKeys(LIST_EVENTS_DEFINITION);
     const args = readToolArguments(input, allowedKeys);
@@ -98,22 +93,76 @@ function errorReply(code: string, message: string): ToolReply {
     };
 }
 
+type FamilyCalendarToolApi = Pick<GoogleCalendarApi, 'createEvent' | 'getTimeZone' | 'listEvents'>;
+
+type Tool = {
+    definition: ToolDefinition;
+    /** What the client is told when Google fails. */
+    googleErrorMessage: string;
+    run: (api: FamilyCalendarToolApi, input: unknown) => Promise<JsonObject>;
+};
+
+const TOOLS: Record<string, Tool> = {
+    list_events: {
+        definition: LIST_EVENTS_DEFINITION,
+        googleErrorMessage: 'Google Calendar did not return the events. Try again later.',
+        run: async (api, input) => {
+            const query = parseListEventsArguments(input);
+
+            return { events: await listFamilyCalendarEventsOfDays(api, query) };
+        },
+    },
+    create_event: {
+        definition: CREATE_EVENT_DEFINITION,
+        googleErrorMessage: 'Google Calendar did not confirm the new event. List the events of that day before you try again: it can already be there.',
+        run: async (api, input) => {
+            const {
+                title, time, location, description, repeat,
+            } = parseCreateEventArguments(input);
+            const timeZone = await api.getTimeZone();
+            const isTimed = time.type === 'timed';
+            const event = await createFamilyCalendarEvent(api, {
+                title,
+                time: isTimed
+                    ? {
+                        ...time,
+                        // Google requires the seconds.
+                        start: `${time.start}:00`,
+                        end: `${time.end}:00`,
+                        timeZone,
+                    }
+                    : time,
+                location,
+                description,
+                recurrence: repeat === null ? [] : [toRecurrenceRule(repeat, isTimed ? timeZone : null)],
+            });
+
+            return { event: withLocalTime(event) };
+        },
+    },
+};
+
 /** The family-calendar-* MCP tools: the events of the shared family calendar. */
-export function createFamilyCalendarToolFamily({ api }: { api: Pick<GoogleCalendarApi, 'listEvents'> }): ToolFamily {
+export function createFamilyCalendarToolFamily({ api }: { api: FamilyCalendarToolApi }): ToolFamily {
     return {
         prefix: 'family-calendar-',
-        definitions: { list_events: LIST_EVENTS_DEFINITION },
+        definitions: mapObjectValues(TOOLS, ({ definition }) => definition),
         backendName: 'The family calendar',
-        call: async (_toolName, input) => {
+        call: async (toolName, input) => {
+            const tool = TOOLS[toolName];
+
+            if (tool === undefined) {
+                return errorReply('not_found', `Unknown tool: ${toolName}`);
+            }
+
             try {
-                const query = parseListEventsArguments(input);
-                const events = await listFamilyCalendarEventsOfDays(api, query);
+                const result = await tool.run(api, input);
 
                 return {
                     isError: false,
                     body: {
                         status: 'ok',
-                        events,
+                        ...result,
                     },
                 };
             } catch (error) {
@@ -122,9 +171,12 @@ export function createFamilyCalendarToolFamily({ api }: { api: Pick<GoogleCalend
                 }
 
                 // Only the message: an error of the Google client also holds the request with its credentials.
-                logger.error({ error: stringifyUnknownError(error) }, '❌ Failed to list the family calendar events');
+                logger.error({
+                    tool: toolName,
+                    error: stringifyUnknownError(error),
+                }, '❌ A family calendar tool failed');
 
-                return errorReply('google_unavailable', 'Google Calendar did not return the events. Try again later.');
+                return errorReply('google_unavailable', tool.googleErrorMessage);
             }
         },
     };
