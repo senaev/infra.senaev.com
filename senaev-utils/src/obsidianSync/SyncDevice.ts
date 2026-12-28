@@ -33,9 +33,8 @@ export type LocalVault = {
 /** What the device and the server both had at a path after its last sync. */
 export type SyncedEntry = {
     version: ServerVersion;
+    /** With the modification time of the file on this device: another time means that it must be read again. */
     entry: SyncEntry;
-    /** The base of the next merge of a file with a `getMergeType`. `null` for everything else. */
-    text: string | null;
 };
 
 /** The memory of the sync on the device, outside the vault. It must survive a restart. */
@@ -45,7 +44,9 @@ export type SyncStorage = {
     /** Only after all changes up to this one are handled. After a crash, the device asks for them again. */
     writeLastHandledChange: (lastHandledChange: LastHandledChange) => Promise<void>;
     readSyncedEntries: () => Promise<Map<RelativePath, SyncedEntry>>;
-    writeSyncedEntry: (path: RelativePath, synced: SyncedEntry) => Promise<void>;
+    /** The base of the next merge. `null` when the last synced version was not a text that can be merged. */
+    readSyncedText: (path: RelativePath) => Promise<string | null>;
+    writeSyncedEntry: (path: RelativePath, synced: SyncedEntry & { text: string | null }) => Promise<void>;
 };
 
 /** Everything that the sync engine gets from the device. */
