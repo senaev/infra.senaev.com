@@ -419,6 +419,70 @@ describe('syncVault', () => {
         expect(new Set(readPaths)).toEqual(new Set(['changed.md']));
     });
 
+    it('E9: keeps a moved file at its old path until it is uploaded at the new one', async () => {
+        const { server } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+
+        mac.edit({
+            path: 'old/note.md',
+            text: 'X',
+            modifiedAt: 1,
+        });
+        mac.edit({
+            path: 'other.md',
+            text: 'other',
+            modifiedAt: 1,
+        });
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, server);
+        mac.takeActions();
+
+        mac.remove('old');
+        mac.remove('other.md');
+        mac.edit({
+            path: 'new/note.md',
+            text: 'X',
+            modifiedAt: 1,
+        });
+        await syncVault(mac.device, {
+            ...server,
+            write: (request) => request.path === 'new/note.md'
+                ? Promise.reject(new Error('No connection'))
+                : server.write(request),
+        });
+        await syncVault(phone.device, server);
+
+        const failedActions = mac.takeActions();
+        const contentsAfterFailure = phone.getContents();
+
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, server);
+
+        const repeatedActions = mac.takeActions();
+        const contents = phone.getContents();
+
+        expect(failedActions).toEqual([
+            'uploaded new',
+            'failed new/note.md',
+            'deleted_on_server other.md',
+        ]);
+        expect(contentsAfterFailure).toEqual({
+            old: null,
+            'old/note.md': 'X',
+            new: null,
+        });
+        expect(repeatedActions).toEqual([
+            'uploaded new/note.md',
+            'deleted_on_server old/note.md',
+            'deleted_on_server old',
+        ]);
+        expect(contents).toEqual({
+            new: null,
+            'new/note.md': 'X',
+        });
+    });
+
     it('changes nothing in a conflict, and tries it again in the next sync', async () => {
         const { server } = createMemorySyncServer();
         const mac = createMemorySyncClient();

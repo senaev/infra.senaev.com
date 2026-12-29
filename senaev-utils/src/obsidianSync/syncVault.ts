@@ -225,6 +225,24 @@ async function syncPath({
     return true;
 }
 
+function getFileHashes({ local, server }: ClientPathPlan): Sha256Hash[] {
+    return [
+        local,
+        server,
+    ].flatMap((entry) => entry.type === 'file' ? [entry.hash] : []);
+}
+
+/** A moved file is deleted at the old path only after it is at the new one, and a folder only when it is empty. */
+function mustDeletionWait(plan: ClientPathPlan, unfinishedPlans: ClientPathPlan[]): boolean {
+    const hashes = getFileHashes(plan);
+
+    return plan.target?.type === 'deleted' && unfinishedPlans.some((unfinished) => {
+        const isInside = unfinished.path.startsWith(`${plan.path}/`);
+
+        return isInside || getFileHashes(unfinished).some((hash) => hashes.includes(hash));
+    });
+}
+
 /** One sync of the whole vault. What it cannot finish stays for the next one. */
 export async function syncVault(device: ClientDevice, server: SyncApi): Promise<void> {
     const {
@@ -246,9 +264,14 @@ export async function syncVault(device: ClientDevice, server: SyncApi): Promise<
         ])),
         syncedEntries,
     });
-    let isFinished = true;
+    const unfinishedPlans: ClientPathPlan[] = [];
 
     for (const plan of plans) {
+        if (mustDeletionWait(plan, unfinishedPlans)) {
+            unfinishedPlans.push(plan);
+            continue;
+        }
+
         try {
             const isPathFinished = await syncPath({
                 device,
@@ -256,9 +279,11 @@ export async function syncVault(device: ClientDevice, server: SyncApi): Promise<
                 stateId: lastChange.stateId,
             }, plan);
 
-            isFinished &&= isPathFinished;
+            if (!isPathFinished) {
+                unfinishedPlans.push(plan);
+            }
         } catch (error) {
-            isFinished = false;
+            unfinishedPlans.push(plan);
             onAction({
                 type: 'failed',
                 path: plan.path,
@@ -267,7 +292,7 @@ export async function syncVault(device: ClientDevice, server: SyncApi): Promise<
         }
     }
 
-    if (isFinished) {
+    if (unfinishedPlans.length === 0) {
         await syncState.writeLastHandledChange(lastChange);
     }
 }
