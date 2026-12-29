@@ -53,7 +53,8 @@ never syncs. If it is lost, the device does its first sync again and deletes not
 - A file is always sent whole, in both directions, never as a diff. Most notes are only a few kilobytes.
 - A move is a deletion and a new file, so the contents are sent again.
 - The new file is saved first. If that fails, the old one is not deleted, so the contents are always at one of
-  the two paths.
+  the two paths. A file that was moved and also edited does not look like a move. If its upload fails, the server has
+  neither version until the next sync, and the new one is on the device.
 - `Note.md` and `note.md` are the same file on a Mac and on Android. So when only the letter case of a name changed,
   the device that receives the change deletes the old name first. The server already has the contents.
 
@@ -206,6 +207,12 @@ The device stores the state ID with each last synced path. So after an interrupt
 already compared with the new state, and for them the usual rules work again.
 
 An empty server is filled again by the devices in the same way.
+
+## Logs
+
+The server logs everything that happens, with file names and without file contents: what a device sends, whether the
+server accepts or rejects it and why, each change made on the server itself, and what each device receives. Each
+device also has its own sync log in Obsidian.
 
 ## Limits
 

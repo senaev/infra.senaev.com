@@ -67,8 +67,9 @@ export function createMemorySyncServer(): MemorySyncServer {
             },
             readContent: (hash) => {
                 const content = contents.get(hash);
+                const isCurrent = [...changes.values()].some(({ entry }) => entry.type === 'file' && entry.hash === hash);
 
-                if (content === undefined) {
+                if (content === undefined || !isCurrent) {
                     const error = new Error(`The server has no content with the hash ${hash}`);
 
                     return Promise.reject(error);

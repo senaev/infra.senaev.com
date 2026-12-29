@@ -1,5 +1,20 @@
 # Worklog
 
+## 2026-12-29 18:05 — Interrupted syncs (2.2f, part 2), and what the server logs
+
+Decided by the owner: the logs must show everything that happens in the sync, with file names and without file
+contents. For example: a device sends a file, the server accepts or rejects it, a file changes on the server. The list
+of events is in the README, and it is built with the server in stage 3.
+
+Tested with the scenarios G1–G10. The engine needed no changes.
+
+- For G1–G5 a test interrupts the sync after each single step, in two ways: the app closes, or only the connection is
+  lost. Each time the next sync must end as one without an interruption: the same files on both devices, the same
+  number of versions on the server, and the same number of conflict reports.
+- A file that is moved, edited and then fails to upload is deleted at the old path on the server. The new text is on
+  the device and is uploaded next time. Chosen by the agent: this stays so, because the device cannot tell such a
+  move from a deletion and a new file.
+
 ## 2026-12-29 17:46 — Moves, and the letter case of a name (2.2f, part 1)
 
 Tested with the scenarios E1–E8.
