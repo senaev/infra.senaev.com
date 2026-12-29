@@ -1,5 +1,58 @@
 # Worklog
 
+## 2026-12-28 10:08 — An alert when a conflict keeps something twice
+
+Decided by the owner in the chat: a conflict that duplicates information is logged and raises an alert. Until now a
+merge had no alert.
+
+Chosen by the agent:
+
+- The device reports it with the upload, because the server does not merge and cannot see it.
+- No alert when both sides only added lines in the same place, for example two diary records: nothing is twice.
+- The alert works from the first moved device, also while `ob` runs, because it comes from our own merge.
+
+## 2026-12-28 10:05 — The same idea for every type of file
+
+Decided by the owner in the chat, instead of the rules of Obsidian Sync:
+
+- Settings are compared by key with the last synced version. Until now the server value won for every key, so a
+  local change was lost when the other side changed another key.
+- Plain text is merged like a note.
+- Of any other file both versions stay, the local one as a conflicted copy.
+
+Chosen by the agent: in the first sync of a device the newer file wins for every type. Otherwise a device with an old
+vault would make a copy of every file that differs.
+
+## 2026-12-28 09:56 — Another merge of notes, long polling stays
+
+Decided by the owner in the chat:
+
+- Long polling, not server-sent events.
+- The merge of notes keeps as much information as possible.
+- No 3-minute rule.
+
+An example showed that diff-match-patch can lose the server edit without reporting it: from "Meet on Monday", the
+local "Meet on Tuesday" and the server "Meet on Friday" it made "Meet on Tuesday". Six methods were compared on
+examples and on 20,000 random merges. The results are in the README.
+
+Then the owner chose `diff3` by lines, then by words, where both lines stay when the same words changed. No code
+changes, this merge included, until the description of the sync is finished.
+
+Notes of the agent: reconcile-text is made for this case, but it can glue lines together and move words to another line, and
+it ships WebAssembly. The first sync of a device still takes one version of a note: merging a vault that
+is months old would bring back old lines in every note.
+
+## 2026-12-28 09:23 — The client keeps its state in IndexedDB
+
+Decided by the owner in the chat: the last synced state is in a database, because files can be slow on a phone,
+and the database is IndexedDB. Chosen by the agent: only files with another modification time are read.
+
+## 2026-12-28 09:04 — A short description of the sync
+
+Asked by the owner: [one short document](../../senaev-utils/src/obsidianSync/README.md) about the whole sync. It
+lives next to the code, not in the project, and is kept up to date with every change of the design. The owner
+reviews it before the implementation continues, so step 2.2c waits for that.
+
 ## 2026-12-26 20:17 — Existing solutions checked again, the design is simpler
 
 The owner asked whether we invent something that is already solved. Checked again: Self-hosted LiveSync now has
