@@ -1,5 +1,25 @@
 # Project worklog
 
+## 2026-12-29 15:19 — Keep Groq Whisper; tinyasr not taken
+
+The owner asked whether [tinyasr](https://github.com/dkaraush/tinyasr) (Apache-2.0, int4
+Zipformer, local, ~32 MiB for English) would work for us, and then decided in the chat: "let's
+keep grok for now". tinyasr has no speaker separation (sherpa-onnx stays either way), takes one
+fixed language per run, has only a C API and WASM (no Node.js bindings), and is less accurate
+in English than Whisper large-v3. English WER from its own benchmark:
+
+```
+English · FLEURS · tinyasr: 7.77% WER
+English · FLEURS · whisper_large_v3: 4.09% WER
+English · FLEURS · parakeet_v3: 4.85% WER
+English · AMI (IHM) · tinyasr: 27.70% WER
+English · AMI (IHM) · whisper_large_v3: 38.52% WER
+English · AMI (IHM) · parakeet_v3: 18.26% WER
+```
+
+Open option, not planned: Parakeet v3 through sherpa-onnx, which the transcriber already ships,
+for a fully local pipeline; its speed and memory on senaev-madrid are not measured.
+
 ## 2026-12-18 21:34 — Project added to the pull request
 
 The owner asked in the chat to add this project to PR #511, with what we are doing, what is
