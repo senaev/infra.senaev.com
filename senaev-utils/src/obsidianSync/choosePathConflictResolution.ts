@@ -10,25 +10,38 @@ export type ClientPathConflictResolution =
     | 'take_server_version'
     /** The local version stays, and is sent to the server. */
     | 'keep_local_version'
-    /** See `mergeMarkdown`. */
-    | 'merge_markdown'
-    /** See `mergeSettings`. */
+    /** See `mergeTexts` and `mergeSettings`. A file that they cannot read gets `keep_server_file_and_rename_local_file`. */
+    | 'merge_texts'
     | 'merge_settings'
-    /** The new path of the file comes from `createConflictedCopyPath`. */
+    /** The new path of the renamed file comes from `createConflictedCopyPath`. */
+    | 'keep_server_file_and_rename_local_file'
     | 'keep_server_folder_and_rename_local_file'
     | 'keep_local_folder_and_rename_server_file';
 
-function isMdPath(path: RelativePath): boolean {
-    return path.toLowerCase().endsWith('.md');
-}
+const TEXT_EXTENSIONS = [
+    '.md',
+    '.txt',
+    '.csv',
+];
 
-function isJsonPath(path: RelativePath): boolean {
-    return path.toLowerCase().endsWith('.json');
+/** How the versions of a file are merged. `null` when they are not: then both files stay. */
+export function getMergeType(path: RelativePath): 'merge_texts' | 'merge_settings' | null {
+    const lowerCasePath = path.toLowerCase();
+
+    if (TEXT_EXTENSIONS.some((extension) => lowerCasePath.endsWith(extension))) {
+        return 'merge_texts';
+    }
+
+    if (path.startsWith('.obsidian/') && lowerCasePath.endsWith('.json')) {
+        return 'merge_settings';
+    }
+
+    return null;
 }
 
 /**
- * What a device does with a path that changed both on it and on the server. The rules are those of
- * Obsidian Sync. Equal contents or two folders are not a conflict and must not get here.
+ * What a device does with a path that changed both on it and on the server. The rules are in README.md.
+ * Equal contents or two folders are not a conflict and must not get here.
  */
 export function choosePathConflictResolution({
     path, local, server, isFirstSync,
@@ -56,17 +69,9 @@ export function choosePathConflictResolution({
         return 'keep_server_folder_and_rename_local_file';
     }
 
-    if (isFirstSync && server.modifiedAt > local.modifiedAt) {
-        return 'take_server_version';
+    if (isFirstSync) {
+        return server.modifiedAt > local.modifiedAt ? 'take_server_version' : 'keep_local_version';
     }
 
-    if (isMdPath(path) && !isFirstSync) {
-        return 'merge_markdown';
-    }
-
-    if (path.startsWith('.obsidian/') && isJsonPath(path)) {
-        return 'merge_settings';
-    }
-
-    return 'keep_local_version';
+    return getMergeType(path) ?? 'keep_server_file_and_rename_local_file';
 }

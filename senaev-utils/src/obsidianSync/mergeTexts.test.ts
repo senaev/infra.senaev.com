@@ -2,7 +2,7 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { mergeMarkdown } from './mergeMarkdown';
+import { mergeTexts } from './mergeTexts';
 
 function lines(...items: string[]): string {
     return items.join('\n');
@@ -52,7 +52,7 @@ function editRandomly({
     return result.join('\n');
 }
 
-describe('mergeMarkdown', () => {
+describe('mergeTexts', () => {
     it.each([
         {
             name: 'B1: keeps the edits of different lines',
@@ -161,7 +161,7 @@ describe('mergeMarkdown', () => {
     ])('$name', ({
         base, local, server, expected, linesKeptTwice,
     }) => {
-        const result = mergeMarkdown({
+        const result = mergeTexts({
             baseText: base,
             localText: local,
             serverText: server,
@@ -196,7 +196,7 @@ describe('mergeMarkdown', () => {
                 getRandomInteger,
                 createWord,
             });
-            const { text: mergedText } = mergeMarkdown({
+            const { text: mergedText } = mergeTexts({
                 baseText,
                 localText,
                 serverText,

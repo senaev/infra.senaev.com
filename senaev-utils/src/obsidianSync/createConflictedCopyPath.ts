@@ -1,8 +1,8 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
 /**
- * A file and a folder cannot have the same path. When a device has a file where the server has a
- * folder, or the other way round, the folder keeps the path and the file moves to the one made here:
+ * Two files, or a file and a folder, cannot have the same path. When both must stay after a conflict,
+ * one file moves to the path made here:
  * `a/note.md` → `a/note (Conflicted copy).md`, or `a/note (Conflicted copy 2).md` if that exists too.
  */
 export function createConflictedCopyPath({ path, isPathTaken }: {

@@ -353,7 +353,7 @@ sync working. A stage starts when the one before it works in production.
 - [x] 2.1 The merge rules, with a test for each case of the table.
 - [x] 2.1b The new merge of notes, instead of diff-match-patch and the 3-minute rule. In the types, a report of what
   was kept twice replaces the dropped pieces.
-- [ ] 2.1c The merge of settings by key with the last synced version, plain text merged like notes, and a
+- [x] 2.1c The merge of settings by key with the last synced version, plain text merged like notes, and a
   conflicted copy for any other file.
 - [ ] 2.2 The client engine. It reports each action, for the sync log. Each step adds the tests of its
   [scenarios](2026-12-26-20-17-sync-scenarios.md):
