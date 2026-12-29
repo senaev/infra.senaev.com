@@ -242,6 +242,7 @@ and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndp
 | `/grafana` | proxied to `mcp-grafana` (`provisioning/helm/telemetry/vm-stack/templates/mcp-grafana.yaml`) |
 | `/telegram` | cluster-helper itself: `telegram-send_message`, posted by the senaev.com bot |
 | `/node-shell` | Request commands on cluster nodes with Telegram approval |
+| `/family-calendar` | cluster-helper itself: the family-calendar-* tools for the events of the shared family calendar in Google (`cluster-helper/src/familyCalendar/`) |
 
 The Telegram MCP has one tool, `telegram-send_message(channel, text)`: `text` is Telegram Rich
 Markdown (`sendRichMessage`, up to 32000 characters), sent unchanged. `channel` is a name from
@@ -419,7 +420,7 @@ there; `values.yaml` lists the current ones.
 ## Telemetry
 
 - **Metrics and alerts:** VictoriaMetrics with vmalert and Alertmanager; alerts go to Telegram.
-- **Logs:** OpenTelemetry agents on every node send container logs to ClickHouse.
+- **Logs:** Fluent Bit on every node sends container logs to ClickHouse through an OpenTelemetry gateway.
 - **Grafana:** dashboards over VictoriaMetrics and ClickHouse; LLM agents read it through the Grafana MCP.
 - **Datadog:** logs, metrics and Kubernetes data. Traces are off; never turn them on: they keep
   every URL and error of a request, with any secret in them.
