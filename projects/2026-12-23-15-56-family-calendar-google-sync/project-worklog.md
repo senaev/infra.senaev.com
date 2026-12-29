@@ -24,8 +24,15 @@ What Google does with the occurrences that were changed separately:
 - After a new rule, a changed occurrence stays only if the rule still includes its original day. If not,
   it is removed, also when it was moved to another day.
 
-Found, not fixed: an event that starts in the hour that the clocks skip in spring (02:30 to 03:30 on
-2028-03-26) is accepted and saved as 03:30 to 03:30, so it has no length.
+Found: an event that starts in the hour that the clocks skip in spring (02:30 to 03:30 on 2028-03-26) was
+accepted and saved as 03:30 to 03:30, so it had no length.
+
+Fixed in #688, deployed and tested in the same way on 2026-12-29 at 00:09:
+
+- A time that the clocks skip is refused, for a new event and for a change.
+- The description of `family-calendar-update_event` tells the assistant to name the separately changed
+  occurrences and ask before it changes the series. Claude Code did so and changed nothing before the
+  answer. The server does not enforce it.
 
 ## 2026-12-28 22:45 — The design of the write tools
 
