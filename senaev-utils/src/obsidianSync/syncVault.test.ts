@@ -416,42 +416,4 @@ describe('syncVault', () => {
             'new/note.md': 'X',
         });
     });
-
-    it('changes nothing in a conflict, and tries it again in the next sync', async () => {
-        const { server } = createMemorySyncServer();
-        const mac = createMemorySyncClient();
-        const phone = createMemorySyncClient();
-
-        mac.edit({
-            path: 'note.md',
-            text: 'from mac',
-            modifiedAt: 1,
-        });
-        phone.edit({
-            path: 'note.md',
-            text: 'from phone',
-            modifiedAt: 2,
-        });
-        phone.edit({
-            path: 'other.md',
-            text: 'other',
-            modifiedAt: 2,
-        });
-        await syncVault(mac.device, server);
-        await syncVault(phone.device, server);
-        await syncVault(phone.device, server);
-
-        const actions = phone.takeActions();
-        const contents = phone.getContents();
-
-        expect(actions).toEqual([
-            'failed note.md',
-            'uploaded other.md',
-            'failed note.md',
-        ]);
-        expect(contents).toEqual({
-            'note.md': 'from phone',
-            'other.md': 'other',
-        });
-    });
 });

@@ -41,7 +41,8 @@ export type SyncChanges = {
 export type SyncConflictReport = {
     /** `null` when both sides created the file. */
     lastSyncedHash: Sha256Hash | null;
-    localHash: Sha256Hash;
+    /** `null` when the device has a folder at this path. */
+    localHash: Sha256Hash | null;
     result:
         /** The server raises an alert when `linesKeptTwice` is not 0. */
         | { type: 'merged_texts'; linesKeptTwice: UnsignedInteger }

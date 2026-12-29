@@ -2,8 +2,11 @@ import type { RelativePath } from '../types/Path/RelativePath';
 import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 
 import { hashFileContent } from './hashFileContent';
-import { planSync, type ClientPathPlan } from './planSync';
-import { syncPath } from './syncPath';
+import {
+    comparePath, planSync, type ClientPathPlan,
+} from './planSync';
+import { resolveConflict } from './resolveConflict';
+import { syncPath, type ClientPathResult } from './syncPath';
 import type {
     ClientFileSystem, ClientDevice, ClientLastSyncedEntry,
 } from './ClientDevice';
@@ -18,11 +21,13 @@ async function readLocalEntries(fileSystem: ClientFileSystem, syncedEntries: Map
             continue;
         }
 
-        const synced = syncedEntries.get(item.path)?.entry;
+        const synced = syncedEntries.get(item.path);
+        // After a conflict, the last synced entry has the modification time of the server file.
+        const syncedEntry = synced?.unsentConflict === null ? synced.entry : null;
 
         // Reading every file would be too slow on a phone.
-        if (synced?.type === 'file' && synced.modifiedAt === item.modifiedAt) {
-            entries.set(item.path, synced);
+        if (syncedEntry?.type === 'file' && syncedEntry.modifiedAt === item.modifiedAt) {
+            entries.set(item.path, syncedEntry);
             continue;
         }
 
@@ -59,8 +64,8 @@ function mustDeletionWait(plan: ClientPathPlan, unfinishedPlans: ClientPathPlan[
     });
 }
 
-/** One sync of the whole vault. What it cannot finish stays for the next one. */
-export async function syncVault(device: ClientDevice, server: SyncApi): Promise<void> {
+/** Returns whether it must be repeated at once: after a conflict, or when the server had newer changes. */
+async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boolean> {
     const {
         fileSystem, syncState, onAction,
     } = device;
@@ -72,32 +77,33 @@ export async function syncVault(device: ClientDevice, server: SyncApi): Promise<
         throw new Error('The server has a new state ID, and this is not supported yet');
     }
 
-    const plans = planSync({
+    const entries = {
         localEntries: await readLocalEntries(fileSystem, syncedEntries),
         serverEntries: new Map(changes.map((change) => [
             change.path,
             change,
         ])),
         syncedEntries,
-    });
+        isFirstSync: lastHandledChange === null,
+    };
+    const context = {
+        device,
+        server,
+        stateId: lastChange.stateId,
+    };
+    const plans = planSync(entries);
     const unfinishedPlans: ClientPathPlan[] = [];
+    let isRepeatNeeded = false;
 
-    for (const plan of plans) {
-        if (mustDeletionWait(plan, unfinishedPlans)) {
-            unfinishedPlans.push(plan);
-            continue;
-        }
-
+    async function run(plan: ClientPathPlan, syncPlan: () => Promise<ClientPathResult>): Promise<void> {
         try {
-            const isPathFinished = await syncPath({
-                device,
-                server,
-                stateId: lastChange.stateId,
-            }, plan);
+            const result = await syncPlan();
 
-            if (!isPathFinished) {
+            if (result !== 'finished') {
                 unfinishedPlans.push(plan);
             }
+
+            isRepeatNeeded ||= result === 'repeat_now';
         } catch (error) {
             unfinishedPlans.push(plan);
             onAction({
@@ -108,7 +114,51 @@ export async function syncVault(device: ClientDevice, server: SyncApi): Promise<
         }
     }
 
+    for (const plan of plans.filter(({ target }) => target === null)) {
+        await run(plan, () => resolveConflict({
+            device,
+            readServerContent: server.readContent,
+            plan,
+            synced: syncedEntries.get(plan.path) ?? null,
+            comparePath: (path) => comparePath(entries, path),
+        }));
+    }
+
+    // The resolved conflicts are usual changes now, so the plan is made again.
+    if (isRepeatNeeded) {
+        return true;
+    }
+
+    for (const plan of plans) {
+        const { target } = plan;
+
+        if (target === null) {
+            continue;
+        }
+
+        if (mustDeletionWait(plan, unfinishedPlans)) {
+            unfinishedPlans.push(plan);
+            continue;
+        }
+
+        await run(plan, () => syncPath(context, {
+            ...plan,
+            target,
+        }));
+    }
+
     if (unfinishedPlans.length === 0) {
         await syncState.writeLastHandledChange(lastChange);
+    }
+
+    return isRepeatNeeded;
+}
+
+/** One sync of the whole vault. What it cannot finish stays for the next one. */
+export async function syncVault(device: ClientDevice, server: SyncApi): Promise<void> {
+    let isRepeatNeeded = true;
+
+    while (isRepeatNeeded) {
+        isRepeatNeeded = await syncVaultOnce(device, server);
     }
 }

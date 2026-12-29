@@ -1,5 +1,7 @@
 import { expect } from 'vitest';
 
+import type { RelativePath } from '../../types/Path/RelativePath';
+import type { SyncApi, SyncConflictReport } from '../SyncApi';
 import { syncVault } from '../syncVault';
 
 import { createMemorySyncClient, type MemorySyncClient } from './createMemorySyncClient.test-util';
@@ -9,7 +11,7 @@ export function doNothing(): void {
     // This device has no change.
 }
 
-/** Two devices that have synced `prepare`, and then each made its own change while offline. */
+/** Two devices that have synced `prepare`, and then each made its own change while offline. The mac connects first. */
 export async function syncAfterChanges({
     prepare, changeMac, changePhone,
 }: {
@@ -20,8 +22,24 @@ export async function syncAfterChanges({
     const { server } = createMemorySyncServer();
     const mac = createMemorySyncClient();
     const phone = createMemorySyncClient();
-    const syncMac = () => syncVault(mac.device, server);
-    const syncPhone = () => syncVault(phone.device, server);
+    const reports: { path: RelativePath; result: SyncConflictReport['result'] }[] = [];
+    const reportingServer: SyncApi = {
+        ...server,
+        write: (request) => {
+            const { path, change } = request;
+
+            if (change.type === 'file' && change.conflict !== null) {
+                reports.push({
+                    path,
+                    result: change.conflict.result,
+                });
+            }
+
+            return server.write(request);
+        },
+    };
+    const syncMac = () => syncVault(mac.device, reportingServer);
+    const syncPhone = () => syncVault(phone.device, reportingServer);
 
     prepare(mac);
     await syncMac();
@@ -69,5 +87,6 @@ export async function syncAfterChanges({
         macActions,
         phoneActions,
         readPaths,
+        reports,
     };
 }

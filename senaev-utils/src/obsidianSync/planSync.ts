@@ -1,7 +1,9 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
 import type { ClientLastSyncedEntry } from './ClientDevice';
-import type { SyncVersion, SyncEntry } from './SyncApi';
+import type {
+    SyncChange, SyncConflictReport, SyncVersion, SyncEntry,
+} from './SyncApi';
 
 export type ClientPathPlan = {
     path: RelativePath;
@@ -10,6 +12,7 @@ export type ClientPathPlan = {
     serverVersion: SyncVersion;
     /** What both sides must have in the end. `null` is a conflict. */
     target: SyncEntry | null;
+    unsentConflict: SyncConflictReport | null;
 };
 
 const DELETED: SyncEntry = { type: 'deleted' };
@@ -23,23 +26,41 @@ export function areSameEntries(a: SyncEntry, b: SyncEntry): boolean {
 }
 
 function chooseTarget({
-    local, server, synced,
+    local, server, synced, isFirstSync,
 }: {
     local: SyncEntry;
     server: SyncEntry;
     synced: SyncEntry;
+    isFirstSync: boolean;
 }): SyncEntry | null {
     if (areSameEntries(local, server) || areSameEntries(server, synced)) {
         return local;
     }
 
-    return areSameEntries(local, synced) ? server : null;
+    // A change wins over a deletion.
+    if (areSameEntries(local, synced) || local.type === 'deleted') {
+        return server;
+    }
+
+    if (server.type === 'deleted') {
+        return local;
+    }
+
+    if (isFirstSync && local.type === 'file' && server.type === 'file') {
+        return server.modifiedAt > local.modifiedAt ? server : local;
+    }
+
+    return null;
 }
 
 function isAlreadySynced({
     local, server, serverVersion,
 }: ClientPathPlan, synced: ClientLastSyncedEntry | undefined): boolean {
-    if (synced?.version !== serverVersion || !areSameEntries(local, server) || !areSameEntries(local, synced.entry)) {
+    if (synced?.version !== serverVersion || synced.unsentConflict !== null) {
+        return false;
+    }
+
+    if (!areSameEntries(local, server) || !areSameEntries(local, synced.entry)) {
         return false;
     }
 
@@ -65,6 +86,7 @@ function keepParentFolders(plans: Map<RelativePath, ClientPathPlan>): void {
             server: DELETED,
             serverVersion: 0,
             target: DELETED,
+            unsentConflict: null,
         };
 
         if (plan.target?.type === 'folder') {
@@ -112,12 +134,14 @@ function getPhase({
 export type ClientVaultEntries = {
     localEntries: Map<RelativePath, SyncEntry>;
     /** Only the paths that changed after the last handled change. The others are as last synced. */
-    serverEntries: Map<RelativePath, ClientLastSyncedEntry>;
+    serverEntries: Map<RelativePath, SyncChange>;
     syncedEntries: Map<RelativePath, ClientLastSyncedEntry>;
+    /** The device has never finished a sync, so its files can be much older than the server's. */
+    isFirstSync: boolean;
 };
 
-function comparePath({
-    localEntries, serverEntries, syncedEntries,
+export function comparePath({
+    localEntries, serverEntries, syncedEntries, isFirstSync,
 }: ClientVaultEntries, path: RelativePath): ClientPathPlan {
     const synced = syncedEntries.get(path);
     const changed = serverEntries.get(path);
@@ -135,7 +159,10 @@ function comparePath({
             local,
             server,
             synced: synced?.entry ?? DELETED,
+            isFirstSync,
         }),
+        // A newer equal version means that the server has the upload with the report, and only its answer was lost.
+        unsentConflict: current !== synced && areSameEntries(local, server) ? null : synced?.unsentConflict ?? null,
     };
 }
 

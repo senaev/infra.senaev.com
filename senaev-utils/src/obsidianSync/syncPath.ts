@@ -1,7 +1,7 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 
-import { getMergeType } from './choosePathConflictResolution';
+import { getMergeType } from './getMergeType';
 import { hashFileContent } from './hashFileContent';
 import { areSameEntries, type ClientPathPlan } from './planSync';
 import type { ClientFileSystem, ClientDevice } from './ClientDevice';
@@ -15,8 +15,11 @@ export type ClientSyncContext = {
     stateId: string;
 };
 
+/** `repeat_later` is for a file that is changing right now, e.g. because the user is typing. */
+export type ClientPathResult = 'finished' | 'repeat_now' | 'repeat_later';
+
 /** Returns `null` when the file is not the planned one anymore, e.g. because the user is typing. */
-async function readPlannedContent({
+export async function readPlannedContent({
     fileSystem, path, hash,
 }: {
     fileSystem: ClientFileSystem;
@@ -32,7 +35,7 @@ async function readPlannedContent({
     return file.content;
 }
 
-function decodeMergeableText(path: RelativePath, content: Uint8Array): string | null {
+export function decodeMergeableText(path: RelativePath, content: Uint8Array): string | null {
     if (getMergeType(path) === null) {
         return null;
     }
@@ -95,23 +98,19 @@ async function changeLocalPath({
     return local.type !== 'folder' || fileSystem.deleteFolder(path);
 }
 
-/** Brings both sides to the target. Returns `false` when the path must be compared again in the next sync. */
+/** Brings both sides to the target. */
 export async function syncPath({
     device, server, stateId,
-}: ClientSyncContext, plan: ClientPathPlan): Promise<boolean> {
+}: ClientSyncContext, plan: ClientPathPlan & { target: SyncEntry }): Promise<ClientPathResult> {
     const {
-        path, local, target,
+        path, local, target, unsentConflict,
     } = plan;
     const {
         fileSystem, syncState, onAction,
     } = device;
-
-    if (target === null) {
-        throw new Error('Both sides changed the path, and conflicts are not supported yet');
-    }
-
+    const isReportNeeded = target.type === 'file' && unsentConflict !== null;
     const isLocalReady = areSameEntries(local, target);
-    const isServerReady = areSameEntries(plan.server, target);
+    const isServerReady = areSameEntries(plan.server, target) && !isReportNeeded;
     let version = plan.serverVersion;
     let content: Uint8Array | null = null;
 
@@ -128,7 +127,7 @@ export async function syncPath({
             : await server.readContent(target.hash);
 
         if (content === null) {
-            return false;
+            return 'repeat_later';
         }
     }
 
@@ -140,7 +139,7 @@ export async function syncPath({
             target,
             content,
         })) {
-            return false;
+            return 'repeat_later';
         }
 
         onAction({
@@ -159,7 +158,7 @@ export async function syncPath({
                     type: 'file',
                     file: target,
                     content,
-                    conflict: null,
+                    conflict: unsentConflict,
                 }
                 : { type: target.type === 'folder' ? 'folder' : 'deleted' },
         });
@@ -170,7 +169,7 @@ export async function syncPath({
                 path,
             });
 
-            return false;
+            return 'repeat_now';
         }
 
         version = written.version;
@@ -184,7 +183,8 @@ export async function syncPath({
         version,
         entry: target,
         text: content === null ? null : decodeMergeableText(path, content),
+        unsentConflict: null,
     });
 
-    return true;
+    return 'finished';
 }
