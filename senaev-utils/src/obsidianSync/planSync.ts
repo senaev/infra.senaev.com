@@ -48,15 +48,17 @@ function chooseTarget({
     }
 
     const isLocalChanged = !areSameEntries(local, synced);
-    // After a loss, an old device can bring back an old version.
-    const canServerBeOlder = isLocalChanged ? isFirstSync : hasServerLostData;
+    const mustNewerWin = isFirstSync && isLocalChanged;
 
-    if (canServerBeOlder && local.type === 'file' && server.type === 'file') {
+    if (mustNewerWin && local.type === 'file' && server.type === 'file') {
         return server.modifiedAt > local.modifiedAt ? server : local;
     }
 
+    // After a loss, an old device can bring back an old version. So another version is a conflict, not a newer one.
+    const isServerNewer = !isLocalChanged && (!hasServerLostData || server.type === 'deleted');
+
     // A change wins over a deletion.
-    if (!isLocalChanged || local.type === 'deleted') {
+    if (isServerNewer || local.type === 'deleted') {
         return server;
     }
 

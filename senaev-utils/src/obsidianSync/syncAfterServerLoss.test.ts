@@ -17,12 +17,12 @@ const LAST: FileVersion = {
     text: 'one\ntwo\nthree',
     modifiedAt: 5,
 };
-const NEWER: FileVersion = {
-    text: 'one, newer\ntwo\nthree',
+const EDITED: FileVersion = {
+    text: 'one, edited\ntwo\nthree',
     modifiedAt: 9,
 };
-const OLDER: FileVersion = {
-    text: 'one\ntwo\nthree, older',
+const OTHER: FileVersion = {
+    text: 'one\ntwo\nthree, other',
     modifiedAt: 1,
 };
 
@@ -43,7 +43,7 @@ async function createOldPhone() {
     editNote(mac, LAST);
     await syncVault(mac.device, server);
     await syncVault(phone.device, server);
-    editNote(mac, NEWER);
+    editNote(mac, EDITED);
     await syncVault(mac.device, server);
     mac.takeActions();
     phone.takeActions();
@@ -68,9 +68,9 @@ describe('a sync after the server has lost everything', () => {
         {
             name: 'D2: uploads a changed file',
             last: LAST,
-            local: NEWER,
+            local: EDITED,
             serverVersion: null,
-            expected: NEWER.text,
+            expected: EDITED.text,
             actions: ['uploaded note.md'],
         },
         {
@@ -98,43 +98,38 @@ describe('a sync after the server has lost everything', () => {
             actions: [],
         },
         {
-            name: 'D6: downloads a newer version',
+            name: 'D6: keeps the lines of both versions when only the server has another one',
             last: LAST,
             local: LAST,
-            serverVersion: NEWER,
-            expected: NEWER.text,
-            actions: ['downloaded note.md'],
-        },
-        {
-            name: 'D7: replaces an older version from an old device',
-            last: LAST,
-            local: LAST,
-            serverVersion: OLDER,
-            expected: LAST.text,
-            actions: ['uploaded note.md'],
+            serverVersion: EDITED,
+            expected: 'one, edited\none\ntwo\nthree',
+            actions: [
+                'conflict_resolved note.md',
+                'uploaded note.md',
+            ],
         },
         {
             name: 'D8: uploads an edit of the server version',
             last: LAST,
-            local: NEWER,
+            local: EDITED,
             serverVersion: LAST,
-            expected: NEWER.text,
+            expected: EDITED.text,
             actions: ['uploaded note.md'],
         },
         {
             name: 'D8: the same for an edit with an older modification time',
             last: LAST,
-            local: OLDER,
+            local: OTHER,
             serverVersion: LAST,
-            expected: OLDER.text,
+            expected: OTHER.text,
             actions: ['uploaded note.md'],
         },
         {
-            name: 'D9: merges a note that changed on both sides',
+            name: 'D9: keeps the lines of both versions when both are changed',
             last: LAST,
-            local: OLDER,
-            serverVersion: NEWER,
-            expected: 'one, newer\ntwo\nthree, older',
+            local: OTHER,
+            serverVersion: EDITED,
+            expected: 'one, edited\none\ntwo\nthree\nthree, other',
             actions: [
                 'conflict_resolved note.md',
                 'uploaded note.md',
@@ -151,9 +146,9 @@ describe('a sync after the server has lost everything', () => {
         {
             name: 'D11: uploads a changed file that the server knows as deleted',
             last: LAST,
-            local: NEWER,
+            local: EDITED,
             serverVersion: 'deleted' as const,
-            expected: NEWER.text,
+            expected: EDITED.text,
             actions: ['uploaded note.md'],
         },
         {
@@ -214,14 +209,26 @@ describe('a sync after the server has lost everything', () => {
 
     it.each([
         {
-            name: 'D13: keeps the newest files when the newest device connects first',
+            name: 'D13: keeps the newest text when the newest device connects first',
             isOldDeviceFirst: false,
+            phoneVersion: LAST,
+            expected: 'one, edited\none\ntwo\nthree',
         },
         {
             name: 'D14: the same when the old device connects first',
             isOldDeviceFirst: true,
+            phoneVersion: LAST,
+            expected: 'one\none, edited\ntwo\nthree',
         },
-    ])('$name', async ({ isOldDeviceFirst }) => {
+        {
+            name: 'D21: keeps the edits of both devices when the old one has an unsent edit',
+            isOldDeviceFirst: true,
+            phoneVersion: OTHER,
+            expected: 'one\none, edited\ntwo\nthree, other\nthree',
+        },
+    ])('$name', async ({
+        isOldDeviceFirst, phoneVersion, expected,
+    }) => {
         const {
             server, loseEverything, mac, phone,
         } = await createOldPhone();
@@ -234,8 +241,10 @@ describe('a sync after the server has lost everything', () => {
             : [
                 mac,
                 phone,
+                mac,
             ];
 
+        editNote(phone, phoneVersion);
         loseEverything();
 
         for (const { device } of clients) {
@@ -245,7 +254,38 @@ describe('a sync after the server has lost everything', () => {
         const macContents = mac.getContents();
         const phoneContents = phone.getContents();
 
-        expect(macContents).toEqual({ 'note.md': NEWER.text });
+        expect(macContents).toEqual({ 'note.md': expected });
+        expect(phoneContents).toEqual(macContents);
+    });
+
+    it('D7: keeps both versions of a file that cannot be merged', async () => {
+        const { server, loseEverything } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+
+        mac.edit({
+            path: 'image.png',
+            text: 'from mac',
+            modifiedAt: 1,
+        });
+        await syncVault(mac.device, server);
+        loseEverything();
+        phone.edit({
+            path: 'image.png',
+            text: 'from phone',
+            modifiedAt: 2,
+        });
+        await syncVault(phone.device, server);
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, server);
+
+        const macContents = mac.getContents();
+        const phoneContents = phone.getContents();
+
+        expect(macContents).toEqual({
+            'image.png': 'from phone',
+            'image (Conflicted copy).png': 'from mac',
+        });
         expect(phoneContents).toEqual(macContents);
     });
 
@@ -418,7 +458,7 @@ describe('a sync after the server has lost one file', () => {
         } = await createOldPhone();
         let isLost = false;
 
-        editNote(phone, OLDER);
+        editNote(phone, OTHER);
         await syncVault(phone.device, {
             ...server,
             write: async (request) => {
@@ -436,6 +476,6 @@ describe('a sync after the server has lost one file', () => {
         const contents = phone.getContents();
 
         expect(actions).toContain('upload_outdated note.md');
-        expect(contents).toEqual({ 'note.md': 'one, newer\ntwo\nthree, older' });
+        expect(contents).toEqual({ 'note.md': 'one, edited\ntwo\nthree, other' });
     });
 });

@@ -140,9 +140,11 @@ async function saveMergedFile(conflict: ClientConflict, {
         return null;
     }
 
+    // After a loss, the server version can be older than the last synced one, which is then not their common base.
+    const hasBase = conflict.synced?.stateId === conflict.stateId;
     const merged = mergeFile({
         path,
-        baseText: await syncState.readLastSyncedText(path),
+        baseText: hasBase ? await syncState.readLastSyncedText(path) : null,
         localText,
         serverText,
     });

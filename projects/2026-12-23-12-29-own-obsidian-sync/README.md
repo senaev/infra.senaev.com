@@ -299,10 +299,9 @@ A device that knows another state ID gets every path and compares all of them:
 - **A path that the server does not know is not a deletion.** The device uploads its file. Only a path that
   the server lists as deleted is a deletion.
 - **A path that only the server has comes to the device,** also when the device deleted it while offline.
-- **Different files, and only one side changed since the last sync of the device:** the newer
-  modification time wins. So a phone that connects after a month offline neither replaces newer notes nor
-  is stuck with a server that another old device refilled.
-- **Different files, and both sides changed:** the usual conflict rules.
+- **The server has the last synced version, and the file changed here:** the edit is uploaded as usual.
+- **Any other two different files:** a conflict, merged without the last synced version, because the server can
+  have an older one from another old device. Lines can stay twice, but no text is lost.
 
 There is no limit on the number of deletions: a real deletion of a large folder looks the same.
 

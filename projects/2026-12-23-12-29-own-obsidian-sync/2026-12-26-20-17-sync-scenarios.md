@@ -90,10 +90,10 @@ The state ID is new, and the device knows the old one.
 | D3 | X | — | — | Forget the path |
 | D4 | X | — | X | Download: a file is not deleted after a loss |
 | D5 | X | X | X | Nothing is sent, the new version is stored |
-| D6 | X | X | Y, newer | Download |
-| D7 | X | X | Y, older (an old device refilled the server) | Upload X |
+| D6 | X | X | Y, a note, newer or older | Merge without X: all lines of both stay |
+| D7 | X | X | Y, any other file | Both files stay, as in B7 |
 | D8 | X | Y, also when its time is older | X | Upload Y |
-| D9 | X | Y | Z | The usual conflict rules, so a note is merged |
+| D9 | X | Y | Z, a note | Merge without X: all lines of both stay |
 | D10 | X | X | deleted | Delete here: the server has a record of the deletion |
 | D11 | X | Y | deleted | Upload Y: a change wins over a deletion |
 | D12 | — | — | X | Download |
@@ -102,7 +102,7 @@ Whole stories, each with several devices:
 
 | # | Story | Result |
 | --- | --- | --- |
-| D13 | Everything is lost. The device with the newest files connects first, then an old one | The newest files on both |
+| D13 | Everything is lost. The device with the newest files connects first, then an old one | The newest text on both, and old lines can come back |
 | D14 | The same, but the old device connects first | The same |
 | D15 | One file is lost | Any device brings it back, and nothing else is sent |
 | D16 | A lost file is on no device | It stays lost, and nothing else changes |
@@ -110,6 +110,7 @@ Whole stories, each with several devices:
 | D18 | Everything is lost again while a device refills the server | All files are there at the end |
 | D19 | A file was deleted before the loss, and an offline device still has it | The file comes back. Accepted: the server has no record of the deletion |
 | D20 | The new state already has a higher version than the one that the device knows | The device still gets every path |
+| D21 | As D14, and the old device also has an edit that it has not sent | The edits of both devices stay |
 
 ## E. Moves (2.2f)
 
