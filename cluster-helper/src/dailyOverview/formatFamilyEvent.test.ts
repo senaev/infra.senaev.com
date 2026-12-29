@@ -103,6 +103,6 @@ describe('formatFamilyEvent', () => {
         const text = format({ description });
 
         expect(text).toMatch(/^📅 \*\*10:50–11:30 Dentist\*\*\n\n<details><summary>Подробнее<\/summary>\n\n(?:word )+…\n<\/details>$/u);
-        expect(text.length).toBeLessThan(2100);
+        expect(text.length).toBeLessThan(600);
     });
 });
