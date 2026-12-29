@@ -28,6 +28,7 @@
     "@eslint/compat": "2.1.1",
     "@eslint/js": "9.39.5",
     "@stylistic/eslint-plugin": "2.12.1",
+    "@types/html-to-text": "9.0.4",
     "@types/node": "25.4.0",
     "concurrently": "^10.0.5",
     "eslint": "9.39.5",

@@ -7,6 +7,7 @@ import {
 
 import {
     CODE_MCP_PATH,
+    FAMILY_CALENDAR_MCP_PATH,
     GRAFANA_MCP_PATH,
     MCP_PATHS,
     mcpEndpoints,
@@ -41,18 +42,20 @@ let replyToObsidianMessage: Mock<McpEndpointsOptions['replyToObsidianMessage']>;
 let replyToCodeMessage: Mock<McpEndpointsOptions['replyToCodeMessage']>;
 let replyToTelegramMessage: Mock<McpEndpointsOptions['replyToTelegramMessage']>;
 let replyToNodeShellMessage: Mock<McpEndpointsOptions['replyToNodeShellMessage']>;
+let replyToFamilyCalendarMessage: Mock<McpEndpointsOptions['replyToFamilyCalendarMessage']>;
 let fetchGrafana: Mock<typeof fetch>;
 
 const GOOGLE_EMAIL = 'admin@gmail.com';
 
 describe('MCP resources', () => {
-    it('serves the Obsidian, the code, the Grafana, the Telegram and the node shell endpoints, Obsidian first as the default resource', () => {
+    it('serves all endpoints, Obsidian first as the default resource', () => {
         expect(MCP_PATHS).toEqual([
             OBSIDIAN_MCP_PATH,
             CODE_MCP_PATH,
             GRAFANA_MCP_PATH,
             TELEGRAM_MCP_PATH,
             NODE_SHELL_MCP_PATH,
+            FAMILY_CALENDAR_MCP_PATH,
         ]);
     });
 });
@@ -85,6 +88,11 @@ describe('mcpEndpoints HTTP wiring', () => {
 
             return Promise.resolve(sendResult);
         });
+        replyToFamilyCalendarMessage = vi.fn<McpEndpointsOptions['replyToFamilyCalendarMessage']>((_message, reply) => {
+            const sendResult = reply.code(200).send({ from: 'family-calendar' });
+
+            return Promise.resolve(sendResult);
+        });
         fetchGrafana = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{"from":"grafana"}', {
             status: 200,
             headers: { 'content-type': 'application/json' },
@@ -108,6 +116,7 @@ describe('mcpEndpoints HTTP wiring', () => {
             replyToCodeMessage,
             replyToTelegramMessage,
             replyToNodeShellMessage,
+            replyToFamilyCalendarMessage,
             grafanaUpstreamUrl: GRAFANA_UPSTREAM_URL,
             fetch: fetchGrafana,
         });
@@ -272,6 +281,16 @@ describe('mcpEndpoints HTTP wiring', () => {
             expect(replyToNodeShellMessage).not.toHaveBeenCalled();
         });
 
+        it('sends a valid /family-calendar request to the family calendar MCP server only', async () => {
+            const accessToken = await getAccessToken(FAMILY_CALENDAR_MCP_PATH);
+            const response = await postMcp(FAMILY_CALENDAR_MCP_PATH, accessToken);
+            const body = response.json();
+
+            expect(body).toEqual({ from: 'family-calendar' });
+            expect(replyToFamilyCalendarMessage).toHaveBeenCalledTimes(1);
+            expect(replyToObsidianMessage).not.toHaveBeenCalled();
+        });
+
         it('sends a valid /grafana request to mcp-grafana', async () => {
             const accessToken = await getAccessToken(GRAFANA_MCP_PATH);
             const response = await postMcp(GRAFANA_MCP_PATH, accessToken);
@@ -299,6 +318,7 @@ describe('mcpEndpoints HTTP wiring', () => {
             CODE_MCP_PATH,
             TELEGRAM_MCP_PATH,
             NODE_SHELL_MCP_PATH,
+            FAMILY_CALENDAR_MCP_PATH,
         ])('answers GET %s with 405, as it has no SSE stream', async (path) => {
             const response = await server.inject({
                 url: path,

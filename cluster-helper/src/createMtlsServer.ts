@@ -15,6 +15,7 @@ import { sendDailyOverview } from './dailyOverview/sendDailyOverview';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import { registerDiaryTrackingItemsChangedRoute, registerSendDiaryTrackingItemsRoute } from './diaryTrackingItems/registerDiaryTrackingItemsRoutes';
 import { MEDIA_WORKSPACES, TG_TOKEN_SENAEV_COM_BOT } from './env';
+import type { GoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import type { JobSearchRound } from './jobSearchRound/jobSearchRound';
 import { registerJobSearchRoundRoute } from './jobSearchRound/registerJobSearchRoundRoute';
 import { logger } from './logger';
@@ -52,11 +53,12 @@ function getMediaWorkspaceOfCaller(
  * a media-server-helper can only write to the chat of its own media workspace.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor, obsidianSyncApi, jobSearchRound, diaryTrackingItemsReminder, publicRoutes,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi, familyCalendarApi, jobSearchRound, diaryTrackingItemsReminder, publicRoutes,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones'>;
+    familyCalendarApi: Pick<GoogleCalendarApi, 'listEvents'>;
     jobSearchRound: Pick<JobSearchRound, 'start'>;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'send' | 'noteChanged'>;
     /** The routes of the public hosts (`createPublicRoutes`), which Traefik forwards. */
@@ -150,12 +152,14 @@ export async function createMtlsServer({
         // the scheduler needs no body.
         scope.get<{ Querystring: { date?: string } }>('/send-daily-overview', async (request, reply) => {
             try {
-                const { messageId, text } = await sendDailyOverview(obsidianSyncApi, request.query.date);
+                const { messageId } = await sendDailyOverview({
+                    obsidianSyncApi,
+                    familyCalendarApi,
+                    date: request.query.date,
+                });
 
-                logger.info({
-                    messageId,
-                    text,
-                }, '✅ Daily overview sent');
+                // Without the text: the titles of the family calendar events are private.
+                logger.info({ messageId }, '✅ Daily overview sent');
 
                 return reply.code(200).send({
                     status: 'ok',
