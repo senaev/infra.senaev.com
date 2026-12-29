@@ -1,5 +1,5 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { isSyncedPath } from 'senaev-utils/src/obsidianSync/isSyncedPath';
+import { isSyncedFile, isSyncedFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
@@ -22,8 +22,8 @@ export async function readDiskEntries({
     } = await files.listWithStats({
         folder: '',
         filters: {
-            includeFolder: isSyncedPath,
-            includeFile: isSyncedPath,
+            includeFolder: isSyncedFolder,
+            includeFile: isSyncedFile,
         },
         execution,
     });

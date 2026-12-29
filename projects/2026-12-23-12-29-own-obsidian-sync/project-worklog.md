@@ -11,7 +11,11 @@ Chosen by the agent:
 - While `ob` runs, there is no check at each read from the disk, because the scan every 5 seconds finds the same. It
   moves to stage 7. The scan also finds the writes by the MCP tools, Telegram and reminders, so a moved device gets
   them up to 5 seconds later. Uploads by the devices will go to the index at once.
-- Hidden files outside `.obsidian/` are not synced: the trash, Git and temporary files.
+- Hidden files outside `.obsidian/` are not synced: the trash, Git and temporary files. Obsidian Sync does the same.
+
+Decided by the owner: in `.obsidian/`, only the files that Obsidian Sync syncs are synced. The first list had only
+exclusions, so the caches and logs of plugins would sync too. The new list is from the code of `obsidian-headless`
+0.0.14. Our plugin's own folder in `.obsidian/plugins/` still does not sync, and `node_modules` does not sync anywhere.
 
 ## 2026-12-29 20:55 — The comparison of the disk with the index (3.1b)
 

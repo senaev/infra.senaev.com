@@ -272,8 +272,12 @@ this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB l
   - The lines never contain the text of a note or the token.
   - The engine reports each action through a callback, and the plugin shows it.
   - The last 1,000 lines stay on the device, outside the vault, so they survive a restart and never sync.
-- `.obsidian/` syncs with the same exclusions as today (`workspace.json`, `workspace-mobile.json`,
-  `node_modules`), plus **the plugin's own folder**: BRAT updates it. Otherwise one bad build would
+- In `.obsidian/`, only the same files sync as in Obsidian Sync:
+  - `*.json` directly in it, except `workspace.json` and `workspace-mobile.json`;
+  - `theme.css` and `manifest.json` of a theme, and `*.css` in `snippets/`;
+  - `manifest.json`, `main.js`, `styles.css` and `data.json` of a plugin.
+- Two differences from Obsidian Sync: `node_modules` does not sync anywhere, and **the plugin's own
+  folder** in `.obsidian/plugins/` does not sync, because BRAT updates it. Otherwise one bad build would
   reach every device through the sync that it broke.
 - As with Obsidian Sync, nothing syncs while the app is closed or suspended on a phone.
 
