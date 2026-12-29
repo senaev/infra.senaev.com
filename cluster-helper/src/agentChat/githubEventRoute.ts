@@ -37,25 +37,26 @@ function parseChatId(agentChat: string): string | undefined {
 }
 
 /**
- * The message of each event about a pull request, `<repository>#<number>`. The chats run without
- * approvals, so a message never holds text that other people can write, such as a title.
+ * The message of each event: first what happened, then `subject`, the pull request with the commit
+ * if the event has one. The chats run without approvals, so a message never holds text that other
+ * people can write, such as a title.
  */
-const EVENT_MESSAGES: Record<AgentChatEvent['event'], (pullRequest: string) => string> = {
-    'pull-request-approved': (pullRequest) => `👍 Pull request ${pullRequest} was approved.`,
-    'pull-request-merged': (pullRequest) => `🔀 Pull request ${pullRequest} was merged.`,
-    'deploy-succeeded': (pullRequest) => `✅ The deploy of pull request ${pullRequest} succeeded.`,
-    'deploy-failed': (pullRequest) => `❌ The deploy of pull request ${pullRequest} failed.`,
-    'deploy-cancelled': (pullRequest) => `⏭️ The deploy of pull request ${pullRequest} was cancelled. The next deploy includes its changes.`,
-    'checks-passed': (pullRequest) => `🟢 The checks of pull request ${pullRequest} passed.`,
-    'checks-failed': (pullRequest) => `🔴 The checks of pull request ${pullRequest} failed.`,
-    'codex-review-clean': (pullRequest) => `👌 Codex reviewed pull request ${pullRequest}: no findings.`,
-    'codex-review-findings': (pullRequest) => `💬 Codex reviewed pull request ${pullRequest}: it has findings.`,
-    'codex-review-failed': (pullRequest) => `⚠️ Codex could not review pull request ${pullRequest}. Its comment there tells why.`,
+const EVENT_MESSAGES: Record<AgentChatEvent['event'], (subject: string) => string> = {
+    'pull-request-approved': (subject) => `👍 Approved: ${subject}.`,
+    'pull-request-merged': (subject) => `🔀 Merged: ${subject}.`,
+    'deploy-succeeded': (subject) => `✅ Deployed: ${subject}.`,
+    'deploy-failed': (subject) => `❌ Deploy failed: ${subject}.`,
+    'deploy-cancelled': (subject) => `⏭️ Deploy cancelled: ${subject}. The next deploy includes its changes.`,
+    'checks-passed': (subject) => `🟢 Checks passed: ${subject}.`,
+    'checks-failed': (subject) => `🔴 Checks failed: ${subject}.`,
+    'codex-review-clean': (subject) => `👌 Codex found no problems: ${subject}.`,
+    'codex-review-findings': (subject) => `💬 Codex found problems: ${subject}.`,
+    'codex-review-failed': (subject) => `⚠️ Codex could not review: ${subject}. Its comment there tells why.`,
 };
 
-/** The end of a message with the commit, empty for an event without one. */
+/** The end of the subject with the commit, empty for an event without one. */
 function formatCommit(commit: unknown): string {
-    return isString(commit) && COMMIT_SHA.test(commit) ? ` Commit: ${commit.slice(0, 8)}.` : '';
+    return isString(commit) && COMMIT_SHA.test(commit) ? `, commit ${commit.slice(0, 8)}` : '';
 }
 
 /**
@@ -102,12 +103,12 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
             return reply.code(400).send({ error: 'Wrong agent chat or pull request number' });
         }
 
-        const message = EVENT_MESSAGES[event](`${repository}#${pullRequestNumber}`);
+        const message = EVENT_MESSAGES[event](`pull request ${repository}#${pullRequestNumber}${formatCommit(commit)}`);
 
         try {
             await sendChatMessage({
                 chatId,
-                text: `${MESSAGE_PREFIX} ${message}${formatCommit(commit)}`,
+                text: `${MESSAGE_PREFIX} ${message}`,
             });
         } catch (error) {
             request.log.error({
