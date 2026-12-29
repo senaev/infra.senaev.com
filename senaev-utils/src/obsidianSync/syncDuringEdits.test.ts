@@ -115,7 +115,6 @@ describe('a sync while files change', () => {
                 text: 'one\ntwo\nthree',
                 modifiedAt: 1,
             }),
-            expected: { 'note.md': 'one\ntwo\nthree' },
         },
         {
             name: 'an edit',
@@ -125,17 +124,8 @@ describe('a sync while files change', () => {
                 text: 'one\ntwo\nthree',
                 modifiedAt: 3,
             }),
-            expected: { 'note.md': 'one\ntwo\nthree' },
         },
-        {
-            name: 'a new file',
-            change: (phone: MemorySyncClient) => editFiles(phone, { 'new.md': 'new' }),
-            undo: (phone: MemorySyncClient) => phone.remove('new.md'),
-            expected: { 'note.md': 'one\ntwo\nthree' },
-        },
-    ])('G12: keeps the undo of $name whose answer from the server was lost', async ({
-        change, undo, expected,
-    }) => {
+    ])('G12: keeps the undo of $name whose answer from the server was lost', async ({ change, undo }) => {
         const {
             server, mac, phone,
         } = await createSyncedDevices();
@@ -156,8 +146,31 @@ describe('a sync while files change', () => {
         const phoneContents = phone.getContents();
         const macContents = mac.getContents();
 
-        expect(phoneContents).toEqual(expected);
-        expect(macContents).toEqual(expected);
+        expect(phoneContents).toEqual({ 'note.md': 'one\ntwo\nthree' });
+        expect(macContents).toEqual({ 'note.md': 'one\ntwo\nthree' });
+    });
+
+    it('G13: keeps the file of another device that is equal to a deleted one whose upload failed', async () => {
+        const {
+            server, mac, phone,
+        } = await createSyncedDevices();
+
+        editFiles(phone, { 'new.md': 'from a template' });
+        await syncVault(phone.device, {
+            ...server,
+            write: () => Promise.reject(new Error('No connection')),
+        });
+        phone.remove('new.md');
+        editFiles(mac, { 'new.md': 'from a template' });
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, server);
+        await syncVault(mac.device, server);
+
+        const phoneContents = phone.getContents();
+        const macContents = mac.getContents();
+
+        expect(phoneContents['new.md']).toBe('from a template');
+        expect(macContents).toEqual(phoneContents);
     });
 
     it('G9: gets the newest version next time when the server replaces the file before the download', async () => {

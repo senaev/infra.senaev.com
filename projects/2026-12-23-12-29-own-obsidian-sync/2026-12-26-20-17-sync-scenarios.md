@@ -158,6 +158,7 @@ A move is a delete and a create.
 | G10 | One file always fails, for example a name that Android forbids | It is reported, all others sync, and the failed one is tried again next time |
 | G11 | The clock of a device is wrong | Only the first sync of a device compares times, so only there the older file can win. The devices stay equal |
 | G12 | The answer to a change is lost, and the user undoes the change before the next sync | The undo is sent. A restored file is not deleted again |
+| G13 | The upload of a new file fails or its answer is lost, and the user deletes the file. The server has an equal one | The file comes back, because it can be from another device |
 
 ## H. The disk of the server differs from the index (3.1)
 

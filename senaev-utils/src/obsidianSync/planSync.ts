@@ -192,7 +192,9 @@ export function comparePath({
     const server = current?.entry ?? DELETED;
     const isLost = hasServerLostData && changed === undefined;
     const sent = sentEntries.get(path);
-    const isOwnChange = sent?.stateId === stateId && areSameEntries(server, sent.entry);
+    const isSentChange = sent?.stateId === stateId && areSameEntries(server, sent.entry);
+    // Another device can have sent the same contents, so a file is never deleted because of this.
+    const isOwnChange = isSentChange && local.type !== 'deleted';
     const isReportSent = isOwnChange || (current !== synced && areSameEntries(local, server));
 
     return {
@@ -208,7 +210,7 @@ export function comparePath({
                 server,
                 synced: isOwnChange ? server : synced?.entry ?? DELETED,
                 isFirstSync,
-                hasServerLostData: hasServerLostData && !isOwnChange,
+                hasServerLostData,
             }),
         // The server has the upload with the report, and only its answer was lost.
         unsentConflict: isReportSent ? null : synced?.unsentConflict ?? null,

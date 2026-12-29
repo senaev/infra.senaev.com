@@ -13,6 +13,9 @@ deleted the file again. In the same way an undone edit came back.
 Chosen by the agent: the device stores what it sends before it sends it. If the server has exactly this, it is the
 device's own change and not a change of another device.
 
+From the review of #699: another device can have sent the same contents. So this rule never deletes a file: if the file
+is deleted here and the server has it, it comes back (G13).
+
 The bug is too rare for the 10 random histories, so it has its own tests.
 
 Not fixed, proposed as accepted (D22): after a loss on the server, a new file at the path of a lost one is synced and
