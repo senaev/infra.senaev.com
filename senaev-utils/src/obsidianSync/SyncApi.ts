@@ -2,8 +2,10 @@ import type { UnsignedInteger } from '../types/Number/UnsignedInteger';
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 
+// Type names in this folder: `Client…` is only for the client, `Server…` only for the server, `Sync…` for both.
+
 /** The server gives the next number to every change of any path. 0 is the time before the first one. */
-export type ServerVersion = UnsignedInteger;
+export type SyncVersion = UnsignedInteger;
 
 export type SyncFile = {
     type: 'file';
@@ -16,23 +18,23 @@ export type SyncFile = {
 /** What is at a path. A deleted one stays known, so the other devices learn about the deletion. */
 export type SyncEntry = SyncFile | { type: 'folder' } | { type: 'deleted' };
 
-export type ServerChange = {
+export type SyncChange = {
     path: RelativePath;
-    version: ServerVersion;
+    version: SyncVersion;
     entry: SyncEntry;
 };
 
-export type LastHandledChange = {
+export type SyncLastHandledChange = {
     /** The server takes another ID when it lost files or its index. Then the versions of the old ID mean nothing. */
     stateId: string;
-    version: ServerVersion;
+    version: SyncVersion;
 };
 
-export type ServerChanges = {
+export type SyncChanges = {
     /** What to ask after the next time. Another `stateId` than the asked one means that `changes` has every path. */
-    lastChange: LastHandledChange;
+    lastChange: SyncLastHandledChange;
     /** Only the last change of each path. */
-    changes: ServerChange[];
+    changes: SyncChange[];
 };
 
 /** What the device did with a file that changed on both sides. For the log and the alert of the server. */
@@ -48,30 +50,30 @@ export type SyncConflictReport = {
         | { type: 'conflicted_copy'; originalPath: RelativePath };
 };
 
-export type ServerWrite = {
+export type SyncWriteRequest = {
     path: RelativePath;
     /** The state that `replacedVersion` belongs to. */
     stateId: string;
     /** The version that the device has seen, or 0 for a new path. */
-    replacedVersion: ServerVersion;
+    replacedVersion: SyncVersion;
     change:
         | { type: 'file'; file: SyncFile; content: Uint8Array; conflict: SyncConflictReport | null }
         | { type: 'folder' }
         | { type: 'deleted' };
 };
 
-export type ServerWriteResult =
-    | { result: 'saved'; version: ServerVersion }
+export type SyncWriteResponse =
+    | { result: 'saved'; version: SyncVersion }
     /**
      * Nothing was changed: the path has a newer version than the replaced one, or the server has another
      * `stateId`. The device asks for the changes and tries again. HTTP 409.
      */
     | { result: 'outdated' };
 
-/** The server as the sync engine sees it. A call rejects when there is no connection. */
-export type SyncServer = {
+/** What the server offers and the client calls. A call rejects when there is no connection. */
+export type SyncApi = {
     /** `null` asks for every path. */
-    getChanges: (after: LastHandledChange | null) => Promise<ServerChanges>;
+    getChanges: (after: SyncLastHandledChange | null) => Promise<SyncChanges>;
     readContent: (hash: string) => Promise<Uint8Array>;
-    write: (write: ServerWrite) => Promise<ServerWriteResult>;
+    write: (request: SyncWriteRequest) => Promise<SyncWriteResponse>;
 };

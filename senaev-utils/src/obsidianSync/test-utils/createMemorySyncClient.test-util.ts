@@ -2,14 +2,14 @@ import { getParentPath } from '../../files/getParentPath';
 import type { RelativePath } from '../../types/Path/RelativePath';
 import type { UnixTimeMs } from '../../types/Time/UnixTimeMs';
 import { deepEqual } from '../../utils/Object/deepEqual/deepEqual';
-import type { SyncAction } from '../SyncAction';
+import type { ClientSyncAction } from '../ClientSyncAction';
 import type {
-    LocalEntry, LocalFile, LocalVault, SyncDevice, SyncedEntry,
-} from '../SyncDevice';
-import type { LastHandledChange } from '../SyncServer';
+    ClientEntry, ClientFile, ClientFileSystem, ClientDevice, ClientLastSyncedEntry,
+} from '../ClientDevice';
+import type { SyncLastHandledChange } from '../SyncApi';
 
-export type MemorySyncDevice = {
-    device: SyncDevice;
+export type MemorySyncClient = {
+    device: ClientDevice;
     /** Everything that the sync did, e.g. `uploaded note.md`, since the last call. */
     takeActions: () => string[];
     /** The user writes a file. The parent folders are created too, as Obsidian does. */
@@ -24,12 +24,12 @@ export type MemorySyncDevice = {
 };
 
 /** A device with its vault and its storage in memory. */
-export function createMemorySyncDevice(): MemorySyncDevice {
+export function createMemorySyncClient(): MemorySyncClient {
     /** `null` is a folder. */
-    const vaultItems = new Map<RelativePath, LocalFile | null>();
-    const syncedEntries = new Map<RelativePath, SyncedEntry & { text: string | null }>();
-    let lastHandledChange: LastHandledChange | null = null;
-    let actions: SyncAction[] = [];
+    const vaultItems = new Map<RelativePath, ClientFile | null>();
+    const syncedEntries = new Map<RelativePath, ClientLastSyncedEntry & { text: string | null }>();
+    let lastHandledChange: SyncLastHandledChange | null = null;
+    let actions: ClientSyncAction[] = [];
     let readPaths: RelativePath[] = [];
 
     function assertParentExists(path: RelativePath): void {
@@ -64,12 +64,12 @@ export function createMemorySyncDevice(): MemorySyncDevice {
         vaultItems.set(path, null);
     }
 
-    const vault: LocalVault = {
+    const fileSystem: ClientFileSystem = {
         list: () => {
             const entries = [...vaultItems].map(([
                 path,
                 file,
-            ]): LocalEntry => {
+            ]): ClientEntry => {
                 if (file === null) {
                     return {
                         type: 'folder',
@@ -125,17 +125,17 @@ export function createMemorySyncDevice(): MemorySyncDevice {
 
     return {
         device: {
-            vault,
-            storage: {
+            fileSystem,
+            syncState: {
                 readLastHandledChange: () => Promise.resolve(lastHandledChange),
                 writeLastHandledChange: (change) => {
                     lastHandledChange = change;
 
                     return Promise.resolve();
                 },
-                readSyncedEntries: () => Promise.resolve(new Map(syncedEntries)),
-                readSyncedText: (path) => Promise.resolve(syncedEntries.get(path)?.text ?? null),
-                writeSyncedEntry: (path, synced) => {
+                readLastSyncedEntries: () => Promise.resolve(new Map(syncedEntries)),
+                readLastSyncedText: (path) => Promise.resolve(syncedEntries.get(path)?.text ?? null),
+                writeLastSyncedEntry: (path, synced) => {
                     syncedEntries.set(path, synced);
 
                     return Promise.resolve();
