@@ -1,4 +1,5 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
+import { parseJson } from 'senaev-utils/src/utils/parseJson/parseJson';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 // Codex marks its comments about a review with such an HTML comment, and its error messages with none.
@@ -13,14 +14,6 @@ export type CodexReviewResult = {
     /** `null` for a failed review: its comment does not name the commit. */
     commit: unknown;
 };
-
-function parseJson(text: string): unknown {
-    try {
-        return JSON.parse(text);
-    } catch {
-        return undefined;
-    }
-}
 
 /** The completed code review in the summary comment, or `undefined` while there is none. */
 function readCompletedReview(comment: unknown): CompletedReview | undefined {

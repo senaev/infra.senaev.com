@@ -2,6 +2,7 @@ import { isObject } from '../types/Object/Object';
 import { deepEqual } from '../utils/Object/deepEqual/deepEqual';
 import { fromEntries } from '../utils/Object/fromEntries/fromEntries';
 import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
+import { parseJson } from '../utils/parseJson/parseJson';
 import { prettyStringify } from '../utils/prettyStringify';
 
 export type MergedSettings = {
@@ -9,15 +10,6 @@ export type MergedSettings = {
     /** Both sides changed these keys, and the server value won. */
     keysWithLostLocalValue: string[];
 };
-
-/** `undefined` when it is not JSON. */
-function parseJson(text: string): unknown {
-    try {
-        return JSON.parse(text);
-    } catch {
-        return undefined;
-    }
-}
 
 function hasItem(list: unknown[], item: unknown): boolean {
     return list.some((other) => deepEqual(other, item));
