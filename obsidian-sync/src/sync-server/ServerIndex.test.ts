@@ -144,7 +144,7 @@ describe('ServerIndex', () => {
         expect(otherState).toEqual(firstSync);
     });
 
-    it('forgets lost paths and takes a new state ID, but the versions continue to grow', () => {
+    it('forgets lost paths and takes a new state ID, and accepts them again as new', () => {
         index.saveChanges([
             {
                 path: 'a.md',

@@ -29,9 +29,7 @@ type DatabaseRow = {
 
 const SCHEMA = `
     CREATE TABLE IF NOT EXISTS state (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        state_id TEXT NOT NULL,
-        last_version INTEGER NOT NULL
+        state_id TEXT NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS paths (
         path TEXT PRIMARY KEY,
@@ -87,17 +85,22 @@ export class ServerIndex {
     public constructor(databasePath: AbsolutePath | ':memory:') {
         this.database = new DatabaseSync(databasePath);
         this.database.exec(SCHEMA);
-        const stateId = randomUUID();
 
-        this.database
-            .prepare('INSERT INTO state (id, state_id, last_version) VALUES (1, ?, 0) ON CONFLICT DO NOTHING')
-            .run(stateId);
+        const isNewDatabase = this.database.prepare('SELECT state_id FROM state').get() === undefined;
+
+        if (isNewDatabase) {
+            const stateId = randomUUID();
+
+            this.database.prepare('INSERT INTO state (state_id) VALUES (?)').run(stateId);
+        }
     }
 
     public getLastChange(): SyncLastHandledChange {
-        const { state_id: stateId, last_version: version } = this.database
-            .prepare('SELECT state_id, last_version FROM state')
-            .get() as { state_id: string; last_version: number };
+        const { state_id: stateId } = this.database.prepare('SELECT state_id FROM state').get() as { state_id: string };
+        // It never goes down in one state, because only a loss removes rows.
+        const { version } = this.database
+            .prepare('SELECT COALESCE(MAX(version), 0) AS version FROM paths')
+            .get() as { version: number };
 
         return {
             stateId,
@@ -137,16 +140,15 @@ export class ServerIndex {
 
     /** Gives the next version to each change, in the given order. Saves all of them or none. */
     public saveChanges(changes: readonly { path: RelativePath; entry: ServerIndexEntry }[]): void {
-        const takeVersion = this.database.prepare('UPDATE state SET last_version = last_version + 1 RETURNING last_version');
+        const { version: lastVersion } = this.getLastChange();
         const saveRow = this.database.prepare('INSERT OR REPLACE INTO paths (path, version, entry) VALUES (?, ?, ?)');
 
         this.runInTransaction(() => {
-            for (const { path, entry } of changes) {
-                const { last_version: version } = takeVersion.get() as { last_version: number };
+            changes.forEach(({ path, entry }, index) => {
                 const entryJson = JSON.stringify(entry);
 
-                saveRow.run(path, version, entryJson);
-            }
+                saveRow.run(path, lastVersion + index + 1, entryJson);
+            });
         });
     }
 
