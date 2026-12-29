@@ -306,6 +306,25 @@ A device that knows another state ID gets every path and compares all of them:
 
 There is no limit on the number of deletions: a real deletion of a large folder looks the same.
 
+### Logs of the server
+
+Required by the owner: the logs show everything that happens in the sync, with file names and without file contents.
+Each event is one line with the path, the version, the size, and the name of the device or another source:
+
+| Event | What the line also has |
+| --- | --- |
+| A device sends a file, a folder or a deletion, and the server accepts it | The replaced version and the new one |
+| The server rejects it | The reason: a newer version, another state ID, a name that is not allowed, a failed login |
+| A file changes on the server: MCP tools, Telegram, reminders, or `ob` while it runs | Created, changed or deleted |
+| A device gets the list of changes | One line for each path in it |
+| A device downloads a file | |
+| A conflict that a device resolved | See [the specification](../../senaev-utils/src/obsidianSync/README.md#when-something-is-kept-twice) |
+| The disk differs from the index, or the server takes a new state ID | The hashes and the times |
+| An error | The message |
+
+A request that waits for changes and ends without any is not logged: it repeats every 25 seconds on each device. The
+same actions on the side of the device are in its own sync log ("Open sync log").
+
 ### Statistics
 
 New metrics on the existing `/metrics`, and new rows in the existing **Obsidian Vault** dashboard. File
@@ -362,9 +381,9 @@ sync working. A stage starts when the one before it works in production.
   - [x] 2.2c Changes on one side, folders and deletions included (A, F).
   - [x] 2.2d Conflicts by the merge rules, the first sync, and the repeat after `409` (B, C).
   - [x] 2.2e A new state ID after a loss on the server (D).
-  - [ ] 2.2f Moves and interrupted work, in two parts:
+  - [x] 2.2f Moves and interrupted work, in two parts:
     - [x] Moves, also when only the letter case of a name changes (E).
-    - [ ] Lost connections, crashes and edits during a sync (G).
+    - [x] Lost connections, crashes and edits during a sync (G).
   - [ ] 2.2g Random tests of several devices in memory: after any order of edits, moves, deletes, lost
     connections and losses on the server, all are equal and no added or changed text is lost.
 
@@ -372,7 +391,7 @@ sync working. A stage starts when the one before it works in production.
 
 - [ ] 3.1 The index, the comparison with the disk at start and on each read from it, with its logs, and the
   scan every 5 seconds (H).
-- [ ] 3.2 The protocol.
+- [ ] 3.2 The protocol, with a [log line](#logs-of-the-server) for each event.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
 **Stage 4. Plugin client.**

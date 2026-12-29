@@ -146,16 +146,16 @@ A move is a delete and a create.
 | # | Case | Result |
 | --- | --- | --- |
 | G1 | No connection | Edits stay on the device and are sent later |
-| G2 | The answer to an upload is lost, but the server saved it | The repeat gets `409` with equal contents, no second version |
+| G2 | The answer to an upload is lost, but the server saved it | The next sync sees equal contents, no second version |
 | G3 | The same with a deletion | The same |
 | G4 | The app closes after some of the changes | The next sync asks from the last handled change |
 | G5 | The app closes after a download, before the last synced state is stored | Equal contents, no conflict |
 | G6 | The user edits a file while its new version arrives | The edit is not overwritten: the file is compared again |
 | G7 | The user edits a file while it is uploaded | The new edit goes with the next upload |
 | G8 | The user creates a file at a path where a download arrives | Not overwritten: conflict rules |
-| G9 | The server replaces a file between the list and the download of its contents | The device asks for the changes again |
+| G9 | The server replaces a file between the list and the download of its contents | It is reported, and the next sync gets the newest version |
 | G10 | One file always fails, for example a name that Android forbids | It is reported, all others sync, and the failed one is tried again next time |
-| G11 | The clock of a device is wrong | The rules that compare times can choose the wrong side, but the devices stay equal |
+| G11 | The clock of a device is wrong | Only the first sync of a device compares times, so only there the older file can win. The devices stay equal |
 
 ## H. The disk of the server differs from the index (3.1)
 
