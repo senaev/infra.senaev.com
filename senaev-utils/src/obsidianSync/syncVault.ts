@@ -5,8 +5,8 @@ import { hashFileContent } from './hashFileContent';
 import {
     comparePath, planSync, type ClientPathPlan,
 } from './planSync';
-import { syncConflict } from './syncConflict';
-import { syncPath } from './syncPath';
+import { resolveConflict } from './resolveConflict';
+import { syncPath, type ClientPathResult } from './syncPath';
 import type {
     ClientFileSystem, ClientDevice, ClientLastSyncedEntry,
 } from './ClientDevice';
@@ -84,34 +84,20 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
             change,
         ])),
         syncedEntries,
+        isFirstSync: lastHandledChange === null,
     };
     const context = {
         device,
         server,
         stateId: lastChange.stateId,
     };
+    const plans = planSync(entries);
     const unfinishedPlans: ClientPathPlan[] = [];
     let isRepeatNeeded = false;
 
-    for (const plan of planSync(entries)) {
-        if (mustDeletionWait(plan, unfinishedPlans)) {
-            unfinishedPlans.push(plan);
-            continue;
-        }
-
+    async function run(plan: ClientPathPlan, syncPlan: () => Promise<ClientPathResult>): Promise<void> {
         try {
-            const result = plan.target === null
-                ? await syncConflict({
-                    context,
-                    plan,
-                    synced: syncedEntries.get(plan.path) ?? null,
-                    isFirstSync: lastHandledChange === null,
-                    comparePath: (path) => comparePath(entries, path),
-                })
-                : await syncPath(context, {
-                    ...plan,
-                    target: plan.target,
-                });
+            const result = await syncPlan();
 
             if (result !== 'finished') {
                 unfinishedPlans.push(plan);
@@ -126,6 +112,39 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
                 message: error instanceof Error ? error.message : 'Unknown error',
             });
         }
+    }
+
+    for (const plan of plans.filter(({ target }) => target === null)) {
+        await run(plan, () => resolveConflict({
+            device,
+            readServerContent: server.readContent,
+            plan,
+            synced: syncedEntries.get(plan.path) ?? null,
+            comparePath: (path) => comparePath(entries, path),
+        }));
+    }
+
+    // The resolved conflicts are usual changes now, so the plan is made again.
+    if (isRepeatNeeded) {
+        return true;
+    }
+
+    for (const plan of plans) {
+        const { target } = plan;
+
+        if (target === null) {
+            continue;
+        }
+
+        if (mustDeletionWait(plan, unfinishedPlans)) {
+            unfinishedPlans.push(plan);
+            continue;
+        }
+
+        await run(plan, () => syncPath(context, {
+            ...plan,
+            target,
+        }));
     }
 
     if (unfinishedPlans.length === 0) {

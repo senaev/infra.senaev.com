@@ -81,7 +81,7 @@ async function createNoteConflict() {
     };
 }
 
-describe('syncConflict', () => {
+describe('resolveConflict', () => {
     it.each([
         {
             name: 'B1: merges edits of different lines',
@@ -387,9 +387,9 @@ describe('syncConflict', () => {
 
         expect(actions).toEqual([
             'upload_outdated note.md',
-            'merged note.md',
+            'conflict_resolved note.md',
             'upload_outdated note.md',
-            'merged note.md',
+            'conflict_resolved note.md',
             'uploaded note.md',
         ]);
         expect(contents).toEqual({ 'note.md': 'one, mac\ntwo, mac\nthree, phone' });
@@ -477,6 +477,42 @@ describe('syncConflict', () => {
 
         expect(results).toEqual([result]);
         expect(macContents).toEqual(phoneContents);
+    });
+
+    it('B7: finishes in the next sync when the connection is lost after the local file is renamed', async () => {
+        const { server } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+
+        await syncVault(phone.device, server);
+        mac.edit({
+            path: 'image.png',
+            text: 'from mac',
+            modifiedAt: 1,
+        });
+        phone.edit({
+            path: 'image.png',
+            text: 'from phone',
+            modifiedAt: 2,
+        });
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, {
+            ...server,
+            readContent: () => Promise.reject(new Error('No connection')),
+            write: () => Promise.reject(new Error('No connection')),
+        });
+
+        const offlineContents = phone.getContents();
+
+        await syncVault(phone.device, server);
+
+        const contents = phone.getContents();
+
+        expect(offlineContents).toEqual({ 'image (Conflicted copy).png': 'from phone' });
+        expect(contents).toEqual({
+            'image.png': 'from mac',
+            'image (Conflicted copy).png': 'from phone',
+        });
     });
 
     it('B13: keeps both files when a note is not a valid text', async () => {
@@ -594,10 +630,7 @@ describe('the first sync of a device', () => {
             text: 'Y',
             modifiedAt: 1,
             contents: { 'image.png': 'X' },
-            actions: [
-                'downloaded image.png',
-                'conflict_resolved image.png',
-            ],
+            actions: ['downloaded image.png'],
         },
         {
             name: 'C5: keeps a newer local version without a copy',
@@ -605,10 +638,7 @@ describe('the first sync of a device', () => {
             text: 'Y',
             modifiedAt: 9,
             contents: { 'image.png': 'Y' },
-            actions: [
-                'uploaded image.png',
-                'conflict_resolved image.png',
-            ],
+            actions: ['uploaded image.png'],
         },
     ])('$name', async ({
         serverText, text, modifiedAt, contents, actions,
@@ -641,6 +671,32 @@ describe('the first sync of a device', () => {
 
         expect(phoneActions).toEqual(actions);
         expect(phoneContents).toEqual(contents);
+    });
+
+    it.each([
+        'note.md',
+        SETTINGS_PATH,
+    ])('C4: does not merge %s', async (path) => {
+        const { server } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+
+        mac.edit({
+            path,
+            text: '{"size":1}',
+            modifiedAt: 5,
+        });
+        phone.edit({
+            path,
+            text: '{"theme":"dark"}',
+            modifiedAt: 1,
+        });
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, server);
+
+        const contents = phone.getContents();
+
+        expect(contents[path]).toBe('{"size":1}');
     });
 
     it('C6: uploads a file that the server has as deleted', async () => {
@@ -689,7 +745,6 @@ describe('the first sync of a device', () => {
             'failed image.png',
             'downloaded note.md',
             'uploaded image.png',
-            'conflict_resolved image.png',
         ]);
         expect(contents).toEqual({
             'image.png': 'from tablet',

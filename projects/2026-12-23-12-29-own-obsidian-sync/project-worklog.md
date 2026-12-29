@@ -5,19 +5,24 @@
 A path that changed on both sides is resolved by the merge rules, and the device reports it with the upload.
 Tested with the scenarios B, C, F6–F8.
 
-Decided by the owner: a merged file has no separate upload. The device saves it, stores the server version as the
-last synced one, and then sends the file as a usual local edit.
+Decided by the owner: resolving a conflict and syncing are separate.
+
+- `resolveConflict` changes only the device. After a merge, the server version becomes the last synced one, so the
+  merged file is a usual local edit. The normal sync sends it.
+- When one side deleted the file, and in the first sync, there is no conflict: `planSync` chooses the version.
 
 Chosen by the agent:
 
-- A conflicted copy works the same way: it is saved and then sent as a usual new file.
+- For a conflicted copy, the local file is renamed. Then the copy is a usual new file, and the old path takes the
+  server version. If the connection is lost in between, the old path stays empty until the next sync.
+- All conflicts are resolved before the other changes, and then the plan is made again.
 - The report is stored with the last synced state until it is sent. If the server changes again before that, the
   reports of the merges are joined into one.
-- After a conflict or a `409` the whole sync is repeated at once.
+- After a `409` the whole sync is repeated at once.
 - A conflicted copy that an interrupted sync already made is used again, so there is no second copy or report.
 - A setting that both sides changed is reported even when the result is equal to the server version. This report is
-  lost if the server changes the file again before it is sent, or sent again if the answer is lost. It is only a log
-  line, without an alert.
+  lost if the server changes the file again and then the connection breaks between the download and the report. It is
+  only a log line, without an alert.
 
 From the review of #676: a moved file stays at its old path until it is saved at the new one (E9).
 

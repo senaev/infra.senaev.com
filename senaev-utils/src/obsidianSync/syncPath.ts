@@ -1,7 +1,7 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 
-import { getMergeType } from './choosePathConflictResolution';
+import { getMergeType } from './getMergeType';
 import { hashFileContent } from './hashFileContent';
 import { areSameEntries, type ClientPathPlan } from './planSync';
 import type { ClientFileSystem, ClientDevice } from './ClientDevice';

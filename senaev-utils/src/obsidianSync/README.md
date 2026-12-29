@@ -81,9 +81,13 @@ For example, the Mac and the phone both have version 10 of a note and edit it of
 3. The phone downloads version 11, merges it with its own edit, and replaces version 11.
 4. The server saves the result as version 12, and the Mac downloads it. Both have both edits.
 
-A merged file has no upload of its own kind. The phone saves it in the vault and stores version 11 as the last synced
-one. Now it is a usual local edit of version 11, and the next comparison sends it, like a rebase in Git. A
-`… (Conflicted copy)` is sent in the same way, as a usual new file.
+A resolved conflict has no upload of its own kind. The phone resolves it only in its own vault, then compares again and
+sees usual changes:
+
+- It saves a merged file and stores version 11 as the last synced one. Now the file is a usual local edit of
+  version 11, like after a rebase in Git.
+- It renames a file to `… (Conflicted copy)`. Now the copy is a usual new file, and the old path is free for the
+  server version.
 
 ## Reconciliation
 
@@ -95,6 +99,8 @@ For each path the device compares three states: **local**, **server** and **last
 | Not changed | Changed or deleted | Take it from the server |
 | Changed or deleted | Not changed | Send it to the server |
 | Changed | Changed the same way | Nothing to send |
+| Deleted | Changed | Take it from the server: a change wins over a deletion |
+| Changed | Deleted | Send it to the server, for the same reason |
 | Changed | Changed in another way | Conflict |
 
 "Changed" means different from the last synced state. Contents are compared by hash.
@@ -109,7 +115,6 @@ The rule for all files: compare both versions with the last synced one, and keep
 | Settings (`.json` in `.obsidian/`) | The device [merges the settings](#how-two-settings-files-are-merged) and uploads the whole result |
 | Any other file: image, canvas, PDF, SQLite | Both stay: the server file keeps its name, the local one becomes `… (Conflicted copy)` |
 | A text or settings file that cannot be read as such | The same, both stay |
-| Changed on one side, deleted on the other | The change wins, the file comes back |
 | A file on one side, a folder on the other | The file becomes `… (Conflicted copy)` |
 
 The first sync of a device is an exception: it has no last synced state, and its files can be very old. If a file

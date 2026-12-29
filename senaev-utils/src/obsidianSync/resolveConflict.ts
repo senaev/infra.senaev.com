@@ -1,23 +1,24 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
-import { choosePathConflictResolution } from './choosePathConflictResolution';
 import { createConflictedCopyPath } from './createConflictedCopyPath';
+import { getMergeType } from './getMergeType';
 import { hashFileContent } from './hashFileContent';
 import { mergeSettings } from './mergeSettings';
 import { mergeTexts } from './mergeTexts';
 import { areSameEntries, type ClientPathPlan } from './planSync';
 import {
-    decodeMergeableText, readPlannedContent, syncPath, type ClientPathResult, type ClientSyncContext,
+    decodeMergeableText, readPlannedContent, type ClientPathResult,
 } from './syncPath';
-import type { ClientLastSyncedEntry } from './ClientDevice';
-import type { SyncConflictReport, SyncFile } from './SyncApi';
+import type { ClientDevice, ClientLastSyncedEntry } from './ClientDevice';
+import type {
+    SyncApi, SyncConflictReport, SyncFile,
+} from './SyncApi';
 
 type ClientConflict = {
-    context: ClientSyncContext;
+    device: ClientDevice;
+    readServerContent: SyncApi['readContent'];
     plan: ClientPathPlan;
     synced: ClientLastSyncedEntry | null;
-    /** Whether the device has never finished a sync, so its files can be much older than the server's. */
-    isFirstSync: boolean;
     /** Compares any other path of the vault. */
     comparePath: (path: RelativePath) => ClientPathPlan;
 };
@@ -54,7 +55,7 @@ function joinResults(previous: ConflictResult, result: ConflictResult): Conflict
 }
 
 function createReport({ plan, synced }: ClientConflict, result: ConflictResult): SyncConflictReport {
-    const previous = synced?.unsentConflict ?? null;
+    const previous = plan.unsentConflict;
     const joinedResult = previous && joinResults(previous.result, result);
 
     if (previous !== null && joinedResult !== null) {
@@ -72,14 +73,14 @@ function createReport({ plan, synced }: ClientConflict, result: ConflictResult):
 }
 
 function mergeFile({
-    mergeType, baseText, localText, serverText,
+    path, baseText, localText, serverText,
 }: {
-    mergeType: 'merge_texts' | 'merge_settings';
+    path: RelativePath;
     baseText: string | null;
     localText: string;
     serverText: string;
 }): MergedFile | null {
-    if (mergeType === 'merge_texts') {
+    if (getMergeType(path) === 'merge_texts') {
         const { text, linesKeptTwice } = mergeTexts({
             baseText: baseText ?? '',
             localText,
@@ -111,32 +112,26 @@ function mergeFile({
 }
 
 /**
- * Saves the merged file only here, on top of the server version. For the next comparison it is a usual local edit
- * of that version. Returns `null` when a version cannot be read as a text or as settings.
+ * Saves the merged file on top of the server version, so it becomes a usual local edit of that version.
+ * Returns `null` when the versions cannot be merged.
  */
 async function saveMergedFile(conflict: ClientConflict, {
-    mergeType, local, server,
+    localContent, local, server,
 }: {
-    mergeType: 'merge_texts' | 'merge_settings';
+    localContent: Uint8Array;
     local: SyncFile;
     server: SyncFile;
 }): Promise<ClientPathResult | null> {
     const { path, serverVersion } = conflict.plan;
-    const { device, server: syncServer } = conflict.context;
     const {
         fileSystem, syncState, now, onAction,
-    } = device;
-    const localContent = await readPlannedContent({
-        fileSystem,
-        path,
-        hash: local.hash,
-    });
+    } = conflict.device;
 
-    if (localContent === null) {
-        return 'repeat_later';
+    if (getMergeType(path) === null) {
+        return null;
     }
 
-    const serverContent = await syncServer.readContent(server.hash);
+    const serverContent = await conflict.readServerContent(server.hash);
     const localText = decodeMergeableText(path, localContent);
     const serverText = decodeMergeableText(path, serverContent);
 
@@ -145,7 +140,7 @@ async function saveMergedFile(conflict: ClientConflict, {
     }
 
     const merged = mergeFile({
-        mergeType,
+        path,
         baseText: await syncState.readLastSyncedText(path),
         localText,
         serverText,
@@ -180,22 +175,16 @@ async function saveMergedFile(conflict: ClientConflict, {
         text: serverText,
         unsentConflict: isServerVersion && !hasLostSetting ? null : report,
     });
-    onAction(merged.result.type === 'merged_texts'
-        ? {
-            type: 'merged',
-            path,
-            linesKeptTwice: merged.result.linesKeptTwice,
-        }
-        : {
-            type: 'conflict_resolved',
-            path,
-            resolution: 'merge_settings',
-        });
+    onAction({
+        type: 'conflict_resolved',
+        path,
+        result: merged.result,
+    });
 
     return 'repeat_now';
 }
 
-/** Saves the copy only here. For the next comparison it is a usual new file. */
+/** Saves the copy as a usual new file. */
 async function saveConflictedCopy(conflict: ClientConflict, {
     file, content,
 }: {
@@ -203,7 +192,9 @@ async function saveConflictedCopy(conflict: ClientConflict, {
     content: Uint8Array;
 }): Promise<boolean> {
     const { path } = conflict.plan;
-    const { fileSystem, syncState } = conflict.context.device;
+    const {
+        fileSystem, syncState, onAction,
+    } = conflict.device;
     // An interrupted sync can have saved the copy already. A file that is about to be deleted or replaced is not a copy.
     const isSavedCopy = ({ target }: ClientPathPlan) => target !== null && areSameEntries(target, file);
     const copyPath = createConflictedCopyPath({
@@ -221,17 +212,19 @@ async function saveConflictedCopy(conflict: ClientConflict, {
         return true;
     }
 
+    const result: ConflictResult = {
+        type: 'conflicted_copy',
+        originalPath: path,
+    };
+
     await syncState.writeLastSyncedEntry(copyPath, {
         version: copyPlan.serverVersion,
         entry: copyPlan.server,
         text: null,
-        unsentConflict: createReport(conflict, {
-            type: 'conflicted_copy',
-            originalPath: path,
-        }),
+        unsentConflict: createReport(conflict, result),
     });
 
-    return fileSystem.writeFile(copyPath, {
+    const isSaved = await fileSystem.writeFile(copyPath, {
         replaced: null,
         file: {
             content,
@@ -239,79 +232,80 @@ async function saveConflictedCopy(conflict: ClientConflict, {
             modifiedAt: file.modifiedAt,
         },
     });
+
+    if (isSaved) {
+        onAction({
+            type: 'conflict_resolved',
+            path: copyPath,
+            result,
+        });
+    }
+
+    return isSaved;
 }
 
 /**
- * Resolves a path that changed on both sides, by the rules in README.md. A merged file and a conflicted copy are
- * only saved here: the repeated sync uploads them as any other change.
+ * Turns a conflict into usual changes of this device, by the rules in README.md. It sends nothing to the server:
+ * the repeated sync does.
  */
-export async function syncConflict(conflict: ClientConflict): Promise<ClientPathResult> {
+export async function resolveConflict(conflict: ClientConflict): Promise<ClientPathResult> {
+    const { fileSystem, syncState } = conflict.device;
     const {
-        context, plan, synced, isFirstSync,
-    } = conflict;
-    const {
-        path, local, server,
-    } = plan;
-    const { fileSystem, onAction } = context.device;
-    let resolution = choosePathConflictResolution({
-        path,
-        local,
-        server,
-        isFirstSync,
-    });
+        path, local, server, serverVersion,
+    } = conflict.plan;
 
-    if (resolution === 'merge_texts' || resolution === 'merge_settings') {
-        const result = local.type === 'file' && server.type === 'file'
+    if (local.type === 'file') {
+        const content = await readPlannedContent({
+            fileSystem,
+            path,
+            hash: local.hash,
+        });
+
+        if (content === null) {
+            return 'repeat_later';
+        }
+
+        const mergeResult = server.type === 'file'
             ? await saveMergedFile(conflict, {
-                mergeType: resolution,
+                localContent: content,
                 local,
                 server,
             })
             : null;
 
-        if (result !== null) {
-            return result;
+        if (mergeResult !== null) {
+            return mergeResult;
         }
 
-        resolution = 'keep_server_file_and_rename_local_file';
-    }
-
-    const isLocalKept = resolution === 'keep_local_version' || resolution === 'keep_local_folder_and_rename_server_file';
-    const replaced = isLocalKept ? server : local;
-    const isCopyNeeded = resolution !== 'keep_local_version' && resolution !== 'take_server_version';
-
-    if (isCopyNeeded && replaced.type === 'file') {
-        const content = isLocalKept
-            ? await context.server.readContent(replaced.hash)
-            : await readPlannedContent({
-                fileSystem,
-                path,
-                hash: replaced.hash,
-            });
-
-        if (content === null || !await saveConflictedCopy(conflict, {
-            file: replaced,
+        // The path is free after that, so the sync takes the server version.
+        const isRenamed = await saveConflictedCopy(conflict, {
+            file: local,
             content,
-        })) {
-            return 'repeat_later';
-        }
+        }) && await fileSystem.deleteFile(path, content);
+
+        return isRenamed ? 'repeat_now' : 'repeat_later';
     }
 
-    const result = await syncPath(context, {
-        ...plan,
-        target: isLocalKept ? local : server,
-        unsentConflict: isLocalKept ? synced?.unsentConflict ?? null : null,
-    });
-
-    if (result !== 'finished') {
-        return result;
+    if (server.type !== 'file') {
+        throw new Error('A conflict must have a file');
     }
 
-    onAction({
-        type: 'conflict_resolved',
-        path,
-        resolution,
+    const content = await conflict.readServerContent(server.hash);
+
+    if (!await saveConflictedCopy(conflict, {
+        file: server,
+        content,
+    })) {
+        return 'repeat_later';
+    }
+
+    // The folder here becomes a usual local change of the server file.
+    await syncState.writeLastSyncedEntry(path, {
+        version: serverVersion,
+        entry: server,
+        text: null,
+        unsentConflict: null,
     });
 
-    return isCopyNeeded ? 'repeat_now' : 'finished';
+    return 'repeat_now';
 }

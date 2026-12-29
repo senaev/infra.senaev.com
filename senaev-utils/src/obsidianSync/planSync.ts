@@ -26,17 +26,31 @@ export function areSameEntries(a: SyncEntry, b: SyncEntry): boolean {
 }
 
 function chooseTarget({
-    local, server, synced,
+    local, server, synced, isFirstSync,
 }: {
     local: SyncEntry;
     server: SyncEntry;
     synced: SyncEntry;
+    isFirstSync: boolean;
 }): SyncEntry | null {
     if (areSameEntries(local, server) || areSameEntries(server, synced)) {
         return local;
     }
 
-    return areSameEntries(local, synced) ? server : null;
+    // A change wins over a deletion.
+    if (areSameEntries(local, synced) || local.type === 'deleted') {
+        return server;
+    }
+
+    if (server.type === 'deleted') {
+        return local;
+    }
+
+    if (isFirstSync && local.type === 'file' && server.type === 'file') {
+        return server.modifiedAt > local.modifiedAt ? server : local;
+    }
+
+    return null;
 }
 
 function isAlreadySynced({
@@ -106,14 +120,11 @@ type Phase = typeof PHASES[keyof typeof PHASES];
 function getPhase({
     local, server, target,
 }: ClientPathPlan): Phase {
-    const hasFolder = local.type === 'folder' || server.type === 'folder';
-
-    // In a conflict with a folder, the folder always stays.
-    if (target?.type === 'folder' || (target === null && hasFolder)) {
+    if (target?.type === 'folder') {
         return PHASES.createFolders;
     }
 
-    if (hasFolder) {
+    if (local.type === 'folder' || server.type === 'folder') {
         return PHASES.deleteFolders;
     }
 
@@ -125,10 +136,12 @@ export type ClientVaultEntries = {
     /** Only the paths that changed after the last handled change. The others are as last synced. */
     serverEntries: Map<RelativePath, SyncChange>;
     syncedEntries: Map<RelativePath, ClientLastSyncedEntry>;
+    /** The device has never finished a sync, so its files can be much older than the server's. */
+    isFirstSync: boolean;
 };
 
 export function comparePath({
-    localEntries, serverEntries, syncedEntries,
+    localEntries, serverEntries, syncedEntries, isFirstSync,
 }: ClientVaultEntries, path: RelativePath): ClientPathPlan {
     const synced = syncedEntries.get(path);
     const changed = serverEntries.get(path);
@@ -146,10 +159,10 @@ export function comparePath({
             local,
             server,
             synced: synced?.entry ?? DELETED,
+            isFirstSync,
         }),
         // A newer equal version means that the server has the upload with the report, and only its answer was lost.
-        // In a conflict, the old report is joined with the new one.
-        unsentConflict: current === synced ? synced?.unsentConflict ?? null : null,
+        unsentConflict: current !== synced && areSameEntries(local, server) ? null : synced?.unsentConflict ?? null,
     };
 }
 
