@@ -1,4 +1,6 @@
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
+import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
@@ -21,7 +23,7 @@ vi.mock('../logger', () => {
 
 const FOLDER: ServerDiskEntry = { type: 'folder' };
 
-function createFile(hash: string, modifiedAt = 0): ServerDiskEntry {
+function createFile(hash: Sha256Hash, modifiedAt: UnixTimeMs = 0): ServerDiskEntry {
     return {
         type: 'file',
         hash,
