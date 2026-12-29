@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-29 13:23 — The merge rules are merged, new names, tests go with their code
+
+The specification (#671), the merge of notes (#673) and the merge of settings (#674) are merged.
+
+Decided by the owner:
+
+- A type name says where the type is used: `Client…` only on a device, `Server…` only on the server, `Sync…` on
+  both. So `ClientFileSystem` works with the real files, and `ClientSyncState` keeps what the device last synced.
+- Tests and their helpers go in the pull request of the code that they test. The device in memory (#675) is
+  therefore part of the engine (#676).
+
 ## 2026-12-28 10:23 — The engine syncs changes on one side (2.2c)
 
 `syncVault` compares the three states of every path, chooses what both sides must have, changes the side that
