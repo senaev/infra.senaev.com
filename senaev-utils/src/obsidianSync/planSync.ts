@@ -1,14 +1,14 @@
 import { getParentPath } from '../files/getParentPath';
 import type { RelativePath } from '../types/Path/RelativePath';
 
-import type { SyncedEntry } from './SyncDevice';
-import type { ServerVersion, SyncEntry } from './SyncServer';
+import type { ClientLastSyncedEntry } from './ClientDevice';
+import type { SyncVersion, SyncEntry } from './SyncApi';
 
-export type PathPlan = {
+export type ClientPathPlan = {
     path: RelativePath;
     local: SyncEntry;
     server: SyncEntry;
-    serverVersion: ServerVersion;
+    serverVersion: SyncVersion;
     /** What both sides must have in the end. `null` is a conflict. */
     target: SyncEntry | null;
 };
@@ -39,7 +39,7 @@ function chooseTarget({
 
 function isAlreadySynced({
     local, server, serverVersion,
-}: PathPlan, synced: SyncedEntry | undefined): boolean {
+}: ClientPathPlan, synced: ClientLastSyncedEntry | undefined): boolean {
     if (synced?.version !== serverVersion || !areSameEntries(local, server) || !areSameEntries(local, synced.entry)) {
         return false;
     }
@@ -58,7 +58,7 @@ function getParentFolders(path: RelativePath): RelativePath[] {
 }
 
 /** A folder stays when something in it stays, also when one side deleted it or never listed it. */
-function keepParentFolders(plans: Map<RelativePath, PathPlan>): void {
+function keepParentFolders(plans: Map<RelativePath, ClientPathPlan>): void {
     const remainingPaths = [...plans.values()]
         .filter(({ target }) => target?.type !== 'deleted')
         .map(({ path }) => path);
@@ -83,7 +83,7 @@ function keepParentFolders(plans: Map<RelativePath, PathPlan>): void {
     }
 }
 
-function getDepth({ path }: PathPlan): number {
+function getDepth({ path }: ClientPathPlan): number {
     return path.split('/').length;
 }
 
@@ -93,7 +93,7 @@ function getDepth({ path }: PathPlan): number {
  */
 function getPhase({
     local, server, target,
-}: PathPlan): number {
+}: ClientPathPlan): number {
     if (target?.type === 'folder') {
         return 0;
     }
@@ -111,10 +111,10 @@ export function planSync({
 }: {
     localEntries: Map<RelativePath, SyncEntry>;
     /** Only the paths that changed after the last handled change. The others are as last synced. */
-    serverEntries: Map<RelativePath, SyncedEntry>;
-    syncedEntries: Map<RelativePath, SyncedEntry>;
-}): PathPlan[] {
-    const plans = new Map<RelativePath, PathPlan>();
+    serverEntries: Map<RelativePath, ClientLastSyncedEntry>;
+    syncedEntries: Map<RelativePath, ClientLastSyncedEntry>;
+}): ClientPathPlan[] {
+    const plans = new Map<RelativePath, ClientPathPlan>();
     const paths = new Set([
         ...localEntries.keys(),
         ...serverEntries.keys(),

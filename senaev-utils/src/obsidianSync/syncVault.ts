@@ -3,25 +3,25 @@ import type { RelativePath } from '../types/Path/RelativePath';
 import { getMergeType } from './choosePathConflictResolution';
 import { hashFileContent } from './hashFileContent';
 import {
-    areSameEntries, planSync, type PathPlan,
+    areSameEntries, planSync, type ClientPathPlan,
 } from './planSync';
 import type {
-    LocalVault, SyncDevice, SyncedEntry,
-} from './SyncDevice';
+    ClientFileSystem, ClientDevice, ClientLastSyncedEntry,
+} from './ClientDevice';
 import type {
-    SyncEntry, SyncFile, SyncServer,
-} from './SyncServer';
+    SyncEntry, SyncFile, SyncApi,
+} from './SyncApi';
 
 type SyncContext = {
-    device: SyncDevice;
-    server: SyncServer;
+    device: ClientDevice;
+    server: SyncApi;
     stateId: string;
 };
 
-async function readLocalEntries(vault: LocalVault, syncedEntries: Map<RelativePath, SyncedEntry>): Promise<Map<RelativePath, SyncEntry>> {
+async function readLocalEntries(fileSystem: ClientFileSystem, syncedEntries: Map<RelativePath, ClientLastSyncedEntry>): Promise<Map<RelativePath, SyncEntry>> {
     const entries = new Map<RelativePath, SyncEntry>();
 
-    for (const item of await vault.list()) {
+    for (const item of await fileSystem.list()) {
         if (item.type === 'folder') {
             entries.set(item.path, { type: 'folder' });
             continue;
@@ -35,7 +35,7 @@ async function readLocalEntries(vault: LocalVault, syncedEntries: Map<RelativePa
             continue;
         }
 
-        const file = await vault.readFile(item.path);
+        const file = await fileSystem.readFile(item.path);
 
         if (file !== null) {
             entries.set(item.path, {
@@ -52,13 +52,13 @@ async function readLocalEntries(vault: LocalVault, syncedEntries: Map<RelativePa
 
 /** Returns `null` when the file is not the planned one anymore, e.g. because the user is typing. */
 async function readPlannedContent({
-    vault, path, hash,
+    fileSystem, path, hash,
 }: {
-    vault: LocalVault;
+    fileSystem: ClientFileSystem;
     path: RelativePath;
     hash: string;
 }): Promise<Uint8Array | null> {
-    const file = await vault.readFile(path);
+    const file = await fileSystem.readFile(path);
 
     if (file === null || await hashFileContent(file.content) !== hash) {
         return null;
@@ -84,9 +84,9 @@ function decodeMergeableText(path: RelativePath, content: Uint8Array): string | 
 
 /** Returns `false` and loses nothing when the path has changed since the plan was made. */
 async function changeLocalPath({
-    vault, path, local, target, content,
+    fileSystem, path, local, target, content,
 }: {
-    vault: LocalVault;
+    fileSystem: ClientFileSystem;
     path: RelativePath;
     local: SyncEntry;
     target: { type: 'folder' } | { type: 'deleted' } | SyncFile;
@@ -94,7 +94,7 @@ async function changeLocalPath({
 }): Promise<boolean> {
     const replaced = local.type === 'file'
         ? await readPlannedContent({
-            vault,
+            fileSystem,
             path,
             hash: local.hash,
         })
@@ -105,11 +105,11 @@ async function changeLocalPath({
     }
 
     if (target.type === 'file' && content !== null) {
-        if (local.type === 'folder' && !await vault.deleteFolder(path)) {
+        if (local.type === 'folder' && !await fileSystem.deleteFolder(path)) {
             return false;
         }
 
-        return vault.writeFile(path, {
+        return fileSystem.writeFile(path, {
             replaced,
             file: {
                 content,
@@ -119,26 +119,26 @@ async function changeLocalPath({
         });
     }
 
-    if (replaced !== null && !await vault.deleteFile(path, replaced)) {
+    if (replaced !== null && !await fileSystem.deleteFile(path, replaced)) {
         return false;
     }
 
     if (target.type === 'folder') {
-        return vault.createFolder(path);
+        return fileSystem.createFolder(path);
     }
 
-    return local.type !== 'folder' || vault.deleteFolder(path);
+    return local.type !== 'folder' || fileSystem.deleteFolder(path);
 }
 
 /** Brings both sides to the target. Returns `false` when the path must be compared again in the next sync. */
 async function syncPath({
     device, server, stateId,
-}: SyncContext, plan: PathPlan): Promise<boolean> {
+}: SyncContext, plan: ClientPathPlan): Promise<boolean> {
     const {
         path, local, target,
     } = plan;
     const {
-        vault, storage, onAction,
+        fileSystem, syncState, onAction,
     } = device;
 
     if (target === null) {
@@ -156,7 +156,7 @@ async function syncPath({
     if (target.type === 'file' && isContentNeeded) {
         content = isLocalReady
             ? await readPlannedContent({
-                vault,
+                fileSystem,
                 path,
                 hash: target.hash,
             })
@@ -169,7 +169,7 @@ async function syncPath({
 
     if (!isLocalReady) {
         if (!await changeLocalPath({
-            vault,
+            fileSystem,
             path,
             local,
             target,
@@ -215,7 +215,7 @@ async function syncPath({
         });
     }
 
-    await storage.writeSyncedEntry(path, {
+    await syncState.writeLastSyncedEntry(path, {
         version,
         entry: target,
         text: content === null ? null : decodeMergeableText(path, content),
@@ -225,12 +225,12 @@ async function syncPath({
 }
 
 /** One sync of the whole vault. What it cannot finish stays for the next one. */
-export async function syncVault(device: SyncDevice, server: SyncServer): Promise<void> {
+export async function syncVault(device: ClientDevice, server: SyncApi): Promise<void> {
     const {
-        vault, storage, onAction,
+        fileSystem, syncState, onAction,
     } = device;
-    const lastHandledChange = await storage.readLastHandledChange();
-    const syncedEntries = await storage.readSyncedEntries();
+    const lastHandledChange = await syncState.readLastHandledChange();
+    const syncedEntries = await syncState.readLastSyncedEntries();
     const { lastChange, changes } = await server.getChanges(lastHandledChange);
 
     if (lastHandledChange !== null && lastHandledChange.stateId !== lastChange.stateId) {
@@ -238,7 +238,7 @@ export async function syncVault(device: SyncDevice, server: SyncServer): Promise
     }
 
     const plans = planSync({
-        localEntries: await readLocalEntries(vault, syncedEntries),
+        localEntries: await readLocalEntries(fileSystem, syncedEntries),
         serverEntries: new Map(changes.map((change) => [
             change.path,
             change,
@@ -267,6 +267,6 @@ export async function syncVault(device: SyncDevice, server: SyncServer): Promise
     }
 
     if (isFinished) {
-        await storage.writeLastHandledChange(lastChange);
+        await syncState.writeLastHandledChange(lastChange);
     }
 }

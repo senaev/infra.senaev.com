@@ -3,20 +3,20 @@ import {
 } from 'vitest';
 
 import { syncVault } from './syncVault';
-import { createMemorySyncDevice, type MemorySyncDevice } from './test-utils/createMemorySyncDevice.test-util';
+import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
 
 /** Two devices that have synced `prepare`, and then each made its own change while offline. */
 async function syncAfterChanges({
     prepare, changeMac, changePhone,
 }: {
-    prepare: (mac: MemorySyncDevice) => void;
-    changeMac: (mac: MemorySyncDevice) => void;
-    changePhone: (phone: MemorySyncDevice) => void;
+    prepare: (mac: MemorySyncClient) => void;
+    changeMac: (mac: MemorySyncClient) => void;
+    changePhone: (phone: MemorySyncClient) => void;
 }) {
     const { server } = createMemorySyncServer();
-    const mac = createMemorySyncDevice();
-    const phone = createMemorySyncDevice();
+    const mac = createMemorySyncClient();
+    const phone = createMemorySyncClient();
     const syncMac = () => syncVault(mac.device, server);
     const syncPhone = () => syncVault(phone.device, server);
 
@@ -85,7 +85,7 @@ describe('syncVault', () => {
         },
         {
             name: 'A2, A3: sends an edit to the other device',
-            changeMac: (mac: MemorySyncDevice) => mac.edit({
+            changeMac: (mac: MemorySyncClient) => mac.edit({
                 path: 'note.md',
                 text: 'Y',
                 modifiedAt: 2,
@@ -97,7 +97,7 @@ describe('syncVault', () => {
         },
         {
             name: 'A4, A5, F2: sends a new file in new folders, the folders first',
-            changeMac: (mac: MemorySyncDevice) => mac.edit({
+            changeMac: (mac: MemorySyncClient) => mac.edit({
                 path: 'a/b/new.png',
                 text: 'new',
                 modifiedAt: 2,
@@ -122,7 +122,7 @@ describe('syncVault', () => {
         },
         {
             name: 'A6, A7: deletes a file on the other device',
-            changeMac: (mac: MemorySyncDevice) => mac.remove('note.md'),
+            changeMac: (mac: MemorySyncClient) => mac.remove('note.md'),
             changePhone: doNothing,
             contents: {},
             macActions: ['deleted_on_server note.md'],
@@ -130,7 +130,7 @@ describe('syncVault', () => {
         },
         {
             name: 'A8, A9: sends nothing for the same edit and the same new file on both sides',
-            changeMac: (mac: MemorySyncDevice) => {
+            changeMac: (mac: MemorySyncClient) => {
                 mac.edit({
                     path: 'note.md',
                     text: 'Y',
@@ -142,7 +142,7 @@ describe('syncVault', () => {
                     modifiedAt: 2,
                 });
             },
-            changePhone: (phone: MemorySyncDevice) => {
+            changePhone: (phone: MemorySyncClient) => {
                 phone.edit({
                     path: 'note.md',
                     text: 'Y',
@@ -166,15 +166,15 @@ describe('syncVault', () => {
         },
         {
             name: 'A10: sends nothing for a deletion on both sides',
-            changeMac: (mac: MemorySyncDevice) => mac.remove('note.md'),
-            changePhone: (phone: MemorySyncDevice) => phone.remove('note.md'),
+            changeMac: (mac: MemorySyncClient) => mac.remove('note.md'),
+            changePhone: (phone: MemorySyncClient) => phone.remove('note.md'),
             contents: {},
             macActions: ['deleted_on_server note.md'],
             phoneActions: [],
         },
         {
             name: 'A12: sends nothing when only the modification time is new',
-            changeMac: (mac: MemorySyncDevice) => mac.edit({
+            changeMac: (mac: MemorySyncClient) => mac.edit({
                 path: 'note.md',
                 text: 'X',
                 modifiedAt: 2,
@@ -186,7 +186,7 @@ describe('syncVault', () => {
         },
         {
             name: 'A13: sends an empty file, not a deletion',
-            changeMac: (mac: MemorySyncDevice) => mac.edit({
+            changeMac: (mac: MemorySyncClient) => mac.edit({
                 path: 'note.md',
                 text: '',
                 modifiedAt: 2,
@@ -198,11 +198,11 @@ describe('syncVault', () => {
         },
         {
             name: 'F1, F5: creates an empty folder on the other device, and nothing when both have it',
-            changeMac: (mac: MemorySyncDevice) => {
+            changeMac: (mac: MemorySyncClient) => {
                 mac.createFolder('empty');
                 mac.createFolder('both');
             },
-            changePhone: (phone: MemorySyncDevice) => phone.createFolder('both'),
+            changePhone: (phone: MemorySyncClient) => phone.createFolder('both'),
             contents: {
                 'note.md': 'X',
                 empty: null,
@@ -216,7 +216,7 @@ describe('syncVault', () => {
         },
         {
             name: 'replaces a file with a folder',
-            changeMac: (mac: MemorySyncDevice) => {
+            changeMac: (mac: MemorySyncClient) => {
                 mac.remove('note.md');
                 mac.edit({
                     path: 'note.md/file.md',
@@ -261,7 +261,7 @@ describe('syncVault', () => {
     it.each([
         {
             name: 'F1, F3: deletes a folder after everything in it',
-            changeMac: (mac: MemorySyncDevice) => mac.remove('a'),
+            changeMac: (mac: MemorySyncClient) => mac.remove('a'),
             changePhone: doNothing,
             contents: {},
             macActions: [
@@ -277,8 +277,8 @@ describe('syncVault', () => {
         },
         {
             name: 'F4: keeps a deleted folder with a new file from the other device',
-            changeMac: (mac: MemorySyncDevice) => mac.remove('a'),
-            changePhone: (phone: MemorySyncDevice) => phone.edit({
+            changeMac: (mac: MemorySyncClient) => mac.remove('a'),
+            changePhone: (phone: MemorySyncClient) => phone.edit({
                 path: 'a/b/new.md',
                 text: 'new',
                 modifiedAt: 2,
@@ -302,12 +302,12 @@ describe('syncVault', () => {
         },
         {
             name: 'F4: the same when the new file is on the server first',
-            changeMac: (mac: MemorySyncDevice) => mac.edit({
+            changeMac: (mac: MemorySyncClient) => mac.edit({
                 path: 'a/b/new.md',
                 text: 'new',
                 modifiedAt: 2,
             }),
-            changePhone: (phone: MemorySyncDevice) => phone.remove('a'),
+            changePhone: (phone: MemorySyncClient) => phone.remove('a'),
             contents: {
                 a: null,
                 'a/b': null,
@@ -323,7 +323,7 @@ describe('syncVault', () => {
         },
         {
             name: 'replaces a folder with a file',
-            changeMac: (mac: MemorySyncDevice) => {
+            changeMac: (mac: MemorySyncClient) => {
                 mac.remove('a');
                 mac.edit({
                     path: 'a',
@@ -368,7 +368,7 @@ describe('syncVault', () => {
         const { server } = createMemorySyncServer();
         const {
             device, edit, remove, takeActions,
-        } = createMemorySyncDevice();
+        } = createMemorySyncClient();
 
         edit({
             path: 'note.md',
@@ -421,8 +421,8 @@ describe('syncVault', () => {
 
     it('changes nothing in a conflict, and tries it again in the next sync', async () => {
         const { server } = createMemorySyncServer();
-        const mac = createMemorySyncDevice();
-        const phone = createMemorySyncDevice();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
 
         mac.edit({
             path: 'note.md',
