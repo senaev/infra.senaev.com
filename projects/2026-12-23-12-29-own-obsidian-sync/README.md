@@ -212,7 +212,7 @@ compared by hash:
 | Difference | What the server does |
 | --- | --- |
 | A file is missing | Removes its row and takes a new state ID. So the devices compare everything, and one that has the file uploads it |
-| The hash is different | Keeps the file on the disk and accepts it as a new change |
+| The hash or the modification time is different | Keeps the file on the disk and accepts it as a new change |
 | A file is not in the index | Accepts it as a new file |
 
 - Each difference is one line in the console: the path, the problem, the expected and the actual hash, the
@@ -222,8 +222,8 @@ compared by hash:
 - A write by the store itself is not a difference: before the check reports a file, it locks the path and
   compares again.
 - An error while reading the disk is not a missing file: the check stops and changes nothing.
-- A deleted path whose file is still there, because the service stopped between the two steps: when the
-  hash is that of the deleted file, the deletion is finished. Otherwise the file is accepted as a new one.
+- A file at a deleted path is always accepted as a new one, also when the service stopped between the two steps of the
+  deletion. So a deletion can be undone by a crash, but a file that the user restored is never deleted.
 
 **While `ob` runs,** it changes files directly, so differences are normal: they are logged and there is no
 alert. A file that disappears while the service runs is a deletion by `ob`. A file that is missing at start
@@ -391,8 +391,8 @@ sync working. A stage starts when the one before it works in production.
 
 - [ ] 3.1 The index and the disk (H):
   - [x] 3.1a The index in SQLite: versions, the state ID, deleted paths. Not used yet.
-  - [ ] 3.1b The comparison of the disk with the index, with its logs. Not used yet.
-  - [ ] 3.1c The service uses them: the volume for the index, the comparison at start and on each read from the disk,
+  - [x] 3.1b The comparison of the disk with the index, with its logs. Not used yet.
+  - [ ] 3.1c The service uses them: the volume for the index, reading the disk, the comparison at start and on each read from the disk,
     the scan every 5 seconds, and the writes of the store in the index.
 - [ ] 3.2 The protocol, with a [log line](#logs-of-the-server) for each event.
 - [ ] 3.3 Metrics, dashboard rows and alerts.

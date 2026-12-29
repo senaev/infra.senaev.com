@@ -16,10 +16,7 @@ const NEWER_FILE: ServerIndexEntry = {
     hash: 'hash-2',
     modifiedAt: 3,
 };
-const DELETED: ServerIndexEntry = {
-    type: 'deleted',
-    deletedHash: 'hash-1',
-};
+const DELETED: ServerIndexEntry = { type: 'deleted' };
 
 describe('ServerIndex', () => {
     let index: ServerIndex;
