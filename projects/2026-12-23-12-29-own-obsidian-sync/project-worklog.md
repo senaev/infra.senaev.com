@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-29 18:55 — The index of the server (3.1a)
+
+The first part of the server: a SQLite database with one row for each path. The service does not use it yet.
+
+Chosen by the agent:
+
+- 3.1 is split into three pull requests: the index, the comparison with the disk, and their use in the service.
+- After a loss the state ID is new, but the versions continue to grow and do not start from 1 again.
+- The row of a deleted file keeps the hash of the file. After a crash between the two steps of a deletion, the server
+  can tell the old file, which must be deleted, from a new one at the same path.
+
 ## 2026-12-29 18:30 — Random tests, and a bug that they found (2.2g)
 
 Three devices edit, move and delete files and sync in a random order, with interruptions and losses on the server. At

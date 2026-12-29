@@ -389,8 +389,11 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 3. Sync server,** reachable only inside the container.
 
-- [ ] 3.1 The index, the comparison with the disk at start and on each read from it, with its logs, and the
-  scan every 5 seconds (H).
+- [ ] 3.1 The index and the disk (H):
+  - [x] 3.1a The index in SQLite: versions, the state ID, deleted and lost paths. Not used yet.
+  - [ ] 3.1b The comparison of the disk with the index, with its logs. Not used yet.
+  - [ ] 3.1c The service uses them: the volume for the index, the comparison at start and on each read from the disk,
+    the scan every 5 seconds, and the writes of the store in the index.
 - [ ] 3.2 The protocol, with a [log line](#logs-of-the-server) for each event.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
