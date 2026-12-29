@@ -38,7 +38,10 @@ export type VaultFileStats = {
     modifiedAt: Date;
 };
 
-export type VaultListedFile = VaultFileStats & { path: RelativePath };
+export type VaultListedFile = VaultFileStats & {
+    path: RelativePath;
+    createdAt: Date;
+};
 
 export type VaultFolderEntry = {
     path: RelativePath;
@@ -246,13 +249,15 @@ export class VaultFileManager {
         return walkDirectory(this.root, folder, filters, execution);
     }
 
-    /** Like `list`, with the size and the time of each file. A file that disappears meanwhile is left out. */
+    /** Like `list`, with the size and the times of each file. A file that disappears meanwhile is left out. */
     public async listWithStats(options: {
         folder: RelativePath;
         filters: WalkDirectoryFilters;
         execution: CommandExecution;
-    }): Promise<{ files: VaultListedFile[]; errors: WalkDirectoryError[] }> {
-        const { files: paths, errors } = await this.list(options);
+    }): Promise<{ files: VaultListedFile[]; folders: RelativePath[]; errors: WalkDirectoryError[] }> {
+        const {
+            files: paths, folders, errors,
+        } = await this.list(options);
         const files: VaultListedFile[] = [];
 
         for (const path of paths) {
@@ -267,6 +272,7 @@ export class VaultFileManager {
                     files.push({
                         path,
                         size: stats.size,
+                        createdAt: stats.birthtime,
                         modifiedAt: stats.mtime,
                     });
                 }
@@ -279,8 +285,27 @@ export class VaultFileManager {
 
         return {
             files,
+            folders,
             errors,
         };
+    }
+
+    /**
+     * Runs `run` while no feature of the service writes to `paths`. Fails with `conflict` when one of them is being
+     * written now.
+     */
+    public runWithoutOtherWrites({
+        paths, execution, run,
+    }: {
+        paths: readonly RelativePath[];
+        execution: CommandExecution;
+        run: () => Promise<void>;
+    }): Promise<void> {
+        return withExclusiveFileWrites({
+            paths: paths.map((path) => join(this.root, path)),
+            execution,
+            run,
+        });
     }
 
     /**

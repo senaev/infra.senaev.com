@@ -227,7 +227,8 @@ compared by hash:
 
 **While `ob` runs,** it changes files directly, so differences are normal: they are logged and there is no
 alert. A file that disappears while the service runs is a deletion by `ob`. A file that is missing at start
-is lost, because `ob` runs only inside this container.
+is lost, because `ob` runs only inside this container. There is no check at each read: the scan every 5 seconds finds
+the same.
 
 ### Protocol
 
@@ -271,8 +272,12 @@ this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB l
   - The lines never contain the text of a note or the token.
   - The engine reports each action through a callback, and the plugin shows it.
   - The last 1,000 lines stay on the device, outside the vault, so they survive a restart and never sync.
-- `.obsidian/` syncs with the same exclusions as today (`workspace.json`, `workspace-mobile.json`,
-  `node_modules`), plus **the plugin's own folder**: BRAT updates it. Otherwise one bad build would
+- In `.obsidian/`, only the same files sync as in Obsidian Sync:
+  - `*.json` directly in it, except `workspace.json` and `workspace-mobile.json`;
+  - `theme.css` and `manifest.json` of a theme, and `*.css` in `snippets/`;
+  - `manifest.json`, `main.js`, `styles.css` and `data.json` of a plugin.
+- Two differences from Obsidian Sync: `node_modules` does not sync anywhere, and **the plugin's own
+  folder** in `.obsidian/plugins/` does not sync, because BRAT updates it. Otherwise one bad build would
   reach every device through the sync that it broke.
 - As with Obsidian Sync, nothing syncs while the app is closed or suspended on a phone.
 
@@ -392,8 +397,9 @@ sync working. A stage starts when the one before it works in production.
 - [ ] 3.1 The index and the disk (H):
   - [x] 3.1a The index in SQLite: versions, the state ID, deleted paths. Not used yet.
   - [x] 3.1b The comparison of the disk with the index, with its logs. Not used yet.
-  - [ ] 3.1c The service uses them: the volume for the index, reading the disk, the comparison at start and on each read from the disk,
-    the scan every 5 seconds, and the writes of the store in the index.
+  - [x] 3.1c The check of the whole disk: full, or quick for the time while `ob` runs. Not used yet.
+  - [ ] 3.1d The service uses it: the volume for the index, the full check at start and the quick one every 5 seconds,
+    which also finds the writes by the MCP tools, Telegram and reminders.
 - [ ] 3.2 The protocol, with a [log line](#logs-of-the-server) for each event.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
@@ -424,7 +430,8 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 
 - [ ] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
 - [ ] 7.2 Raise the memory time to one day, let writes use the memory, remove the 5-second scan, and
-  turn on the hourly check of the disk and its alert.
+  turn on the hourly check of the disk, the check of a file at each read from the disk (H8), and their alert. The
+  writes by the MCP tools, Telegram and reminders go to the index directly.
 - [ ] 7.3 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
 - [ ] 7.4 The owner cancels the subscription (not a pull request).
 

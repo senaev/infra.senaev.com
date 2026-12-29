@@ -45,7 +45,20 @@ export function acceptDiskDifferences({
     const lostPaths = differences.filter(isLost).map(({ path }) => path);
     const changes = differences
         .filter((difference) => !isLost(difference))
-        .map(({ path, actual }) => {
+        .map(({
+            path, expected, actual,
+        }) => {
+            if (expected?.type === 'file' && actual?.type === 'file') {
+                return {
+                    path,
+                    entry: {
+                        ...actual,
+                        // Programs replace a file with a new one, and then the disk has the time of the replacement.
+                        createdAt: Math.min(expected.createdAt, actual.createdAt),
+                    },
+                };
+            }
+
             return {
                 path,
                 entry: actual ?? { type: 'deleted' as const },
