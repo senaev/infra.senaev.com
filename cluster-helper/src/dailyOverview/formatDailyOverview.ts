@@ -1,7 +1,7 @@
 import { formatMonthsAge } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 import {
-    escapeTelegramMarkdown, TELEGRAM_LINE_BREAK, TELEGRAM_RICH_MESSAGE_MAX_LENGTH, telegramBold,
+    escapeTelegramMarkdown, TELEGRAM_LINE_BREAK, telegramBold,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
 import type { FamilyCalendarEvent } from '../familyCalendar/listFamilyCalendarEvents';
@@ -122,7 +122,11 @@ export type FamilyEventsOverview = {
     tomorrow: FamilyCalendarEvent[];
 };
 
-function formatOverview({ today, tomorrow }: MilestonesOverview, familyEvents: FamilyEventsOverview | null): string {
+export function formatDailyOverview(
+    { today, tomorrow }: MilestonesOverview,
+    /** `null` when the family calendar did not answer. */
+    familyEvents: FamilyEventsOverview | null
+): string {
     const sections = [
         formatSection({
             title: 'Сегодня',
@@ -142,31 +146,4 @@ function formatOverview({ today, tomorrow }: MilestonesOverview, familyEvents: F
         ...(sections.length === 0 ? ['Сегодня и завтра событий нет 🤷‍♂️'] : sections),
         'Хорошего дня, ваш Умный Папа ❤️',
     ].join('\n\n');
-}
-
-function withoutDescriptions(events: FamilyCalendarEvent[]): FamilyCalendarEvent[] {
-    return events.map((event) => {
-        return {
-            ...event,
-            description: null,
-        };
-    });
-}
-
-/** When the text is too long for one message, the events have no descriptions. */
-export function formatDailyOverview(
-    milestones: MilestonesOverview,
-    /** `null` when the family calendar did not answer. */
-    familyEvents: FamilyEventsOverview | null
-): string {
-    const text = formatOverview(milestones, familyEvents);
-
-    if (familyEvents === null || text.length <= TELEGRAM_RICH_MESSAGE_MAX_LENGTH) {
-        return text;
-    }
-
-    return formatOverview(milestones, {
-        today: withoutDescriptions(familyEvents.today),
-        tomorrow: withoutDescriptions(familyEvents.tomorrow),
-    });
 }

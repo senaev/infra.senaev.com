@@ -73,9 +73,6 @@ export function telegramSpacedLines(lines: string[]): string {
     return lines.join(`  \n${TELEGRAM_EMPTY_LINE}  \n`);
 }
 
-/** A rich message holds up to 32768 characters; keep a margin, as the public proxy does. */
-export const TELEGRAM_RICH_MESSAGE_MAX_LENGTH = 32_000;
-
 /** Telegram Markdown joins lines that end with a plain newline; two spaces make a line break. */
 export const TELEGRAM_LINE_BREAK = '  \n';
 

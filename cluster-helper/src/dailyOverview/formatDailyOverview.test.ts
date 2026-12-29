@@ -137,30 +137,6 @@ describe('formatDailyOverview', () => {
         expect(text).toContain(joined);
     });
 
-    it('leaves out the descriptions when all of them do not fit in one message', () => {
-        const overviewResult = overview([milestone({ fileName: 'Day' })], []);
-        const conference = {
-            ...timedEvent({
-                title: 'Conference',
-                start: '2025-11-28T09:00',
-                end: '2025-12-01T18:00',
-            }),
-            location: 'City',
-            description: 'word '.repeat(400),
-        };
-        const events = Array.from({ length: 9 }, () => conference);
-        const text = formatDailyOverview(overviewResult, {
-            today: events,
-            tomorrow: events,
-        });
-
-        const eventsWithPlace = text.match(/Conference\*\* {2}\n📍 \[City\]/gu);
-
-        expect(text).toContain('🥳 **Day** birthday');
-        expect(eventsWithPlace).toHaveLength(18);
-        expect(text).not.toContain('word');
-    });
-
     it('says that the family calendar did not load instead of that there are no events', () => {
         const overviewResult = overview([], []);
         const text = formatDailyOverview(overviewResult, null);

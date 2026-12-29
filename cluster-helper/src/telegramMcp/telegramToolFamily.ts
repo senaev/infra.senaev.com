@@ -3,7 +3,6 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
-import { TELEGRAM_RICH_MESSAGE_MAX_LENGTH } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
 import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 
@@ -12,7 +11,8 @@ import type { ToolFamily, ToolReply } from '../chatGptMcp/toolFamilies';
 
 export const TELEGRAM_TOOL_PREFIX = 'telegram-';
 
-export const TELEGRAM_MCP_MAX_TEXT_LENGTH = TELEGRAM_RICH_MESSAGE_MAX_LENGTH;
+/** A rich message holds up to 32768 characters; keep a margin, as the public proxy does. */
+export const TELEGRAM_MCP_MAX_TEXT_LENGTH = 32_000;
 
 export type TelegramMcpChannel = {
     /** What the client sends, e.g. "cluster". */
