@@ -3,13 +3,13 @@ import {
 } from 'node:fs/promises';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
 import { VaultStore } from '../vault-store/VaultStore';
-import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
 import { checkDisk, type DiskCheckType } from './checkDisk';
@@ -61,12 +61,6 @@ describe('checkDisk', () => {
         return names;
     }
 
-    function getHash(text: string): string {
-        const bytes = Buffer.from(text);
-
-        return hashBytes(bytes);
-    }
-
     beforeEach(async () => {
         vault = await createTestVault({
             'folder/other.md': 'other',
@@ -93,11 +87,11 @@ describe('checkDisk', () => {
 
         expect(names).toEqual({
             '.obsidian': 'folder',
-            '.obsidian/app.json': getHash('{}'),
+            '.obsidian/app.json': hashContent('{}'),
             empty: 'folder',
             folder: 'folder',
-            'folder/other.md': getHash('other'),
-            'note.md': getHash('one'),
+            'folder/other.md': hashContent('other'),
+            'note.md': hashContent('one'),
         });
     });
 
@@ -110,8 +104,8 @@ describe('checkDisk', () => {
         await check('full');
 
         const namesAfterFullCheck = getEntryNames();
-        const oldHash = getHash('one');
-        const newHash = getHash('two');
+        const oldHash = hashContent('one');
+        const newHash = hashContent('two');
 
         expect(namesAfterQuickCheck['note.md']).toBe(oldHash);
         expect(namesAfterFullCheck['note.md']).toBe(newHash);
@@ -127,7 +121,7 @@ describe('checkDisk', () => {
 
         const names = getEntryNames();
         const readPaths = readPart.mock.calls.map(([{ path }]) => path);
-        const newHash = getHash('two');
+        const newHash = hashContent('two');
 
         expect(names['note.md']).toBe(newHash);
         expect(readPaths).toEqual(['note.md']);
