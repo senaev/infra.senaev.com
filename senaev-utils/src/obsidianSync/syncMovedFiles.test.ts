@@ -3,32 +3,16 @@ import {
 } from 'vitest';
 
 import type { RelativePath } from '../types/Path/RelativePath';
-import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
-import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
 
 import { syncVault } from './syncVault';
 import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
 import { doNothing, syncAfterChanges } from './test-utils/syncAfterChanges.test-util';
+import {
+    editFiles, writeFiles, type FileTexts,
+} from './test-utils/writeFiles.test-util';
 
-type Files = Record<RelativePath, string>;
-
-function writeFiles({
-    client, files, modifiedAt,
-}: { client: MemorySyncClient; files: Files; modifiedAt: UnixTimeMs }): void {
-    for (const [
-        path,
-        text,
-    ] of getObjectEntries(files)) {
-        client.edit({
-            path,
-            text,
-            modifiedAt,
-        });
-    }
-}
-
-function prepare(files: Files): (client: MemorySyncClient) => void {
+function prepare(files: FileTexts): (client: MemorySyncClient) => void {
     return (client) => writeFiles({
         client,
         files,
@@ -37,14 +21,10 @@ function prepare(files: Files): (client: MemorySyncClient) => void {
 }
 
 /** The user deletes the old paths and writes the new files. */
-function change(removed: RelativePath[], files: Files): (client: MemorySyncClient) => void {
+function change(removed: RelativePath[], files: FileTexts): (client: MemorySyncClient) => void {
     return (client) => {
         removed.forEach(client.remove);
-        writeFiles({
-            client,
-            files,
-            modifiedAt: 2,
-        });
+        editFiles(client, files);
     };
 }
 

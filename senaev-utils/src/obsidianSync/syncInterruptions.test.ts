@@ -11,6 +11,7 @@ import { createInterruption } from './test-utils/createInterruption.test-util';
 import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
 import { doNothing } from './test-utils/syncAfterChanges.test-util';
+import { editFiles } from './test-utils/writeFiles.test-util';
 import type { ClientDevice } from './ClientDevice';
 import type { SyncApi } from './SyncApi';
 
@@ -20,14 +21,6 @@ type Scenario = {
     changeMac: (mac: MemorySyncClient) => void;
     changePhone: (phone: MemorySyncClient) => void;
 };
-
-function write(client: MemorySyncClient, path: RelativePath, text: string): void {
-    client.edit({
-        path,
-        text,
-        modifiedAt: 2,
-    });
-}
 
 /** The mac has synced its change, and then the sync of the phone is interrupted. */
 async function syncWithInterruption({
@@ -110,8 +103,10 @@ describe('G1–G5: a sync that is interrupted after any step ends as one without
             name: 'files are changed, created and deleted here',
             changeMac: doNothing,
             changePhone: (phone) => {
-                write(phone, 'note.md', 'changed');
-                write(phone, 'new/new.md', 'new');
+                editFiles(phone, {
+                    'note.md': 'changed',
+                    'new/new.md': 'new',
+                });
                 phone.remove('folder');
             },
             paths: [
@@ -124,8 +119,10 @@ describe('G1–G5: a sync that is interrupted after any step ends as one without
         {
             name: 'files are changed, created and deleted there',
             changeMac: (mac) => {
-                write(mac, 'note.md', 'changed');
-                write(mac, 'new/new.md', 'new');
+                editFiles(mac, {
+                    'note.md': 'changed',
+                    'new/new.md': 'new',
+                });
                 mac.remove('folder');
             },
             changePhone: doNothing,
@@ -140,8 +137,10 @@ describe('G1–G5: a sync that is interrupted after any step ends as one without
             name: 'a folder is renamed in letter case there',
             changeMac: (mac) => {
                 mac.remove('folder');
-                write(mac, 'Folder/one.md', 'one');
-                write(mac, 'Folder/two.md', 'two');
+                editFiles(mac, {
+                    'Folder/one.md': 'one',
+                    'Folder/two.md': 'two',
+                });
             },
             changePhone: doNothing,
             paths: [
@@ -154,8 +153,8 @@ describe('G1–G5: a sync that is interrupted after any step ends as one without
         },
         {
             name: 'a note is changed on both sides',
-            changeMac: (mac) => write(mac, 'note.md', 'first line, mac\nmiddle\nnote.md'),
-            changePhone: (phone) => write(phone, 'note.md', 'first line\nmiddle\nnote.md, phone'),
+            changeMac: (mac) => editFiles(mac, { 'note.md': 'first line, mac\nmiddle\nnote.md' }),
+            changePhone: (phone) => editFiles(phone, { 'note.md': 'first line\nmiddle\nnote.md, phone' }),
             paths: [
                 'folder',
                 'folder/one.md',
@@ -166,8 +165,8 @@ describe('G1–G5: a sync that is interrupted after any step ends as one without
         },
         {
             name: 'an image is changed on both sides',
-            changeMac: (mac) => write(mac, 'image.png', 'mac'),
-            changePhone: (phone) => write(phone, 'image.png', 'phone'),
+            changeMac: (mac) => editFiles(mac, { 'image.png': 'mac' }),
+            changePhone: (phone) => editFiles(phone, { 'image.png': 'phone' }),
             paths: [
                 'folder',
                 'folder/one.md',
@@ -181,9 +180,9 @@ describe('G1–G5: a sync that is interrupted after any step ends as one without
             name: 'a folder here, a file there',
             changeMac: (mac) => {
                 mac.remove('folder');
-                write(mac, 'folder', 'a file');
+                editFiles(mac, { folder: 'a file' });
             },
-            changePhone: (phone) => write(phone, 'folder/one.md', 'changed'),
+            changePhone: (phone) => editFiles(phone, { 'folder/one.md': 'changed' }),
             paths: [
                 'folder',
                 'folder (Conflicted copy)',

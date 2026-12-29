@@ -2,19 +2,10 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import type { RelativePath } from '../types/Path/RelativePath';
-
 import { syncVault } from './syncVault';
-import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
+import { createMemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
-
-function edit(client: MemorySyncClient, path: RelativePath, text: string): void {
-    client.edit({
-        path,
-        text,
-        modifiedAt: 2,
-    });
-}
+import { editFiles } from './test-utils/writeFiles.test-util';
 
 async function createSyncedDevices() {
     const { server } = createMemorySyncServer();
@@ -60,12 +51,12 @@ describe('a sync while files change', () => {
             server, mac, phone,
         } = await createSyncedDevices();
 
-        edit(mac, path, macText);
+        editFiles(mac, { [path]: macText });
         await syncVault(mac.device, server);
         await syncVault(phone.device, {
             ...server,
             readContent: (hash) => {
-                edit(phone, path, phoneText);
+                editFiles(phone, { [path]: phoneText });
 
                 return server.readContent(hash);
             },
@@ -89,7 +80,7 @@ describe('a sync while files change', () => {
             server, mac, phone,
         } = await createSyncedDevices();
 
-        edit(phone, 'note.md', 'first edit');
+        editFiles(phone, { 'note.md': 'first edit' });
         await syncVault(phone.device, {
             ...server,
             write: (request) => {
@@ -120,7 +111,7 @@ describe('a sync while files change', () => {
             server, mac, phone,
         } = await createSyncedDevices();
 
-        edit(mac, 'note.md', 'second');
+        editFiles(mac, { 'note.md': 'second' });
         await syncVault(mac.device, server);
         await syncVault(phone.device, {
             ...server,
@@ -163,14 +154,16 @@ describe('a sync while files change', () => {
             },
         };
 
-        edit(mac, 'a?.md', 'X');
-        edit(mac, 'b.md', 'Y');
+        editFiles(mac, {
+            'a?.md': 'X',
+            'b.md': 'Y',
+        });
         await syncVault(mac.device, server);
         await syncVault(phoneWithForbiddenName, server);
 
         const firstActions = phone.takeActions();
 
-        edit(mac, 'c.md', 'Z');
+        editFiles(mac, { 'c.md': 'Z' });
         await syncVault(mac.device, server);
         await syncVault(phoneWithForbiddenName, server);
 
