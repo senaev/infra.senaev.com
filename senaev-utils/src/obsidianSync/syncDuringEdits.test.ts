@@ -5,6 +5,7 @@ import {
 import { syncVault } from './syncVault';
 import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
+import { doNothing } from './test-utils/syncAfterChanges.test-util';
 import { editFiles } from './test-utils/writeFiles.test-util';
 
 async function createSyncedDevices() {
@@ -150,7 +151,23 @@ describe('a sync while files change', () => {
         expect(macContents).toEqual({ 'note.md': 'one\ntwo\nthree' });
     });
 
-    it('G13: keeps the file of another device that is equal to a deleted one whose upload failed', async () => {
+    it.each([
+        {
+            name: 'deleted',
+            replaceFile: doNothing,
+            expected: { 'new.md': 'from a template' },
+        },
+        {
+            name: 'replaced by a folder',
+            replaceFile: (phone: MemorySyncClient) => phone.createFolder('new.md'),
+            expected: {
+                'new.md': null,
+                'new (Conflicted copy).md': 'from a template',
+            },
+        },
+    ])('G13: keeps the file of another device that is equal to one whose upload failed and that is $name here', async ({
+        replaceFile, expected,
+    }) => {
         const {
             server, mac, phone,
         } = await createSyncedDevices();
@@ -161,6 +178,7 @@ describe('a sync while files change', () => {
             write: () => Promise.reject(new Error('No connection')),
         });
         phone.remove('new.md');
+        replaceFile(phone);
         editFiles(mac, { 'new.md': 'from a template' });
         await syncVault(mac.device, server);
         await syncVault(phone.device, server);
@@ -169,7 +187,10 @@ describe('a sync while files change', () => {
         const phoneContents = phone.getContents();
         const macContents = mac.getContents();
 
-        expect(phoneContents['new.md']).toBe('from a template');
+        expect(phoneContents).toEqual({
+            'note.md': 'one\ntwo\nthree',
+            ...expected,
+        });
         expect(macContents).toEqual(phoneContents);
     });
 

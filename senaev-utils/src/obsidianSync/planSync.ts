@@ -193,8 +193,8 @@ export function comparePath({
     const isLost = hasServerLostData && changed === undefined;
     const sent = sentEntries.get(path);
     const isSentChange = sent?.stateId === stateId && areSameEntries(server, sent.entry);
-    // Another device can have sent the same contents, so a file is never deleted because of this.
-    const isOwnChange = isSentChange && local.type !== 'deleted';
+    // Another device can have sent the same contents, so only another file can replace them because of this.
+    const isOwnChange = isSentChange && local.type === 'file';
     const isReportSent = isOwnChange || (current !== synced && areSameEntries(local, server));
 
     return {
