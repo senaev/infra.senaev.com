@@ -17,10 +17,10 @@ export type ClientEntry =
     | { type: 'folder'; path: RelativePath };
 
 /**
- * The vault on the device. A change names the content that it replaces, or `null` for a free path.
+ * The real files and folders of the vault on the device. A change names the content that it replaces, or `null` for a free path.
  * It returns `false` and changes nothing when something else is there, e.g. because the user is typing.
  */
-export type ClientVault = {
+export type ClientFileSystem = {
     list: () => Promise<ClientEntry[]>;
     readFile: (path: RelativePath) => Promise<ClientFile | null>;
     writeFile: (path: RelativePath, change: { replaced: Uint8Array | null; file: ClientFile }) => Promise<boolean>;
@@ -31,27 +31,27 @@ export type ClientVault = {
 };
 
 /** What the device and the server both had at a path after its last sync. */
-export type ClientSyncedEntry = {
+export type ClientLastSyncedEntry = {
     version: SyncVersion;
     entry: SyncEntry;
     /** The text of a note, the base of its next merge. `null` for everything else. */
     text: string | null;
 };
 
-/** The memory of the sync on the device, outside the vault. It must survive a restart. */
-export type ClientStorage = {
+/** What the sync remembers between its runs, stored on the device outside the vault. It must survive a restart. */
+export type ClientSyncState = {
     /** `null` before the first sync has finished. */
     readLastHandledChange: () => Promise<SyncLastHandledChange | null>;
     /** Only after all changes up to this one are handled. After a crash, the device asks for them again. */
     writeLastHandledChange: (lastHandledChange: SyncLastHandledChange) => Promise<void>;
-    readSyncedEntries: () => Promise<Map<RelativePath, ClientSyncedEntry>>;
-    writeSyncedEntry: (path: RelativePath, synced: ClientSyncedEntry) => Promise<void>;
+    readLastSyncedEntries: () => Promise<Map<RelativePath, ClientLastSyncedEntry>>;
+    writeLastSyncedEntry: (path: RelativePath, lastSynced: ClientLastSyncedEntry) => Promise<void>;
 };
 
 /** Everything that the sync engine gets from the device. */
 export type ClientDevice = {
-    vault: ClientVault;
-    storage: ClientStorage;
+    fileSystem: ClientFileSystem;
+    syncState: ClientSyncState;
     now: () => UnixTimeMs;
     onAction: (action: ClientSyncAction) => void;
 };
