@@ -374,7 +374,7 @@ sync working. A stage starts when the one before it works in production.
   was kept twice replaces the dropped pieces.
 - [x] 2.1c The merge of settings by key with the last synced version, plain text merged like notes, and a
   conflicted copy for any other file.
-- [ ] 2.2 The client engine. It reports each action, for the sync log. Each step adds the tests of its
+- [x] 2.2 The client engine. It reports each action, for the sync log. Each step adds the tests of its
   [scenarios](2026-12-26-20-17-sync-scenarios.md):
   - [x] 2.2a The types: what the engine gets from the device and from the server, and the actions.
   - [x] 2.2b A server in memory, for tests only. It can lose files or everything.
@@ -384,7 +384,7 @@ sync working. A stage starts when the one before it works in production.
   - [x] 2.2f Moves and interrupted work, in two parts:
     - [x] Moves, also when only the letter case of a name changes (E).
     - [x] Lost connections, crashes and edits during a sync (G).
-  - [ ] 2.2g Random tests of several devices in memory: after any order of edits, moves, deletes, lost
+  - [x] 2.2g Random tests of several devices in memory: after any order of edits, moves, deletes, lost
     connections and losses on the server, all are equal and no added or changed text is lost.
 
 **Stage 3. Sync server,** reachable only inside the container.

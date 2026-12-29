@@ -3,8 +3,9 @@ import {
 } from 'vitest';
 
 import { syncVault } from './syncVault';
-import { createMemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
+import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
+import { doNothing } from './test-utils/syncAfterChanges.test-util';
 import { editFiles } from './test-utils/writeFiles.test-util';
 
 async function createSyncedDevices() {
@@ -104,6 +105,93 @@ describe('a sync while files change', () => {
 
         expect(contentsAfterEdit).toEqual({ 'note.md': 'first edit' });
         expect(contents).toEqual({ 'note.md': 'second edit' });
+    });
+
+    it.each([
+        {
+            name: 'a deletion',
+            change: (phone: MemorySyncClient) => phone.remove('note.md'),
+            undo: (phone: MemorySyncClient) => phone.edit({
+                path: 'note.md',
+                text: 'one\ntwo\nthree',
+                modifiedAt: 1,
+            }),
+        },
+        {
+            name: 'an edit',
+            change: (phone: MemorySyncClient) => editFiles(phone, { 'note.md': 'edited' }),
+            undo: (phone: MemorySyncClient) => phone.edit({
+                path: 'note.md',
+                text: 'one\ntwo\nthree',
+                modifiedAt: 3,
+            }),
+        },
+    ])('G12: keeps the undo of $name whose answer from the server was lost', async ({ change, undo }) => {
+        const {
+            server, mac, phone,
+        } = await createSyncedDevices();
+
+        change(phone);
+        await syncVault(phone.device, {
+            ...server,
+            write: async (request) => {
+                await server.write(request);
+
+                throw new Error('No connection');
+            },
+        });
+        undo(phone);
+        await syncVault(phone.device, server);
+        await syncVault(mac.device, server);
+
+        const phoneContents = phone.getContents();
+        const macContents = mac.getContents();
+
+        expect(phoneContents).toEqual({ 'note.md': 'one\ntwo\nthree' });
+        expect(macContents).toEqual({ 'note.md': 'one\ntwo\nthree' });
+    });
+
+    it.each([
+        {
+            name: 'deleted',
+            replaceFile: doNothing,
+            expected: { 'new.md': 'from a template' },
+        },
+        {
+            name: 'replaced by a folder',
+            replaceFile: (phone: MemorySyncClient) => phone.createFolder('new.md'),
+            expected: {
+                'new.md': null,
+                'new (Conflicted copy).md': 'from a template',
+            },
+        },
+    ])('G13: keeps the file of another device that is equal to one whose upload failed and that is $name here', async ({
+        replaceFile, expected,
+    }) => {
+        const {
+            server, mac, phone,
+        } = await createSyncedDevices();
+
+        editFiles(phone, { 'new.md': 'from a template' });
+        await syncVault(phone.device, {
+            ...server,
+            write: () => Promise.reject(new Error('No connection')),
+        });
+        phone.remove('new.md');
+        replaceFile(phone);
+        editFiles(mac, { 'new.md': 'from a template' });
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, server);
+        await syncVault(mac.device, server);
+
+        const phoneContents = phone.getContents();
+        const macContents = mac.getContents();
+
+        expect(phoneContents).toEqual({
+            'note.md': 'one\ntwo\nthree',
+            ...expected,
+        });
+        expect(macContents).toEqual(phoneContents);
     });
 
     it('G9: gets the newest version next time when the server replaces the file before the download', async () => {

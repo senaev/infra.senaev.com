@@ -71,6 +71,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
     } = device;
     const lastHandledChange = await syncState.readLastHandledChange();
     const syncedEntries = await syncState.readLastSyncedEntries();
+    const sentEntries = await syncState.readSentEntries();
     const { lastChange, changes } = await server.getChanges(lastHandledChange);
 
     const { stateId } = lastChange;
@@ -82,6 +83,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
             change,
         ])),
         syncedEntries,
+        sentEntries,
         isFirstSync: lastHandledChange === null,
     };
     const context = {

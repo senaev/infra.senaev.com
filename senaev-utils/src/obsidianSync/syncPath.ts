@@ -149,6 +149,11 @@ export async function syncPath({
     }
 
     if (!isServerReady) {
+        await syncState.writeSentEntry(path, {
+            stateId,
+            entry: target,
+        });
+
         const written = await server.write({
             path,
             stateId,

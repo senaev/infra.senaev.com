@@ -111,6 +111,7 @@ Whole stories, each with several devices:
 | D19 | A file was deleted before the loss, and an offline device still has it | The file comes back. Accepted: the server has no record of the deletion |
 | D20 | The new state already has a higher version than the one that the device knows | The device still gets every path |
 | D21 | As D14, and the old device also has an edit that it has not sent | The edits of both devices stay |
+| D22 | After the loss, a device creates another file at the path of a lost one, syncs it and deletes it. Then a device with the old file connects | The old file is deleted too, by D10. Not solved, because it is very rare |
 
 ## E. Moves (2.2f)
 
@@ -156,6 +157,8 @@ A move is a delete and a create.
 | G9 | The server replaces a file between the list and the download of its contents | It is reported, and the next sync gets the newest version |
 | G10 | One file always fails, for example a name that Android forbids | It is reported, all others sync, and the failed one is tried again next time |
 | G11 | The clock of a device is wrong | Only the first sync of a device compares times, so only there the older file can win. The devices stay equal |
+| G12 | The answer to a change is lost, and the user undoes the change before the next sync | The undo is sent. A restored file is not deleted again |
+| G13 | The upload of a new file fails or its answer is lost, and the user deletes the file. The server has an equal one | The file comes back, because it can be from another device. If a folder is here now, the file becomes `… (Conflicted copy)` |
 
 ## H. The disk of the server differs from the index (3.1)
 

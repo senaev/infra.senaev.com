@@ -4,7 +4,7 @@ import type { UnixTimeMs } from '../../types/Time/UnixTimeMs';
 import { deepEqual } from '../../utils/Object/deepEqual/deepEqual';
 import type { ClientSyncAction } from '../ClientSyncAction';
 import type {
-    ClientEntry, ClientFile, ClientFileSystem, ClientDevice, ClientLastSyncedEntry,
+    ClientEntry, ClientFile, ClientFileSystem, ClientDevice, ClientLastSyncedEntry, ClientSentEntry,
 } from '../ClientDevice';
 import type { SyncLastHandledChange } from '../SyncApi';
 
@@ -28,6 +28,7 @@ export function createMemorySyncClient(): MemorySyncClient {
     /** `null` is a folder. */
     const vaultItems = new Map<RelativePath, ClientFile | null>();
     const syncedEntries = new Map<RelativePath, ClientLastSyncedEntry & { text: string | null }>();
+    const sentEntries = new Map<RelativePath, ClientSentEntry>();
     let lastHandledChange: SyncLastHandledChange | null = null;
     let actions: ClientSyncAction[] = [];
     let readPaths: RelativePath[] = [];
@@ -146,6 +147,13 @@ export function createMemorySyncClient(): MemorySyncClient {
                 readLastSyncedText: (path) => Promise.resolve(syncedEntries.get(path)?.text ?? null),
                 writeLastSyncedEntry: (path, synced) => {
                     syncedEntries.set(path, synced);
+                    sentEntries.delete(path);
+
+                    return Promise.resolve();
+                },
+                readSentEntries: () => Promise.resolve(new Map(sentEntries)),
+                writeSentEntry: (path, sent) => {
+                    sentEntries.set(path, sent);
 
                     return Promise.resolve();
                 },
