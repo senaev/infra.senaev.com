@@ -139,6 +139,7 @@ function filesWithFolderError(code: string): Pick<VaultFileManager, 'listWithSta
     return {
         listWithStats: () => Promise.resolve({
             files: [],
+            folders: [],
             errors: [
                 {
                     path: 'notes',

@@ -906,6 +906,7 @@ describe('VaultStore', () => {
 
             expect(result).toEqual({
                 files: ['a/note.md'],
+                folders: ['a'],
                 errors: [],
             });
         });
@@ -969,9 +970,11 @@ describe('VaultStore', () => {
                     {
                         path: 'a/note.md',
                         size: OLD.byteLength,
+                        createdAt: expect.any(Date) as Date,
                         modifiedAt,
                     },
                 ],
+                folders: ['a'],
                 errors: [],
             });
         });

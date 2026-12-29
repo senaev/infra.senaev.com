@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-29 21:10 — The check of the whole disk (3.1c)
+
+It reads the vault, compares it with the index and accepts the differences. The service does not use it yet.
+
+Chosen by the agent:
+
+- 3.1c is split: the check itself, and its use in the service (3.1d).
+- When something cannot be read, the whole check fails and changes nothing. The next one tries again.
+- While `ob` runs, there is no check at each read from the disk, because the scan every 5 seconds finds the same. It
+  moves to stage 7. The scan also finds the writes by the MCP tools, Telegram and reminders, so a moved device gets
+  them up to 5 seconds later. Uploads by the devices will go to the index at once.
+- Hidden files outside `.obsidian/` are not synced: the trash, Git and temporary files.
+
 ## 2026-12-29 20:55 — The comparison of the disk with the index (3.1b)
 
 It finds what is different, changes the index and logs each difference with the path, the hashes and the times. The

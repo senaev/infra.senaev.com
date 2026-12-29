@@ -17,7 +17,8 @@ export type VaultSource =
     | 'job_search'
     | 'milestones'
     | 'public_files'
-    | 'metrics';
+    | 'metrics'
+    | 'sync';
 
 export type VaultWriteOperation = 'create' | 'replace' | 'remove';
 
