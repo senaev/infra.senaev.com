@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-29 13:51 — The engine resolves conflicts (2.2d)
+
+A path that changed on both sides is resolved by the merge rules, and the device reports it with the upload.
+Tested with the scenarios B, C, F6–F8. Chosen by the agent:
+
+- A change goes to the server first and then to the disk of the device. If the server refuses it with `409`, the
+  device still has its own text, and the merge starts again from it.
+- After a `409` the whole sync is repeated at once.
+- A conflicted copy that an interrupted sync already made is used again, so there is no second copy or report.
+- A setting that both sides changed is reported even when the result is equal to the server version. If the answer
+  to that upload is lost, it is reported twice. It is only a log line, without an alert.
+
+From the review of #676: a moved file stays at its old path until it is saved at the new one (E9).
+
 ## 2026-12-29 13:23 — The merge rules are merged, new names, tests go with their code
 
 The specification (#671), the merge of notes (#673) and the merge of settings (#674) are merged.

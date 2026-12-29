@@ -1,23 +1,16 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 
-import { getMergeType } from './choosePathConflictResolution';
 import { hashFileContent } from './hashFileContent';
 import {
-    areSameEntries, planSync, type ClientPathPlan,
+    comparePath, planSync, type ClientPathPlan,
 } from './planSync';
+import { syncConflict } from './syncConflict';
+import { syncPath } from './syncPath';
 import type {
     ClientFileSystem, ClientDevice, ClientLastSyncedEntry,
 } from './ClientDevice';
-import type {
-    SyncEntry, SyncFile, SyncApi,
-} from './SyncApi';
-
-type SyncContext = {
-    device: ClientDevice;
-    server: SyncApi;
-    stateId: string;
-};
+import type { SyncEntry, SyncApi } from './SyncApi';
 
 async function readLocalEntries(fileSystem: ClientFileSystem, syncedEntries: Map<RelativePath, ClientLastSyncedEntry>): Promise<Map<RelativePath, SyncEntry>> {
     const entries = new Map<RelativePath, SyncEntry>();
@@ -51,180 +44,6 @@ async function readLocalEntries(fileSystem: ClientFileSystem, syncedEntries: Map
     return entries;
 }
 
-/** Returns `null` when the file is not the planned one anymore, e.g. because the user is typing. */
-async function readPlannedContent({
-    fileSystem, path, hash,
-}: {
-    fileSystem: ClientFileSystem;
-    path: RelativePath;
-    hash: Sha256Hash;
-}): Promise<Uint8Array | null> {
-    const file = await fileSystem.readFile(path);
-
-    if (file === null || await hashFileContent(file.content) !== hash) {
-        return null;
-    }
-
-    return file.content;
-}
-
-function decodeMergeableText(path: RelativePath, content: Uint8Array): string | null {
-    if (getMergeType(path) === null) {
-        return null;
-    }
-
-    try {
-        return new TextDecoder('utf-8', {
-            fatal: true,
-            ignoreBOM: true,
-        }).decode(content);
-    } catch {
-        return null;
-    }
-}
-
-/** Returns `false` and loses nothing when the path has changed since the plan was made. */
-async function changeLocalPath({
-    fileSystem, path, local, target, content,
-}: {
-    fileSystem: ClientFileSystem;
-    path: RelativePath;
-    local: SyncEntry;
-    target: { type: 'folder' } | { type: 'deleted' } | SyncFile;
-    content: Uint8Array | null;
-}): Promise<boolean> {
-    const replaced = local.type === 'file'
-        ? await readPlannedContent({
-            fileSystem,
-            path,
-            hash: local.hash,
-        })
-        : null;
-
-    if (local.type === 'file' && replaced === null) {
-        return false;
-    }
-
-    if (target.type === 'file' && content !== null) {
-        if (local.type === 'folder' && !await fileSystem.deleteFolder(path)) {
-            return false;
-        }
-
-        return fileSystem.writeFile(path, {
-            replaced,
-            file: {
-                content,
-                createdAt: target.createdAt,
-                modifiedAt: target.modifiedAt,
-            },
-        });
-    }
-
-    if (replaced !== null && !await fileSystem.deleteFile(path, replaced)) {
-        return false;
-    }
-
-    if (target.type === 'folder') {
-        return fileSystem.createFolder(path);
-    }
-
-    return local.type !== 'folder' || fileSystem.deleteFolder(path);
-}
-
-/** Brings both sides to the target. Returns `false` when the path must be compared again in the next sync. */
-async function syncPath({
-    device, server, stateId,
-}: SyncContext, plan: ClientPathPlan): Promise<boolean> {
-    const {
-        path, local, target,
-    } = plan;
-    const {
-        fileSystem, syncState, onAction,
-    } = device;
-
-    if (target === null) {
-        throw new Error('Both sides changed the path, and conflicts are not supported yet');
-    }
-
-    const isLocalReady = areSameEntries(local, target);
-    const isServerReady = areSameEntries(plan.server, target);
-    let version = plan.serverVersion;
-    let content: Uint8Array | null = null;
-
-    // A text is also needed as the base of the next merge.
-    const isContentNeeded = !isLocalReady || !isServerReady || getMergeType(path) !== null;
-
-    if (target.type === 'file' && isContentNeeded) {
-        content = isLocalReady
-            ? await readPlannedContent({
-                fileSystem,
-                path,
-                hash: target.hash,
-            })
-            : await server.readContent(target.hash);
-
-        if (content === null) {
-            return false;
-        }
-    }
-
-    if (!isLocalReady) {
-        if (!await changeLocalPath({
-            fileSystem,
-            path,
-            local,
-            target,
-            content,
-        })) {
-            return false;
-        }
-
-        onAction({
-            type: target.type === 'deleted' ? 'deleted_here' : 'downloaded',
-            path,
-        });
-    }
-
-    if (!isServerReady) {
-        const written = await server.write({
-            path,
-            stateId,
-            replacedVersion: version,
-            change: target.type === 'file' && content !== null
-                ? {
-                    type: 'file',
-                    file: target,
-                    content,
-                    conflict: null,
-                }
-                : { type: target.type === 'folder' ? 'folder' : 'deleted' },
-        });
-
-        if (written.result === 'outdated') {
-            onAction({
-                type: 'upload_outdated',
-                path,
-            });
-
-            return false;
-        }
-
-        version = written.version;
-        onAction({
-            type: target.type === 'deleted' ? 'deleted_on_server' : 'uploaded',
-            path,
-        });
-    }
-
-    await syncState.writeLastSyncedEntry(path, {
-        version,
-        entry: target,
-        text: content === null ? null : decodeMergeableText(path, content),
-    });
-
-    return true;
-}
-
 function getFileHashes({ local, server }: ClientPathPlan): Sha256Hash[] {
     return [
         local,
@@ -243,8 +62,8 @@ function mustDeletionWait(plan: ClientPathPlan, unfinishedPlans: ClientPathPlan[
     });
 }
 
-/** One sync of the whole vault. What it cannot finish stays for the next one. */
-export async function syncVault(device: ClientDevice, server: SyncApi): Promise<void> {
+/** Returns whether the server had newer changes, so the sync must be repeated. */
+async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boolean> {
     const {
         fileSystem, syncState, onAction,
     } = device;
@@ -256,32 +75,49 @@ export async function syncVault(device: ClientDevice, server: SyncApi): Promise<
         throw new Error('The server has a new state ID, and this is not supported yet');
     }
 
-    const plans = planSync({
+    const entries = {
         localEntries: await readLocalEntries(fileSystem, syncedEntries),
         serverEntries: new Map(changes.map((change) => [
             change.path,
             change,
         ])),
         syncedEntries,
-    });
+    };
+    const context = {
+        device,
+        server,
+        stateId: lastChange.stateId,
+    };
     const unfinishedPlans: ClientPathPlan[] = [];
+    let hasServerChanged = false;
 
-    for (const plan of plans) {
+    for (const plan of planSync(entries)) {
         if (mustDeletionWait(plan, unfinishedPlans)) {
             unfinishedPlans.push(plan);
             continue;
         }
 
         try {
-            const isPathFinished = await syncPath({
-                device,
-                server,
-                stateId: lastChange.stateId,
-            }, plan);
+            const result = plan.target === null
+                ? await syncConflict({
+                    context,
+                    plan,
+                    synced: syncedEntries.get(plan.path)?.entry ?? { type: 'deleted' },
+                    isFirstSync: lastHandledChange === null,
+                    comparePath: (path) => comparePath(entries, path),
+                })
+                : await syncPath(context, {
+                    plan,
+                    target: plan.target,
+                    newContent: null,
+                    conflict: null,
+                });
 
-            if (!isPathFinished) {
+            if (result !== 'finished') {
                 unfinishedPlans.push(plan);
             }
+
+            hasServerChanged ||= result === 'server_changed';
         } catch (error) {
             unfinishedPlans.push(plan);
             onAction({
@@ -294,5 +130,16 @@ export async function syncVault(device: ClientDevice, server: SyncApi): Promise<
 
     if (unfinishedPlans.length === 0) {
         await syncState.writeLastHandledChange(lastChange);
+    }
+
+    return hasServerChanged;
+}
+
+/** One sync of the whole vault. What it cannot finish stays for the next one. */
+export async function syncVault(device: ClientDevice, server: SyncApi): Promise<void> {
+    let isRepeatNeeded = true;
+
+    while (isRepeatNeeded) {
+        isRepeatNeeded = await syncVaultOnce(device, server);
     }
 }

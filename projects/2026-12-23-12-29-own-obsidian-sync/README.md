@@ -360,7 +360,7 @@ sync working. A stage starts when the one before it works in production.
   - [x] 2.2a The types: what the engine gets from the device and from the server, and the actions.
   - [x] 2.2b A server in memory, for tests only. It can lose files or everything.
   - [x] 2.2c Changes on one side, folders and deletions included (A, F).
-  - [ ] 2.2d Conflicts by the merge rules, the first sync, and the repeat after `409` (B, C).
+  - [x] 2.2d Conflicts by the merge rules, the first sync, and the repeat after `409` (B, C).
   - [ ] 2.2e A new state ID after a loss on the server (D).
   - [ ] 2.2f Moves without a second upload of the contents, lost connections, crashes and edits during a
     sync (E, G).

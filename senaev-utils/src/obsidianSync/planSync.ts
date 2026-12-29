@@ -98,59 +98,70 @@ type Phase = typeof PHASES[keyof typeof PHASES];
 function getPhase({
     local, server, target,
 }: ClientPathPlan): Phase {
-    if (target?.type === 'folder') {
+    const hasFolder = local.type === 'folder' || server.type === 'folder';
+
+    // In a conflict with a folder, the folder always stays.
+    if (target?.type === 'folder' || (target === null && hasFolder)) {
         return PHASES.createFolders;
     }
 
-    if (local.type === 'folder' || server.type === 'folder') {
+    if (hasFolder) {
         return PHASES.deleteFolders;
     }
 
     return target?.type === 'deleted' ? PHASES.deleteFiles : PHASES.writeFiles;
 }
 
-/** Compares the three states of every path. The result is in the order of the work, without what is in sync. */
-export function planSync({
-    localEntries, serverEntries, syncedEntries,
-}: {
+export type ClientVaultEntries = {
     localEntries: Map<RelativePath, SyncEntry>;
     /** Only the paths that changed after the last handled change. The others are as last synced. */
     serverEntries: Map<RelativePath, ClientLastSyncedEntry>;
     syncedEntries: Map<RelativePath, ClientLastSyncedEntry>;
-}): ClientPathPlan[] {
+};
+
+export function comparePath({
+    localEntries, serverEntries, syncedEntries,
+}: ClientVaultEntries, path: RelativePath): ClientPathPlan {
+    const synced = syncedEntries.get(path);
+    const changed = serverEntries.get(path);
+    // After an upload the server lists the change of this device too, and later an interrupted sync repeats.
+    const current = changed && changed.version > (synced?.version ?? 0) ? changed : synced;
+    const local = localEntries.get(path) ?? DELETED;
+    const server = current?.entry ?? DELETED;
+
+    return {
+        path,
+        local,
+        server,
+        serverVersion: current?.version ?? 0,
+        target: chooseTarget({
+            local,
+            server,
+            synced: synced?.entry ?? DELETED,
+        }),
+    };
+}
+
+/** Compares the three states of every path. The result is in the order of the work, without what is in sync. */
+export function planSync(entries: ClientVaultEntries): ClientPathPlan[] {
     const plans = new Map<RelativePath, ClientPathPlan>();
     const paths = new Set([
-        ...localEntries.keys(),
-        ...serverEntries.keys(),
-        ...syncedEntries.keys(),
+        ...entries.localEntries.keys(),
+        ...entries.serverEntries.keys(),
+        ...entries.syncedEntries.keys(),
     ]);
 
     for (const path of paths) {
-        const synced = syncedEntries.get(path);
-        const changed = serverEntries.get(path);
-        // After an upload the server lists the change of this device too, and later an interrupted sync repeats.
-        const current = changed && changed.version > (synced?.version ?? 0) ? changed : synced;
-        const local = localEntries.get(path) ?? DELETED;
-        const server = current?.entry ?? DELETED;
+        const plan = comparePath(entries, path);
 
-        plans.set(path, {
-            path,
-            local,
-            server,
-            serverVersion: current?.version ?? 0,
-            target: chooseTarget({
-                local,
-                server,
-                synced: synced?.entry ?? DELETED,
-            }),
-        });
+        plans.set(path, plan);
     }
 
     keepParentFolders(plans);
 
     return [...plans.values()]
         .filter((plan) => {
-            const synced = syncedEntries.get(plan.path);
+            const synced = entries.syncedEntries.get(plan.path);
 
             return !isAlreadySynced(plan, synced);
         })

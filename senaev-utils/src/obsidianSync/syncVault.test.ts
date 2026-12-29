@@ -5,73 +5,7 @@ import {
 import { syncVault } from './syncVault';
 import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
-
-/** Two devices that have synced `prepare`, and then each made its own change while offline. */
-async function syncAfterChanges({
-    prepare, changeMac, changePhone,
-}: {
-    prepare: (mac: MemorySyncClient) => void;
-    changeMac: (mac: MemorySyncClient) => void;
-    changePhone: (phone: MemorySyncClient) => void;
-}) {
-    const { server } = createMemorySyncServer();
-    const mac = createMemorySyncClient();
-    const phone = createMemorySyncClient();
-    const syncMac = () => syncVault(mac.device, server);
-    const syncPhone = () => syncVault(phone.device, server);
-
-    prepare(mac);
-    await syncMac();
-    await syncPhone();
-    // Now the mac has also handled its own uploads.
-    await syncMac();
-    [
-        mac,
-        phone,
-    ].forEach((device) => {
-        device.takeActions();
-        device.takeReadPaths();
-    });
-
-    changeMac(mac);
-    changePhone(phone);
-    await syncMac();
-    await syncPhone();
-
-    const macActions = mac.takeActions();
-    const phoneActions = phone.takeActions();
-    const readPaths = mac.takeReadPaths();
-
-    await syncMac();
-    mac.takeActions();
-    mac.takeReadPaths();
-    await syncMac();
-    await syncPhone();
-
-    // After each scenario both devices are equal, and one more sync does nothing.
-    const contents = mac.getContents();
-    const phoneContents = phone.getContents();
-    const lateActions = [
-        ...mac.takeActions(),
-        ...phone.takeActions(),
-    ];
-    const lateReadPaths = mac.takeReadPaths();
-
-    expect(contents).toEqual(phoneContents);
-    expect(lateActions).toEqual([]);
-    expect(lateReadPaths).toEqual([]);
-
-    return {
-        contents,
-        macActions,
-        phoneActions,
-        readPaths,
-    };
-}
-
-function doNothing(): void {
-    // This device has no change.
-}
+import { doNothing, syncAfterChanges } from './test-utils/syncAfterChanges.test-util';
 
 describe('syncVault', () => {
     it.each([
@@ -480,44 +414,6 @@ describe('syncVault', () => {
         expect(contents).toEqual({
             new: null,
             'new/note.md': 'X',
-        });
-    });
-
-    it('changes nothing in a conflict, and tries it again in the next sync', async () => {
-        const { server } = createMemorySyncServer();
-        const mac = createMemorySyncClient();
-        const phone = createMemorySyncClient();
-
-        mac.edit({
-            path: 'note.md',
-            text: 'from mac',
-            modifiedAt: 1,
-        });
-        phone.edit({
-            path: 'note.md',
-            text: 'from phone',
-            modifiedAt: 2,
-        });
-        phone.edit({
-            path: 'other.md',
-            text: 'other',
-            modifiedAt: 2,
-        });
-        await syncVault(mac.device, server);
-        await syncVault(phone.device, server);
-        await syncVault(phone.device, server);
-
-        const actions = phone.takeActions();
-        const contents = phone.getContents();
-
-        expect(actions).toEqual([
-            'failed note.md',
-            'uploaded other.md',
-            'failed note.md',
-        ]);
-        expect(contents).toEqual({
-            'note.md': 'from phone',
-            'other.md': 'other',
         });
     });
 });
