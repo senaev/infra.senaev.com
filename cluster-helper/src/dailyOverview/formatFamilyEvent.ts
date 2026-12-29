@@ -12,9 +12,6 @@ import { preventMentionLinks } from './preventMentionLinks';
 const MAX_VISIBLE_DESCRIPTION_LENGTH = 200;
 const MAX_VISIBLE_DESCRIPTION_LINES = 3;
 
-/** The title links to the whole description. */
-const MAX_DESCRIPTION_LENGTH = 500;
-
 /** The part of the event on `day`, or `null` when it takes the whole day. */
 function formatEventTime(time: FamilyCalendarEventTime, day: DateString): string | null {
     if (time.type === 'allDay') {
@@ -93,16 +90,6 @@ function descriptionToText(description: string): string {
     return lines.join('\n').replaceAll(/\n{3,}/gu, '\n\n').trim();
 }
 
-function cutText(text: string): string {
-    if (text.length <= MAX_DESCRIPTION_LENGTH) {
-        return text;
-    }
-
-    const wholeWords = text.slice(0, MAX_DESCRIPTION_LENGTH).replace(/\s+\S*$/u, '');
-
-    return `${wholeWords} …`;
-}
-
 type FormattedDescription = {
     visibleLines: string[];
     collapsedBlock: string | null;
@@ -120,7 +107,7 @@ function formatDescription(description: string): FormattedDescription {
         };
     }
 
-    const collapsedLines = cutText(text).split('\n');
+    const collapsedLines = text.split('\n');
 
     return {
         visibleLines: [],
