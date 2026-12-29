@@ -73,7 +73,15 @@ export function telegramSpacedLines(lines: string[]): string {
     return lines.join(`  \n${TELEGRAM_EMPTY_LINE}  \n`);
 }
 
-/** Rich Markdown has no pure-Markdown collapsible syntax; its supported details block does. */
-export function telegramExpandableBlockquote(lines: string[]): string {
-    return `<details><summary>Details</summary>\n\n${lines.map(escapeTelegramMarkdown).join('  \n')}\n</details>`;
+/** Telegram Markdown joins lines that end with a plain newline; two spaces make a line break. */
+export const TELEGRAM_LINE_BREAK = '  \n';
+
+/**
+ * Rich Markdown has no pure-Markdown collapsible syntax; its supported details block does.
+ * `summary` is the line that is always visible.
+ */
+export function telegramExpandableBlockquote(summary: string, lines: string[]): string {
+    const escapedLines = lines.map(escapeTelegramMarkdown);
+
+    return `<details><summary>${escapeTelegramMarkdown(summary)}</summary>\n\n${escapedLines.join(TELEGRAM_LINE_BREAK)}\n</details>`;
 }
