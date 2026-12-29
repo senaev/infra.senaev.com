@@ -61,3 +61,4 @@
 
 - Avoid excessive comments. Write one only when it says something important that the code does not
   already make obvious.
+- Do not write a comment for what a name can say.
