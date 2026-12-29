@@ -11,6 +11,8 @@ import { invalidArguments, CommandError } from '../commands/CommandError';
 import type { AbsolutePath } from '../types/Path/AbsolutePath';
 import type { RelativePath } from '../types/Path/RelativePath';
 
+import { getParentPath } from './getParentPath';
+
 /**
  * Turns a path into a clean root-relative POSIX path, `''` for the root. A leading `/` is read
  * as the root. Anything that climbs out of the root is rejected. Spaces are part of the name.
@@ -54,12 +56,6 @@ export async function assertNoSymlinkOnPath({
     return absolutePath;
 }
 
-function parentOf(relativePath: RelativePath): RelativePath {
-    const parent = posix.dirname(relativePath);
-
-    return parent === '.' ? '' : parent;
-}
-
 /**
  * Prepares the place for a new file: checks the deepest folder that already exists for
  * symlinks, then creates the missing folders below it, and returns the absolute path of the
@@ -73,7 +69,7 @@ export async function prepareNewFilePath({
     relativePath: RelativePath;
     execution: CommandExecution;
 }): Promise<AbsolutePath> {
-    const parent = parentOf(relativePath);
+    const parent = getParentPath(relativePath);
     let existingAncestor = parent;
 
     for (;;) {
@@ -95,7 +91,7 @@ export async function prepareNewFilePath({
                 throw error;
             }
 
-            existingAncestor = parentOf(existingAncestor);
+            existingAncestor = getParentPath(existingAncestor);
         }
     }
 

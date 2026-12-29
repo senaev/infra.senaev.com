@@ -125,6 +125,7 @@ A move is a delete and a create with a known hash.
 | E6 | Two files swap their paths | Both have the right contents |
 | E7 | Only the letter case of the name changes | One file with the new name |
 | E8 | The connection is lost between the create and the delete | The delete is sent later, no contents are lost |
+| E9 | The file cannot be saved at its new path (2.2c) | It stays at the old path, with its folder, until it can. Other files sync |
 
 ## F. Folders (2.2c, conflicts in 2.2d)
 
