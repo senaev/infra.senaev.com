@@ -169,45 +169,45 @@ describe('githubEventRoute', () => {
         expect(response.body).toBe('{"status":"ok"}');
         expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
             chatId: 'session_01ABCdef',
-            text: '🤖 GitHub Actions: 🔀 Pull request senaev/some-repo#7 was merged.',
+            text: '🤖 GitHub Actions: 🔀 Merged: pull request senaev/some-repo#7.',
         });
     });
 
     it.each([
         [
-            '👍 Pull request senaev/some-repo#7 was approved.',
+            '👍 Approved: pull request senaev/some-repo#7.',
             APPROVAL,
         ],
         [
-            '✅ The deploy of pull request senaev/some-repo#7 succeeded.',
+            '✅ Deployed: pull request senaev/some-repo#7.',
             createDeploy('success'),
         ],
         [
-            '❌ The deploy of pull request senaev/some-repo#7 failed.',
+            '❌ Deploy failed: pull request senaev/some-repo#7.',
             createDeploy('failure'),
         ],
         [
-            '⏭️ The deploy of pull request senaev/some-repo#7 was cancelled. The next deploy includes its changes.',
+            '⏭️ Deploy cancelled: pull request senaev/some-repo#7. The next deploy includes its changes.',
             createDeploy('cancelled'),
         ],
         [
-            '🟢 The checks of pull request senaev/some-repo#7 passed. Commit: 01234567.',
+            '🟢 Checks passed: pull request senaev/some-repo#7, commit 01234567.',
             createChecks('success'),
         ],
         [
-            '🔴 The checks of pull request senaev/some-repo#7 failed. Commit: 01234567.',
+            '🔴 Checks failed: pull request senaev/some-repo#7, commit 01234567.',
             createChecks('failure'),
         ],
         [
-            '👌 Codex reviewed pull request senaev/some-repo#7: no findings. Commit: 01234567.',
+            '👌 Codex found no problems: pull request senaev/some-repo#7, commit 01234567.',
             createCodexReview(false),
         ],
         [
-            '💬 Codex reviewed pull request senaev/some-repo#7: it has findings. Commit: 01234567.',
+            '💬 Codex found problems: pull request senaev/some-repo#7, commit 01234567.',
             createCodexReview(true),
         ],
         [
-            '⚠️ Codex could not review pull request senaev/some-repo#7. Its comment there tells why.',
+            '⚠️ Codex could not review: pull request senaev/some-repo#7. Its comment there tells why.',
             createCodexComment('Codex Review: Something went wrong.'),
         ],
     ])('sends the message "%s"', async (message, body) => {

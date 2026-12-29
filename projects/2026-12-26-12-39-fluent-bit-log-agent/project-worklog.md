@@ -1,5 +1,45 @@
 # Worklog
 
+## 2026-12-28 09:02 — The owner decided to move all the other nodes together
+
+- Decided by the owner in the chat, after the numbers below, instead of one home node at a time. The change
+  replaces only the pod of the log agent and does not touch the network of the nodes. The risk is a gap in
+  the logs of all nodes at once, about 80 seconds as on firstvds.
+- State before the move: all 6 nodes are ready, no agent restarted, and each node has at least 1.4 GB of free
+  memory (firstvds: 290 MiB). The busiest node, hetzner, writes up to 5,071 lines per minute; the test
+  outside the cluster had about 10,000 per minute.
+- The memory limit stays 128Mi: the maximum on firstvds was 42 MiB, but hetzner and senaev-madrid write
+  more logs. The last step chooses the final one.
+- The owner asked to compare the logs with Datadog at the end of the project.
+- The owner asked if the list of nodes is necessary. It is not, when all nodes have the same agent: the list
+  and `otel-agent` are removed from the chart, and a new node gets Fluent Bit without any setting. The way
+  back is now only a revert for all nodes, not for one.
+
+## 2026-12-27 13:45 — 24 hours of Fluent Bit on firstvds
+
+24 hours before and after the swap:
+
+| | `otel-agent` | Fluent Bit |
+|---|---|---|
+| Restarts | 8 | 0 |
+| Failed probes | 508 | 1 (at the start) |
+| Disk reads of the node / of the agent, MB/s | 59.6 / 54.7 | 12.0 / 0.26 |
+| Major page faults of the node, per second | 1773 | 672 |
+| CPU of the node busy / waiting for the disk | 67 % / 26 % | 38 % / 13 % |
+| CPU of the agent, millicores | 135 | 5 |
+| Resident memory of the agent, MiB | 39 | 7 |
+
+- ClickHouse has logs of firstvds in each of the 1440 minutes, without duplicates and empty fields.
+- The other 12 MB/s are not from the log agent (Traefik reads 2.7). This is a separate problem.
+- `otel-agent-tls` was renewed on 2026-12-26 at 22:38 and the logs continue. The old certificate is valid until
+  2026-12-29 22:38, so only after that is the renewal proven in the cluster.
+
+## 2026-12-26 13:38 — Fluent Bit runs on firstvds
+
+- The swap made a gap of 80 seconds in the logs of firstvds (13:37:19–13:38:39): the new agent starts at the
+  end of the files.
+- `otel-agent` restarted once on the other nodes, because its affinity changed. All nodes stayed ready.
+
 ## 2026-12-26 13:31 — Fluent Bit for firstvds is ready and tested outside the cluster
 
 - The nodes with Fluent Bit are in `fluentBit.vpsList` of the logs chart; `otel-agent` runs on all the others.

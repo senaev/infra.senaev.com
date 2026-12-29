@@ -53,14 +53,6 @@ spec:
         checksum/config: {{ (.Files.Glob "files/fluent-bit/*").AsConfig | sha256sum }}
     spec:
       serviceAccountName: fluent-bit
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: vps
-                    operator: In
-                    values: {{ toYaml .Values.fluentBit.vpsList | nindent 22 }}
       securityContext:
         seccompProfile:
           type: RuntimeDefault

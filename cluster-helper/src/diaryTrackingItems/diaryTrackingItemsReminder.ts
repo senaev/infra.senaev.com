@@ -24,7 +24,8 @@ export type DiaryTrackingItemsChat = {
 
 export type DiaryTrackingItemsVault = Pick<
     ObsidianSyncApi,
-    'getDiaryTrackingItems' | 'getDiaryTrackingItemExplanation' | 'setDiaryTrackingItem' | 'setDiaryTrackingItemsMessage'
+    | 'createMissingDailyNote' | 'getDiaryTrackingItems' | 'getDiaryTrackingItemExplanation' | 'setDiaryTrackingItem'
+    | 'setDiaryTrackingItemsMessage'
 >;
 
 export type SendDiaryTrackingItemsResult = {
@@ -108,9 +109,13 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         }
     }
 
-    /** Sends the message for the scores of `date`, unless the day already has one or nothing is empty. */
+    /**
+     * Sends the message for the scores of `date`, unless the day already has one or nothing is empty.
+     * A day without a daily note gets one first, from the template, so its scores are asked too.
+     */
     async function send(date: DateString): Promise<SendDiaryTrackingItemsResult> {
         return await runInOrder(date, async () => {
+            await vault.createMissingDailyNote(date);
             const state = await vault.getDiaryTrackingItems(date);
 
             if (state.messageId !== null) {
