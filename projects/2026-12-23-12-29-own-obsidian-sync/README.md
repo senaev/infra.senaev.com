@@ -242,7 +242,8 @@ Plain HTTP requests, versioned by the path `/sync/v1/`:
 Long polling instead of a WebSocket: it works through Obsidian's `requestUrl` on every platform,
 keeps the token in a header, and needs no reconnect protocol.
 
-A move is a delete plus a create with a known hash, so the contents are not uploaded again.
+A move is a delete plus a create, and the contents are sent again. Not sending them would be only an optimization,
+so the owner skipped it for now.
 
 **File size has no limit** on the server: uploads and downloads are streams. A phone still holds a
 whole file in memory while it syncs, so a file of some hundred MB can fail there. The owner accepts
@@ -361,8 +362,9 @@ sync working. A stage starts when the one before it works in production.
   - [x] 2.2c Changes on one side, folders and deletions included (A, F).
   - [x] 2.2d Conflicts by the merge rules, the first sync, and the repeat after `409` (B, C).
   - [x] 2.2e A new state ID after a loss on the server (D).
-  - [ ] 2.2f Moves without a second upload of the contents, lost connections, crashes and edits during a
-    sync (E, G).
+  - [ ] 2.2f Moves and interrupted work, in two parts:
+    - [x] Moves, also when only the letter case of a name changes (E).
+    - [ ] Lost connections, crashes and edits during a sync (G).
   - [ ] 2.2g Random tests of several devices in memory: after any order of edits, moves, deletes, lost
     connections and losses on the server, all are equal and no added or changed text is lost.
 
@@ -420,7 +422,12 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   `core-plugins.json` is synced. Disconnect the remote vault on the device instead of disabling the
   core plugin, and check this on the test vault first.
 - **File names differ between systems:** letter case, Unicode forms (NFC, NFD), and characters that
-  Android forbids. The server rejects a new path that would collide with an existing one.
+  Android forbids. The server rejects a new path from the MCP tools that would collide with an existing one. It accepts
+  one from a device, because a device that renames `Note.md` to `note.md` saves the new name before it deletes the
+  old one.
+- **Two names that differ only in letter case can both stay on the server:** one device renames `Note.md` to
+  `note.md`, and another one edits `Note.md` offline. A Mac or a phone can hold only one of them, so each device keeps
+  its own until the user renames one. No text is lost, but nothing tells the user. Not solved yet.
 - **Changes in `.obsidian/` have no documented event** in the plugin API, so the client scans that
   folder at start and on a timer.
 - **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 5.2.

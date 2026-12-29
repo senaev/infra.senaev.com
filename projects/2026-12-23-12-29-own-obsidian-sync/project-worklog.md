@@ -1,5 +1,22 @@
 # Worklog
 
+## 2026-12-29 17:46 — Moves, and the letter case of a name (2.2f, part 1)
+
+Tested with the scenarios E1–E8.
+
+Decided by the owner: the contents of a moved file are sent again. Sending only the hash is an optimization, and it is
+skipped for now. It was ready in #696, which is closed without a merge.
+
+Chosen by the agent:
+
+- A Mac and Android do not keep `Note.md` and `note.md` as two files. So the device that receives such a rename deletes
+  the old name first. The device that sends it still uploads the new name first, so the server always has the contents.
+- For this the server must accept a path from a device that differs from another one only in letter case. Before, the
+  plan was to reject every such path.
+
+Not solved: both names can stay on the server when another device edits the old one at the same time. See the risks in
+the README.
+
 ## 2026-12-29 17:22 — The devices refill the server after a loss (2.2e)
 
 When the server has a new state ID, the device brings back the files that the server does not know. Tested with the

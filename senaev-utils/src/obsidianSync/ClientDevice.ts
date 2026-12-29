@@ -19,6 +19,7 @@ export type ClientEntry =
 /**
  * The real files and folders of the vault on the device. A change names the content that it replaces, or `null` for a free path.
  * It returns `false` and changes nothing when something else is there, e.g. because the user is typing.
+ * On a Mac and on Android a path is not free while the same name in another letter case is there.
  */
 export type ClientFileSystem = {
     list: () => Promise<ClientEntry[]>;

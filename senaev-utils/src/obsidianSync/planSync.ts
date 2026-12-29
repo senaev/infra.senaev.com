@@ -121,17 +121,38 @@ function getDepth({ path }: ClientPathPlan): number {
  * at its new path before the old one is deleted.
  */
 const PHASES = {
-    createFolders: 0,
-    writeFiles: 1,
-    deleteFiles: 2,
-    deleteFolders: 3,
+    /** `note.md` cannot be saved while `Note.md` is there. The server already has the contents. */
+    freeNamesInOtherLetterCase: 0,
+    createFolders: 1,
+    writeFiles: 2,
+    deleteFiles: 3,
+    deleteFolders: 4,
 } as const;
 
 type Phase = typeof PHASES[keyof typeof PHASES];
 
+function getNamesCreatedHere(plans: ClientPathPlan[]): Set<string> {
+    const paths = plans
+        .filter(({ local, target }) => local.type === 'deleted' && target !== null && target.type !== 'deleted')
+        .map(({ path }) => path.toLowerCase());
+
+    return new Set(paths);
+}
+
 function getPhase({
-    local, server, target,
-}: ClientPathPlan): Phase {
+    path, local, server, target,
+}: ClientPathPlan, namesCreatedHere: Set<string>): Phase {
+    const isDeletedHere = local.type !== 'deleted' && target?.type === 'deleted';
+    const name = path.toLowerCase();
+    const names = [
+        name,
+        ...getParentFolders(name),
+    ];
+
+    if (isDeletedHere && names.some((other) => namesCreatedHere.has(other))) {
+        return PHASES.freeNamesInOtherLetterCase;
+    }
+
     if (target?.type === 'folder') {
         return PHASES.createFolders;
     }
@@ -207,7 +228,10 @@ export function planSync(entries: ClientVaultEntries): ClientPathPlan[] {
 
     keepParentFolders(plans);
 
-    return [...plans.values()]
+    const allPlans = [...plans.values()];
+    const namesCreatedHere = getNamesCreatedHere(allPlans);
+
+    return allPlans
         .filter((plan) => {
             const synced = entries.syncedEntries.get(plan.path);
 
@@ -217,9 +241,11 @@ export function planSync(entries: ClientVaultEntries): ClientPathPlan[] {
             });
         })
         .sort((a, b) => {
-            const phase = getPhase(a);
+            const phase = getPhase(a, namesCreatedHere);
+            const phaseDifference = phase - getPhase(b, namesCreatedHere);
             const depthDifference = getDepth(a) - getDepth(b);
+            const isDeepestFirst = phase === PHASES.freeNamesInOtherLetterCase || phase === PHASES.deleteFolders;
 
-            return phase - getPhase(b) || (phase === PHASES.deleteFolders ? -depthDifference : depthDifference);
+            return phaseDifference || (isDeepestFirst ? -depthDifference : depthDifference);
         });
 }

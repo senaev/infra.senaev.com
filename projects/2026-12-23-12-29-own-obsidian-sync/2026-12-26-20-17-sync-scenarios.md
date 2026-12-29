@@ -114,17 +114,17 @@ Whole stories, each with several devices:
 
 ## E. Moves (2.2f)
 
-A move is a delete and a create with a known hash.
+A move is a delete and a create.
 
 | # | Case | Result |
 | --- | --- | --- |
-| E1 | A file is moved | The contents are not uploaded again |
+| E1 | A file is moved | Uploaded at the new path, deleted at the old one |
 | E2 | A file is moved and edited | Uploaded at the new path, deleted at the old one |
 | E3 | Moved here, edited there | The moved file stays, and the edited one comes back at the old path |
 | E4 | Moved to different paths on two devices | Both paths stay |
 | E5 | A folder with files is moved | All files move, the old folder is deleted |
 | E6 | Two files swap their paths | Both have the right contents |
-| E7 | Only the letter case of the name changes | One file with the new name |
+| E7 | Only the letter case of the name of a file or a folder changes | Only the new name stays |
 | E8 | The connection is lost between the create and the delete | The delete is sent later, no contents are lost |
 | E9 | The file cannot be saved at its new path (2.2c) | It stays at the old path, with its folder, until it can. Other files sync |
 
