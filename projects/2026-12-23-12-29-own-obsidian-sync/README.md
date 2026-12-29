@@ -292,9 +292,14 @@ sync working. A stage starts when the one before it works in production.
 **Stage 2. Sync engine** in senaev-utils. Not used yet.
 
 - [x] 2.1 The merge rules, with a test for each case of the table.
-- [ ] 2.2 The client engine, with random tests of several devices in memory: after any order of
-  edits, moves, deletes and lost connections, all are equal and every dropped piece is reported.
-  It reports each action, for the sync log.
+- [ ] 2.2 The client engine. It reports each action, for the sync log:
+  - [x] 2.2a The types: what the engine gets from the device and from the server, and the actions.
+  - [ ] 2.2b A server in memory, for tests only.
+  - [ ] 2.2c Upload and download without conflicts, deletes included.
+  - [ ] 2.2d Conflicts by the merge rules, and the repeat after `409`.
+  - [ ] 2.2e Moves without a second upload of the contents, and lost connections.
+  - [ ] 2.2f Random tests of several devices in memory: after any order of edits, moves, deletes and
+    lost connections, all are equal and every dropped piece is reported.
 
 **Stage 3. Sync server,** reachable only inside the container.
 
