@@ -58,7 +58,8 @@ export type SyncWriteRequest = {
     /** The version that the device has seen, or 0 for a new path. */
     replacedVersion: SyncVersion;
     change:
-        | { type: 'file'; file: SyncFile; content: Uint8Array; conflict: SyncConflictReport | null }
+        /** `content` is `null` when the server already has a file with this hash, for example after a move. */
+        | { type: 'file'; file: SyncFile; content: Uint8Array | null; conflict: SyncConflictReport | null }
         | { type: 'folder' }
         | { type: 'deleted' };
 };
@@ -69,7 +70,9 @@ export type SyncWriteResponse =
      * Nothing was changed: the path has a newer version than the replaced one, or the server has another
      * `stateId`. The device asks for the changes and tries again. HTTP 409.
      */
-    | { result: 'outdated' };
+    | { result: 'outdated' }
+    /** Nothing was changed: the content was not sent, and the server does not have it. */
+    | { result: 'content_missing' };
 
 /** What the server offers and the client calls. A call rejects when there is no connection. */
 export type SyncApi = {

@@ -6,13 +6,17 @@ import { hashFileContent } from './hashFileContent';
 import { areSameEntries, type ClientPathPlan } from './planSync';
 import type { ClientFileSystem, ClientDevice } from './ClientDevice';
 import type {
-    SyncEntry, SyncFile, SyncApi,
+    SyncApi, SyncEntry, SyncFile, SyncWriteRequest, SyncWriteResponse,
 } from './SyncApi';
 
 export type ClientSyncContext = {
     device: ClientDevice;
     server: SyncApi;
     stateId: string;
+    /** The files that the server had when the sync started. Their contents are not uploaded again. */
+    serverHashes: Set<Sha256Hash>;
+    /** Where the device had each file when the sync started. Their contents are not downloaded again. */
+    localPaths: Map<Sha256Hash, RelativePath>;
 };
 
 /** `repeat_later` is for a file that is changing right now, e.g. because the user is typing. */
@@ -98,10 +102,43 @@ async function changeLocalPath({
     return local.type !== 'folder' || fileSystem.deleteFolder(path);
 }
 
+async function getServerContent({
+    device, server, localPaths,
+}: ClientSyncContext, hash: Sha256Hash): Promise<Uint8Array> {
+    const localPath = localPaths.get(hash);
+    const localContent = localPath === undefined
+        ? null
+        : await readPlannedContent({
+            fileSystem: device.fileSystem,
+            path: localPath,
+            hash,
+        });
+
+    return localContent ?? server.readContent(hash);
+}
+
+async function writeToServer({ server, serverHashes }: ClientSyncContext, request: SyncWriteRequest): Promise<SyncWriteResponse> {
+    const { change } = request;
+
+    if (change.type !== 'file' || !serverHashes.has(change.file.hash)) {
+        return server.write(request);
+    }
+
+    const response = await server.write({
+        ...request,
+        change: {
+            ...change,
+            content: null,
+        },
+    });
+
+    // The server can have replaced its file with this content since then.
+    return response.result === 'content_missing' ? server.write(request) : response;
+}
+
 /** Brings both sides to the target. */
-export async function syncPath({
-    device, server, stateId,
-}: ClientSyncContext, plan: ClientPathPlan & { target: SyncEntry }): Promise<ClientPathResult> {
+export async function syncPath(context: ClientSyncContext, plan: ClientPathPlan & { target: SyncEntry }): Promise<ClientPathResult> {
+    const { device, stateId } = context;
     const {
         path, local, target, unsentConflict,
     } = plan;
@@ -124,7 +161,7 @@ export async function syncPath({
                 path,
                 hash: target.hash,
             })
-            : await server.readContent(target.hash);
+            : await getServerContent(context, target.hash);
 
         if (content === null) {
             return 'repeat_later';
@@ -149,7 +186,7 @@ export async function syncPath({
     }
 
     if (!isServerReady) {
-        const written = await server.write({
+        const written = await writeToServer(context, {
             path,
             stateId,
             replacedVersion: version,
@@ -163,7 +200,7 @@ export async function syncPath({
                 : { type: target.type === 'folder' ? 'folder' : 'deleted' },
         });
 
-        if (written.result === 'outdated') {
+        if (written.result !== 'saved') {
             onAction({
                 type: 'upload_outdated',
                 path,

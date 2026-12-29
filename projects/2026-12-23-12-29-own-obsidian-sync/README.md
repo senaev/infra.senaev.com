@@ -242,7 +242,9 @@ Plain HTTP requests, versioned by the path `/sync/v1/`:
 Long polling instead of a WebSocket: it works through Obsidian's `requestUrl` on every platform,
 keeps the token in a header, and needs no reconnect protocol.
 
-A move is a delete plus a create with a known hash, so the contents are not uploaded again.
+A move is a delete plus a create with a known hash, so the contents are not uploaded again: `PUT /files` can
+have only the hash. If the server has no current file with it, it answers that the content is missing, and the
+device repeats the request with the contents.
 
 **File size has no limit** on the server: uploads and downloads are streams. A phone still holds a
 whole file in memory while it syncs, so a file of some hundred MB can fail there. The owner accepts
@@ -361,8 +363,10 @@ sync working. A stage starts when the one before it works in production.
   - [x] 2.2c Changes on one side, folders and deletions included (A, F).
   - [x] 2.2d Conflicts by the merge rules, the first sync, and the repeat after `409` (B, C).
   - [x] 2.2e A new state ID after a loss on the server (D).
-  - [ ] 2.2f Moves without a second upload of the contents, lost connections, crashes and edits during a
-    sync (E, G).
+  - [ ] 2.2f Moves and interrupted work, in three parts:
+    - [x] Moves without sending the contents again (E, without E7).
+    - [ ] A change of only the letter case of a name (E7).
+    - [ ] Lost connections, crashes and edits during a sync (G).
   - [ ] 2.2g Random tests of several devices in memory: after any order of edits, moves, deletes, lost
     connections and losses on the server, all are equal and no added or changed text is lost.
 

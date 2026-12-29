@@ -53,6 +53,9 @@ never syncs. If it is lost, the device does its first sync again and deletes not
 - A file is always sent whole, in both directions, never as a diff. Most notes are only a few kilobytes.
 - Contents that the other side already has are not sent again. So a moved file is not uploaded: a move is a
   deletion and a new file with a known hash.
+  - Upload: the device sends only the hash when it knows that the server had this file. If the server does not
+    have it anymore, it changes nothing and says so, and the device sends the contents.
+  - Download: the device takes the contents from its own file with the same hash, if it has one.
 - The new file is saved first. If that fails, the old one is not deleted, so the contents are always at one of
   the two paths.
 

@@ -84,10 +84,33 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
         syncedEntries,
         isFirstSync: lastHandledChange === null,
     };
+    const serverHashes = new Set<Sha256Hash>();
+    const localPaths = new Map<Sha256Hash, RelativePath>();
+
+    for (const { entry } of [
+        ...[...syncedEntries.values()].filter((synced) => synced.stateId === stateId),
+        ...changes,
+    ]) {
+        if (entry.type === 'file') {
+            serverHashes.add(entry.hash);
+        }
+    }
+
+    for (const [
+        path,
+        entry,
+    ] of entries.localEntries) {
+        if (entry.type === 'file') {
+            localPaths.set(entry.hash, path);
+        }
+    }
+
     const context = {
         device,
         server,
         stateId,
+        serverHashes,
+        localPaths,
     };
     const plans = planSync(entries);
     const unfinishedPlans: ClientPathPlan[] = [];

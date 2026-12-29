@@ -23,19 +23,36 @@ export async function syncAfterChanges({
     const mac = createMemorySyncClient();
     const phone = createMemorySyncClient();
     const reports: { path: RelativePath; result: SyncConflictReport['result'] }[] = [];
+    /** Each file whose contents went through the network, e.g. `upload X`. */
+    let sentContents: string[] = [];
     const reportingServer: SyncApi = {
         ...server,
-        write: (request) => {
-            const { path, change } = request;
+        readContent: async (hash) => {
+            const content = await server.readContent(hash);
+            const text = new TextDecoder().decode(content);
 
-            if (change.type === 'file' && change.conflict !== null) {
+            sentContents.push(`download ${text}`);
+
+            return content;
+        },
+        write: async (request) => {
+            const { path, change } = request;
+            const response = await server.write(request);
+
+            if (change.type === 'file' && change.content !== null) {
+                const text = new TextDecoder().decode(change.content);
+
+                sentContents.push(`upload ${text}`);
+            }
+
+            if (response.result === 'saved' && change.type === 'file' && change.conflict !== null) {
                 reports.push({
                     path,
                     result: change.conflict.result,
                 });
             }
 
-            return server.write(request);
+            return response;
         },
     };
     const syncMac = () => syncVault(mac.device, reportingServer);
@@ -53,6 +70,7 @@ export async function syncAfterChanges({
         device.takeActions();
         device.takeReadPaths();
     });
+    sentContents = [];
 
     changeMac(mac);
     changePhone(phone);
@@ -88,5 +106,6 @@ export async function syncAfterChanges({
         phoneActions,
         readPaths,
         reports,
+        sentContents,
     };
 }

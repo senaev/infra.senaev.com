@@ -23,6 +23,10 @@ export function createMemorySyncServer(): MemorySyncServer {
         return `state-${stateNumber}`;
     }
 
+    function hasFile(hash: Sha256Hash): boolean {
+        return [...changes.values()].some(({ entry }) => entry.type === 'file' && entry.hash === hash);
+    }
+
     function write({
         path, stateId, replacedVersion, change,
     }: SyncWriteRequest): SyncWriteResponse {
@@ -32,8 +36,12 @@ export function createMemorySyncServer(): MemorySyncServer {
             return { result: 'outdated' };
         }
 
-        if (change.type === 'file') {
+        if (change.type === 'file' && change.content !== null) {
             contents.set(change.file.hash, change.content);
+        }
+
+        if (change.type === 'file' && change.content === null && !hasFile(change.file.hash)) {
+            return { result: 'content_missing' };
         }
 
         lastVersion += 1;

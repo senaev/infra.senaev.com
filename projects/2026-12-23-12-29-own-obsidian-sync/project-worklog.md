@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-29 17:36 — Moved files are not sent again (2.2f, part 1)
+
+Contents that the other side already has are not sent, in both directions. Tested with the scenarios E1–E6 and E8.
+
+Chosen by the agent:
+
+- The device sends only the hash when it knows that the server had this file. If the server does not have it anymore,
+  it answers `content_missing` and changes nothing, and the device sends the contents.
+- A download takes the contents from a local file with the same hash, and checks the hash before it uses them.
+- The server looks only at its current files, not at old contents. So in a swap of two files (E6) one of them is still
+  sent.
+- 2.2f is split into three pull requests: moves, the letter case of a name (E7), and interrupted work (G). E7 needs
+  its own rule, because macOS and Android do not keep `Note.md` and `note.md` as two files.
+
 ## 2026-12-29 17:22 — The devices refill the server after a loss (2.2e)
 
 When the server has a new state ID, the device brings back the files that the server does not know. Tested with the
