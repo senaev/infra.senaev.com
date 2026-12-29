@@ -1,5 +1,38 @@
 # Worklog
 
+## 2026-12-29 23:17 — 38 hours on all nodes; the image names are fixed, the memory limit waits
+
+- No restarts, no refused records in the gateway, no duplicates, no empty `ServiceName`. The four nodes that
+  write all the time have logs in each of the 2279 minutes. proxmox-madrid writes as before. proxmox sends no
+  logs, as with the old agent, so its delivery is not proven.
+- Memory of the agent, the maximum in MiB:
+
+  | | Process (`rss`) | Whole container |
+  |---|---|---|
+  | firstvds | 15 | 35 |
+  | hetzner | 25 | 59 |
+  | senaev-madrid | 24 | 104 |
+  | senaev-media | 20 | 39 |
+  | proxmox-madrid | 5 | 11 |
+  | proxmox | 5 | 7 |
+
+- On senaev-madrid the container grows by 2 MiB per hour, but the process and the file cache do not. Probably it
+  is memory of the kernel for the many small files of the queue. On hetzner it fell from 55 to 28 MiB
+  without a restart, so the kernel can take it back. senaev-madrid reaches the limit of 128Mi on 2026-12-30 at
+  about 12:00: only then do we know that the limit is safe, and if a lower one is possible.
+- Decided by the agent: this change is only for the gateway. A restart of the agents would reset this test, and
+  after 2026-12-30 22:38 also the test of the certificate.
+- The image names of about 15 containers had `docker.io/`, and the name of byparr was `sha256`. Tested with the
+  real gateway program: the names of all the sample images are right, the other fields do not change.
+- Correction: the certificate is not proven by the time in the record of 2026-12-27. The agents restarted on
+  2026-12-28 with the renewed certificate, which is valid until 2027-01-02 22:38.
+
+## 2026-12-28 09:15 — Fluent Bit runs on all nodes, `otel-agent` is removed
+
+- The gap in the logs was 8 seconds on hetzner, 5 on senaev-madrid and 26 on senaev-media, without duplicates.
+- senaev-madrid has records with an empty text (about 10 % of the lines of `claude-code`). They are real
+  empty lines: the old agent had the same part.
+
 ## 2026-12-28 09:02 — The owner decided to move all the other nodes together
 
 - Decided by the owner in the chat, after the numbers below, instead of one home node at a time. The change

@@ -165,12 +165,17 @@ otel-gateway:
                 set(log.cache["deployment"], ExtractPatterns(log.attributes["k8s.replicaset.name"], "^(?P<name>.+)-[^-]+$$"))
                 where log.attributes["k8s.replicaset.name"] != nil
               - set(log.attributes["k8s.deployment.name"], log.cache["deployment"]["name"]) where log.cache["deployment"] != nil
-              # The image can have a registry port, a tag and a digest.
+              # The image can have a registry port, a tag and a digest. Kubernetes adds docker.io/ and library/.
+              - set(log.cache["image_ref"], log.cache["pod"]["container_image"]) where log.cache["pod"]["container_image"] != nil
+              # An image with a tag and a digest can come as a local ID, sha256:<id>. Then container_hash has
+              # the name with the digest, and the tag is unknown.
+              - set(log.cache["no_tag"], true) where log.cache["image_ref"] != nil and IsMatch(log.cache["image_ref"], "^sha256:")
+              - set(log.cache["image_ref"], log.cache["pod"]["container_hash"]) where log.cache["no_tag"] == true
               - >-
-                set(log.cache["image"], ExtractPatterns(log.cache["pod"]["container_image"],
-                "^(?P<name>.+?)(?::(?P<version>(?P<tag>[^:/@]+)(?:@.+)?))?(?:@.+)?$$")) where log.cache["pod"]["container_image"] != nil
+                set(log.cache["image"], ExtractPatterns(log.cache["image_ref"],
+                "^(?:docker[.]io/(?:library/)?)?(?P<name>.+?)(?::(?P<version>(?P<tag>[^:/@]+)(?:@.+)?))?(?:@.+)?$$")) where log.cache["image_ref"] != nil
               - set(log.attributes["container.image.name"], log.cache["image"]["name"]) where log.cache["image"] != nil
-              - set(log.attributes["container.image.tags"], ["latest"]) where log.cache["image"] != nil
+              - set(log.attributes["container.image.tags"], ["latest"]) where log.cache["image"] != nil and log.cache["no_tag"] == nil
               - set(log.attributes["container.image.tags"], [log.cache["image"]["tag"]]) where log.cache["image"]["tag"] != nil and log.cache["image"]["tag"] != ""
               - set(log.attributes["service.version"], log.cache["image"]["version"]) where log.cache["image"]["version"] != nil and log.cache["image"]["version"] != ""
               - >-
