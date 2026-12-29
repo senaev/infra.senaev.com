@@ -1,12 +1,16 @@
 import { formatMonthsAge } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
-import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
-import { escapeTelegramMarkdown } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
+import {
+    escapeTelegramMarkdown, TELEGRAM_LINE_BREAK, telegramBold,
+} from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
-import type { FamilyCalendarEvent, FamilyCalendarEventTime } from '../familyCalendar/listFamilyCalendarEvents';
+import type { FamilyCalendarEvent } from '../familyCalendar/listFamilyCalendarEvents';
 import type {
     DayMilestones, Milestone, MilestonesOverview,
 } from '../obsidianSyncApi';
+
+import { formatFamilyEvent, isWholeDayEvent } from './formatFamilyEvent';
+import { preventMentionLinks } from './preventMentionLinks';
 
 /** Same wording as the templates in the Obsidian plugin's `milestones.json`. */
 const TYPE_LABELS: Record<string, string> = {
@@ -14,17 +18,6 @@ const TYPE_LABELS: Record<string, string> = {
     holiday: '',
     death: 'death anniversary',
 };
-
-function markdownHighlight(text: string): string {
-    return `==${escapeTelegramMarkdown(text)}==`;
-}
-
-/** Telegram links every `@username`; a word joiner after the `@` keeps it plain text. */
-const WORD_JOINER = '\u2060';
-
-function preventMentionLinks(text: string): string {
-    return text.replaceAll('@', `@${WORD_JOINER}`);
-}
 
 function formatAge({ age, ageMonths }: Pick<Milestone, 'age' | 'ageMonths'>): string | null {
     if (age !== null) {
@@ -58,79 +51,40 @@ function formatMilestone(milestone: Milestone): string {
     const preventMentionLinksResult = preventMentionLinks(fileName);
 
     return [
-        markdownHighlight(preventMentionLinksResult),
+        emoji,
+        telegramBold(preventMentionLinksResult),
         formatAliases(aliases),
         label === '' ? null : label,
         formatAge(milestone),
-        emoji,
-    ].filter((part) => part !== null).join(' ');
-}
-
-const TOMORROW_EMOJI = '🔜';
-
-const FAMILY_EVENT_EMOJI = '📅';
-
-/** The part of the event on `day`, or `null` when it takes the whole day. */
-function formatEventTime(time: FamilyCalendarEventTime, day: DateString): string | null {
-    if (time.type === 'allDay') {
-        return null;
-    }
-
-    // Both are local, `YYYY-MM-DDTHH:mm`.
-    const startTime = time.start.slice('YYYY-MM-DDT'.length);
-    const endTime = time.end.slice('YYYY-MM-DDT'.length);
-    const startsBefore = time.start.slice(0, day.length) < day;
-    const endsAfter = time.end.slice(0, day.length) > day;
-
-    if (startsBefore && endsAfter) {
-        return null;
-    }
-
-    if (startsBefore) {
-        return `до ${endTime}`;
-    }
-
-    if (endsAfter) {
-        return `с ${startTime}`;
-    }
-
-    return startTime === endTime ? startTime : `${startTime}–${endTime}`;
-}
-
-function formatFamilyEvent({ title, time }: FamilyCalendarEvent, day: DateString): string {
-    const titleWithoutMentions = preventMentionLinks(title.trim() || 'Без названия');
-
-    return [
-        formatEventTime(time, day),
-        markdownHighlight(titleWithoutMentions),
     ].filter((part) => part !== null).join(' ');
 }
 
 function formatSection({
-    title, day, familyEvents, emoji,
+    title, day, familyEvents,
 }: {
     title: string;
     day: DayMilestones;
     familyEvents: FamilyCalendarEvent[];
-    /** Replaces the emoji of every row. */
-    emoji: string | null;
 }): string | null {
-    const rows = [
-        ...day.milestones.map((milestone) => formatMilestone({
-            ...milestone,
-            emoji: emoji ?? milestone.emoji,
-        })),
-        ...familyEvents.map((event) => `${formatFamilyEvent(event, day.date)} ${emoji ?? FAMILY_EVENT_EMOJI}`),
+    const milestones = day.milestones.map(formatMilestone).join(TELEGRAM_LINE_BREAK);
+    const wholeDayEvents = familyEvents.filter((event) => isWholeDayEvent(event, day.date));
+    const otherEvents = familyEvents.filter((event) => !isWholeDayEvent(event, day.date));
+    const blocks = [
+        ...milestones === '' ? [] : [milestones],
+        ...[
+            ...wholeDayEvents,
+            ...otherEvents,
+        ].map((event) => formatFamilyEvent(event, day.date)),
     ];
 
-    if (rows.length === 0) {
+    if (blocks.length === 0) {
         return null;
     }
 
     return [
         `### ${title}`,
-        ...rows.map((row) => `- ${row}`),
-    ].join('\n');
+        ...blocks,
+    ].join('\n\n');
 }
 
 // Intl has no genitive weekday ("утро субботы"); indexed by `getUTCDay()`.
@@ -178,13 +132,11 @@ export function formatDailyOverview(
             title: 'Сегодня',
             day: today,
             familyEvents: familyEvents?.today ?? [],
-            emoji: null,
         }),
         formatSection({
             title: 'Завтра',
             day: tomorrow,
             familyEvents: familyEvents?.tomorrow ?? [],
-            emoji: TOMORROW_EMOJI,
         }),
         familyEvents === null ? 'Не удалось загрузить семейный календарь 😔' : null,
     ].filter((section) => section !== null);

@@ -1,5 +1,6 @@
 import {
     escapeTelegramMarkdown,
+    TELEGRAM_LINE_BREAK,
     telegramBold,
     telegramCode,
     telegramExpandableBlockquote,
@@ -62,8 +63,6 @@ const ALERT_SEVERITIES = {
     warning: '⚠️',
     critical: '🚨',
 } as const;
-
-const TELEGRAM_LINE_BREAK = '  \n';
 
 function getStringField(record: object, key: string): string | null {
     const value = (record as JsonObject)[key];
@@ -168,9 +167,8 @@ export function handleAlertmanagerWebhookInternal(requestBody: unknown): AlertIt
         ];
         const parts = JSON.stringify(alert, null, 2).split('\n');
         const message = [
-            // Telegram Markdown joins lines that end with a plain newline; two spaces make a line break.
             lines.join(TELEGRAM_LINE_BREAK),
-            telegramExpandableBlockquote(parts),
+            telegramExpandableBlockquote('Details', parts),
         ].join('\n\n');
 
         items.push({ message });
