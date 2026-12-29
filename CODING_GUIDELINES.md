@@ -61,5 +61,4 @@
 
 - Avoid excessive comments. Write one only when it says something important that the code does not
   already make obvious.
-- Do not write a comment for what a name can say. Give the variable, function or type a clear name
-  instead, e.g. `timeoutMs` and not `timeout` with the comment "in milliseconds".
+- Do not write a comment for what a name can say.
