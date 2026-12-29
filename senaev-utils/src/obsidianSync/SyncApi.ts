@@ -37,7 +37,7 @@ export type SyncChanges = {
     changes: SyncChange[];
 };
 
-export type SyncWrite = {
+export type SyncWriteRequest = {
     path: RelativePath;
     /** The state that `replacedVersion` belongs to. */
     stateId: string;
@@ -50,7 +50,7 @@ export type SyncWrite = {
         | { type: 'deleted' };
 };
 
-export type SyncWriteResult =
+export type SyncWriteResponse =
     | { result: 'saved'; version: SyncVersion }
     /**
      * Nothing was changed: the path has a newer version than the replaced one, or the server has another
@@ -63,5 +63,5 @@ export type SyncApi = {
     /** `null` asks for every path. */
     getChanges: (after: SyncLastHandledChange | null) => Promise<SyncChanges>;
     readContent: (hash: string) => Promise<Uint8Array>;
-    write: (write: SyncWrite) => Promise<SyncWriteResult>;
+    write: (request: SyncWriteRequest) => Promise<SyncWriteResponse>;
 };
