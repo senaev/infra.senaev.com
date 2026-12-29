@@ -1,9 +1,11 @@
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
-import { OBSIDIAN_VAULT_PATH } from './env';
+import { OBSIDIAN_VAULT_PATH, SYNC_INDEX_PATH } from './env';
 import { logger } from './logger';
 import { createVaultSync } from './obsidian-cli/createVaultSync';
 import { runVaultServer } from './server/runVaultServer';
+import { ServerIndex } from './sync-server/ServerIndex';
+import { startDiskChecks } from './sync-server/startDiskChecks';
 import { startTelegramPostSyncInBackground } from './telegram-post-sync/startTelegramPostSync';
 import { VaultStore } from './vault-store/VaultStore';
 
@@ -31,6 +33,20 @@ async function main(): Promise<void> {
 
     subscribeShutdown(() => background.close());
 
+    const index = new ServerIndex(SYNC_INDEX_PATH);
+
+    subscribeShutdown(() => index.close());
+
+    const files = store.createFileManagerForSource('sync');
+    const diskChecks = startDiskChecks({
+        index,
+        files,
+    });
+
+    subscribeShutdown(() => diskChecks.close());
+
+    // Before `ob` changes files: the full check takes a missing file as lost, and `ob` can delete files.
+    await diskChecks.firstCheck;
     await sync.runContinuous();
 }
 
