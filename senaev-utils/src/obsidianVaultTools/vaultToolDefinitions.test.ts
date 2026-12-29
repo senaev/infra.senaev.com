@@ -113,8 +113,13 @@ describe('vault tool definitions', () => {
     test('build the schemas and descriptions from the shared limits', () => {
         expect(VAULT_TOOL_DEFINITIONS.search.inputSchema.properties.queries).toMatchObject({ maxItems: SEARCH_LIMITS.maxQueries });
         expect(VAULT_TOOL_DEFINITIONS.search.description).toContain(`Up to ${SEARCH_LIMITS.maxQueries} queries per call`);
-        expect(VAULT_TOOL_DEFINITIONS.read.description).toContain('at most 30,000 characters');
+        expect(VAULT_TOOL_DEFINITIONS.read.description).toContain('within 30,000 characters');
         expect(READ_LIMITS.maxCharsPerResponse).toBe(30_000);
+    });
+
+    test('let Claude Code keep a whole long note in the conversation', () => {
+        expect(VAULT_TOOL_DEFINITIONS.read._meta).toEqual({ 'anthropic/maxResultSizeChars': 500_000 });
+        expect(READ_LIMITS.maxCharsPerNote).toBeLessThan(READ_LIMITS.maxClientResultChars);
     });
 
     test('end every description with the pointer to the vault rules', () => {
