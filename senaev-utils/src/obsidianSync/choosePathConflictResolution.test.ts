@@ -2,18 +2,18 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { choosePathConflictResolution, type SyncItem } from './choosePathConflictResolution';
+import { choosePathConflictResolution, type ClientSyncItem } from './choosePathConflictResolution';
 
-const OLDER: SyncItem = {
+const OLDER: ClientSyncItem = {
     type: 'file',
     modifiedAt: 1_000,
 };
-const NEWER: SyncItem = {
+const NEWER: ClientSyncItem = {
     type: 'file',
     modifiedAt: 2_000,
 };
-const FOLDER: SyncItem = { type: 'folder' };
-const DELETED: SyncItem = { type: 'deleted' };
+const FOLDER: ClientSyncItem = { type: 'folder' };
+const DELETED: ClientSyncItem = { type: 'deleted' };
 
 describe('choosePathConflictResolution', () => {
     it.each([
