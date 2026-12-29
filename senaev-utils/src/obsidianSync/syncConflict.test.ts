@@ -320,6 +320,41 @@ describe('syncConflict', () => {
         });
     });
 
+    it('does not use an equal old copy that the other device has deleted', async () => {
+        const { contents } = await syncAfterChanges({
+            prepare: (mac) => {
+                mac.edit({
+                    path: 'image.png',
+                    text: 'X',
+                    modifiedAt: 1,
+                });
+                mac.edit({
+                    path: 'image (Conflicted copy).png',
+                    text: 'Z',
+                    modifiedAt: 1,
+                });
+            },
+            changeMac: (mac) => {
+                mac.edit({
+                    path: 'image.png',
+                    text: 'Y',
+                    modifiedAt: 2,
+                });
+                mac.remove('image (Conflicted copy).png');
+            },
+            changePhone: changeFile({
+                path: 'image.png',
+                text: 'Z',
+                modifiedAt: 3,
+            }),
+        });
+
+        expect(contents).toEqual({
+            'image.png': 'Y',
+            'image (Conflicted copy 2).png': 'Z',
+        });
+    });
+
     it('B10, B11: merges again when the server changes during the sync', async () => {
         const {
             server, mac, phone,

@@ -204,26 +204,26 @@ async function saveConflictedCopy(conflict: ClientConflict, {
 }): Promise<boolean> {
     const { path } = conflict.plan;
     const { fileSystem, syncState } = conflict.context.device;
+    // An interrupted sync can have saved the copy already. A file that is about to be deleted or replaced is not a copy.
+    const isSavedCopy = ({ target }: ClientPathPlan) => target !== null && areSameEntries(target, file);
     const copyPath = createConflictedCopyPath({
         path,
         isPathTaken: (otherPath) => {
-            const { local, server } = conflict.comparePath(otherPath);
+            const otherPlan = conflict.comparePath(otherPath);
+            const isFree = otherPlan.local.type === 'deleted' && otherPlan.server.type === 'deleted';
 
-            return !areSameEntries(local, file) && (local.type !== 'deleted' || server.type !== 'deleted');
+            return !isFree && !isSavedCopy(otherPlan);
         },
     });
-    const {
-        local, server, serverVersion,
-    } = conflict.comparePath(copyPath);
+    const copyPlan = conflict.comparePath(copyPath);
 
-    // An interrupted sync has already saved it.
-    if (areSameEntries(local, file)) {
+    if (isSavedCopy(copyPlan)) {
         return true;
     }
 
     await syncState.writeLastSyncedEntry(copyPath, {
-        version: serverVersion,
-        entry: server,
+        version: copyPlan.serverVersion,
+        entry: copyPlan.server,
         text: null,
         unsentConflict: createReport(conflict, {
             type: 'conflicted_copy',
