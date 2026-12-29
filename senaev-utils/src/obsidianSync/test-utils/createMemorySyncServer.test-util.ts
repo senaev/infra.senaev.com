@@ -1,10 +1,10 @@
 import type { RelativePath } from '../../types/Path/RelativePath';
 import type {
-    ServerChange, ServerVersion, ServerWrite, ServerWriteResult, SyncServer,
-} from '../SyncServer';
+    SyncChange, SyncVersion, SyncWriteRequest, SyncWriteResponse, SyncApi,
+} from '../SyncApi';
 
 export type MemorySyncServer = {
-    server: SyncServer;
+    server: SyncApi;
     /** The files disappear from the disk, and the server finds it: it forgets them and takes a new state ID. */
     loseFiles: (paths: RelativePath[]) => void;
     /** The server starts again with an empty disk and an empty index. */
@@ -13,9 +13,9 @@ export type MemorySyncServer = {
 
 /** A sync server that keeps everything in memory and follows the rules of the real one. */
 export function createMemorySyncServer(): MemorySyncServer {
-    const changes = new Map<RelativePath, ServerChange>();
+    const changes = new Map<RelativePath, SyncChange>();
     const contents = new Map<string, Uint8Array>();
-    let lastVersion: ServerVersion = 0;
+    let lastVersion: SyncVersion = 0;
     let stateNumber = 1;
 
     function getStateId(): string {
@@ -24,7 +24,7 @@ export function createMemorySyncServer(): MemorySyncServer {
 
     function write({
         path, stateId, replacedVersion, change,
-    }: ServerWrite): ServerWriteResult {
+    }: SyncWriteRequest): SyncWriteResponse {
         const currentVersion = changes.get(path)?.version ?? 0;
 
         if (stateId !== getStateId() || currentVersion !== replacedVersion) {
