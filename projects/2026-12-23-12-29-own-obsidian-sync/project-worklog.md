@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-29 20:55 — The comparison of the disk with the index (3.1b)
+
+It finds what is different, changes the index and logs each difference with the path, the hashes and the times. The
+service does not use it yet.
+
+Changed by the agent, against the earlier plan: a file at a deleted path is always accepted. The plan was to finish an
+interrupted deletion when the file has the hash of the deleted one. But a file that the user deleted and restored also
+has this hash, so the server could delete it again. The price: if the service stops between the two steps of a
+deletion, the file comes back, and the user deletes it again. The index no longer keeps the hash of a deleted file.
+
+Also chosen by the agent: a file with the same contents and a new modification time gets a new version. The devices
+see equal contents and do nothing.
+
 ## 2026-12-29 18:55 — The index of the server (3.1a)
 
 The first part of the server: a SQLite database with one row for each path. The service does not use it yet.

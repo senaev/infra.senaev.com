@@ -7,13 +7,10 @@ import type {
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
-import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 
-export type ServerIndexEntry =
-    | (SyncFile & { size: Bytes })
-    | { type: 'folder' }
-    /** `deletedHash` is `null` for a folder. It tells an unfinished deletion from a new file at the same path. */
-    | { type: 'deleted'; deletedHash: Sha256Hash | null };
+export type ServerDiskEntry = (SyncFile & { size: Bytes }) | { type: 'folder' };
+
+export type ServerIndexEntry = ServerDiskEntry | { type: 'deleted' };
 
 export type ServerIndexRow = {
     path: RelativePath;
@@ -50,7 +47,7 @@ function parseRow({
 
 function toSyncEntry(entry: ServerIndexEntry): SyncEntry {
     if (entry.type !== 'file') {
-        return { type: entry.type };
+        return entry;
     }
 
     const {

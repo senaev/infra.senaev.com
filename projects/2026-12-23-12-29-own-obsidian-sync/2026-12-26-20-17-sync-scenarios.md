@@ -174,8 +174,8 @@ A move is a delete and a create.
 | H8 | A difference found by a normal read | The same as in the full check |
 | H9 | The store writes a file during the check | No false difference |
 | H10 | The service stopped after a write to the disk, before the index | Accepted as H4 or H6 |
-| H11 | The service stopped after a deletion in the index, before the disk | The deletion is finished |
-| H12 | A deleted path has a file with other contents | Accepted as a new file |
+| H11 | The service stopped after a deletion in the index, before the disk | The file is accepted as new: the deletion is undone |
+| H12 | A deleted path has a file, also with the same contents | Accepted as a new file |
 | H13 | The index is empty or missing, the disk is full | Every file is added, a new state ID |
 | H14 | While `ob` runs, a file disappears | A deletion, logged, no alert |
 | H15 | While `ob` runs, a file is missing at start | Lost, as H2, no alert |
