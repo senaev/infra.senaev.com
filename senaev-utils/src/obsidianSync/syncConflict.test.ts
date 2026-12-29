@@ -2,7 +2,9 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import type { UnsignedInteger } from '../types/Number/UnsignedInteger';
 import type { RelativePath } from '../types/Path/RelativePath';
+import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 import { prettyStringify } from '../utils/prettyStringify';
 
 import { syncVault } from './syncVault';
@@ -16,7 +18,7 @@ const SETTINGS_PATH = '.obsidian/app.json';
 /** `null` deletes the file. */
 function changeFile({
     path, text, modifiedAt,
-}: { path: RelativePath; text: string | null; modifiedAt: number }): (client: MemorySyncClient) => void {
+}: { path: RelativePath; text: string | null; modifiedAt: UnixTimeMs }): (client: MemorySyncClient) => void {
     return (client) => {
         if (text === null) {
             client.remove(path);
@@ -32,7 +34,7 @@ function changeFile({
     };
 }
 
-function createMergeReport(path: RelativePath, linesKeptTwice: number) {
+function createMergeReport(path: RelativePath, linesKeptTwice: UnsignedInteger) {
     return {
         path,
         result: {
