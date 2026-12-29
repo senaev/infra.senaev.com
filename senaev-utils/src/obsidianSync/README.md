@@ -193,8 +193,11 @@ With a new state ID, each device compares all paths by the table above, with thr
 - **A file that the server does not know is uploaded, never deleted.** Only a file that the server lists as
   deleted is deleted.
 - **A file that only the server has is downloaded,** also when the device deleted it while it was offline.
-- If the files differ and only one side changed, the newer one wins. So an old phone cannot replace newer
-  notes.
+- If the file did not change here, but the server has another version, the newer one wins. So an old phone cannot
+  replace newer notes. A file that was edited here is still sent as usual.
+
+The device stores the state ID with each last synced path. So after an interrupted refill it knows which paths are
+already compared with the new state, and for them the usual rules work again.
 
 An empty server is filled again by the devices in the same way.
 

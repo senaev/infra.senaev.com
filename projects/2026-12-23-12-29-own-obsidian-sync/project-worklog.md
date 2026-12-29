@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-29 16:06 — The devices refill the server after a loss (2.2e)
+
+When the server has a new state ID, the device brings back the files that the server does not know, and an old device
+cannot replace newer files. Tested with the scenarios D1–D20. Chosen by the agent:
+
+- The device stores the state ID with each last synced path, not only once for the vault. After an interrupted refill
+  it still knows which versions belong to the new state.
+- D8 changed: an edit made on this device is always sent, also when its time is older than the server's. The newer
+  file wins only when the file did not change here. Otherwise a merged text could be lost because of a wrong clock.
+
 ## 2026-12-29 15:22 — The engine resolves conflicts (2.2d)
 
 A path that changed on both sides is resolved by the merge rules, and the device reports it with the upload.

@@ -32,6 +32,8 @@ export type ClientFileSystem = {
 
 /** What the device and the server both had at a path after its last sync. */
 export type ClientLastSyncedEntry = {
+    /** The state that `version` belongs to. Another one than the server has means that the server lost data since then. */
+    stateId: string;
     version: SyncVersion;
     /** With the modification time of the file on this device: another time means that it must be read again. */
     entry: SyncEntry;

@@ -26,37 +26,47 @@ export function areSameEntries(a: SyncEntry, b: SyncEntry): boolean {
 }
 
 function chooseTarget({
-    local, server, synced, isFirstSync,
+    local, server, synced, isFirstSync, hasServerLostData,
 }: {
     local: SyncEntry;
     server: SyncEntry;
     synced: SyncEntry;
     isFirstSync: boolean;
+    hasServerLostData: boolean;
 }): SyncEntry | null {
-    if (areSameEntries(local, server) || areSameEntries(server, synced)) {
+    if (areSameEntries(local, server)) {
         return local;
     }
 
-    // A change wins over a deletion.
-    if (areSameEntries(local, synced) || local.type === 'deleted') {
+    // Another device has brought the file back, so it is not deleted.
+    if (hasServerLostData && local.type === 'deleted') {
         return server;
     }
 
-    if (server.type === 'deleted') {
+    if (areSameEntries(server, synced)) {
         return local;
     }
 
-    if (isFirstSync && local.type === 'file' && server.type === 'file') {
+    const isLocalChanged = !areSameEntries(local, synced);
+    // After a loss, an old device can bring back an old version.
+    const canServerBeOlder = isLocalChanged ? isFirstSync : hasServerLostData;
+
+    if (canServerBeOlder && local.type === 'file' && server.type === 'file') {
         return server.modifiedAt > local.modifiedAt ? server : local;
     }
 
-    return null;
+    // A change wins over a deletion.
+    if (!isLocalChanged || local.type === 'deleted') {
+        return server;
+    }
+
+    return server.type === 'deleted' ? local : null;
 }
 
 function isAlreadySynced({
     local, server, serverVersion,
-}: ClientPathPlan, synced: ClientLastSyncedEntry | undefined): boolean {
-    if (synced?.version !== serverVersion || synced.unsentConflict !== null) {
+}: ClientPathPlan, { stateId, synced }: { stateId: string; synced: ClientLastSyncedEntry | undefined }): boolean {
+    if (synced?.stateId !== stateId || synced.version !== serverVersion || synced.unsentConflict !== null) {
         return false;
     }
 
@@ -133,7 +143,12 @@ function getPhase({
 
 export type ClientVaultEntries = {
     localEntries: Map<RelativePath, SyncEntry>;
-    /** Only the paths that changed after the last handled change. The others are as last synced. */
+    /** The current state of the server. */
+    stateId: string;
+    /**
+     * Only the paths that changed after the last handled change. The others are as last synced, or lost when they
+     * were synced in another state.
+     */
     serverEntries: Map<RelativePath, SyncChange>;
     syncedEntries: Map<RelativePath, ClientLastSyncedEntry>;
     /** The device has never finished a sync, so its files can be much older than the server's. */
@@ -141,26 +156,33 @@ export type ClientVaultEntries = {
 };
 
 export function comparePath({
-    localEntries, serverEntries, syncedEntries, isFirstSync,
+    localEntries, stateId, serverEntries, syncedEntries, isFirstSync,
 }: ClientVaultEntries, path: RelativePath): ClientPathPlan {
     const synced = syncedEntries.get(path);
+    const hasServerLostData = synced !== undefined && synced.stateId !== stateId;
+    const known = hasServerLostData ? undefined : synced;
     const changed = serverEntries.get(path);
     // After an upload the server lists the change of this device too, and later an interrupted sync repeats.
-    const current = changed && changed.version > (synced?.version ?? 0) ? changed : synced;
+    const current = changed && changed.version > (known?.version ?? 0) ? changed : known;
     const local = localEntries.get(path) ?? DELETED;
     const server = current?.entry ?? DELETED;
+    const isLost = hasServerLostData && changed === undefined;
 
     return {
         path,
         local,
         server,
         serverVersion: current?.version ?? 0,
-        target: chooseTarget({
-            local,
-            server,
-            synced: synced?.entry ?? DELETED,
-            isFirstSync,
-        }),
+        // A lost file is not a deleted one, so the device brings it back.
+        target: isLost
+            ? local
+            : chooseTarget({
+                local,
+                server,
+                synced: synced?.entry ?? DELETED,
+                isFirstSync,
+                hasServerLostData,
+            }),
         // A newer equal version means that the server has the upload with the report, and only its answer was lost.
         unsentConflict: current !== synced && areSameEntries(local, server) ? null : synced?.unsentConflict ?? null,
     };
@@ -187,7 +209,10 @@ export function planSync(entries: ClientVaultEntries): ClientPathPlan[] {
         .filter((plan) => {
             const synced = entries.syncedEntries.get(plan.path);
 
-            return !isAlreadySynced(plan, synced);
+            return !isAlreadySynced(plan, {
+                stateId: entries.stateId,
+                synced,
+            });
         })
         .sort((a, b) => {
             const phase = getPhase(a);

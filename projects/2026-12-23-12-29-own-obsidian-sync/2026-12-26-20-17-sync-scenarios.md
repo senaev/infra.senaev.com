@@ -92,7 +92,7 @@ The state ID is new, and the device knows the old one.
 | D5 | X | X | X | Nothing is sent, the new version is stored |
 | D6 | X | X | Y, newer | Download |
 | D7 | X | X | Y, older (an old device refilled the server) | Upload X |
-| D8 | X | Y, newer | X | Upload Y |
+| D8 | X | Y, also when its time is older | X | Upload Y |
 | D9 | X | Y | Z | The usual conflict rules, so a note is merged |
 | D10 | X | X | deleted | Delete here: the server has a record of the deletion |
 | D11 | X | Y | deleted | Upload Y: a change wins over a deletion |
