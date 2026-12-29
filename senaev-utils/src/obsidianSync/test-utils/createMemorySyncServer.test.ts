@@ -4,8 +4,8 @@ import {
 
 import type { RelativePath } from '../../types/Path/RelativePath';
 import type {
-    ServerVersion, ServerWriteResult, SyncFile, SyncServer,
-} from '../SyncServer';
+    SyncVersion, SyncWriteResponse, SyncFile, SyncApi,
+} from '../SyncApi';
 
 import { createMemorySyncServer } from './createMemorySyncServer.test-util';
 
@@ -21,12 +21,12 @@ function createFile(hash: string): SyncFile {
 function writeFile({
     server, path, stateId, replacedVersion, hash,
 }: {
-    server: SyncServer;
+    server: SyncApi;
     path: RelativePath;
     stateId: string;
-    replacedVersion: ServerVersion;
+    replacedVersion: SyncVersion;
     hash: string;
-}): Promise<ServerWriteResult> {
+}): Promise<SyncWriteResponse> {
     return server.write({
         path,
         stateId,
