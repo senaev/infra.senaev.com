@@ -8,6 +8,7 @@ import {
 import { diaryScoreQualityColor } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreColor';
 import { readDiaryScoreDescriptions } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
+import { processFrontMatterFromWidget } from '../dailyNote/processFrontMatterFromWidget';
 import { renderNoteLabel } from '../dailyNote/noteLabel';
 
 const SELECTOR_CLASS = 'senaev-diary-score';
@@ -80,8 +81,12 @@ export function renderDiaryScoreSelector(
 			markSelected();
 
 			// Cleared, the property stays empty: the note shows a selector only for the scores it has.
-			void app.fileManager.processFrontMatter(dailyNote, (frontmatter: JsonObject) => {
-				frontmatter[metric.property] = next ?? null;
+			void processFrontMatterFromWidget({
+				app,
+				file: dailyNote,
+				change: (frontmatter: JsonObject) => {
+					frontmatter[metric.property] = next ?? null;
+				},
 			}).catch((error: unknown) => {
 				console.error('Could not save diary score', metric.property, error);
 				selected = previous;

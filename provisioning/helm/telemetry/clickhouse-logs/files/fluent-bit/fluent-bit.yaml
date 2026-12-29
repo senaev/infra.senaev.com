@@ -21,7 +21,7 @@ pipeline:
       path_key: log.file.path
       # Failures of the pipeline must not generate more traffic for the same pipeline.
       exclude_path: >-
-        /var/log/pods/telemetry_fluent-bit-*_*/*/*.log,/var/log/pods/telemetry_otel-agent-*_*/*/*.log,/var/log/pods/telemetry_otel-gateway-*_*/*/*.log,/var/log/pods/telemetry_clickhouse-logs-*_*/*/*.log
+        /var/log/pods/telemetry_fluent-bit-*_*/*/*.log,/var/log/pods/telemetry_otel-gateway-*_*/*/*.log,/var/log/pods/telemetry_clickhouse-logs-*_*/*/*.log
       tag: kube.<pod>.<container>
       tag_regex: ^/var/log/pods/(?<pod>[^/]+)/(?<container>[^/]+)/
       multiline.parser: cri

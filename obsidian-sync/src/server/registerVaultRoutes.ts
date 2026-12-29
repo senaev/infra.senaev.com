@@ -7,8 +7,9 @@ import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import {
-    ALLOWED_CALLERS, DIARY_TRACKING_ITEMS_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
+    ALLOWED_CALLERS, DAILY_NOTE_CALLERS, DIARY_TRACKING_ITEMS_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
 } from './MTLS_CLIENTS';
+import { registerDailyNoteRoutes } from './registerDailyNoteRoutes';
 import { registerDiaryTrackingItemsRoutes } from './registerDiaryTrackingItemsRoutes';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
@@ -72,5 +73,10 @@ export async function registerVaultServerRoutes(server: FastifyInstance, {
             config: createVaultToolsConfig(diaryFiles),
             watch: diaryTrackingItemsWatch,
         });
+    });
+    const dailyNoteConfig = createVaultToolsConfig(diaryFiles);
+
+    await createMtlsScopeForFastifyServer(server, DAILY_NOTE_CALLERS, (scope) => {
+        registerDailyNoteRoutes(scope, dailyNoteConfig);
     });
 }

@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-28 09:17 — The messages start with what happened
+
+The user asked in the Claude Code chat (2026-12-28) for messages that first tell what happened and
+then the pull request. All of them now have one structure:
+
+```
+🤖 GitHub Actions: 🔀 Merged: pull request <repository>#<number>.
+🤖 GitHub Actions: 🟢 Checks passed: pull request <repository>#<number>, commit <8 characters>.
+```
+
 ## 2026-12-24 09:10 — Codex reviews and the checks of a pull request
 
 The user asked in the Claude Code chat (2026-12-24) for a message when a Codex review is done or
