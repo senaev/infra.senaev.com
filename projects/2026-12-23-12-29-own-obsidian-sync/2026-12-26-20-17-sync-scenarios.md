@@ -165,7 +165,7 @@ A move is a delete and a create.
 | # | Case | Result |
 | --- | --- | --- |
 | H1 | No difference | No new state ID, no log line |
-| H2 | One file is missing | Logged, its row is marked as lost and hidden from the devices, a new state ID. The next checks do not report it again |
+| H2 | One file is missing | Logged, its row is removed from the index, a new state ID. The next checks do not report it again |
 | H3 | Many files or all are missing | The same, and one new state ID for all |
 | H4 | The hash is different | The file on the disk stays and gets a new version. Logged with both hashes and both times |
 | H5 | The same size and time, but other contents | Found, because contents are compared |
@@ -179,5 +179,5 @@ A move is a delete and a create.
 | H13 | The index is empty or missing, the disk is full | Every file is added, a new state ID |
 | H14 | While `ob` runs, a file disappears | A deletion, logged, no alert |
 | H15 | While `ob` runs, a file is missing at start | Lost, as H2, no alert |
-| H16 | A device uploads a lost file | The row is normal again, and the alert ends |
+| H16 | A device uploads a lost file | Accepted as a new file |
 | H17 | No log line or alert has contents of a file, and the alert has no paths | |

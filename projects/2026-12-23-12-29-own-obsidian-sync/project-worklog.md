@@ -1,5 +1,22 @@
 # Worklog
 
+## 2026-12-29 18:55 — The index of the server (3.1a)
+
+The first part of the server: a SQLite database with one row for each path. The service does not use it yet.
+
+Decided by the owner: the index does not remember lost files. When a file is missing on the disk, its row is removed
+and the state ID is new. A device that has the file still sends it back. The price: the alert does not stay until the
+file is back, and the lost paths are only in the log.
+
+Also decided by the owner: only the state ID is stored apart from the rows. The last version is the largest one of the
+rows. It never goes down in one state, because only a loss removes rows, and then the state ID is new too.
+
+Chosen by the agent:
+
+- 3.1 is split into three pull requests: the index, the comparison with the disk, and their use in the service.
+- The row of a deleted file keeps the hash of the file. After a crash between the two steps of a deletion, the server
+  can tell the old file, which must be deleted, from a new one at the same path.
+
 ## 2026-12-29 18:30 — Random tests, and a bug that they found (2.2g)
 
 Three devices edit, move and delete files and sync in a random order, with interruptions and losses on the server. At
