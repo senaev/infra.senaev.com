@@ -72,13 +72,11 @@ describe('ServerIndex', () => {
                 path: 'a',
                 version: 2,
                 entry: { type: 'folder' },
-                isLost: false,
             },
             {
                 path: 'b.md',
                 version: 3,
                 entry: NEWER_FILE,
-                isLost: false,
             },
         ]);
         expect(row).toEqual(rows[1]);
@@ -146,7 +144,7 @@ describe('ServerIndex', () => {
         expect(otherState).toEqual(firstSync);
     });
 
-    it('hides lost paths from the devices in a new state, until they are saved again', () => {
+    it('forgets lost paths and takes a new state ID, but the versions continue to grow', () => {
         index.saveChanges([
             {
                 path: 'a.md',
@@ -160,9 +158,8 @@ describe('ServerIndex', () => {
 
         const before = index.getLastChange();
 
-        index.markAsLost(['a.md']);
+        index.forgetLostPaths(['a.md']);
 
-        const lostRow = index.getRow('a.md');
         const afterLoss = index.getChanges(before);
         const pathsAfterLoss = afterLoss.changes.map(({ path }) => path);
 
@@ -174,18 +171,15 @@ describe('ServerIndex', () => {
         ]);
 
         const savedRow = index.getRow('a.md');
-        const { stateId, version } = index.getLastChange();
+        const { stateId } = index.getLastChange();
 
-        expect(lostRow?.isLost).toBe(true);
         expect(pathsAfterLoss).toEqual(['b.md']);
         expect(afterLoss.lastChange.stateId).not.toBe(before.stateId);
         expect(savedRow).toEqual({
             path: 'a.md',
             version: 3,
             entry: FILE,
-            isLost: false,
         });
-        expect(version).toBe(3);
         expect(stateId).toBe(afterLoss.lastChange.stateId);
     });
 

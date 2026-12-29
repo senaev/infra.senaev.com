@@ -4,6 +4,10 @@
 
 The first part of the server: a SQLite database with one row for each path. The service does not use it yet.
 
+Decided by the owner: the index does not remember lost files. When a file is missing on the disk, its row is removed
+and the state ID is new. A device that has the file still sends it back. The price: the alert does not stay until the
+file is back, and the lost paths are only in the log.
+
 Chosen by the agent:
 
 - 3.1 is split into three pull requests: the index, the comparison with the disk, and their use in the service.

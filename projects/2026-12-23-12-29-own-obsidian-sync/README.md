@@ -211,14 +211,14 @@ compared by hash:
 
 | Difference | What the server does |
 | --- | --- |
-| A file is missing | Marks its row as lost and takes a new state ID. A lost path is not in the list for the devices, so they compare everything and upload it |
+| A file is missing | Removes its row and takes a new state ID. So the devices compare everything, and one that has the file uploads it |
 | The hash is different | Keeps the file on the disk and accepts it as a new change |
 | A file is not in the index | Accepts it as a new file |
 
 - Each difference is one line in the console: the path, the problem, the expected and the actual hash, the
   expected and the actual modification time, and the action. Never the contents.
-- Differences raise one Telegram alert with their number and no paths. For a missing file it stays until
-  the file is back, from a device or from the Git backup.
+- Differences raise one Telegram alert with their number and no paths. The server does not remember which files were
+  lost, so the alert does not wait until they are back. Their paths are in the log.
 - A write by the store itself is not a difference: before the check reports a file, it locks the path and
   compares again.
 - An error while reading the disk is not a missing file: the check stops and changes nothing.
@@ -390,7 +390,7 @@ sync working. A stage starts when the one before it works in production.
 **Stage 3. Sync server,** reachable only inside the container.
 
 - [ ] 3.1 The index and the disk (H):
-  - [x] 3.1a The index in SQLite: versions, the state ID, deleted and lost paths. Not used yet.
+  - [x] 3.1a The index in SQLite: versions, the state ID, deleted paths. Not used yet.
   - [ ] 3.1b The comparison of the disk with the index, with its logs. Not used yet.
   - [ ] 3.1c The service uses them: the volume for the index, the comparison at start and on each read from the disk,
     the scan every 5 seconds, and the writes of the store in the index.

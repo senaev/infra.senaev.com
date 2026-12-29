@@ -19,15 +19,12 @@ export type ServerIndexRow = {
     path: RelativePath;
     version: SyncVersion;
     entry: ServerIndexEntry;
-    /** It disappeared from the disk without a deletion. The devices do not see the row, so they send the file again. */
-    isLost: boolean;
 };
 
 type DatabaseRow = {
     path: string;
     version: number;
     entry: string;
-    is_lost: 0 | 1;
 };
 
 const SCHEMA = `
@@ -39,19 +36,17 @@ const SCHEMA = `
     CREATE TABLE IF NOT EXISTS paths (
         path TEXT PRIMARY KEY,
         version INTEGER NOT NULL UNIQUE,
-        entry TEXT NOT NULL,
-        is_lost INTEGER NOT NULL
+        entry TEXT NOT NULL
     ) STRICT, WITHOUT ROWID;
 `;
 
 function parseRow({
-    path, version, entry, is_lost: isLost,
+    path, version, entry,
 }: DatabaseRow): ServerIndexRow {
     return {
         path,
         version,
         entry: JSON.parse(entry) as ServerIndexEntry,
-        isLost: isLost === 1,
     };
 }
 
@@ -127,7 +122,7 @@ export class ServerIndex {
         const lastChange = this.getLastChange();
         const since = after?.stateId === lastChange.stateId ? after.version : 0;
         const rows = this.database
-            .prepare('SELECT * FROM paths WHERE version > ? AND is_lost = 0 ORDER BY version')
+            .prepare('SELECT * FROM paths WHERE version > ? ORDER BY version')
             .all(since) as DatabaseRow[];
 
         return {
@@ -143,7 +138,7 @@ export class ServerIndex {
     /** Gives the next version to each change, in the given order. Saves all of them or none. */
     public saveChanges(changes: readonly { path: RelativePath; entry: ServerIndexEntry }[]): void {
         const takeVersion = this.database.prepare('UPDATE state SET last_version = last_version + 1 RETURNING last_version');
-        const saveRow = this.database.prepare('INSERT OR REPLACE INTO paths (path, version, entry, is_lost) VALUES (?, ?, ?, 0)');
+        const saveRow = this.database.prepare('INSERT OR REPLACE INTO paths (path, version, entry) VALUES (?, ?, ?)');
 
         this.runInTransaction(() => {
             for (const { path, entry } of changes) {
@@ -155,14 +150,17 @@ export class ServerIndex {
         });
     }
 
-    /** Also takes a new state ID, so every device compares all paths and sends what the server has lost. */
-    public markAsLost(paths: readonly RelativePath[]): void {
-        const markPath = this.database.prepare('UPDATE paths SET is_lost = 1 WHERE path = ?');
+    /**
+     * For files that disappeared from the disk without a deletion. It also takes a new state ID, so every device
+     * compares all paths and sends the files that the server has lost.
+     */
+    public forgetLostPaths(paths: readonly RelativePath[]): void {
+        const forgetPath = this.database.prepare('DELETE FROM paths WHERE path = ?');
         const saveStateId = this.database.prepare('UPDATE state SET state_id = ?');
         const stateId = randomUUID();
 
         this.runInTransaction(() => {
-            paths.forEach((path) => markPath.run(path));
+            paths.forEach((path) => forgetPath.run(path));
             saveStateId.run(stateId);
         });
     }
