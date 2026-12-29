@@ -40,11 +40,20 @@ export function createMemorySyncClient(): MemorySyncClient {
         }
     }
 
+    /** `Note.md` and `note.md` are the same file, as on a Mac and on Android. */
+    function isFree(path: RelativePath): boolean {
+        return [...vaultItems.keys()].every((other) => other.toLowerCase() !== path.toLowerCase());
+    }
+
     function hasContent(path: RelativePath, content: Uint8Array | null): boolean {
+        if (content === null) {
+            return isFree(path);
+        }
+
         const item = vaultItems.get(path);
 
-        if (content === null || !item) {
-            return content === null && item === undefined;
+        if (!item) {
+            return false;
         }
 
         const itemBytes = [...item.content];
@@ -107,7 +116,7 @@ export function createMemorySyncClient(): MemorySyncClient {
         createFolder: (path) => {
             assertParentExists(path);
 
-            if (vaultItems.has(path)) {
+            if (!isFree(path)) {
                 return Promise.resolve(false);
             }
 

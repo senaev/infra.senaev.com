@@ -51,10 +51,11 @@ never syncs. If it is lost, the device does its first sync again and deletes not
 ## What is sent
 
 - A file is always sent whole, in both directions, never as a diff. Most notes are only a few kilobytes.
-- Contents that the other side already has are not sent again. So a moved file is not uploaded: a move is a
-  deletion and a new file with a known hash.
+- A move is a deletion and a new file, so the contents are sent again.
 - The new file is saved first. If that fails, the old one is not deleted, so the contents are always at one of
   the two paths.
+- `Note.md` and `note.md` are the same file on a Mac and on Android. So when only the letter case of a name changed,
+  the device that receives the change deletes the old name first. The server already has the contents.
 
 ## From the server to a device
 
