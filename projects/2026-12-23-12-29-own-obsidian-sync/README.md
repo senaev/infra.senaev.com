@@ -299,10 +299,9 @@ A device that knows another state ID gets every path and compares all of them:
 - **A path that the server does not know is not a deletion.** The device uploads its file. Only a path that
   the server lists as deleted is a deletion.
 - **A path that only the server has comes to the device,** also when the device deleted it while offline.
-- **Different files, and only one side changed since the last sync of the device:** the newer
-  modification time wins. So a phone that connects after a month offline neither replaces newer notes nor
-  is stuck with a server that another old device refilled.
-- **Different files, and both sides changed:** the usual conflict rules.
+- **The server has the last synced version, and the file changed here:** the edit is uploaded as usual.
+- **Any other two different files:** a conflict, merged without the last synced version, because the server can
+  have an older one from another old device. Lines can stay twice, but no text is lost.
 
 There is no limit on the number of deletions: a real deletion of a large folder looks the same.
 
@@ -361,7 +360,7 @@ sync working. A stage starts when the one before it works in production.
   - [x] 2.2b A server in memory, for tests only. It can lose files or everything.
   - [x] 2.2c Changes on one side, folders and deletions included (A, F).
   - [x] 2.2d Conflicts by the merge rules, the first sync, and the repeat after `409` (B, C).
-  - [ ] 2.2e A new state ID after a loss on the server (D).
+  - [x] 2.2e A new state ID after a loss on the server (D).
   - [ ] 2.2f Moves without a second upload of the contents, lost connections, crashes and edits during a
     sync (E, G).
   - [ ] 2.2g Random tests of several devices in memory: after any order of edits, moves, deletes, lost

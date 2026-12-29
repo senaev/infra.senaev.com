@@ -17,6 +17,7 @@ import type {
 type ClientConflict = {
     device: ClientDevice;
     readServerContent: SyncApi['readContent'];
+    stateId: string;
     plan: ClientPathPlan;
     synced: ClientLastSyncedEntry | null;
     /** Compares any other path of the vault. */
@@ -139,9 +140,11 @@ async function saveMergedFile(conflict: ClientConflict, {
         return null;
     }
 
+    // After a loss, the server version can be older than the last synced one, which is then not their common base.
+    const hasBase = conflict.synced?.stateId === conflict.stateId;
     const merged = mergeFile({
         path,
-        baseText: await syncState.readLastSyncedText(path),
+        baseText: hasBase ? await syncState.readLastSyncedText(path) : null,
         localText,
         serverText,
     });
@@ -170,6 +173,7 @@ async function saveMergedFile(conflict: ClientConflict, {
     const hasLostSetting = report.result.type === 'merged_settings' && report.result.keysWithLostLocalValue.length > 0;
 
     await syncState.writeLastSyncedEntry(path, {
+        stateId: conflict.stateId,
         version: serverVersion,
         entry: server,
         text: serverText,
@@ -218,6 +222,7 @@ async function saveConflictedCopy(conflict: ClientConflict, {
     };
 
     await syncState.writeLastSyncedEntry(copyPath, {
+        stateId: conflict.stateId,
         version: copyPlan.serverVersion,
         entry: copyPlan.server,
         text: null,
@@ -301,6 +306,7 @@ export async function resolveConflict(conflict: ClientConflict): Promise<ClientP
 
     // The folder here becomes a usual local change of the server file.
     await syncState.writeLastSyncedEntry(path, {
+        stateId: conflict.stateId,
         version: serverVersion,
         entry: server,
         text: null,

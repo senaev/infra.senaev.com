@@ -73,11 +73,9 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
     const syncedEntries = await syncState.readLastSyncedEntries();
     const { lastChange, changes } = await server.getChanges(lastHandledChange);
 
-    if (lastHandledChange !== null && lastHandledChange.stateId !== lastChange.stateId) {
-        throw new Error('The server has a new state ID, and this is not supported yet');
-    }
-
+    const { stateId } = lastChange;
     const entries = {
+        stateId,
         localEntries: await readLocalEntries(fileSystem, syncedEntries),
         serverEntries: new Map(changes.map((change) => [
             change.path,
@@ -89,7 +87,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
     const context = {
         device,
         server,
-        stateId: lastChange.stateId,
+        stateId,
     };
     const plans = planSync(entries);
     const unfinishedPlans: ClientPathPlan[] = [];
@@ -118,6 +116,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
         await run(plan, () => resolveConflict({
             device,
             readServerContent: server.readContent,
+            stateId,
             plan,
             synced: syncedEntries.get(plan.path) ?? null,
             comparePath: (path) => comparePath(entries, path),

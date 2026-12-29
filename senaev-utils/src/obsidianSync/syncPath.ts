@@ -180,6 +180,7 @@ export async function syncPath({
     }
 
     await syncState.writeLastSyncedEntry(path, {
+        stateId,
         version,
         entry: target,
         text: content === null ? null : decodeMergeableText(path, content),
