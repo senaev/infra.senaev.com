@@ -32,6 +32,7 @@ flowchart LR
 | Server: index | For each path: hash, times, version, deleted or not. And one state ID |
 | Client: vault | The current files |
 | Client: IndexedDB, last synced state | For each path: the hash, the times and the version that the device and the server last had in common. For a note, a plain text and a settings file also its text, for a merge |
+| Client: IndexedDB, sent changes | What the device sent to the server without an answer yet. If the server has exactly this, it is the device's own change, and an undo made since then is sent as a new one |
 | Client: IndexedDB, last handled change | The state ID and the version up to which the device knows all changes |
 
 IndexedDB is the database that is built into Obsidian on the Mac and on Android. It is outside the vault, so it

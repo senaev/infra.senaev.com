@@ -3,20 +3,10 @@ import {
 } from 'vitest';
 
 import { mergeTexts } from './mergeTexts';
+import { createRandomInteger } from './test-utils/createRandomInteger.test-util';
 
 function lines(...items: string[]): string {
     return items.join('\n');
-}
-
-/** The same numbers on every run. */
-function createRandomInteger(seed: number): (max: number) => number {
-    let state = seed;
-
-    return (max) => {
-        state = ((state * 1_103_515_245) + 12_345) % 2_147_483_648;
-
-        return Math.floor(state / 65_536) % max;
-    };
 }
 
 /** Changes, adds and deletes a few lines. Every change has the next word that is nowhere else. */

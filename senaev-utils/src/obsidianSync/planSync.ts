@@ -1,6 +1,6 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
-import type { ClientLastSyncedEntry } from './ClientDevice';
+import type { ClientLastSyncedEntry, ClientSentEntry } from './ClientDevice';
 import type {
     SyncChange, SyncConflictReport, SyncVersion, SyncEntry,
 } from './SyncApi';
@@ -174,12 +174,13 @@ export type ClientVaultEntries = {
      */
     serverEntries: Map<RelativePath, SyncChange>;
     syncedEntries: Map<RelativePath, ClientLastSyncedEntry>;
+    sentEntries: Map<RelativePath, ClientSentEntry>;
     /** The device has never finished a sync, so its files can be much older than the server's. */
     isFirstSync: boolean;
 };
 
 export function comparePath({
-    localEntries, stateId, serverEntries, syncedEntries, isFirstSync,
+    localEntries, stateId, serverEntries, syncedEntries, sentEntries, isFirstSync,
 }: ClientVaultEntries, path: RelativePath): ClientPathPlan {
     const synced = syncedEntries.get(path);
     const hasServerLostData = synced !== undefined && synced.stateId !== stateId;
@@ -190,6 +191,9 @@ export function comparePath({
     const local = localEntries.get(path) ?? DELETED;
     const server = current?.entry ?? DELETED;
     const isLost = hasServerLostData && changed === undefined;
+    const sent = sentEntries.get(path);
+    const isOwnChange = sent?.stateId === stateId && areSameEntries(server, sent.entry);
+    const isReportSent = isOwnChange || (current !== synced && areSameEntries(local, server));
 
     return {
         path,
@@ -202,12 +206,12 @@ export function comparePath({
             : chooseTarget({
                 local,
                 server,
-                synced: synced?.entry ?? DELETED,
+                synced: isOwnChange ? server : synced?.entry ?? DELETED,
                 isFirstSync,
-                hasServerLostData,
+                hasServerLostData: hasServerLostData && !isOwnChange,
             }),
-        // A newer equal version means that the server has the upload with the report, and only its answer was lost.
-        unsentConflict: current !== synced && areSameEntries(local, server) ? null : synced?.unsentConflict ?? null,
+        // The server has the upload with the report, and only its answer was lost.
+        unsentConflict: isReportSent ? null : synced?.unsentConflict ?? null,
     };
 }
 
@@ -218,6 +222,7 @@ export function planSync(entries: ClientVaultEntries): ClientPathPlan[] {
         ...entries.localEntries.keys(),
         ...entries.serverEntries.keys(),
         ...entries.syncedEntries.keys(),
+        ...entries.sentEntries.keys(),
     ]);
 
     for (const path of paths) {
@@ -235,7 +240,7 @@ export function planSync(entries: ClientVaultEntries): ClientPathPlan[] {
         .filter((plan) => {
             const synced = entries.syncedEntries.get(plan.path);
 
-            return !isAlreadySynced(plan, {
+            return entries.sentEntries.has(plan.path) || !isAlreadySynced(plan, {
                 stateId: entries.stateId,
                 synced,
             });

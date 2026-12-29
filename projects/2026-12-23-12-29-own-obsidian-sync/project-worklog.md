@@ -1,5 +1,24 @@
 # Worklog
 
+## 2026-12-29 18:30 — Random tests, and a bug that they found (2.2g)
+
+Three devices edit, move and delete files and sync in a random order, with interruptions and losses on the server. At
+the end all devices must be equal, and only words that a user removed may be missing. The test runs 10 histories. By
+hand it ran 60,000 of them without a problem.
+
+**A bug that lost text, fixed (G12).** A device deletes or moves a file, the server saves the deletion, and its answer
+is lost. Then the user brings the file back. The next sync saw an unchanged file and a deletion on the server, and
+deleted the file again. In the same way an undone edit came back.
+
+Chosen by the agent: the device stores what it sends before it sends it. If the server has exactly this, it is the
+device's own change and not a change of another device.
+
+The bug is too rare for the 10 random histories, so it has its own tests.
+
+Not fixed, proposed as accepted (D22): after a loss on the server, a new file at the path of a lost one is synced and
+deleted. Then a device that still has the old file deletes it too. To avoid it, the server would have to tell the hash
+of each deleted file.
+
 ## 2026-12-29 18:05 — Interrupted syncs (2.2f, part 2), and what the server logs
 
 Decided by the owner: the logs must show everything that happens in the sync, with file names and without file

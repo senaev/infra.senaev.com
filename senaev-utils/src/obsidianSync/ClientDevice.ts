@@ -42,6 +42,15 @@ export type ClientLastSyncedEntry = {
     unsentConflict: SyncConflictReport | null;
 };
 
+/**
+ * What the device sent to the server without knowing yet that it was saved. When the server has exactly this, it is the
+ * device's own change. Otherwise a file that the user has restored since then would be deleted again.
+ */
+export type ClientSentEntry = {
+    stateId: string;
+    entry: SyncEntry;
+};
+
 /** What the sync remembers between its runs, stored on the device outside the vault. It must survive a restart. */
 export type ClientSyncState = {
     /** `null` before the first sync has finished. */
@@ -51,7 +60,10 @@ export type ClientSyncState = {
     readLastSyncedEntries: () => Promise<Map<RelativePath, ClientLastSyncedEntry>>;
     /** The base of the next merge. `null` when the last synced version was not a text that can be merged. */
     readLastSyncedText: (path: RelativePath) => Promise<string | null>;
+    /** It also deletes the sent entry of the path. */
     writeLastSyncedEntry: (path: RelativePath, lastSynced: ClientLastSyncedEntry & { text: string | null }) => Promise<void>;
+    readSentEntries: () => Promise<Map<RelativePath, ClientSentEntry>>;
+    writeSentEntry: (path: RelativePath, sent: ClientSentEntry) => Promise<void>;
 };
 
 /** Everything that the sync engine gets from the device. */
