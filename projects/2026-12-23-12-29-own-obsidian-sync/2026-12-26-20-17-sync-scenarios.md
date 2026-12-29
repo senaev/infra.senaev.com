@@ -1,0 +1,156 @@
+# Sync scenarios
+
+Every case that the sync must handle, from [README.md](README.md). Each one becomes at least one test,
+named by its number, in the step that is written next to its group. X, Y and Z are different contents,
+"—" is no file, and "last" is the last synced state of the device.
+
+After each scenario, unless it says otherwise: all devices and the server have the same files, a second
+sync does nothing, and no edit is lost without a report in the log.
+
+## A. One side changed (2.2c)
+
+| # | Last | Local | Server | Result |
+| --- | --- | --- | --- | --- |
+| A1 | X | X | X | Nothing |
+| A2 | X | X | Y | Download |
+| A3 | X | Y | X | Upload |
+| A4 | — | X | — | Upload a new file |
+| A5 | — | — | X | Download a new file |
+| A6 | X | X | deleted | Delete here |
+| A7 | X | — | X | Delete on the server |
+| A8 | X | Y | Y | The same edit on both sides: only the last synced state changes |
+| A9 | — | X | X | The same new file on both sides: the same |
+| A10 | X | — | deleted | Deleted on both sides: the same |
+| A11 | deleted | X | deleted | A file created again after its deletion: upload |
+| A12 | X | X, new modification time | X | Nothing is uploaded |
+| A13 | X | empty file | X | Upload: an empty file is not a deleted one |
+
+## B. Both sides changed (2.2d)
+
+| # | Last | Local | Server | Result |
+| --- | --- | --- | --- | --- |
+| B1 | X | Y | Z, a note, other lines | Merge, both edits stay |
+| B2 | X | Y | Z, a note, the same line | Merge, the dropped pieces are counted and logged |
+| B3 | X | empty | Z, a note | The side that is not empty wins, and the other way round |
+| B4 | — | Y | Z, a note, local under 3 minutes old | The server version |
+| B5 | — | Y | Z, a note, local older | The newer modification time |
+| B6 | X | Y | Z, `.json` in `.obsidian/` | Merge by top-level key, the server value wins |
+| B7 | X | Y | Z, any other file | The local version |
+| B8 | X | — | Z | Edited there, deleted here: the file comes back |
+| B9 | X | Y | deleted | Edited here, deleted there: the file comes back on the server |
+| B10 | X | Y | newer than what the device knows | `409`: get the change, merge, upload again |
+| B11 | X | Y | changes again during the repeat | It repeats until it succeeds, and no edit is lost |
+| B12 | X | Y on two offline devices, in both orders of connection | X | The second one merges |
+| B13 | X | invalid text (not UTF-8) in a `.md` file | Z | Not merged as text: the local version |
+
+## C. First sync of a device (2.2d)
+
+The device has no last synced state.
+
+| # | Local | Server | Result |
+| --- | --- | --- | --- |
+| C1 | empty vault | full | Download everything |
+| C2 | full | empty | Upload everything |
+| C3 | X | X | Nothing is sent |
+| C4 | Y, older | Z | The server version, also for a note |
+| C5 | Y, newer | Z | The local version, a note is not merged |
+| C6 | Y | deleted | The local version is uploaded |
+| C7 | the first sync stops halfway | | The next one is still a first sync, and it finishes |
+
+## D. The server lost data (2.2e)
+
+The state ID is new, and the device knows the old one.
+
+| # | Last | Local | Server | Result |
+| --- | --- | --- | --- | --- |
+| D1 | X | X | — | Upload. **It is never deleted here** |
+| D2 | X | Y | — | Upload Y |
+| D3 | X | — | — | Forget the path |
+| D4 | X | — | X | Download: a file is not deleted after a loss |
+| D5 | X | X | X | Nothing is sent, the new version is stored |
+| D6 | X | X | Y, newer | Download |
+| D7 | X | X | Y, older (an old device refilled the server) | Upload X |
+| D8 | X | Y, newer | X | Upload Y |
+| D9 | X | Y | Z | The usual conflict rules, so a note is merged |
+| D10 | X | X | deleted | Delete here: the server has a record of the deletion |
+| D11 | X | Y | deleted | Upload Y: a change wins over a deletion |
+| D12 | — | — | X | Download |
+
+Whole stories, each with several devices:
+
+| # | Story | Result |
+| --- | --- | --- |
+| D13 | Everything is lost. The device with the newest files connects first, then an old one | The newest files on both |
+| D14 | The same, but the old device connects first | The same |
+| D15 | One file is lost | Any device brings it back, and nothing else is sent |
+| D16 | A lost file is on no device | It stays lost, and nothing else changes |
+| D17 | A write for the old state arrives, and its version number also exists in the new state | `409`, nothing is overwritten |
+| D18 | Everything is lost again while a device refills the server | All files are there at the end |
+| D19 | A file was deleted before the loss, and an offline device still has it | The file comes back. Accepted: the server has no record of the deletion |
+| D20 | The new state already has a higher version than the one that the device knows | The device still gets every path |
+
+## E. Moves (2.2f)
+
+A move is a delete and a create with a known hash.
+
+| # | Case | Result |
+| --- | --- | --- |
+| E1 | A file is moved | The contents are not uploaded again |
+| E2 | A file is moved and edited | Uploaded at the new path, deleted at the old one |
+| E3 | Moved here, edited there | The moved file stays, and the edited one comes back at the old path |
+| E4 | Moved to different paths on two devices | Both paths stay |
+| E5 | A folder with files is moved | All files move, the old folder is deleted |
+| E6 | Two files swap their paths | Both have the right contents |
+| E7 | Only the letter case of the name changes | One file with the new name |
+| E8 | The connection is lost between the create and the delete | The delete is sent later, no contents are lost |
+
+## F. Folders (2.2c, conflicts in 2.2d)
+
+| # | Case | Result |
+| --- | --- | --- |
+| F1 | An empty folder is created or deleted | The same on the other side |
+| F2 | A new file in new nested folders | The folders are created first |
+| F3 | A folder with files is deleted | The files are deleted first, then the folder |
+| F4 | A folder is deleted there, a new file is in it here | The folder and the new file stay |
+| F5 | A folder on both sides | Nothing |
+| F6 | A local file, a folder on the server | The local file becomes `… (Conflicted copy)` |
+| F7 | A local folder, a file on the server | The server file is saved as `… (Conflicted copy)` |
+| F8 | F6 or F7 when the name of the copy is taken | The next free name |
+
+## G. Interrupted work (2.2f)
+
+| # | Case | Result |
+| --- | --- | --- |
+| G1 | No connection | Edits stay on the device and are sent later |
+| G2 | The answer to an upload is lost, but the server saved it | The repeat gets `409` with equal contents, no second version |
+| G3 | The same with a deletion | The same |
+| G4 | The app closes after some of the changes | The next sync asks from the last handled change |
+| G5 | The app closes after a download, before the last synced state is stored | Equal contents, no conflict |
+| G6 | The user edits a file while its new version arrives | The edit is not overwritten: the file is compared again |
+| G7 | The user edits a file while it is uploaded | The new edit goes with the next upload |
+| G8 | The user creates a file at a path where a download arrives | Not overwritten: conflict rules |
+| G9 | The server replaces a file between the list and the download of its contents | The device asks for the changes again |
+| G10 | One file always fails, for example a name that Android forbids | It is reported, all others sync, and the failed one is tried again next time |
+| G11 | The clock of a device is wrong | The rules that compare times can choose the wrong side, but the devices stay equal |
+
+## H. The disk of the server differs from the index (3.1)
+
+| # | Case | Result |
+| --- | --- | --- |
+| H1 | No difference | No new state ID, no log line |
+| H2 | One file is missing | Logged, its row is marked as lost and hidden from the devices, a new state ID. The next checks do not report it again |
+| H3 | Many files or all are missing | The same, and one new state ID for all |
+| H4 | The hash is different | The file on the disk stays and gets a new version. Logged with both hashes and both times |
+| H5 | The same size and time, but other contents | Found, because contents are compared |
+| H6 | A file that is not in the index | Logged and accepted as new |
+| H7 | An error while reading the disk | Nothing changes, the check fails and is reported |
+| H8 | A difference found by a normal read | The same as in the full check |
+| H9 | The store writes a file during the check | No false difference |
+| H10 | The service stopped after a write to the disk, before the index | Accepted as H4 or H6 |
+| H11 | The service stopped after a deletion in the index, before the disk | The deletion is finished |
+| H12 | A deleted path has a file with other contents | Accepted as a new file |
+| H13 | The index is empty or missing, the disk is full | Every file is added, a new state ID |
+| H14 | While `ob` runs, a file disappears | A deletion, logged, no alert |
+| H15 | While `ob` runs, a file is missing at start | Lost, as H2, no alert |
+| H16 | A device uploads a lost file | The row is normal again, and the alert ends |
+| H17 | No log line or alert has contents of a file, and the alert has no paths | |
