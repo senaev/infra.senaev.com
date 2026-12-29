@@ -35,7 +35,7 @@ function writeFile({
             type: 'file',
             file: createFile(hash),
             content: new TextEncoder().encode(`text of ${hash}`),
-            droppedPieces: null,
+            conflict: null,
         },
     });
 }

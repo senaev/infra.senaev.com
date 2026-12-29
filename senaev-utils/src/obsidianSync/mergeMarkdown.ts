@@ -1,61 +1,159 @@
-import { patchApply, patchMake } from 'diff-match-patch-es';
+import { diff3Merge, diffComm } from 'node-diff3';
 
 import type { UnsignedInteger } from '../types/Number/UnsignedInteger';
-import { MILLISECONDS_IN_MINUTE } from '../types/Time/const';
-import type { Milliseconds } from '../types/Time/Milliseconds';
-import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 
-/** A note this new is probably today's daily note, created from the template on two devices. */
-const NEW_FILE_AGE: Milliseconds = 3 * MILLISECONDS_IN_MINUTE;
+type ThreeVersions<T> = {
+    base: T;
+    local: T;
+    server: T;
+};
 
-export type MarkdownMerge =
-    | { result: 'take_server_version' }
-    | { result: 'keep_local_version' }
-    /** `droppedPieces`: how many pieces of the local change found no place in the server text. */
-    | { result: 'merged'; text: string; droppedPieces: UnsignedInteger };
+type MergedLines = {
+    lines: string[];
+    linesKeptTwice: UnsignedInteger;
+};
+
+/** Common lines once, and all different lines of both sides, the server ones first. */
+function keepLinesOfBoth(local: string[], server: string[]): MergedLines {
+    const lines: string[] = [];
+    let linesKeptTwice = 0;
+
+    for (const {
+        common, buffer1, buffer2,
+    } of diffComm(server, local)) {
+        if (common) {
+            lines.push(...common);
+            continue;
+        }
+
+        lines.push(...buffer1, ...buffer2);
+        linesKeptTwice += Math.min(buffer1.length, buffer2.length);
+    }
+
+    return {
+        lines,
+        linesKeptTwice,
+    };
+}
+
+/** The spaces are items too, so that the joined items give the same line. */
+function splitWords(line: string): string[] {
+    return line.split(/(\s+)/);
+}
+
+/** One line when the sides changed different words, otherwise both lines. */
+function mergeLine({
+    base, local, server,
+}: ThreeVersions<string>): MergedLines {
+    const localWords = splitWords(local);
+    const baseWords = splitWords(base);
+    const serverWords = splitWords(server);
+    const words: string[] = [];
+
+    for (const { ok } of diff3Merge(localWords, baseWords, serverWords)) {
+        if (!ok) {
+            return {
+                lines: [
+                    server,
+                    local,
+                ],
+                linesKeptTwice: 1,
+            };
+        }
+
+        words.push(...ok);
+    }
+
+    const line = words.join('');
+
+    return {
+        lines: [line],
+        linesKeptTwice: 0,
+    };
+}
+
+function mergeChangedLines({
+    base, local, server,
+}: ThreeVersions<string[]>): MergedLines {
+    // Only with equal numbers it is known which lines are versions of each other.
+    if (base.length !== local.length || base.length !== server.length) {
+        return keepLinesOfBoth(local, server);
+    }
+
+    const lines: string[] = [];
+    let linesKeptTwice = 0;
+
+    for (const [
+        index,
+        baseLine,
+    ] of base.entries()) {
+        const merged = mergeLine({
+            base: baseLine,
+            local: local[index] ?? '',
+            server: server[index] ?? '',
+        });
+
+        lines.push(...merged.lines);
+        linesKeptTwice += merged.linesKeptTwice;
+    }
+
+    return {
+        lines,
+        linesKeptTwice,
+    };
+}
+
+export type MergedText = {
+    text: string;
+    /** Lines that stayed in both versions, so the user has to clean up. */
+    linesKeptTwice: UnsignedInteger;
+};
 
 /**
- * Applies the local change of a note, from `baseText` to the local text, to the server text.
- *
- * A piece goes to the most similar place near its old one. So when the server no longer has that
- * place, the piece is dropped, or it changes a similar line nearby and is not counted.
+ * Merges two versions of a note so that no added or changed text is lost: `diff3` by lines, then by words.
+ * When both sides changed the same words, both lines stay.
  */
 export function mergeMarkdown({
-    baseText, local, server, now,
+    baseText, localText, serverText,
 }: {
     /** The last synced version. Empty when there is none, i.e. both sides created the note. */
     baseText: string;
-    local: { text: string; createdAt: UnixTimeMs; modifiedAt: UnixTimeMs };
-    server: { text: string; modifiedAt: UnixTimeMs };
-    now: UnixTimeMs;
-}): MarkdownMerge {
-    if (local.text === '') {
-        return { result: 'take_server_version' };
+    localText: string;
+    serverText: string;
+}): MergedText {
+    if (localText === '' || serverText === '') {
+        return {
+            text: localText || serverText,
+            linesKeptTwice: 0,
+        };
     }
 
-    if (server.text === '' || server.text === local.text || server.text === baseText) {
-        return { result: 'keep_local_version' };
-    }
+    const localLines = localText.split('\n');
+    const baseLines = baseText === '' ? [] : baseText.split('\n');
+    const serverLines = serverText.split('\n');
+    const lines: string[] = [];
+    let linesKeptTwice = 0;
 
-    if (baseText === '') {
-        const isNew = Math.abs(now - local.createdAt) < NEW_FILE_AGE;
-
-        if (isNew || server.modifiedAt > local.modifiedAt) {
-            return { result: 'take_server_version' };
+    for (const { ok, conflict } of diff3Merge(localLines, baseLines, serverLines)) {
+        if (ok) {
+            lines.push(...ok);
         }
 
-        return { result: 'keep_local_version' };
+        if (conflict) {
+            const merged = mergeChangedLines({
+                base: conflict.o,
+                local: conflict.a,
+                server: conflict.b,
+            });
+            const areOnlyAddedLines = baseText !== '' && conflict.o.length === 0;
+
+            lines.push(...merged.lines);
+            linesKeptTwice += areOnlyAddedLines ? 0 : merged.linesKeptTwice;
+        }
     }
 
-    const patches = patchMake(baseText, local.text);
-    const [
-        text,
-        applied,
-    ] = patchApply(patches, server.text) as [string, boolean[]];
-
     return {
-        result: 'merged',
-        text,
-        droppedPieces: applied.filter((isApplied) => !isApplied).length,
+        text: lines.join('\n'),
+        linesKeptTwice,
     };
 }

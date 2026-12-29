@@ -37,6 +37,16 @@ export type SyncChanges = {
     changes: SyncChange[];
 };
 
+/** What the device did with a file that changed on both sides. For the log and the alert of the server. */
+export type SyncConflictReport = {
+    type: 'merged_text';
+    /** The server raises an alert when it is not 0. */
+    linesKeptTwice: UnsignedInteger;
+    /** `null` when both sides created the file. */
+    lastSyncedHash: string | null;
+    localHash: string;
+};
+
 export type SyncWriteRequest = {
     path: RelativePath;
     /** The state that `replacedVersion` belongs to. */
@@ -44,8 +54,7 @@ export type SyncWriteRequest = {
     /** The version that the device has seen, or 0 for a new path. */
     replacedVersion: SyncVersion;
     change:
-        /** `droppedPieces` is for the log of the server. It is `null` when the file is not the result of a merge. */
-        | { type: 'file'; file: SyncFile; content: Uint8Array; droppedPieces: UnsignedInteger | null }
+        | { type: 'file'; file: SyncFile; content: Uint8Array; conflict: SyncConflictReport | null }
         | { type: 'folder' }
         | { type: 'deleted' };
 };

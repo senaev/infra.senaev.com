@@ -9,7 +9,7 @@ import type { ClientPathConflictResolution } from './choosePathConflictResolutio
 export type ClientSyncAction =
     | { type: 'uploaded' | 'downloaded'; path: RelativePath }
     | { type: 'deleted_here' | 'deleted_on_server'; path: RelativePath }
-    | { type: 'merged'; path: RelativePath; droppedPieces: UnsignedInteger }
+    | { type: 'merged'; path: RelativePath; linesKeptTwice: UnsignedInteger }
     | { type: 'conflict_resolved'; path: RelativePath; resolution: ClientPathConflictResolution }
     /** The server already had a newer version, so the device gets it and tries again. */
     | { type: 'upload_outdated'; path: RelativePath }

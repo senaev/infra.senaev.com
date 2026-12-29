@@ -351,7 +351,7 @@ sync working. A stage starts when the one before it works in production.
 **Stage 2. Sync engine** in senaev-utils. Not used yet.
 
 - [x] 2.1 The merge rules, with a test for each case of the table.
-- [ ] 2.1b The new merge of notes, instead of diff-match-patch and the 3-minute rule. In the types, a report of what
+- [x] 2.1b The new merge of notes, instead of diff-match-patch and the 3-minute rule. In the types, a report of what
   was kept twice replaces the dropped pieces.
 - [ ] 2.1c The merge of settings by key with the last synced version, plain text merged like notes, and a
   conflicted copy for any other file.
