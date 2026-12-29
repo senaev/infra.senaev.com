@@ -1,12 +1,12 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 
-export type SyncItem =
+export type ClientSyncItem =
     | { type: 'file'; modifiedAt: UnixTimeMs }
     | { type: 'folder' }
     | { type: 'deleted' };
 
-export type PathConflictResolution =
+export type ClientPathConflictResolution =
     | 'take_server_version'
     /** The local version stays, and is sent to the server. */
     | 'keep_local_version'
@@ -34,11 +34,11 @@ export function choosePathConflictResolution({
     path, local, server, isFirstSync,
 }: {
     path: RelativePath;
-    local: SyncItem;
-    server: SyncItem;
+    local: ClientSyncItem;
+    server: ClientSyncItem;
     /** Whether the device has never finished a sync, so its files can be much older than the server's. */
     isFirstSync: boolean;
-}): PathConflictResolution {
+}): ClientPathConflictResolution {
     // A change wins over a deletion.
     if (local.type === 'deleted') {
         return 'take_server_version';
