@@ -195,6 +195,17 @@ describe('family-calendar-create_event', () => {
                 title: 'A',
                 time: {
                     ...TIMED,
+                    start: '2027-03-28T02:30',
+                    end: '2027-03-28T03:30',
+                },
+            },
+            message: '"start" does not exist in the time zone Europe/Madrid: the clocks skip this time on that day',
+        },
+        {
+            args: {
+                title: 'A',
+                time: {
+                    ...TIMED,
                     firstDay: '2026-12-30',
                 },
             },

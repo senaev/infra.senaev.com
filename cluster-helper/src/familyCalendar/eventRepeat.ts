@@ -4,7 +4,7 @@ import { type DateString, dateStringToUtcDate } from 'senaev-utils/src/types/Tim
 import {
     getWeekdayCode, type Weekday, WEEKDAYS,
 } from 'senaev-utils/src/types/Time/Weekday/Weekday';
-import { formatDateInTimeZone } from 'senaev-utils/src/utils/Date/formatDateInTimeZone/formatDateInTimeZone';
+import { parseDateInTimeZone } from 'senaev-utils/src/utils/Date/parseDateInTimeZone/parseDateInTimeZone';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import type { FamilyCalendarEventTime } from './listFamilyCalendarEvents';
@@ -33,15 +33,11 @@ export type EventRepeat = {
 /** The end of the day as a UTC time, `20270630T215959Z`. */
 function endOfDayInUtc(day: DateString, timeZone: string): string {
     const endOfDay = `${day}T23:59:59`;
-    const toMoment = (offsetMoment: Date): Date => {
-        const offset = formatDateInTimeZone(offsetMoment, timeZone).slice(endOfDay.length);
+    const end = parseDateInTimeZone(endOfDay, timeZone);
 
-        return new Date(`${endOfDay}${offset}`);
-    };
-    // The first result can have the offset of the next day, when the clocks change then. It is at most
-    // some hours off, so the second one has the offset of the end of this day.
-    const almostEnd = toMoment(new Date(`${endOfDay}Z`));
-    const end = toMoment(almostEnd);
+    if (end === null) {
+        throw invalidArguments(`The day ${day} does not end at 23:59:59 in the time zone ${timeZone}`);
+    }
 
     return `${end.toISOString().slice(0, endOfDay.length).replaceAll(/[-:]/gu, '')}Z`;
 }
