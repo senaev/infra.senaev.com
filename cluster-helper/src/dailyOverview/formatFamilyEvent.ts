@@ -12,7 +12,7 @@ import { preventMentionLinks } from './preventMentionLinks';
 const MAX_VISIBLE_DESCRIPTION_LENGTH = 200;
 const MAX_VISIBLE_DESCRIPTION_LINES = 3;
 
-/** Telegram refuses a message over 32768 characters. The title links to the whole description. */
+/** One event must not fill the message. The title links to the whole description. */
 const MAX_DESCRIPTION_LENGTH = 2000;
 
 /** The part of the event on `day`, or `null` when it takes the whole day. */
