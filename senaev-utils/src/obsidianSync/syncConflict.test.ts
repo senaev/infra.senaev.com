@@ -11,7 +11,7 @@ import { syncVault } from './syncVault';
 import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
 import { doNothing, syncAfterChanges } from './test-utils/syncAfterChanges.test-util';
-import type { SyncApi } from './SyncApi';
+import type { SyncApi, SyncConflictReport } from './SyncApi';
 
 const SETTINGS_PATH = '.obsidian/app.json';
 
@@ -352,12 +352,96 @@ describe('syncConflict', () => {
 
         expect(actions).toEqual([
             'upload_outdated note.md',
-            'upload_outdated note.md',
-            'uploaded note.md',
-            'downloaded note.md',
             'merged note.md',
+            'upload_outdated note.md',
+            'merged note.md',
+            'uploaded note.md',
         ]);
         expect(contents).toEqual({ 'note.md': 'one, mac\ntwo, mac\nthree, phone' });
+    });
+
+    it.each([
+        {
+            name: 'a merge of texts',
+            path: 'note.md',
+            base: 'Meet on Monday',
+            macTexts: [
+                'Meet on Friday',
+                'Meet on Friday\nBring a cake',
+            ],
+            phoneText: 'Meet on Tuesday',
+            result: {
+                type: 'merged_texts',
+                linesKeptTwice: 1,
+            },
+        },
+        {
+            name: 'a lost setting',
+            path: SETTINGS_PATH,
+            base: '{"size":1,"theme":"light"}',
+            macTexts: [
+                '{"size":2,"theme":"light"}',
+                '{"size":4,"theme":"light"}',
+            ],
+            phoneText: '{"size":3,"theme":"dark"}',
+            result: {
+                type: 'merged_settings',
+                keysWithLostLocalValue: ['size'],
+            },
+        },
+    ])('sends the report of $name once, also after a lost connection and a newer change', async ({
+        path, base, macTexts, phoneText, result,
+    }) => {
+        const { server } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+        const results: (SyncConflictReport['result'] | undefined)[] = [];
+
+        mac.createFolder('.obsidian');
+        mac.edit({
+            path,
+            text: base,
+            modifiedAt: 1,
+        });
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, server);
+        phone.edit({
+            path,
+            text: phoneText,
+            modifiedAt: 2,
+        });
+
+        for (const [
+            index,
+            text,
+        ] of macTexts.entries()) {
+            mac.edit({
+                path,
+                text,
+                modifiedAt: 3 + index,
+            });
+            await syncVault(mac.device, server);
+            await syncVault(phone.device, {
+                ...server,
+                write: () => Promise.reject(new Error('No connection')),
+            });
+        }
+
+        await syncVault(phone.device, {
+            ...server,
+            write: (request) => {
+                results.push(request.change.type === 'file' ? request.change.conflict?.result : undefined);
+
+                return server.write(request);
+            },
+        });
+        await syncVault(mac.device, server);
+
+        const macContents = mac.getContents();
+        const phoneContents = phone.getContents();
+
+        expect(results).toEqual([result]);
+        expect(macContents).toEqual(phoneContents);
     });
 
     it('B13: keeps both files when a note is not a valid text', async () => {

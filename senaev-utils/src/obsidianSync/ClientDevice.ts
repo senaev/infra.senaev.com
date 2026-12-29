@@ -3,7 +3,7 @@ import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 
 import type { ClientSyncAction } from './ClientSyncAction';
 import type {
-    SyncLastHandledChange, SyncVersion, SyncEntry,
+    SyncConflictReport, SyncLastHandledChange, SyncVersion, SyncEntry,
 } from './SyncApi';
 
 export type ClientFile = {
@@ -35,6 +35,8 @@ export type ClientLastSyncedEntry = {
     version: SyncVersion;
     /** With the modification time of the file on this device: another time means that it must be read again. */
     entry: SyncEntry;
+    /** The file here is the result of a conflict. The report goes to the server with the next upload of the file. */
+    unsentConflict: SyncConflictReport | null;
 };
 
 /** What the sync remembers between its runs, stored on the device outside the vault. It must survive a restart. */

@@ -1,7 +1,9 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
 import type { ClientLastSyncedEntry } from './ClientDevice';
-import type { SyncVersion, SyncEntry } from './SyncApi';
+import type {
+    SyncChange, SyncConflictReport, SyncVersion, SyncEntry,
+} from './SyncApi';
 
 export type ClientPathPlan = {
     path: RelativePath;
@@ -10,6 +12,7 @@ export type ClientPathPlan = {
     serverVersion: SyncVersion;
     /** What both sides must have in the end. `null` is a conflict. */
     target: SyncEntry | null;
+    unsentConflict: SyncConflictReport | null;
 };
 
 const DELETED: SyncEntry = { type: 'deleted' };
@@ -39,7 +42,11 @@ function chooseTarget({
 function isAlreadySynced({
     local, server, serverVersion,
 }: ClientPathPlan, synced: ClientLastSyncedEntry | undefined): boolean {
-    if (synced?.version !== serverVersion || !areSameEntries(local, server) || !areSameEntries(local, synced.entry)) {
+    if (synced?.version !== serverVersion || synced.unsentConflict !== null) {
+        return false;
+    }
+
+    if (!areSameEntries(local, server) || !areSameEntries(local, synced.entry)) {
         return false;
     }
 
@@ -65,6 +72,7 @@ function keepParentFolders(plans: Map<RelativePath, ClientPathPlan>): void {
             server: DELETED,
             serverVersion: 0,
             target: DELETED,
+            unsentConflict: null,
         };
 
         if (plan.target?.type === 'folder') {
@@ -115,7 +123,7 @@ function getPhase({
 export type ClientVaultEntries = {
     localEntries: Map<RelativePath, SyncEntry>;
     /** Only the paths that changed after the last handled change. The others are as last synced. */
-    serverEntries: Map<RelativePath, ClientLastSyncedEntry>;
+    serverEntries: Map<RelativePath, SyncChange>;
     syncedEntries: Map<RelativePath, ClientLastSyncedEntry>;
 };
 
@@ -139,6 +147,9 @@ export function comparePath({
             server,
             synced: synced?.entry ?? DELETED,
         }),
+        // A newer equal version means that the server has the upload with the report, and only its answer was lost.
+        // In a conflict, the old report is joined with the new one.
+        unsentConflict: current === synced ? synced?.unsentConflict ?? null : null,
     };
 }
 

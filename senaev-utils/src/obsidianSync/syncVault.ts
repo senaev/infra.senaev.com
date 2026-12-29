@@ -21,11 +21,13 @@ async function readLocalEntries(fileSystem: ClientFileSystem, syncedEntries: Map
             continue;
         }
 
-        const synced = syncedEntries.get(item.path)?.entry;
+        const synced = syncedEntries.get(item.path);
+        // After a conflict, the last synced entry has the modification time of the server file.
+        const syncedEntry = synced?.unsentConflict === null ? synced.entry : null;
 
         // Reading every file would be too slow on a phone.
-        if (synced?.type === 'file' && synced.modifiedAt === item.modifiedAt) {
-            entries.set(item.path, synced);
+        if (syncedEntry?.type === 'file' && syncedEntry.modifiedAt === item.modifiedAt) {
+            entries.set(item.path, syncedEntry);
             continue;
         }
 
@@ -62,7 +64,7 @@ function mustDeletionWait(plan: ClientPathPlan, unfinishedPlans: ClientPathPlan[
     });
 }
 
-/** Returns whether the server had newer changes, so the sync must be repeated. */
+/** Returns whether it must be repeated at once: after a conflict, or when the server had newer changes. */
 async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boolean> {
     const {
         fileSystem, syncState, onAction,
@@ -89,7 +91,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
         stateId: lastChange.stateId,
     };
     const unfinishedPlans: ClientPathPlan[] = [];
-    let hasServerChanged = false;
+    let isRepeatNeeded = false;
 
     for (const plan of planSync(entries)) {
         if (mustDeletionWait(plan, unfinishedPlans)) {
@@ -102,22 +104,20 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
                 ? await syncConflict({
                     context,
                     plan,
-                    synced: syncedEntries.get(plan.path)?.entry ?? { type: 'deleted' },
+                    synced: syncedEntries.get(plan.path) ?? null,
                     isFirstSync: lastHandledChange === null,
                     comparePath: (path) => comparePath(entries, path),
                 })
                 : await syncPath(context, {
-                    plan,
+                    ...plan,
                     target: plan.target,
-                    newContent: null,
-                    conflict: null,
                 });
 
             if (result !== 'finished') {
                 unfinishedPlans.push(plan);
             }
 
-            hasServerChanged ||= result === 'server_changed';
+            isRepeatNeeded ||= result === 'repeat_now';
         } catch (error) {
             unfinishedPlans.push(plan);
             onAction({
@@ -132,7 +132,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
         await syncState.writeLastHandledChange(lastChange);
     }
 
-    return hasServerChanged;
+    return isRepeatNeeded;
 }
 
 /** One sync of the whole vault. What it cannot finish stays for the next one. */

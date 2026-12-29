@@ -81,6 +81,10 @@ For example, the Mac and the phone both have version 10 of a note and edit it of
 3. The phone downloads version 11, merges it with its own edit, and replaces version 11.
 4. The server saves the result as version 12, and the Mac downloads it. Both have both edits.
 
+A merged file has no upload of its own kind. The phone saves it in the vault and stores version 11 as the last synced
+one. Now it is a usual local edit of version 11, and the next comparison sends it, like a rebase in Git. A
+`… (Conflicted copy)` is sent in the same way, as a usual new file.
+
 ## Reconciliation
 
 For each path the device compares three states: **local**, **server** and **last synced**.
@@ -158,7 +162,8 @@ one side removed goes.
 ## When something is kept twice
 
 Sometimes the user has to clean up after a conflict: both versions of a line stayed, or there is a new
-`… (Conflicted copy)`. The device reports this to the server together with the upload of the result. Then the server:
+`… (Conflicted copy)`. The device reports this to the server together with the upload of the result, and
+remembers the report until then, also after a restart. Then the server:
 
 - **logs** the path, the device, the kind of conflict, the number of lines kept twice, and the hashes of the last
   synced, the local, the server and the resulting version;

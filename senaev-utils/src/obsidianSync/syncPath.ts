@@ -6,7 +6,7 @@ import { hashFileContent } from './hashFileContent';
 import { areSameEntries, type ClientPathPlan } from './planSync';
 import type { ClientFileSystem, ClientDevice } from './ClientDevice';
 import type {
-    SyncEntry, SyncApi, SyncConflictReport,
+    SyncEntry, SyncFile, SyncApi,
 } from './SyncApi';
 
 export type ClientSyncContext = {
@@ -15,8 +15,8 @@ export type ClientSyncContext = {
     stateId: string;
 };
 
-/** After a change on one of the sides, the path must be compared again. */
-export type ClientPathResult = 'finished' | 'local_changed' | 'server_changed';
+/** `repeat_later` is for a file that is changing right now, e.g. because the user is typing. */
+export type ClientPathResult = 'finished' | 'repeat_now' | 'repeat_later';
 
 /** Returns `null` when the file is not the planned one anymore, e.g. because the user is typing. */
 export async function readPlannedContent({
@@ -57,7 +57,7 @@ async function changeLocalPath({
     fileSystem: ClientFileSystem;
     path: RelativePath;
     local: SyncEntry;
-    target: SyncEntry;
+    target: { type: 'folder' } | { type: 'deleted' } | SyncFile;
     content: Uint8Array | null;
 }): Promise<boolean> {
     const replaced = local.type === 'file'
@@ -98,35 +98,26 @@ async function changeLocalPath({
     return local.type !== 'folder' || fileSystem.deleteFolder(path);
 }
 
-/**
- * Brings both sides to the target. The server is first: when it refuses the change, the device still has its own
- * version, and the next comparison starts from it.
- */
+/** Brings both sides to the target. */
 export async function syncPath({
     device, server, stateId,
-}: ClientSyncContext, {
-    plan, target, newContent, conflict,
-}: {
-    plan: ClientPathPlan;
-    target: SyncEntry;
-    /** The content of the target when neither side has it at this path. */
-    newContent: Uint8Array | null;
-    /** It is sent also when the server already has the target. */
-    conflict: SyncConflictReport | null;
-}): Promise<ClientPathResult> {
-    const { path, local } = plan;
+}: ClientSyncContext, plan: ClientPathPlan & { target: SyncEntry }): Promise<ClientPathResult> {
+    const {
+        path, local, target, unsentConflict,
+    } = plan;
     const {
         fileSystem, syncState, onAction,
     } = device;
+    const isReportNeeded = target.type === 'file' && unsentConflict !== null;
     const isLocalReady = areSameEntries(local, target);
-    const isServerReady = areSameEntries(plan.server, target);
+    const isServerReady = areSameEntries(plan.server, target) && !isReportNeeded;
     let version = plan.serverVersion;
-    let content = newContent;
+    let content: Uint8Array | null = null;
 
     // A text is also needed as the base of the next merge.
     const isContentNeeded = !isLocalReady || !isServerReady || getMergeType(path) !== null;
 
-    if (target.type === 'file' && content === null && isContentNeeded) {
+    if (target.type === 'file' && isContentNeeded) {
         content = isLocalReady
             ? await readPlannedContent({
                 fileSystem,
@@ -136,39 +127,8 @@ export async function syncPath({
             : await server.readContent(target.hash);
 
         if (content === null) {
-            return 'local_changed';
+            return 'repeat_later';
         }
-    }
-
-    if (!isServerReady || conflict !== null) {
-        const written = await server.write({
-            path,
-            stateId,
-            replacedVersion: version,
-            change: target.type === 'file' && content !== null
-                ? {
-                    type: 'file',
-                    file: target,
-                    content,
-                    conflict,
-                }
-                : { type: target.type === 'folder' ? 'folder' : 'deleted' },
-        });
-
-        if (written.result === 'outdated') {
-            onAction({
-                type: 'upload_outdated',
-                path,
-            });
-
-            return 'server_changed';
-        }
-
-        version = written.version;
-        onAction({
-            type: target.type === 'deleted' ? 'deleted_on_server' : 'uploaded',
-            path,
-        });
     }
 
     if (!isLocalReady) {
@@ -179,7 +139,7 @@ export async function syncPath({
             target,
             content,
         })) {
-            return 'local_changed';
+            return 'repeat_later';
         }
 
         onAction({
@@ -188,10 +148,42 @@ export async function syncPath({
         });
     }
 
+    if (!isServerReady) {
+        const written = await server.write({
+            path,
+            stateId,
+            replacedVersion: version,
+            change: target.type === 'file' && content !== null
+                ? {
+                    type: 'file',
+                    file: target,
+                    content,
+                    conflict: unsentConflict,
+                }
+                : { type: target.type === 'folder' ? 'folder' : 'deleted' },
+        });
+
+        if (written.result === 'outdated') {
+            onAction({
+                type: 'upload_outdated',
+                path,
+            });
+
+            return 'repeat_now';
+        }
+
+        version = written.version;
+        onAction({
+            type: target.type === 'deleted' ? 'deleted_on_server' : 'uploaded',
+            path,
+        });
+    }
+
     await syncState.writeLastSyncedEntry(path, {
         version,
         entry: target,
         text: content === null ? null : decodeMergeableText(path, content),
+        unsentConflict: null,
     });
 
     return 'finished';
