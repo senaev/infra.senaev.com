@@ -26,6 +26,7 @@ function createFakeVault(initial: DiaryTrackingItemsState) {
                 ...change,
             };
         },
+        createMissingDailyNote: vi.fn<DiaryTrackingItemsVault['createMissingDailyNote']>(() => Promise.resolve()),
         getDiaryTrackingItems: vi.fn<DiaryTrackingItemsVault['getDiaryTrackingItems']>(() => {
             const copy = structuredClone(state);
 
@@ -125,6 +126,41 @@ describe('send', () => {
         expect(keyboard).toHaveLength(4);
         expect(keyboard?.[0]?.[0]?.text).toBe('Mood');
         expect(keyboard?.[3]?.[0]?.text).toBe('✅ Energy: 4/10');
+        expect(vault.state().messageId).toBe(77);
+    });
+
+    it('creates a missing daily note first, then asks for its empty scores', async () => {
+        const vault = createFakeVault({
+            date: DATE,
+            messageId: null,
+            items: [],
+        });
+
+        // The new note gets the empty scores of the day from the template.
+        vault.createMissingDailyNote.mockImplementationOnce(() => {
+            vault.setState({
+                items: [
+                    {
+                        id: MOOD,
+                        name: 'Mood',
+                        value: null,
+                    },
+                ],
+            });
+
+            return Promise.resolve();
+        });
+
+        const reminder = createDiaryTrackingItemsReminder({
+            vault,
+            chat,
+        });
+
+        const result = await reminder.send(DATE);
+
+        expect(result.status).toBe('sent');
+        expect(vault.createMissingDailyNote).toHaveBeenCalledExactlyOnceWith(DATE);
+        expect(chat.send).toHaveBeenCalledOnce();
         expect(vault.state().messageId).toBe(77);
     });
 

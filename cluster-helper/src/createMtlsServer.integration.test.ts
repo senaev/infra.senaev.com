@@ -27,6 +27,7 @@ const diaryTrackingItemsNoteChanged = vi.fn<DiaryTrackingItemsReminder['noteChan
 const obsidianSyncApi = {
     getMilestones: vi.fn(),
 };
+const familyCalendarApi = { listEvents: vi.fn() };
 
 vi.mock('senaev-utils/src/utils/TelegramApi/sendTelegramMessage', () => {
     return { sendTelegramMessage };
@@ -150,6 +151,7 @@ beforeAll(async () => {
         credentials: new Signal(parseTlsCredentials(serverFiles)),
         alertingHeartbeatMonitor: { recordHeartbeat },
         obsidianSyncApi,
+        familyCalendarApi,
         jobSearchRound: { start: startJobSearchRound },
         diaryTrackingItemsReminder: {
             send: sendDiaryTrackingItems,
@@ -191,10 +193,7 @@ beforeEach(() => {
     sendTelegramMessage.mockReset().mockResolvedValue(undefined);
     handleAlertmanagerWebhook.mockReset();
     recordHeartbeat.mockReset();
-    sendDailyOverview.mockReset().mockResolvedValue({
-        messageId: 7,
-        text: 'overview',
-    });
+    sendDailyOverview.mockReset().mockResolvedValue({ messageId: 7 });
     startJobSearchRound.mockReset().mockResolvedValue(undefined);
     sendDiaryTrackingItems.mockReset().mockResolvedValue({
         status: 'sent',
@@ -382,7 +381,11 @@ describe('the mTLS server of cluster-helper', () => {
         const response = await n8nClient.fetch('/send-daily-overview?date=2026-12-03', { method: 'GET' });
 
         expect(response.status).toBe(200);
-        expect(sendDailyOverview).toHaveBeenCalledExactlyOnceWith(obsidianSyncApi, '2026-12-03');
+        expect(sendDailyOverview).toHaveBeenCalledExactlyOnceWith({
+            obsidianSyncApi,
+            familyCalendarApi,
+            date: '2026-12-03',
+        });
     });
 
     it('starts a job search round for n8n', async () => {

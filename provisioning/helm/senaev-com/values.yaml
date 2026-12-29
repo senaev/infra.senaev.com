@@ -240,6 +240,8 @@ llmWorkspaces:
       mcp:
         datadog:
           url: https://mcp.datadoghq.eu/v1/mcp?toolsets=core,software-delivery
+        family-calendar:
+          url: https://mcp.senaev.com/family-calendar
         grafana:
           url: https://mcp.senaev.com/grafana
         node-shell:

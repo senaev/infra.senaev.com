@@ -2,7 +2,33 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { isDateString } from './DateString';
+import { isDateString, shiftDateString } from './DateString';
+
+describe('shiftDateString', () => {
+    it.each([
+        {
+            day: '2026-12-31',
+            days: 1,
+            expected: '2027-01-01',
+        },
+        {
+            day: '2028-03-01',
+            days: -1,
+            expected: '2028-02-29',
+        },
+        {
+            day: '2026-12-30',
+            days: 0,
+            expected: '2026-12-30',
+        },
+    ])('shifts $day by $days days to $expected', ({
+        day, days, expected,
+    }) => {
+        const shifted = shiftDateString(day, days);
+
+        expect(shifted).toBe(expected);
+    });
+});
 
 describe('isDateString', () => {
     it('accepts a YYYY-MM-DD of a day that exists', () => {
