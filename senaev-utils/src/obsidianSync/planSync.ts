@@ -83,21 +83,30 @@ function getDepth({ path }: ClientPathPlan): number {
 }
 
 /**
- * New folders, then files, then deleted files, then deleted folders. So a folder exists before its files and
- * is empty before its deletion, and a moved file is at its new path before the old one is deleted.
+ * The order of the work. A folder exists before its files and is empty before its deletion, and a moved file is
+ * at its new path before the old one is deleted.
  */
+const PHASES = {
+    createFolders: 0,
+    writeFiles: 1,
+    deleteFiles: 2,
+    deleteFolders: 3,
+} as const;
+
+type Phase = typeof PHASES[keyof typeof PHASES];
+
 function getPhase({
     local, server, target,
-}: ClientPathPlan): number {
+}: ClientPathPlan): Phase {
     if (target?.type === 'folder') {
-        return 0;
+        return PHASES.createFolders;
     }
 
     if (local.type === 'folder' || server.type === 'folder') {
-        return 3;
+        return PHASES.deleteFolders;
     }
 
-    return target?.type === 'deleted' ? 2 : 1;
+    return target?.type === 'deleted' ? PHASES.deleteFiles : PHASES.writeFiles;
 }
 
 /** Compares the three states of every path. The result is in the order of the work, without what is in sync. */
@@ -149,6 +158,6 @@ export function planSync({
             const phase = getPhase(a);
             const depthDifference = getDepth(a) - getDepth(b);
 
-            return phase - getPhase(b) || (phase === 3 ? -depthDifference : depthDifference);
+            return phase - getPhase(b) || (phase === PHASES.deleteFolders ? -depthDifference : depthDifference);
         });
 }
