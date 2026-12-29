@@ -1,6 +1,7 @@
 import type { UnsignedInteger } from '../types/Number/UnsignedInteger';
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
+import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 
 // Type names in this folder: `Client…` is only for the client, `Server…` only for the server, `Sync…` for both.
 
@@ -9,8 +10,7 @@ export type SyncVersion = UnsignedInteger;
 
 export type SyncFile = {
     type: 'file';
-    /** SHA-256 of the content. */
-    hash: string;
+    hash: Sha256Hash;
     createdAt: UnixTimeMs;
     modifiedAt: UnixTimeMs;
 };
@@ -40,8 +40,8 @@ export type SyncChanges = {
 /** What the device did with a file that changed on both sides. For the log and the alert of the server. */
 export type SyncConflictReport = {
     /** `null` when both sides created the file. */
-    lastSyncedHash: string | null;
-    localHash: string;
+    lastSyncedHash: Sha256Hash | null;
+    localHash: Sha256Hash;
     result:
         /** The server raises an alert when `linesKeptTwice` is not 0. */
         | { type: 'merged_texts'; linesKeptTwice: UnsignedInteger }
@@ -74,6 +74,6 @@ export type SyncWriteResponse =
 export type SyncApi = {
     /** `null` asks for every path. */
     getChanges: (after: SyncLastHandledChange | null) => Promise<SyncChanges>;
-    readContent: (hash: string) => Promise<Uint8Array>;
+    readContent: (hash: Sha256Hash) => Promise<Uint8Array>;
     write: (request: SyncWriteRequest) => Promise<SyncWriteResponse>;
 };

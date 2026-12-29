@@ -1,4 +1,5 @@
 import type { RelativePath } from '../types/Path/RelativePath';
+import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 
 import { getMergeType } from './choosePathConflictResolution';
 import { hashFileContent } from './hashFileContent';
@@ -56,7 +57,7 @@ async function readPlannedContent({
 }: {
     fileSystem: ClientFileSystem;
     path: RelativePath;
-    hash: string;
+    hash: Sha256Hash;
 }): Promise<Uint8Array | null> {
     const file = await fileSystem.readFile(path);
 

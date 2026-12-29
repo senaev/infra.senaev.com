@@ -3,13 +3,14 @@ import {
 } from 'vitest';
 
 import type { RelativePath } from '../../types/Path/RelativePath';
+import type { Sha256Hash } from '../../utils/crypto/sha256/Sha256Hash';
 import type {
     SyncVersion, SyncWriteResponse, SyncFile, SyncApi,
 } from '../SyncApi';
 
 import { createMemorySyncServer } from './createMemorySyncServer.test-util';
 
-function createFile(hash: string): SyncFile {
+function createFile(hash: Sha256Hash): SyncFile {
     return {
         type: 'file',
         hash,
@@ -25,7 +26,7 @@ function writeFile({
     path: RelativePath;
     stateId: string;
     replacedVersion: SyncVersion;
-    hash: string;
+    hash: Sha256Hash;
 }): Promise<SyncWriteResponse> {
     return server.write({
         path,

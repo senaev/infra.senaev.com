@@ -1,4 +1,5 @@
 import type { RelativePath } from '../../types/Path/RelativePath';
+import type { Sha256Hash } from '../../utils/crypto/sha256/Sha256Hash';
 import type {
     SyncChange, SyncVersion, SyncWriteRequest, SyncWriteResponse, SyncApi,
 } from '../SyncApi';
@@ -14,7 +15,7 @@ export type MemorySyncServer = {
 /** A sync server that keeps everything in memory and follows the rules of the real one. */
 export function createMemorySyncServer(): MemorySyncServer {
     const changes = new Map<RelativePath, SyncChange>();
-    const contents = new Map<string, Uint8Array>();
+    const contents = new Map<Sha256Hash, Uint8Array>();
     let lastVersion: SyncVersion = 0;
     let stateNumber = 1;
 
