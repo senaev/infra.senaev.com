@@ -23,7 +23,7 @@ export type MemorySyncClient = {
     takeReadPaths: () => RelativePath[];
 };
 
-/** A device with its vault and its storage in memory. */
+/** A device with its files and its sync state in memory. */
 export function createMemorySyncClient(): MemorySyncClient {
     /** `null` is a folder. */
     const vaultItems = new Map<RelativePath, ClientFile | null>();
