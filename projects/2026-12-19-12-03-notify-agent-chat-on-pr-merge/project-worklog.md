@@ -13,6 +13,8 @@ minute. Codex queued a second message with `--resume` at 08:34:28. The same chat
 08:34:33.580  assistant  FLAMINGO
 ```
 
+The user confirmed that the messages and the answer appeared in the ChatGPT app.
+
 Use `codex queue --resume` for notifications so an open or unloaded chat can handle them. This test
 sent messages after the new daemon was ready. It did not test delivery during the restart itself.
 
