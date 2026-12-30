@@ -109,6 +109,19 @@ It works for both agents, also for the checks and the Codex review of a pull req
     silent, so an agent still needs a time limit. Tested with a real pull request, which also changed
     the wording of all messages (PR [#672](https://github.com/senaev/infra.senaev.com/pull/672)).
 14. ✅ The same for Codex: [Messages to Codex chats](#messages-to-codex-chats).
+15. A deploy that a newer commit replaced is `deploy-skipped`, not cancelled or failed. A newer commit
+    stops a deploy in two ways:
+    - the run still waits for the one before it: GitHub cancels it;
+    - the run already built its images: "Reject superseded revisions" in `sync-provisioning` failed it,
+      so the chat got "Deploy failed".
+
+    Now that step cancels its own run, so both end `cancelled`, and cluster-helper reads every
+    cancelled deploy as skipped: a deploy cancelled by hand is rare, and the next deploy includes its
+    changes too. The second case also posts "⏭️ skipped" to the cluster Telegram chat from the
+    workflow. The first has no Telegram message, because no job of the run starts; cluster-helper does
+    not post it either, because the deploy messages must not depend on it.
+    - cluster-helper: PR [#724](https://github.com/senaev/infra.senaev.com/pull/724).
+    - The user changes `deploy.yml` and the `notify-telegram` action.
 
 ## Messages to Codex chats
 

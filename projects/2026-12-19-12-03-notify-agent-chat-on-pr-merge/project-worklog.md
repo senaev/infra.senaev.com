@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-30 16:51 — A replaced deploy is reported as skipped
+
+A newer commit on `main` can stop a deploy. When the run had already built its images, the step
+"Reject superseded revisions" failed it, and the chat got "❌ Deploy failed". Step 15 of the plan:
+the step cancels its own run instead, cluster-helper names a cancelled deploy `deploy-skipped`, and
+the workflow posts "⏭️ skipped" to the cluster Telegram chat. The user decided that cluster-helper
+does not post deploy messages to Telegram, because it may be down during a deploy, so a run that
+GitHub cancels while it waits still has no Telegram message.
+
 ## 2026-12-30 11:17 — Claude Code chats still get their messages; project done
 
 Since the deploy of #711, cluster-helper chooses the agent by the marker. No Claude Code chat had a
