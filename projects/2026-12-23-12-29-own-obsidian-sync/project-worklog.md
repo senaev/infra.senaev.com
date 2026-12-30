@@ -1,5 +1,33 @@
 # Worklog
 
+## 2026-12-30 15:05 — One place for all the requests, and the download stays by hash
+
+Decided by the owner:
+
+- A device downloads a file by its hash, so the server compares the hash and the device does not. For a short time the
+  request was by the path of the file, with the comparison on the device. That was not merged.
+- All the requests are in one function, `registerSyncRoutes`.
+
+The agent put the hash in the query, `GET /obsidian-sync/files?hash=<hash>`, so reading, writing and deleting a file
+have the same path.
+
+## 2026-12-30 11:35 — The paths of the requests have simpler names
+
+Decided by the owner: the path is `/obsidian-sync/` instead of `/sync/v1/`, without a version. Nobody calls these
+requests yet, so nothing else changes.
+
+Decided by the owner: no separate host `sync.senaev.com`. The requests use the existing `api.senaev.com`. Traefik can
+send one path of a host to another service, so `/obsidian-sync/` goes directly to `obsidian-sync`, and the other paths
+still go to `cluster-helper`.
+
+## 2026-12-30 11:20 — A device downloads a file (3.2c, second part)
+
+The server finds the path in the index by the hash and sends the file.
+
+Chosen by the agent: the server reads the whole file into memory and compares its hash before it sends anything. The
+plan had a stream. But a stream sends the first bytes before the hash is known, so the device could get a half-written
+file of `ob` and would have to find it itself. The whole vault is 70 MB, so one file in memory is no problem.
+
 ## 2026-12-30 10:20 — A device gets the list of changes (3.2c, first part)
 
 `GET /sync/v1/changes` answers at once when there is something new, and otherwise waits up to 25 seconds for a change.

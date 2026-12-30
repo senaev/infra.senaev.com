@@ -117,7 +117,7 @@ are well known:
 Obsidian + Senaev Personal Tools (each device)
         │ HTTPS, shared bearer token
         ▼
-Traefik (hetzner), host sync.senaev.com, only /sync/v1/
+Traefik (hetzner), existing host api.senaev.com, only /obsidian-sync/
         │ mTLS, the existing port 8443
         ▼
 obsidian-sync
@@ -263,12 +263,12 @@ send it back. This ends with `ob`. Until 3.2a, the same is true for the deletion
 
 ### Protocol
 
-Plain HTTP requests, versioned by the path `/sync/v1/`:
+Plain HTTP requests under the path `/obsidian-sync/`, which has no version:
 
 | Request | Purpose |
 | --- | --- |
 | `GET /changes?stateId=<id>&since=<version>` | The last change of each path after a version. Without parameters, or with another state ID: every path at once. With nothing new, it waits up to 25 s (long polling), so a change arrives almost at once |
-| `GET /blobs/<hash>` | File contents |
+| `GET /files?hash=<hash>` | The contents of the file with this hash |
 | `PUT /files`, `DELETE /files` | Write or delete with the state ID and the replaced version |
 
 Each request also has `device=<name>` in the query, for the logs. It is not a header, because a header cannot have
@@ -280,9 +280,13 @@ keeps the token in a header, and needs no reconnect protocol.
 A move is a delete plus a create, and the contents are sent again. Not sending them would be only an optimization,
 so the owner skipped it for now.
 
-**File size has no limit** on the server: uploads and downloads are streams. A phone still holds a
-whole file in memory while it syncs, so a file of some hundred MB can fail there. The owner accepts
-this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB limit.
+**File size has no limit.** A download is not a stream: the server reads the whole file and compares its hash before it
+sends anything, so a device never gets other contents than it asked for. A phone also holds a whole file in memory
+while it syncs, so a file of some hundred MB can fail there. The owner accepts this: the alert for files over 10 MB is
+enough. The MCP tools keep their 25 MB limit.
+
+When the file has changed since the device got the list, the server answers `409`, or `404` when no file has this hash
+now. The device asks for the changes again and does not compare hashes itself.
 
 ### Client, in the plugin
 
@@ -328,7 +332,7 @@ sync server".
   vault and is synced.
 - The token gives read and write access to the whole vault from the internet. So: a constant-time
   check, a limit on failed attempts, a Telegram alert on them, and no file contents or tokens in logs.
-- `obsidian-sync` adds Traefik to its allowed callers for the `/sync/v1/` scope only. The other
+- `obsidian-sync` adds Traefik to its allowed callers for the `/obsidian-sync/` scope only. The other
   routes stay closed to it.
 
 ### After a new state ID
@@ -437,9 +441,9 @@ sync working. A stage starts when the one before it works in production.
 - [ ] 3.2 The changes and the protocol, with a [log line](#logs-of-the-server) for each event:
   - [x] 3.2a The vault store updates the index with each write, for every feature of the service.
   - [x] 3.2b The vault store reads a file again when it changed during the reading.
-  - [ ] 3.2c A device receives. The requests are not registered in the service before 4.3:
+  - [x] 3.2c A device receives. The requests are not registered in the service before 4.3:
     - [x] The list of changes.
-    - [ ] The contents of a file.
+    - [x] The contents of a file.
   - [ ] 3.2d A device sends files, folders and deletions, and the server rejects outdated ones.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
