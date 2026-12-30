@@ -120,7 +120,7 @@ It works for both agents, also for the checks and the Codex review of a pull req
     changes too. The second case also posts "⏭️ skipped" to the cluster Telegram chat from the
     workflow. The first has no Telegram message, because no job of the run starts; cluster-helper does
     not post it either, because the deploy messages must not depend on it.
-    - cluster-helper and `AGENTS.md`: PR [#724](https://github.com/senaev/infra.senaev.com/pull/724).
+    - cluster-helper: PR [#724](https://github.com/senaev/infra.senaev.com/pull/724).
     - The user changes `deploy.yml` and the `notify-telegram` action.
 
 ## Messages to Codex chats
