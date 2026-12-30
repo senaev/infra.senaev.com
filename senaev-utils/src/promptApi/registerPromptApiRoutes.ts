@@ -21,7 +21,7 @@ export function registerPromptApiRoutes({
         if (promptRequest === undefined) {
             return reply.code(400).send({
                 status: 'error',
-                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>", "jsonSchema": <an optional JSON Schema object>, "sessionId": "<an optional session UUID>", "model": "<an optional model>", "reasoningEffort": "<an optional ${PROMPT_REASONING_EFFORTS.join(' | ')}>", "withoutTools": <an optional boolean> }`,
+                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>", "jsonSchema": <an optional JSON Schema object>, "sessionId": "<an optional session UUID>", "model": "<an optional model>", "reasoningEffort": "<an optional ${PROMPT_REASONING_EFFORTS.join(' | ')}>", "toolsEnabled": <an optional boolean> }`,
             });
         }
 
@@ -39,7 +39,7 @@ export function registerPromptApiRoutes({
             inExistingSession: promptRequest.sessionId !== undefined,
             model: promptRequest.model,
             reasoningEffort: promptRequest.reasoningEffort,
-            withoutTools: promptRequest.withoutTools,
+            toolsEnabled: promptRequest.toolsEnabled,
         }, '🆕 Running a prompt');
 
         // The caller dropped the request, for example on its restart: nobody would read the

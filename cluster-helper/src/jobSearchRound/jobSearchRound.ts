@@ -59,7 +59,7 @@ export function createJobSearchRound({
             sessionId: undefined,
             model: undefined,
             reasoningEffort: undefined,
-            withoutTools: false,
+            toolsEnabled: true,
         }, signal);
     }
 

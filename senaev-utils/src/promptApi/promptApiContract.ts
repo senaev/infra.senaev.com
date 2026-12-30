@@ -52,10 +52,10 @@ export type PromptApiRequest = {
     /** The reasoning effort of the run instead of the effort of the container. */
     reasoningEffort: PromptReasoningEffort | undefined;
     /**
-     * The prompt only needs an answer: the run gets no tools, MCP servers or connectors. For a
-     * prompt with text from outside, such as a Telegram message.
+     * `false` when the prompt only needs an answer: the run gets no tools, MCP servers or
+     * connectors. For a prompt with text from outside, such as a Telegram message.
      */
-    withoutTools: boolean;
+    toolsEnabled: boolean;
 };
 
 export type PromptRunResult = {
@@ -78,20 +78,20 @@ export function parsePromptApiRequest(body: unknown): PromptApiRequest | undefin
     }
 
     const {
-        prompt, jsonSchema, sessionId, model, reasoningEffort, withoutTools,
+        prompt, jsonSchema, sessionId, model, reasoningEffort, toolsEnabled,
     } = body;
     const isPromptValid = isString(prompt) && prompt.trim() !== '' && prompt.length <= MAX_PROMPT_LENGTH;
     const isSchemaValid = jsonSchema === undefined || isObject(jsonSchema);
     const isSessionIdValid = sessionId === undefined || isUuid(sessionId);
     const isModelValid = model === undefined || isModel(model);
     const isReasoningEffortValid = reasoningEffort === undefined || isReasoningEffort(reasoningEffort);
-    const isWithoutToolsValid = withoutTools === undefined || isBoolean(withoutTools);
+    const isToolsEnabledValid = toolsEnabled === undefined || isBoolean(toolsEnabled);
 
     if (!isPromptValid || !isSchemaValid || !isSessionIdValid) {
         return undefined;
     }
 
-    if (!isModelValid || !isReasoningEffortValid || !isWithoutToolsValid) {
+    if (!isModelValid || !isReasoningEffortValid || !isToolsEnabledValid) {
         return undefined;
     }
 
@@ -101,6 +101,6 @@ export function parsePromptApiRequest(body: unknown): PromptApiRequest | undefin
         sessionId,
         model,
         reasoningEffort,
-        withoutTools: withoutTools ?? false,
+        toolsEnabled: toolsEnabled ?? true,
     };
 }

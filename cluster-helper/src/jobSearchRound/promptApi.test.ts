@@ -12,7 +12,7 @@ const X_REQUEST: PromptApiRequest = {
     sessionId: undefined,
     model: undefined,
     reasoningEffort: undefined,
-    withoutTools: false,
+    toolsEnabled: true,
 };
 
 /** A client whose `/run` answers with `status` and `body`, as JSON unless it is a string. */
@@ -41,7 +41,7 @@ describe('createPromptApi', () => {
             sessionId: '98c99010-0d60-436d-b52a-4b126a0b7fd3',
             model: 'gpt-6-luna',
             reasoningEffort: 'low',
-            withoutTools: true,
+            toolsEnabled: false,
         }, signal);
 
         expect(result).toEqual({
@@ -53,7 +53,7 @@ describe('createPromptApi', () => {
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: '{"prompt":"Do a round","jsonSchema":{"type":"object"},"sessionId":"98c99010-0d60-436d-b52a-4b126a0b7fd3","model":"gpt-6-luna","reasoningEffort":"low","withoutTools":true}',
+            body: '{"prompt":"Do a round","jsonSchema":{"type":"object"},"sessionId":"98c99010-0d60-436d-b52a-4b126a0b7fd3","model":"gpt-6-luna","reasoningEffort":"low","toolsEnabled":false}',
             signal,
         });
     });

@@ -19,7 +19,7 @@ const DEFAULTS: Omit<PromptApiRequest, 'prompt'> = {
     sessionId: undefined,
     model: undefined,
     reasoningEffort: undefined,
-    withoutTools: false,
+    toolsEnabled: true,
 };
 
 const RESULT: PromptRunResult = {
@@ -122,7 +122,7 @@ describe('registerPromptApiRoutes', () => {
         ]);
     });
 
-    it('passes the model, the reasoning effort and the run without tools', async () => {
+    it('passes the model, the reasoning effort and whether tools are enabled', async () => {
         const { requests, server } = createRecordingServer();
         const response = await server.inject({
             method: 'POST',
@@ -131,7 +131,7 @@ describe('registerPromptApiRoutes', () => {
                 prompt: 'x',
                 model: 'claude-haiku-4-5[1m]',
                 reasoningEffort: 'low',
-                withoutTools: true,
+                toolsEnabled: false,
             },
         });
 
@@ -142,7 +142,7 @@ describe('registerPromptApiRoutes', () => {
                 ...DEFAULTS,
                 model: 'claude-haiku-4-5[1m]',
                 reasoningEffort: 'low',
-                withoutTools: true,
+                toolsEnabled: false,
             },
         ]);
     });
@@ -190,7 +190,7 @@ describe('registerPromptApiRoutes', () => {
             },
             {
                 prompt: 'x',
-                withoutTools: 'yes',
+                toolsEnabled: 'yes',
             },
         ];
         const statusCodes: number[] = [];
