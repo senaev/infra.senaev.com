@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-30 17:10 — The server logs how a device resolved a conflict (3.2d, last part)
+
+The upload of a resolved file has the report in the query, as JSON, and the server checks every field of it. After the
+file is saved, one log line has the kind of the conflict and the hashes of all four versions. The alert comes with 3.3.
+
+Chosen by the agent: the report is not a separate request, because then a lost connection could leave a file without its
+report, or a report without its file.
+
+The first two parts of 3.2d are merged.
+
 ## 2026-12-30 16:45 — A device sends folders and deletions (3.2d, second part)
 
 `PUT /obsidian-sync/folders` creates a folder, and `DELETE /obsidian-sync/files` deletes a file or an empty folder. A file

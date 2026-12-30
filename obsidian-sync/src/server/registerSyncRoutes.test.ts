@@ -6,7 +6,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import type {
-    SyncChanges, SyncVersion, SyncWriteResponse,
+    SyncChanges, SyncConflictReport, SyncVersion, SyncWriteResponse,
 } from 'senaev-utils/src/obsidianSync/SyncApi';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import {
@@ -608,6 +608,91 @@ describe('/obsidian-sync/files', () => {
         },
     ])('refuses to save with $name', async ({ query }) => {
         const response = await put(query, 'new');
+        const { version } = index.getLastChange();
+
+        expect(response.statusCode).toBe(400);
+        expect(version).toBe(1);
+    });
+
+    it.each<{ result: SyncConflictReport['result']; path: RelativePath; replacedVersion: string }>([
+        {
+            result: {
+                type: 'merged_texts',
+                linesKeptTwice: 2,
+            },
+            path: 'note.md',
+            replacedVersion: '1',
+        },
+        {
+            result: {
+                type: 'merged_settings',
+                keysWithLostLocalValue: ['color'],
+            },
+            path: 'note.md',
+            replacedVersion: '1',
+        },
+        {
+            result: {
+                type: 'conflicted_copy',
+                originalPath: 'note.md',
+            },
+            path: 'note (Conflicted copy).md',
+            replacedVersion: '0',
+        },
+    ])('logs a conflict with $result.type, with the hashes of all versions', async ({
+        result, path, replacedVersion,
+    }) => {
+        const report: SyncConflictReport = {
+            lastSyncedHash: null,
+            localHash: hashContent('local'),
+            result,
+        };
+        const response = await put({
+            path,
+            replacedVersion,
+            conflict: JSON.stringify(report),
+        }, 'new');
+
+        expect(response.statusCode).toBe(200);
+        expect(mocks.info).toHaveBeenLastCalledWith({
+            device: 'phone',
+            path,
+            version: 2,
+            ...report,
+            serverHash: hash,
+            resultHash: hashContent('new'),
+        }, '🔀 Conflict resolved by a device');
+    });
+
+    it('does not log a conflict when the upload is outdated, because the device sends it again', async () => {
+        const response = await put({
+            replacedVersion: '0',
+            conflict: JSON.stringify({
+                lastSyncedHash: null,
+                localHash: null,
+                result: {
+                    type: 'merged_texts',
+                    linesKeptTwice: 0,
+                },
+            }),
+        }, 'new');
+        const messages = mocks.info.mock.calls.map(([
+            , message,
+        ]) => message as string);
+
+        expect(response.statusCode).toBe(409);
+        expect(messages).toEqual(['⛔ Rejected a change from a device: it has not seen the last version']);
+    });
+
+    it.each([
+        'text',
+        '{}',
+        '{"lastSyncedHash":null,"localHash":null,"result":{"type":"merged_texts"}}',
+        '{"lastSyncedHash":null,"localHash":null,"result":{"type":"merged_settings","keysWithLostLocalValue":[1]}}',
+        '{"lastSyncedHash":null,"localHash":null,"result":{"type":"conflicted_copy"}}',
+        '{"localHash":null,"result":{"type":"merged_texts","linesKeptTwice":1}}',
+    ])('refuses the wrong report %s', async (conflict) => {
+        const response = await put({ conflict }, 'new');
         const { version } = index.getLastChange();
 
         expect(response.statusCode).toBe(400);

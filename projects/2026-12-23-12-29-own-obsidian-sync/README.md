@@ -290,6 +290,9 @@ enough. The MCP tools keep their 25 MB limit.
 When the file has changed since the device got the list, the server answers `409`, or `404` when no file has this hash
 now. The device asks for the changes again and does not compare hashes itself.
 
+When a file is the result of a conflict, its `PUT` also has `conflict=<JSON of SyncConflictReport>`. The server logs it
+only after it has saved the file, so a repeated upload does not log it twice.
+
 A saved file has the modification time of the device also on the disk of the server. Otherwise the next check of the
 disk would take it for a change by another program. The disk cannot save another creation time, so only the index has it.
 
@@ -451,16 +454,16 @@ sync working. A stage starts when the one before it works in production.
   - [x] 3.1c The check of the whole disk: full, or quick for the time while `ob` runs. Not used yet.
   - [x] 3.1d The service uses it: the volume for the index, the full check at start and the quick one every 5 seconds,
     which also finds the writes by the MCP tools, Telegram and reminders.
-- [ ] 3.2 The changes and the protocol, with a [log line](#logs-of-the-server) for each event:
+- [x] 3.2 The changes and the protocol, with a [log line](#logs-of-the-server) for each event:
   - [x] 3.2a The vault store updates the index with each write, for every feature of the service.
   - [x] 3.2b The vault store reads a file again when it changed during the reading.
   - [x] 3.2c A device receives. The requests are not registered in the service before 4.3:
     - [x] The list of changes.
     - [x] The contents of a file.
-  - [ ] 3.2d A device sends its changes, and the server rejects outdated ones:
+  - [x] 3.2d A device sends its changes, and the server rejects outdated ones:
     - [x] Files.
     - [x] Folders and deletions.
-    - [ ] The reports about conflicts.
+    - [x] The reports about conflicts, in the log. Their alert is a part of 3.3.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
 **Stage 4. Plugin client.**
