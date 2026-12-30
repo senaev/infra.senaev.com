@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-30 17:50 — The dashboard and the alerts of the sync (3.3b)
+
+The **Obsidian Vault** dashboard has three new rows: the sync, its conflicts and its problems. There are three new
+alerts: a conflict kept something twice, the requests of a device fail, the disk checks fail.
+
+Chosen by the agent:
+
+- A request can fail by accident, for example when a file changes during a download. So the alert comes only after more
+  than 5 failures of one device in 15 minutes.
+- The first conflict after a restart also raises the alert. Checked on another counter of the service in
+  VictoriaMetrics: `increase` counts the first value of a new counter.
+
 ## 2026-12-30 17:35 — Metrics of the sync (3.3a)
 
 `/metrics` counts the requests by device, action and result, the conflicts, the disk checks and their differences. It
