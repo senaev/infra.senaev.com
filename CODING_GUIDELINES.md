@@ -57,6 +57,12 @@
 - Avoid optional properties (`name?: Type`) unless there is a strong need. Prefer a required
   property with an empty value, such as `[]`, or `null` when the value can be absent.
 
+## Data from outside
+
+- Do not trust data from outside, such as a request or JSON: take it as `unknown` and validate it and
+  every field that the code needs. Only then pass it on as the final type, which has exact field types
+  and no `unknown`.
+
 ## Comments
 
 - Avoid excessive comments. Write one only when it says something important that the code does not
