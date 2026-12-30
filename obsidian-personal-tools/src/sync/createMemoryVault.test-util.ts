@@ -9,7 +9,7 @@ export type MemoryVault = {
 	vault: VaultForSync;
 	fileManager: { trashFile: (file: TAbstractFile) => Promise<void> };
 	/** The user writes a note. */
-	edit: (path: string, text: string, mtime: number) => void;
+	edit: (file: { path: string; text: string; modifiedAt: number }) => void;
 	addFolder: (path: string) => void;
 	/** The text of each file, and `null` for a folder. */
 	getContents: () => Record<string, string | null>;
@@ -123,8 +123,8 @@ export function createMemoryVault(): MemoryVault {
 				return Promise.resolve();
 			},
 		},
-		edit: (path, text, mtime) => {
-			save({ path, content: new TextEncoder().encode(text), options: { mtime } });
+		edit: ({ path, text, modifiedAt }) => {
+			save({ path, content: new TextEncoder().encode(text), options: { mtime: modifiedAt } });
 		},
 		addFolder: (path) => {
 			items.set(path, null);
