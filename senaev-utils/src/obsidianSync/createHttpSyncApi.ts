@@ -2,7 +2,6 @@ import { readStatusResponse } from '../utils/http/readStatusResponse/readStatusR
 import { parseJsonObject } from '../utils/Object/parseJsonObject/parseJsonObject';
 import { isUnsignedInteger } from '../types/Number/UnsignedInteger';
 
-import { hashFileContent } from './hashFileContent';
 import { parseSyncChanges } from './parseSyncChanges';
 import type {
     SyncApi, SyncWriteRequest, SyncWriteResponse,
@@ -132,14 +131,8 @@ export function createHttpSyncApi({ device, send }: {
             }
 
             const buffer = await response.arrayBuffer();
-            const content = new Uint8Array(buffer);
 
-            // Otherwise a damaged file would count as synced, and nobody would read it again.
-            if (await hashFileContent(content) !== hash) {
-                throw new Error('The downloaded file is damaged');
-            }
-
-            return content;
+            return new Uint8Array(buffer);
         },
         write: async (request) => {
             const httpRequest = createWriteRequest(device, request);

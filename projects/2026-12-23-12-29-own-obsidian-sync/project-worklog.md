@@ -11,8 +11,9 @@ Chosen by the agent:
   the plugin with the settings and the status.
 - The client is in senaev-utils, next to the engine, and gets the function that sends a request. So it is tested without
   Obsidian.
-- The device checks the hash of each downloaded file. A damaged file would otherwise count as synced, and the device
-  would not read it again.
+
+Decided by the owner: the device does not check the hash of a downloaded file. HTTPS already protects the contents, and
+the server checks the hash before it sends them.
 
 ## 2026-12-30 17:50 — The dashboard and the alerts of the sync (3.3b)
 

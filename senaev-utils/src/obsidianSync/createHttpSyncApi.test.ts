@@ -36,12 +36,6 @@ describe('createHttpSyncApi', () => {
         await expect(content).rejects.toThrow('No file has this hash now');
     });
 
-    it('rejects a damaged file', async () => {
-        const content = createApi(200, 'half of the fi').readContent('00');
-
-        await expect(content).rejects.toThrow('The downloaded file is damaged');
-    });
-
     it.each([
         '',
         '<html>Login</html>',
