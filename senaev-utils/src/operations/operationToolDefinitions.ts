@@ -1,6 +1,7 @@
 import {
     READ_ONLY_ANNOTATIONS, type ToolDefinition,
 } from '../toolServer/toolDefinition';
+import type { Seconds } from '../types/Time/Seconds';
 
 import type { OperationToolName } from './operationCommands';
 import { DEFAULT_TIMEOUT_SECONDS, OBSERVATION_MS } from './operationLimits';
@@ -27,13 +28,30 @@ export const MANAGED_TOOL_PROPERTIES = {
     },
 };
 
-export function createManagedToolDescription(prefix: string): string {
+/**
+ * The contract of a managed tool. A tool that always queues passes `allowsParallel: false`: then
+ * its schema has no executionPolicy, and the description says so instead of offering parallel.
+ * `defaultTimeoutSeconds` is `DEFAULT_TIMEOUT_SECONDS` unless the tool has its own default.
+ */
+export function createManagedToolDescription({
+    prefix, allowsParallel, defaultTimeoutSeconds,
+}: {
+    prefix: string;
+    allowsParallel: boolean;
+    defaultTimeoutSeconds: Seconds;
+}): string {
+    const policy = allowsParallel
+        ? [
+            'executionPolicy defaults to queued: if busy, immediately returns a queued handle; one FIFO operation runs and at most five wait. QUEUE_FULL means no operation was admitted.',
+            `executionPolicy parallel starts independently of FIFO and observes for up to ${OBSERVATION_MS / 1000} seconds, without an additional concurrency limit. It does not guarantee a consistent filesystem snapshot or serialize conflicting mutations.`,
+        ]
+        : ['Runs one at a time; executionPolicy is not accepted. If busy, immediately returns a queued handle; one FIFO operation runs and at most five wait. QUEUE_FULL means no operation was admitted.'];
+
     return [
         `If idle, starts execution and observes for up to ${OBSERVATION_MS / 1000} seconds: returns the final result/error or an operation handle.`,
-        'executionPolicy defaults to queued: if busy, immediately returns a queued handle; one FIFO operation runs and at most five wait. QUEUE_FULL means no operation was admitted.',
-        `executionPolicy parallel starts independently of FIFO and observes for up to ${OBSERVATION_MS / 1000} seconds, without an additional concurrency limit. It does not guarantee a consistent filesystem snapshot or serialize conflicting mutations.`,
+        ...policy,
         `An accepted handle is not completion. Poll ${prefix}operation_status, then ${prefix}operation_result; wait for completed before dependent commands.`,
-        `Use ${prefix}operation_cancel to stop queued or running work. timeoutSeconds defaults to ${DEFAULT_TIMEOUT_SECONDS} and excludes queue waiting; it has no API maximum.`,
+        `Use ${prefix}operation_cancel to stop queued or running work. timeoutSeconds defaults to ${defaultTimeoutSeconds} and excludes queue waiting; it has no API maximum.`,
         'Operations and requestId deduplication live only in memory. Restart loses IDs, logs, results and queued work; old IDs return not_found and work is never replayed.',
     ].join(' ');
 }

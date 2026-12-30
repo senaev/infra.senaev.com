@@ -5,6 +5,7 @@ import {
 import {
     createManagedToolDescription, MANAGED_TOOL_PROPERTIES, OPERATION_TOOL_DEFINITIONS,
 } from '../operations/operationToolDefinitions';
+import { DEFAULT_TIMEOUT_SECONDS } from '../operations/operationLimits';
 import {
     formatNumber,
     getToolArgumentKeys,
@@ -32,7 +33,11 @@ import {
 
 /** Every MCP tool name is this prefix followed by the code tool name. */
 export const CODE_TOOL_PREFIX = 'code-';
-const MANAGED_TOOL_DESCRIPTION = createManagedToolDescription(CODE_TOOL_PREFIX);
+const MANAGED_TOOL_DESCRIPTION = createManagedToolDescription({
+    prefix: CODE_TOOL_PREFIX,
+    allowsParallel: true,
+    defaultTimeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
+});
 
 export const SERVER_RULES = 'If the server rules from /AGENTS.md are not in your context, read /AGENTS.md first with code-read; it describes the folder layout.';
 
