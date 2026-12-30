@@ -78,6 +78,7 @@ function toSyncChange({
  */
 export class ServerIndex {
     private readonly database: DatabaseSync;
+    private readonly changeListeners = new Set<VoidFunction>();
 
     public constructor(databasePath: AbsolutePath | ':memory:') {
         this.database = new DatabaseSync(databasePath);
@@ -147,6 +148,10 @@ export class ServerIndex {
                 saveRow.run(path, lastVersion + index + 1, entryJson);
             });
         });
+
+        if (changes.length > 0) {
+            this.notifyListeners();
+        }
     }
 
     /**
@@ -162,10 +167,24 @@ export class ServerIndex {
             paths.forEach((path) => forgetPath.run(path));
             saveStateId.run(stateId);
         });
+        this.notifyListeners();
+    }
+
+    /** Calls `listener` when `getLastChange` has a new value. */
+    public onChange(listener: VoidFunction): VoidFunction {
+        this.changeListeners.add(listener);
+
+        return () => {
+            this.changeListeners.delete(listener);
+        };
     }
 
     public close(): void {
         this.database.close();
+    }
+
+    private notifyListeners(): void {
+        this.changeListeners.forEach((listener) => listener());
     }
 
     private runInTransaction(run: () => void): void {

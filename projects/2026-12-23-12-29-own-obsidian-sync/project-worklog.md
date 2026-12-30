@@ -1,5 +1,21 @@
 # Worklog
 
+## 2026-12-30 10:20 — A device gets the list of changes (3.2c, first part)
+
+`GET /sync/v1/changes` answers at once when there is something new, and otherwise waits up to 25 seconds for a change.
+Nobody can call it yet: it is not registered in the service before the public route and the token exist (4.3).
+
+Chosen by the agent:
+
+- 3.2c is split: the list of changes, and the contents of a file.
+- The name of the device is in the query, because a header cannot have Cyrillic letters.
+
+Found with a real connection: a waiting device could hold back the restart of the service, because its connection
+stayed open after the answer. Now the answer of a closing server also closes the connection.
+
+3.2a and 3.2b are in production, and the service started without errors after both. The quick check found its first
+real changes on the disk, made by `ob`.
+
 ## 2026-12-30 10:12 — Reading will lock the file too
 
 Decided by the owner: a read locks the file with the same mechanism as a write, instead of the comparison of the file
