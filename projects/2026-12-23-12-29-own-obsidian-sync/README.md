@@ -280,9 +280,13 @@ keeps the token in a header, and needs no reconnect protocol.
 A move is a delete plus a create, and the contents are sent again. Not sending them would be only an optimization,
 so the owner skipped it for now.
 
-**File size has no limit** on the server: uploads and downloads are streams. A phone still holds a
-whole file in memory while it syncs, so a file of some hundred MB can fail there. The owner accepts
-this: the alert for files over 10 MB is enough. The MCP tools keep their 25 MB limit.
+**File size has no limit.** A download is not a stream: the server reads the whole file and compares its hash before it
+sends anything, so a device never gets other contents than it asked for. A phone also holds a whole file in memory
+while it syncs, so a file of some hundred MB can fail there. The owner accepts this: the alert for files over 10 MB is
+enough. The MCP tools keep their 25 MB limit.
+
+When the file has changed since the device got the list, the server answers `409`, or `404` when no file has this hash
+now. The device asks for the changes again.
 
 ### Client, in the plugin
 
@@ -437,9 +441,9 @@ sync working. A stage starts when the one before it works in production.
 - [ ] 3.2 The changes and the protocol, with a [log line](#logs-of-the-server) for each event:
   - [x] 3.2a The vault store updates the index with each write, for every feature of the service.
   - [x] 3.2b The vault store reads a file again when it changed during the reading.
-  - [ ] 3.2c A device receives. The requests are not registered in the service before 4.3:
+  - [x] 3.2c A device receives. The requests are not registered in the service before 4.3:
     - [x] The list of changes.
-    - [ ] The contents of a file.
+    - [x] The contents of a file.
   - [ ] 3.2d A device sends files, folders and deletions, and the server rejects outdated ones.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
