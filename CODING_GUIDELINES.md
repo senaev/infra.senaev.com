@@ -57,6 +57,42 @@
 - Avoid optional properties (`name?: Type`) unless there is a strong need. Prefer a required
   property with an empty value, such as `[]`, or `null` when the value can be absent.
 
+## Data from outside
+
+Data from outside is everything that our code did not create: the query and body of a request, the
+answer of another service, parsed JSON, a file, an environment variable.
+
+- Do not trust it. Take it as `unknown`, and do not give it a type with `as` or a generic parameter:
+  that is only a promise, nothing checks it.
+- Validate it in one parse function before any other code uses it: first that it is an object
+  (`isObject`), then every field that the code needs.
+- The parse function returns the final type. Its fields have the exact types that the code expects,
+  never `unknown`. The rest of the code uses only this result and trusts it.
+
+```ts
+type FileQuery = {
+    device: string;
+    hash: Sha256Hash;
+};
+
+function parseFileQuery(query: unknown): FileQuery | undefined {
+    if (!isObject(query)) {
+        return undefined;
+    }
+
+    const { device, hash } = query;
+
+    if (!isNonEmptyString(device) || !isNonEmptyString(hash)) {
+        return undefined;
+    }
+
+    return {
+        device,
+        hash,
+    };
+}
+```
+
 ## Comments
 
 - Avoid excessive comments. Write one only when it says something important that the code does not
