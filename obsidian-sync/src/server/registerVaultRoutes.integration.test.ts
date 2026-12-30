@@ -16,6 +16,7 @@ import {
 
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
+import { createSyncMetrics } from '../sync-server/syncMetrics';
 import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
@@ -104,6 +105,7 @@ beforeAll(async () => {
 
     await registerVaultServerRoutes(server, {
         store: createTestVaultStore(OBSIDIAN_VAULT_PATH),
+        syncMetrics: createSyncMetrics(),
         diaryTrackingItemsWatch: {
             track: () => undefined,
         },

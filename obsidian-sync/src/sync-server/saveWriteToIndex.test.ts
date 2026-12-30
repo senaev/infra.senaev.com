@@ -14,6 +14,7 @@ import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
 import { checkDisk } from './checkDisk';
+import type { DiskDifference } from './findDiskDifferences';
 import { ServerIndex } from './ServerIndex';
 
 const mocks = vi.hoisted(() => {
@@ -71,7 +72,7 @@ describe('the index after a write of the store', () => {
         });
     }
 
-    function check(): Promise<void> {
+    function check(): Promise<DiskDifference[]> {
         return checkDisk({
             type: 'full',
             index,

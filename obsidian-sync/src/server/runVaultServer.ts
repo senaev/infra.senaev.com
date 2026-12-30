@@ -7,6 +7,7 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 
 import { watchDiaryTrackingItemsMessages } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { logger } from '../logger';
+import type { SyncMetrics } from '../sync-server/syncMetrics';
 import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
@@ -24,7 +25,10 @@ const PORT = 8443;
  * The same certificate is the client certificate for cluster-helper, which hears about the changes
  * of the daily notes with a diary tracking items message.
  */
-export async function runVaultServer(store: VaultStore): Promise<{ close: () => Promise<void> }> {
+export async function runVaultServer(
+    store: VaultStore,
+    syncMetrics: Pick<SyncMetrics, 'render'>
+): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
     const diaryFiles = store.createFileManagerForSource('diary');
     const clusterHelper = createMtlsClient({
@@ -47,6 +51,7 @@ export async function runVaultServer(store: VaultStore): Promise<{ close: () => 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
     await registerVaultServerRoutes(server as unknown as FastifyInstance, {
         store,
+        syncMetrics,
         diaryTrackingItemsWatch,
     });
 

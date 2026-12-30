@@ -13,6 +13,7 @@ import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
 import { checkDisk, type DiskCheckType } from './checkDisk';
+import type { DiskDifference } from './findDiskDifferences';
 import { ServerIndex } from './ServerIndex';
 
 vi.mock('../logger', () => {
@@ -37,7 +38,7 @@ describe('checkDisk', () => {
         }).createFileManagerForSource('sync');
     }
 
-    function check(type: DiskCheckType, files = createFiles()): Promise<void> {
+    function check(type: DiskCheckType, files = createFiles()): Promise<DiskDifference[]> {
         return checkDisk({
             type,
             index,
@@ -120,14 +121,16 @@ describe('checkDisk', () => {
         const newTime = new Date('2026-01-02T03:04:06Z');
 
         await writeNote('two', newTime);
-        await check('quick', files);
 
+        const differences = await check('quick', files);
+        const differentPaths = differences.map(({ path }) => path);
         const names = getEntryNames();
         const readPaths = readPart.mock.calls.map(([{ path }]) => path);
         const newHash = hashContent('two');
 
         expect(names['note.md']).toBe(newHash);
         expect(readPaths).toEqual(['note.md']);
+        expect(differentPaths).toEqual(['note.md']);
     });
 
     it.each<{ type: DiskCheckType; expected: string | undefined; isNewState: boolean }>([

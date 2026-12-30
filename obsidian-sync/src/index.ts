@@ -6,6 +6,7 @@ import { createVaultSync } from './obsidian-cli/createVaultSync';
 import { runVaultServer } from './server/runVaultServer';
 import { ServerIndex } from './sync-server/ServerIndex';
 import { startDiskChecks } from './sync-server/startDiskChecks';
+import { createSyncMetrics } from './sync-server/syncMetrics';
 import { startTelegramPostSyncInBackground } from './telegram-post-sync/startTelegramPostSync';
 import { VaultStore } from './vault-store/VaultStore';
 
@@ -32,7 +33,8 @@ async function main(): Promise<void> {
         root: OBSIDIAN_VAULT_PATH,
         index,
     });
-    const server = await runVaultServer(store);
+    const metrics = createSyncMetrics();
+    const server = await runVaultServer(store, metrics);
 
     subscribeShutdown(() => server.close());
 
@@ -44,6 +46,7 @@ async function main(): Promise<void> {
     const diskChecks = startDiskChecks({
         index,
         files,
+        metrics,
     });
 
     subscribeShutdown(() => diskChecks.close());

@@ -7,6 +7,7 @@ import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-u
 import { checkDisk } from './checkDisk';
 import { ServerIndex } from './ServerIndex';
 import { startDiskChecks } from './startDiskChecks';
+import { createSyncMetrics, type SyncMetrics } from './syncMetrics';
 
 vi.mock('./checkDisk', () => {
     return { checkDisk: vi.fn() };
@@ -24,10 +25,12 @@ const checkDiskMock = vi.mocked(checkDisk);
 
 describe('startDiskChecks', () => {
     let index: ServerIndex;
+    let metrics: SyncMetrics;
 
     function start() {
         return startDiskChecks({
             index,
+            metrics,
             files: createTestVaultStore('/vault').createFileManagerForSource('sync'),
         });
     }
@@ -44,8 +47,9 @@ describe('startDiskChecks', () => {
             ],
         });
         checkDiskMock.mockReset();
-        checkDiskMock.mockResolvedValue(undefined);
+        checkDiskMock.mockResolvedValue([]);
         index = new ServerIndex(':memory:');
+        metrics = createSyncMetrics();
     });
 
     afterEach(() => {
@@ -86,6 +90,48 @@ describe('startDiskChecks', () => {
             'full',
             'quick',
         ]);
+    });
+
+    it('counts the checks and the differences by kind', async () => {
+        const folder = { type: 'folder' as const };
+
+        checkDiskMock.mockRejectedValueOnce(new Error('Broken disk'));
+        checkDiskMock.mockResolvedValueOnce([
+            {
+                path: 'private-1',
+                expected: folder,
+                actual: null,
+            },
+            {
+                path: 'private-2',
+                expected: null,
+                actual: folder,
+            },
+            {
+                path: 'private-3',
+                expected: null,
+                actual: folder,
+            },
+        ]);
+
+        const checks = start();
+
+        await checks.firstCheck;
+        await vi.advanceTimersByTimeAsync(10_000);
+        await checks.close();
+
+        const text = await metrics.render();
+        const lines = text.split('\n');
+        const expectedLines = expect.arrayContaining([
+            'obsidian_sync_disk_checks_total{type="full",result="failed"} 1',
+            'obsidian_sync_disk_checks_total{type="full",result="done"} 1',
+            'obsidian_sync_disk_checks_total{type="quick",result="done"} 1',
+            'obsidian_sync_disk_differences_total{check="full",kind="missing"} 1',
+            'obsidian_sync_disk_differences_total{check="full",kind="new"} 2',
+        ]);
+
+        expect(lines).toEqual(expectedLines);
+        expect(text).not.toContain('private');
     });
 
     it('does not start a check while another one runs, and aborts and awaits it when it closes', async () => {

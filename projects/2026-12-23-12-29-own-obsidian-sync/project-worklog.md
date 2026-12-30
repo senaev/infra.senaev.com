@@ -1,5 +1,20 @@
 # Worklog
 
+## 2026-12-30 17:35 — Metrics of the sync (3.3a)
+
+`/metrics` counts the requests by device, action and result, the conflicts, the disk checks and their differences. It
+also has the last contact of each device and the time of a delivery. Until the devices connect (4.3), only the disk
+checks have values.
+
+Chosen by the agent:
+
+- 3.3 is split: first the metrics, then the dashboard and the alerts that use them.
+- The time of a delivery starts at the last edit of the file, not when the server gets it. The server answers a waiting
+  device at once, so its own part is always near zero. A device that was offline makes this time long.
+- A conflict has the label `kept_twice`, so the alert does not repeat the rule.
+
+3.2 is complete: its last part is merged.
+
 ## 2026-12-30 17:10 — The server logs how a device resolved a conflict (3.2d, last part)
 
 The upload of a resolved file has the report in the query, as JSON, and the server checks every field of it. After the

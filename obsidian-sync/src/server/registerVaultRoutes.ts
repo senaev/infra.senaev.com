@@ -3,6 +3,7 @@ import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/cre
 
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { createShortLinksStore } from '../short-links/shortLinksStore';
+import type { SyncMetrics } from '../sync-server/syncMetrics';
 import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
@@ -51,9 +52,10 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
  * also covers the 404 handler.
  */
 export async function registerVaultServerRoutes(server: FastifyInstance, {
-    store, diaryTrackingItemsWatch,
+    store, syncMetrics, diaryTrackingItemsWatch,
 }: {
     store: VaultStore;
+    syncMetrics: Pick<SyncMetrics, 'render'>;
     diaryTrackingItemsWatch: Pick<DiaryTrackingItemsMessageWatch, 'track'>;
 }): Promise<void> {
     const diaryFiles = store.createFileManagerForSource('diary');
@@ -63,7 +65,10 @@ export async function registerVaultServerRoutes(server: FastifyInstance, {
         registerProtectedVaultRoutes(scope, store);
     });
     await createMtlsScopeForFastifyServer(server, METRICS_CALLERS, (scope) => {
-        registerVaultMetricsRoutes(scope, store);
+        registerVaultMetricsRoutes(scope, {
+            store,
+            syncMetrics,
+        });
     });
     await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, (scope) => {
         registerPublicFileRoutes(scope, publicFiles);
