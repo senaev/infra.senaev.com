@@ -89,6 +89,10 @@ The processors `transform/fluent_bit` and `groupbyattrs/fluent_bit` of the gatew
 Two resource attributes of the old agent are lost, and nothing in this repository reads them:
 `k8s.pod.start_time` and `k8s.cluster.uid`. The columns `ScopeName` and `ScopeVersion` are empty.
 
+The old agent read the image from the spec of the pod, Fluent Bit reads it from the status. So two
+differences stay: grafana and filebrowser have `docker.io/` in the spec and lose it, and an image that
+Kubernetes reports as a local ID (byparr) has no tag and no `service.version` from the image.
+
 ### Known bug: split records
 
 At a rotation, containerd can write the first half of a line to the old file and the second half to the
@@ -107,13 +111,16 @@ lines. No text is lost, but a JSON line split in this way cannot be parsed. The 
   - It has its own storage folder and starts at the end of the files.
 - [x] Watch firstvds for 24 hours and compare with the numbers above. Result: no restarts, and the node
   reads 12 MB/s instead of 60 ([worklog](project-worklog.md)).
-- [ ] Move all the other nodes together (decision of the owner) and remove `otel-agent` from the chart. The
+- [x] Move all the other nodes together (decision of the owner) and remove `otel-agent` from the chart. The
   change does not touch the network of the nodes.
-- [ ] After 2026-12-29 22:38 UTC, when the first client certificate of the running agents has expired, check
-  that the logs still arrive.
-- [ ] Choose the memory limit from the measured use.
+- [ ] After 2027-01-02 22:38 UTC, when the client certificate that the running agents started with has expired,
+  check that the logs still arrive. An agent that restarts after the renewal of 2026-12-30 22:38 UTC starts
+  with a newer certificate, so it needs a later check.
+- [ ] Choose the memory limit from the measured use, after the agent of senaev-madrid has reached the current
+  one ([worklog](project-worklog.md)).
 - [ ] Remove the storage folders of `otel-agent` on the nodes. Ask the owner before deleting them.
-- [ ] Remove the prefix `docker.io/` from `container.image.name` in the gateway: the old agent did not have it.
+- [x] Gateway: write the image names as the old agent did, without `docker.io/` and `library/`, and with the
+  real name when Kubernetes reports only a local ID.
 - [ ] At the end, after some days on all nodes, compare the logs in ClickHouse with those in Datadog, which
   has its own agent, to make sure that Fluent Bit loses nothing (asked by the owner).
 
