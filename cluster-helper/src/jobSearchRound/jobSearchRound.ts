@@ -57,6 +57,9 @@ export function createJobSearchRound({
             }),
             jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
             sessionId: undefined,
+            model: undefined,
+            reasoningEffort: undefined,
+            withoutTools: false,
         }, signal);
     }
 

@@ -13,6 +13,15 @@ import { registerPromptApiRoutes } from './registerPromptApiRoutes';
 
 const SESSION_ID = '98c99010-0d60-436d-b52a-4b126a0b7fd3';
 
+/** The fields of a request whose body has only the prompt. */
+const DEFAULTS: Omit<PromptApiRequest, 'prompt'> = {
+    jsonSchema: undefined,
+    sessionId: undefined,
+    model: undefined,
+    reasoningEffort: undefined,
+    withoutTools: false,
+};
+
 const RESULT: PromptRunResult = {
     result: '☀️ Sunny, 12–21 °C',
     isError: false,
@@ -66,8 +75,7 @@ describe('registerPromptApiRoutes', () => {
         expect(requests).toEqual([
             {
                 prompt: 'Weather in Madrid?',
-                jsonSchema: undefined,
-                sessionId: undefined,
+                ...DEFAULTS,
             },
         ]);
     });
@@ -87,7 +95,7 @@ describe('registerPromptApiRoutes', () => {
         expect(requests).toEqual([
             {
                 prompt: 'PR #1 was merged',
-                jsonSchema: undefined,
+                ...DEFAULTS,
                 sessionId: SESSION_ID,
             },
         ]);
@@ -108,8 +116,33 @@ describe('registerPromptApiRoutes', () => {
         expect(requests).toEqual([
             {
                 prompt: 'x',
+                ...DEFAULTS,
                 jsonSchema: { type: 'object' },
-                sessionId: undefined,
+            },
+        ]);
+    });
+
+    it('passes the model, the reasoning effort and the run without tools', async () => {
+        const { requests, server } = createRecordingServer();
+        const response = await server.inject({
+            method: 'POST',
+            url: '/run',
+            payload: {
+                prompt: 'x',
+                model: 'claude-haiku-4-5[1m]',
+                reasoningEffort: 'low',
+                withoutTools: true,
+            },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(requests).toEqual([
+            {
+                prompt: 'x',
+                ...DEFAULTS,
+                model: 'claude-haiku-4-5[1m]',
+                reasoningEffort: 'low',
+                withoutTools: true,
             },
         ]);
     });
@@ -143,6 +176,22 @@ describe('registerPromptApiRoutes', () => {
                 prompt: 'x',
                 sessionId: '--dangerously-skip-permissions',
             },
+            {
+                prompt: 'x',
+                model: '--dangerously-skip-permissions',
+            },
+            {
+                prompt: 'x',
+                model: 'haiku sonnet',
+            },
+            {
+                prompt: 'x',
+                reasoningEffort: 'extreme',
+            },
+            {
+                prompt: 'x',
+                withoutTools: 'yes',
+            },
         ];
         const statusCodes: number[] = [];
 
@@ -156,13 +205,9 @@ describe('registerPromptApiRoutes', () => {
             statusCodes.push(response.statusCode);
         }
 
-        expect(statusCodes).toEqual([
-            400,
-            400,
-            400,
-            400,
-            400,
-        ]);
+        const badRequests = payloads.map(() => 400);
+
+        expect(statusCodes).toEqual(badRequests);
         expect(requests).toEqual([]);
     });
 

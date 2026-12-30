@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 
 import {
-    MAX_PROMPT_LENGTH, parsePromptApiRequest, PROMPT_API_RUN_PATH, type PromptRunner,
+    MAX_PROMPT_LENGTH, parsePromptApiRequest, PROMPT_API_RUN_PATH, PROMPT_REASONING_EFFORTS, type PromptRunner,
 } from './promptApiContract';
 
 /** Register it on the mTLS server of the service, so only its allowed callers reach it. */
@@ -21,7 +21,7 @@ export function registerPromptApiRoutes({
         if (promptRequest === undefined) {
             return reply.code(400).send({
                 status: 'error',
-                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>", "jsonSchema": <an optional JSON Schema object>, "sessionId": "<an optional session UUID>" }`,
+                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>", "jsonSchema": <an optional JSON Schema object>, "sessionId": "<an optional session UUID>", "model": "<an optional model>", "reasoningEffort": "<an optional ${PROMPT_REASONING_EFFORTS.join(' | ')}>", "withoutTools": <an optional boolean> }`,
             });
         }
 
@@ -37,6 +37,9 @@ export function registerPromptApiRoutes({
             promptLength: promptRequest.prompt.length,
             withJsonSchema: promptRequest.jsonSchema !== undefined,
             inExistingSession: promptRequest.sessionId !== undefined,
+            model: promptRequest.model,
+            reasoningEffort: promptRequest.reasoningEffort,
+            withoutTools: promptRequest.withoutTools,
         }, '🆕 Running a prompt');
 
         // The caller dropped the request, for example on its restart: nobody would read the
