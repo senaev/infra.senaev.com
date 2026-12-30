@@ -206,7 +206,7 @@ describe('githubEventRoute', () => {
             createDeploy('failure'),
         ],
         [
-            '⏭️ Deploy cancelled: pull request senaev/some-repo#7. The next deploy includes its changes.',
+            '⏭️ Deploy skipped: pull request senaev/some-repo#7. A newer commit replaced it, and the next deploy includes its changes.',
             createDeploy('cancelled'),
         ],
         [

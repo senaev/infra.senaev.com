@@ -18,7 +18,7 @@ type EventName =
     | 'pull-request-merged'
     | 'deploy-succeeded'
     | 'deploy-failed'
-    | 'deploy-cancelled'
+    | 'deploy-skipped'
     | 'checks-passed'
     | 'checks-failed'
     | CodexReviewResult['event'];
@@ -43,8 +43,9 @@ function getDeployEventName(conclusion: unknown): EventName {
     switch (conclusion) {
     case 'success':
         return 'deploy-succeeded';
+    // A newer commit replaced the run: GitHub cancels a waiting one, and a started one cancels itself.
     case 'cancelled':
-        return 'deploy-cancelled';
+        return 'deploy-skipped';
     default:
         return 'deploy-failed';
     }

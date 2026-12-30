@@ -138,7 +138,8 @@ When the body of your pull request has the marker of your chat, the chat gets a 
   its comments in the pull request);
 - the owner approved the pull request;
 - the pull request was merged;
-- after the merge, the deployment from `main` succeeded, failed or was cancelled.
+- after the merge, the deployment from `main` succeeded, failed or was skipped because a newer commit
+  replaced it (the next deployment includes its changes).
 
 There is no message about the checks or the review of a commit that is no longer the newest one in
 the pull request.

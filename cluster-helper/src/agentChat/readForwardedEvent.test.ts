@@ -108,7 +108,7 @@ describe('readForwardedEvent', () => {
             createDeploy(),
         ],
         [
-            'deploy-cancelled',
+            'deploy-skipped',
             createDeploy({ conclusion: 'cancelled' }),
         ],
         [
