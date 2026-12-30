@@ -8,6 +8,9 @@ file is saved, one log line has the kind of the conflict and the hashes of all f
 Chosen by the agent: the report is not a separate request, because then a lost connection could leave a file without its
 report, or a report without its file.
 
+Changed after the review by Codex: the device sends the hash of the server version too. The server read it from its index
+before, but when a folder replaces the file, the folder arrives before the copy, and the hash is not there anymore.
+
 The first two parts of 3.2d are merged.
 
 ## 2026-12-30 16:45 — A device sends folders and deletions (3.2d, second part)

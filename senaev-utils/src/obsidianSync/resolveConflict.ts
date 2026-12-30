@@ -58,10 +58,12 @@ function joinResults(previous: ConflictResult, result: ConflictResult): Conflict
 function createReport({ plan, synced }: ClientConflict, result: ConflictResult): SyncConflictReport {
     const previous = plan.unsentConflict;
     const joinedResult = previous && joinResults(previous.result, result);
+    const serverHash = plan.server.type === 'file' ? plan.server.hash : null;
 
     if (previous !== null && joinedResult !== null) {
         return {
             ...previous,
+            serverHash,
             result: joinedResult,
         };
     }
@@ -69,6 +71,7 @@ function createReport({ plan, synced }: ClientConflict, result: ConflictResult):
     return {
         lastSyncedHash: synced?.entry.type === 'file' ? synced.entry.hash : null,
         localHash: plan.local.type === 'file' ? plan.local.hash : null,
+        serverHash,
         result,
     };
 }

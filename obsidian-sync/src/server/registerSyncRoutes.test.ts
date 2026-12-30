@@ -645,6 +645,7 @@ describe('/obsidian-sync/files', () => {
         const report: SyncConflictReport = {
             lastSyncedHash: null,
             localHash: hashContent('local'),
+            serverHash: hashContent('server'),
             result,
         };
         const response = await put({
@@ -652,15 +653,14 @@ describe('/obsidian-sync/files', () => {
             replacedVersion,
             conflict: JSON.stringify(report),
         }, 'new');
+        const row = index.getRow(path);
 
         expect(response.statusCode).toBe(200);
+        expect(row?.entry).toMatchObject({ hash: hashContent('new') });
         expect(mocks.info).toHaveBeenLastCalledWith({
             device: 'phone',
-            path,
-            version: 2,
-            ...report,
-            serverHash: hash,
-            resultHash: hashContent('new'),
+            ...row,
+            conflict: report,
         }, '🔀 Conflict resolved by a device');
     });
 
@@ -670,6 +670,7 @@ describe('/obsidian-sync/files', () => {
             conflict: JSON.stringify({
                 lastSyncedHash: null,
                 localHash: null,
+                serverHash: null,
                 result: {
                     type: 'merged_texts',
                     linesKeptTwice: 0,
@@ -687,10 +688,11 @@ describe('/obsidian-sync/files', () => {
     it.each([
         'text',
         '{}',
-        '{"lastSyncedHash":null,"localHash":null,"result":{"type":"merged_texts"}}',
-        '{"lastSyncedHash":null,"localHash":null,"result":{"type":"merged_settings","keysWithLostLocalValue":[1]}}',
-        '{"lastSyncedHash":null,"localHash":null,"result":{"type":"conflicted_copy"}}',
-        '{"localHash":null,"result":{"type":"merged_texts","linesKeptTwice":1}}',
+        '{"lastSyncedHash":null,"localHash":null,"serverHash":null,"result":{"type":"merged_texts"}}',
+        '{"lastSyncedHash":null,"localHash":null,"serverHash":null,"result":{"type":"merged_settings","keysWithLostLocalValue":[1]}}',
+        '{"lastSyncedHash":null,"localHash":null,"serverHash":null,"result":{"type":"conflicted_copy"}}',
+        '{"localHash":null,"serverHash":null,"result":{"type":"merged_texts","linesKeptTwice":1}}',
+        '{"lastSyncedHash":null,"localHash":null,"result":{"type":"merged_texts","linesKeptTwice":1}}',
     ])('refuses the wrong report %s', async (conflict) => {
         const response = await put({ conflict }, 'new');
         const { version } = index.getLastChange();

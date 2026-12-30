@@ -51,16 +51,19 @@ export function parseConflictReport(json: unknown): SyncConflictReport | undefin
         return undefined;
     }
 
-    const { lastSyncedHash, localHash } = report;
+    const {
+        lastSyncedHash, localHash, serverHash,
+    } = report;
     const result = parseResult(report.result);
 
-    if (!isHashOrNull(lastSyncedHash) || !isHashOrNull(localHash) || result === undefined) {
+    if (!isHashOrNull(lastSyncedHash) || !isHashOrNull(localHash) || !isHashOrNull(serverHash)) {
         return undefined;
     }
 
-    return {
+    return result && {
         lastSyncedHash,
         localHash,
+        serverHash,
         result,
     };
 }

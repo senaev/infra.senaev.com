@@ -211,12 +211,6 @@ async function readFileByHash({ index, files }: SyncSources, hash: Sha256Hash): 
     };
 }
 
-function getFileHash(index: ServerIndex, path: RelativePath): Sha256Hash | null {
-    const entry = index.getRow(path)?.entry;
-
-    return entry?.type === 'file' ? entry.hash : null;
-}
-
 async function saveSentChange({
     reply, sources, query, change, conflict,
 }: {
@@ -239,10 +233,6 @@ async function saveSentChange({
         return sendBadRequest(reply, 'This path does not sync');
     }
 
-    const serverPath = conflict?.result.type === 'conflicted_copy' ? conflict.result.originalPath : path;
-    // Before the save, which replaces it.
-    const serverHash = getFileHash(index, serverPath);
-
     try {
         const response = await saveDeviceChange(sources, {
             ...query,
@@ -259,19 +249,18 @@ async function saveSentChange({
             return reply.code(409).send(response);
         }
 
+        const savedRow = index.getRow(path);
+
         logger.info({
             ...query,
-            ...index.getRow(path),
+            ...savedRow,
         }, SAVED_MESSAGES[change.type]);
 
         if (conflict !== null) {
             logger.info({
                 device: query.device,
-                path,
-                version: response.version,
-                ...conflict,
-                serverHash,
-                resultHash: getFileHash(index, path),
+                ...savedRow,
+                conflict,
             }, '🔀 Conflict resolved by a device');
         }
 

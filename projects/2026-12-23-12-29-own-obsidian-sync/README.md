@@ -291,7 +291,8 @@ When the file has changed since the device got the list, the server answers `409
 now. The device asks for the changes again and does not compare hashes itself.
 
 When a file is the result of a conflict, its `PUT` also has `conflict=<JSON of SyncConflictReport>`. The server logs it
-only after it has saved the file, so a repeated upload does not log it twice.
+only after it has saved the file, so a repeated upload does not log it twice. The report also has the hash of the server
+version, because the path can already have something else on the server when the report arrives.
 
 A saved file has the modification time of the device also on the disk of the server. Otherwise the next check of the
 disk would take it for a change by another program. The disk cannot save another creation time, so only the index has it.
