@@ -1,6 +1,6 @@
 import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
-import type { DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
+import type { DiaryTrackingItemExplanation, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -83,11 +83,13 @@ function setUpDay({
             {
                 id: MOOD,
                 name: 'Mood',
+                kind: 'score',
                 value: mood,
             },
             {
                 id: ENERGY,
                 name: 'Energy',
+                kind: 'score',
                 value: energy,
             },
         ],
@@ -143,6 +145,7 @@ describe('send', () => {
                     {
                         id: MOOD,
                         name: 'Mood',
+                        kind: 'score',
                         value: null,
                     },
                 ],
@@ -277,7 +280,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:mood:8`,
+            data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
         const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
 
@@ -302,7 +305,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:mood:-`,
+            data: `diary-tracking-item:${DATE}:s:mood:-`,
         });
         const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
 
@@ -325,7 +328,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:mood`,
+            data: `diary-tracking-item:${DATE}:s:mood`,
         });
 
         expect(chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard[0]?.[0]?.text).toBe('✅ Mood: 8/10');
@@ -343,7 +346,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:energy:0`,
+            data: `diary-tracking-item:${DATE}:s:energy:0`,
         });
         const result = await reminder.send(DATE);
         const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
@@ -365,7 +368,8 @@ describe('pressButton', () => {
             mood: null,
             energy: null,
         });
-        const explanation = {
+        const explanation: DiaryTrackingItemExplanation = {
+            kind: 'score',
             name: 'Mood',
             description: 'Rate how you felt across the day.',
             keyQuestion: 'How did you feel?',
@@ -398,7 +402,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:mood`,
+            data: `diary-tracking-item:${DATE}:s:mood`,
         });
 
         expect(vault.getDiaryTrackingItemExplanation).toHaveBeenCalledExactlyOnceWith(MOOD);
@@ -421,6 +425,7 @@ describe('pressButton', () => {
         });
 
         vault.getDiaryTrackingItemExplanation.mockResolvedValueOnce({
+            kind: 'score',
             name: 'Mood',
             description: 'How you felt across the day.',
             keyQuestion: 'How did you feel?',
@@ -431,11 +436,11 @@ describe('pressButton', () => {
         await Promise.all([
             reminder.pressButton({
                 id: 'press-1',
-                data: `diary-tracking-item:${DATE}:mood`,
+                data: `diary-tracking-item:${DATE}:s:mood`,
             }),
             reminder.pressButton({
                 id: 'press-2',
-                data: `diary-tracking-item:${DATE}:mood:8`,
+                data: `diary-tracking-item:${DATE}:s:mood:8`,
             }),
         ]);
 
@@ -460,7 +465,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:mood`,
+            data: `diary-tracking-item:${DATE}:s:mood`,
         });
 
         expect(chat.edit).not.toHaveBeenCalled();
@@ -476,7 +481,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:mood:11`,
+            data: `diary-tracking-item:${DATE}:s:mood:11`,
         });
 
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Unknown button');
@@ -495,7 +500,7 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:mood:8`,
+            data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
 
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-mood" is not a diary tracking item of 2026-12-13');
@@ -512,11 +517,11 @@ describe('pressButton', () => {
         await Promise.all([
             reminder.pressButton({
                 id: 'press-1',
-                data: `diary-tracking-item:${DATE}:mood:8`,
+                data: `diary-tracking-item:${DATE}:s:mood:8`,
             }),
             reminder.pressButton({
                 id: 'press-2',
-                data: `diary-tracking-item:${DATE}:energy:2`,
+                data: `diary-tracking-item:${DATE}:s:energy:2`,
             }),
         ]);
 

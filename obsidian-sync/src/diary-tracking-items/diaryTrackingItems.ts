@@ -9,7 +9,7 @@ import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemp
 import { parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import { DiaryTrackingNoteError } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingNote';
 import {
-    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemState,
+    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemExplanation, type DiaryTrackingItemState,
     type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
@@ -82,6 +82,7 @@ export async function readDiaryTrackingItemsState({
             scores.push({
                 id: item.id,
                 name: item.name,
+                kind: 'score',
                 value: isNumber(value) ? value : null,
             });
         }
@@ -120,7 +121,12 @@ export async function readDiaryTrackingItemExplanation({
     }
 
     try {
-        return { explanation: parseDiaryScoreExplanation(content) };
+        const explanation: DiaryTrackingItemExplanation = {
+            kind: 'score',
+            ...parseDiaryScoreExplanation(content),
+        };
+
+        return { explanation };
     } catch (error) {
         if (error instanceof DiaryTrackingNoteError) {
             return {
