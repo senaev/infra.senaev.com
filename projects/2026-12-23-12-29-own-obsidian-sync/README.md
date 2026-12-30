@@ -476,7 +476,7 @@ sync working. A stage starts when the one before it works in production.
   local server:
   - [ ] 4.1a The engine, with the settings and the status:
     - [x] The HTTP client of the server, tested with the real routes. Not used yet.
-    - [ ] The sync state in IndexedDB.
+    - [x] The sync state in IndexedDB. Not used yet.
     - [ ] The files and folders of the vault.
     - [ ] The sync runs in the plugin, with the settings and the status.
   - [ ] 4.1b The command "Open sync log".
