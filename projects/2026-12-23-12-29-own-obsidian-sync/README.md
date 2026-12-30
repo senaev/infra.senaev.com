@@ -394,7 +394,7 @@ paths go to the logs, not to metric labels.
 | --- | --- |
 | Cache | Files and bytes in memory, share of reads served from memory, files that left memory (age or limit) |
 | Reads and writes | Count and bytes by source (sync, MCP, Telegram, reminders, public files), from memory or disk, skipped writes without changes, disk time |
-| Sync | Uploads, downloads and deletes by device; last contact of each device; time from a change to its delivery |
+| Sync | Uploads, downloads and deletes by device; last contact of each device; time from the last edit of a file to its download by another device |
 | Conflicts | Rejected writes (`409`), merges, merges that kept both lines, other conflicts by rule |
 | Problems | Failed logins, errors, differences between the disk and the index by kind |
 
@@ -449,7 +449,7 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 3. Sync server,** reachable only inside the container.
 
-- [ ] 3.1 The index and the disk (H):
+- [x] 3.1 The index and the disk (H):
   - [x] 3.1a The index in SQLite: versions, the state ID, deleted paths. Not used yet.
   - [x] 3.1b The comparison of the disk with the index, with its logs. Not used yet.
   - [x] 3.1c The check of the whole disk: full, or quick for the time while `ob` runs. Not used yet.
@@ -465,7 +465,9 @@ sync working. A stage starts when the one before it works in production.
     - [x] Files.
     - [x] Folders and deletions.
     - [x] The reports about conflicts, in the log. Their alert is a part of 3.3.
-- [ ] 3.3 Metrics, dashboard rows and alerts.
+- [ ] 3.3 Metrics, dashboard rows and alerts. Failed logins come with the token in 4.3:
+  - [x] 3.3a The metrics of the requests, the conflicts and the disk checks.
+  - [ ] 3.3b The dashboard rows and the alerts.
 
 **Stage 4. Plugin client.**
 

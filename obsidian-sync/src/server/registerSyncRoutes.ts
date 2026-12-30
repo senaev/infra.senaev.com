@@ -10,6 +10,7 @@ import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
+import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
 import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
@@ -19,6 +20,9 @@ import {
     type DeviceChange, type DeviceChangeTarget, saveDeviceChange,
 } from '../sync-server/saveDeviceChange';
 import type { ServerIndex, ServerIndexRow } from '../sync-server/ServerIndex';
+import type {
+    SyncMetrics, SyncRequestAction, SyncRequestResult,
+} from '../sync-server/syncMetrics';
 import type { VaultDeviceTimes, VaultFileManager } from '../vault-store/VaultFileManager';
 
 import { parseConflictReport } from './parseConflictReport';
@@ -56,6 +60,13 @@ type SyncSources = {
         VaultFileManager,
         'createFolder' | 'deleteFolder' | 'readPart' | 'runWithoutOtherWrites' | 'write' | 'writeFromDevice'
     >;
+    metrics: Pick<SyncMetrics, 'recordConflict' | 'recordContact' | 'recordDelivery' | 'recordRequest'>;
+};
+
+const SENT_ACTIONS: Record<DeviceChange['type'], SyncRequestAction> = {
+    file: 'upload',
+    folder: 'create_folder',
+    deleted: 'delete',
 };
 
 const SAVED_MESSAGES: Record<DeviceChange['type'], string> = {
@@ -185,11 +196,12 @@ async function waitForNextChange(index: ServerIndex, signal: AbortSignal): Promi
 
 async function readFileByHash({ index, files }: SyncSources, hash: Sha256Hash): Promise<{
     row: ServerIndexRow;
+    modifiedAt: UnixTimeMs;
     content: Buffer;
 }> {
     const row = index.getFileRowByHash(hash);
 
-    if (row === undefined) {
+    if (row?.entry.type !== 'file') {
         throw new CommandError('not_found', 'No file has this hash now, ask for the changes again');
     }
 
@@ -207,6 +219,7 @@ async function readFileByHash({ index, files }: SyncSources, hash: Sha256Hash): 
 
     return {
         row,
+        modifiedAt: row.entry.modifiedAt,
         content: bytes,
     };
 }
@@ -220,14 +233,20 @@ async function saveSentChange({
     change: DeviceChange;
     conflict: SyncConflictReport | null;
 }): Promise<FastifyReply> {
-    const { index } = sources;
-    const { path } = query;
+    const { index, metrics } = sources;
+    const { device, path } = query;
     const sent = {
         ...query,
         type: change.type,
     };
+    const recordResult = (result: SyncRequestResult) => metrics.recordRequest({
+        device,
+        action: SENT_ACTIONS[change.type],
+        result,
+    });
 
     if (!isSyncedChange(path, change)) {
+        recordResult('failed');
         logger.warn(sent, '⛔ Rejected a change from a device: this path does not sync');
 
         return sendBadRequest(reply, 'This path does not sync');
@@ -240,6 +259,7 @@ async function saveSentChange({
         });
 
         if (response.result === 'outdated') {
+            recordResult('outdated');
             logger.info({
                 ...sent,
                 lastStateId: index.getLastChange().stateId,
@@ -251,14 +271,16 @@ async function saveSentChange({
 
         const savedRow = index.getRow(path);
 
+        recordResult('done');
         logger.info({
             ...query,
             ...savedRow,
         }, SAVED_MESSAGES[change.type]);
 
         if (conflict !== null) {
+            metrics.recordConflict(device, conflict.result);
             logger.info({
-                device: query.device,
+                device,
                 ...savedRow,
                 conflict,
             }, '🔀 Conflict resolved by a device');
@@ -266,6 +288,7 @@ async function saveSentChange({
 
         return reply.code(200).send(response);
     } catch (error) {
+        recordResult('failed');
         logger.warn({
             err: error,
             ...sent,
@@ -284,7 +307,7 @@ export function registerSyncRoutes(
     server: Pick<FastifyInstance, 'addContentTypeParser' | 'addHook' | 'delete' | 'get' | 'put'>,
     sources: SyncSources
 ): void {
-    const { index } = sources;
+    const { index, metrics } = sources;
     const closing = new AbortController();
 
     server.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_request, body, done) => {
@@ -307,6 +330,7 @@ export function registerSyncRoutes(
         const { device, after } = query;
         const disconnected = new AbortController();
 
+        metrics.recordContact(device);
         reply.raw.on('close', () => disconnected.abort());
 
         let result: SyncChanges = index.getChanges(after);
@@ -346,10 +370,19 @@ export function registerSyncRoutes(
         }
 
         const { device, hash } = query;
+        const recordDownload = (result: SyncRequestResult) => metrics.recordRequest({
+            device,
+            action: 'download',
+            result,
+        });
 
         try {
-            const { row, content } = await readFileByHash(sources, hash);
+            const {
+                row, modifiedAt, content,
+            } = await readFileByHash(sources, hash);
 
+            recordDownload('done');
+            metrics.recordDelivery(device, modifiedAt);
             logger.info({
                 device,
                 ...row,
@@ -357,6 +390,7 @@ export function registerSyncRoutes(
 
             return reply.code(200).type('application/octet-stream').send(content);
         } catch (error) {
+            recordDownload('failed');
             logger.warn({
                 err: error,
                 device,

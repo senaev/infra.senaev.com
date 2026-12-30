@@ -14,7 +14,9 @@ import {
 } from 'vitest';
 
 import { checkDisk, type DiskCheckType } from '../sync-server/checkDisk';
+import type { DiskDifference } from '../sync-server/findDiskDifferences';
 import { ServerIndex } from '../sync-server/ServerIndex';
+import { createSyncMetrics, type SyncMetrics } from '../sync-server/syncMetrics';
 import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import { VaultStore } from '../vault-store/VaultStore';
@@ -91,6 +93,7 @@ describe('GET /obsidian-sync/changes', () => {
         registerSyncRoutes(server, {
             index,
             files: createTestVaultStore('/vault').createFileManagerForSource('sync'),
+            metrics: createSyncMetrics(),
         });
         await server.ready();
     });
@@ -242,9 +245,10 @@ describe('/obsidian-sync/files', () => {
     let vault: TestVault;
     let index: ServerIndex;
     let files: VaultFileManager;
+    let metrics: SyncMetrics;
     let server: FastifyInstance;
 
-    function check(type: DiskCheckType): Promise<void> {
+    function check(type: DiskCheckType): Promise<DiskDifference[]> {
         return checkDisk({
             type,
             index,
@@ -353,10 +357,12 @@ describe('/obsidian-sync/files', () => {
             index,
         }).createFileManagerForSource('sync');
         await check('full');
+        metrics = createSyncMetrics();
         server = Fastify();
         registerSyncRoutes(server, {
             index,
             files,
+            metrics,
         });
         mocks.info.mockClear();
         mocks.warn.mockClear();
@@ -366,6 +372,101 @@ describe('/obsidian-sync/files', () => {
         await server.close();
         index.close();
         await vault.remove();
+        vi.useRealTimers();
+    });
+
+    it('counts the requests by device, action and result, without file paths', async () => {
+        await createFolder('folder');
+        await remove('folder');
+        await put({}, 'new');
+        await put({}, 'late');
+        await put({ path: '../private.md' }, 'text');
+        await get({
+            device: 'laptop',
+            hash: hashContent('unknown'),
+        });
+
+        const text = await metrics.render();
+        const lines = text.split('\n').filter((line) => line.startsWith('obsidian_sync_requests_total'));
+
+        expect(lines).toEqual([
+            'obsidian_sync_requests_total{device="phone",action="create_folder",result="done"} 1',
+            'obsidian_sync_requests_total{device="phone",action="delete",result="done"} 1',
+            'obsidian_sync_requests_total{device="phone",action="upload",result="done"} 1',
+            'obsidian_sync_requests_total{device="phone",action="upload",result="outdated"} 1',
+            'obsidian_sync_requests_total{device="phone",action="upload",result="failed"} 1',
+            'obsidian_sync_requests_total{device="laptop",action="download",result="failed"} 1',
+        ]);
+        expect(text).not.toContain('private');
+    });
+
+    it('measures the time from the edit of a file to its download, and knows the last contact', async () => {
+        await put({ modifiedAt: '1700000000000' }, 'new');
+        vi.setSystemTime(1_700_000_003_000);
+        await server.inject({
+            method: 'GET',
+            url: '/obsidian-sync/changes',
+            query: { device: 'laptop' },
+        });
+        await get({
+            device: 'laptop',
+            hash: hashContent('new'),
+        });
+
+        const text = await metrics.render();
+        const lines = text.split('\n');
+        const expectedLines = expect.arrayContaining([
+            'obsidian_sync_last_contact_timestamp_seconds{device="laptop"} 1700000003',
+            'obsidian_sync_delivery_seconds_bucket{le="2",device="laptop"} 0',
+            'obsidian_sync_delivery_seconds_bucket{le="5",device="laptop"} 1',
+            'obsidian_sync_requests_total{device="laptop",action="download",result="done"} 1',
+        ]);
+
+        expect(lines).toEqual(expectedLines);
+    });
+
+    it.each<{ result: SyncConflictReport['result']; keptTwice: boolean }>([
+        {
+            result: {
+                type: 'merged_texts',
+                linesKeptTwice: 0,
+            },
+            keptTwice: false,
+        },
+        {
+            result: {
+                type: 'merged_texts',
+                linesKeptTwice: 3,
+            },
+            keptTwice: true,
+        },
+        {
+            result: {
+                type: 'merged_settings',
+                keysWithLostLocalValue: ['color'],
+            },
+            keptTwice: false,
+        },
+        {
+            result: {
+                type: 'conflicted_copy',
+                originalPath: 'other.md',
+            },
+            keptTwice: true,
+        },
+    ])('counts the conflict $result as kept twice: $keptTwice', async ({ result, keptTwice }) => {
+        const report: SyncConflictReport = {
+            lastSyncedHash: null,
+            localHash: null,
+            serverHash: null,
+            result,
+        };
+
+        await put({ conflict: JSON.stringify(report) }, 'new');
+
+        const text = await metrics.render();
+
+        expect(text).toContain(`\nobsidian_sync_conflicts_total{device="phone",type="${result.type}",kept_twice="${keptTwice}"} 1\n`);
     });
 
     it('sends the file with this hash, and logs the device and the file', async () => {

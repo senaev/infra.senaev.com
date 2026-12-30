@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 
 import { logger } from '../logger';
+import type { SyncMetrics } from '../sync-server/syncMetrics';
 import { renderVaultMetrics, scanVaultInventory } from '../telemetry/vaultInventory';
 import type { VaultStore } from '../vault-store/VaultStore';
 
@@ -8,7 +9,10 @@ const METRICS_CACHE_MS = 15_000;
 
 export function registerVaultMetricsRoutes(
     server: Pick<FastifyInstance, 'get'>,
-    store: Pick<VaultStore, 'createFileManagerForSource' | 'renderMetrics'>
+    { store, syncMetrics }: {
+        store: Pick<VaultStore, 'createFileManagerForSource' | 'renderMetrics'>;
+        syncMetrics: Pick<SyncMetrics, 'render'>;
+    }
 ): void {
     const files = store.createFileManagerForSource('metrics');
     let lastScanAt = 0;
@@ -55,8 +59,9 @@ export function registerVaultMetricsRoutes(
         reply.type('text/plain; version=0.0.4; charset=utf-8');
 
         const inventory = await inventoryMetrics();
-        const storeMetrics = await store.renderMetrics();
+        const storeText = await store.renderMetrics();
+        const syncText = await syncMetrics.render();
 
-        return `${inventory}${storeMetrics}`;
+        return `${inventory}${storeText}${syncText}`;
     });
 }

@@ -12,6 +12,7 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { logger } from '../logger';
+import { createSyncMetrics } from '../sync-server/syncMetrics';
 import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 
 import { registerVaultMetricsRoutes } from './registerVaultMetricsRoutes';
@@ -48,8 +49,13 @@ it('serves the scrape metrics', async () => {
 
     servers.push(server);
     const store = createTestVaultStore(root);
+    const syncMetrics = createSyncMetrics();
 
-    registerVaultMetricsRoutes(server, store);
+    registerVaultMetricsRoutes(server, {
+        store,
+        syncMetrics,
+    });
+    syncMetrics.recordDiskCheck('full', []);
     await store.createFileManagerForSource('mcp').read({
         path: 'file.csv',
         maxBytes: MAX_FILE_BYTES,
@@ -66,6 +72,7 @@ it('serves the scrape metrics', async () => {
     expect(metrics.body).toContain('obsidian_vault_files_total 1');
     expect(metrics.body).toContain('obsidian_vault_scan_success 1');
     expect(metrics.body).toContain('\nobsidian_vault_store_reads_total{source="mcp",from="disk"} 1\n');
+    expect(metrics.body).toContain('\nobsidian_sync_disk_checks_total{type="full",result="done"} 1\n');
 });
 
 it('indicates scan failure instead of serving stale inventory as healthy', async () => {
@@ -78,7 +85,10 @@ it('indicates scan failure instead of serving stale inventory as healthy', async
     const store = createTestVaultStore(root);
 
     servers.push(server);
-    registerVaultMetricsRoutes(server, store);
+    registerVaultMetricsRoutes(server, {
+        store,
+        syncMetrics: createSyncMetrics(),
+    });
     const metrics = await server.inject({
         method: 'GET',
         url: '/metrics',

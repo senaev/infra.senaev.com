@@ -7,6 +7,7 @@ import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 import { checkDisk } from './checkDisk';
 import type { ServerIndex } from './ServerIndex';
+import type { SyncMetrics } from './syncMetrics';
 
 /** The longest delay before the devices learn about a change that `ob` or a feature of the service makes. */
 const QUICK_CHECK_INTERVAL_MS: Milliseconds = 5000;
@@ -18,9 +19,12 @@ type DiskChecks = {
 };
 
 /** Runs full checks until one succeeds, and quick ones after it. */
-export function startDiskChecks({ index, files }: {
+export function startDiskChecks({
+    index, files, metrics,
+}: {
     index: ServerIndex;
     files: VaultFileManager;
+    metrics: Pick<SyncMetrics, 'recordDiskCheck' | 'recordFailedDiskCheck'>;
 }): DiskChecks {
     const controller = new AbortController();
     const { signal } = controller;
@@ -33,14 +37,17 @@ export function startDiskChecks({ index, files }: {
         const startedAt = performance.now();
 
         try {
-            await checkDisk({
+            const differences = await checkDisk({
                 type,
                 index,
                 files,
                 execution,
             });
+
+            metrics.recordDiskCheck(type, differences);
         } catch (error) {
             if (!signal.aborted) {
+                metrics.recordFailedDiskCheck(type);
                 // Normal while `ob` runs: it can remove a file between the listing and the reading.
                 logger.warn({
                     err: error,
