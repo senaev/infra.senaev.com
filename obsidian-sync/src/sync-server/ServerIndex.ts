@@ -123,6 +123,15 @@ export class ServerIndex {
         return row && parseRow(row);
     }
 
+    /** At any depth, without what is deleted. */
+    public hasSomethingInFolder(folder: RelativePath): boolean {
+        const row = this.database
+            .prepare('SELECT 1 FROM paths WHERE instr(path, ?) = 1 AND entry ->> \'$.type\' <> \'deleted\' LIMIT 1')
+            .get(`${folder}/`);
+
+        return row !== undefined;
+    }
+
     public getAllRows(): ServerIndexRow[] {
         const rows = this.database.prepare('SELECT * FROM paths ORDER BY path').all() as DatabaseRow[];
 

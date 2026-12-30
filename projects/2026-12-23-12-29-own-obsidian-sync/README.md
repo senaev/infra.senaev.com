@@ -270,7 +270,8 @@ Plain HTTP requests under the path `/obsidian-sync/`, which has no version:
 | `GET /changes?stateId=<id>&since=<version>` | The last change of each path after a version. Without parameters, or with another state ID: every path at once. With nothing new, it waits up to 25 s (long polling), so a change arrives almost at once |
 | `GET /files?hash=<hash>` | The contents of the file with this hash |
 | `PUT /files?path=<path>&stateId=<id>&replacedVersion=<version>&createdAt=<ms>&modifiedAt=<ms>` | Save a file. The contents are the body |
-| `DELETE /files` | Delete with the state ID and the replaced version |
+| `PUT /folders?path=<path>&stateId=<id>&replacedVersion=<version>` | Create a folder |
+| `DELETE /files?path=<path>&stateId=<id>&replacedVersion=<version>` | Delete a file or an empty folder: the server knows which of them is at the path |
 
 Each request also has `device=<name>` in the query, for the logs. It is not a header, because a header cannot have
 letters such as Cyrillic.
@@ -295,6 +296,10 @@ disk would take it for a change by another program. The disk cannot save another
 A write gets `409` with `{ "result": "outdated" }` when the device has not seen the last version. It also gets `409`,
 with an error, when the disk has a change that the index does not know yet, for example by `ob`. The quick check
 finds that change within 5 seconds, and the next sync of the device gets it.
+
+The server never deletes a folder with something in it. If the index knows a file or a folder inside, the device has
+not seen it yet, so the answer is `outdated`. If only the disk has it, for example a file that does not sync, the answer
+is `409` with an error, and the folder stays.
 
 ### Client, in the plugin
 
@@ -454,7 +459,7 @@ sync working. A stage starts when the one before it works in production.
     - [x] The contents of a file.
   - [ ] 3.2d A device sends its changes, and the server rejects outdated ones:
     - [x] Files.
-    - [ ] Folders and deletions.
+    - [x] Folders and deletions.
     - [ ] The reports about conflicts.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
