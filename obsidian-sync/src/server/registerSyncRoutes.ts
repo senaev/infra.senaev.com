@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import type { SyncChanges, SyncLastHandledChange } from 'senaev-utils/src/obsidianSync/SyncApi';
+import { isSyncedFile } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import { isUnsignedIntegerInString } from 'senaev-utils/src/types/Number/UnsignedIntegerInString';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
@@ -10,6 +11,7 @@ import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
 
 import { logger } from '../logger';
+import { type DeviceFile, saveDeviceFile } from '../sync-server/saveDeviceFile';
 import type { ServerIndex, ServerIndexRow } from '../sync-server/ServerIndex';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
@@ -29,9 +31,19 @@ type FileQuery = {
     hash?: unknown;
 };
 
+/** Everything about the sent file except its contents, which are the body. */
+type SentFileQuery = {
+    device?: unknown;
+    path?: unknown;
+    stateId?: unknown;
+    replacedVersion?: unknown;
+    createdAt?: unknown;
+    modifiedAt?: unknown;
+};
+
 type SyncSources = {
     index: ServerIndex;
-    files: Pick<VaultFileManager, 'readPart'>;
+    files: Pick<VaultFileManager, 'readPart' | 'runWithoutOtherWrites' | 'writeFromDevice'>;
 };
 
 /** `null` is a device that knows nothing yet, `undefined` is a wrong query. */
@@ -47,6 +59,35 @@ function parseLastHandledChange({ stateId, since }: ChangesQuery): SyncLastHandl
     return {
         stateId,
         version: Number(since),
+    };
+}
+
+/** Returns `undefined` for a wrong query. */
+function parseSentFile({
+    path, stateId, replacedVersion, createdAt, modifiedAt,
+}: SentFileQuery): Omit<DeviceFile, 'content'> | undefined {
+    if (!isNonEmptyString(path) || !isNonEmptyString(stateId)) {
+        return undefined;
+    }
+
+    const numbers = [
+        replacedVersion,
+        createdAt,
+        modifiedAt,
+    ];
+
+    if (!numbers.every(isUnsignedIntegerInString)) {
+        return undefined;
+    }
+
+    return {
+        path,
+        stateId,
+        replacedVersion: Number(replacedVersion),
+        times: {
+            createdAt: Number(createdAt),
+            modifiedAt: Number(modifiedAt),
+        },
     };
 }
 
@@ -91,9 +132,16 @@ async function readFileByHash({ index, files }: SyncSources, hash: Sha256Hash): 
 }
 
 /** The HTTP side of `SyncApi` from `senaev-utils/src/obsidianSync/SyncApi.ts`. */
-export function registerSyncRoutes(server: Pick<FastifyInstance, 'addHook' | 'get'>, sources: SyncSources): void {
+export function registerSyncRoutes(
+    server: Pick<FastifyInstance, 'addContentTypeParser' | 'addHook' | 'get' | 'put'>,
+    sources: SyncSources
+): void {
     const { index } = sources;
     const closing = new AbortController();
+
+    server.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_request, body, done) => {
+        done(null, body);
+    });
 
     // Otherwise the server waits for the waiting devices before it closes.
     server.addHook('preClose', (done) => {
@@ -177,6 +225,78 @@ export function registerSyncRoutes(server: Pick<FastifyInstance, 'addHook' | 'ge
                 reply,
                 error,
                 action: 'send a file to a device',
+            });
+        }
+    });
+
+    server.put<{ Querystring: SentFileQuery; Body: unknown }>('/obsidian-sync/files', {
+        // The owner wants no limit of the file size.
+        bodyLimit: Number.MAX_SAFE_INTEGER,
+    }, async (request, reply) => {
+        const { device } = request.query;
+        const { body: content } = request;
+        const sentFile = parseSentFile(request.query);
+
+        if (!isNonEmptyString(device)) {
+            return sendBadRequest(reply, 'Query parameter "device" must be the name of the device');
+        }
+
+        if (sentFile === undefined) {
+            return sendBadRequest(reply, 'Query parameters "path", "stateId", "replacedVersion", "createdAt" and "modifiedAt" must describe the file');
+        }
+
+        if (!Buffer.isBuffer(content)) {
+            return sendBadRequest(reply, 'The body must be the contents of the file as application/octet-stream');
+        }
+
+        const {
+            path, stateId, replacedVersion,
+        } = sentFile;
+        const sent = {
+            device,
+            path,
+            stateId,
+            replacedVersion,
+        };
+
+        if (!isSyncedFile(path)) {
+            logger.warn(sent, '⛔ Rejected a file from a device: this path does not sync');
+
+            return sendBadRequest(reply, 'This path does not sync');
+        }
+
+        try {
+            const response = await saveDeviceFile(sources, {
+                ...sentFile,
+                content,
+            });
+
+            if (response.result === 'outdated') {
+                logger.info({
+                    ...sent,
+                    lastStateId: index.getLastChange().stateId,
+                    lastVersion: index.getRow(path)?.version ?? 0,
+                }, '⛔ Rejected a file from a device: it has not seen the last version');
+
+                return reply.code(409).send(response);
+            }
+
+            logger.info({
+                ...sent,
+                ...index.getRow(path),
+            }, '⬆️ Uploaded by a device');
+
+            return reply.code(200).send(response);
+        } catch (error) {
+            logger.warn({
+                err: error,
+                ...sent,
+            }, '⚠️ A device could not upload a file');
+
+            return sendError({
+                reply,
+                error,
+                action: 'save a file from a device',
             });
         }
     });

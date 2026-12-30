@@ -7,6 +7,7 @@ const ERROR_STATUS: Partial<Record<CommandError['code'], number>> = {
     invalid_arguments: 400,
     not_found: 404,
     conflict: 409,
+    already_exists: 409,
 };
 
 /**
