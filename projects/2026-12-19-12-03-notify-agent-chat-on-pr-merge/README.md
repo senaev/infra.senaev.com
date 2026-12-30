@@ -2,8 +2,8 @@
 
 - [ ] When a pull request is approved, merged or deployed, send a message to the Claude Code or Codex chat that opened it.
 
-It works for Claude Code. The remaining work is the same for Codex: continue at
-[Messages to Codex chats](#messages-to-codex-chats).
+Codex received all five GitHub messages in the chat that opened PR #713. The live Claude Code
+recheck after the shared route deployed is pending. See [the worklog](project-worklog.md).
 
 ## Goal
 
@@ -112,8 +112,8 @@ It works for Claude Code. The remaining work is the same for Codex: continue at
 
 ## Messages to Codex chats
 
-Only the last part of the path is missing: the workflow, the GitHub events and the texts of the
-messages work for both agents. Start with the test, because the code depends on its result.
+Codex uses the existing GitHub workflow, events, and message text. The live test established how
+to reach the chat before the code was written.
 
 ### Test on a real chat
 
@@ -134,21 +134,18 @@ the same daemon.
 
 ### Changes after the test
 
-1. `senaev-utils/src/promptApi/chatMessageContract.ts`: the comments and the ID check are only about
-   Claude chats. Use `isUuid` for the ID of a Codex chat. `codex/` pins a published
-   `senaev-utils` from before this contract, so this is a pull request of its own, before the next one.
-2. `codex/prompt-api/`: `POST /chat-message`, as in `claude-code/prompt-api/` (`sendChatMessage.ts`,
-   `registerChatMessageRoute.ts`). Share the route with Claude Code instead of a copy. The mTLS port
-   and the NetworkPolicy already allow cluster-helper.
-3. `cluster-helper/src/agentChat/githubEventRoute.ts`: `parseChatId` accepts only `claude:`. Accept
-   `codex:` too, and send to the client of that agent (`codexClient` in `cluster-helper/src/run.ts`).
-4. `scripts/agent-chat-marker.sh`: print `<!-- agent-chat: codex:<ID> -->` in a Codex chat. Merge it
-   last: before the change of cluster-helper is deployed, the route answers 400 to such a marker and
-   the workflow run fails.
-5. `AGENTS.md`: remove "that sends no message to your chat" from the waiting rule; it is there for
-   Codex.
-6. Verify with a real pull request from a Codex chat: the checks, the review, the approval, the merge
-   and the deploy each send a message, and a Claude chat still gets its messages.
+1. ✅ Publish the shared chat message contract and route in `senaev-utils`.
+   [PR #708](https://github.com/senaev/infra.senaev.com/pull/708/changes)
+2. ✅ Add `POST /chat-message` to Codex over mTLS and use the shared route for both agents.
+   [PR #710](https://github.com/senaev/infra.senaev.com/pull/710/changes)
+3. ✅ Route valid `codex:` markers to `codexClient` in cluster-helper.
+   [PR #711](https://github.com/senaev/infra.senaev.com/pull/711/changes)
+4. ✅ Print `<!-- agent-chat: codex:<ID> -->` from `scripts/agent-chat-marker.sh`. The script change
+   merged after the cluster-helper rollout.
+   [PR #713](https://github.com/senaev/infra.senaev.com/pull/713/changes)
+5. Apply the same waiting guidance to both agents in `AGENTS.md`.
+6. Verify both agents in live chats. The Codex chat received the checks, review, approval, merge,
+   and deploy messages for PR #713. The Claude Code recheck is pending.
 
 ## Verification
 

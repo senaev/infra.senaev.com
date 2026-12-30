@@ -1,5 +1,22 @@
 # Worklog
 
+## 2026-12-30 10:49 — All five GitHub notifications reach the originating Codex chat
+
+PR #713 used the marker printed by its updated script in a live Codex chat. The Codex review and
+checks-passed messages appeared in that same chat after the active turn ended. The merge and
+approval messages arrived in that order after GitHub merged the approved pull request. The deploy
+message arrived after Deploy run `52733961005` succeeded.
+
+The live Claude Code recheck is pending. The shared route and cluster-helper tests exercise the
+Claude Code ID and sender.
+
+## 2026-12-30 10:41 — The Codex endpoint and GitHub routing are deployed
+
+PR #710 added `/chat-message` to Codex and switched Claude Code to the shared route. PR #711
+made cluster-helper send GitHub events to the agent named in the marker. Both deployments passed
+the smoke tests. Monitoring showed one available replica for each affected service and no
+container restarts after either rollout.
+
 ## 2026-12-30 08:51 — The shared chat route is published
 
 PR #708 merged and deployed. npm published `senaev-utils@1.0.0-ci.52714432366.1`. Codex and Claude
