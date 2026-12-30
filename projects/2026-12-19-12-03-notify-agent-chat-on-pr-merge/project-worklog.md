@@ -1,5 +1,39 @@
 # Worklog
 
+## 2026-12-30 07:45 — Handoff to Codex; `codex queue` can be the way to a Codex chat
+
+The user has ChatGPT tokens again and continues the project in ChatGPT (Claude Code chat,
+2026-12-30). The remaining work is in "Messages to Codex chats" of the README.
+
+Codex CLI 0.170.0, the version of the image, installed in a temporary folder without a login:
+
+```
+$ codex queue --help
+Queue a message for an existing session
+Usage: codex queue [OPTIONS] --thread <THREAD> --message <TEXT>
+      --resume
+          After queueing, try to resume the thread on the local daemon or selected --remote server.
+...
+$ codex queue --thread 00000000-0000-4000-8000-000000000000 --message hi   # exit 1
+Error: failed to queue session message: thread/queue/add failed: ... no rollout found for thread id 00000000-0000-4000-8000-000000000000 (code -32603)
+```
+
+So an unknown chat gives an error, and no new chat. The binary also has this text: "cannot queue
+through an embedded app server while a local app-server daemon is running; remove configuration
+overrides or use --remote". Delivery to a real chat is not tested.
+
+## 2026-12-28 10:02 — Checks and Codex reviews reach the chat
+
+PR #672 was the first pull request after the workflow of #624 and the reader of #623. Its chat got
+both new messages, still with the old wording, and after the deploy the first one with the new
+wording:
+
+```
+🤖 GitHub Actions: 👌 Codex reviewed pull request senaev/infra.senaev.com#672: no findings. Commit: 2adca6cd.
+🤖 GitHub Actions: 🟢 The checks of pull request senaev/infra.senaev.com#672 passed. Commit: 2adca6cd.
+🤖 GitHub Actions: ✅ Deployed: pull request senaev/infra.senaev.com#672.
+```
+
 ## 2026-12-28 09:17 — The messages start with what happened
 
 The user asked in the Claude Code chat (2026-12-28) for messages that first tell what happened and
