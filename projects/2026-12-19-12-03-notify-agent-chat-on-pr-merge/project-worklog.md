@@ -1,5 +1,49 @@
 # Worklog
 
+## 2026-12-30 08:34 — `--resume` wakes the Codex chat after a restart
+
+The user approved a Node Shell request to restart `senaev-codex`. The rollout succeeded and the
+replacement daemon queued an ordinary message at 08:32:43. It remained pending for more than a
+minute. Codex queued a second message with `--resume` at 08:34:28. The same chat took both messages:
+
+```
+08:34:30.631  user       After restart: which word did I ask you to remember?
+08:34:31.849  assistant  FLAMINGO
+08:34:32.130  user       After restart with resume: which word did I ask you to remember?
+08:34:33.580  assistant  FLAMINGO
+```
+
+The user confirmed that the messages and the answer appeared in the ChatGPT app.
+
+Use `codex queue --resume` for notifications so an open or unloaded chat can handle them. This test
+sent messages after the new daemon was ready. It did not test delivery during the restart itself.
+
+## 2026-12-30 08:31 — A busy Codex chat takes the queued message on its next turn
+
+Codex started a 61-second shell command in the FLAMINGO chat, then ran `codex queue` for the same
+thread as soon as the shell command started. The command accepted the message immediately. The
+thread transcript showed this order:
+
+```
+08:31:27.380  assistant  READY IN FLAMINGO CHAT
+08:31:27.705  user       Same-chat busy test: which word did I ask you to remember?
+08:31:29.870  assistant  FLAMINGO
+```
+
+## 2026-12-30 08:30 — First busy test ran in two different Codex chats
+
+The daemon accepted the busy-test message six seconds after a 90-second command started. The
+user's screenshots showed that the command ran in a new chat. The FLAMINGO chat received the
+queued message and answered `FLAMINGO`, so this only confirmed idle delivery again.
+
+## 2026-12-30 07:57 — A queued message reaches an idle Codex chat
+
+In a second chat in the ChatGPT app on `senaev-codex`, the user asked the chat to remember
+FLAMINGO and print `CODEX_THREAD_ID`. It printed a UUID. From the first chat, Codex ran
+`codex queue --thread <UUID> --message 'Test: which word did I ask you to remember?'`.
+The command reported that it queued the message. The user's screenshot showed the message
+and the answer `FLAMINGO` in the same chat. The command did not need `--resume`.
+
 ## 2026-12-30 07:45 — Handoff to Codex; `codex queue` can be the way to a Codex chat
 
 The user has ChatGPT tokens again and continues the project in ChatGPT (Claude Code chat,

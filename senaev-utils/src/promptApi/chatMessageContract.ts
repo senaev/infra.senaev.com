@@ -1,11 +1,13 @@
-/** `POST` on the mTLS port of Claude Code puts a text in the queue of an open chat of the Claude app. */
+/** `POST` on an agent's mTLS port queues text for an existing chat. */
 export const CHAT_MESSAGE_PATH = '/chat-message';
 
 export type ChatMessage = {
-    /** The ID of the chat in the Claude app (`session_...`), not `$CLAUDE_CODE_SESSION_ID`. */
+    /** A Claude app chat ID (`session_...`) or a Codex thread UUID (`$CODEX_THREAD_ID`). */
     chatId: string;
     text: string;
 };
+
+export type ChatMessageSender = (message: ChatMessage) => Promise<void>;
 
 const CLAUDE_CHAT_ID_PATTERN = /^session_[0-9a-zA-Z]+$/;
 
