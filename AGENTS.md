@@ -114,12 +114,9 @@ while a thread is unresolved.
 
 #### Waiting for checks and reviews
 
-Your chat gets messages about most of these events, so do not wait for them: see
-[Messages from GitHub](#messages-from-github). Waiting for CI checks, a code review, or a deployment
-that sends no message to your chat can take minutes. Do these waits in the
-background (a background sub-agent, a background command or a monitor), not in the foreground
-chat, so the user can keep talking to you. Do not poll in a foreground loop or with `sleep`. When the
-wait ends, report the result to the user.
+Follow [Messages from GitHub](#messages-from-github) for pull requests with your chat marker. When
+you need to wait for other events, use a background sub-agent, command, or monitor so the user can
+keep talking to you. Report the result when the wait ends.
 
 ### Merging
 
