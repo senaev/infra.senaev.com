@@ -1,4 +1,6 @@
 import { type DateString, isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { diaryCheckProperty } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import type { DiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import {
     DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
@@ -20,7 +22,19 @@ const VALUES_PER_ROW = 6;
 
 type ItemKind = DiaryTrackingItemState['kind'];
 
-type ValueButton = { value: Integer; text: string };
+type ValueButton = { value: boolean | Integer; text: string };
+
+/** The answers to the key question of a check. */
+const CHECK_VALUES: ValueButton[] = [
+    {
+        value: true,
+        text: '✅ Yes',
+    },
+    {
+        value: false,
+        text: '❌ No',
+    },
+];
 
 function scoreValueRows(): ValueButton[][] {
     const rows: ValueButton[][] = [];
@@ -41,10 +55,15 @@ function scoreValueRows(): ValueButton[][] {
 
 /**
  * The button data names an item by the letter of its kind and its property without the prefix of the
- * kind: `diary_score-mood` gives `s:mood`, which keeps the data short. An empty item has a row of
- * buttons for each row of `valueRows`.
+ * kind: `diary_check-cold_shower` gives `c:cold_shower`, which keeps the data short. An empty item has
+ * a row of buttons for each row of `valueRows`.
  */
 const KINDS: Readonly<Record<ItemKind, { letter: string; property: (name: string) => string; valueRows: ValueButton[][] }>> = {
+    check: {
+        letter: 'c',
+        property: diaryCheckProperty,
+        valueRows: [CHECK_VALUES],
+    },
     score: {
         letter: 's',
         property: diaryScoreProperty,
@@ -60,7 +79,7 @@ const LEADING_EMOJI = /^\p{Extended_Pictographic}\S*\s+/u;
 
 export type DiaryTrackingItemButtonPress =
     /** A value of an empty item, or `null`: the button of a set item, which clears it. */
-    | { kind: 'value'; date: DateString; id: string; value: DiaryTrackingItemState['value'] }
+    | { kind: 'value'; date: DateString; id: string; value: DiaryTrackingValue }
     /** The button with the name of an empty item, above its values. */
     | { kind: 'name'; date: DateString; id: string };
 
@@ -86,16 +105,25 @@ function itemKey(item: DiaryTrackingItemState): string[] {
     ];
 }
 
+/** The text of the one button of a set item: its name without the emoji, and its value. */
+function setItemText(item: DiaryTrackingItemState): string {
+    const label = item.name.replace(LEADING_EMOJI, '');
+
+    if (item.kind === 'check') {
+        return item.value === true ? `✅ ${label}` : `❌ ${label}`;
+    }
+
+    return `✅ ${label}: ${item.value}/${DIARY_SCORE_MAX}`;
+}
+
 function itemButtons(date: DateString, item: DiaryTrackingItemState): InlineKeyboardButton[][] {
     const key = itemKey(item);
 
     if (item.value !== null) {
-        const label = item.name.replace(LEADING_EMOJI, '');
-
         return [
             [
                 {
-                    text: `✅ ${label}: ${item.value}/${DIARY_SCORE_MAX}`,
+                    text: setItemText(item),
                     callback_data: callbackData([
                         date,
                         ...key,
@@ -140,9 +168,33 @@ export function emptyDiaryTrackingItems(state: DiaryTrackingItemsState): DiaryTr
     return state.items.filter((item) => item.value === null);
 }
 
-function formatScoreExplanation({
-    name, description, keyQuestion, ratings, guidance,
-}: DiaryTrackingItemExplanation): string {
+/** The short notice of a button press that set `value`, or cleared its item with `null`. */
+export function formatDiaryTrackingValue(value: DiaryTrackingValue): string {
+    if (value === null) {
+        return 'Cleared';
+    }
+
+    const answer = CHECK_VALUES.find((button) => button.value === value);
+
+    return answer === undefined ? `✅ ${value}` : answer.text;
+}
+
+function formatExplanation(explanation: DiaryTrackingItemExplanation): string {
+    if (explanation.kind === 'check') {
+        const {
+            name, keyQuestion, criteria,
+        } = explanation;
+
+        return [
+            `# ${name}`,
+            `**Key question:** ${keyQuestion}`,
+            `## Criteria\n\n${criteria}`,
+        ].join('\n\n');
+    }
+
+    const {
+        name, description, keyQuestion, ratings, guidance,
+    } = explanation;
     const ratingRows = ratings.map((meaning, score) => `| ${score} | ${meaning} |`);
     const scale = [
         '| Score | Meaning |',
@@ -167,13 +219,13 @@ export function formatDiaryTrackingItemsMessage(
     const heading = telegramBold(`Diary tracking, ${state.date}:`);
 
     return {
-        text: explanation === undefined ? heading : `${heading}\n\n${formatScoreExplanation(explanation)}`,
+        text: explanation === undefined ? heading : `${heading}\n\n${formatExplanation(explanation)}`,
         replyMarkup: { inline_keyboard: state.items.flatMap((item) => itemButtons(state.date, item)) },
     };
 }
 
 /** The value of a button, or `undefined` when no button of an item of `kind` has it. */
-function parseValue(kind: ItemKind, text: string): DiaryTrackingItemState['value'] | undefined {
+function parseValue(kind: ItemKind, text: string): DiaryTrackingValue | undefined {
     if (text === CLEAR_VALUE) {
         return null;
     }

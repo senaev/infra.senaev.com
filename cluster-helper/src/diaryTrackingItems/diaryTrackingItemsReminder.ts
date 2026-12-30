@@ -8,7 +8,8 @@ import { logger } from '../logger';
 import type { ObsidianSyncApi } from '../obsidianSyncApi';
 
 import {
-    diaryTrackingItemButtonDate, emptyDiaryTrackingItems, formatDiaryTrackingItemsMessage, parseDiaryTrackingItemButton,
+    diaryTrackingItemButtonDate, emptyDiaryTrackingItems, formatDiaryTrackingItemsMessage, formatDiaryTrackingValue,
+    parseDiaryTrackingItemButton,
 } from './diaryTrackingItemsMessage';
 
 type Message = { text: string; replyMarkup: InlineKeyboardMarkup };
@@ -48,12 +49,12 @@ function isError(error: unknown, description: string): boolean {
 const MAX_ANSWER_LENGTH = 200;
 
 /**
- * The evening message with today's diary tracking items: an empty score has a button for each value,
- * a set score has one button that shows its value and clears it.
+ * The evening message with today's diary checks and scores: an empty item has a button for each value,
+ * a set item has one button that shows its value and clears it.
  *
  * The daily note keeps the id of the message, so the message is sent once a day and follows the
- * note: each change of the scores, by a button or in Obsidian, edits it. It stays in the chat when
- * every score is set. All work on the message of a day runs one at a time, so two quick presses
+ * note: each change of the items, by a button or in Obsidian, edits it. It stays in the chat when
+ * every item is set. All work on the message of a day runs one at a time, so two quick presses
  * cannot leave it showing an older state.
  */
 export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: DiaryTrackingItemsVault; chat: DiaryTrackingItemsChat }) {
@@ -110,8 +111,8 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     }
 
     /**
-     * Sends the message for the scores of `date`, unless the day already has one or nothing is empty.
-     * A day without a daily note gets one first, from the template, so its scores are asked too.
+     * Sends the message for the items of `date`, unless the day already has one or nothing is empty.
+     * A day without a daily note gets one first, from the template, so its items are asked too.
      */
     async function send(date: DateString): Promise<SendDiaryTrackingItemsResult> {
         return await runInOrder(date, async () => {
@@ -169,27 +170,27 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         });
     }
 
-    async function explainScore(callbackQueryId: string, score: { date: DateString; id: string }): Promise<void> {
-        const notice = await runInOrder(score.date, async () => {
-            const state = await vault.getDiaryTrackingItems(score.date);
+    async function explainItem(callbackQueryId: string, pressed: { date: DateString; id: string }): Promise<void> {
+        const notice = await runInOrder(pressed.date, async () => {
+            const state = await vault.getDiaryTrackingItems(pressed.date);
             const { messageId } = state;
-            const item = state.items.find(({ id }) => id === score.id);
+            const item = state.items.find(({ id }) => id === pressed.id);
 
             if (messageId === null || item === undefined) {
-                return 'This score is no longer available on the reminder';
+                return 'This item is no longer available on the reminder';
             }
 
-            // The pressed keyboard was older than the note, e.g. the score was just set in Obsidian.
+            // The pressed keyboard was older than the note, e.g. the item was just set in Obsidian.
             if (item.value !== null) {
-                await refresh(score.date);
+                await refresh(pressed.date);
 
-                return 'This score is already set';
+                return 'This item is already set';
             }
 
-            const explanation = await vault.getDiaryTrackingItemExplanation(score.id);
+            const explanation = await vault.getDiaryTrackingItemExplanation(pressed.id);
 
             if (explanation === undefined) {
-                return 'No explanation is available for this score';
+                return 'No explanation is available for this item';
             }
 
             const message = formatDiaryTrackingItemsMessage(state, explanation);
@@ -204,11 +205,11 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
 
             logger.error({
                 err: wrapError(error),
-                date: score.date,
-                id: score.id,
-            }, '❌ Failed to show a diary score explanation');
+                date: pressed.date,
+                id: pressed.id,
+            }, '❌ Failed to show a diary tracking item explanation');
 
-            return 'Could not show the score explanation. Try again.';
+            return 'Could not show the explanation. Try again.';
         });
 
         await chat.answerButton(callbackQueryId, notice);
@@ -246,7 +247,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         }
 
         if (press.kind === 'name') {
-            await explainScore(callbackQueryId, {
+            await explainItem(callbackQueryId, {
                 date: press.date,
                 id: press.id,
             });
@@ -276,7 +277,9 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
             return;
         }
 
-        await chat.answerButton(callbackQueryId, press.value === null ? 'Score cleared' : `✅ ${press.value}`);
+        const notice = formatDiaryTrackingValue(press.value);
+
+        await chat.answerButton(callbackQueryId, notice);
     }
 
     return {
