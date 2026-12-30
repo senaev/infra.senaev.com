@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-30 21:30 — A separate request waits for the next change (4.1a)
+
+`GET /obsidian-sync/changes` now always answers at once. The waiting is a new request, `GET /obsidian-sync/next-change`.
+No device uses them yet.
+
+Chosen by the agent, while it planned how the sync runs in the plugin. With one request for both:
+
+- An edit made on the device had to wait up to 25 seconds, because each sync starts with the question about changes.
+- An answer that arrives during a sync can already be old, and the device could take an old version for a new one.
+
+The price is one more small request for each change.
+
 ## 2026-12-30 21:15 — The files and folders of the vault (4.1a, third part)
 
 The sync engine can now read and change a real vault through the API of Obsidian. A test syncs a vault with another

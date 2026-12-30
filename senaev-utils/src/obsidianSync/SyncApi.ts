@@ -77,6 +77,8 @@ export type SyncWriteResponse =
 export type SyncApi = {
     /** `null` asks for every path. */
     getChanges: (after: SyncLastHandledChange | null) => Promise<SyncChanges>;
+    /** Resolves when the server has something newer, or after 25 seconds. */
+    waitForNextChange: (after: SyncLastHandledChange) => Promise<void>;
     readContent: (hash: Sha256Hash) => Promise<Uint8Array>;
     write: (request: SyncWriteRequest) => Promise<SyncWriteResponse>;
 };
