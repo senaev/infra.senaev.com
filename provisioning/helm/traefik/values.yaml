@@ -9,8 +9,6 @@ resources:
     cpu: 25m
     memory: 64Mi
 
-acmeStoragePath: /k3s-cluster/volumes/traefik/acme
-
 image: traefik:v3.2
 
 # Every public route. Traefik reads only its own namespace: each backend is an ExternalName
