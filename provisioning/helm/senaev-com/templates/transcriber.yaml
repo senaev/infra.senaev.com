@@ -1,0 +1,132 @@
+{{- if .Values.transcriber.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transcriber
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: transcriber
+spec:
+  replicas: 1
+  # Never two processes at once: the uploads and the operation IDs are kept in memory.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: transcriber
+  template:
+    metadata:
+      labels:
+        app: transcriber
+        vps: {{ .Values.transcriber.vps }}
+    spec:
+      nodeSelector:
+        vps: {{ .Values.transcriber.vps }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: transcriber
+          image: ghcr.io/senaev/transcriber:latest
+          imagePullPolicy: Always
+          ports:
+            # Plain HTTP with only /health, for the kubelet, which cannot present a certificate.
+            - name: health
+              containerPort: 8081
+            # The tool routes for cluster-helper and the upload route for Traefik, behind mTLS.
+            - name: mtls
+              containerPort: 8443
+          resources:
+            requests:
+              memory: 512Mi
+            # Speaker separation of a 3-hour recording holds its whole audio in memory.
+            limits:
+              memory: 3Gi
+          env:
+            - name: GROQ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: senaev-com-kv-secrets
+                  key: GROQ_API_KEY
+                  optional: false
+            # The public upload URLs are on the MCP host, routed to this service by Traefik.
+            - name: MCP_DOMAIN
+              value: {{ .Values.clusterHelper.mcpDomain | quote }}
+            - name: WORK_DIRECTORY
+              value: /work
+            # Baked into the image.
+            - name: DIARIZATION_MODELS_DIRECTORY
+              value: /models
+            - name: DIARIZATION_THREADS
+              value: {{ .Values.transcriber.diarizationThreads | quote }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 5
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            # The whole directory, never subPath or env: only a directory mount follows renewals.
+            - name: mtls
+              mountPath: /etc/mtls
+              readOnly: true
+      volumes:
+        # The uploads and the audio of the running transcription; nothing outlives the pod.
+        - name: work
+          emptyDir:
+            sizeLimit: {{ .Values.transcriber.workSizeLimit }}
+        - name: mtls
+          secret:
+            secretName: transcriber-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: transcriber
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: transcriber
+spec:
+  type: ClusterIP
+  selector:
+    app: transcriber
+  ports:
+    - name: mtls
+      port: 8443
+      targetPort: mtls
+---
+# cluster-helper calls the tools, and Traefik forwards the uploads; the server also checks the
+# name in the client certificate of each. The health port 8081 has no rule: only the kubelet uses
+# it. Egress stays open: the transcriber downloads ChatGPT files and calls Groq.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: transcriber
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: transcriber
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cluster-helper
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app: traefik
+      ports:
+        - protocol: TCP
+          port: 8443
+{{- end }}

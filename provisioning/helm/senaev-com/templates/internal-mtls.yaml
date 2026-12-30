@@ -10,6 +10,10 @@
 {{ include "internalMtls.certificate" (dict "root" . "service" "node-shell" "usages" (list "server auth")) }}
 ---
 {{- end }}
+{{- if .Values.transcriber.enabled }}
+{{ include "internalMtls.certificate" (dict "root" . "service" "transcriber" "usages" (list "server auth")) }}
+---
+{{- end }}
 {{- if .Values.n8n.enabled }}
 {{ include "internalMtls.certificate" (dict "root" . "service" "n8n" "usages" (list "client auth")) }}
 ---
