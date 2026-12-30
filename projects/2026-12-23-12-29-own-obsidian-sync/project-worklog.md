@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-30 10:12 — Reading will lock the file too
+
+Decided by the owner: a read locks the file with the same mechanism as a write, instead of the comparison of the file
+before and after the reading, because it is simpler. The lock of a read is not exclusive: it stops only writes, and the
+number of readers is not limited. It is done after `ob` is removed (new step 7.2), because `ob` does not take our
+locks. Until then the comparison stays (3.2b).
+
+Suggested by the agent: a read waits for a write and does not fail.
+
+3.2a is merged: the vault store updates the index with each write. The review found that the time of a written file was
+read after the write, so a change by `ob` right after it could be missed. Now the time is of the written version.
+
 ## 2026-12-30 08:42 — A file that changes during the reading is read again (3.2b)
 
 Before, the usual reading of a file returned the bytes even when `ob` changed the file meanwhile, so a reader could get
