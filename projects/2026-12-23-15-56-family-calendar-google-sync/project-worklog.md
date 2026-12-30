@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-30 18:10 — The project is complete
+
+Decided by the owner in the chat: there will be no user interface of our own.
+
+The agent asked the owner about three open checks: the new layout of the morning message, the events
+against Google Calendar, and the calendar in the Apple Calendar of a family member. The owner confirmed
+that everything works as expected. The agent did not see these three itself.
+
+The morning message has had the new layout since #689. The first one was sent on 2026-12-30 at 04:00:09,
+without errors in the logs of cluster-helper. Decided by the owner on 2026-12-29:
+
+- The emoji is at the start of a row, and tomorrow has the same emojis as today. Milestones come first.
+- An event shows its time, title, place and description. A long description is collapsed, never cut.
+
 ## 2026-12-28 23:51 — The write tools work in production
 
 Tested by the agent with Claude Code on the real calendar, after the deployment of #686. The test events
