@@ -80,17 +80,36 @@ jobs:
       needs.plan.outputs.charts != '[]'
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v5
-      - name: Reject superseded revisions before changing the server
+      - name: Check that no newer commit replaced this revision
+        id: superseded
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)
           if [[ "$current" != "$GITHUB_SHA" ]]; then
-            echo "::error::This revision was superseded; the next deployment includes its changes."
-            exit 1
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Notify Telegram
+        if: steps.superseded.outputs.superseded == 'true'
+        uses: ./.github/actions/notify-telegram
+        with:
+          bot_token: ${{ secrets.TG_BOT_TOKEN }}
+          status: skipped
+          title: Deploy replaced by a newer commit, the next deploy includes its changes
+      - name: Skip this run before changing the server
+        if: steps.superseded.outputs.superseded == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run cancel "$GITHUB_RUN_ID"
+          # GitHub stops the job during this wait. If it does not, fail so nothing is synced.
+          sleep 300
+          exit 1
       - name: Sync this revision after all images are published
         uses: burnett01/rsync-deployments@9.0.0
         with:
