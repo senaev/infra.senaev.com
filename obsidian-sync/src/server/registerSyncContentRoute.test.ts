@@ -32,7 +32,7 @@ describe('GET /sync/v1/blobs/:hash', () => {
     let index: ServerIndex;
     let server: FastifyInstance;
 
-    function get(hash: string, query: Record<string, string> = { device: 'phone' }) {
+    function get(hash: string, query: Record<string, string>) {
         return server.inject({
             method: 'GET',
             url: `/sync/v1/blobs/${hash}`,
@@ -71,7 +71,7 @@ describe('GET /sync/v1/blobs/:hash', () => {
     });
 
     it('sends the file with this hash, and logs the device and the file', async () => {
-        const response = await get(HASH);
+        const response = await get(HASH, { device: 'phone' });
         const row = index.getRow('note.md');
 
         expect(response.statusCode).toBe(200);
@@ -87,7 +87,7 @@ describe('GET /sync/v1/blobs/:hash', () => {
 
         await writeFile(notePath, 'new!');
 
-        const response = await get(HASH);
+        const response = await get(HASH, { device: 'phone' });
 
         expect(response.statusCode).toBe(409);
         expect(mocks.info).not.toHaveBeenCalled();
@@ -99,14 +99,14 @@ describe('GET /sync/v1/blobs/:hash', () => {
 
         await rm(notePath);
 
-        const response = await get(HASH);
+        const response = await get(HASH, { device: 'phone' });
 
         expect(response.statusCode).toBe(404);
     });
 
     it('answers 404 for a hash that no file has', async () => {
         const otherHash = hashContent('other');
-        const response = await get(otherHash);
+        const response = await get(otherHash, { device: 'phone' });
 
         expect(response.statusCode).toBe(404);
     });
