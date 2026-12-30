@@ -16,7 +16,7 @@ vi.mock('../logger', () => {
     return { logger: mocks };
 });
 
-describe('GET /sync/v1/changes', () => {
+describe('GET /obsidian-sync/changes', () => {
     let server: FastifyInstance;
     let index: ServerIndex;
 
@@ -32,7 +32,7 @@ describe('GET /sync/v1/changes', () => {
     function get(query: Record<string, string>) {
         return server.inject({
             method: 'GET',
-            url: '/sync/v1/changes',
+            url: '/obsidian-sync/changes',
             query,
         });
     }

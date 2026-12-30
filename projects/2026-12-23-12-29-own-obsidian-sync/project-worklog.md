@@ -1,8 +1,14 @@
 # Worklog
 
+## 2026-12-30 11:35 — The paths of the requests have simpler names
+
+Decided by the owner: the path is `/obsidian-sync/` instead of `/sync/v1/`, without a version. The owner also asked why
+the path has the word "blobs". It came from git, so the agent changed it to `contents`, the word that our code uses.
+Nobody calls these requests yet, so nothing else changes.
+
 ## 2026-12-30 11:20 — A device downloads a file (3.2c, second part)
 
-`GET /sync/v1/blobs/<hash>` finds the path in the index by the hash and sends the file.
+`GET /obsidian-sync/contents/<hash>` finds the path in the index by the hash and sends the file.
 
 Chosen by the agent: the server reads the whole file into memory and compares its hash before it sends anything. The
 plan had a stream. But a stream sends the first bytes before the hash is known, so the device could get a half-written

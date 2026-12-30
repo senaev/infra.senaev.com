@@ -49,7 +49,7 @@ export function registerSyncContentRoute(server: Pick<FastifyInstance, 'get'>, s
     server.get<{
         Params: { hash: Sha256Hash };
         Querystring: { device?: unknown };
-    }>('/sync/v1/blobs/:hash', async (request, reply) => {
+    }>('/obsidian-sync/contents/:hash', async (request, reply) => {
         const { hash } = request.params;
         const { device } = request.query;
 

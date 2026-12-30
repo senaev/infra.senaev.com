@@ -57,7 +57,7 @@ export function registerSyncRoutes(server: Pick<FastifyInstance, 'addHook' | 'ge
         done();
     });
 
-    server.get<{ Querystring: ChangesQuery }>('/sync/v1/changes', async (request, reply) => {
+    server.get<{ Querystring: ChangesQuery }>('/obsidian-sync/changes', async (request, reply) => {
         const { device } = request.query;
         const after = parseLastHandledChange(request.query);
 

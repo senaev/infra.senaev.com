@@ -117,7 +117,7 @@ are well known:
 Obsidian + Senaev Personal Tools (each device)
         │ HTTPS, shared bearer token
         ▼
-Traefik (hetzner), host sync.senaev.com, only /sync/v1/
+Traefik (hetzner), host sync.senaev.com, only /obsidian-sync/
         │ mTLS, the existing port 8443
         ▼
 obsidian-sync
@@ -263,12 +263,12 @@ send it back. This ends with `ob`. Until 3.2a, the same is true for the deletion
 
 ### Protocol
 
-Plain HTTP requests, versioned by the path `/sync/v1/`:
+Plain HTTP requests under the path `/obsidian-sync/`, which has no version:
 
 | Request | Purpose |
 | --- | --- |
 | `GET /changes?stateId=<id>&since=<version>` | The last change of each path after a version. Without parameters, or with another state ID: every path at once. With nothing new, it waits up to 25 s (long polling), so a change arrives almost at once |
-| `GET /blobs/<hash>` | File contents |
+| `GET /contents/<hash>` | File contents |
 | `PUT /files`, `DELETE /files` | Write or delete with the state ID and the replaced version |
 
 Each request also has `device=<name>` in the query, for the logs. It is not a header, because a header cannot have
@@ -332,7 +332,7 @@ sync server".
   vault and is synced.
 - The token gives read and write access to the whole vault from the internet. So: a constant-time
   check, a limit on failed attempts, a Telegram alert on them, and no file contents or tokens in logs.
-- `obsidian-sync` adds Traefik to its allowed callers for the `/sync/v1/` scope only. The other
+- `obsidian-sync` adds Traefik to its allowed callers for the `/obsidian-sync/` scope only. The other
   routes stay closed to it.
 
 ### After a new state ID

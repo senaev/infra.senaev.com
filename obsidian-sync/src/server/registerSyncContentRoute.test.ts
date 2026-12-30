@@ -27,7 +27,7 @@ vi.mock('../logger', () => {
 
 const HASH = hashContent('text');
 
-describe('GET /sync/v1/blobs/:hash', () => {
+describe('GET /obsidian-sync/contents/:hash', () => {
     let vault: TestVault;
     let index: ServerIndex;
     let server: FastifyInstance;
@@ -35,7 +35,7 @@ describe('GET /sync/v1/blobs/:hash', () => {
     function get(hash: string, query: Record<string, string>) {
         return server.inject({
             method: 'GET',
-            url: `/sync/v1/blobs/${hash}`,
+            url: `/obsidian-sync/contents/${hash}`,
             query,
         });
     }
