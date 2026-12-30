@@ -1,11 +1,13 @@
 import {
-    readFile, rm, writeFile,
+    readFile, rm, stat, writeFile,
 } from 'node:fs/promises';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
-import type { SyncChanges, SyncWriteResponse } from 'senaev-utils/src/obsidianSync/SyncApi';
+import type {
+    SyncChanges, SyncVersion, SyncWriteResponse,
+} from 'senaev-utils/src/obsidianSync/SyncApi';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
@@ -283,6 +285,57 @@ describe('/obsidian-sync/files', () => {
         });
     }
 
+    function sendPath({
+        method, url, path, replacedVersion,
+    }: {
+        method: 'PUT' | 'DELETE';
+        url: string;
+        path: RelativePath;
+        replacedVersion: SyncVersion;
+    }) {
+        return server.inject({
+            method,
+            url,
+            query: {
+                device: 'phone',
+                path,
+                stateId: index.getLastChange().stateId,
+                replacedVersion: String(replacedVersion),
+            },
+        });
+    }
+
+    /** As a device that knows the last version. */
+    function createFolder(path: RelativePath) {
+        return sendPath({
+            method: 'PUT',
+            url: '/obsidian-sync/folders',
+            path,
+            replacedVersion: index.getRow(path)?.version ?? 0,
+        });
+    }
+
+    /** As a device that knows the last version. */
+    function remove(path: RelativePath) {
+        return sendPath({
+            method: 'DELETE',
+            url: '/obsidian-sync/files',
+            path,
+            replacedVersion: index.getRow(path)?.version ?? 0,
+        });
+    }
+
+    async function getTypeOnDisk(path: RelativePath): Promise<'file' | 'folder' | 'nothing'> {
+        const absolutePath = vault.path(path);
+        const stats = await stat(absolutePath).catch(() => null);
+
+        if (stats === null) {
+            return 'nothing';
+        }
+
+        return stats.isDirectory() ? 'folder' : 'file';
+    }
+
     function get(query: Record<string, string>) {
         return server.inject({
             method: 'GET',
@@ -555,6 +608,155 @@ describe('/obsidian-sync/files', () => {
         },
     ])('refuses to save with $name', async ({ query }) => {
         const response = await put(query, 'new');
+        const { version } = index.getLastChange();
+
+        expect(response.statusCode).toBe(400);
+        expect(version).toBe(1);
+    });
+
+    it('deletes a file, and logs it', async () => {
+        const { stateId } = index.getLastChange();
+        const response = await remove('note.md');
+        const result = response.json<SyncWriteResponse>();
+        const type = await getTypeOnDisk('note.md');
+
+        expect(response.statusCode).toBe(200);
+        expect(result).toEqual({
+            result: 'saved',
+            version: 2,
+        });
+        expect(type).toBe('nothing');
+        expect(mocks.info).toHaveBeenLastCalledWith({
+            device: 'phone',
+            path: 'note.md',
+            stateId,
+            replacedVersion: 1,
+            version: 2,
+            entry: { type: 'deleted' },
+        }, '🗑️ Deleted by a device');
+    });
+
+    it('does not delete a file with a newer version', async () => {
+        const response = await sendPath({
+            method: 'DELETE',
+            url: '/obsidian-sync/files',
+            path: 'note.md',
+            replacedVersion: 0,
+        });
+        const result = response.json<SyncWriteResponse>();
+        const contents = await readContents('note.md');
+
+        expect(response.statusCode).toBe(409);
+        expect(result).toEqual({ result: 'outdated' });
+        expect(contents).toBe('text');
+    });
+
+    it('does not delete a file with a change that the index does not know yet', async () => {
+        await writeByOb('note.md');
+
+        const response = await remove('note.md');
+        const contents = await readContents('note.md');
+        const { version } = index.getLastChange();
+
+        expect(response.statusCode).toBe(409);
+        expect(contents).toBe('by ob');
+        expect(version).toBe(1);
+    });
+
+    it('creates and deletes a folder, also one of the settings', async () => {
+        const path = '.obsidian/plugins/calendar';
+        const created = await createFolder(path);
+        const typeAfterCreate = await getTypeOnDisk(path);
+        const deleted = await remove(path);
+        const typeAfterDelete = await getTypeOnDisk(path);
+        const entry = index.getRow(path)?.entry;
+
+        expect(created.statusCode).toBe(200);
+        expect(typeAfterCreate).toBe('folder');
+        expect(deleted.statusCode).toBe(200);
+        expect(typeAfterDelete).toBe('nothing');
+        expect(entry).toEqual({ type: 'deleted' });
+    });
+
+    it('changes nothing for a folder that is there already', async () => {
+        await createFolder('folder');
+
+        const before = index.getLastChange();
+        const response = await createFolder('folder');
+        const after = index.getLastChange();
+
+        expect(response.statusCode).toBe(200);
+        expect(after).toEqual(before);
+    });
+
+    it('keeps a folder with a file that the device has not seen, until the file is deleted', async () => {
+        await createFolder('folder');
+        await put({
+            path: 'folder/new.md',
+            replacedVersion: '0',
+        }, 'new');
+
+        const refused = await remove('folder');
+        const refusedResult = refused.json<SyncWriteResponse>();
+
+        await remove('folder/new.md');
+
+        const deleted = await remove('folder');
+        const type = await getTypeOnDisk('folder');
+
+        expect(refused.statusCode).toBe(409);
+        expect(refusedResult).toEqual({ result: 'outdated' });
+        expect(deleted.statusCode).toBe(200);
+        expect(type).toBe('nothing');
+    });
+
+    it('replaces a file with a folder, and a folder with a file', async () => {
+        const folderResponse = await createFolder('note.md');
+        const typeAfterFolder = await getTypeOnDisk('note.md');
+        const version = String(index.getRow('note.md')?.version);
+        const fileResponse = await put({ replacedVersion: version }, 'new');
+        const contents = await readContents('note.md');
+
+        expect(folderResponse.statusCode).toBe(200);
+        expect(typeAfterFolder).toBe('folder');
+        expect(fileResponse.statusCode).toBe(200);
+        expect(contents).toBe('new');
+    });
+
+    it.each([
+        {
+            name: 'a folder that does not sync',
+            url: '/obsidian-sync/folders',
+            method: 'PUT' as const,
+            path: '.git',
+        },
+        {
+            name: 'a deletion of a file that does not sync',
+            url: '/obsidian-sync/files',
+            method: 'DELETE' as const,
+            path: '.obsidian/workspace.json',
+        },
+        {
+            name: 'a folder without a path',
+            url: '/obsidian-sync/folders',
+            method: 'PUT' as const,
+            path: '',
+        },
+        {
+            name: 'a deletion without a path',
+            url: '/obsidian-sync/files',
+            method: 'DELETE' as const,
+            path: '',
+        },
+    ])('refuses $name', async ({
+        url, method, path,
+    }) => {
+        const response = await sendPath({
+            url,
+            method,
+            path,
+            replacedVersion: 0,
+        });
         const { version } = index.getLastChange();
 
         expect(response.statusCode).toBe(400);

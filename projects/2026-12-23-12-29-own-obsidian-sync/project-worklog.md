@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-30 16:45 — A device sends folders and deletions (3.2d, second part)
+
+`PUT /obsidian-sync/folders` creates a folder, and `DELETE /obsidian-sync/files` deletes a file or an empty folder. A file
+can replace a folder and the reverse. The comparison of the version is the same as for files.
+
+Chosen by the agent:
+
+- One request deletes both files and folders, because the index knows what is at the path.
+- The server never deletes a folder with something in it, also when it is a file that does not sync.
+- Two pull requests: first the vault store creates and deletes folders, then the requests.
+
+Checked with a real connection and a real disk: each request, a folder with a hidden file and with a symbolic link. The
+checks of the disk after them found no differences.
+
 ## 2026-12-30 16:05 — The query of a request is unknown until it is checked
 
 Decided by the owner: the code takes the query as `unknown`, checks that it is an object and then checks every field.

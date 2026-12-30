@@ -1,9 +1,10 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import type { SyncChanges, SyncLastHandledChange } from 'senaev-utils/src/obsidianSync/SyncApi';
-import { isSyncedFile } from 'senaev-utils/src/obsidianSync/syncedPaths';
+import { isSyncedFile, isSyncedFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import { isUnsignedIntegerInString } from 'senaev-utils/src/types/Number/UnsignedIntegerInString';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
@@ -12,14 +13,17 @@ import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
 
 import { logger } from '../logger';
-import { type DeviceFile, saveDeviceFile } from '../sync-server/saveDeviceFile';
+import {
+    type DeviceChange, type DeviceChangeTarget, saveDeviceChange,
+} from '../sync-server/saveDeviceChange';
 import type { ServerIndex, ServerIndexRow } from '../sync-server/ServerIndex';
-import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import type { VaultDeviceTimes, VaultFileManager } from '../vault-store/VaultFileManager';
 
 import { sendBadRequest } from './sendBadRequest';
 import { sendError } from './sendError';
 
 const LONGEST_WAIT: Milliseconds = 25 * MILLISECONDS_IN_SECOND;
+const WRONG_CHANGE_QUERY = 'Query parameters must be "device", "path", "stateId" and "replacedVersion"';
 
 type ChangesQuery = {
     device: string;
@@ -32,15 +36,27 @@ type FileQuery = {
     hash: Sha256Hash;
 };
 
+/** What the device says about each change that it sends. */
+type SentChangeQuery = DeviceChangeTarget & { device: string };
+
 /** The contents of the file are the body. */
 type SentFileQuery = {
-    device: string;
-    sentFile: Omit<DeviceFile, 'content'>;
+    sentChange: SentChangeQuery;
+    times: VaultDeviceTimes;
 };
 
 type SyncSources = {
     index: ServerIndex;
-    files: Pick<VaultFileManager, 'readPart' | 'runWithoutOtherWrites' | 'writeFromDevice'>;
+    files: Pick<
+        VaultFileManager,
+        'createFolder' | 'deleteFolder' | 'readPart' | 'runWithoutOtherWrites' | 'write' | 'writeFromDevice'
+    >;
+};
+
+const SAVED_MESSAGES: Record<DeviceChange['type'], string> = {
+    file: '⬆️ Uploaded by a device',
+    folder: '📁 Folder created by a device',
+    deleted: '🗑️ Deleted by a device',
 };
 
 function parseChangesQuery(query: unknown): ChangesQuery | undefined {
@@ -93,41 +109,59 @@ function parseFileQuery(query: unknown): FileQuery | undefined {
     };
 }
 
-function parseSentFileQuery(query: unknown): SentFileQuery | undefined {
+function parseSentChangeQuery(query: unknown): SentChangeQuery | undefined {
     if (!isObject(query)) {
         return undefined;
     }
 
     const {
-        device, path, stateId, replacedVersion, createdAt, modifiedAt,
+        device, path, stateId, replacedVersion,
     } = query;
 
     if (!isNonEmptyString(device) || !isNonEmptyString(path) || !isNonEmptyString(stateId)) {
         return undefined;
     }
 
-    const numbers = [
-        replacedVersion,
-        createdAt,
-        modifiedAt,
-    ];
-
-    if (!numbers.every(isUnsignedIntegerInString)) {
+    if (!isUnsignedIntegerInString(replacedVersion)) {
         return undefined;
     }
 
     return {
         device,
-        sentFile: {
-            path,
-            stateId,
-            replacedVersion: Number(replacedVersion),
-            times: {
-                createdAt: Number(createdAt),
-                modifiedAt: Number(modifiedAt),
-            },
+        path,
+        stateId,
+        replacedVersion: Number(replacedVersion),
+    };
+}
+
+function parseSentFileQuery(query: unknown): SentFileQuery | undefined {
+    const sentChange = parseSentChangeQuery(query);
+
+    if (!isObject(query) || sentChange === undefined) {
+        return undefined;
+    }
+
+    const { createdAt, modifiedAt } = query;
+
+    if (!isUnsignedIntegerInString(createdAt) || !isUnsignedIntegerInString(modifiedAt)) {
+        return undefined;
+    }
+
+    return {
+        sentChange,
+        times: {
+            createdAt: Number(createdAt),
+            modifiedAt: Number(modifiedAt),
         },
     };
+}
+
+function isSyncedChange(path: RelativePath, { type }: DeviceChange): boolean {
+    if (type === 'folder') {
+        return isSyncedFolder(path);
+    }
+
+    return isSyncedFile(path) || (type === 'deleted' && isSyncedFolder(path));
 }
 
 async function waitForNextChange(index: ServerIndex, signal: AbortSignal): Promise<void> {
@@ -170,9 +204,66 @@ async function readFileByHash({ index, files }: SyncSources, hash: Sha256Hash): 
     };
 }
 
+async function saveSentChange({
+    reply, sources, query, change,
+}: {
+    reply: FastifyReply;
+    sources: SyncSources;
+    query: SentChangeQuery;
+    change: DeviceChange;
+}): Promise<FastifyReply> {
+    const { index } = sources;
+    const { path } = query;
+    const sent = {
+        ...query,
+        type: change.type,
+    };
+
+    if (!isSyncedChange(path, change)) {
+        logger.warn(sent, '⛔ Rejected a change from a device: this path does not sync');
+
+        return sendBadRequest(reply, 'This path does not sync');
+    }
+
+    try {
+        const response = await saveDeviceChange(sources, {
+            ...query,
+            change,
+        });
+
+        if (response.result === 'outdated') {
+            logger.info({
+                ...sent,
+                lastStateId: index.getLastChange().stateId,
+                lastVersion: index.getRow(path)?.version ?? 0,
+            }, '⛔ Rejected a change from a device: it has not seen the last version');
+
+            return reply.code(409).send(response);
+        }
+
+        logger.info({
+            ...query,
+            ...index.getRow(path),
+        }, SAVED_MESSAGES[change.type]);
+
+        return reply.code(200).send(response);
+    } catch (error) {
+        logger.warn({
+            err: error,
+            ...sent,
+        }, '⚠️ Could not save a change from a device');
+
+        return sendError({
+            reply,
+            error,
+            action: 'save a change from a device',
+        });
+    }
+}
+
 /** The HTTP side of `SyncApi` from `senaev-utils/src/obsidianSync/SyncApi.ts`. */
 export function registerSyncRoutes(
-    server: Pick<FastifyInstance, 'addContentTypeParser' | 'addHook' | 'get' | 'put'>,
+    server: Pick<FastifyInstance, 'addContentTypeParser' | 'addHook' | 'delete' | 'get' | 'put'>,
     sources: SyncSources
 ): void {
     const { index } = sources;
@@ -265,7 +356,7 @@ export function registerSyncRoutes(
     server.put('/obsidian-sync/files', {
         // The owner wants no limit of the file size.
         bodyLimit: Number.MAX_SAFE_INTEGER,
-    }, async (request, reply) => {
+    }, (request, reply) => {
         const { body: content } = request;
         const query = parseSentFileQuery(request.query);
 
@@ -277,56 +368,46 @@ export function registerSyncRoutes(
             return sendBadRequest(reply, 'The body must be the contents of the file as application/octet-stream');
         }
 
-        const { device, sentFile } = query;
-        const {
-            path, stateId, replacedVersion,
-        } = sentFile;
-        const sent = {
-            device,
-            path,
-            stateId,
-            replacedVersion,
-        };
-
-        if (!isSyncedFile(path)) {
-            logger.warn(sent, '⛔ Rejected a file from a device: this path does not sync');
-
-            return sendBadRequest(reply, 'This path does not sync');
-        }
-
-        try {
-            const response = await saveDeviceFile(sources, {
-                ...sentFile,
+        return saveSentChange({
+            reply,
+            sources,
+            query: query.sentChange,
+            change: {
+                type: 'file',
                 content,
-            });
+                times: query.times,
+            },
+        });
+    });
 
-            if (response.result === 'outdated') {
-                logger.info({
-                    ...sent,
-                    lastStateId: index.getLastChange().stateId,
-                    lastVersion: index.getRow(path)?.version ?? 0,
-                }, '⛔ Rejected a file from a device: it has not seen the last version');
+    server.put('/obsidian-sync/folders', (request, reply) => {
+        const query = parseSentChangeQuery(request.query);
 
-                return reply.code(409).send(response);
-            }
-
-            logger.info({
-                ...sent,
-                ...index.getRow(path),
-            }, '⬆️ Uploaded by a device');
-
-            return reply.code(200).send(response);
-        } catch (error) {
-            logger.warn({
-                err: error,
-                ...sent,
-            }, '⚠️ A device could not upload a file');
-
-            return sendError({
-                reply,
-                error,
-                action: 'save a file from a device',
-            });
+        if (query === undefined) {
+            return sendBadRequest(reply, WRONG_CHANGE_QUERY);
         }
+
+        return saveSentChange({
+            reply,
+            sources,
+            query,
+            change: { type: 'folder' },
+        });
+    });
+
+    // The index knows whether a file or a folder is at the path.
+    server.delete('/obsidian-sync/files', (request, reply) => {
+        const query = parseSentChangeQuery(request.query);
+
+        if (query === undefined) {
+            return sendBadRequest(reply, WRONG_CHANGE_QUERY);
+        }
+
+        return saveSentChange({
+            reply,
+            sources,
+            query,
+            change: { type: 'deleted' },
+        });
     });
 }
