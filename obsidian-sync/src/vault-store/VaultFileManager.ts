@@ -366,15 +366,21 @@ export class VaultFileManager {
             path,
             execution,
             run: async (absolutePath, stats) => {
-                const currentBytes = await readFileBytes(absolutePath, execution, maxBytes);
-                const statsAfterRead = await stat(absolutePath);
+                let statsBeforeRead = stats;
 
-                // A file that changes during the read can give old or mixed contents.
-                if (isUnchanged(stats, statsAfterRead)) {
-                    this.fileCache.remember(path, currentBytes);
+                // A file that changes during the read can give old or mixed contents, so it is read again.
+                for (;;) {
+                    const currentBytes = await readFileBytes(absolutePath, execution, maxBytes);
+                    const statsAfterRead = await stat(absolutePath);
+
+                    if (isUnchanged(statsBeforeRead, statsAfterRead)) {
+                        this.fileCache.remember(path, currentBytes);
+
+                        return currentBytes;
+                    }
+
+                    statsBeforeRead = statsAfterRead;
                 }
-
-                return currentBytes;
             },
         });
 

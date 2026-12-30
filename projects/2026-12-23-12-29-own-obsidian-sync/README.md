@@ -140,11 +140,29 @@ the memory is always right, and a file in memory is used without looking at the 
   knows nothing about the index. A created or changed file goes to the disk first, then to the index; a deletion goes to
   the index first.
 - The store tells the Telegram post sync about each change that goes through it.
-- A file that changes while it is read is not used: the store reads it again. The size and the times of the file are
-  compared before and after the reading.
+- [Reading locks the file too](#locks-for-reading-inside-the-store): it stops writes, but not other reads. It starts
+  after `ob` is gone.
 - At start, with an empty memory, the store [compares the disk with the index](#the-disk-is-compared-with-the-index). After `ob` is gone,
   nobody edits `/vault` by hand on the node while the service runs: such an edit is not seen until the
   next check and can be overwritten. Use a device or the MCP tools.
+
+### Locks for reading, inside the store
+
+This is the final state (step 7.2), decided by the owner: a read locks the file too, with the same mechanism as a
+write. This is simpler than a comparison of the file before and after each read, which is
+[only for the time of `ob`](#while-ob-still-runs) and is deleted then.
+
+- **The lock of a read is shared:** any number of reads of one file run together, and they stop only writes. The lock of
+  a write is exclusive: nobody else reads or writes the file.
+- A read waits for a write of the same file, and a write waits for the reads that already run. All of them take
+  milliseconds. A second write still fails with `conflict` at once, as now.
+- The lock covers the disk and the memory together. Without it, a read could take the old text from the disk, a write
+  could save the new text to both, and then the read would put the old text into the memory over the new one.
+- A file in the memory is returned without waiting.
+- A download in parts takes the lock for each part, not for the whole download. The hash shows if the file changed
+  between two parts, and then the download starts again, as now.
+
+It cannot start earlier: `ob` is another program and does not take our locks.
 
 ### Memory cache, inside the store
 
@@ -185,17 +203,19 @@ trusted for long. Until then:
 - **A reader can get the old text with the new time of a file,** when the file was read less than a second
   before `ob` changed it. Then the Telegram post sync misses that edit until the next one. Accepted by the
   owner: it is rare, and it ends with `ob`.
-- **`ob` writes into the file itself,** not into a temporary file, so a reader can meet a half-written file. Two equal
-  readings of the size and the times do not exclude it when `ob` pauses in the middle of a write. The next scan finds the
-  final contents.
+- **`ob` writes into the file itself,** not into a temporary file, so a reader can meet a half-written file. So the store
+  compares the size and the times of the file before and after the reading, and reads it again when they changed. Only
+  the reading in parts (downloads and the check of the disk) fails instead, and its caller starts again. This does not
+  help when `ob` pauses in the middle of a write; the next scan finds the final contents.
 - **A scan every 5 seconds** compares size and `mtime` of all files with the index, to find the changes by
   `ob` and send them to the moved devices. It reads only changed files. A file watcher is not enough:
   it misses changes of files that the service has replaced (see `watchVaultForNoteChanges.ts`).
 - **`ob` sees the changes of the moved devices** as local edits and uploads them, as it does now with the
   edits by the MCP tools.
 
-When `ob` is removed, the scan goes too, a write may use the memory, and the time becomes one day. The
-time is one setting, so going back is a small change.
+When `ob` is removed, the scan goes too, [locks](#locks-for-reading-inside-the-store) replace the comparison before and
+after the reading, a write may use the memory, and the time becomes one day. The time is one setting, so going back is
+a small change.
 
 ### Sync server
 
@@ -412,8 +432,8 @@ sync working. A stage starts when the one before it works in production.
   - [x] 3.1d The service uses it: the volume for the index, the full check at start and the quick one every 5 seconds,
     which also finds the writes by the MCP tools, Telegram and reminders.
 - [ ] 3.2 The changes and the protocol, with a [log line](#logs-of-the-server) for each event:
-  - [ ] 3.2a The vault store updates the index with each write, for every feature of the service.
-  - [ ] 3.2b The vault store reads a file again when it changed during the reading.
+  - [x] 3.2a The vault store updates the index with each write, for every feature of the service.
+  - [x] 3.2b The vault store reads a file again when it changed during the reading.
   - [ ] 3.2c A device gets the list of changes and downloads files.
   - [ ] 3.2d A device sends files, folders and deletions, and the server rejects outdated ones.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
@@ -444,16 +464,17 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 **Stage 7. Remove Obsidian Sync,** after two weeks without problems on all devices.
 
 - [ ] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
-- [ ] 7.2 Raise the memory time to one day, let writes use the memory, remove the 5-second scan, and
-  turn on the hourly check of the disk, the check of a file at each read from the disk (H8), and their alert. The
-  writes by the MCP tools, Telegram and reminders go to the index directly.
-- [ ] 7.3 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
-- [ ] 7.4 The owner cancels the subscription (not a pull request).
+- [ ] 7.2 [Reading locks the file too](#locks-for-reading-inside-the-store), shared between readers, and the comparison of a file
+  before and after the reading is deleted. Before 7.3: a wrong copy in the memory would then stay for a day.
+- [ ] 7.3 Raise the memory time to one day, let writes use the memory, remove the 5-second scan, and
+  turn on the hourly check of the disk, the check of a file at each read from the disk (H8), and their alert.
+- [ ] 7.4 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
+- [ ] 7.5 The owner cancels the subscription (not a pull request).
 
 ## Risks
 
 - **An old copy in memory** would be served and then written over a newer file. So while `ob` runs, a
-  file stays in memory for 1 second and a write never trusts the memory. One day starts only in 7.2.
+  file stays in memory for 1 second and a write never trusts the memory. One day starts only in 7.3.
 - **Two syncs write to `/vault` during stage 5.** A mass deletion by one would reach the devices of the
   other. The way back is the Git backup, so a restore from it is tested before the first device moves.
 - **A deletion on a device is always trusted.** If a device loses files without the user, they are deleted
