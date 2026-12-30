@@ -85,6 +85,10 @@ run through Bash, unless the change is special, for example a mass rename across
 The target size of a pull request is up to 250 changed lines. Split a larger change into several
 stacked pull requests when possible.
 
+In a stack, work only with the one or two pull requests closest to `main`: rebase, push and request
+reviews only for them. When one merges, update only the next one. Update a later pull request when
+it becomes one of the closest; never rebase and force-push the whole chain.
+
 When you move code or rename files and this makes a big diff, do it in a separate pull request that
 does not change the behavior. Do not mix it with changes of the business logic.
 
