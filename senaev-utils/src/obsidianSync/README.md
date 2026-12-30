@@ -218,7 +218,8 @@ device also has its own sync log in Obsidian.
 ## Limits
 
 - The server keeps no old versions. The Git backup is the way back after a wrong deletion or a bad merge.
-- A deletion on a device is always trusted, also when it is a mistake.
+- A deletion on a device is always trusted, also when it is a mistake. On the other devices the file goes to the trash
+  that is chosen in the settings of Obsidian.
 - Nothing syncs while Obsidian is closed.
 
 ## Access

@@ -319,7 +319,9 @@ is `409` with an error, and the folder stays.
 - It saves the last handled change only after all changes up to it are handled. After a crash it asks for
   them again, and what is already equal is skipped.
 - On `409` it downloads the new version, merges by the table above, and sends the result again.
-- A download is written only if the local file did not change meanwhile (`Vault.process` for notes).
+- A download is written only if the local file did not change meanwhile (`Vault.process` for notes). Text that the user
+  has typed in an open note but Obsidian has not saved yet is not lost: Obsidian merges it with the new contents itself.
+- A file or a folder that another device deleted goes to the trash that is chosen in the settings of Obsidian.
 - A status bar item and a settings tab: state, last sync, pending files, errors, "Sync now", pause.
 - A command "Open sync log": a tab that shows in real time what the sync does on this device.
   - Each line has the time, the path and the action: uploaded, downloaded, deleted, merged, another
@@ -477,7 +479,7 @@ sync working. A stage starts when the one before it works in production.
   - [ ] 4.1a The engine, with the settings and the status:
     - [x] The HTTP client of the server, tested with the real routes. Not used yet.
     - [x] The sync state in IndexedDB. Not used yet.
-    - [ ] The files and folders of the vault.
+    - [x] The files and folders of the vault. Not used yet.
     - [ ] The sync runs in the plugin, with the settings and the status.
   - [ ] 4.1b The command "Open sync log".
 - [ ] 4.2 `.obsidian/`.

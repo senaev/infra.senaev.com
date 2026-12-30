@@ -1,5 +1,25 @@
 # Worklog
 
+## 2026-12-30 21:15 — The files and folders of the vault (4.1a, third part)
+
+The sync engine can now read and change a real vault through the API of Obsidian. A test syncs a vault with another
+device, with a merge, a new folder and a deletion. The plugin does not use it yet.
+
+Checked in the published code of Obsidian 1.16.2, because its documentation does not say it:
+
+- `Vault.process` reads, compares and writes a note as one step, and writes nothing when the text stays the same.
+- A new file or folder is refused when the same name in another letter case is there.
+- Obsidian sets the given times on the Mac and on Android.
+- When an open note has text that is not saved yet, Obsidian merges it with the new contents of the file.
+
+Chosen by the agent:
+
+- A deleted file goes to the trash that is chosen in the settings of Obsidian. It is one more way back after a wrong
+  deletion.
+- An attachment is compared and then written in two steps, because Obsidian has one step only for texts. An edit in the
+  milliseconds between them would be lost.
+- The plugin needs Obsidian 1.6.6 or newer. Before, it was 1.4.0.
+
 ## 2026-12-30 21:05 — The sync state of a device in IndexedDB (4.1a, second part)
 
 The plugin can now keep what the sync remembers between its runs: the last synced entries, the texts for the next merge,
