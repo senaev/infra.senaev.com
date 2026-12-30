@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-30 16:05 — The query of a request is unknown until it is checked
+
+Decided by the owner: the code takes the query as `unknown`, checks that it is an object and then checks every field.
+Each request has one function for this, and the types describe only a checked query.
+
 ## 2026-12-30 15:40 — A device sends a file (3.2d, first part)
 
 `PUT /obsidian-sync/files` saves a file when the device has seen its last version, and otherwise answers `409`. The

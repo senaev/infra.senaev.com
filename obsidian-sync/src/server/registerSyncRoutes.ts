@@ -5,6 +5,7 @@ import type { SyncChanges, SyncLastHandledChange } from 'senaev-utils/src/obsidi
 import { isSyncedFile } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import { isUnsignedIntegerInString } from 'senaev-utils/src/types/Number/UnsignedIntegerInString';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
+import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
@@ -21,24 +22,20 @@ import { sendError } from './sendError';
 const LONGEST_WAIT: Milliseconds = 25 * MILLISECONDS_IN_SECOND;
 
 type ChangesQuery = {
-    device?: unknown;
-    stateId?: unknown;
-    since?: unknown;
+    device: string;
+    /** `null` is a device that knows nothing yet. */
+    after: SyncLastHandledChange | null;
 };
 
 type FileQuery = {
-    device?: unknown;
-    hash?: unknown;
+    device: string;
+    hash: Sha256Hash;
 };
 
-/** Everything about the sent file except its contents, which are the body. */
+/** The contents of the file are the body. */
 type SentFileQuery = {
-    device?: unknown;
-    path?: unknown;
-    stateId?: unknown;
-    replacedVersion?: unknown;
-    createdAt?: unknown;
-    modifiedAt?: unknown;
+    device: string;
+    sentFile: Omit<DeviceFile, 'content'>;
 };
 
 type SyncSources = {
@@ -46,10 +43,24 @@ type SyncSources = {
     files: Pick<VaultFileManager, 'readPart' | 'runWithoutOtherWrites' | 'writeFromDevice'>;
 };
 
-/** `null` is a device that knows nothing yet, `undefined` is a wrong query. */
-function parseLastHandledChange({ stateId, since }: ChangesQuery): SyncLastHandledChange | null | undefined {
+function parseChangesQuery(query: unknown): ChangesQuery | undefined {
+    if (!isObject(query)) {
+        return undefined;
+    }
+
+    const {
+        device, stateId, since,
+    } = query;
+
+    if (!isNonEmptyString(device)) {
+        return undefined;
+    }
+
     if (stateId === undefined && since === undefined) {
-        return null;
+        return {
+            device,
+            after: null,
+        };
     }
 
     if (!isNonEmptyString(stateId) || !isUnsignedIntegerInString(since)) {
@@ -57,16 +68,41 @@ function parseLastHandledChange({ stateId, since }: ChangesQuery): SyncLastHandl
     }
 
     return {
-        stateId,
-        version: Number(since),
+        device,
+        after: {
+            stateId,
+            version: Number(since),
+        },
     };
 }
 
-/** Returns `undefined` for a wrong query. */
-function parseSentFile({
-    path, stateId, replacedVersion, createdAt, modifiedAt,
-}: SentFileQuery): Omit<DeviceFile, 'content'> | undefined {
-    if (!isNonEmptyString(path) || !isNonEmptyString(stateId)) {
+function parseFileQuery(query: unknown): FileQuery | undefined {
+    if (!isObject(query)) {
+        return undefined;
+    }
+
+    const { device, hash } = query;
+
+    if (!isNonEmptyString(device) || !isNonEmptyString(hash)) {
+        return undefined;
+    }
+
+    return {
+        device,
+        hash,
+    };
+}
+
+function parseSentFileQuery(query: unknown): SentFileQuery | undefined {
+    if (!isObject(query)) {
+        return undefined;
+    }
+
+    const {
+        device, path, stateId, replacedVersion, createdAt, modifiedAt,
+    } = query;
+
+    if (!isNonEmptyString(device) || !isNonEmptyString(path) || !isNonEmptyString(stateId)) {
         return undefined;
     }
 
@@ -81,12 +117,15 @@ function parseSentFile({
     }
 
     return {
-        path,
-        stateId,
-        replacedVersion: Number(replacedVersion),
-        times: {
-            createdAt: Number(createdAt),
-            modifiedAt: Number(modifiedAt),
+        device,
+        sentFile: {
+            path,
+            stateId,
+            replacedVersion: Number(replacedVersion),
+            times: {
+                createdAt: Number(createdAt),
+                modifiedAt: Number(modifiedAt),
+            },
         },
     };
 }
@@ -149,18 +188,14 @@ export function registerSyncRoutes(
         done();
     });
 
-    server.get<{ Querystring: ChangesQuery }>('/obsidian-sync/changes', async (request, reply) => {
-        const { device } = request.query;
-        const after = parseLastHandledChange(request.query);
+    server.get('/obsidian-sync/changes', async (request, reply) => {
+        const query = parseChangesQuery(request.query);
 
-        if (!isNonEmptyString(device)) {
-            return sendBadRequest(reply, 'Query parameter "device" must be the name of the device');
+        if (query === undefined) {
+            return sendBadRequest(reply, 'Query parameters must be "device", and "stateId" with "since" unless the device knows nothing yet');
         }
 
-        if (after === undefined) {
-            return sendBadRequest(reply, 'Query parameters "stateId" and "since" must be a state ID and a version, or both absent');
-        }
-
+        const { device, after } = query;
         const disconnected = new AbortController();
 
         reply.raw.on('close', () => disconnected.abort());
@@ -194,16 +229,14 @@ export function registerSyncRoutes(
         return reply.code(200).send(result);
     });
 
-    server.get<{ Querystring: FileQuery }>('/obsidian-sync/files', async (request, reply) => {
-        const { device, hash } = request.query;
+    server.get('/obsidian-sync/files', async (request, reply) => {
+        const query = parseFileQuery(request.query);
 
-        if (!isNonEmptyString(device)) {
-            return sendBadRequest(reply, 'Query parameter "device" must be the name of the device');
+        if (query === undefined) {
+            return sendBadRequest(reply, 'Query parameters must be "device" and "hash"');
         }
 
-        if (!isNonEmptyString(hash)) {
-            return sendBadRequest(reply, 'Query parameter "hash" must be the hash of the file');
-        }
+        const { device, hash } = query;
 
         try {
             const { row, content } = await readFileByHash(sources, hash);
@@ -229,26 +262,22 @@ export function registerSyncRoutes(
         }
     });
 
-    server.put<{ Querystring: SentFileQuery; Body: unknown }>('/obsidian-sync/files', {
+    server.put('/obsidian-sync/files', {
         // The owner wants no limit of the file size.
         bodyLimit: Number.MAX_SAFE_INTEGER,
     }, async (request, reply) => {
-        const { device } = request.query;
         const { body: content } = request;
-        const sentFile = parseSentFile(request.query);
+        const query = parseSentFileQuery(request.query);
 
-        if (!isNonEmptyString(device)) {
-            return sendBadRequest(reply, 'Query parameter "device" must be the name of the device');
-        }
-
-        if (sentFile === undefined) {
-            return sendBadRequest(reply, 'Query parameters "path", "stateId", "replacedVersion", "createdAt" and "modifiedAt" must describe the file');
+        if (query === undefined) {
+            return sendBadRequest(reply, 'Query parameters must be "device", "path", "stateId", "replacedVersion", "createdAt" and "modifiedAt"');
         }
 
         if (!Buffer.isBuffer(content)) {
             return sendBadRequest(reply, 'The body must be the contents of the file as application/octet-stream');
         }
 
+        const { device, sentFile } = query;
         const {
             path, stateId, replacedVersion,
         } = sentFile;
