@@ -72,6 +72,18 @@ describe('The client and the server of the sync', () => {
         await vault.remove();
     });
 
+    it('gets the answer that a change is outdated', async () => {
+        const api = connect('phone');
+        const response = await api.write({
+            path: 'folder',
+            stateId: 'another state',
+            replacedVersion: 0,
+            change: { type: 'folder' },
+        });
+
+        expect(response).toEqual({ result: 'outdated' });
+    });
+
     it('brings files, folders, deletions and a resolved conflict to the other device', async () => {
         const mac = createMemorySyncClient();
         const phone = createMemorySyncClient();
@@ -127,17 +139,5 @@ describe('The client and the server of the sync', () => {
         });
         expect(phoneContents).toEqual(macContents);
         expect(renderedMetrics).toContain('obsidian_sync_conflicts_total{device="Телефон",type="merged_texts",kept_twice="false"} 1');
-    });
-
-    it('gets the answer that a change is outdated', async () => {
-        const api = connect('phone');
-        const response = await api.write({
-            path: 'folder',
-            stateId: 'another state',
-            replacedVersion: 0,
-            change: { type: 'folder' },
-        });
-
-        expect(response).toEqual({ result: 'outdated' });
     });
 });
