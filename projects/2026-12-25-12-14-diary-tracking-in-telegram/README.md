@@ -51,13 +51,14 @@ details of each step are decided when it starts.
   - [x] Parser in senaev-utils: `diaryCheckNote.ts`, sharing the note reader with score notes (`diaryTrackingNote.ts`)
     ([#635](https://github.com/senaev/infra.senaev.com/pull/635/changes))
   - [x] Migrate the 15 check notes; the owner reviewed the text before it was written (2026-12-29)
-- [ ] **Checks in Telegram.** Add the empty checks to the diary tracking message, with buttons that work
+- [x] **Checks in Telegram.** Add the empty checks to the diary tracking message, with buttons that work
   the same way as the score buttons: set a value, change it, clear it. Checks reuse the score code
-  through a table of item kinds, in three stacked pull requests:
-  - [ ] Items and button data name their kind ([#718](https://github.com/senaev/infra.senaev.com/pull/718/changes))
-  - [ ] Yes and No buttons and the key question and criteria of a check
+  through a table of item kinds, in three stacked pull requests, deployed on 2026-12-30:
+  - [x] Items and button data name their kind ([#718](https://github.com/senaev/infra.senaev.com/pull/718/changes))
+  - [x] Yes and No buttons and the key question and criteria of a check
     ([#719](https://github.com/senaev/infra.senaev.com/pull/719/changes))
-  - [ ] obsidian-sync returns the checks and sets them
+  - [x] obsidian-sync returns the checks and sets them
+    ([#720](https://github.com/senaev/infra.senaev.com/pull/720/changes))
 - [ ] **Scores for a second person.** Scores of the owner's wife in the owner's daily notes, as their own
   frontmatter properties. To decide: how they are defined and named, how Obsidian and the owner's Telegram
   message leave them out, and how her chat is configured.
