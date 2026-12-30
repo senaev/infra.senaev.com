@@ -184,8 +184,8 @@ describe('formatDiaryTrackingItemsMessage', () => {
 
         expect(buttons).toEqual([
             '⏰ Wake up consistently → diary_check-wake_up_consistently name',
-            '✅ Yes → diary_check-wake_up_consistently true',
-            '❌ No → diary_check-wake_up_consistently false',
+            'Yes → diary_check-wake_up_consistently true',
+            'No → diary_check-wake_up_consistently false',
             '✅ Cold shower → diary_check-cold_shower null',
             '❌ Do not smoke → diary_check-do_not_smoke null',
         ]);
@@ -218,11 +218,11 @@ describe('formatDiaryTrackingValue', () => {
         ],
         [
             true,
-            '✅ Yes',
+            'Yes',
         ],
         [
             false,
-            '❌ No',
+            'No',
         ],
         [
             7,
