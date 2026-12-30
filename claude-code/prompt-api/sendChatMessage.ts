@@ -1,10 +1,8 @@
-import type { ChatMessage } from 'senaev-utils/src/promptApi/chatMessageContract';
+import type { ChatMessageSender } from 'senaev-utils/src/promptApi/chatMessageContract';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { ClaudeSpawner } from './runClaude';
-
-export type ChatMessageSender = (message: ChatMessage) => Promise<void>;
 
 const ERROR_MESSAGE_LENGTH = 500;
 

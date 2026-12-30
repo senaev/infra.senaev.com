@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-30 08:51 — The shared chat route is published
+
+PR #708 merged and deployed. npm published `senaev-utils@1.0.0-ci.52714432366.1`. Codex and Claude
+Code pin that version for `/chat-message`. Codex sends messages with `codex queue --resume` over the
+managed daemon's Unix socket, so it can wake the chat after a restart.
+
 ## 2026-12-30 08:34 — `--resume` wakes the Codex chat after a restart
 
 The user approved a Node Shell request to restart `senaev-codex`. The rollout succeeded and the

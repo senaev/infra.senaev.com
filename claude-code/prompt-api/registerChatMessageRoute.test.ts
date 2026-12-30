@@ -1,12 +1,11 @@
 import Fastify from 'fastify';
 import pino from 'pino';
+import { isClaudeChatId, type ChatMessageSender } from 'senaev-utils/src/promptApi/chatMessageContract';
 import { MAX_PROMPT_LENGTH } from 'senaev-utils/src/promptApi/promptApiContract';
+import { registerChatMessageRoute } from 'senaev-utils/src/promptApi/registerChatMessageRoute';
 import {
     describe, expect, it, vi,
 } from 'vitest';
-
-import { registerChatMessageRoute } from './registerChatMessageRoute';
-import type { ChatMessageSender } from './sendChatMessage';
 
 const CHAT_ID = 'session_01ABCdef';
 
@@ -17,6 +16,8 @@ function createServer(sendChatMessage: ChatMessageSender) {
         server,
         sendChatMessage,
         logger: pino({ enabled: false }),
+        isChatId: isClaudeChatId,
+        chatIdExample: 'session_...',
     });
 
     return server;
