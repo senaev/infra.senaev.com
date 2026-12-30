@@ -1,4 +1,5 @@
 import { isString } from '../utils/String/isString';
+import { CHATGPT_FILE_PARAMETER_SCHEMA } from '../toolServer/chatGptFileParameter';
 import {
     DIFF_PRESENTATION_DESCRIPTION, MUTATION_CANCELLATION_DESCRIPTION, PAGED_RESULT_DESCRIPTION,
 } from '../toolServer/toolDescriptions';
@@ -913,20 +914,7 @@ const upload: ToolDefinition = {
                 type: 'string',
                 description: 'Exact destination including extension, e.g. documents/invoice.pdf.',
             },
-            file: {
-                type: 'object',
-                properties: {
-                    download_url: { type: 'string' },
-                    file_id: { type: 'string' },
-                    mime_type: { type: 'string' },
-                    file_name: { type: 'string' },
-                },
-                required: [
-                    'download_url',
-                    'file_id',
-                ],
-                additionalProperties: false,
-            },
+            file: CHATGPT_FILE_PARAMETER_SCHEMA,
         },
         required: [
             'path',
