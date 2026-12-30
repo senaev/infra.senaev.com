@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-30 18:25 — The HTTP client of the sync (4.1a, first part)
+
+The device side of the requests: it asks for the changes, downloads a file and sends a change. One test runs two devices
+in memory against the real routes of the server, with a merge. The plugin does not use the client yet.
+
+Chosen by the agent:
+
+- 4.1a is split into four parts: the HTTP client, the sync state in IndexedDB, the files of the vault, and the sync in
+  the plugin with the settings and the status.
+- The client is in senaev-utils, next to the engine, and gets the function that sends a request. So it is tested without
+  Obsidian.
+- The device checks the hash of each downloaded file. A damaged file would otherwise count as synced, and the device
+  would not read it again.
+
 ## 2026-12-30 17:50 — The dashboard and the alerts of the sync (3.3b)
 
 The **Obsidian Vault** dashboard has three new rows: the sync, its conflicts and its problems. There are three new
