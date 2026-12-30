@@ -44,10 +44,9 @@ async function writeTemporaryFile({
     content: string | Uint8Array;
     mode: number | undefined;
     signal: AbortSignal | undefined;
-}): Promise<{ temporaryPath: AbsolutePath; stats: Stats }> {
+}): Promise<AbsolutePath> {
     signal?.throwIfAborted();
     const temporaryPath = temporaryFilePath(absolutePath);
-    let stats: Stats;
 
     // Reserve exclusively before writing: cleanup never removes another writer's file.
     const handle = await open(temporaryPath, 'wx', mode);
@@ -64,7 +63,6 @@ async function writeTemporaryFile({
             ...signal === undefined ? {} : { signal },
         });
         signal?.throwIfAborted();
-        stats = await handle.stat();
         await handle.close();
     } catch (error) {
         try {
@@ -76,10 +74,7 @@ async function writeTemporaryFile({
         throw error;
     }
 
-    return {
-        temporaryPath,
-        stats,
-    };
+    return temporaryPath;
 }
 
 /** The permission bits of an existing file, so a script stays executable after a rewrite. */
@@ -113,7 +108,7 @@ export async function replaceFileAtomically({
     /** Cancels the write; checked before the rename, so a cancelled write leaves the file as it was. */
     signal: AbortSignal | undefined;
 }): Promise<Stats> {
-    const { temporaryPath, stats } = await writeTemporaryFile({
+    const temporaryPath = await writeTemporaryFile({
         absolutePath,
         content,
         mode,
@@ -128,14 +123,16 @@ export async function replaceFileAtomically({
             });
         }
 
+        const stats = await stat(temporaryPath);
+
         signal?.throwIfAborted();
         await rename(temporaryPath, absolutePath);
+
+        return stats;
     } catch (error) {
         await rm(temporaryPath, { force: true });
         throw error;
     }
-
-    return stats;
 }
 
 /**
@@ -152,7 +149,7 @@ export async function createFileIfNotExists({
     /** Cancels the write; checked before the link, so a cancelled write creates nothing. */
     signal: AbortSignal | undefined;
 }): Promise<Stats> {
-    const { temporaryPath, stats } = await writeTemporaryFile({
+    const temporaryPath = await writeTemporaryFile({
         absolutePath,
         content,
         mode: undefined,
@@ -160,11 +157,13 @@ export async function createFileIfNotExists({
     });
 
     try {
+        const stats = await stat(temporaryPath);
+
         signal?.throwIfAborted();
         await link(temporaryPath, absolutePath);
+
+        return stats;
     } finally {
         await rm(temporaryPath, { force: true });
     }
-
-    return stats;
 }
