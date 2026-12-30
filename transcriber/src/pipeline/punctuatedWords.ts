@@ -1,9 +1,13 @@
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
+import { mean } from 'senaev-utils/src/utils/Math/mean/mean';
 
 import type { TimedText, TimeRange } from './timedText';
 
 function middle({ start, end }: TimeRange): Seconds {
-    return (start + end) / 2;
+    return mean([
+        start,
+        end,
+    ]);
 }
 
 function splitIntoTokens(text: string): string[] {
