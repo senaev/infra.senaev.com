@@ -63,6 +63,7 @@ describe('explicit file execution capabilities', () => {
                 await replaceFileAtomically({
                     absolutePath: file,
                     content: after,
+                    modifiedAt: undefined,
                     signal: execution.signal,
                 });
                 execution.updateChangedFilesList('sample.md');
@@ -91,12 +92,14 @@ describe('explicit file execution capabilities', () => {
         await createFileIfNotExists({
             absolutePath: newPath,
             content: 'created',
+            modifiedAt: undefined,
             signal: execution.signal,
         });
         execution.updateChangedFilesList('new/child.md');
         const fileExclusively = createFileIfNotExists({
             absolutePath: file,
             content: 'overwrite',
+            modifiedAt: undefined,
             signal: execution.signal,
         });
 

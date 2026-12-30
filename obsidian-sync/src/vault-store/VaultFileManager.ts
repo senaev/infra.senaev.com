@@ -11,6 +11,7 @@ import {
     assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
 } from 'senaev-utils/src/files/rootRelativePath';
 import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import type { SyncFile } from 'senaev-utils/src/obsidianSync/SyncApi';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
@@ -62,6 +63,15 @@ type FileTarget = {
     execution: CommandExecution;
 };
 
+/** The times that a file has on the device that sent it. */
+export type VaultDeviceTimes = Pick<SyncFile, 'createdAt' | 'modifiedAt'>;
+
+type FileContent = {
+    content: Uint8Array;
+    /** `null` when the service itself writes the file now. */
+    deviceTimes: VaultDeviceTimes | null;
+};
+
 /** `expectedHash` is the hash of the version that the write is based on. */
 export type VaultWrite =
     /** Creates the file and its folders. */
@@ -85,6 +95,10 @@ function assertPlainPath(path: RelativePath): void {
 
 function isUnchanged(before: Stats, after: Stats): boolean {
     return before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
+}
+
+function getModificationDate(deviceTimes: VaultDeviceTimes | null): Date | undefined {
+    return deviceTimes === null ? undefined : new Date(deviceTimes.modifiedAt);
 }
 
 function pathsOf(write: VaultWrite): RelativePath[] {
@@ -300,18 +314,55 @@ export class VaultFileManager {
      * Runs `run` while no feature of the service writes to `paths`. Fails with `conflict` when one of them is being
      * written now.
      */
-    public runWithoutOtherWrites({
+    public runWithoutOtherWrites<T>({
         paths, execution, run,
     }: {
         paths: readonly RelativePath[];
         execution: CommandExecution;
-        run: () => Promise<void>;
-    }): Promise<void> {
+        run: () => Promise<T>;
+    }): Promise<T> {
         return withExclusiveFileWrites({
             paths: paths.map((path) => join(this.root, path)),
             execution,
             run,
         });
+    }
+
+    /**
+     * Saves a file that a device sent, with its times. `expectedHash` is `null` for a new file. Fails like `write`.
+     */
+    public async writeFromDevice({
+        path, content, deviceTimes, expectedHash, execution,
+    }: FileTarget & {
+        content: Uint8Array;
+        deviceTimes: VaultDeviceTimes;
+        expectedHash: Sha256Hash | null;
+    }): Promise<void> {
+        assertPlainPath(path);
+
+        const file = {
+            path,
+            content,
+            deviceTimes,
+            execution,
+        };
+
+        try {
+            await this.runWithoutOtherWrites({
+                paths: [path],
+                execution,
+                run: () => expectedHash === null
+                    ? this.createFile(file)
+                    : this.replaceFile({
+                        ...file,
+                        expectedHash,
+                    }),
+            });
+        } catch (error) {
+            // The same as in `write`.
+            this.fileCache.forget(path);
+            throw error;
+        }
     }
 
     /**
@@ -524,12 +575,14 @@ export class VaultFileManager {
         case 'create':
             await this.createFile({
                 ...write,
+                deviceTimes: null,
                 execution,
             });
             break;
         case 'replace':
             await this.replaceFile({
                 ...write,
+                deviceTimes: null,
                 execution,
             });
             break;
@@ -549,8 +602,8 @@ export class VaultFileManager {
     }
 
     private async createFile({
-        path, content, execution,
-    }: FileTarget & { content: Uint8Array }): Promise<void> {
+        path, content, deviceTimes, execution,
+    }: FileTarget & FileContent): Promise<void> {
         const startedAt = performance.now();
 
         const stats = await this.publishNewFile({
@@ -559,6 +612,7 @@ export class VaultFileManager {
             publish: (absolutePath) => createFileIfNotExists({
                 absolutePath,
                 content,
+                modifiedAt: getModificationDate(deviceTimes),
                 signal: execution.signal,
             }),
         });
@@ -568,6 +622,7 @@ export class VaultFileManager {
             path,
             hash: hashBytes(content),
             stats,
+            deviceTimes,
         });
         this.reportWrite({
             path,
@@ -579,8 +634,8 @@ export class VaultFileManager {
     }
 
     private async replaceFile({
-        path, content, expectedHash, execution,
-    }: FileTarget & { content: Uint8Array; expectedHash: string }): Promise<void> {
+        path, content, deviceTimes, expectedHash, execution,
+    }: FileTarget & FileContent & { expectedHash: string }): Promise<void> {
         const startedAt = performance.now();
         const { absolutePath } = await this.readExpectedVersion({
             path,
@@ -599,6 +654,7 @@ export class VaultFileManager {
         const stats = await replaceFileAtomically({
             absolutePath,
             content,
+            modifiedAt: getModificationDate(deviceTimes),
             signal: execution.signal,
         });
 
@@ -607,6 +663,7 @@ export class VaultFileManager {
             path,
             hash,
             stats,
+            deviceTimes,
         });
         this.reportWrite({
             path,
@@ -665,6 +722,7 @@ export class VaultFileManager {
             path: newPath,
             hash: expectedHash,
             stats,
+            deviceTimes: null,
         });
         this.reportWrite({
             path: newPath,
@@ -719,8 +777,13 @@ export class VaultFileManager {
      * changed the file again, and with its time in the index the quick checks would miss that change.
      */
     private saveToIndex({
-        path, hash, stats,
-    }: { path: RelativePath; hash: Sha256Hash; stats: Stats }): void {
+        path, hash, stats, deviceTimes,
+    }: {
+        path: RelativePath;
+        hash: Sha256Hash;
+        stats: Stats;
+        deviceTimes: VaultDeviceTimes | null;
+    }): void {
         const {
             size, birthtime, mtime,
         } = stats;
@@ -733,7 +796,8 @@ export class VaultFileManager {
                 type: 'file',
                 hash,
                 size,
-                createdAt: birthtime.getTime(),
+                // The disk cannot save another creation time.
+                createdAt: deviceTimes?.createdAt ?? birthtime.getTime(),
                 modifiedAt: mtime.getTime(),
             },
         });
