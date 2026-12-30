@@ -124,7 +124,9 @@ It works for both agents, also for the checks and the Codex review of a pull req
     - `notify-telegram` shows `skipped` and `cancelled` as "⏭️ skipped":
       PR [#747](https://github.com/senaev/infra.senaev.com/pull/747).
     - `deploy.yml`, changed by the user: PR [#749](https://github.com/senaev/infra.senaev.com/pull/749).
-    - Not tested yet: two merges close together, so that the first deploy is skipped.
+    - The deploy of #733 still reported "Deploy failed": each image build has the same check,
+      "Reject stale revisions" in `build-service.yml`, and it failed the run before
+      `sync-provisioning`. The user changes it to cancel the run too.
 
 ## Messages to Codex chats
 
