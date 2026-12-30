@@ -16,9 +16,12 @@ Chosen by the agent:
 
 - A deleted file goes to the trash that is chosen in the settings of Obsidian. It is one more way back after a wrong
   deletion.
-- An attachment is compared and then written in two steps, because Obsidian has one step only for texts. An edit in the
-  milliseconds between them would be lost.
+- An attachment is compared and then written in two steps, because Obsidian has one step only for texts. An edit exactly
+  between them would be lost.
 - The plugin needs Obsidian 1.6.6 or newer. Before, it was 1.4.0.
+
+Changed after the review by Codex: a file that the user changes during the comparison is not deleted or replaced. Its
+modification time must be the same before and after the reading.
 
 ## 2026-12-30 21:05 — The sync state of a device in IndexedDB (4.1a, second part)
 

@@ -47,6 +47,19 @@ void test('a file that changes during the reading keeps its old time, so it is r
 	assert.equal(await fileSystem.readFile('missing.md'), null);
 });
 
+void test('a file that the user changes during the comparison is not deleted or replaced', async () => {
+	const { fileSystem, edit, getContents, runAfterNextRead } = createFixture();
+
+	edit('note.md', 'old', 7);
+	runAfterNextRead(() => edit('note.md', 'typed by the user', 8));
+	assert.equal(await fileSystem.deleteFile('note.md', encode('old')), false);
+
+	edit('image.png', 'old', 7);
+	runAfterNextRead(() => edit('image.png', 'drawn by the user', 8));
+	assert.equal(await fileSystem.writeFile('image.png', { replaced: encode('old'), file: createFile('new') }), false);
+	assert.deepEqual(getContents(), { 'note.md': 'typed by the user', 'image.png': 'drawn by the user' });
+});
+
 for (const path of ['note.md', 'image.png']) {
 	void test(`writes ${path} with the times of the server, and only over the expected contents`, async () => {
 		const { fileSystem, edit, getContents } = createFixture();

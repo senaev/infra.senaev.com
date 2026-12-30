@@ -15,11 +15,17 @@ export function createVaultFileSystem({ vault, fileManager }: {
 	/** It moves to the trash that the user has chosen in the settings of Obsidian. */
 	fileManager: Pick<FileManager, 'trashFile'>;
 }): ClientFileSystem {
+	/** Also `false` when the user changes the file during the reading. */
 	async function hasContent(file: TFile, expected: Uint8Array): Promise<boolean> {
+		const { mtime } = file.stat;
 		const buffer = await vault.readBinary(file);
 		const content = new Uint8Array(buffer);
 
-		return content.length === expected.length && content.every((byte, index) => byte === expected[index]);
+		if (file.stat.mtime !== mtime || content.length !== expected.length) {
+			return false;
+		}
+
+		return content.every((byte, index) => byte === expected[index]);
 	}
 
 	return {

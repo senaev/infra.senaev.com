@@ -43,7 +43,11 @@ export function createMemoryVault(): MemoryVault {
 		return { path, children: children.map((child) => ({ path: child })) } as TFolder;
 	}
 
-	function save(path: string, content: Uint8Array, { ctime = 1, mtime = 1 }: DataWriteOptions = {}): TFile {
+	function save({ path, content, options: { ctime = 1, mtime = 1 } = {} }: {
+		path: string;
+		content: Uint8Array;
+		options: DataWriteOptions | undefined;
+	}): TFile {
 		const file = toFile(path) ?? { path } as TFile;
 
 		file.stat = { ctime, mtime, size: content.length };
@@ -86,10 +90,10 @@ export function createMemoryVault(): MemoryVault {
 			createBinary: (path, content, options) => {
 				assertFree(path);
 
-				return Promise.resolve(save(path, new Uint8Array(content), options));
+				return Promise.resolve(save({ path, content: new Uint8Array(content), options }));
 			},
 			modifyBinary: ({ path }, content, options) => {
-				save(path, new Uint8Array(content), options);
+				save({ path, content: new Uint8Array(content), options });
 
 				return Promise.resolve();
 			},
@@ -98,7 +102,7 @@ export function createMemoryVault(): MemoryVault {
 				const changedText = change(text);
 
 				if (changedText !== text) {
-					save(file.path, new TextEncoder().encode(changedText), options);
+					save({ path: file.path, content: new TextEncoder().encode(changedText), options });
 				}
 
 				return Promise.resolve(changedText);
@@ -120,7 +124,7 @@ export function createMemoryVault(): MemoryVault {
 			},
 		},
 		edit: (path, text, mtime) => {
-			save(path, new TextEncoder().encode(text), { mtime });
+			save({ path, content: new TextEncoder().encode(text), options: { mtime } });
 		},
 		addFolder: (path) => {
 			items.set(path, null);
