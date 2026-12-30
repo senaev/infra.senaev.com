@@ -1,10 +1,15 @@
 # Worklog
 
+## 2026-12-30 13:15 — A device downloads a file by its path
+
+The owner asked why there is a separate request for contents by hash when the sync works with whole files. Suggested
+by the agent and accepted by the owner: `GET /obsidian-sync/files?path=<path>`, the same path as for writing and
+deleting. Now the device compares the hash, not the server, so the server needs no search by hash.
+
 ## 2026-12-30 11:35 — The paths of the requests have simpler names
 
-Decided by the owner: the path is `/obsidian-sync/` instead of `/sync/v1/`, without a version. The owner also asked why
-the path has the word "blobs". It came from git, so the agent changed it to `contents`, the word that our code uses.
-Nobody calls these requests yet, so nothing else changes.
+Decided by the owner: the path is `/obsidian-sync/` instead of `/sync/v1/`, without a version. Nobody calls these
+requests yet, so nothing else changes.
 
 Decided by the owner: no separate host `sync.senaev.com`. The requests use the existing `api.senaev.com`. Traefik can
 send one path of a host to another service, so `/obsidian-sync/` goes directly to `obsidian-sync`, and the other paths
@@ -12,11 +17,11 @@ still go to `cluster-helper`.
 
 ## 2026-12-30 11:20 — A device downloads a file (3.2c, second part)
 
-`GET /obsidian-sync/contents/<hash>` finds the path in the index by the hash and sends the file.
+The first version found the file by its hash. It was replaced before the merge, see 13:15.
 
-Chosen by the agent: the server reads the whole file into memory and compares its hash before it sends anything. The
-plan had a stream. But a stream sends the first bytes before the hash is known, so the device could get a half-written
-file of `ob` and would have to find it itself. The whole vault is 70 MB, so one file in memory is no problem.
+Chosen by the agent: the server reads the whole file into memory before it sends anything. The plan had a stream. But a
+stream sends the first bytes before the reading ends, so the device could get a half-written file of `ob`. The whole
+vault is 70 MB, so one file in memory is no problem.
 
 ## 2026-12-30 10:20 — A device gets the list of changes (3.2c, first part)
 

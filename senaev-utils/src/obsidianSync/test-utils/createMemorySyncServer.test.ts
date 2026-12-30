@@ -118,7 +118,7 @@ describe('createMemorySyncServer', () => {
         ]);
     });
 
-    it('gives a content by its hash', async () => {
+    it('gives a file by its path', async () => {
         const { server } = createMemorySyncServer();
 
         await writeFile({
@@ -128,12 +128,12 @@ describe('createMemorySyncServer', () => {
             replacedVersion: 0,
             hash: 'one',
         });
-        const content = await server.readContent('one');
+        const content = await server.readFile('note.md');
         const text = new TextDecoder().decode(content);
-        const unknown = server.readContent('unknown');
+        const unknown = server.readFile('unknown.md');
 
         expect(text).toBe('text of one');
-        await expect(unknown).rejects.toThrow('no content');
+        await expect(unknown).rejects.toThrow('no file');
     });
 
     it('after losing a file, returns every other path and refuses writes for the old state', async () => {

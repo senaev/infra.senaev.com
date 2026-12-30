@@ -498,7 +498,7 @@ describe('resolveConflict', () => {
         await syncVault(mac.device, server);
         await syncVault(phone.device, {
             ...server,
-            readContent: () => Promise.reject(new Error('No connection')),
+            readFile: () => Promise.reject(new Error('No connection')),
             write: () => Promise.reject(new Error('No connection')),
         });
 

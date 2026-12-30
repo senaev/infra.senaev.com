@@ -1,5 +1,3 @@
-import { rm, writeFile } from 'node:fs/promises';
-
 import Fastify, { type FastifyInstance } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
@@ -12,7 +10,7 @@ import { ServerIndex } from '../sync-server/ServerIndex';
 import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
-import { registerSyncContentRoute } from './registerSyncContentRoute';
+import { registerSyncFileRoute } from './registerSyncFileRoute';
 
 const mocks = vi.hoisted(() => {
     return {
@@ -25,23 +23,26 @@ vi.mock('../logger', () => {
     return { logger: mocks };
 });
 
-const HASH = hashContent('text');
+const NOT_SYNCED_PATH = '.obsidian/workspace.json';
 
-describe('GET /obsidian-sync/contents/:hash', () => {
+describe('GET /obsidian-sync/files', () => {
     let vault: TestVault;
     let index: ServerIndex;
     let server: FastifyInstance;
 
-    function get(hash: string, query: Record<string, string>) {
+    function get(query: Record<string, string>) {
         return server.inject({
             method: 'GET',
-            url: `/obsidian-sync/contents/${hash}`,
+            url: '/obsidian-sync/files',
             query,
         });
     }
 
     beforeEach(async () => {
-        vault = await createTestVault({ 'note.md': 'text' });
+        vault = await createTestVault({
+            'папка/note & 1.md': 'text',
+            [NOT_SYNCED_PATH]: '{}',
+        });
         index = new ServerIndex(':memory:');
 
         const files = new VaultStore({
@@ -56,7 +57,7 @@ describe('GET /obsidian-sync/contents/:hash', () => {
             execution: createCommandExecution(),
         });
         server = Fastify();
-        registerSyncContentRoute(server, {
+        registerSyncFileRoute(server, {
             index,
             files,
         });
@@ -70,9 +71,13 @@ describe('GET /obsidian-sync/contents/:hash', () => {
         await vault.remove();
     });
 
-    it('sends the file with this hash, and logs the device and the file', async () => {
-        const response = await get(HASH, { device: 'phone' });
-        const row = index.getRow('note.md');
+    it('sends the file at the path, and logs the device and the file', async () => {
+        const path = 'папка/note & 1.md';
+        const response = await get({
+            device: 'phone',
+            path,
+        });
+        const row = index.getRow(path);
 
         expect(response.statusCode).toBe(200);
         expect(response.body).toBe('text');
@@ -82,37 +87,61 @@ describe('GET /obsidian-sync/contents/:hash', () => {
         }, '⬇️ Downloaded by a device');
     });
 
-    it('never sends other contents than the asked ones', async () => {
-        const notePath = vault.path('note.md');
+    it.each([
+        {
+            name: 'an unknown file',
+            path: 'unknown.md',
+        },
+        {
+            name: 'a folder',
+            path: 'папка',
+        },
+        {
+            name: 'a file that is not synced',
+            path: NOT_SYNCED_PATH,
+        },
+        {
+            name: 'a path outside the vault',
+            path: '../secret.md',
+        },
+    ])('answers 404 for $name', async ({ path }) => {
+        const response = await get({
+            device: 'phone',
+            path,
+        });
 
-        await writeFile(notePath, 'new!');
-
-        const response = await get(HASH, { device: 'phone' });
-
-        expect(response.statusCode).toBe(409);
+        expect(response.statusCode).toBe(404);
         expect(mocks.info).not.toHaveBeenCalled();
         expect(mocks.warn).toHaveBeenCalledOnce();
     });
 
     it('answers 404 for a file that is gone from the disk', async () => {
-        const notePath = vault.path('note.md');
+        index.saveChanges([
+            {
+                path: 'gone.md',
+                entry: {
+                    type: 'file',
+                    hash: hashContent('gone'),
+                    size: 4,
+                    createdAt: 1,
+                    modifiedAt: 1,
+                },
+            },
+        ]);
 
-        await rm(notePath);
-
-        const response = await get(HASH, { device: 'phone' });
+        const response = await get({
+            device: 'phone',
+            path: 'gone.md',
+        });
 
         expect(response.statusCode).toBe(404);
     });
 
-    it('answers 404 for a hash that no file has', async () => {
-        const otherHash = hashContent('other');
-        const response = await get(otherHash, { device: 'phone' });
-
-        expect(response.statusCode).toBe(404);
-    });
-
-    it('refuses a request without the name of the device', async () => {
-        const response = await get(HASH, {});
+    it.each([
+        { path: 'gone.md' },
+        { device: 'phone' },
+    ])('refuses a request with only %o', async (query) => {
+        const response = await get(query);
 
         expect(response.statusCode).toBe(400);
     });

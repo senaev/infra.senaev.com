@@ -117,7 +117,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
     for (const plan of plans.filter(({ target }) => target === null)) {
         await run(plan, () => resolveConflict({
             device,
-            readServerContent: server.readContent,
+            readServerFile: server.readFile,
             stateId,
             plan,
             synced: syncedEntries.get(plan.path) ?? null,

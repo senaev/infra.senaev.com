@@ -56,10 +56,10 @@ describe('a sync while files change', () => {
         await syncVault(mac.device, server);
         await syncVault(phone.device, {
             ...server,
-            readContent: (hash) => {
+            readFile: (serverPath) => {
                 editFiles(phone, { [path]: phoneText });
 
-                return server.readContent(hash);
+                return server.readFile(serverPath);
             },
         });
 

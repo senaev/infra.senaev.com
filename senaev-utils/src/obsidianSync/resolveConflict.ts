@@ -1,6 +1,7 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
 import { createConflictedCopyPath } from './createConflictedCopyPath';
+import { downloadFile } from './downloadFile';
 import { getMergeType } from './getMergeType';
 import { hashFileContent } from './hashFileContent';
 import { mergeSettings } from './mergeSettings';
@@ -16,7 +17,7 @@ import type {
 
 type ClientConflict = {
     device: ClientDevice;
-    readServerContent: SyncApi['readContent'];
+    readServerFile: SyncApi['readFile'];
     stateId: string;
     plan: ClientPathPlan;
     synced: ClientLastSyncedEntry | null;
@@ -132,7 +133,11 @@ async function saveMergedFile(conflict: ClientConflict, {
         return null;
     }
 
-    const serverContent = await conflict.readServerContent(server.hash);
+    const serverContent = await downloadFile({
+        readServerFile: conflict.readServerFile,
+        path,
+        hash: server.hash,
+    });
     const localText = decodeMergeableText(path, localContent);
     const serverText = decodeMergeableText(path, serverContent);
 
@@ -295,7 +300,11 @@ export async function resolveConflict(conflict: ClientConflict): Promise<ClientP
         throw new Error('A conflict must have a file');
     }
 
-    const content = await conflict.readServerContent(server.hash);
+    const content = await downloadFile({
+        readServerFile: conflict.readServerFile,
+        path,
+        hash: server.hash,
+    });
 
     if (!await saveConflictedCopy(conflict, {
         file: server,

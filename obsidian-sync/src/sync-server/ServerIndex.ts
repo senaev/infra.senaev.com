@@ -7,7 +7,6 @@ import type {
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
-import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 
 export type ServerDiskEntry = (SyncFile & { size: Bytes }) | { type: 'folder' };
 
@@ -34,7 +33,6 @@ const SCHEMA = `
         version INTEGER NOT NULL UNIQUE,
         entry TEXT NOT NULL
     ) STRICT, WITHOUT ROWID;
-    CREATE INDEX IF NOT EXISTS paths_by_hash ON paths (entry ->> '$.hash');
 `;
 
 function parseRow({
@@ -110,15 +108,6 @@ export class ServerIndex {
 
     public getRow(path: RelativePath): ServerIndexRow | undefined {
         const row = this.database.prepare('SELECT * FROM paths WHERE path = ?').get(path) as DatabaseRow | undefined;
-
-        return row && parseRow(row);
-    }
-
-    /** Any of them when several files have the same contents. */
-    public getFileRowByHash(hash: Sha256Hash): ServerIndexRow | undefined {
-        const row = this.database
-            .prepare('SELECT * FROM paths WHERE entry ->> \'$.hash\' = ? LIMIT 1')
-            .get(hash) as DatabaseRow | undefined;
 
         return row && parseRow(row);
     }
