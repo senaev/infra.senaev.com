@@ -2,7 +2,8 @@
 
 - [ ] When a pull request is approved, merged or deployed, send a message to the Claude Code or Codex chat that opened it.
 
-It works for Claude Code. Codex waits until the user has tokens for the test.
+It works for Claude Code. The remaining work is the same for Codex: continue at
+[Messages to Codex chats](#messages-to-codex-chats).
 
 ## Goal
 
@@ -32,8 +33,13 @@ It works for Claude Code. Codex waits until the user has tokens for the test.
   [`scripts/agent-chat-marker.sh`](../../scripts/agent-chat-marker.sh) reads it from
   `~/.claude/sessions/`. The format of these files is not documented, so an update of Claude Code
   can change it.
-- `codex exec resume <thread UUID> -` (Codex CLI 0.170.0) adds a turn to a Codex session. The CLI
-  binary holds the name `CODEX_THREAD_ID`, probably the ID of the thread; not checked yet.
+- `codex queue --thread <thread UUID> --message <text>` (Codex CLI 0.170.0) puts a message in the
+  queue of an existing Codex session, through the running app-server daemon. It is the closest match
+  to `claude --cloud`. Not tested on a real chat yet.
+- `codex exec resume <thread UUID> -` adds a turn to a Codex session in a process of its own. For
+  Claude Code, such a turn did not reach the live chat.
+- The Codex CLI binary holds the name `CODEX_THREAD_ID` next to the code that starts shells. So it is
+  probably in the environment of each command, with the ID of the chat; not checked yet.
 - [Node shell](../../AGENTS.md#node-shell) runs a command on a node after approval in Telegram.
   On hetzner, `kubectl exec` reaches the containers of the workspace.
 
@@ -97,12 +103,53 @@ It works for Claude Code. Codex waits until the user has tokens for the test.
     (PR [#619](https://github.com/senaev/infra.senaev.com/pull/619)), then the user changed the
     workflow (PR [#621](https://github.com/senaev/infra.senaev.com/pull/621)), then the old format was
     removed (PR [#622](https://github.com/senaev/infra.senaev.com/pull/622)).
-13. ⏳ The end of a Codex review and of the checks of a pull request, so that an agent does not poll
+13. ✅ The end of a Codex review and of the checks of a pull request, so that an agent does not poll
     GitHub after a push. cluster-helper reads the events and `AGENTS.md` lists the messages
     (PR [#623](https://github.com/senaev/infra.senaev.com/pull/623)); the user adds the events to the
     workflow (PR [#624](https://github.com/senaev/infra.senaev.com/pull/624)). Codex can also stay
-    silent, so an agent still needs a time limit. Not tested with a real pull request yet.
-14. The same for Codex, after a test of how a message reaches a Codex chat. Waits for tokens.
+    silent, so an agent still needs a time limit. Tested with a real pull request, which also changed
+    the wording of all messages (PR [#672](https://github.com/senaev/infra.senaev.com/pull/672)).
+14. The same for Codex: [Messages to Codex chats](#messages-to-codex-chats).
+
+## Messages to Codex chats
+
+Only the last part of the path is missing: the workflow, the GitHub events and the texts of the
+messages work for both agents. Start with the test, because the code depends on its result.
+
+### Test on a real chat
+
+An agent in the Codex container can run it without node-shell: all Codex chats of the workspace use
+the same daemon.
+
+1. The user opens a second chat in the ChatGPT app and sends: "Remember the word FLAMINGO. Then run
+   `echo $CODEX_THREAD_ID` and show me the output". The user gives the ID to the agent.
+2. While the second chat is idle, the agent runs
+   `codex queue --thread <ID> --message 'Test: which word did I ask you to remember?'`.
+   Pass only these options: the binary has an error text about configuration overrides while a daemon
+   runs.
+3. The user looks at the second chat: does the app show the message, and does the chat answer
+   FLAMINGO without a reopen? If the message only waits, repeat with `--resume`.
+4. Repeat while the second chat is working, and after a restart of the Codex container.
+5. Write the results in the worklog. If `codex queue` does not reach the chat, test
+   `turn/start` of the app-server protocol through `codex app-server proxy`.
+
+### Changes after the test
+
+1. `senaev-utils/src/promptApi/chatMessageContract.ts`: the comments and the ID check are only about
+   Claude chats. The ID of a Codex chat is probably a UUID: `isUuid` exists. `codex/` pins a published
+   `senaev-utils` from before this contract, so this is a pull request of its own, before the next one.
+2. `codex/prompt-api/`: `POST /chat-message`, as in `claude-code/prompt-api/` (`sendChatMessage.ts`,
+   `registerChatMessageRoute.ts`). Share the route with Claude Code instead of a copy. The mTLS port
+   and the NetworkPolicy already allow cluster-helper.
+3. `cluster-helper/src/agentChat/githubEventRoute.ts`: `parseChatId` accepts only `claude:`. Accept
+   `codex:` too, and send to the client of that agent (`codexClient` in `cluster-helper/src/run.ts`).
+4. `scripts/agent-chat-marker.sh`: print `<!-- agent-chat: codex:<ID> -->` in a Codex chat. Merge it
+   last: before the change of cluster-helper is deployed, the route answers 400 to such a marker and
+   the workflow run fails.
+5. `AGENTS.md`: remove "that sends no message to your chat" from the waiting rule; it is there for
+   Codex.
+6. Verify with a real pull request from a Codex chat: the checks, the review, the approval, the merge
+   and the deploy each send a message, and a Claude chat still gets its messages.
 
 ## Verification
 
@@ -137,7 +184,6 @@ Step 4, after the deploy, in a new chat (an older one can still have the old set
   stopped, the message starts it.
 - ❓ A deploy that restarts cluster-helper or claude-code runs right after a merge. The workflow
   tries for about 100 seconds; is it enough?
-- ❓ Is `CODEX_THREAD_ID` the ID that `codex exec resume` takes, and does the live Codex chat see the
-  new turn? The Codex daemon can keep the session in memory too.
-- When Codex gets the messages, remove "that sends no message to your chat" from the waiting rule in
-  `AGENTS.md`: it is there for Codex.
+- ❓ Is `CODEX_THREAD_ID` the ID that `codex queue` takes, and does the live Codex chat get the
+  message?
+- ❓ A message can come while the Codex container restarts after a deploy. Does the queue keep it?
