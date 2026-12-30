@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import type { SyncChanges, SyncLastHandledChange } from 'senaev-utils/src/obsidianSync/SyncApi';
+import type {
+    SyncChanges, SyncConflictReport, SyncLastHandledChange,
+} from 'senaev-utils/src/obsidianSync/SyncApi';
 import { isSyncedFile, isSyncedFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import { isUnsignedIntegerInString } from 'senaev-utils/src/types/Number/UnsignedIntegerInString';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
@@ -19,6 +21,7 @@ import {
 import type { ServerIndex, ServerIndexRow } from '../sync-server/ServerIndex';
 import type { VaultDeviceTimes, VaultFileManager } from '../vault-store/VaultFileManager';
 
+import { parseConflictReport } from './parseConflictReport';
 import { sendBadRequest } from './sendBadRequest';
 import { sendError } from './sendError';
 
@@ -43,6 +46,8 @@ type SentChangeQuery = DeviceChangeTarget & { device: string };
 type SentFileQuery = {
     sentChange: SentChangeQuery;
     times: VaultDeviceTimes;
+    /** `null` when the file is not the result of a conflict. */
+    conflict: SyncConflictReport | null;
 };
 
 type SyncSources = {
@@ -142,8 +147,9 @@ function parseSentFileQuery(query: unknown): SentFileQuery | undefined {
     }
 
     const { createdAt, modifiedAt } = query;
+    const conflict = query.conflict === undefined ? null : parseConflictReport(query.conflict);
 
-    if (!isUnsignedIntegerInString(createdAt) || !isUnsignedIntegerInString(modifiedAt)) {
+    if (!isUnsignedIntegerInString(createdAt) || !isUnsignedIntegerInString(modifiedAt) || conflict === undefined) {
         return undefined;
     }
 
@@ -153,6 +159,7 @@ function parseSentFileQuery(query: unknown): SentFileQuery | undefined {
             createdAt: Number(createdAt),
             modifiedAt: Number(modifiedAt),
         },
+        conflict,
     };
 }
 
@@ -205,12 +212,13 @@ async function readFileByHash({ index, files }: SyncSources, hash: Sha256Hash): 
 }
 
 async function saveSentChange({
-    reply, sources, query, change,
+    reply, sources, query, change, conflict,
 }: {
     reply: FastifyReply;
     sources: SyncSources;
     query: SentChangeQuery;
     change: DeviceChange;
+    conflict: SyncConflictReport | null;
 }): Promise<FastifyReply> {
     const { index } = sources;
     const { path } = query;
@@ -241,10 +249,20 @@ async function saveSentChange({
             return reply.code(409).send(response);
         }
 
+        const savedRow = index.getRow(path);
+
         logger.info({
             ...query,
-            ...index.getRow(path),
+            ...savedRow,
         }, SAVED_MESSAGES[change.type]);
+
+        if (conflict !== null) {
+            logger.info({
+                device: query.device,
+                ...savedRow,
+                conflict,
+            }, '🔀 Conflict resolved by a device');
+        }
 
         return reply.code(200).send(response);
     } catch (error) {
@@ -361,7 +379,7 @@ export function registerSyncRoutes(
         const query = parseSentFileQuery(request.query);
 
         if (query === undefined) {
-            return sendBadRequest(reply, 'Query parameters must be "device", "path", "stateId", "replacedVersion", "createdAt" and "modifiedAt"');
+            return sendBadRequest(reply, 'Query parameters must be "device", "path", "stateId", "replacedVersion", "createdAt" and "modifiedAt", and "conflict" after a conflict');
         }
 
         if (!Buffer.isBuffer(content)) {
@@ -377,6 +395,7 @@ export function registerSyncRoutes(
                 content,
                 times: query.times,
             },
+            conflict: query.conflict,
         });
     });
 
@@ -392,6 +411,7 @@ export function registerSyncRoutes(
             sources,
             query,
             change: { type: 'folder' },
+            conflict: null,
         });
     });
 
@@ -408,6 +428,7 @@ export function registerSyncRoutes(
             sources,
             query,
             change: { type: 'deleted' },
+            conflict: null,
         });
     });
 }

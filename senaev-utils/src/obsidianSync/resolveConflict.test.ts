@@ -5,8 +5,10 @@ import {
 import type { UnsignedInteger } from '../types/Number/UnsignedInteger';
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
+import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 import { prettyStringify } from '../utils/prettyStringify';
 
+import { hashFileContent } from './hashFileContent';
 import { syncVault } from './syncVault';
 import { createMemorySyncClient, type MemorySyncClient } from './test-utils/createMemorySyncClient.test-util';
 import { createMemorySyncServer } from './test-utils/createMemorySyncServer.test-util';
@@ -14,6 +16,12 @@ import { doNothing, syncAfterChanges } from './test-utils/syncAfterChanges.test-
 import type { SyncApi, SyncConflictReport } from './SyncApi';
 
 const SETTINGS_PATH = '.obsidian/app.json';
+
+function hashText(text: string | undefined): Promise<Sha256Hash> {
+    const content = new TextEncoder().encode(text);
+
+    return hashFileContent(content);
+}
 
 /** `null` deletes the file. */
 function changeFile({
@@ -289,6 +297,48 @@ describe('resolveConflict', () => {
         expect(reports).toEqual([createCopyReport('a (Conflicted copy)', 'a')]);
     });
 
+    it('F7: reports the hash of the server file, which is not on the server anymore', async () => {
+        const { server } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+        const conflicts: (SyncConflictReport | null)[] = [];
+        const serverHash = await hashText('from mac');
+
+        mac.edit({
+            path: 'a',
+            text: 'from mac',
+            modifiedAt: 1,
+        });
+        phone.edit({
+            path: 'a/note.md',
+            text: 'from phone',
+            modifiedAt: 2,
+        });
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, {
+            ...server,
+            write: (request) => {
+                if (request.path === 'a (Conflicted copy)' && request.change.type === 'file') {
+                    conflicts.push(request.change.conflict);
+                }
+
+                return server.write(request);
+            },
+        });
+
+        expect(conflicts).toEqual([
+            {
+                lastSyncedHash: null,
+                localHash: null,
+                serverHash,
+                result: {
+                    type: 'conflicted_copy',
+                    originalPath: 'a',
+                },
+            },
+        ]);
+    });
+
     it('F8: takes the next free name for the copy', async () => {
         const { contents } = await syncAfterChanges({
             prepare: (mac) => {
@@ -430,7 +480,11 @@ describe('resolveConflict', () => {
         const { server } = createMemorySyncServer();
         const mac = createMemorySyncClient();
         const phone = createMemorySyncClient();
-        const results: (SyncConflictReport['result'] | undefined)[] = [];
+        const conflicts: (SyncConflictReport | null)[] = [];
+        const lastSyncedHash = await hashText(base);
+        const localHash = await hashText(phoneText);
+        const lastMacText = macTexts.at(-1);
+        const serverHash = await hashText(lastMacText);
 
         mac.createFolder('.obsidian');
         mac.edit({
@@ -465,7 +519,7 @@ describe('resolveConflict', () => {
         await syncVault(phone.device, {
             ...server,
             write: (request) => {
-                results.push(request.change.type === 'file' ? request.change.conflict?.result : undefined);
+                conflicts.push(request.change.type === 'file' ? request.change.conflict : null);
 
                 return server.write(request);
             },
@@ -475,7 +529,14 @@ describe('resolveConflict', () => {
         const macContents = mac.getContents();
         const phoneContents = phone.getContents();
 
-        expect(results).toEqual([result]);
+        expect(conflicts).toEqual([
+            {
+                lastSyncedHash,
+                localHash,
+                serverHash,
+                result,
+            },
+        ]);
         expect(macContents).toEqual(phoneContents);
     });
 
