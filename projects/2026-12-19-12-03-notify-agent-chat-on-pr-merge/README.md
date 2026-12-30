@@ -121,7 +121,12 @@ It works for both agents, also for the checks and the Codex review of a pull req
     workflow. The first has no Telegram message, because no job of the run starts; cluster-helper does
     not post it either, because the deploy messages must not depend on it.
     - cluster-helper: PR [#724](https://github.com/senaev/infra.senaev.com/pull/724).
-    - The user changes `deploy.yml` and the `notify-telegram` action.
+    - `notify-telegram` shows `skipped` and `cancelled` as "⏭️ skipped":
+      PR [#747](https://github.com/senaev/infra.senaev.com/pull/747).
+    - `deploy.yml`, changed by the user: PR [#749](https://github.com/senaev/infra.senaev.com/pull/749).
+    - The deploy of #733 still reported "Deploy failed": each image build has the same check,
+      "Reject stale revisions" in `build-service.yml`, and it failed the run before
+      `sync-provisioning`. The user changes it to cancel the run too.
 
 ## Messages to Codex chats
 
