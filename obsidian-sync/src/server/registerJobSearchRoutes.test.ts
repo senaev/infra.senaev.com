@@ -6,7 +6,7 @@ import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { prependRecommendationsRecord } from '../jobSearch/prependRecommendationsRecord';
 import { logger } from '../logger';
-import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
@@ -15,7 +15,7 @@ vi.mock('../jobSearch/prependRecommendationsRecord', () => {
     return { prependRecommendationsRecord: vi.fn() };
 });
 
-const files = new VaultStore('/vault').createFileManagerForSource('job_search');
+const files = createTestVaultStore('/vault').createFileManagerForSource('job_search');
 const config = createVaultToolsConfig(files);
 
 let server: FastifyInstance;
