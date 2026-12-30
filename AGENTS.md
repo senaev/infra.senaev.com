@@ -88,6 +88,11 @@ stacked pull requests when possible.
 When you move code or rename files and this makes a big diff, do it in a separate pull request that
 does not change the behavior. Do not mix it with changes of the business logic.
 
+The agents' GitHub token cannot push `.github/workflows/`; the user makes these changes in the GitHub
+web editor. For each workflow file, give the user its edit link,
+`https://github.com/<owner>/<repo>/edit/main/<path>` (`/new/main/<folder>` for a new file), and the
+whole new content of the file to paste. When the user has pushed it, check the diff.
+
 When the code is ready and local checks passed, open the pull request and send its link to the user
 in the chat. End the pull request body with the output of `scripts/agent-chat-marker.sh`, so that
 GitHub can send [messages](#messages-from-github) to your chat. Then, without waiting for an answer
