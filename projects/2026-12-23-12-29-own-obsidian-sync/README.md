@@ -271,6 +271,9 @@ Plain HTTP requests, versioned by the path `/sync/v1/`:
 | `GET /blobs/<hash>` | File contents |
 | `PUT /files`, `DELETE /files` | Write or delete with the state ID and the replaced version |
 
+Each request also has `device=<name>` in the query, for the logs. It is not a header, because a header cannot have
+letters such as Cyrillic.
+
 Long polling instead of a WebSocket: it works through Obsidian's `requestUrl` on every platform,
 keeps the token in a header, and needs no reconnect protocol.
 
@@ -434,7 +437,9 @@ sync working. A stage starts when the one before it works in production.
 - [ ] 3.2 The changes and the protocol, with a [log line](#logs-of-the-server) for each event:
   - [x] 3.2a The vault store updates the index with each write, for every feature of the service.
   - [x] 3.2b The vault store reads a file again when it changed during the reading.
-  - [ ] 3.2c A device gets the list of changes and downloads files.
+  - [ ] 3.2c A device receives. The requests are not registered in the service before 4.3:
+    - [x] The list of changes.
+    - [ ] The contents of a file.
   - [ ] 3.2d A device sends files, folders and deletions, and the server rejects outdated ones.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
