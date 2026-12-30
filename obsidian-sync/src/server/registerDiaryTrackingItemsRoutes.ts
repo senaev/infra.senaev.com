@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
-import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import type { DiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
-import { type Integer, isInteger } from 'senaev-utils/src/types/Number/Integer';
+import { isNumber } from 'senaev-utils/src/types/Number/Number';
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
@@ -17,17 +18,9 @@ import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 import { sendBadRequest } from './sendBadRequest';
 import { sendError } from './sendError';
 
-/** `null` clears the score. */
-function isScoreValue(value: unknown): value is Integer | null {
-    if (value === null) {
-        return true;
-    }
-
-    if (!isInteger(value)) {
-        return false;
-    }
-
-    return value >= DIARY_SCORE_MIN && value <= DIARY_SCORE_MAX;
+/** `null` clears the item. Whether the value fits the kind of the item is checked when it is set. */
+function isDiaryTrackingValue(value: unknown): value is DiaryTrackingValue {
+    return value === null || isBoolean(value) || isNumber(value);
 }
 
 /**
@@ -67,7 +60,7 @@ export function registerDiaryTrackingItemsRoutes(
         const { id } = request.query;
 
         if (!isNonEmptyString(id)) {
-            return sendBadRequest(reply, 'Query parameter "id" must be a diary score property');
+            return sendBadRequest(reply, 'Query parameter "id" must be a diary check or score property');
         }
 
         try {
@@ -80,14 +73,14 @@ export function registerDiaryTrackingItemsRoutes(
             if (result === undefined) {
                 return reply.code(404).send({
                     status: 'error',
-                    message: 'No explanation is available for this score',
+                    message: 'No explanation is available for this item',
                 });
             }
 
             if (result.error !== undefined) {
                 return reply.code(422).send({
                     status: 'error',
-                    code: 'invalid_score_note',
+                    code: 'invalid_item_note',
                     message: result.error.message,
                     notePath: result.notePath,
                     line: result.error.line,
@@ -99,7 +92,7 @@ export function registerDiaryTrackingItemsRoutes(
             return sendError({
                 reply,
                 error,
-                action: 'read the diary score explanation',
+                action: 'read the diary tracking item explanation',
             });
         }
     });
@@ -115,8 +108,8 @@ export function registerDiaryTrackingItemsRoutes(
             date, id, value,
         } = body;
 
-        if (!isDateString(date) || !isString(id) || !isScoreValue(value)) {
-            return sendBadRequest(reply, `Expected { date: "YYYY-MM-DD", id: string, value: ${DIARY_SCORE_MIN}..${DIARY_SCORE_MAX} or null }`);
+        if (!isDateString(date) || !isString(id) || !isDiaryTrackingValue(value)) {
+            return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD", id: string, value: boolean, number or null }');
         }
 
         try {

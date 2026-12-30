@@ -80,6 +80,18 @@ describe('POST /daily-notes', () => {
         expect(afterSecond).toBe(created);
         expect(state.items).toEqual([
             {
+                id: 'diary_check-shower',
+                kind: 'check',
+                name: 'Shower',
+                value: null,
+            },
+            {
+                id: 'diary_check-journal',
+                kind: 'check',
+                name: 'Write the journal',
+                value: null,
+            },
+            {
                 id: 'diary_score-mood',
                 kind: 'score',
                 name: 'Mood',
