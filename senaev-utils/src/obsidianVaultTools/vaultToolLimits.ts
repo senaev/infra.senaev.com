@@ -23,8 +23,12 @@ export const SEARCH_LIMITS = {
 
 export const READ_LIMITS = {
     maxPaths: 50,
-    maxCharsPerNote: 20_000,
+    /** One note comes back whole up to this size; it leaves room for JSON escaping below `maxClientResultChars`. */
+    maxCharsPerNote: 400_000,
+    /** More notes are added to a response only while their total stays within this. */
     maxCharsPerResponse: 30_000,
+    /** The highest value Claude Code accepts; without it, a result over 50,000 characters goes to a file. */
+    maxClientResultChars: 500_000,
 } as const;
 
 export const LINKS_LIMITS = {

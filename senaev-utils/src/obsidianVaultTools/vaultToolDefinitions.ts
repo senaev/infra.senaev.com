@@ -173,9 +173,9 @@ const read: ToolDefinition = {
     title: 'Read Obsidian notes',
     description: [
         'Reads notes from the owner\'s Obsidian vault: the full text, the parsed frontmatter, and a "hash" that obsidian-patch needs to edit the note.',
-        `Give either "paths" or a diary range. One response holds at most ${formatNumber(READ_LIMITS.maxCharsPerResponse)} characters and whole notes only:`,
+        `Give either "paths" or a diary range. The first note is returned whole, and more whole notes follow while the response stays within ${formatNumber(READ_LIMITS.maxCharsPerResponse)} characters:`,
         'continue with "remainingPaths" (paths read) or with "diaryFrom" set to "nextDiaryFrom" (diary range read).',
-        `A note longer than ${formatNumber(READ_LIMITS.maxCharsPerNote)} characters is cut with "truncated": true; read the rest with "startChar" set to "nextStartChar", or read one section.`,
+        `Only a note longer than ${formatNumber(READ_LIMITS.maxCharsPerNote)} characters is cut with "truncated": true; read the rest with "startChar" set to "nextStartChar", or read one section.`,
         'Everything you read stays in the conversation, so to summarise a long diary range, read and summarise it in parts (e.g. one month at a time) and then combine the summaries.',
         'Explicit paths also read supported UTF-8 text files up to 5 MiB; binaries return metadata and hash only (up to 25 MiB). Sections and frontmatter apply only to Markdown.',
         'Cite the source notes by their path or date.',
@@ -209,6 +209,7 @@ const read: ToolDefinition = {
         },
         additionalProperties: false,
     },
+    _meta: { 'anthropic/maxResultSizeChars': READ_LIMITS.maxClientResultChars },
     annotations: READ_ONLY,
 };
 
