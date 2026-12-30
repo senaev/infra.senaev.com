@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-30 21:01 — The workflow cancels a superseded deploy
+
+#747 made `notify-telegram` show `skipped` and `cancelled` as "⏭️ skipped". In #749 the user changed
+`deploy.yml`: when a newer commit is on `main`, `sync-provisioning` posts "⏭️ skipped" to the cluster
+chat and cancels its own run before the sync. The first two merges close together will test it.
+
 ## 2026-12-30 16:51 — A replaced deploy is reported as skipped
 
 A newer commit on `main` can stop a deploy. When the run had already built its images, the step
