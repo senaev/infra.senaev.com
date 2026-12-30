@@ -9,6 +9,9 @@ export const OBSIDIAN_AUTH_TOKEN = requireEnv('OBSIDIAN_AUTH_TOKEN');
 export const OBSIDIAN_VAULT_NAME = requireEnv('OBSIDIAN_VAULT_NAME');
 export const OBSIDIAN_VAULT_PATH = requireEnv('OBSIDIAN_VAULT_PATH');
 
+/** The SQLite file with the index of our own sync. It is outside the vault, so it is never synced. */
+export const SYNC_INDEX_PATH = requireEnv('SYNC_INDEX_PATH');
+
 /** Used by telegram-post-sync to rewrite the channel posts that notes are cloned into. */
 export const TG_TOKEN_SENAEV_COM_BOT = requireEnv('TG_TOKEN_SENAEV_COM_BOT');
 /** Destination for sync failures that can't be surfaced anywhere else. */

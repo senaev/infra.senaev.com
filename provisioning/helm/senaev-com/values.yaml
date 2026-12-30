@@ -159,6 +159,8 @@ obsidianSync:
   vps: hetzner
   volumePath: volumes/obsidian-sync/vault
   containerVaultPath: /vault
+  syncStateVolumePath: volumes/obsidian-sync/sync-state
+  containerSyncStatePath: /sync-state
 
 browserless:
   enabled: true

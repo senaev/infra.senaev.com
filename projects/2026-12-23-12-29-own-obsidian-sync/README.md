@@ -228,7 +228,10 @@ compared by hash:
 **While `ob` runs,** it changes files directly, so differences are normal: they are logged and there is no
 alert. A file that disappears while the service runs is a deletion by `ob`. A file that is missing at start
 is lost, because `ob` runs only inside this container. There is no check at each read: the scan every 5 seconds finds
-the same.
+the same. `ob` starts only after the first full check, and there is no full check every hour.
+
+Until 3.2, a file that `ob` or an MCP tool deletes less than 5 seconds before the service stops is taken as lost at the
+next start, so a device would send it back. In 3.2, the deletions by the service itself go to the index at once.
 
 ### Protocol
 
@@ -398,9 +401,10 @@ sync working. A stage starts when the one before it works in production.
   - [x] 3.1a The index in SQLite: versions, the state ID, deleted paths. Not used yet.
   - [x] 3.1b The comparison of the disk with the index, with its logs. Not used yet.
   - [x] 3.1c The check of the whole disk: full, or quick for the time while `ob` runs. Not used yet.
-  - [ ] 3.1d The service uses it: the volume for the index, the full check at start and the quick one every 5 seconds,
+  - [x] 3.1d The service uses it: the volume for the index, the full check at start and the quick one every 5 seconds,
     which also finds the writes by the MCP tools, Telegram and reminders.
-- [ ] 3.2 The protocol, with a [log line](#logs-of-the-server) for each event.
+- [ ] 3.2 The protocol, with a [log line](#logs-of-the-server) for each event. Deletions by the MCP tools go to the
+  index first.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
 **Stage 4. Plugin client.**

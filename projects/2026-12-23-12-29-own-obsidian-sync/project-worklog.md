@@ -1,5 +1,20 @@
 # Worklog
 
+## 2026-12-29 21:20 — The service checks the disk (3.1d)
+
+The service keeps the index in `/sync-state`, a new folder on hetzner next to the vault. It makes a full check at start
+and a quick one every 5 seconds. No device uses the index yet.
+
+Chosen by the agent:
+
+- `ob` starts only after the first full check, because that check takes a missing file as lost.
+- When the full check fails, `ob` starts anyway, and the full check is repeated every 5 seconds until it succeeds.
+- At the first start the index is empty, so the log gets one line for each file and folder of the vault, once.
+
+Found: a file that is deleted less than 5 seconds before the service stops is taken as lost at the next start. It has
+no effect before devices use the server. In 3.2, the deletions by the MCP tools go to the index first; the same case
+for `ob` stays until `ob` is removed.
+
 ## 2026-12-29 21:10 — The check of the whole disk (3.1c)
 
 It reads the vault, compares it with the index and accepts the differences. The service does not use it yet.

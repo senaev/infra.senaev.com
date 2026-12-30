@@ -4,5 +4,6 @@
 process.env.OBSIDIAN_AUTH_TOKEN ??= 'test-token';
 process.env.OBSIDIAN_VAULT_NAME ??= 'test-vault';
 process.env.OBSIDIAN_VAULT_PATH ??= '/tmp/obsidian-sync-test-vault';
+process.env.SYNC_INDEX_PATH ??= ':memory:';
 process.env.TG_TOKEN_SENAEV_COM_BOT ??= 'test-bot-token';
 process.env.TG_CLUSTER_CHAT_ID ??= '-1000000000000';

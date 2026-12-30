@@ -36,10 +36,12 @@ spec:
             - sh
             - -c
             - |
-              chown -R 1000:1000 {{ .Values.obsidianSync.containerVaultPath }}
+              chown -R 1000:1000 {{ .Values.obsidianSync.containerVaultPath }} {{ .Values.obsidianSync.containerSyncStatePath }}
           volumeMounts:
             - name: vault
               mountPath: {{ .Values.obsidianSync.containerVaultPath }}
+            - name: sync-state
+              mountPath: {{ .Values.obsidianSync.containerSyncStatePath }}
       containers:
         - name: obsidian-sync
           image: ghcr.io/senaev/obsidian-sync:latest
@@ -63,6 +65,8 @@ spec:
                   optional: false
             - name: OBSIDIAN_VAULT_PATH
               value: {{ .Values.obsidianSync.containerVaultPath }}
+            - name: SYNC_INDEX_PATH
+              value: {{ .Values.obsidianSync.containerSyncStatePath }}/index.sqlite
             - name: TG_CLUSTER_CHAT_ID
               value: {{ .Values.global.telegramClusterChatId | quote }}
             - name: TG_TOKEN_SENAEV_COM_BOT
@@ -74,6 +78,8 @@ spec:
           volumeMounts:
             - name: vault
               mountPath: {{ .Values.obsidianSync.containerVaultPath }}
+            - name: sync-state
+              mountPath: {{ .Values.obsidianSync.containerSyncStatePath }}
             # The whole directory, never subPath or env: only a directory mount follows renewals.
             # The path is MTLS_DIRECTORY in senaev-utils, which the service reads.
             - name: mtls
@@ -83,6 +89,10 @@ spec:
         - name: vault
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.obsidianSync.volumePath }}
+            type: DirectoryOrCreate
+        - name: sync-state
+          hostPath:
+            path: {{ .Values.global.clusterRootPath }}/{{ .Values.obsidianSync.syncStateVolumePath }}
             type: DirectoryOrCreate
         - name: mtls
           secret:
