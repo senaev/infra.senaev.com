@@ -1,11 +1,11 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { assertExpectedHash } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
 import { replaceExactlyOnceAsync } from 'senaev-utils/src/files/textEdits';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
-import { assertTextFileType, resolveExistingFile } from '../access/vaultFiles';
+import { editTextFile } from '../access/editTextFile';
+import { assertFilePath, assertTextFileType } from '../access/vaultFiles';
 import { normalizeVaultPath, isNotePath } from '../access/vaultAccess';
 import { setFrontmatterProperties } from '../markdown/frontmatter';
 import { findSection } from '../markdown/sections';
@@ -15,7 +15,7 @@ export type PatchOperation =
     | { type: 'append'; text: string; section: string | undefined }
     | { type: 'replace'; find: string; replace: string }
     | { type: 'replaceSection'; section: string; content: string }
-    | { type: 'setFrontmatter'; properties: Record<string, unknown> };
+    | { type: 'setFrontmatter'; properties: JsonObject };
 
 type Operation = (content: string) => string | Promise<string>;
 
@@ -91,19 +91,18 @@ export type PatchCommandInput = {
  */
 export async function patchCommand(config: VaultToolsConfig, input: PatchCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const path = normalizeVaultPath(input.path, 'path');
+    const path = normalizeVaultPath(input.path);
     const { expectedHash, operations } = input;
 
-    const absolutePath = await resolveExistingFile(config, path, execution);
-
+    assertFilePath(config, path);
     assertTextFileType(path);
     const isNote = isNotePath(config, path);
 
-    const { before, after } = await updateTextFileExclusively({
-        absolutePath,
-        update: async (original) => {
-            assertExpectedHash(original, expectedHash, 'note');
-
+    const { before, after } = await editTextFile({
+        config,
+        path,
+        expectedHash,
+        edit: async (original) => {
             let updated = original;
 
             for (const operation of operations) {

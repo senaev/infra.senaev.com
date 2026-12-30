@@ -1,5 +1,4 @@
-{{- if .Values.jellyfin.enabled }}
-# Intel's GPU device plugin on the Jellyfin node: it registers the node's Intel GPU as the
+# Intel's GPU device plugin on the Jellyfin nodes: it registers the node's Intel GPU as the
 # resource gpu.intel.com/i915. A pod that requests this resource gets only the /dev/dri nodes
 # of the GPU, so it needs neither privileged mode nor a hostPath of /dev/dri.
 # Based on the upstream manifest deployments/gpu_plugin/base/intel-gpu-plugin.yaml of the
@@ -27,8 +26,17 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      nodeSelector:
-        vps: {{ .Values.jellyfin.vps }}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: vps
+                    operator: In
+                    values:
+                      {{- range .Values.mediaWorkspaces }}
+                      - {{ .vps }}
+                      {{- end }}
       containers:
         - name: intel-gpu-plugin
           # intel/intel-gpu-plugin republished to ghcr.io: see intel-gpu-plugin/Dockerfile.
@@ -37,8 +45,8 @@ spec:
           args:
             # The host /dev is mounted at /host/dev.
             - -prefix=/host
-            # Containers that can use the GPU at once: Jellyfin, and Unmanic and llm-server
-            # when they move to the plugin.
+            # Containers that can use the GPU at once: Jellyfin, and llm-server when it moves
+            # to the plugin.
             - -shared-dev-num=3
           env:
             - name: NODE_NAME
@@ -87,4 +95,3 @@ spec:
           hostPath:
             path: /var/run/cdi
             type: DirectoryOrCreate
-{{- end }}

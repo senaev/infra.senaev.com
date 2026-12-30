@@ -9,78 +9,10 @@ clickhouse:
       cpu: "2"
       memory: 3Gi
 
-otel-agent:
-  fullnameOverride: otel-agent
-  mode: daemonset
-  image:
-    repository: otel/opentelemetry-collector-k8s
-  command:
-    name: otelcol-k8s
-    # Hand off records to the persistent queue before filelog advances its checkpoint.
-    extraArgs:
-      - --feature-gates=stanza.synchronousLogEmitter
-  podLabels:
-    app: otel-logs-agent
-  nodeSelector:
-    kubernetes.io/os: linux
-  # Give the Collector time to initialize before liveness can restart it.
-  startupProbe:
-    httpGet:
-      path: /
-      port: 13133
-    periodSeconds: 5
-    failureThreshold: 24
-  presets:
-    kubernetesAttributes:
-      enabled: true
-  ports:
-    otlp:
-      enabled: false
-    otlp-http:
-      enabled: false
-    jaeger-compact:
-      enabled: false
-    jaeger-thrift:
-      enabled: false
-    jaeger-grpc:
-      enabled: false
-    zipkin:
-      enabled: false
-  extraVolumes:
-    - name: pod-logs
-      hostPath:
-        path: /var/log/pods
-        type: Directory
-    - name: storage
-      hostPath:
-        path: '{{ .Values.global.clusterRootPath }}/volumes/otel-logs-agent'
-        type: DirectoryOrCreate
-    # The whole directory, never subPath: only a directory mount follows renewals.
-    - name: mtls
-      secret:
-        secretName: otel-agent-tls
-  extraVolumeMounts:
-    - name: pod-logs
-      mountPath: /var/log/pods
-      readOnly: true
-    - name: storage
-      mountPath: /var/lib/otelcol
-    - name: mtls
-      mountPath: /etc/mtls
-      readOnly: true
-  securityContext:
-    runAsUser: 0
-    allowPrivilegeEscalation: false
-    capabilities:
-      drop: [ALL]
-    readOnlyRootFilesystem: true
-  podSecurityContext:
-    seccompProfile:
-      type: RuntimeDefault
-  # The agent runs on every node, including firstvds (1 vCPU, 1 GB). Its own memory is ~40 MB;
-  # the rest of its working set is page cache (pod log files, the queue file). The limit makes
-  # the kernel reclaim that cache inside this cgroup instead of other pods' memory: at 256Mi,
-  # firstvds started swapping (2026-11-22). The chart sets GOMEMLIMIT to 80 % of the limit.
+# The log agent on every node.
+fluentBit:
+  # Not from Docker Hub: senaev-media cannot download from it.
+  image: ghcr.io/fluent/fluent-bit:5.2.2@sha256:eea52a2acac36efb36a1c19b14adce3b739ac2fe75aaa1a2cb6947a314db4caa
   resources:
     requests:
       cpu: 50m
@@ -88,75 +20,6 @@ otel-agent:
     limits:
       cpu: 500m
       memory: 128Mi
-  alternateConfig:
-    extensions:
-      health_check:
-        endpoint: "${env:MY_POD_IP}:13133"
-      file_storage:
-        directory: /var/lib/otelcol
-        fsync: true
-        # Without compaction the queue file never shrinks; it is memory-mapped.
-        compaction:
-          directory: /var/lib/otelcol
-          on_rebound: true
-          cleanup_on_start: true
-    receivers:
-      file_log:
-        include: [/var/log/pods/*/*/*.log]
-        # Exporter failures must not generate more traffic for the same pipeline.
-        exclude:
-          - /var/log/pods/telemetry_otel-agent-*_*/*/*.log
-          - /var/log/pods/telemetry_otel-gateway-*_*/*/*.log
-          - /var/log/pods/telemetry_clickhouse-logs-*_*/*/*.log
-        start_at: end
-        include_file_path: true
-        include_file_name: false
-        storage: file_storage
-        retry_on_failure:
-          enabled: true
-          max_elapsed_time: 0s
-        operators:
-          - type: container
-            max_log_size: 102400
-          - type: add
-            field: resource["k8s.node.name"]
-            value: "${env:K8S_NODE_NAME}"
-    processors:
-      memory_limiter:
-        check_interval: 1s
-        # Below the 128Mi container limit, which also counts page cache.
-        limit_mib: 96
-        spike_limit_mib: 24
-    exporters:
-      otlp_grpc:
-        # The host is the DNS name in the server certificate of the gateway.
-        endpoint: otel-gateway.telemetry.svc.cluster.local:4317
-        # Re-read every hour; a certificate renews 3 days before it expires.
-        tls:
-          ca_file: /etc/mtls/ca.crt
-          cert_file: /etc/mtls/tls.crt
-          key_file: /etc/mtls/tls.key
-          include_system_ca_certs_pool: false
-          min_version: "1.3"
-          reload_interval: 1h
-        retry_on_failure:
-          max_elapsed_time: 0s
-        sending_queue:
-          storage: file_storage
-          num_consumers: 1
-          sizer: bytes
-          queue_size: 67108864 # 64 MiB of serialized log batches
-          batch:
-            min_size: 65536
-            max_size: 1048576
-            flush_timeout: 1s
-    service:
-      extensions: [health_check, file_storage]
-      pipelines:
-        logs:
-          receivers: [file_log]
-          processors: [memory_limiter]
-          exporters: [otlp_grpc]
 
 otel-gateway:
   fullnameOverride: otel-gateway
@@ -264,6 +127,98 @@ otel-gateway:
         check_interval: 1s
         limit_mib: 400
         spike_limit_mib: 100
+      # Gives the records of Fluent Bit the field names of otel-agent. Fluent Bit puts all fields
+      # on the record, otel-agent puts k8s.node.name on the resource: its records do not match.
+      transform/fluent_bit:
+        error_mode: ignore
+        log_statements:
+          - context: log
+            conditions:
+              - log.attributes["k8s.node.name"] != nil
+            statements:
+              # The names come from the path, so they are right even without the Kubernetes API.
+              - >-
+                set(log.cache["path"], ExtractPatterns(log.attributes["log.file.path"],
+                "^/var/log/pods/(?P<namespace>[^_/]+)_(?P<pod>[^_/]+)_(?P<uid>[^/]+)/(?P<container>[^/]+)/(?P<restarts>[0-9]+)"))
+              - set(log.attributes["k8s.namespace.name"], log.cache["path"]["namespace"])
+              - set(log.attributes["k8s.pod.name"], log.cache["path"]["pod"])
+              - set(log.attributes["k8s.pod.uid"], log.cache["path"]["uid"])
+              - set(log.attributes["k8s.container.name"], log.cache["path"]["container"])
+              - set(log.attributes["k8s.container.restart_count"], log.cache["path"]["restarts"])
+              - set(log.attributes["service.namespace"], log.cache["path"]["namespace"])
+              - set(log.attributes["log.iostream"], log.attributes["stream"])
+              - set(log.attributes["logtag"], log.attributes["_p"])
+              # The rest needs the pod metadata of the Kubernetes API.
+              - set(log.cache["pod"], log.attributes["kubernetes"]) where log.attributes["kubernetes"]["pod_id"] != nil
+              - delete_matching_keys(log.attributes, "^(kubernetes|stream|time|_p)$$")
+              - set(log.cache["owner"], log.cache["pod"]["ownerReferences"][0]) where log.cache["pod"]["ownerReferences"] != nil
+              - set(log.attributes["k8s.replicaset.name"], log.cache["owner"]["name"]) where log.cache["owner"]["kind"] == "ReplicaSet"
+              - set(log.attributes["k8s.replicaset.uid"], log.cache["owner"]["uid"]) where log.cache["owner"]["kind"] == "ReplicaSet"
+              - set(log.attributes["k8s.statefulset.name"], log.cache["owner"]["name"]) where log.cache["owner"]["kind"] == "StatefulSet"
+              - set(log.attributes["k8s.statefulset.uid"], log.cache["owner"]["uid"]) where log.cache["owner"]["kind"] == "StatefulSet"
+              - set(log.attributes["k8s.daemonset.name"], log.cache["owner"]["name"]) where log.cache["owner"]["kind"] == "DaemonSet"
+              - set(log.attributes["k8s.daemonset.uid"], log.cache["owner"]["uid"]) where log.cache["owner"]["kind"] == "DaemonSet"
+              - set(log.attributes["k8s.job.name"], log.cache["owner"]["name"]) where log.cache["owner"]["kind"] == "Job"
+              - set(log.attributes["k8s.job.uid"], log.cache["owner"]["uid"]) where log.cache["owner"]["kind"] == "Job"
+              # A ReplicaSet is named <deployment>-<pod-template-hash>.
+              - >-
+                set(log.cache["deployment"], ExtractPatterns(log.attributes["k8s.replicaset.name"], "^(?P<name>.+)-[^-]+$$"))
+                where log.attributes["k8s.replicaset.name"] != nil
+              - set(log.attributes["k8s.deployment.name"], log.cache["deployment"]["name"]) where log.cache["deployment"] != nil
+              # The image can have a registry port, a tag and a digest. Kubernetes adds docker.io/ and library/.
+              - set(log.cache["image_ref"], log.cache["pod"]["container_image"]) where log.cache["pod"]["container_image"] != nil
+              # An image with a tag and a digest can come as a local ID, sha256:<id>. Then container_hash has
+              # the name with the digest, and the tag is unknown.
+              - set(log.cache["no_tag"], true) where log.cache["image_ref"] != nil and IsMatch(log.cache["image_ref"], "^sha256:")
+              - set(log.cache["image_ref"], log.cache["pod"]["container_hash"]) where log.cache["no_tag"] == true
+              - >-
+                set(log.cache["image"], ExtractPatterns(log.cache["image_ref"],
+                "^(?:docker[.]io/(?:library/)?)?(?P<name>.+?)(?::(?P<version>(?P<tag>[^:/@]+)(?:@.+)?))?(?:@.+)?$$")) where log.cache["image_ref"] != nil
+              - set(log.attributes["container.image.name"], log.cache["image"]["name"]) where log.cache["image"] != nil
+              - set(log.attributes["container.image.tags"], ["latest"]) where log.cache["image"] != nil and log.cache["no_tag"] == nil
+              - set(log.attributes["container.image.tags"], [log.cache["image"]["tag"]]) where log.cache["image"]["tag"] != nil and log.cache["image"]["tag"] != ""
+              - set(log.attributes["service.version"], log.cache["image"]["version"]) where log.cache["image"]["version"] != nil and log.cache["image"]["version"] != ""
+              - >-
+                set(log.attributes["service.version"], log.cache["pod"]["labels"]["app.kubernetes.io/version"])
+                where log.cache["pod"]["labels"]["app.kubernetes.io/version"] != nil
+              - >-
+                set(log.attributes["service.instance.id"], Concat([log.attributes["k8s.namespace.name"],
+                log.attributes["k8s.pod.name"], log.attributes["k8s.container.name"]], ".")) where log.cache["pod"] != nil
+              # The last match wins, so the order is from the weakest source to the strongest. Without
+              # the condition, a missing value would replace the name with an empty one.
+              - set(log.attributes["service.name"], log.cache["pod"]["pod_name"]) where log.cache["pod"] != nil
+              - set(log.attributes["service.name"], log.cache["owner"]["name"]) where log.cache["owner"] != nil
+              - set(log.attributes["service.name"], log.attributes["k8s.deployment.name"]) where log.attributes["k8s.deployment.name"] != nil
+              - >-
+                set(log.attributes["service.name"], log.cache["pod"]["labels"]["app.kubernetes.io/name"])
+                where log.cache["pod"]["labels"]["app.kubernetes.io/name"] != nil
+              - >-
+                set(log.attributes["service.name"], log.cache["pod"]["labels"]["app.kubernetes.io/instance"])
+                where log.cache["pod"]["labels"]["app.kubernetes.io/instance"] != nil
+      # Moves these fields from the record to the resource. A record without them stays as it is.
+      groupbyattrs/fluent_bit:
+        keys:
+          - container.image.name
+          - container.image.tags
+          - k8s.container.name
+          - k8s.container.restart_count
+          - k8s.daemonset.name
+          - k8s.daemonset.uid
+          - k8s.deployment.name
+          - k8s.job.name
+          - k8s.job.uid
+          - k8s.namespace.name
+          - k8s.node.name
+          - k8s.pod.name
+          - k8s.pod.uid
+          - k8s.replicaset.name
+          - k8s.replicaset.uid
+          - k8s.statefulset.name
+          - k8s.statefulset.uid
+          - service.instance.id
+          - service.name
+          - service.namespace
+          - service.version
     exporters:
       clickhouse:
         # The user otel_writer is the DNS name of otel-gateway-tls (files/users.xml).
@@ -305,5 +260,5 @@ otel-gateway:
       pipelines:
         logs:
           receivers: [otlp]
-          processors: [memory_limiter]
+          processors: [memory_limiter, transform/fluent_bit, groupbyattrs/fluent_bit]
           exporters: [clickhouse]

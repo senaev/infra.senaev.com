@@ -4,10 +4,14 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import type { JsonObject } from '../types/Object/JsonObject';
+
 import {
     MAX_PROMPT_LENGTH, type PromptApiRequest, type PromptRunner, type PromptRunResult,
 } from './promptApiContract';
 import { registerPromptApiRoutes } from './registerPromptApiRoutes';
+
+const SESSION_ID = '98c99010-0d60-436d-b52a-4b126a0b7fd3';
 
 const RESULT: PromptRunResult = {
     result: '☀️ Sunny, 12–21 °C',
@@ -63,6 +67,28 @@ describe('registerPromptApiRoutes', () => {
             {
                 prompt: 'Weather in Madrid?',
                 jsonSchema: undefined,
+                sessionId: undefined,
+            },
+        ]);
+    });
+
+    it('passes the session to add the prompt to', async () => {
+        const { requests, server } = createRecordingServer();
+        const response = await server.inject({
+            method: 'POST',
+            url: '/run',
+            payload: {
+                prompt: 'PR #1 was merged',
+                sessionId: SESSION_ID,
+            },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(requests).toEqual([
+            {
+                prompt: 'PR #1 was merged',
+                jsonSchema: undefined,
+                sessionId: SESSION_ID,
             },
         ]);
     });
@@ -83,6 +109,7 @@ describe('registerPromptApiRoutes', () => {
             {
                 prompt: 'x',
                 jsonSchema: { type: 'object' },
+                sessionId: undefined,
             },
         ]);
     });
@@ -97,7 +124,7 @@ describe('registerPromptApiRoutes', () => {
             url: '/run',
             payload: { prompt: 'x' },
         });
-        const body = response.json<Record<string, unknown>>();
+        const body = response.json<JsonObject>();
 
         expect(body).not.toHaveProperty('costUsd');
     });
@@ -111,6 +138,10 @@ describe('registerPromptApiRoutes', () => {
             {
                 prompt: 'x',
                 jsonSchema: 'object',
+            },
+            {
+                prompt: 'x',
+                sessionId: '--dangerously-skip-permissions',
             },
         ];
         const statusCodes: number[] = [];
@@ -126,6 +157,7 @@ describe('registerPromptApiRoutes', () => {
         }
 
         expect(statusCodes).toEqual([
+            400,
             400,
             400,
             400,

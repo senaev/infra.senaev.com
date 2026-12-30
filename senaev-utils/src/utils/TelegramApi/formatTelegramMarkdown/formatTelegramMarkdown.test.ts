@@ -95,7 +95,7 @@ describe('formatTelegramMarkdown', () => {
     });
 
     it('renders collapsible details in rich Markdown without parsing untrusted input', () => {
-        const telegramExpandableBlockquoteResult = telegramExpandableBlockquote([
+        const telegramExpandableBlockquoteResult = telegramExpandableBlockquote('Details', [
             'first * line',
             '<img>',
         ]);

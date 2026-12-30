@@ -1,5 +1,11 @@
-import { logger } from '../logger';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 
+import { logger } from '../logger';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import type { VaultStore } from '../vault-store/VaultStore';
+
+import { isSyncableNote } from './ignoredPaths';
 import { loadPushedNoteHashes } from './pushedNoteHashes';
 import { reconcileTrackedNotes } from './reconcileTrackedNotes';
 import { reportSyncError } from './reportSyncError';
@@ -8,14 +14,16 @@ import { syncNoteToTelegramPost } from './syncNoteToTelegramPost';
 import { watchVaultForNoteChanges } from './watchVaultForNoteChanges';
 
 /**
- * How often to re-read the vault looking for changes the watcher failed to report.
+ * How often to look through the vault for changes the watcher failed to report.
  *
- * This is the only thing that keeps a note syncing once this service has written to it: that
+ * This is the only thing that reports the edits by `ob sync` to a note this service has written: that
  * write replaces the file through a rename, which detaches the watch from the path permanently,
  * so every later edit of that note arrives silently. The interval is therefore the worst-case
  * delay for any note carrying a post link, which is all of them.
  */
 const RECONCILE_INTERVAL_MS = 15_000;
+
+type SyncStore = Pick<VaultStore, 'createFileManagerForSource' | 'onChange'>;
 
 /**
  * Runs reconcileTrackedNotes forever, one pass at a time.
@@ -23,7 +31,14 @@ const RECONCILE_INTERVAL_MS = 15_000;
  * Passes never overlap: a vault large enough to take longer than the interval would otherwise
  * stack passes on top of each other, each one pushing the same notes.
  */
-function startReconcileLoop(signal: AbortSignal, track: (work: Promise<void>) => void): () => void {
+function startReconcileLoop({
+    files, signal, track,
+}: {
+    files: VaultFileManager;
+    signal: AbortSignal;
+    track: (work: Promise<void>) => void;
+}): () => void {
+    const untrackedTimes = new Map<RelativePath, Milliseconds>();
     let running = false;
 
     const timer = setInterval(() => {
@@ -38,7 +53,11 @@ function startReconcileLoop(signal: AbortSignal, track: (work: Promise<void>) =>
         }
 
         running = true;
-        const reconcileTask = reconcileTrackedNotes(signal)
+        const reconcileTask = reconcileTrackedNotes({
+            files,
+            untrackedTimes,
+            signal,
+        })
             .catch((error) => reportSyncError('Reconcile pass failed', error))
             .finally(() => {
                 running = false;
@@ -58,55 +77,70 @@ function startReconcileLoop(signal: AbortSignal, track: (work: Promise<void>) =>
  * service was down instead of the whole vault.
  *
  * The watcher starts before the initial push so changes made during startup aren't missed;
- * any overlap collapses inside syncNoteToTelegramPost. The initial push is sequential to
+ * any overlap collapses inside syncNoteToTelegramPost. The store also reports the changes that
+ * this service makes itself, and it does not lose them as the watcher can. The initial push is sequential to
  * stay clear of Telegram's rate limits, and is a no-op for every note whose post already
  * matches, since Telegram answers identical content with "message is not modified".
  *
  * The reconcile loop starts last, once every note has a recorded mtime, so its first pass
  * has something to compare against instead of pushing the whole vault a second time.
  */
-async function startTelegramPostSync(options: {
+async function startTelegramPostSync({
+    store, signal, track, own,
+}: {
+    store: SyncStore;
     signal: AbortSignal;
     track: (work: Promise<void>) => void;
     own: (stop: () => void) => void;
 }): Promise<void> {
-    const {
-        signal, track, own,
-    } = options;
-
     if (signal.aborted) {
         return;
     }
 
     logger.info('🚀 Starting Telegram post sync');
 
-    loadPushedNoteHashes();
+    const files = store.createFileManagerForSource('telegram');
 
-    const stopWatching = watchVaultForNoteChanges((relativePath) => {
+    await loadPushedNoteHashes(files);
+
+    const syncChangedNote = (relativePath: RelativePath) => {
         if (!signal.aborted) {
-            const syncTask = syncNoteToTelegramPost(relativePath);
+            const syncTask = syncNoteToTelegramPost(files, relativePath);
 
             track(syncTask);
         }
-    });
+    };
+    const stopWatching = watchVaultForNoteChanges(syncChangedNote);
 
     own(stopWatching);
 
-    const tracked = await scanVaultForTrackedNotes();
+    const stopListening = store.onChange(({ path }) => {
+        if (isSyncableNote(path)) {
+            syncChangedNote(path);
+        }
+    });
+
+    own(stopListening);
+
+    const tracked = await scanVaultForTrackedNotes(files);
 
     for (const note of tracked) {
         if (signal.aborted) {
             return;
         }
 
-        await syncNoteToTelegramPost(note.relativePath);
+        await syncNoteToTelegramPost(files, note.relativePath);
     }
 
     if (signal.aborted) {
         return;
     }
 
-    const stopReconcileLoop = startReconcileLoop(signal, track);
+    const stopReconcileLoop = startReconcileLoop({
+        files,
+        signal,
+        track,
+    });
 
     own(stopReconcileLoop);
 
@@ -120,7 +154,7 @@ async function startTelegramPostSync(options: {
 }
 
 /** Fire-and-forget wrapper so a sync failure can never prevent the container starting. */
-export function startTelegramPostSyncInBackground(): { close: () => Promise<void> } {
+export function startTelegramPostSyncInBackground(store: SyncStore): { close: () => Promise<void> } {
     const controller = new AbortController();
     const { signal } = controller;
     const pending = new Set<Promise<void>>();
@@ -146,6 +180,7 @@ export function startTelegramPostSyncInBackground(): { close: () => Promise<void
 
     signal.addEventListener('abort', stopScheduling, { once: true });
     const startTask = startTelegramPostSync({
+        store,
         signal,
         track,
         own,

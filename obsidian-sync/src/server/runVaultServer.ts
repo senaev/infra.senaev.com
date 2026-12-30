@@ -1,22 +1,21 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { CLUSTER_HELPER } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { getMtlsUrl } from 'senaev-utils/src/utils/mtls/mtlsName';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
 import { watchDiaryTrackingItemsMessages } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
-import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
+import type { SyncMetrics } from '../sync-server/syncMetrics';
+import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
-import { PUBLIC_DIR } from '../vaultPaths';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
 
 const HOST = '0.0.0.0';
 const PORT = 8443;
-
-// Must match the DNS name in cluster-helper's certificate.
-const CLUSTER_HELPER_URL = 'https://cluster-helper.senaev-com.svc.cluster.local:8443';
 
 /**
  * Starts the vault HTTPS server (mTLS, no plain HTTP port) and resolves once it accepts
@@ -26,16 +25,19 @@ const CLUSTER_HELPER_URL = 'https://cluster-helper.senaev-com.svc.cluster.local:
  * The same certificate is the client certificate for cluster-helper, which hears about the changes
  * of the daily notes with a diary tracking items message.
  */
-export async function runVaultServer(): Promise<{ close: () => Promise<void> }> {
+export async function runVaultServer(
+    store: VaultStore,
+    syncMetrics: Pick<SyncMetrics, 'render'>
+): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
-    const config = createVaultToolsConfig(OBSIDIAN_VAULT_PATH);
+    const diaryFiles = store.createFileManagerForSource('diary');
     const clusterHelper = createMtlsClient({
-        origin: CLUSTER_HELPER_URL,
+        origin: getMtlsUrl(CLUSTER_HELPER),
         credentials: certificates.credentials,
         responseTimeoutMs: undefined,
     });
     const diaryTrackingItemsWatch = watchDiaryTrackingItemsMessages({
-        config,
+        config: createVaultToolsConfig(diaryFiles),
         clusterHelper,
     });
     const server = createMtlsFastifyServer({
@@ -48,7 +50,8 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
 
     // Only the raw server type (HTTPS) differs from the plain instance; the routes do not use it.
     await registerVaultServerRoutes(server as unknown as FastifyInstance, {
-        config,
+        store,
+        syncMetrics,
         diaryTrackingItemsWatch,
     });
 
@@ -56,10 +59,7 @@ export async function runVaultServer(): Promise<{ close: () => Promise<void> }> 
         port: PORT,
         host: HOST,
     });
-    logger.info({
-        port: PORT,
-        publicDir: PUBLIC_DIR,
-    }, '✅ Vault server listening');
+    logger.info({ port: PORT }, '✅ Vault server listening');
 
     return {
         close: async () => {

@@ -1,10 +1,11 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { READ_LIMITS } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
+import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_FILE_BYTES, MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import {
-    decodeText, hashBytes, readFileBytes, resolveExistingFile,
+    assertFilePath, decodeText, hashBytes,
 } from '../access/vaultFiles';
 import { normalizeVaultPath, isNotePath } from '../access/vaultAccess';
 import { walkVault } from '../access/walkVault';
@@ -45,8 +46,12 @@ function numberLines(text: string, firstLine: number): string {
 }
 
 async function readNote(config: VaultToolsConfig, request: ReadRequest, maxChars: number, execution: CommandExecution) {
-    const absolutePath = await resolveExistingFile(config, request.path, execution);
-    const data = await readFileBytes(absolutePath, execution);
+    assertFilePath(config, request.path);
+    const data = await config.files.read({
+        path: request.path,
+        maxBytes: MAX_FILE_BYTES,
+        execution,
+    });
     const isNote = isNotePath(config, request.path);
 
     if (!isNote && request.section !== undefined) {
@@ -62,7 +67,7 @@ async function readNote(config: VaultToolsConfig, request: ReadRequest, maxChars
             maxBytes: isNote ? MAX_FILE_BYTES : MAX_EDITABLE_TEXT_FILE_BYTES,
         });
     } catch (error) {
-        if (!(error instanceof CommandError) || error.code !== 'binary_file') {
+        if (!isCommandErrorWithCode(error, 'binary_file')) {
             throw error;
         }
 
@@ -138,7 +143,7 @@ async function resolveRequestedPaths(config: VaultToolsConfig, input: ReadComman
     if (input.paths !== undefined) {
         return {
             isDiaryRange: false,
-            paths: input.paths.map((path) => normalizeVaultPath(path, 'paths')),
+            paths: input.paths.map((path) => normalizeVaultPath(path)),
         };
     }
 

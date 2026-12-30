@@ -39,6 +39,7 @@ async function createFile(path: string, content: string, execution: CommandExecu
         await createFileIfNotExists({
             absolutePath: path,
             content,
+            modifiedAt: undefined,
             signal: execution.signal,
         });
         execution.updateChangedFilesList(path);

@@ -19,7 +19,7 @@ describe('the n8n diary-tracking-items-reminder workflow', () => {
         const request = workflow.nodes.find((node) => node.type === 'n8n-nodes-base.httpRequest');
 
         expect(request?.parameters.method).toBe('POST');
-        expect(request?.parameters.url).toBe('https://cluster-helper.senaev-com.svc.cluster.local:8443/diary-tracking-items/send');
+        expect(request?.parameters.url).toBe('={{ $env.CLUSTER_HELPER_URL }}/diary-tracking-items/send');
     });
 
     it('sends today in the workflow time zone as the date', () => {

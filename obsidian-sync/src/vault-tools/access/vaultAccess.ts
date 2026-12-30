@@ -1,21 +1,17 @@
-import { stat } from 'node:fs/promises';
-
-import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import {
-    assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
-} from 'senaev-utils/src/files/rootRelativePath';
+import { normalizeRootRelativePath } from 'senaev-utils/src/files/rootRelativePath';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
-import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-/** A clean vault-relative path from a tool argument, `''` for the root; see `normalizeRootRelativePath`. */
-export function normalizeVaultPath(input: string, field: string): string {
-    return normalizeRootRelativePath({
-        input,
-        field,
-        rootName: 'vault',
-    });
+/**
+ * A clean vault-relative path from a tool argument, `''` for the root; see
+ * `normalizeRootRelativePath`. Spaces around the argument are dropped.
+ */
+export function normalizeVaultPath(input: string): RelativePath {
+    const trimmedInput = input.trim();
+
+    return normalizeRootRelativePath(trimmedInput);
 }
 
 function segmentsOf(relativePath: string): string[] {
@@ -40,33 +36,9 @@ export function isNotePath(config: VaultToolsConfig, relativePath: string): bool
     return isVisibleFile(config, relativePath) && relativePath.endsWith(config.noteExtension);
 }
 
-/** Resolves a folder that must exist and be visible. `''` is the vault root. */
-export async function resolveExistingFolder(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
-    execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath, 'path');
+export function assertVisibleFolder(config: VaultToolsConfig, relativePath: string): void {
     if (isExcludedFolder(config, relativePath)) {
         throw new CommandError('forbidden_path', `Folder "${relativePath}" is excluded from the vault tools`);
-    }
-
-    try {
-        const absolutePath = await assertNoSymlinkOnPath({
-            root: config.root,
-            relativePath,
-            execution,
-        });
-
-        if (!(await stat(absolutePath)).isDirectory()) {
-            throw new CommandError('not_found', `"${relativePath}" is not a folder`);
-        }
-
-        return absolutePath;
-    } catch (error) {
-        execution.throwIfAborted();
-        if (isNotFoundError(error)) {
-            throw new CommandError('not_found', `Folder "${relativePath}" does not exist`);
-        }
-
-        throw error;
     }
 }
 
@@ -77,45 +49,4 @@ export function assertNotePath(config: VaultToolsConfig, relativePath: string): 
             `"${relativePath}" is not an accessible note: only ${config.noteExtension} files outside excluded folders are allowed`
         );
     }
-}
-
-/** Resolves a note that must exist. Reads and edits both go through here. */
-export async function resolveExistingNote(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
-    execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath, 'path');
-    assertNotePath(config, relativePath);
-
-    try {
-        const absolutePath = await assertNoSymlinkOnPath({
-            root: config.root,
-            relativePath,
-            execution,
-        });
-
-        if (!(await stat(absolutePath)).isFile()) {
-            throw new CommandError('not_found', `"${relativePath}" is not a file`);
-        }
-
-        return absolutePath;
-    } catch (error) {
-        execution.throwIfAborted();
-        if (isNotFoundError(error)) {
-            throw new CommandError('not_found', `Note "${relativePath}" does not exist`);
-        }
-
-        throw error;
-    }
-}
-
-/** Prepares the place for a new note; see `prepareNewFilePath`. */
-export function prepareNewNote(config: VaultToolsConfig, relativePath: string, execution: CommandExecution): Promise<string> {
-    execution.throwIfAborted();
-    relativePath = normalizeVaultPath(relativePath, 'path');
-    assertNotePath(config, relativePath);
-
-    return prepareNewFilePath({
-        root: config.root,
-        relativePath,
-        execution,
-    });
 }

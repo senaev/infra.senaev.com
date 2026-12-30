@@ -1,8 +1,7 @@
 import { isBoolean } from '../types/Boolean';
 import { isInteger } from '../types/Number/Integer';
-import {
-    type DateString, dateStringToUtcDate, utcDateToDateString,
-} from '../types/Time/DateString/DateString';
+import { type DateString, shiftDateString } from '../types/Time/DateString/DateString';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 import { noteName } from './dailyReminders';
 import { formatRecordTimestamp } from './diaryRecord';
@@ -119,15 +118,7 @@ export function localTime(timeZone: string, now: Date): { date: DateString; hour
 
 /** `count` days before `day`, oldest first, without `day` itself. */
 export function previousDays(day: DateString, count: number): DateString[] {
-    const start = dateStringToUtcDate(day);
-
-    return Array.from({ length: count }, (_, index) => {
-        const date = new Date(start);
-
-        date.setUTCDate(date.getUTCDate() - (count - index));
-
-        return utcDateToDateString(date);
-    });
+    return Array.from({ length: count }, (_, index) => shiftDateString(day, index - count));
 }
 
 /**
@@ -136,7 +127,7 @@ export function previousDays(day: DateString, count: number): DateString[] {
  */
 export function readDiaryTrackingValue(
     item: DiaryTrackingItem,
-    frontmatter: Readonly<Record<string, unknown>> | undefined
+    frontmatter: Readonly<JsonObject> | undefined
 ): DiaryTrackingValue | undefined {
     // The same readers as the daily note widgets. The check reader also tells a missing property.
     const check = readDiaryCheckValue({ property: item.id }, frontmatter);
@@ -151,7 +142,7 @@ export function readDiaryTrackingValue(
 /** The items that a daily note with `frontmatter` has and that are still empty. */
 export function unsetDiaryTrackingItems(
     items: readonly DiaryTrackingItem[],
-    frontmatter: Readonly<Record<string, unknown>> | undefined
+    frontmatter: Readonly<JsonObject> | undefined
 ): DiaryTrackingItem[] {
     return items.filter((item) => readDiaryTrackingValue(item, frontmatter) === null);
 }

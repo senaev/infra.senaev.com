@@ -1,3 +1,5 @@
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
+
 import type { ObsidianSyncApi } from '../../obsidianSyncApi';
 import type { TrickyDadSource } from '../TrickyDadSource';
 
@@ -31,9 +33,9 @@ export type TrickyDadAction = {
     /** Prompt lines that tell the model how to fill the arguments. */
     instructions: string[];
     /** JSON schema properties of the arguments, without `type`. All of them are required. */
-    argsProperties: Record<string, Record<string, unknown>>;
+    argsProperties: Record<string, JsonObject>;
     /** Validates the arguments from the model. Throws when they are not usable. */
-    parseArgs: (args: Record<string, unknown>) => PlannedTrickyDadAction;
+    parseArgs: (args: JsonObject) => PlannedTrickyDadAction;
     /** Builds the action from the raw command, when the model gave no usable answer. */
     fromRawCommand: (command: string) => PlannedTrickyDadAction;
 };

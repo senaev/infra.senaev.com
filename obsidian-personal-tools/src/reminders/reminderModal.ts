@@ -32,6 +32,8 @@ const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
 	timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
 });
 
+const FIELD_CLASS = 'senaev-reminder-modal-field';
+
 let nextRadioGroupId = 0;
 
 export class ReminderModal extends Modal {
@@ -66,9 +68,8 @@ export class ReminderModal extends Modal {
 		const errorEl = contentEl.createDiv({ cls: 'senaev-reminder-modal-error', attr: { role: 'alert' } });
 		const submit = () => void this.submit(errorEl);
 
-		new Setting(contentEl).setName('Description').addText((text) => {
+		new Setting(contentEl).setClass(FIELD_CLASS).setName('Description').addText((text) => {
 			text.setValue(this.fields.description).onChange((value) => { this.fields.description = value; });
-			text.inputEl.addClass('senaev-reminder-modal-description');
 			this.submitOnEnter(text.inputEl, submit);
 			text.inputEl.focus();
 		});
@@ -81,7 +82,7 @@ export class ReminderModal extends Modal {
 			onChange: (priority) => { this.fields.priority = priority; },
 		});
 
-		const dateSetting = new Setting(contentEl).setName('Due date');
+		const dateSetting = new Setting(contentEl).setClass(FIELD_CLASS).setName('Due date');
 		const showDate = (): void => {
 			const text = this.dateText.trim();
 			if (text === '') {
@@ -100,7 +101,7 @@ export class ReminderModal extends Modal {
 		});
 		showDate();
 
-		const recurrenceSetting = new Setting(contentEl).setName('Recurrence');
+		const recurrenceSetting = new Setting(contentEl).setClass(FIELD_CLASS).setName('Recurrence');
 		const showRecurrence = (): void => {
 			const text = this.recurrenceText.trim();
 			recurrenceSetting.setDesc(text === '' ? 'Does not repeat' : validateRecurrence(text) ?? `Repeats ${text}`);
@@ -124,6 +125,7 @@ export class ReminderModal extends Modal {
 
 		contentEl.append(errorEl);
 		new Setting(contentEl)
+			.setClass('senaev-reminder-modal-buttons')
 			.addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
 			.addButton((button) => button.setButtonText('Save').setCta().onClick(submit));
 	}
@@ -140,7 +142,7 @@ export class ReminderModal extends Modal {
 		selected: Value;
 		onChange: (value: Value) => void;
 	}): void {
-		const setting = new Setting(this.contentEl).setName(name);
+		const setting = new Setting(this.contentEl).setClass(FIELD_CLASS).setName(name);
 		const groupName = `senaev-reminder-option-${nextRadioGroupId++}`;
 		setting.nameEl.id = `${groupName}-label`;
 		const groupEl = setting.controlEl.createDiv({

@@ -8,6 +8,7 @@ import next from 'next';
 import { createLogger } from 'senaev-utils/src/utils/createLogger';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { createServers } from './createServers';
 
@@ -30,7 +31,7 @@ async function main(): Promise<void> {
     process.chdir(dir);
     const requiredServerFilesPath = join(dir, '.next/required-server-files.json');
     const requiredServerFiles = readFileSync(requiredServerFilesPath, 'utf8');
-    const { config } = JSON.parse(requiredServerFiles) as { config: Record<string, unknown> };
+    const { config } = JSON.parse(requiredServerFiles) as { config: JsonObject };
 
     process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(config);
 

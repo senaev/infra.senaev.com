@@ -26,7 +26,7 @@ or manual dispatch rebuilds/applies everything.
 ## Updates and recovery
 
 Source/shared-library changes rebuild affected consumers and refresh their pods;
-chart-only changes do not trigger extra restarts. Common values/upgrade-script
+chart-only changes do not trigger extra restarts. Common values/upgrade-script/shared-template
 changes apply all charts.
 
 Fix failures and retry. `helm rollback` restores chart configuration; reverting

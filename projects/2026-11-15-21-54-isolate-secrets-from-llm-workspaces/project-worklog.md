@@ -1,5 +1,23 @@
 # Worklog
 
+## 2026-12-18 21:36 — OPENCODE_PASSWORD findings; opencode-data checked; Workflows kept off
+
+- `OPENCODE_PASSWORD` (checked in the pinned OpenCode v2.2.3 binary, by reading its code; the
+  sandbox did not allow starting a server without a password): in `serve` mode the password is
+  `OPENCODE_PASSWORD || random`, and auth is on whenever it is not empty, so OpenCode cannot run
+  without one. Auth accepts Basic `opencode:<password>`, `?auth_token=` or a signed cookie.
+  OpenCode strips the variable from the env of the commands it runs, but the agent can read it
+  from the process. Traefik `basicAuth` (`removeHeader: true`) and OpenCode share the
+  `Authorization` header, so the plan is Traefik Basic auth plus nginx in the pod that sets
+  OpenCode's header; the plan is in the README. The user asked not to build it yet.
+- Shared `opencode-data` folder: only the bot mounts the subPath `telegram-bot`; no other pod
+  mounts it or its parent. Done.
+- The user asked whether the GitHub App may get Workflows. Kept off: a branch workflow could
+  publish `senaev-utils` to npm (trusted publishing bound to repo and file name only) and push
+  `:latest` images. Preconditions are in the README.
+- The user deletes the old `mitm-proxy` package later with other deprecated packages; out of
+  scope.
+
 ## 2026-12-16 21:30 — old credentials revoked
 
 The user said in chat that they revoked all old tokens and secrets: the SSH key on GitHub and

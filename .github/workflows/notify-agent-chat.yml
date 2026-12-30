@@ -1,0 +1,51 @@
+name: Notify agent chat
+
+on:
+  pull_request:
+    types: [closed]
+  pull_request_review:
+    types: [submitted]
+  issue_comment:
+    types: [created, edited]
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+
+# Forwards the event as it is. What to do with it is decided in cluster-helper/src/agentChat/.
+jobs:
+  notify:
+    # Skips the pull requests from forks, and all comments except those of Codex in a pull request.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      || github.event.workflow_run.head_repository.full_name == github.repository
+      || (github.event.issue.pull_request && github.event.comment.user.login == 'chatgpt-codex-connector[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Forward the event to cluster-helper
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          COMMENTED_PULL_REQUEST: ${{ github.event.issue.number }}
+          API: https://api.senaev.com
+        run: |
+          commit_pull_requests='[]'
+          if [[ -n "$COMMIT" ]]; then
+            commit_pull_requests=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls")
+          fi
+          comment_pull_request='null'
+          if [[ -n "$COMMENTED_PULL_REQUEST" ]]; then
+            comment_pull_request=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$COMMENTED_PULL_REQUEST")
+          fi
+          jq -n --arg name "$GITHUB_EVENT_NAME" --slurpfile event "$GITHUB_EVENT_PATH" \
+            '{eventName: $name, payload: $event[0], commitPullRequests: input, commentPullRequest: input}' \
+            <<< "$commit_pull_requests $comment_pull_request" > body.json
+
+          token=$(curl -fsS --retry 3 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$API" | jq -r .value)
+          curl -fsS --retry 5 --retry-delay 20 -H "Authorization: Bearer $token" \
+            -H 'Content-Type: application/json' --data-binary @body.json "$API/github/event"

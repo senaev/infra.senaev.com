@@ -20,7 +20,7 @@ import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 import { PATCH_OPERATION_FIELDS, type VaultCommandName } from './vaultCommands';
 import {
-    DEFAULT_REMINDERS_NOTE_PATH,
+    DEFAULT_REMINDERS_NOTE_NAME,
     DIARY_APPEND_LIMITS,
     DIARY_TRACKING_SET_LIMITS,
     LINKS_LIMITS,
@@ -173,9 +173,9 @@ const read: ToolDefinition = {
     title: 'Read Obsidian notes',
     description: [
         'Reads notes from the owner\'s Obsidian vault: the full text, the parsed frontmatter, and a "hash" that obsidian-patch needs to edit the note.',
-        `Give either "paths" or a diary range. One response holds at most ${formatNumber(READ_LIMITS.maxCharsPerResponse)} characters and whole notes only:`,
+        `Give either "paths" or a diary range. The first note is returned whole, and more whole notes follow while the response stays within ${formatNumber(READ_LIMITS.maxCharsPerResponse)} characters:`,
         'continue with "remainingPaths" (paths read) or with "diaryFrom" set to "nextDiaryFrom" (diary range read).',
-        `A note longer than ${formatNumber(READ_LIMITS.maxCharsPerNote)} characters is cut with "truncated": true; read the rest with "startChar" set to "nextStartChar", or read one section.`,
+        `Only a note longer than ${formatNumber(READ_LIMITS.maxCharsPerNote)} characters is cut with "truncated": true; read the rest with "startChar" set to "nextStartChar", or read one section.`,
         'Everything you read stays in the conversation, so to summarise a long diary range, read and summarise it in parts (e.g. one month at a time) and then combine the summaries.',
         'Explicit paths also read supported UTF-8 text files up to 5 MiB; binaries return metadata and hash only (up to 25 MiB). Sections and frontmatter apply only to Markdown.',
         'Cite the source notes by their path or date.',
@@ -209,6 +209,7 @@ const read: ToolDefinition = {
         },
         additionalProperties: false,
     },
+    _meta: { 'anthropic/maxResultSizeChars': READ_LIMITS.maxClientResultChars },
     annotations: READ_ONLY,
 };
 
@@ -430,9 +431,11 @@ const DIARY_TRACKING_WORKFLOW = [
     'Set a score when the user gave its number or described it in words that match exactly one value of its note\'s table. When the words fit several values, leave it empty and offer only those values in step 5.',
     '3. Save every inferred value in one obsidian-diary_tracking_set call.',
     '4. Then show the user every changed value, one line each: the day, the item name, the old and the new value, and how it was inferred: quote the words of the record it came from.',
-    '5. Then ask about every item that is still empty, in one message with a block for each day that has such items:',
+    '5. Then ask about every item that is still empty, in one message.',
+    'When your client can show interactive inputs (checkboxes, choice buttons, forms), use them, so the user taps instead of typing: Yes / No for a check, its values for a score.',
+    'Any item can stay unanswered. Otherwise, ask in text, with a block for each day that has such items:',
     'the line "❓ Diary tracking:" (with the day when there are several days, e.g. "❓ Diary tracking, 2026-12-12:") and then a list with one question per item, e.g. "- Did you take a cold shower?".',
-    'When the records mention an item but do not settle it, quote the part that is about it in its question and mark a cut with "…", e.g. "- Did you make full body exercises? You said: \\"I did five pull ups…\\"".',
+    'In both, when the records mention an item but do not settle it, quote the part that is about it in its question and mark a cut with "…", e.g. "- Did you make full body exercises? You said: \\"I did five pull ups…\\"".',
     'For a score give the meaning of each value from its note, or only the values that fit what the user said. Save the answers with obsidian-diary_tracking_set.',
 ].join(' ');
 
@@ -687,7 +690,7 @@ const reminders_create: ToolDefinition = {
     description: [
         'Adds one open reminder to an existing note of the owner\'s Obsidian vault; the server writes the reminder line.',
         REMINDER_FORMAT_DESCRIPTION,
-        `When the user names no note, follow the vault rule: path "${DEFAULT_REMINDERS_NOTE_PATH}", "afterLine": 0 and "blankLinesAfter": 1, so the reminder is the first line, separated by a blank line.`,
+        `When the user names no note, follow the vault rule: the note "${DEFAULT_REMINDERS_NOTE_NAME}" (find its path with obsidian-list and "glob": "${DEFAULT_REMINDERS_NOTE_NAME}.md"), "afterLine": 0 and "blankLinesAfter": 1, so the reminder is the first line, separated by a blank line.`,
         'For another note, read it with obsidian-read and "lineNumbers": true, and choose the line to insert after. The reminder cannot go inside frontmatter, a code block, an HTML block or a table.',
         'Pass the note "hash" (from obsidian-read, obsidian-reminders_list or the previous reminder write) as "expectedHash"; if the note changed, the call fails with a conflict and you must read it again.',
         'Set "dueDate" only when the user gives a date or deadline. A recurring reminder needs "dueDate".',
@@ -700,7 +703,7 @@ const reminders_create: ToolDefinition = {
             ...MANAGED_TOOL_PROPERTIES,
             path: {
                 type: 'string',
-                description: `Vault-relative path of an existing note, e.g. "${DEFAULT_REMINDERS_NOTE_PATH}".`,
+                description: 'Vault-relative path of an existing note, e.g. "projects/Garden.md".',
             },
             expectedHash: {
                 type: 'string',
@@ -908,7 +911,7 @@ const upload: ToolDefinition = {
             ...MANAGED_TOOL_PROPERTIES,
             path: {
                 type: 'string',
-                description: 'Exact destination including extension, e.g. @senaev/finances/transactions/2026-10.csv.',
+                description: 'Exact destination including extension, e.g. documents/invoice.pdf.',
             },
             file: {
                 type: 'object',
@@ -976,62 +979,39 @@ const deleteFile: ToolDefinition = {
     },
 };
 
-const csv_query: ToolDefinition = {
-    title: 'Read and edit vault CSV files with SQL',
+const sqlite_query: ToolDefinition = {
+    title: 'Read, edit and create vault SQLite databases with SQL',
     description: [
-        'Runs one SQLite statement against temporary tables built from selected CSV files. SELECT returns rows; INSERT/UPDATE/DELETE atomically save the affected CSV; CREATE TABLE initializes a new or zero-byte CSV with header names; ALTER TABLE ADD COLUMN and DROP COLUMN persist column changes. SQL determines the operation; there is no editing flag or separate edit command.',
-        'tables is an array of {name, paths?, folder?, expectedHash?}; choose exactly one of paths or folder. Folder discovers only direct .csv children, maps them as one read-only logical SQL table, and ignores subfolders/non-CSV files. Folder selections never accept expectedHash or edits. Files in a table must have identical ordered headers. All source cells are TEXT, including empty strings; no type inference or money/date conversion. Use explicit SQL CAST; SQLite casts are permissive and integer division truncates.',
-        'CSV is strict UTF-8, comma-delimited with a header, optional BOM and standard double-quote escaping. Duplicate/empty headers are rejected. Read-only tables add TEXT columns _source_path and _source_record (1-based data record); the mutated table exposes CSV columns only. Those names and rowid aliases are reserved.',
-        'Results contain columns and positional rows; integers outside the JavaScript safe range are decimal strings, BLOBs are rejected. Every result includes hashes [{path,hash}] and sources with byte hashes/record counts; single-file responses also include hash. Edits return the saved hash, affectedRows and changed; CSV queries do not compute or return diffs; edits matching no rows preserve the previous bytes/hash. Errors include hashes when readable; unknown/unavailable hashes are null. Files are individual snapshots, not a simultaneous multi-file transaction.',
-        'Limits: 16 files across up to 8 tables, 10 MiB total CSV, 50000 data records, 100 columns per file, 64 KiB decoded cell contents per record, 16000 SQL characters, 100 bound positional parameters (64 KiB serialized total), 1000 output rows and 256 KiB serialized query result. maxRows defaults to 200. Truncation is explicit; input is never silently truncated.',
-        'Query subprocess: 5 second deadline, one active query, SQLite 64 MiB allocation cap and V8 64 MiB old-space cap. Only approved tables and built-in analytical functions are allowed; PRAGMA, ATTACH, schema changes, triggers, extensions and arbitrary file/network access are unavailable except plain CREATE TABLE for a mapped uninitialized file and ADD/DROP COLUMN on a mapped single-file table. Renaming columns/tables and dropping tables remain unsupported. params accepts strings or null; cast parameters explicitly when needed.',
-        'To edit, map the writable table to exactly one explicit path and provide its latest expectedHash. A folder selection is always read-only. Use expectedHash:null only to create a missing file through CREATE TABLE. Reads may combine files; a statement may mutate only one physical CSV. SQL values are TEXT; ADD COLUMN accepts a name with optional TEXT and fills existing rows with empty strings. DROP COLUMN removes its header and cells; at least one column must remain. Schema changes return affectedRows:0 with the saved hash. Constraints, defaults, other types, RETURNING and multi-statement SQL are unsupported. Deleting all rows keeps the header. SQL errors/timeouts/cancellation before publication leave the CSV unchanged. Publication serializes in-process edits and rechecks the source hash; external writers are not transactionally locked.',
-        'Optional csv.params.json in the same folder applies one sorting policy to every CSV directly in that folder (no per-file overrides or parent-folder inheritance): {"sort":[{"expression":"occurred_datetime","direction":"DESC"}]}. Expressions use SQLite syntax and approved functions on the edited table only; direction is ASC/DESC. Keys apply in array order with stable ties, computed keys are not CSV columns. No sidecar or an empty sort array preserves row order. Sorting runs on matched edits and schema changes, not SELECT, unmatched edits or merely changing the sidecar. Invalid settings or changed sidecar hashes reject publication. Limits: 16 KiB JSON, 16 sort keys, 1000 characters per expression; SQL comments, parameters and statement separators are unsupported.',
+        'Runs SQL against a SQLite database file of the vault (.sqlite, .sqlite3, .db, or .sqlite.gz, which is compressed with gzip; it is unpacked and packed for you). One file is one database with any number of tables, indexes, views and triggers. Name its tables directly, e.g. SELECT * FROM transactions; read its schema with SELECT name, sql FROM sqlite_schema.',
+        'expectedHash selects what the SQL may do. Omit it to read: every write is refused. Pass the latest hash of the file to change it. Pass null to create the file, which must not exist yet. A read returns the hash that a change needs.',
+        'Any SQL of SQLite works inside the file: INSERT, UPDATE, DELETE, RETURNING, CREATE, ALTER, DROP, PRAGMA, VACUUM, transactions and all built-in functions. sql can be one statement, or a script of several statements separated by semicolons. A script returns no rows and takes no params. The file is saved once, atomically, after the whole SQL succeeds and passes an integrity check; on any error nothing is saved.',
+        'attach adds other database files to the query, read-only, each under a name: SELECT * FROM archive.transactions. SQL cannot open files itself: ATTACH, VACUUM INTO a file and extensions are denied. WAL files are rejected: use journal_mode=DELETE.',
+        'Results contain columns and positional rows; integers outside the JavaScript safe range are decimal strings, and BLOBs are rejected (use hex()). changes counts the changed rows, including those changed by triggers. changed tells whether the file was saved, and hash is its current hash.',
+        'Limits: 25 MiB for all databases of a query, unpacked, 16000 SQL characters, 100 positional parameters (strings or null, 64 KiB in total; CAST them when needed), 1000 output rows (maxRows defaults to 200) and 256 KiB of results; truncated tells when rows were left out. A query runs for at most 5 seconds, one at a time. Obsidian Sync does not sync files above the limit of its plan, 5 MB on Standard: VACUUM after a large delete keeps a file small.',
         VAULT_RULES,
     ].join(' '),
     inputSchema: {
         type: 'object',
         properties: {
             ...MANAGED_TOOL_PROPERTIES,
-            tables: {
-                type: 'array',
-                minItems: 1,
-                maxItems: 8,
-                items: {
-                    type: 'object',
-                    additionalProperties: false,
-                    required: ['name'],
-                    properties: {
-                        expectedHash: {
-                            type: [
-                                'string',
-                                'null',
-                            ],
-                            description: 'Latest SHA-256 for a single-path writable table; null creates a missing CSV. Omit for reads. Also acts as a version precondition for reads when supplied.',
-                        },
-                        name: {
-                            type: 'string',
-                            pattern: '^[A-Za-z][A-Za-z0-9_]{0,47}$',
-                        },
-                        paths: {
-                            type: 'array',
-                            minItems: 1,
-                            maxItems: 16,
-                            items: { type: 'string' },
-                            description: 'Explicit CSV files. Choose paths or folder, not both.',
-                        },
-                        folder: {
-                            type: 'string',
-                            minLength: 1,
-                            description: 'Vault-relative folder: query its direct CSV children as one read-only table. Does not include nested folders.',
-                        },
-                    },
-                },
+            path: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 1024,
+                description: 'Vault-relative .sqlite, .sqlite3, .db or .sqlite.gz file that the SQL works on.',
+            },
+            expectedHash: {
+                type: [
+                    'string',
+                    'null',
+                ],
+                description: 'Omit to read. Latest SHA-256 of the file to change it. null to create it.',
             },
             sql: {
                 type: 'string',
                 minLength: 1,
                 maxLength: 16000,
+                description: 'One SQL statement, or a script of several statements.',
             },
             params: {
                 type: 'array',
@@ -1042,15 +1022,40 @@ const csv_query: ToolDefinition = {
                         'null',
                     ],
                 },
+                description: 'Values for the ? placeholders of a single statement.',
             },
             maxRows: {
                 type: 'integer',
                 minimum: 1,
                 maximum: 1000,
             },
+            attach: {
+                type: 'array',
+                maxItems: 9,
+                items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    required: [
+                        'name',
+                        'path',
+                    ],
+                    properties: {
+                        name: {
+                            type: 'string',
+                            pattern: '^[A-Za-z][A-Za-z0-9_]{0,47}$',
+                            description: 'Name of this database in SQL; not main or temp.',
+                        },
+                        path: {
+                            type: 'string',
+                            description: 'Vault-relative .sqlite, .sqlite3, .db or .sqlite.gz file.',
+                        },
+                    },
+                },
+                description: 'Other databases that the SQL can read but not change.',
+            },
         },
         required: [
-            'tables',
+            'path',
             'sql',
         ],
         additionalProperties: false,
@@ -1065,7 +1070,7 @@ const csv_query: ToolDefinition = {
 
 /** In the order that `tools/list` shows them. */
 export const VAULT_TOOL_DEFINITIONS = {
-    csv_query,
+    sqlite_query,
     download,
     download_chunk,
     upload,

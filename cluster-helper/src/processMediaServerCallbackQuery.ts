@@ -167,9 +167,11 @@ async function answerCallbackQueryOnce({
 
 async function processMediaServerCallbackQueryInternal({
     callbackQuery,
+    workspaceName,
     state,
 }: {
     callbackQuery: TelegramCallbackQuery;
+    workspaceName: string;
     state: CallbackQueryState;
 }): Promise<void> {
     const {
@@ -288,7 +290,8 @@ async function processMediaServerCallbackQueryInternal({
 
         // A throw from here on is caught upstream, which finishes the message with the error
         // and stops the refresh with it.
-        await downloadProwlarrRelease(release);
+        // The download client of a media workspace has the same name in Prowlarr.
+        await downloadProwlarrRelease(release, workspaceName);
 
         logger.info('👉 Editing Telegram message with started download details');
         await progressMessage.finish({
@@ -308,14 +311,18 @@ async function processMediaServerCallbackQueryInternal({
 
 export async function processMediaServerCallbackQuery({
     callbackQuery,
+    workspaceName,
 }: {
     callbackQuery: TelegramCallbackQuery;
+    /** The media workspace of the chat: it gets the download. */
+    workspaceName: string;
 }): Promise<void> {
     const state: CallbackQueryState = { answered: false };
 
     try {
         await processMediaServerCallbackQueryInternal({
             callbackQuery,
+            workspaceName,
             state,
         });
     } catch (error) {

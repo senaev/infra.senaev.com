@@ -2,6 +2,7 @@ import { DAILY_NOTE_FOLDER, dailyDateFromPath } from '../obsidianDailyNotes/dail
 import { type ReminderStatus } from '../obsidianReminders/reminderLine';
 import { type DiaryCheck, readDiaryCheckValue } from '../obsidianDailyNotes/diaryChecks';
 import { getObjectEntries } from '../utils/Object/getObjectEntries/getObjectEntries';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 import { type CalendarEntry, buildCalendarModel } from './calendarModel';
 
@@ -120,7 +121,7 @@ export function mentionCalendarEntries(
 /** A daily note with its frontmatter, as the metadata cache has it. */
 export type CalendarDailyNote = {
     path: string;
-    frontmatter: Readonly<Record<string, unknown>> | undefined;
+    frontmatter: Readonly<JsonObject> | undefined;
 };
 
 const HABIT_STATUSES = {

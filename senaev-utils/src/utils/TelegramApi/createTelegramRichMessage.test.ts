@@ -45,7 +45,8 @@ describe('createTelegramRichMessage', () => {
         const media = [
             {
                 id: 'photo',
-                absolutePath: '/tmp/example.png',
+                fileName: 'example.png',
+                content: new Uint8Array([1]),
             },
         ];
         const replyMarkup = {

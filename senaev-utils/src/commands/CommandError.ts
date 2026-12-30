@@ -1,3 +1,5 @@
+import type { JsonObject } from '../types/Object/JsonObject';
+
 export type CommandErrorCode =
     | 'invalid_arguments'
     | 'forbidden_path'
@@ -14,9 +16,9 @@ export type CommandErrorCode =
 /** An expected command failure with a message safe to return to its caller. */
 export class CommandError extends Error {
     public readonly code: CommandErrorCode;
-    public readonly details: Record<string, unknown> | undefined;
+    public readonly details: JsonObject | undefined;
 
-    public constructor(code: CommandErrorCode, message: string, details?: Record<string, unknown>) {
+    public constructor(code: CommandErrorCode, message: string, details?: JsonObject) {
         super(message);
         this.code = code;
         this.details = details;

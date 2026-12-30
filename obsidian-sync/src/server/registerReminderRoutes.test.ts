@@ -2,15 +2,21 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { prependReminderLine } from '../reminders/prependReminderLine';
 import { logger } from '../logger';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
+import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { registerReminderRoutes } from './registerReminderRoutes';
 
 vi.mock('../reminders/prependReminderLine', () => {
     return { prependReminderLine: vi.fn() };
 });
+
+const files = createTestVaultStore('/vault').createFileManagerForSource('reminders');
+const config = createVaultToolsConfig(files);
 
 let server: FastifyInstance;
 
@@ -19,7 +25,7 @@ beforeEach(async () => {
     server = Fastify({
         loggerInstance: logger,
     });
-    registerReminderRoutes(server);
+    registerReminderRoutes(server, config);
     await server.ready();
 });
 
@@ -27,7 +33,7 @@ afterEach(async () => {
     await server.close();
 });
 
-async function createReminder(payload: Record<string, unknown>) {
+async function createReminder(payload: JsonObject) {
     return await server.inject({
         method: 'POST',
         url: '/reminders',
@@ -44,7 +50,7 @@ describe('POST /reminders validation', () => {
         });
 
         expect(response.statusCode).toBe(201);
-        expect(prependReminderLine).toHaveBeenCalledWith('- [ ] Позвонить в банк 🌱 Alisa 📅 2026-11-08');
+        expect(prependReminderLine).toHaveBeenCalledWith(config, '- [ ] Позвонить в банк 🌱 Alisa 📅 2026-11-08');
     });
 
     it('accepts a reminder without a source', async () => {
@@ -54,7 +60,7 @@ describe('POST /reminders validation', () => {
         });
 
         expect(response.statusCode).toBe(201);
-        expect(prependReminderLine).toHaveBeenCalledWith('- [ ] Купить хлеб');
+        expect(prependReminderLine).toHaveBeenCalledWith(config, '- [ ] Купить хлеб');
     });
 
     it.each([

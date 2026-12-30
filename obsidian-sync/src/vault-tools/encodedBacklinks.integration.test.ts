@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises';
 
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import {
     afterEach, describe, expect, it,
 } from 'vitest';
 
 import { createTestVault, type TestVault } from './createTestVault.test-util';
+import { deleteTool } from './tools/deleteTool';
 import { linksTool } from './tools/linksTool';
 import { moveTool } from './tools/moveTool';
 
@@ -28,6 +30,14 @@ describe('encoded backlinks', () => {
         [
             'Target space.md',
             '[ref](Target%20space.md)',
+        ],
+        [
+            'A&B.md',
+            '[ref](A&amp;B.md)',
+        ],
+        [
+            'Target.md',
+            '[ref](T&#x61;rget.md)',
         ],
     ])('finds and rewrites a partially encoded link to %s', async (path, content) => {
         vault = await createTestVault({
@@ -56,5 +66,23 @@ describe('encoded backlinks', () => {
         const backlinkContents = await readFile(backlinkPath, 'utf8');
 
         expect(backlinkContents).toContain('Moved');
+    });
+
+    it('reports an encoded link to a deleted note', async () => {
+        vault = await createTestVault({
+            'A&B.md': 'original',
+            'Backlink.md': '[ref](A&amp;B.md)',
+        });
+        const deleted = await deleteTool(vault.config, {
+            path: 'A&B.md',
+            expectedHash: hashContent('original'),
+        });
+
+        expect(deleted.backlinks).toEqual([
+            {
+                path: 'Backlink.md',
+                line: 1,
+            },
+        ]);
     });
 });

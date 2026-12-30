@@ -1,8 +1,8 @@
 import { createLogger } from 'senaev-utils/src/utils/createLogger';
+import { OBSIDIAN_SYNC } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
+import { getMtlsUrl } from 'senaev-utils/src/utils/mtls/mtlsName';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
-
-import { NOTES_REMOTE_URL } from '../../const/NOTES_REMOTE_URL';
 
 /** The whole request, from the connection to the end of the body. */
 const NOTES_REMOTE_TIMEOUT_MS = 30_000;
@@ -11,7 +11,7 @@ async function createNotesClient(): Promise<MtlsClient> {
     const { credentials } = await watchTlsCredentials({ logger: createLogger({ name: 'nextjs-app' }) });
 
     return createMtlsClient({
-        origin: NOTES_REMOTE_URL,
+        origin: getMtlsUrl(OBSIDIAN_SYNC),
         credentials,
         responseTimeoutMs: undefined,
     });

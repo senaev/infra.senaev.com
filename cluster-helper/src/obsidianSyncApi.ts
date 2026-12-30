@@ -1,5 +1,5 @@
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
-import type { Integer } from 'senaev-utils/src/types/Number/Integer';
+import type { DiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { TRANSPORT_TIMEOUT_MS } from 'senaev-utils/src/operations/operationLimits';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
@@ -174,8 +174,8 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         return await readStatusResponse(response) as DiaryTrackingItemExplanation;
     }
 
-    /** Sets a diary tracking item of the daily note of `date`. */
-    async function setDiaryTrackingItem(value: { date: DateString; id: string; value: Integer }): Promise<void> {
+    /** Sets a diary tracking item of the daily note of `date`; `null` clears it. */
+    async function setDiaryTrackingItem(value: { date: DateString; id: string; value: DiaryTrackingValue }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/value', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -184,6 +184,19 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
 
         await readStatusResponse(response).catch((error: unknown) => {
             throw new Error(`Failed to set the diary tracking item: ${stringifyUnknownError(error)}`, { cause: error });
+        });
+    }
+
+    /** Creates the daily note of `date` from the template when it is missing, so it has the empty items of the day. */
+    async function createMissingDailyNote(date: DateString): Promise<void> {
+        const response = await fetchObsidianSync('/daily-notes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date }),
+        });
+
+        await readStatusResponse(response).catch((error: unknown) => {
+            throw new Error(`Failed to create the daily note: ${stringifyUnknownError(error)}`, { cause: error });
         });
     }
 
@@ -222,6 +235,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         getDiaryTrackingItemExplanation,
         setDiaryTrackingItem,
         setDiaryTrackingItemsMessage,
+        createMissingDailyNote,
         readVaultResource,
     };
 }

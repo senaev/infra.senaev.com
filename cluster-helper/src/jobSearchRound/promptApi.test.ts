@@ -9,6 +9,7 @@ import { createPromptApi } from './promptApi';
 const X_REQUEST: PromptApiRequest = {
     prompt: 'x',
     jsonSchema: undefined,
+    sessionId: undefined,
 };
 
 /** A client whose `/run` answers with `status` and `body`, as JSON unless it is a string. */
@@ -34,6 +35,7 @@ describe('createPromptApi', () => {
         const result = await run({
             prompt: 'Do a round',
             jsonSchema: { type: 'object' },
+            sessionId: '98c99010-0d60-436d-b52a-4b126a0b7fd3',
         }, signal);
 
         expect(result).toEqual({
@@ -45,7 +47,7 @@ describe('createPromptApi', () => {
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: '{"prompt":"Do a round","jsonSchema":{"type":"object"}}',
+            body: '{"prompt":"Do a round","jsonSchema":{"type":"object"},"sessionId":"98c99010-0d60-436d-b52a-4b126a0b7fd3"}',
             signal,
         });
     });

@@ -5,12 +5,7 @@ import {
     MAX_PROMPT_LENGTH, parsePromptApiRequest, PROMPT_API_RUN_PATH, type PromptRunner,
 } from './promptApiContract';
 
-/**
- * `POST /run` with `{ "prompt": "...", "jsonSchema": { ... } }` runs the prompt and answers with
- * the result when the run ends; `jsonSchema`, the schema of the answer, is optional. One run at a
- * time: another request during a run gets 409. Register it on the mTLS server of the service, so
- * only its allowed callers reach it.
- */
+/** Register it on the mTLS server of the service, so only its allowed callers reach it. */
 export function registerPromptApiRoutes({
     server, runPrompt, logger,
 }: {
@@ -26,7 +21,7 @@ export function registerPromptApiRoutes({
         if (promptRequest === undefined) {
             return reply.code(400).send({
                 status: 'error',
-                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>", "jsonSchema": <an optional JSON Schema object> }`,
+                message: `The body must be { "prompt": "<text up to ${MAX_PROMPT_LENGTH} characters>", "jsonSchema": <an optional JSON Schema object>, "sessionId": "<an optional session UUID>" }`,
             });
         }
 
@@ -41,6 +36,7 @@ export function registerPromptApiRoutes({
         logger.info({
             promptLength: promptRequest.prompt.length,
             withJsonSchema: promptRequest.jsonSchema !== undefined,
+            inExistingSession: promptRequest.sessionId !== undefined,
         }, '🆕 Running a prompt');
 
         // The caller dropped the request, for example on its restart: nobody would read the

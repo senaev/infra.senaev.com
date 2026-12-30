@@ -11,26 +11,21 @@ import { invalidArguments, CommandError } from '../commands/CommandError';
 import type { AbsolutePath } from '../types/Path/AbsolutePath';
 import type { RelativePath } from '../types/Path/RelativePath';
 
+import { getParentPath } from './getParentPath';
+
 /**
- * Turns a path from a tool argument into a clean root-relative POSIX path, `''` for the
- * root. A leading `/` is read as the root, preserving the root-relative convention. Anything that climbs out of the root is rejected.
+ * Turns a path into a clean root-relative POSIX path, `''` for the root. A leading `/` is read
+ * as the root. Anything that climbs out of the root is rejected. Spaces are part of the name.
  */
-export function normalizeRootRelativePath({
-    input, field, rootName,
-}: {
-    input: string;
-    field: string;
-    /** What the root is called in the error message, e.g. "vault" or "project". */
-    rootName: string;
-}): RelativePath {
-    if (input.includes('\0') || input.includes('\\')) {
-        throw invalidArguments(`"${field}" contains a forbidden character`);
+export function normalizeRootRelativePath(path: string): RelativePath {
+    if (path.includes('\0') || path.includes('\\')) {
+        throw invalidArguments(`"${path}" contains a forbidden character`);
     }
 
-    const normalized = posix.normalize(`./${input.trim().replace(/^\/+/, '')}`).replace(/\/+$/, '');
+    const normalized = posix.normalize(`./${path.replace(/^\/+/, '')}`).replace(/\/+$/, '');
 
     if (normalized === '..' || normalized.startsWith('../')) {
-        throw new CommandError('forbidden_path', `"${field}" points outside the ${rootName}`);
+        throw new CommandError('forbidden_path', `"${path}" points outside the root folder`);
     }
 
     return normalized === '.' ? '' : normalized;
@@ -61,12 +56,6 @@ export async function assertNoSymlinkOnPath({
     return absolutePath;
 }
 
-function parentOf(relativePath: RelativePath): RelativePath {
-    const parent = posix.dirname(relativePath);
-
-    return parent === '.' ? '' : parent;
-}
-
 /**
  * Prepares the place for a new file: checks the deepest folder that already exists for
  * symlinks, then creates the missing folders below it, and returns the absolute path of the
@@ -80,7 +69,7 @@ export async function prepareNewFilePath({
     relativePath: RelativePath;
     execution: CommandExecution;
 }): Promise<AbsolutePath> {
-    const parent = parentOf(relativePath);
+    const parent = getParentPath(relativePath);
     let existingAncestor = parent;
 
     for (;;) {
@@ -102,7 +91,7 @@ export async function prepareNewFilePath({
                 throw error;
             }
 
-            existingAncestor = parentOf(existingAncestor);
+            existingAncestor = getParentPath(existingAncestor);
         }
     }
 

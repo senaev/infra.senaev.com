@@ -8,7 +8,7 @@ import {
 } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials, type TlsFiles } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
-    ALERTMANAGER, N8N, OBSIDIAN_SYNC, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, OBSIDIAN_SYNC, TRAEFIK, VPN_SUBSCRIPTION,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import {
     afterAll, beforeAll, beforeEach, describe, expect, it, vi,
@@ -27,6 +27,7 @@ const diaryTrackingItemsNoteChanged = vi.fn<DiaryTrackingItemsReminder['noteChan
 const obsidianSyncApi = {
     getMilestones: vi.fn(),
 };
+const familyCalendarApi = { listEvents: vi.fn() };
 
 vi.mock('senaev-utils/src/utils/TelegramApi/sendTelegramMessage', () => {
     return { sendTelegramMessage };
@@ -40,7 +41,18 @@ vi.mock('./dailyOverview/sendDailyOverview', () => {
 vi.mock('./env', () => {
     return {
         TG_TOKEN_SENAEV_COM_BOT: 'bot-token',
-        TG_MEDIA_SERVER_CHAT_ID: 'media-chat',
+        MEDIA_WORKSPACES: [
+            {
+                name: 'first',
+                telegramChatId: 'first-media-chat',
+                domain: 'first.test',
+            },
+            {
+                name: 'second',
+                telegramChatId: 'second-media-chat',
+                domain: 'second.test',
+            },
+        ],
     };
 });
 
@@ -85,6 +97,9 @@ let otherServiceClient: MtlsClient;
 let obsidianSyncClient: MtlsClient;
 let alertmanagerClient: MtlsClient;
 let qbittorrentClient: MtlsClient;
+let secondQbittorrentClient: MtlsClient;
+let mediaServerHelperClient: MtlsClient;
+let secondMediaServerHelperClient: MtlsClient;
 let n8nClient: MtlsClient;
 let traefikClient: MtlsClient;
 let serverFiles: TlsFiles;
@@ -136,6 +151,7 @@ beforeAll(async () => {
         credentials: new Signal(parseTlsCredentials(serverFiles)),
         alertingHeartbeatMonitor: { recordHeartbeat },
         obsidianSyncApi,
+        familyCalendarApi,
         jobSearchRound: { start: startJobSearchRound },
         diaryTrackingItemsReminder: {
             send: sendDiaryTrackingItems,
@@ -164,7 +180,10 @@ beforeAll(async () => {
     otherServiceClient = createClient(issueTestCertificateResult2);
     obsidianSyncClient = await createCallerClient(OBSIDIAN_SYNC);
     alertmanagerClient = await createCallerClient(ALERTMANAGER);
-    qbittorrentClient = await createCallerClient(QBITTORRENT);
+    qbittorrentClient = await createCallerClient('first-qbittorrent.senaev-com.svc.cluster.local');
+    secondQbittorrentClient = await createCallerClient('second-qbittorrent.senaev-com.svc.cluster.local');
+    mediaServerHelperClient = await createCallerClient('first-media-server-helper.senaev-com.svc.cluster.local');
+    secondMediaServerHelperClient = await createCallerClient('second-media-server-helper.senaev-com.svc.cluster.local');
     n8nClient = await createCallerClient(N8N);
     traefikClient = await createCallerClient(TRAEFIK);
 });
@@ -174,10 +193,7 @@ beforeEach(() => {
     sendTelegramMessage.mockReset().mockResolvedValue(undefined);
     handleAlertmanagerWebhook.mockReset();
     recordHeartbeat.mockReset();
-    sendDailyOverview.mockReset().mockResolvedValue({
-        messageId: 7,
-        text: 'overview',
-    });
+    sendDailyOverview.mockReset().mockResolvedValue({ messageId: 7 });
     startJobSearchRound.mockReset().mockResolvedValue(undefined);
     sendDiaryTrackingItems.mockReset().mockResolvedValue({
         status: 'sent',
@@ -193,6 +209,9 @@ afterAll(async () => {
         obsidianSyncClient.close(),
         alertmanagerClient.close(),
         qbittorrentClient.close(),
+        secondQbittorrentClient.close(),
+        mediaServerHelperClient.close(),
+        secondMediaServerHelperClient.close(),
         n8nClient.close(),
         traefikClient.close(),
         server.close(),
@@ -256,16 +275,35 @@ describe('the mTLS server of cluster-helper', () => {
         expect(sendTelegramMessage).not.toHaveBeenCalled();
     });
 
-    it('posts a torrent event from qBittorrent to the media server chat', async () => {
+    it('posts a torrent event to the chat of the media workspace of its qBittorrent', async () => {
         const request = postJson(TORRENT_EVENT);
-        const response = await qbittorrentClient.fetch('/qbittorrent/torrent-event', request);
-        const expectedMessage = expect.objectContaining({
-            chatId: 'media-chat',
-            token: 'bot-token',
-        });
+        const responses = [
+            await qbittorrentClient.fetch('/qbittorrent/torrent-event', request),
+            await secondQbittorrentClient.fetch('/qbittorrent/torrent-event', request),
+        ];
 
-        expect(response.status).toBe(204);
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(expectedMessage);
+        const statuses = responses.map(({ status }) => status);
+
+        expect(statuses).toEqual([
+            204,
+            204,
+        ]);
+        expect(sendTelegramMessage.mock.calls).toEqual([
+            [
+                {
+                    chatId: 'first-media-chat',
+                    token: 'bot-token',
+                    text: expect.stringContaining('https://qbittorrent.first.test/') as string,
+                },
+            ],
+            [
+                {
+                    chatId: 'second-media-chat',
+                    token: 'bot-token',
+                    text: expect.stringContaining('https://qbittorrent.second.test/') as string,
+                },
+            ],
+        ]);
     });
 
     it('refuses the torrent event to Alertmanager and the alerts to qBittorrent', async () => {
@@ -277,11 +315,77 @@ describe('the mTLS server of cluster-helper', () => {
         expect(recordHeartbeat).not.toHaveBeenCalled();
     });
 
+    it('posts a cleanup notification to the chat of the media workspace of its media-server-helper', async () => {
+        const request = postJson({ text: 'cleaned' });
+        const responses = [
+            await mediaServerHelperClient.fetch('/media-server/cleanup-notification', request),
+            await secondMediaServerHelperClient.fetch('/media-server/cleanup-notification', request),
+        ];
+
+        const statuses = responses.map(({ status }) => status);
+
+        expect(statuses).toEqual([
+            204,
+            204,
+        ]);
+        expect(sendTelegramMessage.mock.calls).toEqual([
+            [
+                {
+                    chatId: 'first-media-chat',
+                    token: 'bot-token',
+                    text: 'cleaned',
+                },
+            ],
+            [
+                {
+                    chatId: 'second-media-chat',
+                    token: 'bot-token',
+                    text: 'cleaned',
+                },
+            ],
+        ]);
+    });
+
+    it('refuses a cleanup notification without a text', async () => {
+        const request = postJson({});
+        const response = await mediaServerHelperClient.fetch('/media-server/cleanup-notification', request);
+
+        expect(response.status).toBe(400);
+        expect(sendTelegramMessage).not.toHaveBeenCalled();
+    });
+
+    it('refuses the cleanup notification to the other callers and the other routes to media-server-helper', async () => {
+        const request = postJson({ text: 'cleaned' });
+
+        for (const client of [
+            vpnSubscriptionClient,
+            alertmanagerClient,
+            qbittorrentClient,
+            n8nClient,
+            traefikClient,
+            obsidianSyncClient,
+            otherServiceClient,
+        ]) {
+            expect((await client.fetch('/media-server/cleanup-notification', request)).status).toBe(403);
+        }
+
+        const sendMessageRequestResult = sendMessageRequest();
+        const torrentEventRequest = postJson(TORRENT_EVENT);
+
+        expect((await mediaServerHelperClient.fetch('/telegram/send-message', sendMessageRequestResult)).status).toBe(403);
+        expect((await mediaServerHelperClient.fetch('/qbittorrent/torrent-event', torrentEventRequest)).status).toBe(403);
+        expect(sendTelegramMessage).not.toHaveBeenCalled();
+    });
+
     it('sends the daily overview for n8n', async () => {
         const response = await n8nClient.fetch('/send-daily-overview?date=2026-12-03', { method: 'GET' });
 
         expect(response.status).toBe(200);
-        expect(sendDailyOverview).toHaveBeenCalledExactlyOnceWith(obsidianSyncApi, '2026-12-03');
+        expect(sendDailyOverview).toHaveBeenCalledExactlyOnceWith({
+            obsidianSyncApi,
+            familyCalendarApi,
+            date: '2026-12-03',
+        });
     });
 
     it('starts a job search round for n8n', async () => {

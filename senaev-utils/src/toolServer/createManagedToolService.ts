@@ -6,6 +6,7 @@ import { OperationManager } from '../operations/OperationManager';
 import { isOperationToolName, readOperationArguments } from '../operations/operationCommands';
 import { OperationError } from '../operations/OperationError';
 import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 import { readToolArguments } from './toolArguments';
 
@@ -13,7 +14,7 @@ import { readToolArguments } from './toolArguments';
 export function createManagedToolService<Name extends string, Config>(options: {
     backend: string;
     logger: Pick<Logger, 'error'>;
-    tools: Record<Name, (config: Config, input: unknown, execution: CommandExecution) => Promise<Record<string, unknown>>>;
+    tools: Record<Name, (config: Config, input: unknown, execution: CommandExecution) => Promise<JsonObject>>;
     config: Config;
     argumentKeys: (name: Name) => readonly string[];
 }) {

@@ -1,8 +1,9 @@
 import {
     createCommandExecution, type Command, type CommandExecution,
 } from '../commands/CommandExecution';
+import type { JsonObject } from '../types/Object/JsonObject';
 
-export type CommandAdapter<Config, Output = Record<string, unknown>> = (config: Config, input: unknown, execution?: CommandExecution) => Promise<Output>;
+export type CommandAdapter<Config, Output = JsonObject> = (config: Config, input: unknown, execution?: CommandExecution) => Promise<Output>;
 
 /** Validate an untrusted input once, then invoke a typed command with explicit capabilities. */
 export function createCommandAdapter<Config, Input, Output>(

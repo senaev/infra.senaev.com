@@ -28,6 +28,11 @@ export interface ProwlarrRelease {
     title?: string;
 }
 
+interface ProwlarrDownloadClient {
+    id: number;
+    name: string;
+}
+
 async function prowlarrApiCall<T>({
     body,
     method,
@@ -152,12 +157,38 @@ export async function searchProwlarr(query: string): Promise<ProwlarrSearchResul
     };
 }
 
-export async function downloadProwlarrRelease(release: ProwlarrRelease): Promise<void> {
-    logger.info({ title: release.title ?? 'Untitled' }, '👉 Sending Prowlarr release to download');
+/** Prowlarr takes the client by its id, but only the name is the same after Prowlarr is set up again. */
+async function getProwlarrDownloadClientId(name: string): Promise<number> {
+    const clients = await prowlarrApiCall<ProwlarrDownloadClient[]>({
+        method: 'GET',
+        path: '/api/v1/downloadclient',
+        signal: null,
+    });
+    const client = clients.find((candidate) => candidate.name === name);
+
+    // Without an id Prowlarr picks a client itself, which can be the one of another media server.
+    if (!client) {
+        throw new Error(`Prowlarr has no download client with name=[${name}]`);
+    }
+
+    return client.id;
+}
+
+/** Sends the release to the download client with this name in Prowlarr. */
+export async function downloadProwlarrRelease(release: ProwlarrRelease, downloadClientName: string): Promise<void> {
+    logger.info({
+        title: release.title ?? 'Untitled',
+        downloadClientName,
+    }, '👉 Sending Prowlarr release to download');
+    const downloadClientId = await getProwlarrDownloadClientId(downloadClientName);
+
     await prowlarrApiCall<void>({
         method: 'POST',
         path: '/api/v1/search',
-        body: release,
+        body: {
+            ...release,
+            downloadClientId,
+        },
         signal: null,
     });
     logger.info({ title: release.title ?? 'Untitled' }, '✅ Sent Prowlarr release to download');

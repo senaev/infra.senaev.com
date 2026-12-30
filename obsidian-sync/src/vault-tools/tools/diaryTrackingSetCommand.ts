@@ -1,13 +1,8 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
-import {
-    assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES, readTextFile,
-} from 'senaev-utils/src/files/readTextFile';
-import { updateTextFileExclusively } from 'senaev-utils/src/files/updateTextFileExclusively';
-import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import {
     type DiaryTrackingItem,
@@ -18,7 +13,7 @@ import {
 
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import { readDailyContentSource, readTrackingItems } from '../diaryTracking/dailyContentSource';
-import { findExistingNote } from '../diaryTracking/findExistingNote';
+import { readDailyNote } from '../diaryTracking/readDailyNote';
 import { setFrontmatterValues } from '../markdown/frontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
@@ -44,7 +39,6 @@ type Change = {
 type PlannedNote = {
     date: string;
     path: string;
-    absolutePath: string;
     before: string;
     after: string;
     changes: Change[];
@@ -75,17 +69,16 @@ async function planNote(
     execution: CommandExecution
 ): Promise<PlannedNote> {
     const path = dailyNotePath(date);
-    const absolutePath = await findExistingNote(config, path, execution);
+    const before = await readDailyNote({
+        config,
+        path,
+        execution,
+    });
 
-    if (absolutePath === undefined) {
+    if (before === undefined) {
         throw new CommandError('not_found', `There is no daily note for ${date}: nothing was expected that day`);
     }
 
-    const before = await readTextFile({
-        path: absolutePath,
-        execution,
-        maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
-    });
     const frontmatter = parseNoteFrontmatter(before) ?? undefined;
     const changes: Change[] = [];
 
@@ -120,7 +113,6 @@ async function planNote(
     return {
         date,
         path,
-        absolutePath,
         before,
         after,
         changes,
@@ -132,8 +124,9 @@ async function planNote(
  * score, or `null` to leave the property empty. Only an item that the daily note already has can be
  * set, so a day keeps the items that were expected on it.
  *
- * Every value is checked and every note is prepared in memory first, so an invalid value fails the
- * whole call before anything is written. A note that changed after it was read fails with `conflict`.
+ * Every value is checked and every note is prepared in memory first, and all of them are written in
+ * one `write`. So nothing is written when a value is invalid, or when a note changed after it was
+ * read, which fails with `conflict`.
  */
 export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: DiaryTrackingSetCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
@@ -156,58 +149,40 @@ export async function diaryTrackingSetCommand(config: VaultToolsConfig, input: D
         valuesByDate.set(value.date, values);
     }
 
-    const dates = [...valuesByDate.keys()];
-    // Every note is reserved before it is read for the plan, so no other write of this process
-    // changes it between the plan and the write, and a note that another write holds fails the call
-    // before any value is written.
-    const lockPaths = dates.map((date) => {
-        const path = dailyNotePath(date);
+    const notes: PlannedNote[] = [];
+    const results = [];
 
-        return join(config.root, path);
-    });
-    const results = await withExclusiveFileWrites({
-        paths: lockPaths,
+    for (const [
+        date,
+        values,
+    ] of valuesByDate) {
+        await execution.checkpoint();
+        const note = await planNote(config, date, values, execution);
+        const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
+
+        notes.push(note);
+        results.push({
+            date,
+            path: note.path,
+            changes: note.changes,
+            ...diff,
+        });
+    }
+
+    await config.files.write({
+        writes: notes
+            .filter(({ changes }) => changes.length > 0)
+            .map(({
+                path, before, after,
+            }) => {
+                return {
+                    operation: 'replace',
+                    path,
+                    content: Buffer.from(after),
+                    expectedHash: hashContent(before),
+                };
+            }),
         execution,
-        run: async () => {
-            const notes: PlannedNote[] = [];
-
-            for (const date of dates) {
-                await execution.checkpoint();
-                const values = valuesByDate.get(date) ?? [];
-                const note = await planNote(config, date, values, execution);
-
-                notes.push(note);
-            }
-
-            const writtenNotes = [];
-
-            for (const note of notes) {
-                const diff = await createFileDiffAsync(note.path, note.before, note.after, execution);
-
-                if (note.changes.length > 0) {
-                    await updateTextFileExclusively({
-                        absolutePath: note.absolutePath,
-                        update: (current) => {
-                            if (current !== note.before) {
-                                throw new CommandError('conflict', `The daily note "${note.path}" changed while the values were written; nothing was written to it, retry`);
-                            }
-
-                            return note.after;
-                        },
-                        execution,
-                    });
-                }
-
-                writtenNotes.push({
-                    date: note.date,
-                    path: note.path,
-                    changes: note.changes,
-                    ...diff,
-                });
-            }
-
-            return writtenNotes;
-        },
     });
 
     return { notes: results };

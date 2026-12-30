@@ -83,7 +83,7 @@ export function formatTrickyDadReport({
 
     return [
         ...parts,
-        telegramExpandableBlockquote(detailLines),
+        telegramExpandableBlockquote('Details', detailLines),
     ].join('\n\n');
 }
 

@@ -4,6 +4,7 @@ import { isNumber } from 'senaev-utils/src/types/Number/Number';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { hasOwnProperty } from 'senaev-utils/src/utils/Object/hasOwnProperty/hasOwnProperty';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import WebSocket from 'ws';
 
 export type PairedCodexDevice = {
@@ -31,7 +32,7 @@ export function describeDaemonError(error: unknown): string {
 
 type DaemonMethod = 'initialize' | 'remoteControl/enable' | 'remoteControl/status/read' | 'remoteControl/client/list' | 'remoteControl/client/revoke';
 
-type DaemonRequest = (method: DaemonMethod, params: Record<string, unknown> | undefined) => Promise<unknown>;
+type DaemonRequest = (method: DaemonMethod, params: JsonObject | undefined) => Promise<unknown>;
 
 async function withDaemonRequests<T>(socketPath: string, run: (request: DaemonRequest) => Promise<T>): Promise<T> {
     // The local app server speaks WebSocket over the same Unix socket used by the pairing CLI.
@@ -49,7 +50,7 @@ async function withDaemonRequests<T>(socketPath: string, run: (request: DaemonRe
     });
     let requestId = 0;
 
-    async function request(method: DaemonMethod, params: Record<string, unknown> | undefined): Promise<unknown> {
+    async function request(method: DaemonMethod, params: JsonObject | undefined): Promise<unknown> {
         requestId += 1;
         const id = requestId;
 

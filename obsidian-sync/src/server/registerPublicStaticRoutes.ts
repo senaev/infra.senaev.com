@@ -25,6 +25,9 @@ export const PUBLIC_STATIC_PREFIX = '/public-static/';
  * vault holds private notes, so a `..` segment or a stray symlink that escaped
  * would leak all of them. It also brings ETag, Last-Modified, Range support
  * and streaming, none of which the `?file=` route has.
+ *
+ * So this is the one reader of the vault that does not use `VaultStore`: the
+ * plugin can read only from the disk. It never writes a file.
  */
 export function registerPublicStaticRoutes(server: Pick<FastifyInstance, 'register'>): void {
     // @fastify/static throws at registration if the root is missing, and the
