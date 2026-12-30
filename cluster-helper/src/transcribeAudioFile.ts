@@ -1,8 +1,8 @@
+import { GROQ_TRANSCRIPTION_URL } from 'senaev-utils/src/groq/GROQ_TRANSCRIPTION_URL';
 import { downloadFileFromTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/downloadFileFromTelegramMessage';
 
 import { GROQ_API_KEY, TG_TOKEN_SENAEV_COM_BOT } from './env';
 
-const GROQ_TRANSCRIPTION_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 const GROQ_TRANSCRIPTION_MODEL = 'whisper-large-v3-turbo';
 
 type GroqTranscriptionResult = {
