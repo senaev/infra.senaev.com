@@ -1,5 +1,6 @@
 import type { RangeTuple } from 'senaev-utils/src/types/RangeTuple';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
+import { mean } from 'senaev-utils/src/utils/Math/mean/mean';
 import { excludeRanges } from 'senaev-utils/src/utils/Ranges/excludeRanges/excludeRanges';
 import { mergeRanges } from 'senaev-utils/src/utils/Ranges/mergeRanges/mergeRanges';
 
@@ -79,7 +80,12 @@ export function planChunks({
             }
         }
 
-        const cut = best === undefined ? limit : (best.start + best.end) / 2;
+        const cut = best === undefined
+            ? limit
+            : mean([
+                best.start,
+                best.end,
+            ]);
 
         chunks.push({
             start,
