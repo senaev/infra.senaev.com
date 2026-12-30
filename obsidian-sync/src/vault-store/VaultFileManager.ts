@@ -15,6 +15,7 @@ import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
+import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
@@ -23,6 +24,8 @@ import {
 } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
+import { saveDeletionToIndex, saveWrittenFileToIndex } from '../sync-server/saveWriteToIndex';
+import type { ServerIndex } from '../sync-server/ServerIndex';
 import {
     assertByteHash, hashBytes, readFileBytes,
 } from '../vault-tools/access/vaultFiles';
@@ -103,8 +106,8 @@ function newPathOf(write: VaultWrite): RelativePath | null {
 
 /**
  * Reads and writes the vault for one feature of the service, for example the MCP tools or the
- * reminders. All features see the same files; the feature's name is only used in metrics and change
- * events. Every path is relative to the vault.
+ * reminders. All features see the same files; the feature's name is only used in metrics, logs and
+ * change events. Every path is relative to the vault.
  *
  * Created by `VaultStore`, which owns everything that the features share. A manager keeps no state
  * of its own, so two features never see different contents of one file.
@@ -112,21 +115,24 @@ function newPathOf(write: VaultWrite): RelativePath | null {
 export class VaultFileManager {
     private readonly root: AbsolutePath;
     private readonly source: VaultSource;
+    private readonly index: ServerIndex;
     private readonly fileCache: VaultFileMemoryCache;
     private readonly metrics: VaultStoreMetrics;
     private readonly notifyChange: (change: VaultChange) => void;
 
     public constructor({
-        root, source, fileCache, metrics, notifyChange,
+        root, source, index, fileCache, metrics, notifyChange,
     }: {
         root: AbsolutePath;
         source: VaultSource;
+        index: ServerIndex;
         fileCache: VaultFileMemoryCache;
         metrics: VaultStoreMetrics;
         notifyChange: (change: VaultChange) => void;
     }) {
         this.root = root;
         this.source = source;
+        this.index = index;
         this.fileCache = fileCache;
         this.metrics = metrics;
         this.notifyChange = notifyChange;
@@ -413,13 +419,16 @@ export class VaultFileManager {
     /** Always reads the disk: a write based on the memory could overwrite a change by `ob`. */
     private async readExpectedVersion({
         path, execution, expectedHash,
-    }: FileTarget & { expectedHash: string }): Promise<AbsolutePath> {
-        const { absolutePath, bytes } = await this.withExistingFile({
+    }: FileTarget & { expectedHash: string }): Promise<{ absolutePath: AbsolutePath; stats: Stats }> {
+        const {
+            absolutePath, stats, bytes,
+        } = await this.withExistingFile({
             path,
             execution,
-            run: async (currentPath) => {
+            run: async (currentPath, currentStats) => {
                 return {
                     absolutePath: currentPath,
+                    stats: currentStats,
                     bytes: await readFileBytes(currentPath, execution, Infinity),
                 };
             },
@@ -432,7 +441,10 @@ export class VaultFileManager {
             throw error;
         }
 
-        return absolutePath;
+        return {
+            absolutePath,
+            stats,
+        };
     }
 
     /** `walkDirectory` skips the symbolic links it finds, but follows one in the path of its start folder. */
@@ -541,7 +553,7 @@ export class VaultFileManager {
     }: FileTarget & { content: Uint8Array }): Promise<void> {
         const startedAt = performance.now();
 
-        await this.publishNewFile({
+        const stats = await this.publishNewFile({
             path,
             execution,
             publish: (absolutePath) => createFileIfNotExists({
@@ -550,7 +562,13 @@ export class VaultFileManager {
                 signal: execution.signal,
             }),
         });
+
         this.rememberWritten(path, content);
+        this.saveToIndex({
+            path,
+            hash: hashBytes(content),
+            stats,
+        });
         this.reportWrite({
             path,
             execution,
@@ -564,25 +582,32 @@ export class VaultFileManager {
         path, content, expectedHash, execution,
     }: FileTarget & { content: Uint8Array; expectedHash: string }): Promise<void> {
         const startedAt = performance.now();
-        const absolutePath = await this.readExpectedVersion({
+        const { absolutePath } = await this.readExpectedVersion({
             path,
             execution,
             expectedHash,
         });
+        const hash = hashBytes(content);
 
-        if (hashBytes(content) === expectedHash) {
+        if (hash === expectedHash) {
             this.rememberWritten(path, content);
             this.metrics.recordUnchangedWrite(this.source);
 
             return;
         }
 
-        await replaceFileAtomically({
+        const stats = await replaceFileAtomically({
             absolutePath,
             content,
             signal: execution.signal,
         });
+
         this.rememberWritten(path, content);
+        this.saveToIndex({
+            path,
+            hash,
+            stats,
+        });
         this.reportWrite({
             path,
             execution,
@@ -596,13 +621,18 @@ export class VaultFileManager {
         path, expectedHash, execution,
     }: FileTarget & { expectedHash: string }): Promise<void> {
         const startedAt = performance.now();
-        const absolutePath = await this.readExpectedVersion({
+        const { absolutePath } = await this.readExpectedVersion({
             path,
             execution,
             expectedHash,
         });
 
         execution.throwIfAborted();
+        saveDeletionToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+        });
         await unlink(absolutePath);
         this.fileCache.forget(path);
         this.reportWrite({
@@ -618,7 +648,7 @@ export class VaultFileManager {
         path, newPath, expectedHash, execution,
     }: FileTarget & { newPath: RelativePath; expectedHash: string }): Promise<void> {
         const createStartedAt = performance.now();
-        const oldAbsolutePath = await this.readExpectedVersion({
+        const { absolutePath: oldAbsolutePath, stats } = await this.readExpectedVersion({
             path,
             execution,
             expectedHash,
@@ -631,6 +661,11 @@ export class VaultFileManager {
             publish: (newAbsolutePath) => link(oldAbsolutePath, newAbsolutePath),
         });
         this.fileCache.forget(newPath);
+        this.saveToIndex({
+            path: newPath,
+            hash: expectedHash,
+            stats,
+        });
         this.reportWrite({
             path: newPath,
             execution,
@@ -641,6 +676,11 @@ export class VaultFileManager {
 
         const removeStartedAt = performance.now();
 
+        saveDeletionToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+        });
         await unlink(oldAbsolutePath);
         this.fileCache.forget(path);
         this.reportWrite({
@@ -653,9 +693,9 @@ export class VaultFileManager {
     }
 
     /** Runs `publish`, which must fail with `EEXIST` instead of overwriting, for a new file. */
-    private async publishNewFile({
+    private async publishNewFile<T>({
         path, execution, publish,
-    }: FileTarget & { publish: (absolutePath: AbsolutePath) => Promise<void> }): Promise<void> {
+    }: FileTarget & { publish: (absolutePath: AbsolutePath) => Promise<T> }): Promise<T> {
         const absolutePath = await prepareNewFilePath({
             root: this.root,
             relativePath: path,
@@ -663,7 +703,7 @@ export class VaultFileManager {
         });
 
         try {
-            await publish(absolutePath);
+            return await publish(absolutePath);
         } catch (error) {
             execution.throwIfAborted();
             if (isAlreadyExistsError(error)) {
@@ -672,6 +712,31 @@ export class VaultFileManager {
 
             throw error;
         }
+    }
+
+    /**
+     * `stats` must be of the contents with this `hash`, not read after the write: `ob` can already have
+     * changed the file again, and with its time in the index the quick checks would miss that change.
+     */
+    private saveToIndex({
+        path, hash, stats,
+    }: { path: RelativePath; hash: Sha256Hash; stats: Stats }): void {
+        const {
+            size, birthtime, mtime,
+        } = stats;
+
+        saveWrittenFileToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+            file: {
+                type: 'file',
+                hash,
+                size,
+                createdAt: birthtime.getTime(),
+                modifiedAt: mtime.getTime(),
+            },
+        });
     }
 
     private rememberWritten(path: RelativePath, content: Uint8Array): void {

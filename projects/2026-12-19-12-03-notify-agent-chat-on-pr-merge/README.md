@@ -33,13 +33,12 @@ It works for Claude Code. The remaining work is the same for Codex: continue at
   [`scripts/agent-chat-marker.sh`](../../scripts/agent-chat-marker.sh) reads it from
   `~/.claude/sessions/`. The format of these files is not documented, so an update of Claude Code
   can change it.
-- `codex queue --thread <thread UUID> --message <text>` (Codex CLI 0.170.0) puts a message in the
-  queue of an existing Codex session, through the running app-server daemon. It is the closest match
-  to `claude --cloud`. Not tested on a real chat yet.
+- `codex queue --thread <thread UUID> --message <text> --resume` (Codex CLI 0.170.0) puts a message
+  in the queue of an existing Codex session through the running app-server daemon and wakes the
+  session if needed. This worked in a live chat and after a restart of the Codex container.
 - `codex exec resume <thread UUID> -` adds a turn to a Codex session in a process of its own. For
   Claude Code, such a turn did not reach the live chat.
-- The Codex CLI binary holds the name `CODEX_THREAD_ID` next to the code that starts shells. So it is
-  probably in the environment of each command, with the ID of the chat; not checked yet.
+- In a live Codex chat, `CODEX_THREAD_ID` is the UUID accepted by `codex queue --thread`.
 - [Node shell](../../AGENTS.md#node-shell) runs a command on a node after approval in Telegram.
   On hetzner, `kubectl exec` reaches the containers of the workspace.
 
@@ -136,7 +135,7 @@ the same daemon.
 ### Changes after the test
 
 1. `senaev-utils/src/promptApi/chatMessageContract.ts`: the comments and the ID check are only about
-   Claude chats. The ID of a Codex chat is probably a UUID: `isUuid` exists. `codex/` pins a published
+   Claude chats. Use `isUuid` for the ID of a Codex chat. `codex/` pins a published
    `senaev-utils` from before this contract, so this is a pull request of its own, before the next one.
 2. `codex/prompt-api/`: `POST /chat-message`, as in `claude-code/prompt-api/` (`sendChatMessage.ts`,
    `registerChatMessageRoute.ts`). Share the route with Claude Code instead of a copy. The mTLS port
@@ -184,6 +183,6 @@ Step 4, after the deploy, in a new chat (an older one can still have the old set
   stopped, the message starts it.
 - ❓ A deploy that restarts cluster-helper or claude-code runs right after a merge. The workflow
   tries for about 100 seconds; is it enough?
-- ❓ Is `CODEX_THREAD_ID` the ID that `codex queue` takes, and does the live Codex chat get the
-  message?
+- ✅ `CODEX_THREAD_ID` works with `codex queue`. The chat receives messages while idle and after a
+  busy turn. `--resume` wakes the chat after a restart. See [the worklog](project-worklog.md).
 - ❓ A message can come while the Codex container restarts after a deploy. Does the queue keep it?

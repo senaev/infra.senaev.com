@@ -6,7 +6,7 @@ import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { prependReminderLine } from '../reminders/prependReminderLine';
 import { logger } from '../logger';
-import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { registerReminderRoutes } from './registerReminderRoutes';
@@ -15,7 +15,7 @@ vi.mock('../reminders/prependReminderLine', () => {
     return { prependReminderLine: vi.fn() };
 });
 
-const files = new VaultStore('/vault').createFileManagerForSource('reminders');
+const files = createTestVaultStore('/vault').createFileManagerForSource('reminders');
 const config = createVaultToolsConfig(files);
 
 let server: FastifyInstance;

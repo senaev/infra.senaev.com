@@ -2,7 +2,7 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 
 import { checkDisk } from './checkDisk';
 import { ServerIndex } from './ServerIndex';
@@ -28,7 +28,7 @@ describe('startDiskChecks', () => {
     function start() {
         return startDiskChecks({
             index,
-            files: new VaultStore('/vault').createFileManagerForSource('sync'),
+            files: createTestVaultStore('/vault').createFileManagerForSource('sync'),
         });
     }
 

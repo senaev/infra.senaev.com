@@ -23,8 +23,11 @@ vi.mock('senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite', async (orig
     return {
         ...actual,
         createFileIfNotExists: async (...args: Parameters<typeof actual.createFileIfNotExists>) => {
-            await actual.createFileIfNotExists(...args);
+            const stats = await actual.createFileIfNotExists(...args);
+
             hooks.afterPublish?.();
+
+            return stats;
         },
     };
 });

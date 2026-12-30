@@ -11,11 +11,16 @@ import {
 import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
+import { createTestVaultStore } from './createTestVaultStore.test-util';
 import type { VaultChange, VaultWrite } from './VaultFileManager';
-import { VaultStore } from './VaultStore';
 
 vi.mock('../logger', () => {
-    return { logger: { error: vi.fn() } };
+    return {
+        logger: {
+            error: vi.fn(),
+            info: vi.fn(),
+        },
+    };
 });
 
 const OLD = Buffer.from('old\n');
@@ -27,7 +32,7 @@ let vault: TestVault;
 
 async function setUp(initialFiles: Record<string, string | Uint8Array>) {
     vault = await createTestVault(initialFiles);
-    const store = new VaultStore(vault.root);
+    const store = createTestVaultStore(vault.root);
     const changes: VaultChange[] = [];
     const changedPaths: string[] = [];
 

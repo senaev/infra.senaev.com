@@ -23,8 +23,15 @@ async function main(): Promise<void> {
 
     await sync.setUp();
 
+    const index = new ServerIndex(SYNC_INDEX_PATH);
+
+    subscribeShutdown(() => index.close());
+
     // One store for the whole process: it is the only code that reads and writes the vault.
-    const store = new VaultStore(OBSIDIAN_VAULT_PATH);
+    const store = new VaultStore({
+        root: OBSIDIAN_VAULT_PATH,
+        index,
+    });
     const server = await runVaultServer(store);
 
     subscribeShutdown(() => server.close());
@@ -32,10 +39,6 @@ async function main(): Promise<void> {
     const background = startTelegramPostSyncInBackground(store);
 
     subscribeShutdown(() => background.close());
-
-    const index = new ServerIndex(SYNC_INDEX_PATH);
-
-    subscribeShutdown(() => index.close());
 
     const files = store.createFileManagerForSource('sync');
     const diskChecks = startDiskChecks({

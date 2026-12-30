@@ -1,6 +1,8 @@
 import { mkdir } from 'node:fs/promises';
 
 import Fastify, { type FastifyInstance } from 'fastify';
+import { isClaudeChatId } from 'senaev-utils/src/promptApi/chatMessageContract';
+import { registerChatMessageRoute } from 'senaev-utils/src/promptApi/registerChatMessageRoute';
 import { registerPromptApiRoutes } from 'senaev-utils/src/promptApi/registerPromptApiRoutes';
 import { requireEnv } from 'senaev-utils/src/utils/env/requireEnv/requireEnv';
 import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
@@ -10,7 +12,6 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
 import { logger } from './logger';
-import { registerChatMessageRoute } from './registerChatMessageRoute';
 import { createPromptRunner, spawnClaude } from './runClaude';
 import { createChatMessageSender } from './sendChatMessage';
 
@@ -69,6 +70,8 @@ async function main(): Promise<void> {
             timeoutMs: SEND_TIMEOUT_MS,
         }),
         logger,
+        isChatId: isClaudeChatId,
+        chatIdExample: 'session_...',
     });
 
     const healthServer = createHealthServer({

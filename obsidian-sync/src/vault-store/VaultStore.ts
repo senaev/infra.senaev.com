@@ -1,6 +1,7 @@
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 
 import { logger } from '../logger';
+import type { ServerIndex } from '../sync-server/ServerIndex';
 
 import { VaultFileManager, type VaultChange } from './VaultFileManager';
 import { VaultFileMemoryCache } from './VaultFileMemoryCache';
@@ -9,21 +10,25 @@ import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
 /**
  * The only way to the files of the vault: each feature of the service reads and writes them with its
  * own file manager. It does not decide which files a feature may see: that stays with the feature.
+ * Each write also updates the index of the sync, so a feature does not need to know about it.
  */
 export class VaultStore {
     private readonly root: AbsolutePath;
+    private readonly index: ServerIndex;
     private readonly metrics = createVaultStoreMetrics();
     private readonly fileCache = new VaultFileMemoryCache({ onRemoval: this.metrics.recordMemoryRemoval });
     private readonly listeners = new Set<(change: VaultChange) => void>();
 
-    public constructor(root: AbsolutePath) {
+    public constructor({ root, index }: { root: AbsolutePath; index: ServerIndex }) {
         this.root = root;
+        this.index = index;
     }
 
     public createFileManagerForSource(source: VaultSource): VaultFileManager {
         return new VaultFileManager({
             root: this.root,
             source,
+            index: this.index,
             fileCache: this.fileCache,
             metrics: this.metrics,
             notifyChange: (change) => {
