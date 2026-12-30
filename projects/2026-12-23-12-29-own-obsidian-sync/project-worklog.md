@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-30 08:42 — A file that changes during the reading is read again (3.2b)
+
+Before, the usual reading of a file returned the bytes even when `ob` changed the file meanwhile, so a reader could get
+half of the old text and half of the new one. Now the store reads until the size and the times are the same before and
+after the reading.
+
+Chosen by the agent:
+
+- There is no limit of attempts: the writes of `ob` are short, and a cancelled command stops the reading.
+- The reading in parts still fails instead. A download must start again from its first part, and the check of the disk
+  runs again after 5 seconds anyway.
+
 ## 2026-12-30 08:10 — The vault store will update the index
 
 Decided by the owner: the vault store updates the index with each write, for every feature and device, not only for the

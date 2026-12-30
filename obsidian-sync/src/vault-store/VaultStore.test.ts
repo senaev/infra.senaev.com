@@ -108,6 +108,30 @@ describe('VaultStore', () => {
             await expect(reading).rejects.toMatchObject({ code });
         });
 
+        it('reads the file again when another program changes it during the read', async () => {
+            const { files, execution } = await setUp({ 'note.md': OLD });
+            const notePath = vault.path('note.md');
+            const changed = Buffer.from('changed by another program\n');
+            // The first one is before the first part of the file, the second one is after it.
+            const checkpoint = vi.fn(execution.checkpoint)
+                .mockImplementationOnce(execution.checkpoint)
+                .mockImplementationOnce(() => writeFile(notePath, changed));
+
+            const options = {
+                path: 'note.md',
+                maxBytes: MAX_FILE_BYTES,
+                execution: {
+                    ...execution,
+                    checkpoint,
+                },
+            };
+            const result = await files.read(options);
+            const remembered = await files.read(options);
+
+            expect(result).toEqual(changed);
+            expect(remembered).toBe(result);
+        });
+
         it('does not follow a symbolic link', async () => {
             const { files, execution } = await setUp({ 'note.md': OLD });
             const notePath = vault.path('note.md');

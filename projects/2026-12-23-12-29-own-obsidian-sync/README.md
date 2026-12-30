@@ -141,7 +141,8 @@ the memory is always right, and a file in memory is used without looking at the 
   the index first.
 - The store tells the Telegram post sync about each change that goes through it.
 - A file that changes while it is read is not used: the store reads it again. The size and the times of the file are
-  compared before and after the reading.
+  compared before and after the reading. Only the reading in parts (downloads and the check of the disk) fails instead,
+  and its caller starts again.
 - At start, with an empty memory, the store [compares the disk with the index](#the-disk-is-compared-with-the-index). After `ob` is gone,
   nobody edits `/vault` by hand on the node while the service runs: such an edit is not seen until the
   next check and can be overwritten. Use a device or the MCP tools.
@@ -413,7 +414,7 @@ sync working. A stage starts when the one before it works in production.
     which also finds the writes by the MCP tools, Telegram and reminders.
 - [ ] 3.2 The changes and the protocol, with a [log line](#logs-of-the-server) for each event:
   - [ ] 3.2a The vault store updates the index with each write, for every feature of the service.
-  - [ ] 3.2b The vault store reads a file again when it changed during the reading.
+  - [x] 3.2b The vault store reads a file again when it changed during the reading.
   - [ ] 3.2c A device gets the list of changes and downloads files.
   - [ ] 3.2d A device sends files, folders and deletions, and the server rejects outdated ones.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
