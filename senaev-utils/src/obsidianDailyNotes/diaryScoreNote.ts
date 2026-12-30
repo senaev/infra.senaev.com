@@ -3,7 +3,7 @@ import type {
 } from 'mdast';
 
 import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from './diaryScores';
-import type { DiaryTrackingItemExplanation } from './diaryTrackingItemsMessage';
+import type { DiaryScoreExplanation } from './diaryTrackingItemsMessage';
 import {
     DiaryTrackingNoteError, isNonemptyParagraph, originalMarkdown, parsedText, readOneParagraphSection,
     readRequiredSection, readTrackingNote, readTrackingNoteTitle,
@@ -68,7 +68,7 @@ function readRatings(table: Table, strict: boolean): Map<number, Rating> {
 }
 
 /** Reads the required sections of a score note, preserving its Markdown and full-file line numbers. */
-export function parseDiaryScoreExplanation(content: string): DiaryTrackingItemExplanation {
+export function parseDiaryScoreExplanation(content: string): DiaryScoreExplanation {
     const trackingNote = readTrackingNote(content);
     const { note } = trackingNote;
     const name = readTrackingNoteTitle(trackingNote);

@@ -1,28 +1,32 @@
 import {
     describe, expect, it,
 } from 'vitest';
+import type { DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 
 import {
     formatDiaryTrackingItemsMessage, isDiaryTrackingItemButton, parseDiaryTrackingItemButton,
 } from './diaryTrackingItemsMessage';
 
-const STATE = {
+const STATE: DiaryTrackingItemsState = {
     date: '2026-12-13',
     messageId: null,
     items: [
         {
             id: 'diary_score-mood',
             name: '🙂 Mood',
+            kind: 'score',
             value: null,
         },
         {
             id: 'diary_score-energy',
             name: 'Energy',
+            kind: 'score',
             value: 6,
         },
         {
             id: 'diary_score-sleep_quality',
             name: '😴 Sleep quality',
+            kind: 'score',
             value: null,
         },
     ],
@@ -113,6 +117,7 @@ describe('formatDiaryTrackingItemsMessage', () => {
                 {
                     id: 'diary_score-mood',
                     name,
+                    kind: 'score',
                     value: 0,
                 },
             ],
@@ -130,12 +135,13 @@ describe('formatDiaryTrackingItemsMessage', () => {
     });
 
     it('fails for a score whose button data would be longer than Telegram allows', () => {
-        const longScore = {
+        const longScore: DiaryTrackingItemsState = {
             ...STATE,
             items: [
                 {
                     id: `diary_score-${'x'.repeat(50)}`,
                     name: 'Long',
+                    kind: 'score',
                     value: null,
                 },
             ],
@@ -151,11 +157,15 @@ describe('parseDiaryTrackingItemButton', () => {
         'node-shell:approve:1',
         'diary-tracking-item:',
         'diary-tracking-item:2026-12-13:',
-        'diary-tracking-item:2026-12-13:mood:',
-        'diary-tracking-item:2026-12-13:mood:11',
-        'diary-tracking-item:2026-12-13:mood:-1',
-        'diary-tracking-item:2026-12-13:mood:5.5',
-        'diary-tracking-item:2026-12-13:mood:5:extra',
+        'diary-tracking-item:2026-12-13:mood',
+        'diary-tracking-item:2026-12-13:x:mood',
+        'diary-tracking-item:2026-12-13:s:',
+        'diary-tracking-item:2026-12-13:s:mood:',
+        'diary-tracking-item:2026-12-13:s:mood:11',
+        'diary-tracking-item:2026-12-13:s:mood:-1',
+        'diary-tracking-item:2026-12-13:s:mood:5.5',
+        'diary-tracking-item:2026-12-13:s:mood:05',
+        'diary-tracking-item:2026-12-13:s:mood:5:extra',
     ])('ignores %s', (data) => {
         const press = parseDiaryTrackingItemButton(data);
 
@@ -166,7 +176,7 @@ describe('parseDiaryTrackingItemButton', () => {
 describe('isDiaryTrackingItemButton', () => {
     it.each([
         [
-            'diary-tracking-item:2026-12-13:mood:5',
+            'diary-tracking-item:2026-12-13:s:mood:5',
             true,
         ],
         [

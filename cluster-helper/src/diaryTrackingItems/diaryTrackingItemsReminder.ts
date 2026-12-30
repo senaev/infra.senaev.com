@@ -8,7 +8,7 @@ import { logger } from '../logger';
 import type { ObsidianSyncApi } from '../obsidianSyncApi';
 
 import {
-    emptyDiaryTrackingItems, formatDiaryTrackingItemsMessage, parseDiaryTrackingItemButton,
+    diaryTrackingItemButtonDate, emptyDiaryTrackingItems, formatDiaryTrackingItemsMessage, parseDiaryTrackingItemButton,
 } from './diaryTrackingItemsMessage';
 
 type Message = { text: string; replyMarkup: InlineKeyboardMarkup };
@@ -219,7 +219,28 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
         const press = parseDiaryTrackingItemButton(data);
 
         if (press === undefined) {
-            await chat.answerButton(callbackQueryId, 'Unknown button');
+            const date = data === undefined ? undefined : diaryTrackingItemButtonDate(data);
+
+            if (date === undefined) {
+                await chat.answerButton(callbackQueryId, 'Unknown button');
+
+                return;
+            }
+
+            // A keyboard drawn by an older version, whose button data has changed since: draw it again.
+            const notice = await runInOrder(date, () => refresh(date)).then(
+                () => 'This reminder was outdated and is updated now. Press the button again.',
+                (error: unknown) => {
+                    logger.error({
+                        err: wrapError(error),
+                        date,
+                    }, '❌ Failed to update an outdated diary tracking items message');
+
+                    return 'Unknown button';
+                }
+            );
+
+            await chat.answerButton(callbackQueryId, notice);
 
             return;
         }

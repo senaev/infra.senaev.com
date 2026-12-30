@@ -71,6 +71,7 @@ describe('GET /diary-tracking-items', () => {
                 {
                     id: 'diary_score-mood',
                     name: 'Mood',
+                    kind: 'score',
                     value: null,
                 },
             ],
@@ -183,6 +184,7 @@ describe('GET /diary-tracking-items/explanation', () => {
 
         expect(response.statusCode).toBe(200);
         expect(body).toEqual({
+            kind: 'score',
             name,
             description,
             keyQuestion,

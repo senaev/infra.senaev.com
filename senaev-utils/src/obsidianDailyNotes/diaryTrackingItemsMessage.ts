@@ -11,17 +11,18 @@ import type { JsonObject } from '../types/Object/JsonObject';
 /** The frontmatter property of the daily note with the id of its Telegram message. */
 export const DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY = 'telegram_diary_tracking_items_message';
 
-/** A score that the daily note has: `value` is `null` while it is empty. */
+/** An item that the daily note has: `value` is `null` while it is empty. */
 export type DiaryTrackingItemState = {
     /** The frontmatter property, e.g. `diary_score-mood`. */
     id: string;
     /** The note name of the score, e.g. `Mood`. */
     name: string;
+    kind: 'score';
     value: Integer | null;
 };
 
 /** A score definition returned by obsidian-sync. The prose preserves the note's Markdown formatting. */
-export type DiaryTrackingItemExplanation = {
+export type DiaryScoreExplanation = {
     name: string;
     description: string;
     keyQuestion: string;
@@ -29,6 +30,9 @@ export type DiaryTrackingItemExplanation = {
     ratings: string[];
     guidance: string;
 };
+
+/** What the note of an item says about it, the answer of obsidian-sync's `GET /diary-tracking-items/explanation`. */
+export type DiaryTrackingItemExplanation = { kind: 'score' } & DiaryScoreExplanation;
 
 /** The scores of a day and its message, the answer of obsidian-sync's `GET /diary-tracking-items`. */
 export type DiaryTrackingItemsState = {

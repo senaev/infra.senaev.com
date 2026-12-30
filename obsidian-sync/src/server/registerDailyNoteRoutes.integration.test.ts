@@ -81,6 +81,7 @@ describe('POST /daily-notes', () => {
         expect(state.items).toEqual([
             {
                 id: 'diary_score-mood',
+                kind: 'score',
                 name: 'Mood',
                 value: null,
             },
