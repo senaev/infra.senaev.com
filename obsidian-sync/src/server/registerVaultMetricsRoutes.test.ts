@@ -12,7 +12,7 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { logger } from '../logger';
-import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 
 import { registerVaultMetricsRoutes } from './registerVaultMetricsRoutes';
 
@@ -47,7 +47,7 @@ it('serves the scrape metrics', async () => {
     });
 
     servers.push(server);
-    const store = new VaultStore(root);
+    const store = createTestVaultStore(root);
 
     registerVaultMetricsRoutes(server, store);
     await store.createFileManagerForSource('mcp').read({
@@ -75,7 +75,7 @@ it('indicates scan failure instead of serving stale inventory as healthy', async
         loggerInstance: logger,
     });
 
-    const store = new VaultStore(root);
+    const store = createTestVaultStore(root);
 
     servers.push(server);
     registerVaultMetricsRoutes(server, store);

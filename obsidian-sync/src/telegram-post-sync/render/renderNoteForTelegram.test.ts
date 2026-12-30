@@ -2,12 +2,12 @@ import {
     describe, expect, it,
 } from 'vitest';
 
-import { VaultStore } from '../../vault-store/VaultStore';
+import { createTestVaultStore } from '../../vault-store/createTestVaultStore.test-util';
 
 import { renderNoteForTelegram } from './renderNoteForTelegram';
 
 // These notes have no images, so the vault is never read.
-const files = new VaultStore('/unused-vault').createFileManagerForSource('telegram');
+const files = createTestVaultStore('/unused-vault').createFileManagerForSource('telegram');
 
 describe('renderNoteForTelegram', () => {
     it('preserves lines within verses and paragraph spacing between verses', async () => {

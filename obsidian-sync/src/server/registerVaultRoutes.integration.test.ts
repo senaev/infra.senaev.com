@@ -16,7 +16,7 @@ import {
 
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
-import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
@@ -103,7 +103,7 @@ beforeAll(async () => {
     }) as unknown as FastifyInstance;
 
     await registerVaultServerRoutes(server, {
-        store: new VaultStore(OBSIDIAN_VAULT_PATH),
+        store: createTestVaultStore(OBSIDIAN_VAULT_PATH),
         diaryTrackingItemsWatch: {
             track: () => undefined,
         },

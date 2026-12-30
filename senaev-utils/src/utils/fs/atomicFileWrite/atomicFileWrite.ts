@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { Stats } from 'node:fs';
 import {
     chmod, constants, copyFile, link, open, rename, rm, stat,
 } from 'node:fs/promises';
@@ -95,6 +96,7 @@ async function copyFileMode({
 /**
  * Swaps the new content in with a rename, so a crash never leaves a half-written file.
  * By default the file keeps its permission bits.
+ * Returns the size and times of the written version, even if another program changes the file right after it.
  */
 export async function replaceFileAtomically({
     absolutePath, content, mode, signal,
@@ -105,7 +107,7 @@ export async function replaceFileAtomically({
     mode?: number;
     /** Cancels the write; checked before the rename, so a cancelled write leaves the file as it was. */
     signal: AbortSignal | undefined;
-}): Promise<void> {
+}): Promise<Stats> {
     const temporaryPath = await writeTemporaryFile({
         absolutePath,
         content,
@@ -121,8 +123,12 @@ export async function replaceFileAtomically({
             });
         }
 
+        const stats = await stat(temporaryPath);
+
         signal?.throwIfAborted();
         await rename(temporaryPath, absolutePath);
+
+        return stats;
     } catch (error) {
         await rm(temporaryPath, { force: true });
         throw error;
@@ -133,6 +139,7 @@ export async function replaceFileAtomically({
  * Creates the file only if nothing exists at the path, and fails with `EEXIST` otherwise.
  * `link` never overwrites, which makes "fail if it already exists" a single atomic step,
  * and the file appears with its full content at once.
+ * Returns the size and times of the written version, like `replaceFileAtomically`.
  */
 export async function createFileIfNotExists({
     absolutePath, content, signal,
@@ -141,7 +148,7 @@ export async function createFileIfNotExists({
     content: string | Uint8Array;
     /** Cancels the write; checked before the link, so a cancelled write creates nothing. */
     signal: AbortSignal | undefined;
-}): Promise<void> {
+}): Promise<Stats> {
     const temporaryPath = await writeTemporaryFile({
         absolutePath,
         content,
@@ -150,8 +157,12 @@ export async function createFileIfNotExists({
     });
 
     try {
+        const stats = await stat(temporaryPath);
+
         signal?.throwIfAborted();
         await link(temporaryPath, absolutePath);
+
+        return stats;
     } finally {
         await rm(temporaryPath, { force: true });
     }

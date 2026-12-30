@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
-import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 
 import { createVaultToolsConfig, type VaultToolsConfig } from './vaultToolsConfig';
 
@@ -37,7 +37,7 @@ export async function createTestVault(files: Record<string, string | Uint8Array>
         await writeFile(targetPath, content, 'utf8');
     }
 
-    const fileManager = new VaultStore(root).createFileManagerForSource('mcp');
+    const fileManager = createTestVaultStore(root).createFileManagerForSource('mcp');
 
     return {
         root,

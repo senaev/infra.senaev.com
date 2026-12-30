@@ -31,7 +31,10 @@ describe('checkDisk', () => {
     let index: ServerIndex;
 
     function createFiles() {
-        return new VaultStore(vault.root).createFileManagerForSource('sync');
+        return new VaultStore({
+            root: vault.root,
+            index,
+        }).createFileManagerForSource('sync');
     }
 
     function check(type: DiskCheckType, files = createFiles()): Promise<void> {

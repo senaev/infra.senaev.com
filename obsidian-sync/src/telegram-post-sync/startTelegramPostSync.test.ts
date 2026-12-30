@@ -38,12 +38,12 @@ vi.mock('./reportSyncError', () => {
     return { reportSyncError: mocks.report };
 });
 
-import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 import type { VaultChange } from '../vault-store/VaultFileManager';
 
 import { startTelegramPostSyncInBackground } from './startTelegramPostSync';
 
-const files = new VaultStore('/unused-vault').createFileManagerForSource('telegram');
+const files = createTestVaultStore('/unused-vault').createFileManagerForSource('telegram');
 const store = {
     createFileManagerForSource: () => files,
     onChange: mocks.onChange,
