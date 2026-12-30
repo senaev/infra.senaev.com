@@ -1,11 +1,12 @@
 # 2026-12-23 — Family calendar
 
-- [ ] One shared family calendar that our API and every family member can read and change.
+- [x] One shared family calendar that our API and every family member can read and change.
 
 ## Goal
 
 An event is created or deleted once, by the API or by hand, and the change appears for the whole
-family. This project covers the synchronization and the API. The user interface comes later.
+family. This project covers the synchronization and the API. There is no user interface of our own: the
+members use their calendar apps.
 
 ## Context
 
@@ -42,7 +43,7 @@ is one for each part.
 
 - [x] 1. The owner sets up Google and Vault, [see below](#setup).
 - [x] 2. cluster-helper gets the secret from Vault, subscribes to the calendar and logs each change.
-- [ ] 3. Read-only MCP tool `family-calendar-list_events` at `https://mcp.senaev.com/family-calendar`. It
+- [x] 3. Read-only MCP tool `family-calendar-list_events` at `https://mcp.senaev.com/family-calendar`. It
   lists each occurrence of the repeating events that members created.
 - [x] 4. Tools to create, change and delete events, also repeating ones:
   - [x] 4.1. Internal functions for single events and one occurrence of a repeating event
@@ -51,7 +52,7 @@ is one for each part.
   - [x] 4.3. MCP tool `family-calendar-create_event`;
   - [x] 4.4. MCP tools `family-calendar-update_event` and `family-calendar-delete_event`;
   - [x] 4.5. `family-calendar-update_event` also changes how an event repeats.
-- [ ] 5. The user interface. To be decided by the owner.
+- [x] 5. ~~The user interface.~~ The owner decided on 2026-12-30 to skip it.
 
 Not a pull request: the owner shares the calendar with the family members and tests it on their devices.
 
@@ -89,6 +90,14 @@ Of step 4: with the MCP client, on temporary events that are deleted at the end:
    the last day of the whole series. The changed occurrence keeps its own time, but gets the new title.
    Make a single event repeat.
 3. Delete one occurrence, then the series. Delete the same event a second time: the answer is `not_found`.
+
+## Result
+
+- The family shares one Google calendar, and each member can change it in their own calendar app.
+- An assistant can list, create, change and delete events, also repeating ones, with the
+  `family-calendar-*` MCP tools.
+- The morning message in the family chat lists the events of today and tomorrow with their details
+  (`cluster-helper/src/dailyOverview/`).
 
 ## Limits of step 2
 
