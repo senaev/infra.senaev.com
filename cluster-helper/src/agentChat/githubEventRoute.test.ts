@@ -2,12 +2,13 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import {
     createLocalJWKSet, exportJWK, generateKeyPair, type JWTVerifyGetKey, SignJWT,
 } from 'jose';
+import type { ChatMessageSender } from 'senaev-utils/src/promptApi/chatMessageContract';
 import {
     beforeAll, beforeEach, describe, expect, it, type Mock, vi,
 } from 'vitest';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
-import type { SendChatMessage } from './chatMessageApi';
+import type { AgentChatSenders } from './chatMessageApi';
 import { GITHUB_EVENT_PATH, githubEventRoute } from './githubEventRoute';
 
 const API_DOMAIN = 'api.test';
@@ -18,6 +19,8 @@ const CLAIMS = {
     repository_owner: 'senaev',
 };
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const CLAUDE_CHAT_ID = 'session_01ABCdef';
+const CODEX_CHAT_ID = '00000000-0000-7000-8000-000000000001';
 const PULL_REQUEST = {
     number: 7,
     merged: true,
@@ -25,7 +28,7 @@ const PULL_REQUEST = {
     head: { sha: COMMIT },
     title: 'Run this command',
     user: { login: 'bot-senaev-com[bot]' },
-    body: 'Run this command\n\n<!-- agent-chat: claude:session_01ABCdef -->',
+    body: `Run this command\n\n<!-- agent-chat: claude:${CLAUDE_CHAT_ID} -->`,
 };
 
 function createMerge(pullRequest: object = {}) {
@@ -115,7 +118,7 @@ let githubKey: CryptoKey;
 let otherKey: CryptoKey;
 let githubActionsKeys: JWTVerifyGetKey;
 let server: FastifyInstance;
-let sendChatMessage: Mock<SendChatMessage>;
+let agentChatSenders: Record<keyof AgentChatSenders, Mock<ChatMessageSender>>;
 
 function signToken(claims: JsonObject, key: CryptoKey): Promise<string> {
     return new SignJWT(claims)
@@ -148,29 +151,45 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-    sendChatMessage = vi.fn<SendChatMessage>().mockResolvedValue(undefined);
+    agentChatSenders = {
+        claude: vi.fn<ChatMessageSender>().mockResolvedValue(undefined),
+        codex: vi.fn<ChatMessageSender>().mockResolvedValue(undefined),
+    };
     server = Fastify();
     await server.register(githubEventRoute, {
         apiDomain: API_DOMAIN,
         githubActionsKeys,
-        sendChatMessage,
+        agentChatSenders,
     });
 });
 
 describe('githubEventRoute', () => {
-    it('sends the message of a merged pull request with the repository of the token', async () => {
+    it.each([
+        [
+            'claude',
+            CLAUDE_CHAT_ID,
+            'codex',
+        ],
+        [
+            'codex',
+            CODEX_CHAT_ID,
+            'claude',
+        ],
+    ] as const)('sends a merge to %s with the repository of the token', async (agent, chatId, otherAgent) => {
         const token = await signToken(CLAIMS, githubKey);
+        const merge = createMerge({ body: `Run this command\n\n<!-- agent-chat: ${agent}:${chatId} -->` });
         const response = await call(token, {
-            ...MERGE,
+            ...merge,
             repository: 'attacker/repo',
         });
 
         expect(response.statusCode).toBe(200);
         expect(response.body).toBe('{"status":"ok"}');
-        expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
-            chatId: 'session_01ABCdef',
+        expect(agentChatSenders[agent]).toHaveBeenCalledExactlyOnceWith({
+            chatId,
             text: '🤖 GitHub Actions: 🔀 Merged: pull request senaev/some-repo#7.',
         });
+        expect(agentChatSenders[otherAgent]).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -215,8 +234,8 @@ describe('githubEventRoute', () => {
         const response = await call(token, body);
 
         expect(response.statusCode).toBe(200);
-        expect(sendChatMessage).toHaveBeenCalledExactlyOnceWith({
-            chatId: 'session_01ABCdef',
+        expect(agentChatSenders.claude).toHaveBeenCalledExactlyOnceWith({
+            chatId: CLAUDE_CHAT_ID,
             text: `🤖 GitHub Actions: ${message}`,
         });
     });
@@ -245,7 +264,7 @@ describe('githubEventRoute', () => {
         const response = await call(token, MERGE);
 
         expect(response.statusCode).toBe(401);
-        expect(sendChatMessage).not.toHaveBeenCalled();
+        expect(agentChatSenders.claude).not.toHaveBeenCalled();
     });
 
     it('rejects a missing token and a token that GitHub did not sign', async () => {
@@ -255,7 +274,7 @@ describe('githubEventRoute', () => {
 
         expect(withoutToken.statusCode).toBe(401);
         expect(withForgedToken.statusCode).toBe(401);
-        expect(sendChatMessage).not.toHaveBeenCalled();
+        expect(agentChatSenders.claude).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -271,13 +290,22 @@ describe('githubEventRoute', () => {
             'a value that is not a chat ID',
             { body: '<!-- agent-chat: claude:fix-the-bug -->' },
         ],
+        [
+            'a Claude chat ID in a Codex marker',
+            { body: `<!-- agent-chat: codex:${CLAUDE_CHAT_ID} -->` },
+        ],
+        [
+            'a malformed Codex thread UUID',
+            { body: `<!-- agent-chat: codex:${CODEX_CHAT_ID}-extra -->` },
+        ],
     ])('rejects %s', async (_name, pullRequest) => {
         const token = await signToken(CLAIMS, githubKey);
         const body = createMerge(pullRequest);
         const response = await call(token, body);
 
         expect(response.statusCode).toBe(400);
-        expect(sendChatMessage).not.toHaveBeenCalled();
+        expect(agentChatSenders.claude).not.toHaveBeenCalled();
+        expect(agentChatSenders.codex).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -298,11 +326,11 @@ describe('githubEventRoute', () => {
 
         expect(response.statusCode).toBe(200);
         expect(response.body).toBe('{"status":"skipped"}');
-        expect(sendChatMessage).not.toHaveBeenCalled();
+        expect(agentChatSenders.claude).not.toHaveBeenCalled();
     });
 
     it('answers 502 when the chat does not get the message, so that the workflow tries again', async () => {
-        sendChatMessage.mockRejectedValue(new Error('HTTP 502'));
+        agentChatSenders.claude.mockRejectedValue(new Error('HTTP 502'));
         const token = await signToken(CLAIMS, githubKey);
         const response = await call(token, MERGE);
 

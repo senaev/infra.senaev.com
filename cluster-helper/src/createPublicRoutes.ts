@@ -8,7 +8,7 @@ import { TelegramUpdate, TelegramUser } from 'senaev-utils/src/utils/TelegramApi
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
-import type { SendChatMessage } from './agentChat/chatMessageApi';
+import type { AgentChatSenders } from './agentChat/chatMessageApi';
 import { githubActionsKeys } from './agentChat/githubActionsToken';
 import { githubEventRoute } from './agentChat/githubEventRoute';
 import {
@@ -113,7 +113,7 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, sendChatMessage, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, agentChatSenders, botUser, webhookSecretToken,
     familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken,
 }: {
     familyCalendarApi: FamilyCalendarToolApi;
@@ -124,7 +124,7 @@ export function createPublicRoutes({
     mediaWorkspaces: readonly ConnectedMediaWorkspace[];
     nodeCommandRequests: NodeCommandRequests;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
-    sendChatMessage: SendChatMessage;
+    agentChatSenders: AgentChatSenders;
     botUser: TelegramUser;
     webhookSecretToken: string;
 }): FastifyPluginAsync {
@@ -415,7 +415,7 @@ export function createPublicRoutes({
         await server.register(githubEventRoute, {
             apiDomain: API_DOMAIN,
             githubActionsKeys,
-            sendChatMessage,
+            agentChatSenders,
         });
     };
 }
