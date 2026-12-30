@@ -1,5 +1,25 @@
 # Worklog
 
+## 2026-12-30 16:05 — The query of a request is unknown until it is checked
+
+Decided by the owner: the code takes the query as `unknown`, checks that it is an object and then checks every field.
+Each request has one function for this, and the types describe only a checked query.
+
+## 2026-12-30 15:40 — A device sends a file (3.2d, first part)
+
+`PUT /obsidian-sync/files` saves a file when the device has seen its last version, and otherwise answers `409`. The
+comparison of the version and the write are under one lock, so of two devices that send at the same time only one wins.
+
+Chosen by the agent:
+
+- 3.2d is split into files, folders with deletions, and the reports about conflicts.
+- The contents are the body, and everything else is in the query, like in the other requests.
+- The file on the disk gets the modification time of the device, so the next check of the disk finds no difference.
+
+Checked with a real connection and a real disk: an empty file, a file of 100 MB, a Cyrillic name, an outdated version.
+
+3.2c is in production.
+
 ## 2026-12-30 15:05 — One place for all the requests, and the download stays by hash
 
 Decided by the owner:

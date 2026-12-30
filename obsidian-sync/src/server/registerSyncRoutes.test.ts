@@ -1,15 +1,20 @@
-import { rm, writeFile } from 'node:fs/promises';
+import {
+    readFile, rm, writeFile,
+} from 'node:fs/promises';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
-import type { SyncChanges } from 'senaev-utils/src/obsidianSync/SyncApi';
+import type { SyncChanges, SyncWriteResponse } from 'senaev-utils/src/obsidianSync/SyncApi';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { checkDisk } from '../sync-server/checkDisk';
+import { checkDisk, type DiskCheckType } from '../sync-server/checkDisk';
 import { ServerIndex } from '../sync-server/ServerIndex';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
@@ -83,7 +88,7 @@ describe('GET /obsidian-sync/changes', () => {
         server = Fastify();
         registerSyncRoutes(server, {
             index,
-            files: { readPart: vi.fn() },
+            files: createTestVaultStore('/vault').createFileManagerForSource('sync'),
         });
         await server.ready();
     });
@@ -230,11 +235,53 @@ describe('GET /obsidian-sync/changes', () => {
     });
 });
 
-describe('GET /obsidian-sync/files', () => {
+describe('/obsidian-sync/files', () => {
     const hash = hashContent('text');
     let vault: TestVault;
     let index: ServerIndex;
+    let files: VaultFileManager;
     let server: FastifyInstance;
+
+    function check(type: DiskCheckType): Promise<void> {
+        return checkDisk({
+            type,
+            index,
+            files,
+            execution: createCommandExecution(),
+        });
+    }
+
+    function readContents(path: RelativePath): Promise<string> {
+        const absolutePath = vault.path(path);
+
+        return readFile(absolutePath, 'utf8');
+    }
+
+    /** As another program, so the index does not know about it. */
+    function writeByOb(path: RelativePath): Promise<void> {
+        const absolutePath = vault.path(path);
+
+        return writeFile(absolutePath, 'by ob');
+    }
+
+    /** Sends the next version of `note.md`, with the changes of `query`. */
+    function put(query: Record<string, string>, body: string) {
+        return server.inject({
+            method: 'PUT',
+            url: '/obsidian-sync/files',
+            query: {
+                device: 'phone',
+                path: 'note.md',
+                stateId: index.getLastChange().stateId,
+                replacedVersion: '1',
+                createdAt: '1000',
+                modifiedAt: '1700000000123',
+                ...query,
+            },
+            headers: { 'content-type': 'application/octet-stream' },
+            body,
+        });
+    }
 
     function get(query: Record<string, string>) {
         return server.inject({
@@ -248,17 +295,11 @@ describe('GET /obsidian-sync/files', () => {
         vault = await createTestVault({ 'note.md': 'text' });
         index = new ServerIndex(':memory:');
 
-        const files = new VaultStore({
+        files = new VaultStore({
             root: vault.root,
             index,
         }).createFileManagerForSource('sync');
-
-        await checkDisk({
-            type: 'full',
-            index,
-            files,
-            execution: createCommandExecution(),
-        });
+        await check('full');
         server = Fastify();
         registerSyncRoutes(server, {
             index,
@@ -333,5 +374,190 @@ describe('GET /obsidian-sync/files', () => {
         const response = await get(query);
 
         expect(response.statusCode).toBe(400);
+    });
+
+    it('saves the next version of a file with the times of the device, and logs it', async () => {
+        const { stateId } = index.getLastChange();
+        const response = await put({}, 'new');
+        const result = response.json<SyncWriteResponse>();
+        const contents = await readContents('note.md');
+        const row = index.getRow('note.md');
+
+        expect(response.statusCode).toBe(200);
+        expect(result).toEqual({
+            result: 'saved',
+            version: 2,
+        });
+        expect(contents).toBe('new');
+        expect(row).toEqual({
+            path: 'note.md',
+            version: 2,
+            entry: {
+                type: 'file',
+                hash: hashContent('new'),
+                size: 3,
+                createdAt: 1000,
+                modifiedAt: 1_700_000_000_123,
+            },
+        });
+        expect(mocks.info).toHaveBeenLastCalledWith({
+            device: 'phone',
+            stateId,
+            replacedVersion: 1,
+            ...row,
+        }, '⬆️ Uploaded by a device');
+
+        // The disk must have the same time, otherwise it would look like a change by another program.
+        await check('quick');
+        const { version } = index.getLastChange();
+
+        expect(version).toBe(2);
+    });
+
+    it.each([
+        {
+            name: 'in a new folder with Cyrillic letters',
+            path: 'папка/new & 1.md',
+            body: 'text',
+        },
+        {
+            name: 'without contents',
+            path: 'empty.md',
+            body: '',
+        },
+        {
+            name: 'over the usual limit of a request',
+            path: 'large.png',
+            body: 'a'.repeat(2 * 1024 * 1024),
+        },
+    ])('saves a new file $name', async ({ path, body }) => {
+        const response = await put({
+            path,
+            replacedVersion: '0',
+        }, body);
+        const contents = await readContents(path);
+
+        expect(response.statusCode).toBe(200);
+        expect(contents).toBe(body);
+    });
+
+    it('saves a file again at the path of a deleted one', async () => {
+        const notePath = vault.path('note.md');
+
+        await rm(notePath);
+        await check('quick');
+
+        const response = await put({ replacedVersion: '2' }, 'new');
+        const result = response.json<SyncWriteResponse>();
+
+        expect(result).toEqual({
+            result: 'saved',
+            version: 3,
+        });
+    });
+
+    it.each([
+        {
+            name: 'an older version',
+            query: { replacedVersion: '0' },
+        },
+        {
+            name: 'another state',
+            query: { stateId: 'another' },
+        },
+    ])('changes nothing when the device knows $name', async ({ query }) => {
+        const response = await put(query, 'new');
+        const result = response.json<SyncWriteResponse>();
+        const contents = await readContents('note.md');
+        const { version } = index.getLastChange();
+
+        expect(response.statusCode).toBe(409);
+        expect(result).toEqual({ result: 'outdated' });
+        expect(contents).toBe('text');
+        expect(version).toBe(1);
+    });
+
+    it.each([
+        {
+            name: 'a changed file',
+            query: {},
+        },
+        {
+            name: 'a new file',
+            query: {
+                path: 'other.md',
+                replacedVersion: '0',
+            },
+        },
+    ])('does not overwrite $name on the disk that the index does not know yet', async ({ query }) => {
+        await writeByOb('note.md');
+        await writeByOb('other.md');
+
+        const response = await put(query, 'new');
+        const result = response.json<unknown>();
+        const contents = await readContents('note.md');
+        const otherContents = await readContents('other.md');
+
+        expect(response.statusCode).toBe(409);
+        expect(result).toMatchObject({ status: 'error' });
+        expect(contents).toBe('by ob');
+        expect(otherContents).toBe('by ob');
+    });
+
+    it('saves only one of two versions that are sent at the same time', async () => {
+        const responses = await Promise.all([
+            put({}, 'from phone'),
+            put({}, 'from mac'),
+        ]);
+        const statusCodes = responses.map(({ statusCode }) => statusCode).sort();
+        const { version } = index.getLastChange();
+
+        expect(statusCodes).toEqual([
+            200,
+            409,
+        ]);
+        expect(version).toBe(2);
+    });
+
+    it.each([
+        {
+            name: 'no device',
+            query: { device: '' },
+        },
+        {
+            name: 'a wrong version',
+            query: { replacedVersion: '-1' },
+        },
+        {
+            name: 'a wrong time',
+            query: { modifiedAt: 'today' },
+        },
+        {
+            name: 'a path that does not sync',
+            query: {
+                path: '.obsidian/workspace.json',
+                replacedVersion: '0',
+            },
+        },
+        {
+            name: 'a path outside the vault',
+            query: {
+                path: '../note.md',
+                replacedVersion: '0',
+            },
+        },
+        {
+            name: 'another spelling of a path',
+            query: {
+                path: 'a//b.md',
+                replacedVersion: '0',
+            },
+        },
+    ])('refuses to save with $name', async ({ query }) => {
+        const response = await put(query, 'new');
+        const { version } = index.getLastChange();
+
+        expect(response.statusCode).toBe(400);
+        expect(version).toBe(1);
     });
 });

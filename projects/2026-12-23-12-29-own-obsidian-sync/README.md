@@ -269,7 +269,8 @@ Plain HTTP requests under the path `/obsidian-sync/`, which has no version:
 | --- | --- |
 | `GET /changes?stateId=<id>&since=<version>` | The last change of each path after a version. Without parameters, or with another state ID: every path at once. With nothing new, it waits up to 25 s (long polling), so a change arrives almost at once |
 | `GET /files?hash=<hash>` | The contents of the file with this hash |
-| `PUT /files`, `DELETE /files` | Write or delete with the state ID and the replaced version |
+| `PUT /files?path=<path>&stateId=<id>&replacedVersion=<version>&createdAt=<ms>&modifiedAt=<ms>` | Save a file. The contents are the body |
+| `DELETE /files` | Delete with the state ID and the replaced version |
 
 Each request also has `device=<name>` in the query, for the logs. It is not a header, because a header cannot have
 letters such as Cyrillic.
@@ -287,6 +288,13 @@ enough. The MCP tools keep their 25 MB limit.
 
 When the file has changed since the device got the list, the server answers `409`, or `404` when no file has this hash
 now. The device asks for the changes again and does not compare hashes itself.
+
+A saved file has the modification time of the device also on the disk of the server. Otherwise the next check of the
+disk would take it for a change by another program. The disk cannot save another creation time, so only the index has it.
+
+A write gets `409` with `{ "result": "outdated" }` when the device has not seen the last version. It also gets `409`,
+with an error, when the disk has a change that the index does not know yet, for example by `ob`. The quick check
+finds that change within 5 seconds, and the next sync of the device gets it.
 
 ### Client, in the plugin
 
@@ -444,7 +452,10 @@ sync working. A stage starts when the one before it works in production.
   - [x] 3.2c A device receives. The requests are not registered in the service before 4.3:
     - [x] The list of changes.
     - [x] The contents of a file.
-  - [ ] 3.2d A device sends files, folders and deletions, and the server rejects outdated ones.
+  - [ ] 3.2d A device sends its changes, and the server rejects outdated ones:
+    - [x] Files.
+    - [ ] Folders and deletions.
+    - [ ] The reports about conflicts.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
 **Stage 4. Plugin client.**

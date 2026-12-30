@@ -69,6 +69,7 @@ export async function publishCodexAuth(codexHome: string, sharedAuthPath: string
             absolutePath: sharedAuthPath,
             content: await readFile(authPath),
             mode: 0o600,
+            modifiedAt: undefined,
             signal: undefined,
         });
         await linkCodexAuth(codexHome, sharedAuthPath);
