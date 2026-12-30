@@ -28,6 +28,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: write
     steps:
       - uses: actions/checkout@v5
       # Docker Hub refuses anonymous pulls from GitHub runners at times (429, "authentication
@@ -46,13 +47,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Reject stale revisions before publishing latest
+      - name: Skip the run when a newer commit replaced this revision
         if: inputs.publish_image
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)
-          test "$current" = "$GITHUB_SHA"
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            gh run cancel "$GITHUB_RUN_ID"
+            # GitHub stops the job during this wait. If it does not, fail so nothing is published.
+            sleep 300
+            exit 1
+          fi
       - name: Build image before any chart deployment
         uses: docker/build-push-action@v6
         with:

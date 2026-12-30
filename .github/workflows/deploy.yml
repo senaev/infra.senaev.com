@@ -59,6 +59,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: write
     uses: ./.github/workflows/build-service.yml
     with:
       service: ${{ matrix.name }}
