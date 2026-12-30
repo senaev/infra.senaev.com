@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { Stats } from 'node:fs';
 import {
     chmod, constants, copyFile, link, open, rename, rm, stat,
 } from 'node:fs/promises';
@@ -43,9 +44,10 @@ async function writeTemporaryFile({
     content: string | Uint8Array;
     mode: number | undefined;
     signal: AbortSignal | undefined;
-}): Promise<AbsolutePath> {
+}): Promise<{ temporaryPath: AbsolutePath; stats: Stats }> {
     signal?.throwIfAborted();
     const temporaryPath = temporaryFilePath(absolutePath);
+    let stats: Stats;
 
     // Reserve exclusively before writing: cleanup never removes another writer's file.
     const handle = await open(temporaryPath, 'wx', mode);
@@ -62,6 +64,7 @@ async function writeTemporaryFile({
             ...signal === undefined ? {} : { signal },
         });
         signal?.throwIfAborted();
+        stats = await handle.stat();
         await handle.close();
     } catch (error) {
         try {
@@ -73,7 +76,10 @@ async function writeTemporaryFile({
         throw error;
     }
 
-    return temporaryPath;
+    return {
+        temporaryPath,
+        stats,
+    };
 }
 
 /** The permission bits of an existing file, so a script stays executable after a rewrite. */
@@ -95,6 +101,7 @@ async function copyFileMode({
 /**
  * Swaps the new content in with a rename, so a crash never leaves a half-written file.
  * By default the file keeps its permission bits.
+ * Returns the size and times of the written version, even if another program changes the file right after it.
  */
 export async function replaceFileAtomically({
     absolutePath, content, mode, signal,
@@ -105,8 +112,8 @@ export async function replaceFileAtomically({
     mode?: number;
     /** Cancels the write; checked before the rename, so a cancelled write leaves the file as it was. */
     signal: AbortSignal | undefined;
-}): Promise<void> {
-    const temporaryPath = await writeTemporaryFile({
+}): Promise<Stats> {
+    const { temporaryPath, stats } = await writeTemporaryFile({
         absolutePath,
         content,
         mode,
@@ -127,12 +134,15 @@ export async function replaceFileAtomically({
         await rm(temporaryPath, { force: true });
         throw error;
     }
+
+    return stats;
 }
 
 /**
  * Creates the file only if nothing exists at the path, and fails with `EEXIST` otherwise.
  * `link` never overwrites, which makes "fail if it already exists" a single atomic step,
  * and the file appears with its full content at once.
+ * Returns the size and times of the written version, like `replaceFileAtomically`.
  */
 export async function createFileIfNotExists({
     absolutePath, content, signal,
@@ -141,8 +151,8 @@ export async function createFileIfNotExists({
     content: string | Uint8Array;
     /** Cancels the write; checked before the link, so a cancelled write creates nothing. */
     signal: AbortSignal | undefined;
-}): Promise<void> {
-    const temporaryPath = await writeTemporaryFile({
+}): Promise<Stats> {
+    const { temporaryPath, stats } = await writeTemporaryFile({
         absolutePath,
         content,
         mode: undefined,
@@ -155,4 +165,6 @@ export async function createFileIfNotExists({
     } finally {
         await rm(temporaryPath, { force: true });
     }
+
+    return stats;
 }

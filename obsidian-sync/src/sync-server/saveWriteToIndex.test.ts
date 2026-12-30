@@ -1,4 +1,6 @@
-import { access } from 'node:fs/promises';
+import {
+    access, utimes, writeFile,
+} from 'node:fs/promises';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
@@ -23,6 +25,32 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('../logger', () => {
     return { logger: mocks };
+});
+
+const hooks = vi.hoisted(() => {
+    return { afterPublish: undefined as (() => Promise<void>) | undefined };
+});
+
+vi.mock('senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite', async (original) => {
+    const actual = await original<typeof import('senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite')>();
+
+    return {
+        ...actual,
+        createFileIfNotExists: async (...args: Parameters<typeof actual.createFileIfNotExists>) => {
+            const stats = await actual.createFileIfNotExists(...args);
+
+            await hooks.afterPublish?.();
+
+            return stats;
+        },
+        replaceFileAtomically: async (...args: Parameters<typeof actual.replaceFileAtomically>) => {
+            const stats = await actual.replaceFileAtomically(...args);
+
+            await hooks.afterPublish?.();
+
+            return stats;
+        },
+    };
 });
 
 const OLD_HASH = hashContent('old');
@@ -70,6 +98,7 @@ describe('the index after a write of the store', () => {
     });
 
     afterEach(async () => {
+        hooks.afterPublish = undefined;
         index.close();
         await vault.remove();
     });
@@ -161,6 +190,54 @@ describe('the index after a write of the store', () => {
         const afterCheck = index.getLastChange();
 
         expect(afterCheck).toEqual(after);
+    });
+
+    it.each<{ vaultWrite: VaultWrite; path: RelativePath }>([
+        {
+            path: 'new.md',
+            vaultWrite: {
+                operation: 'create',
+                path: 'new.md',
+                content: NEW_CONTENT,
+            },
+        },
+        {
+            path: 'note.md',
+            vaultWrite: {
+                operation: 'replace',
+                path: 'note.md',
+                content: NEW_CONTENT,
+                expectedHash: OLD_HASH,
+            },
+        },
+    ])('lets a quick check find a change of the same size right after a $vaultWrite.operation', async ({
+        vaultWrite, path,
+    }) => {
+        const absolutePath = vault.path(path);
+        const otherText = 'NEW TEXT';
+        const otherTime = new Date('2030-01-02T03:04:05Z');
+
+        hooks.afterPublish = async () => {
+            await writeFile(absolutePath, otherText);
+            await utimes(absolutePath, otherTime, otherTime);
+        };
+
+        await write(vaultWrite);
+
+        const nameAfterWrite = getEntryName(path);
+
+        await checkDisk({
+            type: 'quick',
+            index,
+            files,
+            execution,
+        });
+
+        const nameAfterCheck = getEntryName(path);
+        const otherHash = hashContent(otherText);
+
+        expect(nameAfterWrite).toBe(NEW_HASH);
+        expect(nameAfterCheck).toBe(otherHash);
     });
 
     it('does not change for a write without changes', async () => {
