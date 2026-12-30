@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-30 21:05 — The sync state of a device in IndexedDB (4.1a, second part)
+
+The plugin can now keep what the sync remembers between its runs: the last synced entries, the texts for the next merge,
+the sent changes and the last handled change. A test with the engine shows that after a restart the device reads and
+sends only what has changed. The plugin does not use it yet.
+
+Chosen by the agent:
+
+- The library `idb` instead of the bare IndexedDB, which works with events, not promises. `fake-indexeddb` is for tests
+  only.
+- A synced path, its text and its sent change are saved together, so a crash cannot leave only a part of them.
+- All vaults of a device share one IndexedDB, so each vault gets its own database. Otherwise the test vault would mix
+  with the real one.
+
 ## 2026-12-30 18:25 — The HTTP client of the sync (4.1a, first part)
 
 The device side of the requests: it asks for the changes, downloads a file and sends a change. One test runs two devices
