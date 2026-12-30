@@ -136,7 +136,12 @@ the memory is always right, and a file in memory is used without looking at the 
 
 - An ESLint rule forbids file access elsewhere in the service, with a list of exceptions.
 - One process: the Deployment has one replica with `strategy: Recreate`, so two never run together.
-- The store tells the sync index and the Telegram post sync about each change that goes through it.
+- The store itself updates the sync index with each write, under the same lock, for every feature and device. A feature
+  knows nothing about the index. A created or changed file goes to the disk first, then to the index; a deletion goes to
+  the index first.
+- The store tells the Telegram post sync about each change that goes through it.
+- A file that changes while it is read is not used: the store reads it again. The size and the times of the file are
+  compared before and after the reading.
 - At start, with an empty memory, the store [compares the disk with the index](#the-disk-is-compared-with-the-index). After `ob` is gone,
   nobody edits `/vault` by hand on the node while the service runs: such an edit is not seen until the
   next check and can be overwritten. Use a device or the MCP tools.
@@ -180,6 +185,9 @@ trusted for long. Until then:
 - **A reader can get the old text with the new time of a file,** when the file was read less than a second
   before `ob` changed it. Then the Telegram post sync misses that edit until the next one. Accepted by the
   owner: it is rare, and it ends with `ob`.
+- **`ob` writes into the file itself,** not into a temporary file, so a reader can meet a half-written file. Two equal
+  readings of the size and the times do not exclude it when `ob` pauses in the middle of a write. The next scan finds the
+  final contents.
 - **A scan every 5 seconds** compares size and `mtime` of all files with the index, to find the changes by
   `ob` and send them to the moved devices. It reads only changed files. A file watcher is not enough:
   it misses changes of files that the service has replaced (see `watchVaultForNoteChanges.ts`).
@@ -230,8 +238,8 @@ alert. A file that disappears while the service runs is a deletion by `ob`. A fi
 is lost, because `ob` runs only inside this container. There is no check at each read: the scan every 5 seconds finds
 the same. `ob` starts only after the first full check, and there is no full check every hour.
 
-Until 3.2, a file that `ob` or an MCP tool deletes less than 5 seconds before the service stops is taken as lost at the
-next start, so a device would send it back. In 3.2, the deletions by the service itself go to the index at once.
+A file that `ob` deletes less than 5 seconds before the service stops is taken as lost at the next start, so a device would
+send it back. This ends with `ob`. Until 3.2a, the same is true for the deletions by the service itself.
 
 ### Protocol
 
@@ -403,8 +411,11 @@ sync working. A stage starts when the one before it works in production.
   - [x] 3.1c The check of the whole disk: full, or quick for the time while `ob` runs. Not used yet.
   - [x] 3.1d The service uses it: the volume for the index, the full check at start and the quick one every 5 seconds,
     which also finds the writes by the MCP tools, Telegram and reminders.
-- [ ] 3.2 The protocol, with a [log line](#logs-of-the-server) for each event. Deletions by the MCP tools go to the
-  index first.
+- [ ] 3.2 The changes and the protocol, with a [log line](#logs-of-the-server) for each event:
+  - [ ] 3.2a The vault store updates the index with each write, for every feature of the service.
+  - [ ] 3.2b The vault store reads a file again when it changed during the reading.
+  - [ ] 3.2c A device gets the list of changes and downloads files.
+  - [ ] 3.2d A device sends files, folders and deletions, and the server rejects outdated ones.
 - [ ] 3.3 Metrics, dashboard rows and alerts.
 
 **Stage 4. Plugin client.**

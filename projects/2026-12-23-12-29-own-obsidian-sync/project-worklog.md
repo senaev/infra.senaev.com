@@ -1,5 +1,20 @@
 # Worklog
 
+## 2026-12-30 08:10 — The vault store will update the index
+
+Decided by the owner: the vault store updates the index with each write, for every feature and device, not only for the
+MCP tools. The store already locks the files of a write, so the index changes under the same lock. The check every 5
+seconds stays only for the changes by `ob`.
+
+Asked by the owner: is a file checked again after it was read? Yes, in both ways to read a file. But only the reading in
+parts (downloads and the check of the disk) refuses a file that changed meanwhile. The usual reading only does not keep
+it in memory, and still returns the bytes, which can be half-written, because `ob` writes into the file itself. Suggested
+by the agent: read the file again (3.2b).
+
+Checked in production after 3.1d: the first full check took 10.9 seconds and added 4,408 files and folders, `ob` started
+after it, no restarts, no failed checks. The service uses 0.14 of a core, before it was 0.05, most likely because of the
+quick check every 5 seconds.
+
 ## 2026-12-29 21:20 — The service checks the disk (3.1d)
 
 The service keeps the index in `/sync-state`, a new folder on hetzner next to the vault. It makes a full check at start
