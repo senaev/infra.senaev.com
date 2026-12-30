@@ -6,13 +6,13 @@ inputs:
     description: Telegram bot token
     required: true
   status:
-    description: Job status, anything other than "success" is reported as an error
+    description: Job status, "success", "skipped" or "cancelled"; anything else is reported as an error
     required: true
   title:
     description: Message body in Telegram HTML, shown between the status icon and the run link
     required: true
   link_text:
-    description: Anchor text of the run link, defaults to "success" or "error"
+    description: Anchor text of the run link, defaults to "success", "skipped" or "error"
     required: false
     default: ''
   chat_id:
@@ -37,13 +37,20 @@ runs:
           exit 1
         fi
 
-        if [ "$STATUS" = "success" ]; then
-          STATUS_ICON="✅"
-          STATUS_TEXT="success"
-        else
-          STATUS_ICON="❌"
-          STATUS_TEXT="error"
-        fi
+        case "$STATUS" in
+          success)
+            STATUS_ICON="✅"
+            STATUS_TEXT="success"
+            ;;
+          skipped|cancelled)
+            STATUS_ICON="⏭️"
+            STATUS_TEXT="skipped"
+            ;;
+          *)
+            STATUS_ICON="❌"
+            STATUS_TEXT="error"
+            ;;
+        esac
 
         RUN_URL="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
         TEXT="${STATUS_ICON} ${TITLE} <a href=\"${RUN_URL}\">${LINK_TEXT:-$STATUS_TEXT}</a>"
