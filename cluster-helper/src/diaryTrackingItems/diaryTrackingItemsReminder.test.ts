@@ -481,10 +481,35 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            data: `diary-tracking-item:${DATE}:s:mood:11`,
+            data: 'diary-tracking-item:',
         });
 
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Unknown button');
+        expect(chat.edit).not.toHaveBeenCalled();
+        expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        // The button data before the kind letter was added.
+        `diary-tracking-item:${DATE}:mood:8`,
+        `diary-tracking-item:${DATE}:s:mood:11`,
+    ])('draws the message of the day again for the unreadable button %s and sets nothing', async (data) => {
+        const { vault, reminder } = setUpDay({
+            messageId: 77,
+            mood: null,
+            energy: 4,
+        });
+
+        await reminder.pressButton({
+            id: 'press-1',
+            data,
+        });
+
+        const state = vault.state();
+        const redrawn = formatDiaryTrackingItemsMessage(state, undefined);
+
+        expect(chat.edit).toHaveBeenCalledExactlyOnceWith(77, redrawn);
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'This reminder was outdated and is updated now. Press the button again.');
         expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
 

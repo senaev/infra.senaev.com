@@ -1,4 +1,4 @@
-import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
+import { type DateString, isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import {
     DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
@@ -186,6 +186,13 @@ function parseValue(kind: ItemKind, text: string): DiaryTrackingItemState['value
 /** Whether the button belongs to a diary tracking items message. */
 export function isDiaryTrackingItemButton(data: string | undefined): data is string {
     return data?.startsWith(DIARY_TRACKING_ITEM_CALLBACK_PREFIX) === true;
+}
+
+/** The day of a button of a diary tracking items message, also of one that cannot be read otherwise. */
+export function diaryTrackingItemButtonDate(data: string): DateString | undefined {
+    const [date] = data.slice(DIARY_TRACKING_ITEM_CALLBACK_PREFIX.length).split(':');
+
+    return isDateString(date) ? date : undefined;
 }
 
 /** The pressed button of a diary tracking items message, or `undefined` for another or a malformed button. */
