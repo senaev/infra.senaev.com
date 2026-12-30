@@ -3,15 +3,14 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import Fastify, { type FastifyInstance } from 'fastify';
-import { registerChatMessageRoute } from 'senaev-utils/src/promptApi/registerChatMessageRoute';
 import { registerPromptApiRoutes } from 'senaev-utils/src/promptApi/registerPromptApiRoutes';
 import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServer';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { CLUSTER_HELPER } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
-import { isUuid } from 'senaev-utils/src/utils/String/Uuid/Uuid';
 
+import { chatMessageRoute } from './chatMessageRoute';
 import { logger } from './logger';
 import { createPromptRunner, spawnCodex } from './runCodex';
 import { createChatMessageSender } from './sendChatMessage';
@@ -64,16 +63,13 @@ async function main(): Promise<void> {
         runPrompt: promptRunner,
         logger,
     });
-    registerChatMessageRoute({
-        server,
+    server.register(chatMessageRoute, {
         sendChatMessage: createChatMessageSender({
             spawnCodex,
             timeoutMs: SEND_TIMEOUT_MS,
             daemonSocket: join(codexHome, 'app-server-control', 'app-server-control.sock'),
         }),
         logger,
-        isChatId: isUuid,
-        chatIdExample: '<thread UUID>',
     });
 
     const healthServer = createHealthServer({
