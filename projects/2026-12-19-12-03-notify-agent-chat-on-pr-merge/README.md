@@ -1,9 +1,9 @@
 # Notify the agent chat when its pull request is approved, merged or deployed
 
-- [ ] When a pull request is approved, merged or deployed, send a message to the Claude Code or Codex chat that opened it.
+- [x] When a pull request is approved, merged or deployed, send a message to the Claude Code or Codex chat that opened it.
 
-Codex received all five GitHub messages in the chat that opened PR #713. The live Claude Code
-recheck after the shared route deployed is pending. See [the worklog](project-worklog.md).
+It works for both agents, also for the checks and the Codex review of a pull request. See
+[the worklog](project-worklog.md).
 
 ## Goal
 
@@ -108,7 +108,7 @@ recheck after the shared route deployed is pending. See [the worklog](project-wo
     workflow (PR [#624](https://github.com/senaev/infra.senaev.com/pull/624)). Codex can also stay
     silent, so an agent still needs a time limit. Tested with a real pull request, which also changed
     the wording of all messages (PR [#672](https://github.com/senaev/infra.senaev.com/pull/672)).
-14. The same for Codex: [Messages to Codex chats](#messages-to-codex-chats).
+14. ✅ The same for Codex: [Messages to Codex chats](#messages-to-codex-chats).
 
 ## Messages to Codex chats
 
@@ -143,9 +143,12 @@ the same daemon.
 4. ✅ Print `<!-- agent-chat: codex:<ID> -->` from `scripts/agent-chat-marker.sh`. The script change
    merged after the cluster-helper rollout.
    [PR #713](https://github.com/senaev/infra.senaev.com/pull/713/changes)
-5. Apply the same waiting guidance to both agents in `AGENTS.md`.
-6. Verify both agents in live chats. The Codex chat received the checks, review, approval, merge,
-   and deploy messages for PR #713. The Claude Code recheck is pending.
+5. ✅ Apply the same waiting guidance to both agents in `AGENTS.md`.
+   [PR #714](https://github.com/senaev/infra.senaev.com/pull/714/changes)
+6. ✅ Verify both agents in live chats. The Codex chat received the checks, review, approval, merge,
+   and deploy messages for PR #713. The Claude Code chat that opened
+   [PR #715](https://github.com/senaev/infra.senaev.com/pull/715/changes) received the review message
+   after the change of the routing, which is the same for all events.
 
 ## Verification
 
@@ -178,8 +181,10 @@ Step 4, after the deploy, in a new chat (an older one can still have the old set
 
 - ✅ A message while the chat is busy joins the running turn. When the process of the chat is
   stopped, the message starts it.
-- ❓ A deploy that restarts cluster-helper or claude-code runs right after a merge. The workflow
-  tries for about 100 seconds; is it enough?
+- ✅ A deploy can restart cluster-helper or an agent while a message is on its way. The workflow tries
+  for about 100 seconds, and that was enough so far: the messages about the deploys of #672 and #705,
+  which restarted cluster-helper, arrived. A longer outage loses the message.
 - ✅ `CODEX_THREAD_ID` works with `codex queue`. The chat receives messages while idle and after a
   busy turn. `--resume` wakes the chat after a restart. See [the worklog](project-worklog.md).
-- ❓ A message can come while the Codex container restarts after a deploy. Does the queue keep it?
+- Not tested: a message during the restart of the Codex container. `/chat-message` then answers with
+  an error, and the same retries of the workflow cover it.

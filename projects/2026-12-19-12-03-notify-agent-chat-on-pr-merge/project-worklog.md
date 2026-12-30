@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-30 11:17 — Claude Code chats still get their messages; project done
+
+Since the deploy of #711, cluster-helper chooses the agent by the marker. No Claude Code chat had a
+message after that, so a Claude Code chat opened PR #715 as the test and got:
+
+```
+🤖 GitHub Actions: 👌 Codex found no problems: pull request senaev/infra.senaev.com#715, commit c79fafd1.
+```
+
+All events use the same routing, so one message is enough for this check. It was the last open step
+of the project.
+
 ## 2026-12-30 10:49 — All five GitHub notifications reach the originating Codex chat
 
 PR #713 used the marker printed by its updated script in a live Codex chat. The Codex review and
