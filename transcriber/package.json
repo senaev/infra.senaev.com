@@ -5,6 +5,7 @@
   "type": "commonjs",
   "main": "src/index.ts",
   "dependencies": {
+    "fastify": "5.12.6",
     "senaev-utils": "file:../senaev-utils",
     "sherpa-onnx-node": "2.0.4"
   }
