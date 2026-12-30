@@ -75,7 +75,6 @@ export type SyncWriteResponse =
 export type SyncApi = {
     /** `null` asks for every path. */
     getChanges: (after: SyncLastHandledChange | null) => Promise<SyncChanges>;
-    /** The current contents, which can be newer than the change that the device knows. */
-    readFile: (path: RelativePath) => Promise<Uint8Array>;
+    readContent: (hash: Sha256Hash) => Promise<Uint8Array>;
     write: (request: SyncWriteRequest) => Promise<SyncWriteResponse>;
 };

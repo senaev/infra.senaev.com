@@ -65,12 +65,12 @@ export function createMemorySyncServer(): MemorySyncServer {
                         .sort((a, b) => a.version - b.version),
                 });
             },
-            readFile: (path) => {
-                const entry = changes.get(path)?.entry;
-                const content = entry?.type === 'file' ? contents.get(entry.hash) : undefined;
+            readContent: (hash) => {
+                const content = contents.get(hash);
+                const isCurrent = [...changes.values()].some(({ entry }) => entry.type === 'file' && entry.hash === hash);
 
-                if (content === undefined) {
-                    const error = new Error(`The server has no file ${path}`);
+                if (content === undefined || !isCurrent) {
+                    const error = new Error(`The server has no content with the hash ${hash}`);
 
                     return Promise.reject(error);
                 }

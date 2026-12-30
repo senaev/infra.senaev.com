@@ -1,15 +1,25 @@
+import { rm, writeFile } from 'node:fs/promises';
+
 import Fastify, { type FastifyInstance } from 'fastify';
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import type { SyncChanges } from 'senaev-utils/src/obsidianSync/SyncApi';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
+import { checkDisk } from '../sync-server/checkDisk';
 import { ServerIndex } from '../sync-server/ServerIndex';
+import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
 import { registerSyncRoutes } from './registerSyncRoutes';
 
 const mocks = vi.hoisted(() => {
-    return { info: vi.fn() };
+    return {
+        info: vi.fn(),
+        warn: vi.fn(),
+    };
 });
 
 vi.mock('../logger', () => {
@@ -71,7 +81,10 @@ describe('GET /obsidian-sync/changes', () => {
         saveFolder('a');
         saveFolder('b');
         server = Fastify();
-        registerSyncRoutes(server, index);
+        registerSyncRoutes(server, {
+            index,
+            files: { readPart: vi.fn() },
+        });
         await server.ready();
     });
 
@@ -211,6 +224,112 @@ describe('GET /obsidian-sync/changes', () => {
             },
         },
     ])('refuses $name', async ({ query }) => {
+        const response = await get(query);
+
+        expect(response.statusCode).toBe(400);
+    });
+});
+
+describe('GET /obsidian-sync/files', () => {
+    const hash = hashContent('text');
+    let vault: TestVault;
+    let index: ServerIndex;
+    let server: FastifyInstance;
+
+    function get(query: Record<string, string>) {
+        return server.inject({
+            method: 'GET',
+            url: '/obsidian-sync/files',
+            query,
+        });
+    }
+
+    beforeEach(async () => {
+        vault = await createTestVault({ 'note.md': 'text' });
+        index = new ServerIndex(':memory:');
+
+        const files = new VaultStore({
+            root: vault.root,
+            index,
+        }).createFileManagerForSource('sync');
+
+        await checkDisk({
+            type: 'full',
+            index,
+            files,
+            execution: createCommandExecution(),
+        });
+        server = Fastify();
+        registerSyncRoutes(server, {
+            index,
+            files,
+        });
+        mocks.info.mockClear();
+        mocks.warn.mockClear();
+    });
+
+    afterEach(async () => {
+        await server.close();
+        index.close();
+        await vault.remove();
+    });
+
+    it('sends the file with this hash, and logs the device and the file', async () => {
+        const response = await get({
+            device: 'phone',
+            hash,
+        });
+        const row = index.getRow('note.md');
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toBe('text');
+        expect(mocks.info).toHaveBeenCalledWith({
+            device: 'phone',
+            ...row,
+        }, '⬇️ Downloaded by a device');
+    });
+
+    it('never sends other contents than the asked ones', async () => {
+        const notePath = vault.path('note.md');
+
+        await writeFile(notePath, 'new!');
+
+        const response = await get({
+            device: 'phone',
+            hash,
+        });
+
+        expect(response.statusCode).toBe(409);
+        expect(mocks.info).not.toHaveBeenCalled();
+        expect(mocks.warn).toHaveBeenCalledOnce();
+    });
+
+    it('answers 404 for a file that is gone from the disk', async () => {
+        const notePath = vault.path('note.md');
+
+        await rm(notePath);
+
+        const response = await get({
+            device: 'phone',
+            hash,
+        });
+
+        expect(response.statusCode).toBe(404);
+    });
+
+    it('answers 404 for a hash that no file has', async () => {
+        const response = await get({
+            device: 'phone',
+            hash: hashContent('other'),
+        });
+
+        expect(response.statusCode).toBe(404);
+    });
+
+    it.each([
+        { hash },
+        { device: 'phone' },
+    ])('refuses a request with only %o', async (query) => {
         const response = await get(query);
 
         expect(response.statusCode).toBe(400);

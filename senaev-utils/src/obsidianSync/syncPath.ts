@@ -1,7 +1,6 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 
-import { downloadFile } from './downloadFile';
 import { getMergeType } from './getMergeType';
 import { hashFileContent } from './hashFileContent';
 import { areSameEntries, type ClientPathPlan } from './planSync';
@@ -125,11 +124,7 @@ export async function syncPath({
                 path,
                 hash: target.hash,
             })
-            : await downloadFile({
-                readServerFile: server.readFile,
-                path,
-                hash: target.hash,
-            });
+            : await server.readContent(target.hash);
 
         if (content === null) {
             return 'repeat_later';

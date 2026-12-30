@@ -268,7 +268,7 @@ Plain HTTP requests under the path `/obsidian-sync/`, which has no version:
 | Request | Purpose |
 | --- | --- |
 | `GET /changes?stateId=<id>&since=<version>` | The last change of each path after a version. Without parameters, or with another state ID: every path at once. With nothing new, it waits up to 25 s (long polling), so a change arrives almost at once |
-| `GET /files?path=<path>` | The current contents of a file |
+| `GET /files?hash=<hash>` | The contents of the file with this hash |
 | `PUT /files`, `DELETE /files` | Write or delete with the state ID and the replaced version |
 
 Each request also has `device=<name>` in the query, for the logs. It is not a header, because a header cannot have
@@ -280,14 +280,13 @@ keeps the token in a header, and needs no reconnect protocol.
 A move is a delete plus a create, and the contents are sent again. Not sending them would be only an optimization,
 so the owner skipped it for now.
 
-**File size has no limit.** A download is not a stream: the server reads the whole file before it sends anything, and
-reads it again when it changed meanwhile, so a device never gets a half-written file. A phone also holds a whole file in memory
+**File size has no limit.** A download is not a stream: the server reads the whole file and compares its hash before it
+sends anything, so a device never gets other contents than it asked for. A phone also holds a whole file in memory
 while it syncs, so a file of some hundred MB can fail there. The owner accepts this: the alert for files over 10 MB is
 enough. The MCP tools keep their 25 MB limit.
 
-A file can change after the device got the list. So the device compares the hash of the downloaded file with the list,
-and does not save another version. When the file is deleted, or is not one that syncs, the server answers `404`. In
-both cases the device asks for the changes again.
+When the file has changed since the device got the list, the server answers `409`, or `404` when no file has this hash
+now. The device asks for the changes again and does not compare hashes itself.
 
 ### Client, in the plugin
 
