@@ -3,6 +3,8 @@ import type { DateString } from '../types/Time/DateString/DateString';
 import { isPositiveInteger, type PositiveInteger } from '../types/Number/PositiveInteger';
 import type { JsonObject } from '../types/Object/JsonObject';
 
+import type { DiaryCheckExplanation } from './diaryCheckNote';
+
 /**
  * The evening Telegram message that asks for today's diary tracking items. cluster-helper sends and edits
  * it; obsidian-sync keeps its id in the daily note and reports the changes of that note.
@@ -13,13 +15,14 @@ export const DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY = 'telegram_diary_tracking_it
 
 /** An item that the daily note has: `value` is `null` while it is empty. */
 export type DiaryTrackingItemState = {
-    /** The frontmatter property, e.g. `diary_score-mood`. */
+    /** The frontmatter property, e.g. `diary_check-cold_shower` or `diary_score-mood`. */
     id: string;
-    /** The note name of the score, e.g. `Mood`. */
+    /** The label of a check or the note name of a score, e.g. `Mood`. */
     name: string;
-    kind: 'score';
-    value: Integer | null;
-};
+} & (
+    | { kind: 'check'; value: boolean | null }
+    | { kind: 'score'; value: Integer | null }
+);
 
 /** A score definition returned by obsidian-sync. The prose preserves the note's Markdown formatting. */
 export type DiaryScoreExplanation = {
@@ -32,14 +35,16 @@ export type DiaryScoreExplanation = {
 };
 
 /** What the note of an item says about it, the answer of obsidian-sync's `GET /diary-tracking-items/explanation`. */
-export type DiaryTrackingItemExplanation = { kind: 'score' } & DiaryScoreExplanation;
+export type DiaryTrackingItemExplanation =
+    | { kind: 'check' } & DiaryCheckExplanation
+    | { kind: 'score' } & DiaryScoreExplanation;
 
-/** The scores of a day and its message, the answer of obsidian-sync's `GET /diary-tracking-items`. */
+/** The checks and scores of a day and its message, the answer of obsidian-sync's `GET /diary-tracking-items`. */
 export type DiaryTrackingItemsState = {
     date: DateString;
     /** The id of the Telegram message, or `null` when there is none. */
     messageId: PositiveInteger | null;
-    /** The scores that the daily note has, empty when there is no daily note. */
+    /** The checks and then the scores that the daily note has, empty when there is no daily note. */
     items: DiaryTrackingItemState[];
 };
 

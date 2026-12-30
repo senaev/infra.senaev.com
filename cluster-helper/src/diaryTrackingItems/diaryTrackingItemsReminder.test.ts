@@ -1,6 +1,8 @@
 import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
-import type { DiaryTrackingItemExplanation, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
+import type {
+    DiaryTrackingItemExplanation, DiaryTrackingItemState, DiaryTrackingItemsState,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -36,12 +38,13 @@ function createFakeVault(initial: DiaryTrackingItemsState) {
         setDiaryTrackingItem: vi.fn<DiaryTrackingItemsVault['setDiaryTrackingItem']>(({ id, value }) => {
             state = {
                 ...state,
-                items: state.items.map((score) => score.id === id
+                // obsidian-sync refuses a value of another kind; the reminder sends only the values of its buttons.
+                items: state.items.map((item) => item.id === id
                     ? {
-                        ...score,
+                        ...item,
                         value,
-                    }
-                    : score),
+                    } as DiaryTrackingItemState
+                    : item),
             };
 
             return Promise.resolve();
@@ -316,7 +319,7 @@ describe('pressButton', () => {
         });
         expect(keyboard).toHaveLength(4);
         expect(keyboard?.[0]?.[0]?.text).toBe('Mood');
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Score cleared');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Cleared');
     });
 
     it('updates an outdated message instead of explaining or clearing a score that is already set', async () => {
@@ -332,7 +335,7 @@ describe('pressButton', () => {
         });
 
         expect(chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard[0]?.[0]?.text).toBe('✅ Mood: 8/10');
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'This score is already set');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'This item is already set');
         expect(vault.getDiaryTrackingItemExplanation).not.toHaveBeenCalled();
         expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
@@ -469,7 +472,7 @@ describe('pressButton', () => {
         });
 
         expect(chat.edit).not.toHaveBeenCalled();
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'No explanation is available for this score');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'No explanation is available for this item');
     });
 
     it('answers a malformed button and changes nothing', async () => {

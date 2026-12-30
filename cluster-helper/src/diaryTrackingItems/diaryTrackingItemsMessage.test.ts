@@ -1,10 +1,10 @@
 import {
     describe, expect, it,
 } from 'vitest';
-import type { DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
+import type { DiaryTrackingItemState, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 
 import {
-    formatDiaryTrackingItemsMessage, isDiaryTrackingItemButton, parseDiaryTrackingItemButton,
+    formatDiaryTrackingItemsMessage, formatDiaryTrackingValue, isDiaryTrackingItemButton, parseDiaryTrackingItemButton,
 } from './diaryTrackingItemsMessage';
 
 const STATE: DiaryTrackingItemsState = {
@@ -149,6 +149,90 @@ describe('formatDiaryTrackingItemsMessage', () => {
 
         expect(() => formatDiaryTrackingItemsMessage(longScore, undefined)).toThrow('longer than 64 bytes');
     });
+
+    it('asks an empty check with Yes and No, and shows a set check with its answer on a button that clears it', () => {
+        const checks: DiaryTrackingItemState[] = [
+            {
+                id: 'diary_check-wake_up_consistently',
+                name: '⏰ Wake up consistently',
+                kind: 'check',
+                value: null,
+            },
+            {
+                id: 'diary_check-cold_shower',
+                name: '🚿 Cold shower',
+                kind: 'check',
+                value: true,
+            },
+            {
+                id: 'diary_check-do_not_smoke',
+                name: 'Do not smoke',
+                kind: 'check',
+                value: false,
+            },
+        ];
+        const { replyMarkup } = formatDiaryTrackingItemsMessage({
+            ...STATE,
+            items: checks,
+        }, undefined);
+        const buttons = replyMarkup.inline_keyboard.flat().map((button) => {
+            const press = 'callback_data' in button ? parseDiaryTrackingItemButton(button.callback_data) : undefined;
+            const pressed = press?.kind === 'value' ? press.value : press?.kind;
+
+            return `${button.text} → ${press?.id} ${pressed}`;
+        });
+
+        expect(buttons).toEqual([
+            '⏰ Wake up consistently → diary_check-wake_up_consistently name',
+            '✅ Yes → diary_check-wake_up_consistently true',
+            '❌ No → diary_check-wake_up_consistently false',
+            '✅ Cold shower → diary_check-cold_shower null',
+            '❌ Do not smoke → diary_check-do_not_smoke null',
+        ]);
+        expect(replyMarkup.inline_keyboard[1]).toHaveLength(2);
+    });
+
+    it('shows the key question and the criteria of a check', () => {
+        const { text } = formatDiaryTrackingItemsMessage(STATE, {
+            kind: 'check',
+            name: '🚿 Cold shower',
+            keyQuestion: 'Did I take a cold shower?',
+            criteria: '- Done: a shower that is not hot.',
+        });
+        const expected = [
+            '**Diary tracking, 2026\\-12\\-13:**',
+            '# 🚿 Cold shower',
+            '**Key question:** Did I take a cold shower?',
+            '## Criteria\n\n- Done: a shower that is not hot.',
+        ].join('\n\n');
+
+        expect(text).toBe(expected);
+    });
+});
+
+describe('formatDiaryTrackingValue', () => {
+    it.each([
+        [
+            null,
+            'Cleared',
+        ],
+        [
+            true,
+            '✅ Yes',
+        ],
+        [
+            false,
+            '❌ No',
+        ],
+        [
+            7,
+            '✅ 7',
+        ],
+    ] as const)('tells %s as "%s"', (value, expected) => {
+        const notice = formatDiaryTrackingValue(value);
+
+        expect(notice).toBe(expected);
+    });
 });
 
 describe('parseDiaryTrackingItemButton', () => {
@@ -166,6 +250,9 @@ describe('parseDiaryTrackingItemButton', () => {
         'diary-tracking-item:2026-12-13:s:mood:5.5',
         'diary-tracking-item:2026-12-13:s:mood:05',
         'diary-tracking-item:2026-12-13:s:mood:5:extra',
+        'diary-tracking-item:2026-12-13:s:mood:true',
+        'diary-tracking-item:2026-12-13:c:cold_shower:1',
+        'diary-tracking-item:2026-12-13:c:cold_shower:yes',
     ])('ignores %s', (data) => {
         const press = parseDiaryTrackingItemButton(data);
 
