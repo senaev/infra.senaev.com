@@ -5,6 +5,7 @@
   "type": "commonjs",
   "main": "src/index.ts",
   "dependencies": {
-    "senaev-utils": "file:../senaev-utils"
+    "senaev-utils": "file:../senaev-utils",
+    "sherpa-onnx-node": "2.0.4"
   }
 }
