@@ -474,7 +474,11 @@ sync working. A stage starts when the one before it works in production.
 
 - [ ] 4.1 The engine in the plugin, for notes and attachments. Tested on a separate test vault with a
   local server:
-  - [ ] 4.1a The engine, with the settings and the status.
+  - [ ] 4.1a The engine, with the settings and the status:
+    - [x] The HTTP client of the server, tested with the real routes. Not used yet.
+    - [ ] The sync state in IndexedDB.
+    - [ ] The files and folders of the vault.
+    - [ ] The sync runs in the plugin, with the settings and the status.
   - [ ] 4.1b The command "Open sync log".
 - [ ] 4.2 `.obsidian/`.
 - [ ] 4.3 The public route and the token. The owner adds the token to Vault.
