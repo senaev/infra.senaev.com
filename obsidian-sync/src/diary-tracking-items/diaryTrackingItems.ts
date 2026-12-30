@@ -1,18 +1,21 @@
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
-import type { Integer } from 'senaev-utils/src/types/Number/Integer';
+import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { parseDiaryCheckExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryCheckNote';
 import { parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import { DiaryTrackingNoteError } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingNote';
 import {
     DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemExplanation, type DiaryTrackingItemState,
     type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
-import { readDiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import {
+    type DiaryTrackingItem, type DiaryTrackingValue, readDiaryTrackingValue,
+} from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
@@ -44,7 +47,7 @@ async function readDailyNoteFrontmatter({
     return parseNoteFrontmatter(content) ?? {};
 }
 
-/** The scores that the daily note of `date` has, with their values, and the id of its message. */
+/** The checks and scores that the daily note of `date` has, with their values, and the id of its message. */
 export async function readDiaryTrackingItemsState({
     config, date, execution,
 }: {
@@ -67,35 +70,53 @@ export async function readDiaryTrackingItemsState({
     }
 
     const source = await readDailyContentSource(config, execution);
-    const items = readTrackingItems(source);
-    const scores: DiaryTrackingItemState[] = [];
+    const items: DiaryTrackingItemState[] = [];
 
-    for (const item of items) {
-        if (item.kind !== 'score') {
+    for (const item of readTrackingItems(source)) {
+        const value = readDiaryTrackingValue(item, frontmatter);
+
+        // `undefined`: the item was not expected that day.
+        if (value === undefined) {
             continue;
         }
 
-        const value = readDiaryTrackingValue(item, frontmatter);
+        const { id, name } = item;
 
-        // `undefined`: the score was not expected that day.
-        if (value !== undefined) {
-            scores.push({
-                id: item.id,
-                name: item.name,
+        items.push(item.kind === 'check'
+            ? {
+                id,
+                name,
+                kind: 'check',
+                value: isBoolean(value) ? value : null,
+            }
+            : {
+                id,
+                name,
                 kind: 'score',
                 value: isNumber(value) ? value : null,
             });
-        }
     }
 
     return {
         date,
         messageId: readDiaryTrackingItemsMessageId(frontmatter),
-        items: scores,
+        items,
     };
 }
 
-/** The explanation in the note that defines the score with this id. */
+function parseExplanation(kind: DiaryTrackingItem['kind'], content: string): DiaryTrackingItemExplanation {
+    return kind === 'check'
+        ? {
+            kind,
+            ...parseDiaryCheckExplanation(content),
+        }
+        : {
+            kind,
+            ...parseDiaryScoreExplanation(content),
+        };
+}
+
+/** The explanation in the note that defines the check or score with this id. */
 export async function readDiaryTrackingItemExplanation({
     config, id, execution,
 }: {
@@ -104,15 +125,15 @@ export async function readDiaryTrackingItemExplanation({
     execution: CommandExecution;
 }) {
     const source = await readDailyContentSource(config, execution);
-    const score = readTrackingItems(source).find((item) => item.kind === 'score' && item.id === id);
+    const item = readTrackingItems(source).find((candidate) => candidate.id === id);
 
-    if (score === undefined) {
+    if (item === undefined) {
         return undefined;
     }
 
     const content = await readTextIfExists({
         files: config.files,
-        path: score.notePath,
+        path: item.notePath,
         execution,
     });
 
@@ -121,17 +142,12 @@ export async function readDiaryTrackingItemExplanation({
     }
 
     try {
-        const explanation: DiaryTrackingItemExplanation = {
-            kind: 'score',
-            ...parseDiaryScoreExplanation(content),
-        };
-
-        return { explanation };
+        return { explanation: parseExplanation(item.kind, content) };
     } catch (error) {
         if (error instanceof DiaryTrackingNoteError) {
             return {
                 error,
-                notePath: score.notePath,
+                notePath: item.notePath,
             };
         }
 
@@ -156,14 +172,17 @@ export async function readDiaryTrackingItemsMessageIdOfDay({
     return readDiaryTrackingItemsMessageId(frontmatter);
 }
 
-/** Sets a score of the daily note of `date`, or clears it with `null`. Only a score that the daily note has can be set. */
+/**
+ * Sets a check or score of the daily note of `date`, or clears it with `null`. Only an item that the
+ * daily note has can be set, and only to a value of its kind.
+ */
 export async function setDiaryTrackingItem({
     config, date, id, value, execution,
 }: {
     config: VaultToolsConfig;
     date: DateString;
     id: string;
-    value: Integer | null;
+    value: DiaryTrackingValue;
     execution: CommandExecution;
 }): Promise<void> {
     const state = await readDiaryTrackingItemsState({
@@ -172,7 +191,7 @@ export async function setDiaryTrackingItem({
         execution,
     });
 
-    if (!state.items.some((score) => score.id === id)) {
+    if (!state.items.some((item) => item.id === id)) {
         throw invalidArguments(`"${id}" is not a diary tracking item of ${date}`);
     }
 
