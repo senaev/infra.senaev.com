@@ -6,14 +6,13 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { parseBearerToken } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import { isUuid } from 'senaev-utils/src/utils/String/Uuid/Uuid';
 
-import type { SendChatMessage } from './chatMessageApi';
+import type { AgentChatSenders } from './chatMessageApi';
 import { verifyGithubActionsToken } from './githubActionsToken';
 import { type AgentChatEvent, readForwardedEvent } from './readForwardedEvent';
 
 export const GITHUB_EVENT_PATH = '/github/event';
-
-const CLAUDE_CHAT_PREFIX = 'claude:';
 
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
@@ -23,17 +22,38 @@ const MESSAGE_PREFIX = '🤖 GitHub Actions:';
 export type GithubEventRouteOptions = {
     apiDomain: string;
     githubActionsKeys: JWTVerifyGetKey;
-    sendChatMessage: SendChatMessage;
+    agentChatSenders: AgentChatSenders;
 };
 
-function parseChatId(agentChat: string): string | undefined {
-    if (!agentChat.startsWith(CLAUDE_CHAT_PREFIX)) {
+function parseAgentChat(agentChat: string): {
+    agent: keyof AgentChatSenders;
+    chatId: string;
+} | undefined {
+    const [
+        agent,
+        chatId,
+        extra,
+    ] = agentChat.split(':');
+
+    if (chatId === undefined || extra !== undefined) {
         return undefined;
     }
 
-    const chatId = agentChat.slice(CLAUDE_CHAT_PREFIX.length);
+    if (agent === 'claude' && isClaudeChatId(chatId)) {
+        return {
+            agent,
+            chatId,
+        };
+    }
 
-    return isClaudeChatId(chatId) ? chatId : undefined;
+    if (agent === 'codex' && isUuid(chatId)) {
+        return {
+            agent,
+            chatId,
+        };
+    }
+
+    return undefined;
 }
 
 /**
@@ -64,7 +84,7 @@ function formatCommit(commit: unknown): string {
  * `readForwardedEvent`. The repository comes from the token, not from the body.
  */
 export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = (instance, {
-    apiDomain, githubActionsKeys, sendChatMessage,
+    apiDomain, githubActionsKeys, agentChatSenders,
 }, done) => {
     instance.post<{ Body: unknown }>(GITHUB_EVENT_PATH, { constraints: { host: apiDomain } }, async (request, reply) => {
         const token = parseBearerToken(request.headers.authorization);
@@ -97,16 +117,17 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
         const {
             event, pullRequestNumber, commit, agentChat,
         } = agentChatEvent;
-        const chatId = parseChatId(agentChat);
+        const chat = parseAgentChat(agentChat);
 
-        if (chatId === undefined || !isPositiveInteger(pullRequestNumber)) {
+        if (chat === undefined || !isPositiveInteger(pullRequestNumber)) {
             return reply.code(400).send({ error: 'Wrong agent chat or pull request number' });
         }
 
+        const { agent, chatId } = chat;
         const message = EVENT_MESSAGES[event](`pull request ${repository}#${pullRequestNumber}${formatCommit(commit)}`);
 
         try {
-            await sendChatMessage({
+            await agentChatSenders[agent]({
                 chatId,
                 text: `${MESSAGE_PREFIX} ${message}`,
             });
@@ -114,6 +135,7 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
             request.log.error({
                 repository,
                 event,
+                agent,
                 error: stringifyUnknownError(error),
             }, '❌ Could not tell the agent chat about a GitHub event');
 
@@ -123,6 +145,7 @@ export const githubEventRoute: FastifyPluginCallback<GithubEventRouteOptions> = 
         request.log.info({
             repository,
             event,
+            agent,
         }, '✉️ Told the agent chat about a GitHub event');
 
         return reply.send({ status: 'ok' });

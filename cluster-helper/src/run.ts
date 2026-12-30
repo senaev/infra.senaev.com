@@ -164,7 +164,10 @@ export async function run(): Promise<void> {
         mediaWorkspaces,
         nodeCommandRequests,
         diaryTrackingItemsReminder,
-        sendChatMessage: createSendChatMessage(claudeCodeClient),
+        agentChatSenders: {
+            claude: createSendChatMessage(claudeCodeClient),
+            codex: createSendChatMessage(codexClient),
+        },
         botUser,
         webhookSecretToken,
     });
