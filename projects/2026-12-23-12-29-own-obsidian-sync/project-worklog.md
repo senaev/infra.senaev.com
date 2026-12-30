@@ -6,6 +6,10 @@ Decided by the owner: the path is `/obsidian-sync/` instead of `/sync/v1/`, with
 the path has the word "blobs". It came from git, so the agent changed it to `contents`, the word that our code uses.
 Nobody calls these requests yet, so nothing else changes.
 
+Decided by the owner: no separate host `sync.senaev.com`. The requests use the existing `api.senaev.com`. Traefik can
+send one path of a host to another service, so `/obsidian-sync/` goes directly to `obsidian-sync`, and the other paths
+still go to `cluster-helper`.
+
 ## 2026-12-30 11:20 — A device downloads a file (3.2c, second part)
 
 `GET /obsidian-sync/contents/<hash>` finds the path in the index by the hash and sends the file.

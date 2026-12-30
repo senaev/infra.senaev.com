@@ -117,7 +117,7 @@ are well known:
 Obsidian + Senaev Personal Tools (each device)
         │ HTTPS, shared bearer token
         ▼
-Traefik (hetzner), host sync.senaev.com, only /obsidian-sync/
+Traefik (hetzner), existing host api.senaev.com, only /obsidian-sync/
         │ mTLS, the existing port 8443
         ▼
 obsidian-sync
