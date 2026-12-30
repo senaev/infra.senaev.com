@@ -402,7 +402,8 @@ Alerts to Telegram: a file over 10 MB, failed logins, repeated sync errors, and,
 difference between the disk and the index. Also a conflict that
 [kept something twice](../../senaev-utils/src/obsidianSync/README.md#when-something-is-kept-twice), from the first
 moved device on, also while `ob` runs: it comes from our own merge. Any other merge has a log and a metric, but no
-alert.
+alert. One more alert comes when the disk checks fail for 10 minutes, because then the devices do not get the changes
+that `ob` writes.
 
 The alert `obsidian-vault-file-too-large` exists with a limit of 4.5 MB, because Obsidian Sync rejects
 files over 5 MB. It changes to 10 MB (with `OVERSIZE_THRESHOLD_BYTES` in `vaultInventory.ts`) only when
@@ -465,9 +466,9 @@ sync working. A stage starts when the one before it works in production.
     - [x] Files.
     - [x] Folders and deletions.
     - [x] The reports about conflicts, in the log. Their alert is a part of 3.3.
-- [ ] 3.3 Metrics, dashboard rows and alerts. Failed logins come with the token in 4.3:
+- [x] 3.3 Metrics, dashboard rows and alerts. Failed logins come with the token in 4.3:
   - [x] 3.3a The metrics of the requests, the conflicts and the disk checks.
-  - [ ] 3.3b The dashboard rows and the alerts.
+  - [x] 3.3b The dashboard rows and the alerts.
 
 **Stage 4. Plugin client.**
 

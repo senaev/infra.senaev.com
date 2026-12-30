@@ -131,6 +131,41 @@ spec:
           annotations:
             summary: "Obsidian vault telemetry unavailable or stale"
             description: "Vault inventory scanning or metrics scraping has failed for more than five minutes."
+        # See "When something is kept twice" in senaev-utils/src/obsidianSync/README.md.
+        - alert: obsidian-sync-kept-twice
+          expr: |
+            sum by (device) (
+              increase(obsidian_sync_conflicts_total{namespace="{{ .Release.Namespace }}", kept_twice="true"}[10m])
+            ) > 0
+          labels:
+            severity: warning
+            route: senaev-com-alerts
+          annotations:
+            summary: "A sync conflict on {{`{{ $labels.device }}`}} kept something twice, files: {{`{{ $value }}`}}"
+            description: "Remove the lines or the conflicted copy that you do not need. The paths are in the logs of obsidian-sync: Conflict resolved by a device."
+        # A device tries a failed change again in each sync, so a problem that stays is counted many times.
+        - alert: obsidian-sync-requests-failing
+          expr: |
+            sum by (device, action) (
+              increase(obsidian_sync_requests_total{namespace="{{ .Release.Namespace }}", result="failed"}[15m])
+            ) > 5
+          labels:
+            severity: warning
+            route: senaev-com-alerts
+          annotations:
+            summary: "Sync of {{`{{ $labels.device }}`}} fails: {{`{{ $labels.action }}`}}, {{`{{ $value }}`}} times in 15 minutes"
+            description: "The errors and the paths are in the logs of obsidian-sync."
+        - alert: obsidian-sync-disk-checks-failing
+          expr: |
+            sum(increase(obsidian_sync_disk_checks_total{namespace="{{ .Release.Namespace }}", result="failed"}[10m])) > 0
+            unless sum(increase(obsidian_sync_disk_checks_total{namespace="{{ .Release.Namespace }}", result="done"}[10m])) > 0
+          for: 2m
+          labels:
+            severity: warning
+            route: senaev-com-alerts
+          annotations:
+            summary: "The sync server cannot compare the vault with its index for 10 minutes"
+            description: "The devices do not get the changes that Obsidian Sync writes. The error is in the logs of obsidian-sync."
     - name: node-connectivity
       rules:
         {{- range .Values.mediaWorkspaces }}
