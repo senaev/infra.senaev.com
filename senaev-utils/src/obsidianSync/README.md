@@ -93,6 +93,17 @@ sees usual changes:
 - It renames a file to `… (Conflicted copy)`. Now the copy is a usual new file, and the old path is free for the
   server version.
 
+## When a device syncs
+
+One sync always goes in both directions. It starts:
+
+- when Obsidian starts;
+- after a change on the device;
+- after an answer to the waiting request, or after 40 seconds without one;
+- 10 seconds after a sync that failed or left something unfinished, for example a file that the user was typing in.
+
+Two syncs never run at the same time. Changes during a sync lead to one more sync after it.
+
 ## Reconciliation
 
 For each path the device compares three states: **local**, **server** and **last synced**.

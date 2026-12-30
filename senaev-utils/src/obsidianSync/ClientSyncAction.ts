@@ -12,5 +12,7 @@ export type ClientSyncAction =
     | { type: 'conflict_resolved'; path: RelativePath; result: SyncConflictReport['result'] }
     /** The server already had a newer version, so the device gets it and tries again. */
     | { type: 'upload_outdated'; path: RelativePath }
-    | { type: 'connection_lost' | 'connection_restored' }
-    | { type: 'failed'; path: RelativePath | null; message: string };
+    | { type: 'failed'; path: RelativePath; message: string }
+    /** Nothing can be synced now, e.g. because there is no connection. */
+    | { type: 'interrupted'; message: string }
+    | { type: 'resumed' };

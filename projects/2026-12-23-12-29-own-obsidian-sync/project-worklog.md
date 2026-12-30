@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-30 21:40 — The loop that decides when to sync (4.1a)
+
+`startSyncLoop` runs the sync engine again and again: after an edit on the device, after a change on the server, and
+after a failure. The plugin does not use it yet.
+
+Chosen by the agent:
+
+- Only one sync runs at a time. Edits made during it lead to one more sync after it.
+- After a failure, or when a file could not be synced, the next try comes after 10 seconds, or earlier after an edit.
+- The device waits 40 seconds at most for the answer to its waiting request, longer than the 25 seconds of the server.
+  A phone that changes the network can lose the answer without an error.
+- The actions `connection_lost` and `connection_restored` are now `interrupted`, with the message, and `resumed`. The
+  reason is not always the connection.
+
 ## 2026-12-30 21:30 — A separate request waits for the next change (4.1a)
 
 `GET /obsidian-sync/changes` now always answers at once. The waiting is a new request, `GET /obsidian-sync/next-change`.

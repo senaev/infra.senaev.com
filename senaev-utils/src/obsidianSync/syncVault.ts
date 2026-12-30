@@ -64,8 +64,8 @@ function mustDeletionWait(plan: ClientPathPlan, unfinishedPlans: ClientPathPlan[
     });
 }
 
-/** Returns whether it must be repeated at once: after a conflict, or when the server had newer changes. */
-async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boolean> {
+/** Returns the unfinished paths, or that it must be repeated: after a conflict, or when the server had newer changes. */
+async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<RelativePath[] | 'repeat_now'> {
     const {
         fileSystem, syncState, onAction,
     } = device;
@@ -127,7 +127,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
 
     // The resolved conflicts are usual changes now, so the plan is made again.
     if (isRepeatNeeded) {
-        return true;
+        return 'repeat_now';
     }
 
     for (const plan of plans) {
@@ -152,14 +152,16 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<boo
         await syncState.writeLastHandledChange(lastChange);
     }
 
-    return isRepeatNeeded;
+    return isRepeatNeeded ? 'repeat_now' : unfinishedPlans.map(({ path }) => path);
 }
 
-/** One sync of the whole vault. What it cannot finish stays for the next one. */
-export async function syncVault(device: ClientDevice, server: SyncApi): Promise<void> {
-    let isRepeatNeeded = true;
+/** One sync of the whole vault. Returns the paths that it could not finish. They stay for the next one. */
+export async function syncVault(device: ClientDevice, server: SyncApi): Promise<RelativePath[]> {
+    let result: RelativePath[] | 'repeat_now' = 'repeat_now';
 
-    while (isRepeatNeeded) {
-        isRepeatNeeded = await syncVaultOnce(device, server);
+    while (result === 'repeat_now') {
+        result = await syncVaultOnce(device, server);
     }
+
+    return result;
 }
