@@ -1,5 +1,5 @@
 import type { SyncFile } from 'senaev-utils/src/obsidianSync/SyncApi';
-import { isSyncedFile } from 'senaev-utils/src/obsidianSync/syncedPaths';
+import { isSyncedFile, isSyncedFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
@@ -29,6 +29,61 @@ function logSavedPath({
     }, message);
 }
 
+function getFoldersNotInIndex(index: ServerIndex, folders: RelativePath[]): RelativePath[] {
+    return folders.filter((folder) => index.getRow(folder)?.entry.type !== 'folder');
+}
+
+function createFolderChange(path: RelativePath) {
+    return {
+        path,
+        entry: { type: 'folder' as const },
+    };
+}
+
+function saveDeletion(write: IndexWrite): void {
+    const { index, path } = write;
+
+    index.saveChanges([
+        {
+            path,
+            entry: { type: 'deleted' },
+        },
+    ]);
+    logSavedPath(write, '🗑️ Deleted by the service');
+}
+
+/** After the store has created the folder, also with new parent folders. */
+export function saveNewFolderToIndex({
+    index, path, source,
+}: IndexWrite): void {
+    if (!isSyncedFolder(path)) {
+        return;
+    }
+
+    const newFolders = getFoldersNotInIndex(index, [
+        ...getFolders(path),
+        path,
+    ]);
+    const changes = newFolders.map(createFolderChange);
+
+    index.saveChanges(changes);
+
+    for (const folder of newFolders) {
+        logSavedPath({
+            index,
+            path: folder,
+            source,
+        }, '🆕 Created by the service');
+    }
+}
+
+/** Before the store removes the folder, like `saveDeletionToIndex`. */
+export function saveFolderDeletionToIndex(write: IndexWrite): void {
+    if (isSyncedFolder(write.path)) {
+        saveDeletion(write);
+    }
+}
+
 /** After the store has created or changed the file, also with new folders. */
 export function saveWrittenFileToIndex({
     index, path, source, file,
@@ -39,15 +94,11 @@ export function saveWrittenFileToIndex({
 
     const known = index.getRow(path)?.entry;
     const isKnownFile = known?.type === 'file';
-    const newFolders = getFolders(path).filter((folder) => index.getRow(folder)?.entry.type !== 'folder');
+    const folders = getFolders(path);
+    const newFolders = getFoldersNotInIndex(index, folders);
 
     index.saveChanges([
-        ...newFolders.map((folder) => {
-            return {
-                path: folder,
-                entry: { type: 'folder' as const },
-            };
-        }),
+        ...newFolders.map(createFolderChange),
         {
             path,
             entry: {
@@ -75,17 +126,7 @@ export function saveWrittenFileToIndex({
 
 /** Before the store removes the file, so a file that is in the index and not on the disk was lost, not deleted. */
 export function saveDeletionToIndex(write: IndexWrite): void {
-    const { index, path } = write;
-
-    if (!isSyncedFile(path)) {
-        return;
+    if (isSyncedFile(write.path)) {
+        saveDeletion(write);
     }
-
-    index.saveChanges([
-        {
-            path,
-            entry: { type: 'deleted' },
-        },
-    ]);
-    logSavedPath(write, '🗑️ Deleted by the service');
 }

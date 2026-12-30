@@ -269,6 +269,83 @@ describe('the index after a write of the store', () => {
         expect(after).toEqual(before);
     });
 
+    it('has a new folder with its parents at once, and its deletion', async () => {
+        const folder = {
+            path: 'a/b',
+            execution,
+        };
+
+        await files.createFolder(folder);
+
+        const created = [
+            getEntryName('a'),
+            getEntryName('a/b'),
+        ];
+        const afterCreate = index.getLastChange();
+
+        await check();
+
+        const afterCreateCheck = index.getLastChange();
+
+        await files.deleteFolder(folder);
+
+        const deleted = [
+            getEntryName('a'),
+            getEntryName('a/b'),
+        ];
+        const afterDelete = index.getLastChange();
+
+        await check();
+
+        const afterDeleteCheck = index.getLastChange();
+
+        expect(created).toEqual([
+            'folder',
+            'folder',
+        ]);
+        expect(afterCreateCheck).toEqual(afterCreate);
+        expect(deleted).toEqual([
+            'folder',
+            'deleted',
+        ]);
+        expect(afterDeleteCheck).toEqual(afterDelete);
+    });
+
+    it('keeps a folder with a file that is not synced', async () => {
+        await write({
+            operation: 'create',
+            path: 'a/.hidden',
+            content: NEW_CONTENT,
+        });
+        await check();
+
+        const before = index.getLastChange();
+        const deleting = files.deleteFolder({
+            path: 'a',
+            execution,
+        });
+
+        await expect(deleting).rejects.toMatchObject({ code: 'conflict' });
+
+        const after = index.getLastChange();
+
+        expect(after).toEqual(before);
+    });
+
+    it('does not take an existing file for a new folder', async () => {
+        const before = index.getLastChange();
+        const creating = files.createFolder({
+            path: 'note.md',
+            execution,
+        });
+
+        await expect(creating).rejects.toMatchObject({ code: 'already_exists' });
+
+        const after = index.getLastChange();
+
+        expect(after).toEqual(before);
+    });
+
     it('has a deletion before the file is removed', async () => {
         const saveChanges = vi.spyOn(index, 'saveChanges').mockImplementation(() => {
             throw new Error('Broken index');
