@@ -28,11 +28,11 @@ type ValueButton = { value: boolean | Integer; text: string };
 const CHECK_VALUES: ValueButton[] = [
     {
         value: true,
-        text: '✅ Yes',
+        text: 'Yes',
     },
     {
         value: false,
-        text: '❌ No',
+        text: 'No',
     },
 ];
 
