@@ -1,6 +1,6 @@
 import type { Stats } from 'node:fs';
 import {
-    link, lstat, readdir, stat, unlink,
+    link, lstat, mkdir, readdir, rmdir, stat, unlink,
 } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
@@ -25,7 +25,9 @@ import {
 } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
-import { saveDeletionToIndex, saveWrittenFileToIndex } from '../sync-server/saveWriteToIndex';
+import {
+    saveDeletionToIndex, saveFolderDeletionToIndex, saveNewFolderToIndex, saveWrittenFileToIndex,
+} from '../sync-server/saveWriteToIndex';
 import type { ServerIndex } from '../sync-server/ServerIndex';
 import {
     assertByteHash, hashBytes, readFileBytes,
@@ -363,6 +365,44 @@ export class VaultFileManager {
             this.fileCache.forget(path);
             throw error;
         }
+    }
+
+    /** Also creates its missing parent folders. Fails with `already_exists` when something is at the path. */
+    public async createFolder({ path, execution }: FileTarget): Promise<void> {
+        assertPlainPath(path);
+        await this.publishNewFile({
+            path,
+            execution,
+            publish: (absolutePath) => mkdir(absolutePath),
+        });
+        saveNewFolderToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+        });
+    }
+
+    /** Fails with `not_found` when there is no such folder, and with `conflict` when something is in it. */
+    public async deleteFolder({ path, execution }: FileTarget): Promise<void> {
+        assertPlainPath(path);
+        const absolutePath = await this.assertFolder({
+            path,
+            execution,
+        });
+        // Not `listFolder`: it leaves out the symbolic links.
+        const names = await readdir(absolutePath);
+
+        execution.throwIfAborted();
+        if (names.length > 0) {
+            throw new CommandError('conflict', `Folder "${path}" is not empty`);
+        }
+
+        saveFolderDeletionToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+        });
+        await rmdir(absolutePath);
     }
 
     /**
