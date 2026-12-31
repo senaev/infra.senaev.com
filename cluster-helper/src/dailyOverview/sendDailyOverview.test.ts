@@ -76,9 +76,9 @@ describe('sendDailyOverview', () => {
 
         const sections = [
             '### Сегодня',
-            '📅 **10:50–11:30 Dentist**',
+            '- 📅 **10:50–11:30 Dentist**',
             '### Завтра',
-            '📅 **Весь день: Trip**',
+            '- 📅 **Весь день: Trip**',
         ].join('\n\n');
 
         expect(createTelegramRichMessage.mock.calls[0]?.[0].markdown).toContain(sections);
