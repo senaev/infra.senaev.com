@@ -9,15 +9,17 @@ import {
     CodexSpawner, createPromptRunner, parseCodexEvents,
 } from './runCodex';
 
-const WEATHER_REQUEST: PromptApiRequest = {
-    prompt: 'Weather in Madrid?',
-    jsonSchema: undefined,
-    sessionId: undefined,
-};
 const X_REQUEST: PromptApiRequest = {
     prompt: 'x',
     jsonSchema: undefined,
     sessionId: undefined,
+    model: undefined,
+    reasoningEffort: undefined,
+    toolsEnabled: true,
+};
+const WEATHER_REQUEST: PromptApiRequest = {
+    ...X_REQUEST,
+    prompt: 'Weather in Madrid?',
 };
 
 // The events of `codex exec --json` 0.170.0, shortened.
@@ -151,8 +153,8 @@ describe('createPromptRunner', () => {
             spawnCodex: spawn,
             timeoutMs: 1000,
         })({
+            ...X_REQUEST,
             prompt: 'PR #1 was merged',
-            jsonSchema: undefined,
             sessionId: '019b2f6e-5c4d-7a10-9e3b-2f1c0d8a6b42',
         }, signal);
 
@@ -178,9 +180,8 @@ describe('createPromptRunner', () => {
             spawnCodex: spawn,
             timeoutMs: 1000,
         })({
-            prompt: 'x',
+            ...X_REQUEST,
             jsonSchema: { type: 'object' },
-            sessionId: undefined,
         }, signal);
         const [
             flag,
@@ -200,6 +201,45 @@ describe('createPromptRunner', () => {
         const schemaFileExists = existsSync(schemaFile);
 
         expect(schemaFileExists).toBe(false);
+    });
+
+    it('runs the model and effort of the request in the read-only sandbox without tools', async () => {
+        const { fake, spawn } = createFakeCodex();
+        const run = createPromptRunner({
+            spawnCodex: spawn,
+            timeoutMs: 1000,
+        })({
+            ...X_REQUEST,
+            model: 'gpt-6-luna',
+            reasoningEffort: 'low',
+            toolsEnabled: false,
+        }, signal);
+
+        fake.close(SUCCESS, '', 0);
+
+        await expect(run).resolves.toMatchObject({ isError: false });
+        expect(fake.args).toEqual([
+            'exec',
+            '--json',
+            '--skip-git-repo-check',
+            '--sandbox',
+            'read-only',
+            '--config',
+            'approval_policy="never"',
+            '--config',
+            'web_search="disabled"',
+            '--config',
+            'shell_environment_policy.inherit="none"',
+            '--disable',
+            'apps',
+            '--disable',
+            'plugins',
+            '--model',
+            'gpt-6-luna',
+            '--config',
+            'model_reasoning_effort="low"',
+            '-',
+        ]);
     });
 
     it('reports the end of stderr when the run fails without events', async () => {
