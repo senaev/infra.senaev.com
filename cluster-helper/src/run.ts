@@ -179,18 +179,18 @@ export async function run(): Promise<void> {
         botUser,
         webhookSecretToken,
         // Fast and cheap models first; each next provider answers when the one before fails,
-        // is busy or runs out of time.
+        // is busy or runs out of time. Claude Code goes first for now, to test it in production.
         trickyDadLlmProviders: [
-            createPromptApiLlmProvider({
-                name: 'codex',
-                promptApi: codexPromptApi,
-                model: 'gpt-6-luna',
-                reasoningEffort: 'low',
-            }),
             createPromptApiLlmProvider({
                 name: 'claude-code',
                 promptApi: claudePromptApi,
                 model: 'haiku',
+                reasoningEffort: 'low',
+            }),
+            createPromptApiLlmProvider({
+                name: 'codex',
+                promptApi: codexPromptApi,
+                model: 'gpt-6-luna',
                 reasoningEffort: 'low',
             }),
             OPENROUTER_PROVIDER,
