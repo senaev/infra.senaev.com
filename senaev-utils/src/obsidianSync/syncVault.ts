@@ -1,5 +1,6 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
+import { stringifyUnknownError } from '../utils/Error/stringifyUnknownError/stringifyUnknownError';
 
 import { hashFileContent } from './hashFileContent';
 import {
@@ -109,7 +110,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<Rel
             onAction({
                 type: 'failed',
                 path: plan.path,
-                message: error instanceof Error ? error.message : 'Unknown error',
+                message: stringifyUnknownError(error),
             });
         }
     }

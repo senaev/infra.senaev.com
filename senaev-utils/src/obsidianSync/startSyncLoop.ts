@@ -3,6 +3,7 @@ import { MILLISECONDS_IN_SECOND } from '../types/Time/const';
 import type { Milliseconds } from '../types/Time/Milliseconds';
 import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 import { abortableTimeout } from '../utils/Abort/abortableTimeout/abortableTimeout';
+import { stringifyUnknownError } from '../utils/Error/stringifyUnknownError/stringifyUnknownError';
 
 import { syncVault } from './syncVault';
 import type { ClientDevice } from './ClientDevice';
@@ -84,7 +85,7 @@ export function startSyncLoop({
             try {
                 await syncAndWait(pause.signal);
             } catch (error) {
-                const message = error instanceof Error ? error.message : 'Unknown error';
+                const message = stringifyUnknownError(error);
 
                 if (!isInterrupted) {
                     isInterrupted = true;
