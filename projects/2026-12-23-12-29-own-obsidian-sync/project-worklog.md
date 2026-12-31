@@ -1,15 +1,14 @@
 # Worklog
 
-## 2026-12-31 12:23 — Android skips names that it forbids (4.1c)
+## 2026-12-31 14:11 — The plugin does not skip forbidden names (4.1c)
 
-The plugin on Android does not try to save a file or a folder with `\ : * ? " < > |` or a control character in its
-path. The rest of the vault reaches "Synced", and the status and the sync log name the skipped paths. After a rename,
-the file arrives as a new one.
+Decided by the owner: the alert is enough, without additional logic for such names in the sync. The owner renames the
+file after the alert. This replaces the plan to skip such files on Android; the code for it was written, but not merged.
 
-The list of skipped paths is in the local storage of the vault, because the server lists each change only once.
+Until the rename, the phone gets all other files, but tries this one again every 10 seconds and does not show "Synced".
 
-Correction: a dot or a space at the end of a name is a problem of Windows, not of Android. The plugin does not skip
-such names, and the text of the alert is right now.
+Correction: a dot or a space at the end of a name is a problem of Windows, not of Android. The text of the alert now
+says this.
 
 ## 2026-12-31 12:14 — The log says when everything is synced (4.1b)
 

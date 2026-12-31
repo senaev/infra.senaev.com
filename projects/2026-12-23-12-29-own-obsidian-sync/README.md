@@ -497,9 +497,7 @@ sync working. A stage starts when the one before it works in production.
     - [x] The status shows how many files are left.
     - [x] A line when everything is synced.
     - [ ] The lines survive a restart.
-  - [x] 4.1c Names that Android forbids:
-    - [x] The server checks all names, with an alert.
-    - [x] The plugin on Android skips such files and shows them in the status.
+  - [x] 4.1c Names that Android forbids: the server checks all names, with an alert. The plugin does not skip them.
 - [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
   as handled.
 - [ ] 4.3 The public route and the token.

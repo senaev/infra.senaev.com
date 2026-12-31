@@ -6,12 +6,7 @@ function isForbiddenCharacter(character: string): boolean {
     return character < ' ' || FORBIDDEN_CHARACTERS.has(character);
 }
 
-/** Checks the name of one file or folder, not a path. */
-export function isNameAllowedOnAndroid(name: string): boolean {
-    return ![...name].some(isForbiddenCharacter);
-}
-
-/** Like `isNameAllowedOnAndroid`, also without what only Windows forbids. */
+/** Checks the name of one file or folder, not a path: some devices cannot save every name that a Mac can. */
 export function isNameAllowedOnDevices(name: string): boolean {
-    return !name.endsWith('.') && !name.endsWith(' ') && isNameAllowedOnAndroid(name);
+    return !name.endsWith('.') && !name.endsWith(' ') && ![...name].some(isForbiddenCharacter);
 }
