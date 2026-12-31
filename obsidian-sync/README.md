@@ -41,8 +41,9 @@ visible vault files, including attachments and databases, but excludes hidden pa
 Metrics include `obsidian_vault_files_total`, `obsidian_vault_bytes_total`,
 `obsidian_vault_files_by_type{type=...}`, `obsidian_vault_bytes_by_type{type=...}`,
 `obsidian_vault_largest_file_bytes{path=...,type=...}`, `obsidian_vault_oversized_files`,
-`obsidian_vault_scan_success`, and `obsidian_vault_last_scan_timestamp_seconds`.
-Only the single largest file path is carried as a metric label. A scan failure reports
+`obsidian_vault_forbidden_names{path=...}`, `obsidian_vault_scan_success`, and
+`obsidian_vault_last_scan_timestamp_seconds`. Only the largest file and the first forbidden
+name are carried as a path label. A scan failure reports
 `obsidian_vault_scan_success 0` instead of stale file totals.
 
 The vault store adds `obsidian_vault_store_*` metrics of its reads, writes and memory cache
@@ -51,5 +52,6 @@ The vault store adds `obsidian_vault_store_*` metrics of its reads, writes and m
 The **Obsidian Vault** Grafana dashboard shows counts, sizes, file types, largest
 file path/size, scan status, the memory cache, and the reads and writes. Existing Alertmanager-to-Telegram routing triggers
 `obsidian-vault-file-too-large` for a largest file above **4,500,000 bytes** for
+2 minutes, `obsidian-vault-forbidden-name` for a file or a folder that Android cannot save for
 2 minutes, and `obsidian-vault-telemetry-unavailable` for failed/stale scans for
 5 minutes. These rules live in the `senaev-com` Helm chart.

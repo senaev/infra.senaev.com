@@ -1,5 +1,23 @@
 # Worklog
 
+## 2026-12-31 12:13 — An alert for names that Android forbids (4.1c)
+
+The first sync on Android stopped at one note with `"` in its name. All other files arrived, but the phone never
+reached "Synced": every 11 seconds it asked for the whole list of changes and downloaded this note again. The server
+logged about 22,000 lines a minute because of that. The error on the phone itself was not seen.
+
+The owner approved a new name for the note, and the phone finished at once. No other name in the vault breaks the rules.
+
+Decided by the owner: the server checks all names and sends an alert, as it does for files that are too big. The
+plugin on Android will skip such files and show them. Also asked by the owner: a line in the sync log when everything
+is synced.
+
+Chosen by the agent:
+
+- The rules: no `\ : * ? " < > |`, no control characters, no dot or space at the end. Obsidian also advises against
+  emoji, but the notes with emoji arrived on the phone.
+- The server still accepts such a file from a device, because a refusal would leave the note on that device only.
+
 ## 2026-12-31 11:50 — The status shows how much is left (4.1b)
 
 The owner downloads the vault to a new test vault on Android and asked to see the progress. The status now shows how
