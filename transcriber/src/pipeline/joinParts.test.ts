@@ -5,7 +5,9 @@ import {
 import { joinParts, planParts } from './joinParts';
 import type { SpeakerWord } from './transcribeWithGemini';
 
-function word(text: string, start: number, speaker: string): SpeakerWord {
+function word({
+    text, start, speaker,
+}: { text: string; start: number; speaker: string }): SpeakerWord {
     return {
         text,
         start,
@@ -65,12 +67,36 @@ describe('joinParts', () => {
             end: 100,
         },
         words: [
-            word('Hello,', 10, 'spk:1'),
-            word('hi.', 20, 'spk:0'),
-            word('How', 70, 'spk:1'),
-            word('are', 71, 'spk:1'),
-            word('you?', 85, 'spk:0'),
-            word('Fine.', 95, 'spk:0'),
+            word({
+                text: 'Hello,',
+                start: 10,
+                speaker: 'spk:1',
+            }),
+            word({
+                text: 'hi.',
+                start: 20,
+                speaker: 'spk:0',
+            }),
+            word({
+                text: 'How',
+                start: 70,
+                speaker: 'spk:1',
+            }),
+            word({
+                text: 'are',
+                start: 71,
+                speaker: 'spk:1',
+            }),
+            word({
+                text: 'you?',
+                start: 85,
+                speaker: 'spk:0',
+            }),
+            word({
+                text: 'Fine.',
+                start: 95,
+                speaker: 'spk:0',
+            }),
         ],
     };
 
@@ -82,11 +108,31 @@ describe('joinParts', () => {
             },
             words: [
                 // The same words as the first part, with slightly different times and swapped labels.
-                word('how', 10.3, 'spk:0'),
-                word('are', 11.2, 'spk:0'),
-                word('you', 25.4, 'spk:1'),
-                word('fine', 35, 'spk:1'),
-                word('Bye.', 60, 'spk:0'),
+                word({
+                    text: 'how',
+                    start: 10.3,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'are',
+                    start: 11.2,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'you',
+                    start: 25.4,
+                    speaker: 'spk:1',
+                }),
+                word({
+                    text: 'fine',
+                    start: 35,
+                    speaker: 'spk:1',
+                }),
+                word({
+                    text: 'Bye.',
+                    start: 60,
+                    speaker: 'spk:0',
+                }),
             ],
         };
 
@@ -143,9 +189,21 @@ describe('joinParts', () => {
                 end: 160,
             },
             words: [
-                word('How', 10, 'spk:0'),
-                word('are', 11, 'spk:0'),
-                word('Excuse', 50, 'spk:2'),
+                word({
+                    text: 'How',
+                    start: 10,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'are',
+                    start: 11,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'Excuse',
+                    start: 50,
+                    speaker: 'spk:2',
+                }),
             ],
         };
 
@@ -160,5 +218,56 @@ describe('joinParts', () => {
             start: 110,
             speaker: 3,
         });
+    });
+
+    it('keeps a word once when the parts put it on both sides of the middle of the overlap', () => {
+        const before = {
+            range: {
+                start: 0,
+                end: 100,
+            },
+            words: [
+                word({
+                    text: 'one',
+                    start: 70,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'two',
+                    start: 79.8,
+                    speaker: 'spk:0',
+                }),
+            ],
+        };
+        const after = {
+            range: {
+                start: 60,
+                end: 160,
+            },
+            words: [
+                word({
+                    text: 'two',
+                    start: 20.2,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'three',
+                    start: 30,
+                    speaker: 'spk:0',
+                }),
+            ],
+        };
+
+        const joined = joinParts([
+            before,
+            after,
+        ]);
+        const texts = joined.map(({ text }) => text);
+
+        expect(texts).toEqual([
+            'one',
+            'two',
+            'three',
+        ]);
     });
 });

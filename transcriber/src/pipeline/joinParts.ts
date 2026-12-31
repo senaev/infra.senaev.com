@@ -3,7 +3,9 @@ import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { mapGetOrSet } from 'senaev-utils/src/utils/Map/mapGetOrSet/mapGetOrSet';
 import { mean } from 'senaev-utils/src/utils/Math/mean/mean';
 
-import type { TimedText, TimeRange } from './timedText';
+import {
+    shiftTimedText, type TimedText, type TimeRange,
+} from './timedText';
 import type { SpeakerWord } from './transcribeWithGemini';
 
 // Gemini gives speaker labels for at most 15 minutes of audio per request.
@@ -42,25 +44,39 @@ function normalize(text: string): string {
     return lowerCase.replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-/**
- * The voice of the previous part for each label of the next one: the voice whose words in the
- * overlap are the same words at the same time most often. Each voice takes one label at most.
- */
-function matchSpeakers({ previous, next }: { previous: readonly JoinedWord[]; next: readonly SpeakerWord[] }): Map<string, number> {
-    const votes = new Map<string, number>();
+/** A word that both parts heard in their overlap. */
+type SameWord = { previous: JoinedWord; next: SpeakerWord };
 
-    for (const word of next) {
+function findSameWords({ previous, next }: { previous: readonly JoinedWord[]; next: readonly SpeakerWord[] }): SameWord[] {
+    return next.flatMap((word) => {
         const text = normalize(word.text);
         const same = previous.find((candidate) => text !== '' && normalize(candidate.text) === text && Math.abs(candidate.start - word.start) <= SAME_WORD_SECONDS);
 
-        if (same !== undefined) {
-            const key = JSON.stringify([
-                word.speaker,
-                same.speaker,
-            ]);
+        return same === undefined
+            ? []
+            : [
+                {
+                    previous: same,
+                    next: word,
+                },
+            ];
+    });
+}
 
-            votes.set(key, (votes.get(key) ?? 0) + 1);
-        }
+/**
+ * The voice of the previous part for each label of the next one: the voice that said the same
+ * words most often. Each voice takes one label at most.
+ */
+function matchSpeakers(sameWords: readonly SameWord[]): Map<string, number> {
+    const votes = new Map<string, number>();
+
+    for (const { previous, next } of sameWords) {
+        const key = JSON.stringify([
+            next.speaker,
+            previous.speaker,
+        ]);
+
+        votes.set(key, (votes.get(key) ?? 0) + 1);
     }
 
     const matches = new Map<string, number>();
@@ -87,11 +103,38 @@ function matchSpeakers({ previous, next }: { previous: readonly JoinedWord[]; ne
 }
 
 /**
+ * Where each part ends and the next one begins: at the word both heard nearest to the middle of the
+ * overlap, so that word comes once even if the parts give it slightly different times. Without
+ * such a word, both cut at the middle.
+ */
+function findSeam({ sameWords, middle }: { sameWords: readonly SameWord[]; middle: Seconds }): { previousEnd: Seconds; nextStart: Seconds } {
+    let seam = {
+        previousEnd: middle,
+        nextStart: middle,
+    };
+    let bestDistance = Infinity;
+
+    for (const { previous, next } of sameWords) {
+        const distance = Math.abs(previous.start - middle);
+
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            seam = {
+                previousEnd: previous.start,
+                nextStart: next.start,
+            };
+        }
+    }
+
+    return seam;
+}
+
+/**
  * Joins the words of overlapping parts into one recording. Gemini numbers the voices anew in each
  * part, so the labels of a part are matched to the voices of the previous one by the words both
- * heard in the overlap; a label without a match is a new voice. The words of the overlap come from
- * the previous part before its middle and from the next part after it: Gemini mixes up voices most
- * near the edges of a part. The voices are numbered from 1 in the order in which they first speak.
+ * heard in the overlap; a label without a match is a new voice. The overlap comes from the previous
+ * part up to its middle and from the next part after it: Gemini mixes up voices most near the edges
+ * of a part. The voices are numbered from 1 in the order in which they first speak.
  */
 export function joinParts(parts: ReadonlyArray<{ range: TimeRange; words: readonly SpeakerWord[] }>): NumberedWord[] {
     let joined: JoinedWord[] = [];
@@ -99,19 +142,14 @@ export function joinParts(parts: ReadonlyArray<{ range: TimeRange; words: readon
     let voices = 0;
 
     for (const { range, words } of parts) {
-        const shifted = words.map((word) => {
-            return {
-                ...word,
-                start: word.start + range.start,
-                end: word.end + range.start,
-            };
-        });
-        const matches = previous === undefined
-            ? new Map<string, number>()
-            : matchSpeakers({
+        const shifted = shiftTimedText(words, range.start);
+        const sameWords = previous === undefined
+            ? []
+            : findSameWords({
                 previous: previous.words,
                 next: shifted,
             });
+        const matches = matchSpeakers(sameWords);
         const numbered = shifted.map((word) => {
             const speaker = mapGetOrSet(matches, word.speaker, voices);
 
@@ -122,14 +160,18 @@ export function joinParts(parts: ReadonlyArray<{ range: TimeRange; words: readon
                 speaker,
             };
         });
-        const cut = previous === undefined
+        const middle = previous === undefined
             ? range.start
             : mean([
                 range.start,
                 previous.range.end,
             ]);
-        const before = joined.filter((word) => word.start < cut);
-        const after = numbered.filter((word) => word.start >= cut);
+        const { previousEnd, nextStart } = findSeam({
+            sameWords,
+            middle,
+        });
+        const before = joined.filter((word) => word.start < previousEnd);
+        const after = numbered.filter((word) => word.start >= nextStart);
 
         joined = [
             ...before,
