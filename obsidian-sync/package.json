@@ -9,6 +9,7 @@
     "sync:local": "tsx src/runLocalSyncServer.ts"
   },
   "dependencies": {
+    "@fastify/cors": "11.4.3",
     "@fastify/static": "10.1.10",
     "fastify": "5.12.6",
     "lru-cache": "11.5.3",
