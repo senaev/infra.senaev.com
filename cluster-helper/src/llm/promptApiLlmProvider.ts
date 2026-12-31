@@ -15,17 +15,17 @@ export function createPromptApiLlmProvider({
     promptApi,
     model,
     reasoningEffort,
-    timeoutMs,
 }: {
     name: string;
     promptApi: PromptApi;
     model: string;
     reasoningEffort: PromptReasoningEffort | undefined;
-    timeoutMs: number;
 }): LlmProvider {
     return {
         name,
-        requestJson: async ({ messages, jsonSchema }) => {
+        requestJson: async ({
+            messages, jsonSchema, timeoutMs,
+        }) => {
             const prompt = messages.map(({ role, content }) => `${role}:\n${content}`).join('\n\n');
             const signal = createAbortSignalWithTimeout(timeoutMs);
             const answer = await promptApi({

@@ -23,11 +23,14 @@ export async function callLlmJson<T>({
     providers,
     messages,
     jsonSchema,
+    timeoutMs,
     parse,
 }: {
     providers: LlmProvider[];
     messages: ChatMessage[];
     jsonSchema: JsonSchemaFormat;
+    /** The limit for each provider; a slower one gives the request to the next. */
+    timeoutMs: number;
     /** Validates the parsed JSON. Throws when the answer is not usable. */
     parse: (value: unknown) => T;
 }): Promise<LlmJsonResult<T>> {
@@ -42,6 +45,7 @@ export async function callLlmJson<T>({
             const content = await provider.requestJson({
                 messages,
                 jsonSchema,
+                timeoutMs,
             });
             const parseResult = JSON.parse(content);
             const value = parse(parseResult);

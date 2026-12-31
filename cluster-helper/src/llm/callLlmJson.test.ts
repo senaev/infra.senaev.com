@@ -60,6 +60,7 @@ function call() {
             name: 'answer',
             schema: {},
         },
+        timeoutMs: 1000,
         parse: parseAnswer,
     });
 }
@@ -97,6 +98,7 @@ describe('callLlmJson', () => {
                 name: 'answer',
                 schema: {},
             },
+            timeoutMs: 1000,
         });
         expect(REMOTE.requestJson).not.toHaveBeenCalled();
     });

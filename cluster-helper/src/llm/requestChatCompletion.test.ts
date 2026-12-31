@@ -9,7 +9,6 @@ const PROVIDER: ChatCompletionEndpoint = {
     url: 'http://test-provider/v1/chat/completions',
     model: 'default',
     headers: { 'X-Test': 'yes' },
-    timeoutMs: 1000,
     maxTokens: 256,
 };
 
@@ -26,6 +25,7 @@ function request(endpoint: ChatCompletionEndpoint = PROVIDER) {
             name: 'answer',
             schema: { type: 'object' },
         },
+        timeoutMs: 1000,
     });
 }
 
@@ -125,7 +125,7 @@ describe('requestChatCompletion', () => {
             method: 'text',
             status: 503,
         },
-    ])('keeps the provider timeout active while reading the $label', async ({ method, status }) => {
+    ])('keeps the timeout active while reading the $label', async ({ method, status }) => {
         vi.useFakeTimers();
         let signal: AbortSignal | undefined;
 
@@ -156,7 +156,7 @@ describe('requestChatCompletion', () => {
         expect(timerCount).toBe(0);
     });
 
-    it('aborts the request after the provider timeout', async () => {
+    it('aborts the request after the timeout', async () => {
         vi.useFakeTimers();
         const mock = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
             init.signal?.addEventListener('abort', () => reject(new Error('aborted')));

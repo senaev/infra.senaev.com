@@ -21,6 +21,7 @@ const REQUEST = {
         name: 'items',
         schema: { type: 'object' },
     },
+    timeoutMs: 1000,
 };
 
 function createProvider(promptApi: PromptApi) {
@@ -29,7 +30,6 @@ function createProvider(promptApi: PromptApi) {
         promptApi,
         model: 'gpt-6-luna',
         reasoningEffort: 'low',
-        timeoutMs: 60_000,
     });
 }
 
@@ -53,6 +53,23 @@ describe('createPromptApiLlmProvider', () => {
             reasoningEffort: 'low',
             toolsEnabled: false,
         }, anySignal);
+    });
+
+    it('stops the run after the timeout of the request', async () => {
+        const timeoutSignal = new AbortController().signal;
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutSignal);
+        const promptApi = vi.fn<PromptApi>(() => Promise.resolve({
+            ok: true,
+            result: '{}',
+        }));
+
+        await createProvider(promptApi).requestJson(REQUEST);
+
+        expect(timeout).toHaveBeenCalledExactlyOnceWith(1000);
+        const anyRequest = expect.anything();
+
+        expect(promptApi).toHaveBeenCalledWith(anyRequest, timeoutSignal);
+        timeout.mockRestore();
     });
 
     it('throws when the run fails, so the next provider is asked', async () => {

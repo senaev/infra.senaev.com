@@ -7,7 +7,6 @@ export type ChatCompletionEndpoint = {
     url: string;
     model: string;
     headers: Record<string, string>;
-    timeoutMs: number;
     maxTokens: number | null;
 };
 
@@ -31,15 +30,17 @@ export async function requestChatCompletion({
     endpoint,
     messages,
     jsonSchema,
+    timeoutMs,
 }: {
     endpoint: ChatCompletionEndpoint;
     messages: ChatMessage[];
     jsonSchema: JsonSchemaFormat;
+    timeoutMs: number;
 }): Promise<string> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
-        controller.abort(new Error(`${endpoint.name} request timed out after ${endpoint.timeoutMs}ms`));
-    }, endpoint.timeoutMs);
+        controller.abort(new Error(`${endpoint.name} request timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
 
     try {
         const response = await fetch(endpoint.url, {
