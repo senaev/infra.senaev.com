@@ -3,6 +3,8 @@ import {
 } from 'vitest';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { logger } from '../logger';
+
 import { callLlmJson } from './callLlmJson';
 import type { LlmProvider, LlmRequest } from './llmProviders';
 
@@ -80,6 +82,16 @@ beforeEach(() => {
 });
 
 describe('callLlmJson', () => {
+    it('never logs the answer, which can hold personal data', async () => {
+        answerBy({ local: '{"answer":"Company A, Staff Engineer"}' });
+
+        await call(REQUEST);
+
+        const logged = JSON.stringify(vi.mocked(logger.info).mock.calls);
+
+        expect(logged).not.toContain('Company A');
+    });
+
     it('returns the answer of the first provider and does not call the next one', async () => {
         answerBy({ local: '{"answer":"from local"}' });
 

@@ -50,10 +50,10 @@ export async function callLlmJson<T>({
                 durationMs,
                 error: null,
             });
+            // Never the answer: it can hold personal data, e.g. the companies of the job search.
             logger.info({
                 provider: provider.name,
                 durationMs,
-                value,
             }, '✅ Response from LLM');
 
             return {
