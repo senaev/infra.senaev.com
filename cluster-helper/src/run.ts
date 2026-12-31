@@ -174,14 +174,21 @@ export async function run(): Promise<void> {
         },
         botUser,
         webhookSecretToken,
-        // A fast and cheap model first; OpenRouter answers when Codex fails, is busy or takes
-        // longer than OpenRouter may.
+        // Fast and cheap models first; each next provider answers when the one before fails,
+        // is busy or takes longer than OpenRouter may.
         trickyDadLlmProviders: [
             createPromptApiLlmProvider({
                 name: 'codex',
                 promptApi: codexPromptApi,
                 model: 'gpt-6-luna',
                 reasoningEffort: 'low',
+                timeoutMs: OPENROUTER_TIMEOUT_MS,
+            }),
+            createPromptApiLlmProvider({
+                name: 'claude-code',
+                promptApi: claudePromptApi,
+                model: 'haiku',
+                reasoningEffort: undefined,
                 timeoutMs: OPENROUTER_TIMEOUT_MS,
             }),
             OPENROUTER_PROVIDER,
