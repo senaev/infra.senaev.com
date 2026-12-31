@@ -109,8 +109,7 @@ Two syncs never run at the same time. Changes during a sync lead to one more syn
 Obsidian does not report changes in `.obsidian/`. The waiting request ends after 25 seconds at the latest, and the sync
 after it looks at all files, so it also finds these changes.
 
-When the sync changed something in `.obsidian/` on the device, the plugin asks the user to restart Obsidian: Obsidian
-can still use the old settings, and would save them again.
+After the sync changed something in `.obsidian/` on the device, Obsidian can still use the old settings until a restart.
 
 A phone that changes the network can lose an answer without an error. So the device cancels a request without a complete
 answer after 40 seconds, or after 10 minutes when it sends or receives a file, and takes it for a failed one.

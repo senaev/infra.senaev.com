@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-31 16:53 — No message about a restart (4.2c)
+
+Decided by the owner: the plugin does not ask for a restart when settings come from another device. The owner does not
+plan to change settings. The message was written, but removed before the merge.
+
 ## 2026-12-31 16:47 — Changed settings reach Obsidian Sync only after a restart of `ob`
 
 Found in the test of the owner: settings that a tablet with our sync changed did not reach a phone with Obsidian Sync.

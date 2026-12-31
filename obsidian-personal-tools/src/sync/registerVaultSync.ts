@@ -1,4 +1,4 @@
-import { type IconName, Notice, Platform, type Plugin, setIcon, setTooltip } from 'obsidian';
+import { type IconName, Platform, type Plugin, setIcon, setTooltip } from 'obsidian';
 import type { ClientSyncAction } from 'senaev-utils/src/obsidianSync/ClientSyncAction';
 import { createHttpSyncApi, type SyncHttpRequest } from 'senaev-utils/src/obsidianSync/createHttpSyncApi';
 import { startSyncLoop, type SyncLoop } from 'senaev-utils/src/obsidianSync/startSyncLoop';
@@ -6,7 +6,6 @@ import { isInSettingsFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
-import { changesSettingsHere } from './changesSettingsHere';
 import { createSettingsFileSystem } from './createSettingsFileSystem';
 import { createVaultFileSystem } from './createVaultFileSystem';
 import { describeSyncAction } from './describeSyncAction';
@@ -61,21 +60,6 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 	let running: RunningSync | null = null;
 	let lastRestart = Promise.resolve();
 	let isUnloaded = false;
-	let haveSettingsChanged = false;
-	let restartNotice: Notice | null = null;
-
-	/** Obsidian can still use the old settings, and would save them again when the user changes one. */
-	function askForRestart(action: ClientSyncAction): void {
-		haveSettingsChanged ||= changesSettingsHere(action);
-
-		// Only after the sync, so that a restart does not interrupt it.
-		if (action.type === 'synced' && haveSettingsChanged) {
-			restartNotice ??= new Notice(
-				'The settings changed on another device. Restart the app before you change any setting here.',
-				0,
-			);
-		}
-	}
 
 	async function start(): Promise<RunningSync | null> {
 		const token = app.secretStorage.getSecret(TOKEN_SECRET_NAME);
@@ -93,8 +77,6 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 			if (action.type !== 'failed' || !stopped.signal.aborted) {
 				log.add({ time: Date.now(), text: describeSyncAction(action) });
 			}
-
-			askForRestart(action);
 		}
 
 		const server = createHttpSyncApi({

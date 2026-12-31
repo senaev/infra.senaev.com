@@ -502,8 +502,8 @@ sync working. A stage starts when the one before it works in production.
   - [x] 4.2a On the first sync of a device, the settings of the server win.
   - [x] 4.2b The plugin can read and write the files in this folder, which Obsidian does not list as files of the
     vault.
-  - [x] 4.2c The plugin syncs them, and asks for a restart when they change. Each device starts with a new sync state,
-    because it skipped these changes before, but counted them as handled.
+  - [x] 4.2c The plugin syncs them. Each device starts with a new sync state, because it skipped these changes before,
+    but counted them as handled.
 - [ ] 4.3 The public route and the token.
   - [x] 4.3a The server checks the token, with a metric and an alert. The requests are still not registered in the
     service.
@@ -560,8 +560,8 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   its own until the user renames one. No text is lost, but nothing tells the user. Not solved yet.
 - **Changes in `.obsidian/` have no documented event** in the plugin API, so the client scans that
   folder at start and at each sync, at least every 25 seconds.
-- **Obsidian can keep old settings in memory** after the sync changed them, and save them again. The plugin asks for a
-  restart, but cannot prevent this.
+- **Obsidian can keep old settings in memory** after the sync changed them, and save them again when the user changes a
+  setting before a restart. The plugin does not warn about it.
 - **While some devices still use Obsidian Sync, change settings only on them.** `ob` sends settings from our sync to
   Obsidian Sync only when it starts, for example after a deployment. Notes are not affected.
 - **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 5.2.
