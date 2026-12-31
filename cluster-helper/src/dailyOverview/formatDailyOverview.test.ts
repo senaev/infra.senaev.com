@@ -86,12 +86,12 @@ describe('formatDailyOverview', () => {
             '',
             '### Сегодня',
             '',
-            '🥳 **@\u2060alice** birthday (39)  ',
-            '🥳 **@\u2060bob\\-smith** birthday (37)',
+            '• 🥳 **@\u2060alice** birthday (39)  ',
+            '• 🥳 **@\u2060bob\\-smith** birthday (37)',
             '',
             '### Завтра',
             '',
-            '💃 **Mother\'s Day**',
+            '• 💃 **Mother\'s Day**',
             '',
             'Хорошего дня, ваш Умный Папа ❤️',
         ].join('\n');
@@ -125,12 +125,12 @@ describe('formatDailyOverview', () => {
 
         const joined = [
             '### Сегодня',
-            '🥳 **Day** birthday',
-            '📅 **Весь день: Conference**',
-            '📅 **до 06:00 Night shift**',
-            '📅 **с 22:15 Night train**',
+            '• 🥳 **Day** birthday',
+            '• 📅 **Весь день: Conference**',
+            '• 📅 **до 06:00 Night shift**',
+            '• 📅 **с 22:15 Night train**',
             '### Завтра',
-            '📅 **до 07:40 Night train**',
+            '• 📅 **до 07:40 Night train**',
             'Хорошего дня',
         ].join('\n\n');
 
@@ -161,7 +161,7 @@ describe('formatDailyOverview', () => {
         );
         const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
-        expect(text).toContain('⚰️ **@\u2060x** death anniversary (31)  \n💍 **@\u2060x** wedding');
+        expect(text).toContain('⚰️ **@\u2060x** death anniversary (31)  \n• 💍 **@\u2060x** wedding');
     });
 
     it('words the age of a month milestone in months or years', () => {

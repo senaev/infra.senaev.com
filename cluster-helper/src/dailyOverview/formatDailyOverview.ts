@@ -59,6 +59,11 @@ function formatMilestone(milestone: Milestone): string {
     ].filter((part) => part !== null).join(' ');
 }
 
+/** The dot shows where an item starts. It is plain text: a Markdown list would change the layout. */
+function markItem(item: string): string {
+    return `• ${item}`;
+}
+
 function formatSection({
     title, day, familyEvents,
 }: {
@@ -66,7 +71,7 @@ function formatSection({
     day: DayMilestones;
     familyEvents: FamilyCalendarEvent[];
 }): string | null {
-    const milestones = day.milestones.map(formatMilestone).join(TELEGRAM_LINE_BREAK);
+    const milestones = day.milestones.map(formatMilestone).map(markItem).join(TELEGRAM_LINE_BREAK);
     const wholeDayEvents = familyEvents.filter((event) => isWholeDayEvent(event, day.date));
     const otherEvents = familyEvents.filter((event) => !isWholeDayEvent(event, day.date));
     const blocks = [
@@ -74,7 +79,7 @@ function formatSection({
         ...[
             ...wholeDayEvents,
             ...otherEvents,
-        ].map((event) => formatFamilyEvent(event, day.date)),
+        ].map((event) => formatFamilyEvent(event, day.date)).map(markItem),
     ];
 
     if (blocks.length === 0) {
