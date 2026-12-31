@@ -9,16 +9,8 @@ const DEVICE_NAME = 'senaev-com-obsidian-headless';
 const SYNC_MODE = 'bidirectional';
 const CONFLICT_STRATEGY = 'merge';
 const EXCLUDED_FOLDERS = 'senaev-personal-tools/node_modules';
-const SYNCED_CONFIGS = [
-    'app',
-    'appearance',
-    'appearance-data',
-    'hotkey',
-    'core-plugin',
-    'core-plugin-data',
-    'community-plugin',
-    'community-plugin-data',
-].join(',');
+/** None: all devices use our sync, and at each start `ob` would replace their settings with the old ones from Obsidian Sync. */
+const SYNCED_CONFIGS = '';
 const SYNCED_FILE_TYPES = [
     'image',
     'audio',

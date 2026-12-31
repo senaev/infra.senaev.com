@@ -1,5 +1,32 @@
 # Worklog
 
+## 2026-12-31 18:54 — All devices use our sync (stage 5)
+
+The owner moved all devices on one day instead of some days apart. The logs of the server show no errors, deletions or
+conflicts. The devices already had the same notes as the server. No note that a device changed after its move is seen
+in the logs yet, and the Git backup on the Mac is not checked yet.
+
+Found by the agent: moving all devices does not solve the problem with the settings. While `ob` runs, each of its
+restarts would undo changed settings. So `ob` does not sync the settings any more (5.4). It still syncs the notes, so
+going back to Obsidian Sync stays possible until stage 7.
+
+## 2026-12-31 17:47 — No limit on failed attempts (4.3c)
+
+The owner confirmed that a program generated the token randomly. So it cannot be guessed, and the limit proposed as
+optional is dropped. The alert on failed attempts stays. Next: the first Android device moves (5.1).
+
+## 2026-12-31 17:08 — Correction: a restart of `ob` undoes the changed settings
+
+The deployment at 17:05 restarted `ob`. It did not send on the two settings files that the tablet had changed, as
+expected at 16:47, but merged them with the version of Obsidian Sync. In such a merge that version wins, and nothing was
+uploaded. So a setting changed through our sync is undone. The decision stays: change settings only on a device
+that still uses Obsidian Sync.
+
+## 2026-12-31 17:03 — No test of a restore from the Git backup
+
+Decided by the owner: the Git backup is a separate mechanism, so this project does not test a restore from it before
+the first device moves. This replaces the earlier decision to test it.
+
 ## 2026-12-31 16:53 — No message about a restart (4.2c)
 
 Decided by the owner: the plugin does not ask for a restart when settings come from another device. The owner does not

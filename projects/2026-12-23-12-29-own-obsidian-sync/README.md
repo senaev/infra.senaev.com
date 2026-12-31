@@ -356,7 +356,7 @@ sync server".
   vault and is synced. The owner adds it there by hand, once per device. The keychain is separate for each vault.
 - The token is the only thing to set: the sync is on in a vault that has it. The address of the server is in the code.
 - The token gives read and write access to the whole vault from the internet. So: a constant-time
-  check, a limit on failed attempts, a Telegram alert on them, and no file contents or tokens in logs.
+  check, a Telegram alert on failed attempts, and no file contents or tokens in logs.
 - `obsidian-sync` adds Traefik to its allowed callers for the `/obsidian-sync/` scope only. The other
   routes stay closed to it.
 
@@ -483,9 +483,9 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 4. Plugin client.**
 
-- [ ] 4.1 The engine in the plugin, for notes and attachments. The first test in the real Obsidian comes after 4.3,
+- [x] 4.1 The engine in the plugin, for notes and attachments. The first test in the real Obsidian comes after 4.3,
   because the plugin knows only the real server:
-  - [ ] 4.1a The engine, with the status:
+  - [x] 4.1a The engine, with the status:
     - [x] The HTTP client of the server, tested with the real routes. Not used yet.
     - [x] The sync state in IndexedDB. Not used yet.
     - [x] The files and folders of the vault. Not used yet.
@@ -504,25 +504,24 @@ sync working. A stage starts when the one before it works in production.
     vault.
   - [x] 4.2c The plugin syncs them. Each device starts with a new sync state, because it skipped these changes before,
     but counted them as handled.
-- [ ] 4.3 The public route and the token.
+- [x] 4.3 The public route and the token.
   - [x] 4.3a The server checks the token, with a metric and an alert. The requests are still not registered in the
     service.
   - [x] 4.3b The owner adds the token to Vault as `OBSIDIAN_SYNC_TOKEN`, before the merge: the service does not start
     without it. The service registers the requests, and Traefik forwards `api.senaev.com/obsidian-sync/` to it.
-  - [ ] 4.3c The limit on failed attempts, if the owner wants it: a random token of 32 bytes cannot be guessed, and the
-    limit can also stop the own devices.
-
-**Before stage 5,** restore a note from the Git backup on the Mac: without old versions on the server, it is
-the only way back after a wrong deletion.
+  - 4.3c A limit on failed attempts is dropped (decided by the owner on 2026-12-31): the token is random, so it cannot
+    be guessed, and the limit could also stop the own devices.
 
 **Stage 5. Move the devices one by one.** These steps are not pull requests. No device ever runs both
 syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
-- [ ] 5.1 The first Android device: check that BRAT is installed, move it, use it for some days.
-- [ ] 5.2 The Mac: the same, and **check the Git backup, which runs there.** Before the move, note the
-  last commit. After it, change a note on Android and check that the next backup contains it, and that
-  the backup has no mass deletions.
-- [ ] 5.3 The other devices.
+- [x] 5.1 The first Android device.
+- [ ] 5.2 The Mac:
+  - [x] It uses our sync.
+  - [ ] **Check the Git backup, which runs there:** the next backup contains a note that was changed on Android, and
+    has no mass deletions.
+- [x] 5.3 The other devices.
+- [x] 5.4 `ob` syncs only the notes and attachments, not the settings.
 
 Stage 6, old versions and their restore, is dropped (decided by the owner on 2026-12-26).
 
@@ -541,7 +540,7 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 - **An old copy in memory** would be served and then written over a newer file. So while `ob` runs, a
   file stays in memory for 1 second and a write never trusts the memory. One day starts only in 7.3.
 - **Two syncs write to `/vault` during stage 5.** A mass deletion by one would reach the devices of the
-  other. The way back is the Git backup, so a restore from it is tested before the first device moves.
+  other. The way back is the Git backup. A restore from it is not tested in this project.
 - **A deletion on a device is always trusted.** If a device loses files without the user, they are deleted
   everywhere. The client must not compare before Obsidian has loaded the whole vault, because until then the
   list of files is not complete.
@@ -562,8 +561,9 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   folder at start and at each sync, at least every 25 seconds.
 - **Obsidian can keep old settings in memory** after the sync changed them, and save them again when the user changes a
   setting before a restart. The plugin does not warn about it.
-- **While some devices still use Obsidian Sync, change settings only on them.** `ob` sends settings from our sync to
-  Obsidian Sync only when it starts, for example after a deployment. Notes are not affected.
+- **Obsidian Sync keeps an old copy of the settings** until stage 7. `ob` does not sync them, because at each start it
+  would replace changed settings with the version of Obsidian Sync, on all devices. A device that goes back to Obsidian
+  Sync can get the old settings.
 - **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 5.2.
 - **hetzner becomes the single point for sync.** When it is down, devices keep working offline and
   sync later.
