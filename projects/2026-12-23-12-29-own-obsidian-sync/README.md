@@ -233,8 +233,8 @@ a small change.
 After `ob` is gone, only the store writes to `/vault`, so every difference is an incident. The contents are
 compared by hash:
 
-- all files at start and once an hour (the interval is set after a measurement on hetzner);
-- one file each time it is read from the disk.
+- all files at start and once an hour: it takes 10–15 seconds on hetzner;
+- one file each time it is read from the disk (step 7.3c).
 
 | Difference | What the server does |
 | --- | --- |
@@ -251,14 +251,6 @@ compared by hash:
 - An error while reading the disk is not a missing file: the check stops and changes nothing.
 - A file at a deleted path is always accepted as a new one, also when the service stopped between the two steps of the
   deletion. So a deletion can be undone by a crash, but a file that the user restored is never deleted.
-
-**While `ob` runs,** it changes files directly, so differences are normal: they are logged and there is no
-alert. A file that disappears while the service runs is a deletion by `ob`. A file that is missing at start
-is lost, because `ob` runs only inside this container. There is no check at each read: the scan every 5 seconds finds
-the same. `ob` starts only after the first full check, and there is no full check every hour.
-
-A file that `ob` deletes less than 5 seconds before the service stops is taken as lost at the next start, so a device would
-send it back. This ends with `ob`. Until 3.2a, the same is true for the deletions by the service itself.
 
 ### Protocol
 
@@ -527,10 +519,12 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 - [x] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
 - [x] 7.2 [Reading locks the file too](#locks-for-reading-inside-the-store), shared between readers, and the comparison of a file
   before and after the reading is deleted. Before 7.3: a wrong copy in the memory would then stay for a day.
-- [ ] 7.3 Raise the memory time to one day, let writes use the memory, remove the 5-second scan, and
-  turn on the hourly check of the disk, the check of a file at each read from the disk (H8), and their alert.
+- [ ] 7.3 The memory and the checks of the disk without `ob`:
+  - [x] 7.3a The check of the whole disk every hour, with its alert, instead of the scan every 5 seconds.
+  - [ ] 7.3b Files stay in memory for one day, and writes use the memory. A file with a difference leaves the memory.
+  - [ ] 7.3c The check of a file at each read from the disk (H8), with the same alert.
 - [ ] 7.4 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
-- [ ] 7.5 The owner cancels the subscription (not a pull request).
+- [x] 7.5 The owner cancels the subscription (not a pull request).
 
 ## Risks
 

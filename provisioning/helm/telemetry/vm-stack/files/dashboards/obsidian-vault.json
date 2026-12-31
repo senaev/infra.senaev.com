@@ -1397,9 +1397,9 @@
             "uid": "P4169E866C3094E38"
           },
           "refId": "B",
-          "expr": "sum by (type) (increase(obsidian_sync_disk_checks_total{result=\"failed\"}[$__rate_interval]))",
+          "expr": "sum(increase(obsidian_sync_disk_checks_total{result=\"failed\"}[$__rate_interval]))",
           "range": true,
-          "legendFormat": "{{type}} disk check"
+          "legendFormat": "disk check"
         }
       ],
       "fieldConfig": {
@@ -1437,7 +1437,7 @@
     {
       "id": 30,
       "title": "Differences between the disk and the index",
-      "description": "Not normal: only the service writes the files, and it updates its index itself. A file that a full check misses was lost.",
+      "description": "Not normal: only the service writes the files, and it updates its index itself. The disk is checked at start and every hour. A missing file was lost.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -1456,9 +1456,9 @@
             "uid": "P4169E866C3094E38"
           },
           "refId": "A",
-          "expr": "sum by (check, kind) (increase(obsidian_sync_disk_differences_total[$__rate_interval]))",
+          "expr": "sum by (kind) (increase_pure(obsidian_sync_disk_differences_total[$__rate_interval]))",
           "range": true,
-          "legendFormat": "{{kind}}, {{check}} check"
+          "legendFormat": "{{kind}}"
         }
       ],
       "fieldConfig": {

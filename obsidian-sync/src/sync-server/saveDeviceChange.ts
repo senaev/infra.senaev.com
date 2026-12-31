@@ -17,7 +17,7 @@ export type DeviceChangeTarget = Pick<SyncWriteRequest, 'path' | 'stateId' | 're
 
 /**
  * Saves the change only when the device has seen the last version of the path. Fails when the disk has a change that the
- * index does not know yet, for example by `ob`: the next quick check finds it.
+ * index does not know yet: the next check of the disk finds it.
  */
 export function saveDeviceChange({ index, files }: {
     index: ServerIndex;

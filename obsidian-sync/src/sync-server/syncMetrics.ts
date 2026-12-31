@@ -5,7 +5,6 @@ import type { SyncConflictReport } from 'senaev-utils/src/obsidianSync/SyncApi';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
 
-import type { DiskCheckType } from './checkDisk';
 import type { DiskDifference } from './findDiskDifferences';
 
 export type SyncRequestAction = 'upload' | 'create_folder' | 'delete' | 'download';
@@ -77,19 +76,13 @@ export function createSyncMetrics() {
     const diskChecks = new Counter({
         name: 'obsidian_sync_disk_checks_total',
         help: 'Comparisons of the disk with the index.',
-        labelNames: [
-            'type',
-            'result',
-        ],
+        labelNames: ['result'],
         registers,
     });
     const diskDifferences = new Counter({
         name: 'obsidian_sync_disk_differences_total',
         help: 'Differences between the disk and the index.',
-        labelNames: [
-            'check',
-            'kind',
-        ],
+        labelNames: ['kind'],
         registers,
     });
     const wrongTokens = new Counter({
@@ -120,24 +113,15 @@ export function createSyncMetrics() {
                 kept_twice: String(keptTwice),
             });
         },
-        recordDiskCheck: (type: DiskCheckType, differences: readonly DiskDifference[]): void => {
-            diskChecks.inc({
-                type,
-                result: 'done',
-            });
+        recordDiskCheck: (differences: readonly DiskDifference[]): void => {
+            diskChecks.inc({ result: 'done' });
 
             for (const difference of differences) {
-                diskDifferences.inc({
-                    check: type,
-                    kind: getDifferenceKind(difference),
-                });
+                diskDifferences.inc({ kind: getDifferenceKind(difference) });
             }
         },
-        recordFailedDiskCheck: (type: DiskCheckType): void => {
-            diskChecks.inc({
-                type,
-                result: 'failed',
-            });
+        recordFailedDiskCheck: (): void => {
+            diskChecks.inc({ result: 'failed' });
         },
         /** The metrics in the Prometheus text format. */
         render: (): Promise<string> => registry.metrics(),

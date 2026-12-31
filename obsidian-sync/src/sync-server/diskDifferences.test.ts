@@ -8,14 +8,13 @@ import {
 
 import { logger } from '../logger';
 
-import { acceptDiskDifferences, type MissingFileMeaning } from './acceptDiskDifferences';
+import { acceptDiskDifferences } from './acceptDiskDifferences';
 import { findDiskDifferences } from './findDiskDifferences';
 import { type ServerDiskEntry, ServerIndex } from './ServerIndex';
 
 vi.mock('../logger', () => {
     return {
         logger: {
-            info: vi.fn(),
             warn: vi.fn(),
         },
     };
@@ -36,7 +35,7 @@ function createFile(hash: Sha256Hash, modifiedAt: UnixTimeMs = 0): ServerDiskEnt
 describe('the comparison of the disk with the index', () => {
     let index: ServerIndex;
 
-    function check(disk: Record<RelativePath, ServerDiskEntry>, missingFileMeaning: MissingFileMeaning = 'lost') {
+    function check(disk: Record<RelativePath, ServerDiskEntry>) {
         const { stateId, version } = index.getLastChange();
         const indexRows = index.getAllRows();
         const diskEntries = getObjectEntries(disk);
@@ -48,12 +47,10 @@ describe('the comparison of the disk with the index', () => {
                 indexRows,
                 diskEntries: new Map(diskEntries),
             }),
-            missingFileMeaning,
         });
 
         const { lastChange, changes } = index.getChanges(null);
-        const infoCalls = vi.mocked(logger.info).mock.calls as unknown[][];
-        const warnCalls = vi.mocked(logger.warn).mock.calls as unknown[][];
+        const logs = vi.mocked(logger.warn).mock.calls as unknown[][];
         const entries: Record<RelativePath, string> = {};
 
         for (const { path, entry } of changes) {
@@ -64,10 +61,8 @@ describe('the comparison of the disk with the index', () => {
             isNewState: lastChange.stateId !== stateId,
             newVersions: lastChange.version - version,
             entries,
-            logs: [
-                ...infoCalls,
-                ...warnCalls,
-            ],
+            // A copy, because the mock is cleared before the next check.
+            logs: [...logs],
         };
     }
 
@@ -204,26 +199,21 @@ describe('the comparison of the disk with the index', () => {
         });
     });
 
-    it('H11, H12, H14: saves a deletion by `ob`, and accepts the same file when it is back', () => {
-        const deletion = check({
-            folder: FOLDER,
-            'folder/a.md': createFile('a'),
-        }, 'deleted');
-        const restoration = check({
+    it('H11, H12: accepts a file at a deleted path', () => {
+        index.saveChanges([
+            {
+                path: 'b.md',
+                entry: { type: 'deleted' },
+            },
+        ]);
+
+        const { isNewState, entries } = check({
             folder: FOLDER,
             'folder/a.md': createFile('a'),
             'b.md': createFile('b'),
         });
 
-        expect(deletion.isNewState).toBe(false);
-        expect(deletion.entries['b.md']).toBe('deleted');
-        expect(deletion.logs).toMatchObject([
-            [
-                { path: 'b.md' },
-                '🗑️ Deleted on the disk',
-            ],
-        ]);
-        expect(restoration.isNewState).toBe(false);
-        expect(restoration.entries['b.md']).toBe('b');
+        expect(isNewState).toBe(false);
+        expect(entries['b.md']).toBe('b');
     });
 });
