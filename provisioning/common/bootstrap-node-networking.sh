@@ -30,6 +30,9 @@ set -euo pipefail
 #      too, without a restart. See projects/2026-10-18-16-05-home-development-llm-server/README.md
 #   7. A check (no change) that tailscaled is logged in and its node key does not expire.
 #      An expired key took the whole cluster down on 2026-11-04 (same project).
+#   8. The uplink set up again when the hypervisor detaches and re-attaches the network card
+#      (Debian ifupdown nodes only). On 2026-12-31 FirstVDS did this to firstvds, and the node
+#      was offline for 3 hours until a reboot: "auto" sets an interface up only at boot.
 #
 # SAFETY
 #   The drop-in is only installed when sys-subsystem-net-devices-tailscale0.device is
@@ -53,6 +56,9 @@ TAILSCALED_ENV_PATH="/etc/default/tailscaled"
 TAILSCALE_MTU="1350"
 TAILSCALED_OOM_DROPIN_PATH="/etc/systemd/system/tailscaled.service.d/oom-score.conf"
 TAILSCALED_OOM_SCORE_ADJ="-1000"
+INTERFACES_PATH="/etc/network/interfaces"
+INTERFACES_BACKUP_PATH="${INTERFACES_PATH}.before-hotplug"
+IFUPDOWN_HOTPLUG_PATH="/usr/lib/udev/ifupdown-hotplug"
 
 SUDO=""
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -263,6 +269,50 @@ if [[ "$(sysctl -n "$ACCEPT_RA_KEY")" == "2" ]]; then
 else
   echo "❌ $LOG_PREFIX ${ACCEPT_RA_KEY} did not take effect"
   exit 1
+fi
+
+# ------------------------------------- restore the uplink after a card re-attach (8) ---
+# Skipped for a bridge (Proxmox hosts) and for an uplink that ifupdown did not set up: there
+# ifup would change the live network instead of doing nothing.
+
+is_uplink_managed_by_ifupdown() {
+  [[ -x "$IFUPDOWN_HOTPLUG_PATH" ]] &&
+    [[ ! -d "/sys/class/net/${UPLINK_IFACE}/bridge" ]] &&
+    $SUDO ifquery --state "$UPLINK_IFACE" &>/dev/null
+}
+
+is_uplink_hotplug_allowed() {
+  [[ "$($SUDO ifquery --allow hotplug --list "$UPLINK_IFACE")" == "$UPLINK_IFACE" ]]
+}
+
+if is_uplink_managed_by_ifupdown; then
+  if is_uplink_hotplug_allowed; then
+    echo "✅ $LOG_PREFIX allow-hotplug is already set for [${UPLINK_IFACE}]"
+  else
+    echo "👉 $LOG_PREFIX Adding allow-hotplug for [${UPLINK_IFACE}] to [${INTERFACES_PATH}]"
+    $SUDO cp -a "$INTERFACES_PATH" "$INTERFACES_BACKUP_PATH"
+    $SUDO tee -a "$INTERFACES_PATH" >/dev/null <<EOF
+
+# Managed by provisioning/common/bootstrap-node-networking.sh
+# Set the card up again when the hypervisor detaches and re-attaches it.
+allow-hotplug ${UPLINK_IFACE}
+EOF
+    if ! is_uplink_hotplug_allowed || ! $SUDO ifquery "$UPLINK_IFACE" >/dev/null; then
+      $SUDO cp -a "$INTERFACES_BACKUP_PATH" "$INTERFACES_PATH"
+      echo "❌ $LOG_PREFIX allow-hotplug did not take effect, restored the old [${INTERFACES_PATH}]"
+      exit 1
+    fi
+    echo "✅ $LOG_PREFIX allow-hotplug added"
+  fi
+
+  # ifupdown remembers that the interface is up, and only stopping this unit, which is bound to
+  # the card, clears that. So the unit must be active before the card goes away. Starting it
+  # changes nothing on an interface that is already up.
+  UPLINK_IFUP_UNIT="$(systemd-escape --template=ifup@.service "$UPLINK_IFACE")"
+  $SUDO systemctl start "$UPLINK_IFUP_UNIT"
+  echo "✅ $LOG_PREFIX unit=[${UPLINK_IFUP_UNIT}] is active, [${UPLINK_IFACE}] recovers after a re-attach"
+else
+  echo "✅ $LOG_PREFIX [${UPLINK_IFACE}] is a bridge or not managed by ifupdown, skipping the re-attach recovery"
 fi
 
 # ------------------------------------------------------------ Tailscale MTU (5) ---
