@@ -9,6 +9,7 @@ import { createVaultFileSystem } from './createVaultFileSystem';
 import { describeSyncAction } from './describeSyncAction';
 import { describeSyncStatus, TOKEN_SECRET_NAME, type VaultSyncStatus } from './describeSyncStatus';
 import { getSyncDatabaseName } from './getSyncDatabaseName';
+import { keepSyncLog } from './keepSyncLog';
 import { openSyncState } from './openSyncState';
 import { skipSettingsFolder } from './skipSettingsFolder';
 import { SyncLog } from './SyncLog';
@@ -58,6 +59,18 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 	let running: RunningSync | null = null;
 	let lastRestart = Promise.resolve();
 	let isUnloaded = false;
+	let stopKeepingLog: VoidFunction | null = null;
+
+	async function openLog(): Promise<void> {
+		const databaseName = getSyncDatabaseName(app);
+
+		try {
+			stopKeepingLog = await keepSyncLog(log, `${databaseName}-log`);
+		} catch (error) {
+			// The sync itself works without the saved lines.
+			log.add({ time: Date.now(), text: `⚠️ Could not open the saved log: ${stringifyUnknownError(error)}` });
+		}
+	}
 
 	async function start(): Promise<RunningSync | null> {
 		const token = app.secretStorage.getSecret(TOKEN_SECRET_NAME);
@@ -141,6 +154,7 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 		plugin.registerEvent(app.vault.on('rename', syncNow));
 		plugin.registerDomEvent(window, 'online', syncNow);
 		plugin.registerDomEvent(app.workspace.containerEl.ownerDocument, 'visibilitychange', syncNow);
+		lastRestart = openLog();
 		restart();
 	});
 
@@ -159,6 +173,7 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 	plugin.register(() => {
 		isUnloaded = true;
 		restart();
+		lastRestart = lastRestart.then(() => stopKeepingLog?.());
 	});
 
 	return status;

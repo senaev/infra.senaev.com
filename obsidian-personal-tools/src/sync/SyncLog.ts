@@ -7,7 +7,7 @@ export type SyncLogLine = {
 	text: string;
 };
 
-/** What the sync did on this device since the start of Obsidian. */
+/** What the sync did on this device. */
 export class SyncLog {
 	readonly lastLine = new Signal<SyncLogLine | null>(null);
 	private lines: SyncLogLine[] = [];
@@ -19,7 +19,12 @@ export class SyncLog {
 		this.lastLine.dispatch(line);
 	}
 
-	getLines(): readonly SyncLogLine[] {
+	/** The lines from before the restart. */
+	restore(lines: readonly SyncLogLine[]): void {
+		this.lines = [...lines, ...this.lines].slice(-this.maxLines);
+	}
+
+	getLines():readonly SyncLogLine[] {
 		return this.lines;
 	}
 }

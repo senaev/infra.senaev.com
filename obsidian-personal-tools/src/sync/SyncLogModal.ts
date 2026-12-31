@@ -6,7 +6,7 @@ import { describeSyncStatus, type VaultSyncStatus } from './describeSyncStatus';
 import type { SyncLog, SyncLogLine } from './SyncLog';
 
 function formatLine({ time, text }: SyncLogLine): string {
-	return `${new Date(time).toLocaleTimeString()} ${text}`;
+	return `${new Date(time).toLocaleString()} ${text}`;
 }
 
 /** Shows new lines while it is open. */

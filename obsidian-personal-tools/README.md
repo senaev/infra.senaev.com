@@ -45,7 +45,7 @@ Our own sync of the vault with `api.senaev.com`, off by default. To turn it on, 
 and add a secret with the ID `senaev-sync-token` and the token from Vault. Remove the secret to turn the sync off.
 
 The token stays on the device and only in this vault, so each device needs it once. The plugin settings show the status.
-The command **Open sync log** shows live what the sync does. Never use it together with Obsidian Sync.
+The command **Open sync log** shows live what the sync does, and the last 1,000 lines stay after a restart. Never use it together with Obsidian Sync.
 
 ## Install with BRAT
 

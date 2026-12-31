@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-31 14:15 — The sync log survives a restart (4.1b)
+
+The last 1,000 lines are saved in IndexedDB, outside the vault, in a database of their own. The lines now also show the
+date. Chosen by the agent:
+
+- A separate database, and not the one of the sync state: the log is also there when the sync is off, and a problem with
+  it cannot touch the state.
+- If the saved log cannot be opened, the sync works as usual, and the log says it.
+
 ## 2026-12-31 12:14 — The log says when everything is synced (4.1b)
 
 Asked by the owner. The line comes after a sync that finished everything. Chosen by the agent: it is not repeated until

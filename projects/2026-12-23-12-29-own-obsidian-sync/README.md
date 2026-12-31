@@ -492,11 +492,11 @@ sync working. A stage starts when the one before it works in production.
     - [x] The loop that decides when to sync, and the time limits of the requests. Not used yet.
     - [x] The server allows requests from the pages of Obsidian (CORS).
     - [x] The sync runs in the plugin, with the status, in a vault that has the token.
-  - [ ] 4.1b The command "Open sync log":
+  - [x] 4.1b The command "Open sync log":
     - [x] The window with the lines since the start of Obsidian.
     - [x] The status shows how many files are left.
     - [x] A line when everything is synced.
-    - [ ] The lines survive a restart.
+    - [x] The lines survive a restart.
   - [ ] 4.1c Names that Android forbids:
     - [x] The server checks all names, with an alert.
     - [ ] The plugin on Android skips such files and shows them in the status.
