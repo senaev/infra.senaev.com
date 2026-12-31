@@ -6,8 +6,9 @@ The plugin can sync a vault: settings for the server, the device name and on/off
 status bar, and "Sync now". It is off until the user turns it on. `npm run sync:local` in `obsidian-sync` starts the
 sync server alone, for a test vault.
 
-Checked with two vaults in memory, the real plugin module and the real local server: a note arrives in about 50 ms, edits
-of both devices are merged, off and on works, a stopped server shows an error. Not checked in the real Obsidian: it does
+Checked with two vaults in memory, the real plugin module and the real local server: a note arrives in less than 100 ms,
+edits of both devices are merged, off and on works also during an upload without an answer, and a page with another
+address than Obsidian is refused. Not checked in the real Obsidian: it does
 not run in the container of the agent. The owner tests it before the merge.
 
 Chosen by the agent:
