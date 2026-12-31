@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-31 21:25 — `ob` is removed without the two weeks of waiting (7.1)
+
+Decided by the owner: stage 7 starts now, not after two weeks without problems. The service does not run `ob` any more,
+and the alert for large files starts at 10 MB. From now on the copy in Obsidian Sync gets no changes, so the way back is
+the Git backup.
+
+The owner also checked the Git backup on the Mac, and tested notes in both directions. So stage 5 is finished.
+
 ## 2026-12-31 18:54 — All devices use our sync (stage 5)
 
 The owner moved all devices on one day instead of some days apart. The logs of the server show no errors, deletions or

@@ -60,7 +60,6 @@ describe('startDiskChecks', () => {
     it('makes one full check, and then a quick one every 5 seconds until it is closed', async () => {
         const checks = start();
 
-        await checks.firstCheck;
         await vi.advanceTimersByTimeAsync(10_000);
         await checks.close();
         await vi.advanceTimersByTimeAsync(10_000);
@@ -79,7 +78,6 @@ describe('startDiskChecks', () => {
 
         const checks = start();
 
-        await checks.firstCheck;
         await vi.advanceTimersByTimeAsync(10_000);
         await checks.close();
 
@@ -116,7 +114,6 @@ describe('startDiskChecks', () => {
 
         const checks = start();
 
-        await checks.firstCheck;
         await vi.advanceTimersByTimeAsync(10_000);
         await checks.close();
 
@@ -143,7 +140,6 @@ describe('startDiskChecks', () => {
 
         await vi.advanceTimersByTimeAsync(10_000);
         await checks.close();
-        await checks.firstCheck;
 
         const types = getCheckTypes();
 
