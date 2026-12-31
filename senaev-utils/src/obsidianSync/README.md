@@ -58,6 +58,8 @@ never syncs. If it is lost, the device does its first sync again and deletes not
   neither version until the next sync, and the new one is on the device.
 - `Note.md` and `note.md` are the same file on a Mac and on Android. So when only the letter case of a name changed,
   the device that receives the change deletes the old name first. The server already has the contents.
+- Android forbids some characters in names, such as `?`. The server sends an alert, and the user renames the file. Until
+  then, a device with Android gets everything else, but tries this file again and again.
 
 ## From the server to a device
 

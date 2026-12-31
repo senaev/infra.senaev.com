@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-31 14:11 — The plugin does not skip forbidden names (4.1c)
+
+Decided by the owner: the alert is enough, without additional logic for such names in the sync. The owner renames the
+file after the alert. This replaces the plan to skip such files on Android; the code for it was written, but not merged.
+
+Until the rename, the phone gets all other files, but tries this one again every 10 seconds and does not show "Synced".
+
+Correction: a dot or a space at the end of a name is a problem of Windows, not of Android. The text of the alert now
+says this.
+
 ## 2026-12-31 12:14 — The log says when everything is synced (4.1b)
 
 Asked by the owner. The line comes after a sync that finished everything. Chosen by the agent: it is not repeated until
