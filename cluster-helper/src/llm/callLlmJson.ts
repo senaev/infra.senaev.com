@@ -15,6 +15,22 @@ export type LlmJsonResult<T> =
     | { value: null; provider: null; attempts: LlmAttempt[] };
 
 /**
+ * The parsed answer. Its error tells only where `JSON.parse` failed, e.g. "at position 27 (line 2
+ * column 3)": the rest of that message can quote the answer, which can hold personal data, and the
+ * error is logged and reported.
+ */
+function parseAnswerJson(content: string): unknown {
+    try {
+        return JSON.parse(content);
+    } catch (error) {
+        const message = stringifyUnknownError(error);
+        const start = message.indexOf('at position ');
+
+        throw new Error(start === -1 ? 'the answer is not JSON' : `the answer is not JSON ${message.slice(start)}`);
+    }
+}
+
+/**
  * LLM provider fallback: asks each provider in order and returns the first answer that `parse` accepts. A provider
  * that fails, times out, or returns JSON that `parse` rejects gives the request to the next one. Throws only when
  * `request.signal` aborts.
@@ -41,7 +57,7 @@ export async function callLlmJson<T>({
 
         try {
             const content = await provider.requestJson(request);
-            const parseResult = JSON.parse(content);
+            const parseResult = parseAnswerJson(content);
             const value = parse(parseResult);
             const durationMs = Date.now() - startTime;
 

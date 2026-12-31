@@ -92,6 +92,23 @@ describe('callLlmJson', () => {
         expect(logged).not.toContain('Company A');
     });
 
+    it('tells where an answer is not JSON, without quoting it', async () => {
+        answerBy({
+            local: 'Company A is hiring a Staff Engineer.',
+            remote: '{"answer": "Company B",\n  }',
+        });
+
+        const result = await call(REQUEST);
+        const errors = result.attempts.map(({ error }) => error);
+        const logged = JSON.stringify(vi.mocked(logger.error).mock.calls);
+
+        expect(errors).toEqual([
+            'the answer is not JSON',
+            'the answer is not JSON at position 26 (line 2 column 3)',
+        ]);
+        expect(logged).not.toContain('Company');
+    });
+
     it('returns the answer of the first provider and does not call the next one', async () => {
         answerBy({ local: '{"answer":"from local"}' });
 
