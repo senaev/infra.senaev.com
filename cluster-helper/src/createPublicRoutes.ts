@@ -15,7 +15,7 @@ import {
     describeMcpExchange, handleMcpMessage, McpServerOptions,
 } from './chatGptMcp/handleMcpMessage';
 import {
-    createCodeToolFamily, createObsidianToolFamily, type ToolFamily,
+    createCodeToolFamily, createObsidianToolFamily, createTranscriberToolFamily, type ToolFamily,
 } from './chatGptMcp/toolFamilies';
 import type { CodeToolsApi } from './codeToolsApi';
 import { describeTelegramUpdate } from './describeTelegramUpdate';
@@ -48,6 +48,7 @@ import { createGoogleLogin, parseGoogleAdminEmails } from './oauth/googleLogin';
 import { GOOGLE_CALLBACK_PATH } from './oauth/registerOAuthRoutes';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
+import type { TranscriberApi } from './transcriberApi';
 import { type ConnectedMediaWorkspace, processTelegramWebhookData } from './processTelegramWebhookData';
 import { proxyPublicStaticFile } from './publicStaticProxy';
 import { TELEGRAM_MCP_CHANNELS } from './telegramMcp/telegramMcpChannels';
@@ -115,8 +116,8 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, agentChatSenders, botUser, webhookSecretToken,
-    familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken, trickyDadLlmProviders,
+    obsidianSyncApi, codeToolsApi, transcriberApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, agentChatSenders, botUser,
+    webhookSecretToken, familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken, trickyDadLlmProviders,
 }: {
     trickyDadLlmProviders: LlmProvider[];
     familyCalendarApi: FamilyCalendarToolApi;
@@ -124,6 +125,7 @@ export function createPublicRoutes({
     familyCalendarWebhookToken: string;
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
+    transcriberApi: TranscriberApi;
     mediaWorkspaces: readonly ConnectedMediaWorkspace[];
     nodeCommandRequests: NodeCommandRequests;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
@@ -193,6 +195,15 @@ export function createPublicRoutes({
             securitySchemes: MCP_SECURITY_SCHEMES,
         },
         logMessage: '📅 Family calendar MCP message',
+    };
+    // The transcriber-* tools are forwarded to the transcriber, which receives uploads directly.
+    const transcriberMcpServer: LocalMcpServer = {
+        families: [createTranscriberToolFamily({ callTranscriberTool: transcriberApi.callTranscriberTool })],
+        options: {
+            serverName: 'senaev-transcriber',
+            securitySchemes: MCP_SECURITY_SCHEMES,
+        },
+        logMessage: '🎙️ Transcriber MCP message',
     };
     const resourceReads = new ResourceReadGate();
 
@@ -399,6 +410,7 @@ export function createPublicRoutes({
             replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
             replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
             replyToFamilyCalendarMessage: (message, reply) => replyToMcpMessage(message, reply, familyCalendarMcpServer),
+            replyToTranscriberMessage: (message, reply) => replyToMcpMessage(message, reply, transcriberMcpServer),
             grafanaUpstreamUrl: MCP_GRAFANA_URL,
         });
 

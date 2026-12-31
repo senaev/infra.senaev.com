@@ -12,6 +12,11 @@ export const NODE_SHELL = getMtlsName({
     namespace: 'senaev-com',
 });
 
+export const TRANSCRIBER = getMtlsName({
+    service: 'transcriber',
+    namespace: 'senaev-com',
+});
+
 /** The prompt API of the `senaev` LLM workspace. */
 export const CLAUDE_CODE = getMtlsName({
     service: 'senaev-claude-code',

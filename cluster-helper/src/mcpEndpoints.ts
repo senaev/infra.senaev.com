@@ -12,6 +12,7 @@ export const GRAFANA_MCP_PATH = '/grafana';
 export const TELEGRAM_MCP_PATH = '/telegram';
 export const NODE_SHELL_MCP_PATH = '/node-shell';
 export const FAMILY_CALENDAR_MCP_PATH = '/family-calendar';
+export const TRANSCRIBER_MCP_PATH = '/transcriber';
 
 // Each endpoint is its own OAuth resource, and a token is valid only for the one it was issued
 // for. /obsidian is first: it is the default for clients that send no `resource`.
@@ -22,6 +23,7 @@ export const MCP_PATHS = [
     TELEGRAM_MCP_PATH,
     NODE_SHELL_MCP_PATH,
     FAMILY_CALENDAR_MCP_PATH,
+    TRANSCRIBER_MCP_PATH,
 ] as const;
 
 /** Answers one JSON-RPC message of an MCP server that cluster-helper serves itself. */
@@ -59,6 +61,7 @@ export type McpEndpointsOptions = {
     replyToTelegramMessage: ReplyToMcpMessage;
     replyToNodeShellMessage: ReplyToMcpMessage;
     replyToFamilyCalendarMessage: ReplyToMcpMessage;
+    replyToTranscriberMessage: ReplyToMcpMessage;
     grafanaUpstreamUrl: string;
     fetch?: typeof fetch;
 };
@@ -77,6 +80,7 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
     replyToTelegramMessage,
     replyToNodeShellMessage,
     replyToFamilyCalendarMessage,
+    replyToTranscriberMessage,
     grafanaUpstreamUrl,
     fetch,
 }) => {
@@ -111,6 +115,10 @@ export const mcpEndpoints: FastifyPluginAsync<McpEndpointsOptions> = async (inst
         [
             FAMILY_CALENDAR_MCP_PATH,
             replyToFamilyCalendarMessage,
+        ],
+        [
+            TRANSCRIBER_MCP_PATH,
+            replyToTranscriberMessage,
         ],
     ];
 

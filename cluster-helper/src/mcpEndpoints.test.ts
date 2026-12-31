@@ -18,6 +18,7 @@ import {
     OBSIDIAN_MCP_PATH,
     TELEGRAM_MCP_PATH,
     NODE_SHELL_MCP_PATH,
+    TRANSCRIBER_MCP_PATH,
 } from './mcpEndpoints';
 import { AuthorizationServer, createAuthorizationServer } from './oauth/authorizationServer';
 import { createGoogleLogin } from './oauth/googleLogin';
@@ -43,6 +44,7 @@ let replyToCodeMessage: Mock<McpEndpointsOptions['replyToCodeMessage']>;
 let replyToTelegramMessage: Mock<McpEndpointsOptions['replyToTelegramMessage']>;
 let replyToNodeShellMessage: Mock<McpEndpointsOptions['replyToNodeShellMessage']>;
 let replyToFamilyCalendarMessage: Mock<McpEndpointsOptions['replyToFamilyCalendarMessage']>;
+let replyToTranscriberMessage: Mock<McpEndpointsOptions['replyToTranscriberMessage']>;
 let fetchGrafana: Mock<typeof fetch>;
 
 const GOOGLE_EMAIL = 'admin@gmail.com';
@@ -56,6 +58,7 @@ describe('MCP resources', () => {
             TELEGRAM_MCP_PATH,
             NODE_SHELL_MCP_PATH,
             FAMILY_CALENDAR_MCP_PATH,
+            TRANSCRIBER_MCP_PATH,
         ]);
     });
 });
@@ -93,6 +96,11 @@ describe('mcpEndpoints HTTP wiring', () => {
 
             return Promise.resolve(sendResult);
         });
+        replyToTranscriberMessage = vi.fn<McpEndpointsOptions['replyToTranscriberMessage']>((_message, reply) => {
+            const sendResult = reply.code(200).send({ from: 'transcriber' });
+
+            return Promise.resolve(sendResult);
+        });
         fetchGrafana = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{"from":"grafana"}', {
             status: 200,
             headers: { 'content-type': 'application/json' },
@@ -117,6 +125,7 @@ describe('mcpEndpoints HTTP wiring', () => {
             replyToTelegramMessage,
             replyToNodeShellMessage,
             replyToFamilyCalendarMessage,
+            replyToTranscriberMessage,
             grafanaUpstreamUrl: GRAFANA_UPSTREAM_URL,
             fetch: fetchGrafana,
         });
@@ -270,6 +279,21 @@ describe('mcpEndpoints HTTP wiring', () => {
             expect(body).toEqual({ from: 'node-shell' });
             expect(replyToNodeShellMessage).toHaveBeenCalledWith(argument, argument);
             expect(replyToTelegramMessage).not.toHaveBeenCalled();
+            expect(fetchGrafana).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            CHATGPT_CLIENT,
+            CLAUDE_CODE_CLIENT,
+        ])('routes a /transcriber request authenticated as $id', async (client) => {
+            const accessToken = await getAccessToken(TRANSCRIBER_MCP_PATH, client);
+            const response = await postMcp(TRANSCRIBER_MCP_PATH, accessToken);
+            const body = response.json();
+            const argument = expect.anything();
+
+            expect(body).toEqual({ from: 'transcriber' });
+            expect(replyToTranscriberMessage).toHaveBeenCalledWith(argument, argument);
+            expect(replyToNodeShellMessage).not.toHaveBeenCalled();
             expect(fetchGrafana).not.toHaveBeenCalled();
         });
 

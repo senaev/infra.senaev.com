@@ -10,6 +10,7 @@ type MtlsService =
     | 'senaev-code-tools'
     | 'senaev-codex'
     | 'traefik'
+    | 'transcriber'
     | 'vmagent'
     | 'vpn-subscription'
     | `${string}-media-server-helper`

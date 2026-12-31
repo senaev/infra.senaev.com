@@ -42,11 +42,12 @@ import { createPromptApiLlmProvider } from './llm/promptApiLlmProvider';
 import { logger } from './logger';
 import { createMediaServerHelperApi } from './mediaServerHelperApi';
 import {
-    CLAUDE_CODE, CODE_TOOLS, CODEX, getMediaServerHelperMtlsName, NODE_SHELL,
+    CLAUDE_CODE, CODE_TOOLS, CODEX, getMediaServerHelperMtlsName, NODE_SHELL, TRANSCRIBER,
 } from './MTLS_SERVERS';
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createObsidianSyncApi } from './obsidianSyncApi';
 import { logStartupStep } from './startupTimer';
+import { createTranscriberApi } from './transcriberApi';
 
 const HOST = '0.0.0.0';
 
@@ -101,6 +102,8 @@ export async function run(): Promise<void> {
     const obsidianSyncApi = createObsidianSyncApi(obsidianSyncClient);
     const codeToolsClient = createServiceClient(CODE_TOOLS, undefined);
     const codeToolsApi = createCodeToolsApi(codeToolsClient);
+    const transcriberClient = createServiceClient(TRANSCRIBER, undefined);
+    const transcriberApi = createTranscriberApi(transcriberClient);
     const mediaWorkspaces = MEDIA_WORKSPACES.map((workspace) => {
         const mtlsName = getMediaServerHelperMtlsName(workspace.name);
         const client = createServiceClient(mtlsName, undefined);
@@ -165,6 +168,7 @@ export async function run(): Promise<void> {
         familyCalendarWebhookToken,
         obsidianSyncApi,
         codeToolsApi,
+        transcriberApi,
         mediaWorkspaces,
         nodeCommandRequests,
         diaryTrackingItemsReminder,
