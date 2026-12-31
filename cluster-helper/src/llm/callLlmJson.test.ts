@@ -60,7 +60,7 @@ const REQUEST: LlmRequest = {
     signal: undefined,
 };
 
-function call(request: LlmRequest = REQUEST) {
+function call(request: LlmRequest) {
     return callLlmJson({
         providers: [
             LOCAL,
@@ -83,7 +83,7 @@ describe('callLlmJson', () => {
     it('returns the answer of the first provider and does not call the next one', async () => {
         answerBy({ local: '{"answer":"from local"}' });
 
-        const result = await call();
+        const result = await call(REQUEST);
 
         expect(result.value).toBe('from local');
         expect(result.provider).toBe('local');
@@ -103,7 +103,7 @@ describe('callLlmJson', () => {
             remote: '{"answer":"from remote"}',
         });
 
-        const result = await call();
+        const result = await call(REQUEST);
 
         expect(result.value).toBe('from remote');
         expect(result.provider).toBe('remote');
@@ -130,7 +130,7 @@ describe('callLlmJson', () => {
             remote: '{"answer":"from remote"}',
         });
 
-        expect((await call()).provider).toBe('remote');
+        expect((await call(REQUEST)).provider).toBe('remote');
     });
 
     it('falls back when parse rejects the answer', async () => {
@@ -139,7 +139,7 @@ describe('callLlmJson', () => {
             remote: '{"answer":"from remote"}',
         });
 
-        const result = await call();
+        const result = await call(REQUEST);
 
         expect(result.provider).toBe('remote');
         expect(result.attempts[0]?.error).toContain('answer is not a string');
@@ -148,7 +148,7 @@ describe('callLlmJson', () => {
     it('returns no value and every attempt when all providers fail', async () => {
         answerBy({});
 
-        const result = await call();
+        const result = await call(REQUEST);
 
         expect(result.value).toBeNull();
         expect(result.provider).toBeNull();
