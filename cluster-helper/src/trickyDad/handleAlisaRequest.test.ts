@@ -35,7 +35,10 @@ vi.mock('./sendTrickyDadReport', () => {
     };
 });
 
-const obsidianSyncApi = { addObsidianReminders: vi.fn() };
+const trickyDadApis = {
+    obsidianSyncApi: { addObsidianReminders: vi.fn() },
+    llmProviders: [],
+};
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -48,7 +51,7 @@ describe('handleAlisaRequest', () => {
         '   ',
         '\n\t',
     ])('does not dispatch an empty launch command [%s]', (command) => {
-        const response = handleAlisaRequest({ request: { command } }, obsidianSyncApi);
+        const response = handleAlisaRequest({ request: { command } }, trickyDadApis);
 
         expect(response).toBe('Ничего не понял. Можете, пожалуйста, повторить?');
         expect(sendTrickyDadErrorReport).toHaveBeenCalledWith({
@@ -67,7 +70,7 @@ describe('handleAlisaRequest', () => {
                 original_utterance: 'Купи хлеб',
             },
             session: { user: { user_id: 'secret-user-id' } },
-        }, obsidianSyncApi);
+        }, trickyDadApis);
 
         const mockedResult = vi.mocked(logger.info);
 

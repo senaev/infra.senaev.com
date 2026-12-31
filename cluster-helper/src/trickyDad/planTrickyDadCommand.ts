@@ -3,7 +3,7 @@ import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getOb
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { callLlmJson, type LlmAttempt } from '../llm/callLlmJson';
-import { OPENROUTER_PROVIDER } from '../llm/llmProviders';
+import type { LlmProvider } from '../llm/llmProviders';
 import type { ChatMessage, JsonSchemaFormat } from '../llm/requestChatCompletion';
 
 import type { PlannedTrickyDadAction, TrickyDadAction } from './actions/TrickyDadAction';
@@ -75,15 +75,20 @@ export function buildActionRequest(action: TrickyDadAction): LlmRequest<PlannedT
     };
 }
 
-export async function planTrickyDadCommand(
-    command: string,
-    source: TrickyDadSource
-): Promise<TrickyDadCommandPlan> {
+export async function planTrickyDadCommand({
+    command,
+    source,
+    llmProviders,
+}: {
+    command: string;
+    source: TrickyDadSource;
+    llmProviders: LlmProvider[];
+}): Promise<TrickyDadCommandPlan> {
     const { action } = TRICKY_DAD_SOURCES[source];
     const request = buildActionRequest(action);
 
     const result = await callLlmJson({
-        providers: [OPENROUTER_PROVIDER],
+        providers: llmProviders,
         messages: [
             ...request.messages,
             {
