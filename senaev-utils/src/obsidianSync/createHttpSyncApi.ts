@@ -1,3 +1,6 @@
+import { MILLISECONDS_IN_MINUTE, MILLISECONDS_IN_SECOND } from '../types/Time/const';
+import type { Milliseconds } from '../types/Time/Milliseconds';
+import { createAbortSignalWithTimeout } from '../utils/Abort/createAbortSignalWithTimeout/createAbortSignalWithTimeout';
 import { readStatusResponse } from '../utils/http/readStatusResponse/readStatusResponse';
 import { parseJsonObject } from '../utils/Object/parseJsonObject/parseJsonObject';
 import { isUnsignedInteger } from '../types/Number/UnsignedInteger';
@@ -6,6 +9,12 @@ import { parseSyncChanges } from './parseSyncChanges';
 import type {
     SyncApi, SyncWriteRequest, SyncWriteResponse,
 } from './SyncApi';
+
+// A phone that changes the network can lose an answer without an error, and would wait for it forever.
+/** Longer than the 25 seconds that the server holds the waiting request. */
+const ANSWER_TIMEOUT: Milliseconds = 40 * MILLISECONDS_IN_SECOND;
+/** A big file needs long on a slow connection. */
+const FILE_TIMEOUT: Milliseconds = 10 * MILLISECONDS_IN_MINUTE;
 
 export type SyncHttpRequest = {
     method: 'GET' | 'PUT' | 'DELETE';
@@ -89,8 +98,7 @@ async function readWriteResponse(response: Response): Promise<SyncWriteResponse>
 export function createHttpSyncApi({ device, send }: {
     /** The name of this device in the logs and the metrics of the server. */
     device: string;
-    /** Obsidian needs its own `requestUrl` here: the server does not allow requests from the page of the app. */
-    send: (request: SyncHttpRequest) => Promise<Response>;
+    send: (request: SyncHttpRequest, signal: AbortSignal) => Promise<Response>;
 }): SyncApi {
     return {
         getChanges: async (after) => {
@@ -98,6 +106,7 @@ export function createHttpSyncApi({ device, send }: {
                 stateId: after.stateId,
                 since: String(after.version),
             };
+            const signal = createAbortSignalWithTimeout(ANSWER_TIMEOUT);
             const response = await send({
                 method: 'GET',
                 url: createUrl('changes', {
@@ -105,7 +114,7 @@ export function createHttpSyncApi({ device, send }: {
                     ...known,
                 }),
                 content: null,
-            });
+            }, signal);
             const body = await readStatusResponse(response);
             const changes = parseSyncChanges(body);
 
@@ -115,20 +124,29 @@ export function createHttpSyncApi({ device, send }: {
 
             return changes;
         },
-        waitForNextChange: async ({ stateId, version }) => {
-            const response = await send({
-                method: 'GET',
-                url: createUrl('wait-for-next-change', {
-                    device,
-                    stateId,
-                    since: String(version),
-                }),
-                content: null,
-            });
+        waitForNextChange: async ({ stateId, version }, signal) => {
+            const signalWithTimeout = createAbortSignalWithTimeout(ANSWER_TIMEOUT, signal);
 
-            await readStatusResponse(response);
+            try {
+                const response = await send({
+                    method: 'GET',
+                    url: createUrl('wait-for-next-change', {
+                        device,
+                        stateId,
+                        since: String(version),
+                    }),
+                    content: null,
+                }, signalWithTimeout);
+
+                await readStatusResponse(response);
+            } catch (error) {
+                if (!signal.aborted) {
+                    throw error;
+                }
+            }
         },
         readContent: async (hash) => {
+            const signal = createAbortSignalWithTimeout(FILE_TIMEOUT);
             const response = await send({
                 method: 'GET',
                 url: createUrl('files', {
@@ -136,7 +154,7 @@ export function createHttpSyncApi({ device, send }: {
                     hash,
                 }),
                 content: null,
-            });
+            }, signal);
 
             if (!response.ok) {
                 // It throws the message of the server.
@@ -149,7 +167,9 @@ export function createHttpSyncApi({ device, send }: {
         },
         write: async (request) => {
             const httpRequest = createWriteRequest(device, request);
-            const response = await send(httpRequest);
+            const timeout = httpRequest.content === null ? ANSWER_TIMEOUT : FILE_TIMEOUT;
+            const signal = createAbortSignalWithTimeout(timeout);
+            const response = await send(httpRequest, signal);
 
             return readWriteResponse(response);
         },

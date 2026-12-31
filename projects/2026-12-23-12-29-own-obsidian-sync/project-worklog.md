@@ -1,5 +1,32 @@
 # Worklog
 
+## 2026-12-31 09:40 — `fetch` instead of `requestUrl`, and a time limit for each request (4.1a)
+
+The owner asked why the waiting request has a limit of 40 seconds. The agent found that the other requests had none: a
+lost answer to one of them would stop the sync until Obsidian starts again. The owner proposed usual HTTP requests
+instead of `requestUrl`, and agreed to this plan:
+
+- The plugin uses `fetch`, because it can cancel a request. `requestUrl` can only stop waiting for it.
+- The server allows requests from the pages of Obsidian (CORS). This is not a protection: the token is.
+- The limit is 40 seconds, and 10 minutes for a request with the contents of a file.
+
+This step adds the limits. A lost answer to the waiting request now counts as a failure, so the next sync comes 10
+seconds after the limit.
+
+## 2026-12-30 21:40 — The loop that decides when to sync (4.1a)
+
+`startSyncLoop` runs the sync engine again and again: after an edit on the device, after a change on the server, and
+after a failure. The plugin does not use it yet.
+
+Chosen by the agent:
+
+- Only one sync runs at a time. Edits made during it lead to one more sync after it.
+- After a failure, or when a file could not be synced, the next try comes after 10 seconds, or earlier after an edit.
+- The device waits 40 seconds at most for the answer to its waiting request, longer than the 25 seconds of the server.
+  A phone that changes the network can lose the answer without an error.
+- The actions `connection_lost` and `connection_restored` are now `interrupted`, with the message, and `resumed`. The
+  reason is not always the connection.
+
 ## 2026-12-30 21:30 — A separate request waits for the next change (4.1a)
 
 `GET /obsidian-sync/changes` now always answers at once. The waiting is a new request, `GET /obsidian-sync/wait-for-next-change`.
