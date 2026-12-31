@@ -51,11 +51,6 @@ spec:
             # The public upload URLs are on the MCP host, routed to this service by Traefik.
             - name: MCP_DOMAIN
               value: {{ .Values.clusterHelper.mcpDomain | quote }}
-            - name: WORK_DIRECTORY
-              value: /work
-            # Baked into the image.
-            - name: DIARIZATION_MODELS_DIRECTORY
-              value: /models
             - name: DIARIZATION_THREADS
               value: {{ .Values.transcriber.diarizationThreads | quote }}
           startupProbe:
@@ -70,6 +65,7 @@ spec:
               port: health
             periodSeconds: 5
           volumeMounts:
+            # WORK_DIRECTORY in transcriber/src/DIRECTORIES.ts.
             - name: work
               mountPath: /work
             # The whole directory, never subPath or env: only a directory mount follows renewals.
