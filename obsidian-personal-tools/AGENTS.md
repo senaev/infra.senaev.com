@@ -16,6 +16,7 @@ keep it to the plugin lifecycle and put each feature in its own folder under `sr
 - `src/weekNavbar/`: in place of the title of a daily note, the days of its week from Monday to Sunday, between the Sunday before it and the Monday after it, with a yellow dot in the corner of a day whose note has an open task or an unmarked diary check. A click opens the day, creating a missing note; « and » show the week before or after without opening a note. It replaces the external Daily Note Navbar plugin and has no settings.
 - `src/commands/`: editor and link commands.
 - `src/reminders/`: vault reminder index, daily reminder list, and checkbox handling in the list, Live Preview and Reading view. The list is part of the daily note header in Reading view, Live Preview, and Source mode. Clicking a reminder checkbox completes an open reminder or reopens a closed one. Command-click or Option-click toggles cancellation. The edit button of the list opens the same window as the command. The list changes the reminder in its own note, and writes nothing when the line there has changed. The checkbox and status commands share the closing rules and recurring reminder placement.
+- `src/sync/`: our own sync of the vault with a server, off by default. The engine is in `senaev-utils/src/obsidianSync/` (read its `README.md`); here are only the parts that use Obsidian. Its settings are per device, in the local storage and not in `data.json`.
 
 Flags in frontmatter (`milestones-hidden`, the calendar flags) count only as the YAML boolean `true`.
 
@@ -25,7 +26,7 @@ New frontmatter properties join the words of a part with `_` and the parts with 
 
 - Never change the plugin `id` or command IDs.
 - Register every listener with the `this.register*` helpers, so unload leaves nothing behind.
-- No network calls and no telemetry.
+- No telemetry, and no network calls except to the server of the sync that the user has set.
 - senaev-utils is linked by path (`file:../senaev-utils`): a change there is in the next build.
 - A daily note widget writes the frontmatter with `processFrontMatterFromWidget`
   (`src/dailyNote/processFrontMatterFromWidget.ts`), or the editor scrolls to the cursor after a tap.

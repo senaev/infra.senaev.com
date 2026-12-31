@@ -1,5 +1,24 @@
 # Worklog
 
+## 2026-12-31 09:10 — The sync runs in the plugin (4.1a, last part)
+
+The plugin can sync a vault: settings for the server, the device name and on/off, a status in the settings and in the
+status bar, and "Sync now". It is off until the user turns it on. `npm run sync:local` in `obsidian-sync` starts the
+sync server alone, for a test vault.
+
+Checked with two vaults in memory, the real plugin module and the real local server: a note arrives in about 50 ms, edits
+of both devices are merged, off and on works, a stopped server shows an error. Not checked in the real Obsidian: it does
+not run in the container of the agent. The owner tests it before the merge.
+
+Chosen by the agent:
+
+- The settings are in the local storage of the device, not in `data.json`, which syncs. Otherwise turning the sync on
+  for the Mac would also turn it on for the phone.
+- The local server listens only on the same computer, because it has no access protection. So the phone is tested after
+  4.3.
+- The plugin skips changes in `.obsidian/` until 4.2.
+- The plugin needs Obsidian 1.8.7 or newer, for this local storage. Before, it was 1.6.6.
+
 ## 2026-12-30 21:40 — The loop that decides when to sync (4.1a)
 
 `startSyncLoop` runs the sync engine again and again: after an edit on the device, after a change on the server, and

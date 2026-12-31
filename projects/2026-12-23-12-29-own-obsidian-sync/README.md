@@ -482,9 +482,10 @@ sync working. A stage starts when the one before it works in production.
     - [x] The sync state in IndexedDB. Not used yet.
     - [x] The files and folders of the vault. Not used yet.
     - [x] The loop that decides when to sync. Not used yet.
-    - [ ] The sync runs in the plugin, with the settings and the status.
+    - [x] The sync runs in the plugin, with the settings and the status, off until it is turned on.
   - [ ] 4.1b The command "Open sync log".
-- [ ] 4.2 `.obsidian/`.
+- [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
+  as handled.
 - [ ] 4.3 The public route and the token. The owner adds the token to Vault.
 
 **Before stage 5,** restore a note from the Git backup on the Mac: without old versions on the server, it is
