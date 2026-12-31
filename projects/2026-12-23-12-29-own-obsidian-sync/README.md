@@ -267,7 +267,8 @@ Plain HTTP requests under the path `/obsidian-sync/`, which has no version:
 
 | Request | Purpose |
 | --- | --- |
-| `GET /changes?stateId=<id>&since=<version>` | The last change of each path after a version. Without parameters, or with another state ID: every path at once. With nothing new, it waits up to 25 s (long polling), so a change arrives almost at once |
+| `GET /changes?stateId=<id>&since=<version>` | The last change of each path after a version. Without parameters, or with another state ID: every path |
+| `GET /wait-for-next-change?stateId=<id>&since=<version>` | Wait until there is a change after a version, 25 s at most (long polling), so a change arrives almost at once. The answer has no changes: the device then asks for them |
 | `GET /files?hash=<hash>` | The contents of the file with this hash |
 | `PUT /files?path=<path>&stateId=<id>&replacedVersion=<version>&createdAt=<ms>&modifiedAt=<ms>` | Save a file. The contents are the body |
 | `PUT /folders?path=<path>&stateId=<id>&replacedVersion=<version>` | Create a folder |

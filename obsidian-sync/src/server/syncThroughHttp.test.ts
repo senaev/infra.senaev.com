@@ -84,6 +84,21 @@ describe('The client and the server of the sync', () => {
         expect(response).toEqual({ result: 'outdated' });
     });
 
+    it('waits for the change of the other device', async () => {
+        const phoneApi = connect('phone');
+        const { lastChange } = await phoneApi.getChanges(null);
+        const waiting = phoneApi.waitForNextChange(lastChange);
+
+        await connect('mac').write({
+            path: 'folder',
+            stateId: lastChange.stateId,
+            replacedVersion: 0,
+            change: { type: 'folder' },
+        });
+
+        await expect(waiting).resolves.toBeUndefined();
+    });
+
     it('brings files, folders, deletions and a resolved conflict to the other device', async () => {
         const mac = createMemorySyncClient();
         const phone = createMemorySyncClient();

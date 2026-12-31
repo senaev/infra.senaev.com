@@ -1,7 +1,8 @@
 import type { RelativePath } from '../../types/Path/RelativePath';
 import type { Sha256Hash } from '../../utils/crypto/sha256/Sha256Hash';
+import { deepEqual } from '../../utils/Object/deepEqual/deepEqual';
 import type {
-    SyncChange, SyncVersion, SyncWriteRequest, SyncWriteResponse, SyncApi,
+    SyncChange, SyncLastHandledChange, SyncVersion, SyncWriteRequest, SyncWriteResponse, SyncApi,
 } from '../SyncApi';
 
 export type MemorySyncServer = {
@@ -16,11 +17,24 @@ export type MemorySyncServer = {
 export function createMemorySyncServer(): MemorySyncServer {
     const changes = new Map<RelativePath, SyncChange>();
     const contents = new Map<Sha256Hash, Uint8Array>();
+    const waitingDevices = new Set<VoidFunction>();
     let lastVersion: SyncVersion = 0;
     let stateNumber = 1;
 
     function getStateId(): string {
         return `state-${stateNumber}`;
+    }
+
+    function getLastChange(): SyncLastHandledChange {
+        return {
+            stateId: getStateId(),
+            version: lastVersion,
+        };
+    }
+
+    function notifyWaitingDevices(): void {
+        waitingDevices.forEach((resolve) => resolve());
+        waitingDevices.clear();
     }
 
     function write({
@@ -42,6 +56,7 @@ export function createMemorySyncServer(): MemorySyncServer {
             version: lastVersion,
             entry: change.type === 'file' ? change.file : { type: change.type },
         });
+        notifyWaitingDevices();
 
         return {
             result: 'saved',
@@ -52,19 +67,25 @@ export function createMemorySyncServer(): MemorySyncServer {
     return {
         server: {
             getChanges: (after) => {
-                const stateId = getStateId();
-                const since = after?.stateId === stateId ? after.version : 0;
+                const lastChange = getLastChange();
+                const since = after?.stateId === lastChange.stateId ? after.version : 0;
 
                 return Promise.resolve({
-                    lastChange: {
-                        stateId,
-                        version: lastVersion,
-                    },
+                    lastChange,
                     changes: [...changes.values()]
                         .filter(({ version }) => version > since)
                         .sort((a, b) => a.version - b.version),
                 });
             },
+            waitForNextChange: (after) => new Promise((resolve) => {
+                const lastChange = getLastChange();
+
+                if (deepEqual(lastChange, after)) {
+                    waitingDevices.add(resolve);
+                } else {
+                    resolve();
+                }
+            }),
             readContent: (hash) => {
                 const content = contents.get(hash);
                 const isCurrent = [...changes.values()].some(({ entry }) => entry.type === 'file' && entry.hash === hash);
@@ -86,12 +107,14 @@ export function createMemorySyncServer(): MemorySyncServer {
         loseFiles: (paths) => {
             paths.forEach((path) => changes.delete(path));
             stateNumber += 1;
+            notifyWaitingDevices();
         },
         loseEverything: () => {
             changes.clear();
             contents.clear();
             lastVersion = 0;
             stateNumber += 1;
+            notifyWaitingDevices();
         },
     };
 }

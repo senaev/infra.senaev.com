@@ -35,7 +35,7 @@ vi.mock('../logger', () => {
     return { logger: mocks };
 });
 
-describe('GET /obsidian-sync/changes', () => {
+describe('GET /obsidian-sync/changes and /obsidian-sync/wait-for-next-change', () => {
     let server: FastifyInstance;
     let index: ServerIndex;
 
@@ -48,19 +48,19 @@ describe('GET /obsidian-sync/changes', () => {
         ]);
     }
 
-    function get(query: Record<string, string>) {
+    function get(name: 'changes' | 'wait-for-next-change', query: Record<string, string>) {
         return server.inject({
             method: 'GET',
-            url: '/obsidian-sync/changes',
+            url: `/obsidian-sync/${name}`,
             query,
         });
     }
 
-    /** Asks as a device that knows everything, and tells if the answer has come. */
+    /** Waits as a device that knows everything, and tells if the answer has come. */
     async function startWaiting() {
         const { stateId, version } = index.getLastChange();
         const onAnswer = vi.fn();
-        const answer = get({
+        const answer = get('wait-for-next-change', {
             device: 'phone',
             stateId,
             since: String(version),
@@ -105,7 +105,7 @@ describe('GET /obsidian-sync/changes', () => {
     });
 
     it('answers a new device at once with every path, and logs each of them', async () => {
-        const response = await get({ device: 'Телефон' });
+        const response = await get('changes', { device: 'Телефон' });
         const result = response.json<SyncChanges>();
         const expected = index.getChanges(null);
 
@@ -124,9 +124,9 @@ describe('GET /obsidian-sync/changes', () => {
         expect(logs).toEqual(expectedLogs);
     });
 
-    it('answers at once with the changes after the version of the device', async () => {
+    it('lists the changes after the version of the device', async () => {
         const { stateId } = index.getLastChange();
-        const response = await get({
+        const response = await get('changes', {
             device: 'phone',
             stateId,
             since: '1',
@@ -137,67 +137,64 @@ describe('GET /obsidian-sync/changes', () => {
         expect(paths).toEqual(['b']);
     });
 
-    it('answers at once to a device with another state ID, also when there are no paths', async () => {
-        index.forgetLostPaths([
-            'a',
-            'b',
-        ]);
-
-        const response = await get({
+    it.each([
+        {
+            name: 'an older version',
+            createKnown: () => {
+                return {
+                    stateId: index.getLastChange().stateId,
+                    since: '1',
+                };
+            },
+        },
+        {
+            name: 'another state ID',
+            createKnown: () => {
+                return {
+                    stateId: 'another',
+                    since: '2',
+                };
+            },
+        },
+    ])('does not wait when the device has $name', async ({ createKnown }) => {
+        const known = createKnown();
+        const response = await get('wait-for-next-change', {
             device: 'phone',
-            stateId: 'another',
-            since: '2',
+            ...known,
         });
-        const result = response.json<SyncChanges>();
-        const lastChange = index.getLastChange();
 
-        expect(result).toEqual({
-            lastChange,
-            changes: [],
-        });
+        expect(response.statusCode).toBe(200);
     });
 
-    it('waits for the next change when nothing is new', async () => {
+    it.each([
+        {
+            name: 'the next change',
+            change: () => saveFolder('c'),
+        },
+        {
+            name: 'a new state ID',
+            change: () => index.forgetLostPaths(['a']),
+        },
+    ])('waits for $name', async ({ change }) => {
         const { answer, onAnswer } = await startWaiting();
 
         expect(onAnswer).not.toHaveBeenCalled();
-        saveFolder('c');
+        change();
 
         const response = await answer;
-        const { changes } = response.json<SyncChanges>();
-        const paths = changes.map(({ path }) => path);
 
-        expect(paths).toEqual(['c']);
+        expect(response.statusCode).toBe(200);
     });
 
-    it('waits also for a new state ID', async () => {
-        const { answer } = await startWaiting();
-
-        index.forgetLostPaths(['a']);
-
-        const response = await answer;
-        const { lastChange, changes } = response.json<SyncChanges>();
-        const expected = index.getLastChange();
-        const paths = changes.map(({ path }) => path);
-
-        expect(lastChange).toEqual(expected);
-        expect(paths).toEqual(['b']);
-    });
-
-    it('answers without changes and without a log after 25 seconds', async () => {
+    it('waits for 25 seconds at most', async () => {
         const { answer, onAnswer } = await startWaiting();
 
         expect(onAnswer).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(1);
 
         const response = await answer;
-        const result = response.json<SyncChanges>();
-        const lastChange = index.getLastChange();
 
-        expect(result).toEqual({
-            lastChange,
-            changes: [],
-        });
+        expect(response.statusCode).toBe(200);
         expect(mocks.info).not.toHaveBeenCalled();
     });
 
@@ -207,9 +204,7 @@ describe('GET /obsidian-sync/changes', () => {
         await server.close();
 
         const response = await answer;
-        const { changes } = response.json<SyncChanges>();
 
-        expect(changes).toEqual([]);
         expect(response.headers.connection).toBe('close');
     });
 
@@ -234,7 +229,15 @@ describe('GET /obsidian-sync/changes', () => {
             },
         },
     ])('refuses $name', async ({ query }) => {
-        const response = await get(query);
+        const changes = await get('changes', query);
+        const nextChange = await get('wait-for-next-change', query);
+
+        expect(changes.statusCode).toBe(400);
+        expect(nextChange.statusCode).toBe(400);
+    });
+
+    it('does not wait for the next change of a device that knows nothing yet', async () => {
+        const response = await get('wait-for-next-change', { device: 'phone' });
 
         expect(response.statusCode).toBe(400);
     });

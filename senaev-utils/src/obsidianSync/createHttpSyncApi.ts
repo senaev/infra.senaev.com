@@ -15,7 +15,7 @@ export type SyncHttpRequest = {
     content: ArrayBuffer | null;
 };
 
-function createUrl(name: 'changes' | 'files' | 'folders', query: Record<string, string>): string {
+function createUrl(name: 'changes' | 'wait-for-next-change' | 'files' | 'folders', query: Record<string, string>): string {
     const parameters = new URLSearchParams(query);
 
     return `/obsidian-sync/${name}?${parameters}`;
@@ -114,6 +114,19 @@ export function createHttpSyncApi({ device, send }: {
             }
 
             return changes;
+        },
+        waitForNextChange: async ({ stateId, version }) => {
+            const response = await send({
+                method: 'GET',
+                url: createUrl('wait-for-next-change', {
+                    device,
+                    stateId,
+                    since: String(version),
+                }),
+                content: null,
+            });
+
+            await readStatusResponse(response);
         },
         readContent: async (hash) => {
             const response = await send({

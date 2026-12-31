@@ -1,9 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import type {
-    SyncChanges, SyncConflictReport, SyncLastHandledChange,
-} from 'senaev-utils/src/obsidianSync/SyncApi';
+import type { SyncConflictReport, SyncLastHandledChange } from 'senaev-utils/src/obsidianSync/SyncApi';
 import { isSyncedFile, isSyncedFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import { isUnsignedIntegerInString } from 'senaev-utils/src/types/Number/UnsignedIntegerInString';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
@@ -13,6 +11,7 @@ import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
 import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
+import { deepEqual } from 'senaev-utils/src/utils/Object/deepEqual/deepEqual';
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
 
 import { logger } from '../logger';
@@ -320,11 +319,33 @@ export function registerSyncRoutes(
         done();
     });
 
-    server.get('/obsidian-sync/changes', async (request, reply) => {
+    server.get('/obsidian-sync/changes', (request, reply) => {
         const query = parseChangesQuery(request.query);
 
         if (query === undefined) {
             return sendBadRequest(reply, 'Query parameters must be "device", and "stateId" with "since" unless the device knows nothing yet');
+        }
+
+        const { device, after } = query;
+        const result = index.getChanges(after);
+
+        metrics.recordContact(device);
+
+        for (const { path } of result.changes) {
+            logger.info({
+                device,
+                ...index.getRow(path),
+            }, '📋 Change listed to a device');
+        }
+
+        return reply.code(200).send(result);
+    });
+
+    server.get('/obsidian-sync/wait-for-next-change', async (request, reply) => {
+        const query = parseChangesQuery(request.query);
+
+        if (!query?.after) {
+            return sendBadRequest(reply, 'Query parameters must be "device", "stateId" and "since"');
         }
 
         const { device, after } = query;
@@ -333,16 +354,15 @@ export function registerSyncRoutes(
         metrics.recordContact(device);
         reply.raw.on('close', () => disconnected.abort());
 
-        let result: SyncChanges = index.getChanges(after);
+        const lastChange = index.getLastChange();
 
-        if (result.changes.length === 0 && result.lastChange.stateId === after?.stateId) {
+        if (deepEqual(lastChange, after)) {
             const signal = AbortSignal.any([
                 closing.signal,
                 disconnected.signal,
             ]);
 
             await waitForNextChange(index, signal);
-            result = index.getChanges(after);
         }
 
         if (closing.signal.aborted) {
@@ -350,16 +370,7 @@ export function registerSyncRoutes(
             reply.header('connection', 'close');
         }
 
-        if (!disconnected.signal.aborted) {
-            for (const { path } of result.changes) {
-                logger.info({
-                    device,
-                    ...index.getRow(path),
-                }, '📋 Change listed to a device');
-            }
-        }
-
-        return reply.code(200).send(result);
+        return reply.code(200).send({ status: 'success' });
     });
 
     server.get('/obsidian-sync/files', async (request, reply) => {
