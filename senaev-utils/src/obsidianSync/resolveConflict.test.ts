@@ -760,6 +760,34 @@ describe('the first sync of a device', () => {
         expect(contents[path]).toBe('{"size":1}');
     });
 
+    it.each([
+        SETTINGS_PATH,
+        '.obsidian/plugins/another-plugin/main.js',
+    ])('C5a: takes the server version of %s, also when the local one is newer', async (path) => {
+        const { server } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+
+        mac.edit({
+            path,
+            text: '{"theme":"dark"}',
+            modifiedAt: 1,
+        });
+        phone.edit({
+            path,
+            text: '{}',
+            modifiedAt: 9,
+        });
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, server);
+
+        const actions = phone.takeActions();
+        const contents = phone.getContents();
+
+        expect(actions).toEqual([`downloaded ${path}`]);
+        expect(contents[path]).toBe('{"theme":"dark"}');
+    });
+
     it('C6: uploads a file that the server has as deleted', async () => {
         const { server, mac } = await createNoteConflict();
         const tablet = createMemorySyncClient();

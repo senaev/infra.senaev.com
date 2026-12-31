@@ -1,5 +1,7 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
+import { isInSettingsFolder } from './syncedPaths';
+
 const TEXT_EXTENSIONS = [
     '.md',
     '.txt',
@@ -14,7 +16,7 @@ export function getMergeType(path: RelativePath): 'merge_texts' | 'merge_setting
         return 'merge_texts';
     }
 
-    if (path.startsWith('.obsidian/') && lowerCasePath.endsWith('.json')) {
+    if (isInSettingsFolder(path) && lowerCasePath.endsWith('.json')) {
         return 'merge_settings';
     }
 

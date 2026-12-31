@@ -75,7 +75,8 @@ The device has no last synced state.
 | C2 | full | empty | Upload everything |
 | C3 | X | X | Nothing is sent |
 | C4 | Y, older | Z | The server version, for every type of file |
-| C5 | Y, newer | Z | The local version, for every type of file: no merge, no copy |
+| C5 | Y, newer | Z | The local version, for every type of file except settings: no merge, no copy |
+| C5a | Y, newer, in `.obsidian/` | Z | The server version |
 | C6 | Y | deleted | The local version is uploaded |
 | C7 | the first sync stops halfway | | The next one is still a first sync, and it finishes |
 

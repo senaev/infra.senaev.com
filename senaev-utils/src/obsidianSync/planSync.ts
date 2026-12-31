@@ -1,5 +1,6 @@
 import type { RelativePath } from '../types/Path/RelativePath';
 
+import { isInSettingsFolder } from './syncedPaths';
 import type { ClientLastSyncedEntry, ClientSentEntry } from './ClientDevice';
 import type {
     SyncChange, SyncConflictReport, SyncVersion, SyncEntry,
@@ -26,8 +27,9 @@ export function areSameEntries(a: SyncEntry, b: SyncEntry): boolean {
 }
 
 function chooseTarget({
-    local, server, synced, isFirstSync, hasServerLostData,
+    path, local, server, synced, isFirstSync, hasServerLostData,
 }: {
+    path: RelativePath;
     local: SyncEntry;
     server: SyncEntry;
     synced: SyncEntry;
@@ -51,7 +53,8 @@ function chooseTarget({
     const mustNewerWin = isFirstSync && isLocalChanged;
 
     if (mustNewerWin && local.type === 'file' && server.type === 'file') {
-        return server.modifiedAt > local.modifiedAt ? server : local;
+        // The default settings of a new vault are newer than the real ones.
+        return isInSettingsFolder(path) || server.modifiedAt > local.modifiedAt ? server : local;
     }
 
     // After a loss, an old device can bring back an old version. So another version is a conflict, not a newer one.
@@ -206,6 +209,7 @@ export function comparePath({
         target: isLost
             ? local
             : chooseTarget({
+                path,
                 local,
                 server,
                 synced: isOwnChange ? server : synced?.entry ?? DELETED,

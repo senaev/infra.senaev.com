@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-31 15:17 — On a first sync, the settings of the server win (4.2a)
+
+The agent asked if `.obsidian/` must sync at all. Decided by the owner: yes, at least the hotkeys, the plugins and
+their settings.
+
+Found by the agent before this work: on the first sync of a device the newer file wins. A new vault has new default
+settings, so they would replace the real ones, for example the list of plugins, on every device. Chosen by the agent:
+in `.obsidian/` the server version always wins on a first sync. Files that only the device has are still uploaded.
+
 ## 2026-12-31 14:25 — Five downloads at once, and the log stays only in memory (4.1b, 4.1d)
 
 Decided by the owner: the sync log does not survive a restart, the lines in memory are enough. The code that saved them
