@@ -37,7 +37,7 @@ import { FAMILY_CALENDAR_WEBHOOK_PATH } from './familyCalendar/familyCalendarWeb
 import { createGoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import { createJobSearchRound } from './jobSearchRound/jobSearchRound';
 import { createPromptApi, PROMPT_API_RESPONSE_TIMEOUT_MS } from './jobSearchRound/promptApi';
-import { OPENROUTER_PROVIDER } from './llm/llmProviders';
+import { OPENROUTER_PROVIDER, OPENROUTER_TIMEOUT_MS } from './llm/llmProviders';
 import { createPromptApiLlmProvider } from './llm/promptApiLlmProvider';
 import { logger } from './logger';
 import { createMediaServerHelperApi } from './mediaServerHelperApi';
@@ -174,13 +174,15 @@ export async function run(): Promise<void> {
         },
         botUser,
         webhookSecretToken,
-        // A fast and cheap model first; OpenRouter answers when Codex fails or is busy.
+        // A fast and cheap model first; OpenRouter answers when Codex fails, is busy or takes
+        // longer than OpenRouter may.
         trickyDadLlmProviders: [
             createPromptApiLlmProvider({
                 name: 'codex',
                 promptApi: codexPromptApi,
                 model: 'gpt-6-luna',
                 reasoningEffort: 'low',
+                timeoutMs: OPENROUTER_TIMEOUT_MS,
             }),
             OPENROUTER_PROVIDER,
         ],

@@ -29,6 +29,7 @@ function createProvider(promptApi: PromptApi) {
         promptApi,
         model: 'gpt-6-luna',
         reasoningEffort: 'low',
+        timeoutMs: 60_000,
     });
 }
 
