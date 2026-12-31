@@ -105,7 +105,7 @@ spec:
         - name: data
           hostPath:
             path: {{ printf "%s/volumes/clickhouse-logs" .Values.global.clusterRootPath | quote }}
-            type: DirectoryOrCreate
+            type: Directory
         - name: config
           configMap:
             name: clickhouse-logs-config

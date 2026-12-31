@@ -205,7 +205,7 @@ spec:
         - name: persistent-state
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.persistentStateVolumePath }}
-            type: DirectoryOrCreate
+            type: Directory
         - name: mtls
           secret:
             secretName: cluster-helper-tls

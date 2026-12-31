@@ -149,7 +149,7 @@ spec:
         - name: config
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.prowlarr.volumePath }}/config
-            type: DirectoryOrCreate
+            type: Directory
         - name: configure-qbittorrent-download-client
           configMap:
             name: prowlarr-default-config
