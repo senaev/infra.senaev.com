@@ -1,5 +1,43 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-31 — Traefik as a non-root user deployed and verified (#576)
+
+[#576](https://github.com/senaev/infra.senaev.com/pull/576/changes) merged on 2026-12-30. Its own
+deploy was replaced by newer commits; the
+[deploy of #734](https://github.com/senaev/infra.senaev.com/actions/runs/52843106833) rolled out
+traefik and vpn at about 21:38 UTC. Checks on 2026-12-31, about 09:40 UTC:
+
+- Both Traefik pods, `xray-hysteria-firstvds` and its exporter are Ready. FirstVDS rebooted at
+  09:19 UTC; Traefik there restarted once and the Hysteria pods were recreated, and all came back
+  on their own, the init containers included.
+- Traefik logs in Datadog since the deploy: no permission, bind or ACME errors, only client
+  connection resets and timeouts of the TLS passthrough. `Testing certificate renew` ran after
+  the start. Datadog has no logs from FirstVDS.
+- Profile 1 (Hysteria2 on FirstVDS) passed 92–100% of each check over 12 hours, and all of them
+  now.
+- `npm run test:smoke` passed. UptimeRobot shows `senaev.com` up. `senaev.ru` has been mostly
+  down for UptimeRobot since 2026-12-29, before this deploy, while it answers 200 to the smoke
+  test: not caused by #576.
+
+A production certificate renewal as the new user is still to be seen.
+
+## 2026-12-22 — Remote Control recovery after re-login verified (#529)
+
+The user logged Codex out and back in through Telegram on 2026-12-20 (logout 07:45 UTC, login
+07:49 UTC) and reported the test done. Datadog logs for the week show the sequence:
+
+- 08:15 UTC: two `/codex_pair` runs logged `Could not list paired Codex devices`: Remote Control
+  stayed disabled after the login, as recorded at 07:50 UTC.
+- 08:30 UTC: #529 merged. At 08:34 UTC the new helper started, and the Codex daemon logged
+  `remote control enable requested` (`current_status=Disabled`), then `Connecting` → `Connected`
+  with the existing environment, reusing the persisted enrollment.
+- 08:46 UTC: `/codex_pair` was handled without a warning.
+
+No later logout and login happened, so the recovery ran from the helper's startup check, not
+right after a login with #529 already running; both paths use the same status check. The helper
+logged no errors other than transient `Polling Telegram failed` network errors
+(`fetch failed`, `ECONNRESET`, about 30 a day), from which polling recovers.
+
 ## 2026-12-20 17:49 UTC — Xray TLS isolation deployed and verified
 
 The user merged [#530](https://github.com/senaev/infra.senaev.com/pull/530/changes) and asked to

@@ -6,6 +6,7 @@ import {
 import {
     createManagedToolDescription, MANAGED_TOOL_PROPERTIES, OPERATION_TOOL_DEFINITIONS,
 } from '../operations/operationToolDefinitions';
+import { DEFAULT_TIMEOUT_SECONDS } from '../operations/operationLimits';
 import {
     formatNumber,
     getToolArgumentKeys,
@@ -47,7 +48,12 @@ export const OBSIDIAN_TOOL_PREFIX = 'obsidian-';
 // The rules themselves live only in the vault's AGENTS.md. MCP `instructions` were tried and
 // dropped: ChatGPT read AGENTS.md through this sentence anyway (see
 // projects/2026-10-10-obsidian-mcp-vault-rules-and-diary-tool/README.md in infra.senaev.com).
-const VAULT_RULES = `${createManagedToolDescription(OBSIDIAN_TOOL_PREFIX)} ${MUTATION_CANCELLATION_DESCRIPTION} Move can leave the new note and only some rewritten backlinks when cancelled. If the vault rules from the root AGENTS.md are not in your context, read AGENTS.md with obsidian-read first.`;
+const VAULT_MANAGED_TOOL_DESCRIPTION = createManagedToolDescription({
+    prefix: OBSIDIAN_TOOL_PREFIX,
+    allowsParallel: true,
+    defaultTimeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
+});
+const VAULT_RULES = `${VAULT_MANAGED_TOOL_DESCRIPTION}${MUTATION_CANCELLATION_DESCRIPTION} Move can leave the new note and only some rewritten backlinks when cancelled. If the vault rules from the root AGENTS.md are not in your context, read AGENTS.md with obsidian-read first.`;
 
 const DIARY_RANGE_PROPERTIES = {
     diaryFrom: {

@@ -32,7 +32,11 @@ describe('operation tool contracts', () => {
     });
 
     it('derives backend-specific control names without copying lifecycle descriptions', () => {
-        const vault = createManagedToolDescription('obsidian-');
+        const vault = createManagedToolDescription({
+            prefix: 'obsidian-',
+            allowsParallel: true,
+            defaultTimeoutSeconds: 60,
+        });
 
         expect(vault).toContain('obsidian-operation_status');
         expect(vault).toContain('obsidian-operation_result');
@@ -40,6 +44,19 @@ describe('operation tool contracts', () => {
         expect(vault).not.toContain('code-operation');
         expect(vault).toContain('5 seconds');
         expect(vault).toContain('defaults to 60');
+    });
+
+    it('describes a tool that always queues, with its own default timeout', () => {
+        const queued = createManagedToolDescription({
+            prefix: 'transcriber-',
+            allowsParallel: false,
+            defaultTimeoutSeconds: 10_800,
+        });
+
+        expect(queued).toContain('executionPolicy is not accepted');
+        expect(queued).not.toContain('parallel');
+        expect(queued).toContain('defaults to 10800');
+        expect(queued).not.toContain('defaults to 60');
     });
 
     it('exposes execution arguments on managed code tools and does not expose modes or wait overrides', () => {

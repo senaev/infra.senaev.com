@@ -33,7 +33,7 @@ export type PromptApi = (request: PromptApiRequest, signal: AbortSignal) => Prom
  */
 export function createPromptApi(client: Pick<MtlsClient, 'fetch'>): PromptApi {
     return async ({
-        prompt, jsonSchema, sessionId,
+        prompt, jsonSchema, sessionId, model, reasoningEffort, toolsEnabled,
     }, signal) => {
         const response = await client.fetch(PROMPT_API_RUN_PATH, {
             method: 'POST',
@@ -44,6 +44,9 @@ export function createPromptApi(client: Pick<MtlsClient, 'fetch'>): PromptApi {
                 prompt,
                 jsonSchema,
                 sessionId,
+                model,
+                reasoningEffort,
+                toolsEnabled,
             }),
             signal,
         });
