@@ -27,9 +27,17 @@ export function createJobSearchRoundPrompt({ date, time }: { date: string; time:
     ].join('\n\n');
 }
 
-/** One line for each provider that failed before the one that answered, or nothing. */
+/** The providers that failed, before the one that answered. */
+function failedProviders(attempts: LlmAttempt[]): string[] {
+    return attempts.flatMap(({ provider, error }) => error === null ? [] : [provider]);
+}
+
+/**
+ * A bold line for each failed provider. Only its name: the error can quote the answer, which holds
+ * personal data, so it goes only to the logs (`❌ LLM provider failed` of `callLlmJson`).
+ */
 function describeFailures(attempts: LlmAttempt[]): string[] {
-    return attempts.flatMap(({ provider, error }) => error === null ? [] : [`⚠️ ${provider} failed: ${error}`]);
+    return failedProviders(attempts).map((provider) => `**⚠️ ${provider} failed.** The error is in the cluster-helper logs.`);
 }
 
 /**
@@ -84,9 +92,9 @@ export function createJobSearchRound({
         });
 
         if (result.value === null) {
-            const errors = result.attempts.map(({ provider, error }) => `${provider}: ${error}`);
+            const failed = failedProviders(result.attempts);
 
-            throw new Error(errors.join('; '));
+            throw new Error(`${failed.join(', ')} failed; the errors are in the cluster-helper logs`);
         }
 
         const message = formatJobSearchRoundAnswer(result.value, {

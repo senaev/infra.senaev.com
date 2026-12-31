@@ -47,6 +47,9 @@ function createMessage(engine: string) {
     ].join('\n\n');
 }
 
+/** Only the name: the error can quote the answer, so it goes only to the logs. */
+const CLAUDE_FAILED = '**⚠️ Claude Code failed.** The error is in the cluster-helper logs.';
+
 const PROMPT = createJobSearchRoundPrompt({
     date: '2026-12-04',
     time: '04:00',
@@ -144,7 +147,7 @@ describe('createJobSearchRound', () => {
 
         const codexMessage = createMessage('Codex');
 
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(`⚠️ Claude Code failed: not logged in\n\n${codexMessage}`);
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(`${CLAUDE_FAILED}\n\n${codexMessage}`);
         expect(notify).not.toHaveBeenCalled();
     });
 
@@ -155,17 +158,17 @@ describe('createJobSearchRound', () => {
 
         const codexMessage = createMessage('Codex');
 
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(`⚠️ Claude Code failed: "apply" must be an object\n\n${codexMessage}`);
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(`${CLAUDE_FAILED}\n\n${codexMessage}`);
     });
 
-    it('reports the error of each provider when all of them fail', async () => {
-        claude.requestJson.mockRejectedValue(new Error('not logged in'));
+    it('reports which providers failed, without their errors, when all of them fail', async () => {
+        claude.requestJson.mockRejectedValue(new Error('Company A is not JSON'));
         codex.requestJson.mockRejectedValue(new Error('usage limit'));
 
         await runRound();
 
         expect(sendTelegramMessage).not.toHaveBeenCalled();
-        expect(notify).toHaveBeenCalledExactlyOnceWith('⚠️ Failed to run the job search round: Claude Code: not logged in; Codex: usage limit');
+        expect(notify).toHaveBeenCalledExactlyOnceWith('⚠️ Failed to run the job search round: Claude Code, Codex failed; the errors are in the cluster-helper logs');
     });
 
     it('reports a partial delivery', async () => {
