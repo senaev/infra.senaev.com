@@ -249,22 +249,23 @@ describe('a sync while files change', () => {
         await syncVault(mac.device, server);
         await syncVault(phoneWithForbiddenName, server);
 
-        const firstActions = phone.takeActions();
+        // The downloads run at the same time, so they can end in any order.
+        const firstActions = phone.takeActions().sort();
 
         editFiles(mac, { 'c.md': 'Z' });
         await syncVault(mac.device, server);
         await syncVault(phoneWithForbiddenName, server);
 
-        const secondActions = phone.takeActions();
+        const secondActions = phone.takeActions().sort();
         const contents = mac.getContents();
 
         expect(firstActions).toEqual([
-            'failed a?.md',
             'downloaded b.md',
+            'failed a?.md',
         ]);
         expect(secondActions).toEqual([
-            'failed a?.md',
             'downloaded c.md',
+            'failed a?.md',
         ]);
         expect(contents['a?.md']).toBe('X');
     });

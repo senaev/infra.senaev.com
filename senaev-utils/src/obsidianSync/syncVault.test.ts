@@ -400,6 +400,43 @@ describe('syncVault', () => {
         ]);
     });
 
+    it('downloads five files at once', async () => {
+        const { server } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+        const activeCounts: number[] = [];
+        let active = 0;
+
+        for (let index = 0; index < 7; index += 1) {
+            mac.edit({
+                path: `folder/${index}.md`,
+                text: `text ${index}`,
+                modifiedAt: 1,
+            });
+        }
+
+        await syncVault(mac.device, server);
+        await syncVault(phone.device, {
+            ...server,
+            readContent: async (hash) => {
+                active += 1;
+                activeCounts.push(active);
+                const content = await server.readContent(hash);
+
+                active -= 1;
+
+                return content;
+            },
+        });
+
+        const macContents = mac.getContents();
+        const phoneContents = phone.getContents();
+        const maxActive = Math.max(...activeCounts);
+
+        expect(maxActive).toBe(5);
+        expect(phoneContents).toEqual(macContents);
+    });
+
     it('reads only the files with another modification time', async () => {
         const { readPaths } = await syncAfterChanges({
             prepare: (mac) => {

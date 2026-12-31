@@ -1,15 +1,19 @@
+import type { PositiveInteger } from '../types/Number/PositiveInteger';
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { Sha256Hash } from '../utils/crypto/sha256/Sha256Hash';
 import { stringifyUnknownError } from '../utils/Error/stringifyUnknownError/stringifyUnknownError';
+import { parallelsLimitPromise } from '../utils/parallelsLimitPromise';
 
 import { hashFileContent } from './hashFileContent';
 import {
-    comparePath, planSync, type ClientPathPlan,
+    areSameEntries, comparePath, planSync, type ClientPathPlan,
 } from './planSync';
 import { resolveConflict } from './resolveConflict';
 import { syncPath, type ClientPathResult } from './syncPath';
 import type { ClientDevice, ClientLastSyncedEntry } from './ClientDevice';
 import type { SyncEntry, SyncApi } from './SyncApi';
+
+const PARALLEL_DOWNLOADS = 5 as PositiveInteger;
 
 async function readLocalEntries(
     {
@@ -88,6 +92,36 @@ function mustDeletionWait(plan: ClientPathPlan, unfinishedPlans: ClientPathPlan[
     });
 }
 
+function isDownload({
+    local, server, target, unsentConflict,
+}: ClientPathPlan): boolean {
+    if (target?.type !== 'file' || local.type === 'folder' || unsentConflict !== null) {
+        return false;
+    }
+
+    return areSameEntries(server, target) && !areSameEntries(local, target);
+}
+
+/** The downloads that follow each other are together, and every other plan is alone, because their order matters. */
+function groupDownloads(plans: ClientPathPlan[]): ClientPathPlan[][] {
+    const groups: ClientPathPlan[][] = [];
+    let downloads: ClientPathPlan[] | null = null;
+
+    for (const plan of plans) {
+        if (!isDownload(plan)) {
+            groups.push([plan]);
+            downloads = null;
+        } else if (downloads === null) {
+            downloads = [plan];
+            groups.push(downloads);
+        } else {
+            downloads.push(plan);
+        }
+    }
+
+    return groups;
+}
+
 /** Returns the unfinished paths, or that it must be repeated: after a conflict, or when the server had newer changes. */
 async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<RelativePath[] | 'repeat_now'> {
     const {
@@ -154,30 +188,32 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<Rel
         return 'repeat_now';
     }
 
-    for (const [
-        index,
-        plan,
-    ] of plans.entries()) {
+    let remaining = plans.length;
+
+    async function handlePlan(plan: ClientPathPlan): Promise<void> {
         const { target } = plan;
 
         onProgress({
             step: 'syncing',
-            remaining: plans.length - index,
+            remaining,
         });
-
-        if (target === null) {
-            continue;
-        }
 
         if (mustDeletionWait(plan, unfinishedPlans)) {
             unfinishedPlans.push(plan);
-            continue;
+        } else if (target !== null) {
+            await run(plan, () => syncPath(context, {
+                ...plan,
+                target,
+            }));
         }
 
-        await run(plan, () => syncPath(context, {
-            ...plan,
-            target,
-        }));
+        remaining -= 1;
+    }
+
+    for (const group of groupDownloads(plans)) {
+        const functions = group.map((plan) => () => handlePlan(plan));
+
+        await parallelsLimitPromise(functions, PARALLEL_DOWNLOADS);
     }
 
     if (unfinishedPlans.length === 0) {
