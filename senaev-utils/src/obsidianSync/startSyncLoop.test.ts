@@ -169,8 +169,42 @@ describe('startSyncLoop', () => {
         expect(actions).toEqual([
             'interrupted',
             'resumed',
+            'synced',
         ]);
         expect(lastStatus?.type).toBe('synced');
+    });
+
+    it('logs that everything is synced, and not again until something happens', async () => {
+        await startPhone();
+        loop.syncNow();
+        await pass(0);
+
+        const actionsWithoutChanges = phone.takeActions();
+
+        expect(actionsWithoutChanges).toEqual(['synced']);
+
+        editFiles(phone, { 'note.md': 'text' });
+        loop.syncNow();
+        await pass(0);
+
+        const actions = phone.takeActions();
+
+        expect(actions).toEqual([
+            'uploaded note.md',
+            'synced',
+        ]);
+    });
+
+    it('does not log that everything is synced while a path is unfinished', async () => {
+        const error = new Error('The disk is full');
+
+        vi.spyOn(server, 'write').mockRejectedValueOnce(error);
+        editFiles(phone, { 'note.md': 'text' });
+        await startPhone();
+
+        const actions = phone.takeActions();
+
+        expect(actions).not.toContain('synced');
     });
 
     it('waits before the next try when the connection is lost during the waiting', async () => {

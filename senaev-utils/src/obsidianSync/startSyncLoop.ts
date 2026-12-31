@@ -7,6 +7,7 @@ import { stringifyUnknownError } from '../utils/Error/stringifyUnknownError/stri
 
 import { syncVault } from './syncVault';
 import type { ClientDevice } from './ClientDevice';
+import type { ClientSyncAction } from './ClientSyncAction';
 import type { SyncApi } from './SyncApi';
 
 const RETRY_DELAY: Milliseconds = 10 * MILLISECONDS_IN_SECOND;
@@ -33,18 +34,25 @@ export function startSyncLoop({
     server: SyncApi;
     onStatus: (status: SyncStatus) => void;
 }): SyncLoop {
-    const {
-        syncState, now, onAction,
-    } = device;
+    const { syncState, now } = device;
     let pause = new AbortController();
     let isStopped = false;
     let isInterrupted = false;
+    let isSyncedReported = false;
+
+    function onAction(action: ClientSyncAction): void {
+        isSyncedReported = action.type === 'synced';
+        device.onAction(action);
+    }
 
     /** Resolves when it is time for the next sync. */
     async function syncAndWait(signal: AbortSignal): Promise<void> {
         onStatus({ type: 'syncing' });
 
-        const unfinishedPaths = await syncVault(device, server);
+        const unfinishedPaths = await syncVault({
+            ...device,
+            onAction,
+        }, server);
         const lastHandledChange = await syncState.readLastHandledChange();
 
         if (isInterrupted) {
@@ -60,6 +68,10 @@ export function startSyncLoop({
             await abortableTimeout(RETRY_DELAY, signal);
 
             return;
+        }
+
+        if (!isSyncedReported) {
+            onAction({ type: 'synced' });
         }
 
         onStatus({

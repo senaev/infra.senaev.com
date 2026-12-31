@@ -495,7 +495,7 @@ sync working. A stage starts when the one before it works in production.
   - [ ] 4.1b The command "Open sync log":
     - [x] The window with the lines since the start of Obsidian.
     - [x] The status shows how many files are left.
-    - [ ] A line when everything is synced.
+    - [x] A line when everything is synced.
     - [ ] The lines survive a restart.
   - [ ] 4.1c Names that Android forbids:
     - [x] The server checks all names, with an alert.

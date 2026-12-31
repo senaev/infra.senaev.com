@@ -20,4 +20,6 @@ export type ClientSyncAction =
     | { type: 'failed'; path: RelativePath; message: string }
     /** Nothing can be synced now, e.g. because there is no connection. */
     | { type: 'interrupted'; message: string }
-    | { type: 'resumed' };
+    | { type: 'resumed' }
+    /** Everything is synced. Not repeated until something else happens. */
+    | { type: 'synced' };

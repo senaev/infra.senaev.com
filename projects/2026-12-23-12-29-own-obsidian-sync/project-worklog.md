@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-31 12:14 — The log says when everything is synced (4.1b)
+
+Asked by the owner. The line comes after a sync that finished everything. Chosen by the agent: it is not repeated until
+something else happens, because a sync also starts each time Obsidian is opened, and mostly finds nothing to do.
+
 ## 2026-12-31 12:13 — An alert for names that Android forbids (4.1c)
 
 The first sync on Android stopped at one note with `"` in its name. All other files arrived, but the phone never
