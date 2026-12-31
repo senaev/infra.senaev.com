@@ -28,6 +28,9 @@ type LlmRequest<T> = {
     parse: (value: unknown) => T;
 };
 
+/** How long each LLM provider may take on one command before the next one gets it. */
+const TRICKY_DAD_LLM_TIMEOUT_MS = 60_000;
+
 const JSON_ONLY_LINE = 'Return only JSON matching the schema, preserving the original language in all text fields.';
 
 function requireObject(value: unknown, what: string): JsonObject {
@@ -97,6 +100,7 @@ export async function planTrickyDadCommand({
             },
         ],
         jsonSchema: request.jsonSchema,
+        timeoutMs: TRICKY_DAD_LLM_TIMEOUT_MS,
         parse: request.parse,
     });
 
