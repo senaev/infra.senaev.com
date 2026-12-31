@@ -48,6 +48,11 @@ function answerWith(answer: unknown): void {
 }
 
 const obsidianSyncApi = { addObsidianReminders: vi.fn() };
+// `callLlmJson` is mocked, so no provider is asked.
+const trickyDadApis = {
+    obsidianSyncApi,
+    llmProviders: [],
+};
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -57,7 +62,7 @@ describe('runTrickyDadCommand', () => {
     it('adds the shopping items from Alisa to the shopping list, and never a reminder', async () => {
         answerWith({ items: ['Арбуз'] });
 
-        const result = await runTrickyDadCommand('попроси умного папу купить арбуз', 'Alisa', obsidianSyncApi);
+        const result = await runTrickyDadCommand('попроси умного папу купить арбуз', 'Alisa', trickyDadApis);
 
         expect(addItemsToSupabaseGroceryList).toHaveBeenCalledWith(['Арбуз']);
         expect(obsidianSyncApi.addObsidianReminders).not.toHaveBeenCalled();
@@ -77,7 +82,7 @@ describe('runTrickyDadCommand', () => {
             ],
         });
 
-        await runTrickyDadCommand('позвонить в банк', 'Tasks Telegram chat', obsidianSyncApi);
+        await runTrickyDadCommand('позвонить в банк', 'Tasks Telegram chat', trickyDadApis);
 
         expect(obsidianSyncApi.addObsidianReminders).toHaveBeenCalledWith([
             {
@@ -93,7 +98,7 @@ describe('runTrickyDadCommand', () => {
         answerWith({ items: ['Хлеб'] });
         vi.mocked(addItemsToSupabaseGroceryList).mockRejectedValue(new Error('Supabase is down'));
 
-        const result = await runTrickyDadCommand('купи хлеб', 'Tricky Dad Telegram chat', obsidianSyncApi);
+        const result = await runTrickyDadCommand('купи хлеб', 'Tricky Dad Telegram chat', trickyDadApis);
 
         expect(result.actionResults[0]?.error).toContain('❌ Failed to run add_shopping_items: ');
         expect(result.actionResults[0]?.error).toContain('Supabase is down');

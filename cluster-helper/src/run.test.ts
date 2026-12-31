@@ -41,6 +41,7 @@ vi.mock('./env', () => {
         ],
         FAMILY_CALENDAR_ID: 'calendar-id',
         FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY: 'key',
+        OPENROUTER_API_KEY: 'openrouter-key',
         TG_CLUSTER_CHAT_ID: 1,
         TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID: 'owner-chat',
         TG_TOKEN_SENAEV_COM_BOT: 'token',

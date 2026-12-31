@@ -55,6 +55,8 @@ import { createTelegramToolFamily } from './telegramMcp/telegramToolFamily';
 import { TELEGRAM_PUBLIC_API_PATH, telegramPublicApi } from './telegramPublicApi';
 import { handleAlisaRequest } from './trickyDad/handleAlisaRequest';
 import { isAllowedAlisaRequest, parseAlisaAllowedUserIds } from './trickyDad/isAllowedAlisaRequest';
+import type { TrickyDadApis } from './trickyDad/runTrickyDadCommand';
+import type { LlmProvider } from './llm/llmProviders';
 
 export const TELEGRAM_WEBHOOK_PATH = '/telegram-webhook';
 const ALISA_WEBHOOK_PATH = '/alisa-webhook';
@@ -114,8 +116,9 @@ function notifyLoginAttempt({
  */
 export function createPublicRoutes({
     obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, agentChatSenders, botUser, webhookSecretToken,
-    familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken,
+    familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken, trickyDadLlmProviders,
 }: {
+    trickyDadLlmProviders: LlmProvider[];
     familyCalendarApi: FamilyCalendarToolApi;
     familyCalendarWatcher: Pick<FamilyCalendarWatcher, 'notifyChanged'>;
     familyCalendarWebhookToken: string;
@@ -129,6 +132,10 @@ export function createPublicRoutes({
     webhookSecretToken: string;
 }): FastifyPluginAsync {
     const alisaAllowedUserIds = parseAlisaAllowedUserIds(ALISA_ALLOWED_USER_IDS);
+    const trickyDadApis: TrickyDadApis = {
+        obsidianSyncApi,
+        llmProviders: trickyDadLlmProviders,
+    };
 
     // The MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
     // which does all vault work, the code-* tools to code-tools, and the
@@ -316,7 +323,7 @@ export function createPublicRoutes({
             return reply.send({
                 version: '1.0',
                 response: {
-                    text: handleAlisaRequest(body, obsidianSyncApi),
+                    text: handleAlisaRequest(body, trickyDadApis),
                     end_session: true,
                 },
             });
@@ -364,6 +371,7 @@ export function createPublicRoutes({
                 mediaWorkspaces,
                 nodeCommandRequests,
                 diaryTrackingItemsReminder,
+                trickyDadApis,
             }).then(
                 () => {
                     logger.info('✅ Successfully processed Telegram update');

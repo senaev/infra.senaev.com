@@ -1,10 +1,17 @@
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
+import type { LlmProvider } from '../llm/llmProviders';
 import { logger } from '../logger';
 
 import type { PlannedTrickyDadAction, TrickyDadObsidianSyncApi } from './actions/TrickyDadAction';
 import { planTrickyDadCommand, type TrickyDadCommandPlan } from './planTrickyDadCommand';
 import type { TrickyDadSource } from './TrickyDadSource';
+
+/** What a Tricky Dad command uses: the vault for its actions and the LLMs, in the order to ask them. */
+export type TrickyDadApis = {
+    obsidianSyncApi: TrickyDadObsidianSyncApi;
+    llmProviders: LlmProvider[];
+};
 
 export type TrickyDadActionResult = {
     action: PlannedTrickyDadAction;
@@ -69,7 +76,7 @@ async function runAction(
 export async function runTrickyDadCommand(
     command: string,
     source: TrickyDadSource,
-    obsidianSyncApi: TrickyDadObsidianSyncApi
+    { obsidianSyncApi, llmProviders }: TrickyDadApis
 ): Promise<TrickyDadCommandResult> {
     logger.info({
         command,
@@ -77,7 +84,11 @@ export async function runTrickyDadCommand(
     }, '👉 Start processing tricky dad command');
 
     const llmStartTime = Date.now();
-    const { actions, ...plan } = await planTrickyDadCommand(command, source);
+    const { actions, ...plan } = await planTrickyDadCommand({
+        command,
+        source,
+        llmProviders,
+    });
     const llmDurationMs = Date.now() - llmStartTime;
 
     if (plan.isCommandFallback) {

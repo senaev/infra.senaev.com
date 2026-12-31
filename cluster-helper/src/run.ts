@@ -37,6 +37,7 @@ import { FAMILY_CALENDAR_WEBHOOK_PATH } from './familyCalendar/familyCalendarWeb
 import { createGoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import { createJobSearchRound } from './jobSearchRound/jobSearchRound';
 import { createPromptApi, PROMPT_API_RESPONSE_TIMEOUT_MS } from './jobSearchRound/promptApi';
+import { OPENROUTER_PROVIDER } from './llm/llmProviders';
 import { logger } from './logger';
 import { createMediaServerHelperApi } from './mediaServerHelperApi';
 import {
@@ -170,6 +171,7 @@ export async function run(): Promise<void> {
         },
         botUser,
         webhookSecretToken,
+        trickyDadLlmProviders: [OPENROUTER_PROVIDER],
     });
 
     const alertingHeartbeatMonitor = createAlertingHeartbeatMonitor({

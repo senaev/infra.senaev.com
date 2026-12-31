@@ -27,6 +27,7 @@ import { processNodeShellCallbackQuery } from './nodeShell/processNodeShellCallb
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { processOwnerDirectMessage } from './processOwnerDirectMessage';
 import { processTrickyDadChatMessage } from './trickyDad/processTrickyDadChatMessage';
+import type { TrickyDadApis } from './trickyDad/runTrickyDadCommand';
 
 /** A media workspace with the client of its own media-server-helper. */
 export type ConnectedMediaWorkspace = Pick<MediaWorkspace, 'name' | 'telegramChatId'> & {
@@ -40,10 +41,12 @@ export async function processTelegramWebhookData({
     mediaWorkspaces,
     nodeCommandRequests,
     diaryTrackingItemsReminder,
+    trickyDadApis,
 }: {
     botUser: TelegramUser;
     update: JsonObject;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'addObsidianReminders' | 'createShortLink'>;
+    trickyDadApis: TrickyDadApis;
     mediaWorkspaces: readonly ConnectedMediaWorkspace[];
     nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
@@ -171,14 +174,14 @@ export async function processTelegramWebhookData({
 
     if (chatIdStr === OBSIDIAN_TASKS_CHAT_ID) {
         logger.info({ messageId: message.message_id }, '🆕 Received new message in tasks chat');
-        await processTrickyDadChatMessage(message as TelegramMessage, 'Tasks Telegram chat', obsidianSyncApi);
+        await processTrickyDadChatMessage(message as TelegramMessage, 'Tasks Telegram chat', trickyDadApis);
 
         return;
     }
 
     if (chatIdStr === TRICKY_DAD_CHAT_ID) {
         logger.info({ messageId: message.message_id }, '🆕 Received new message in tricky dad chat');
-        await processTrickyDadChatMessage(message as TelegramMessage, 'Tricky Dad Telegram chat', obsidianSyncApi);
+        await processTrickyDadChatMessage(message as TelegramMessage, 'Tricky Dad Telegram chat', trickyDadApis);
 
         return;
     }
