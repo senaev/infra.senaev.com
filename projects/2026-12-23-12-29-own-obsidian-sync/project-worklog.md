@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-31 14:25 — Five downloads at once, and the log stays only in memory (4.1b, 4.1d)
+
+Decided by the owner: the sync log does not survive a restart, the lines in memory are enough. The code that saved them
+was written, but not merged.
+
+A device now downloads five files at once, because the first sync of a new device is mostly downloads. Chosen by the
+agent: everything else still goes one by one. The order matters for folders and deletions, and several uploads at once
+would share a slow connection, so each of them could reach the limit of 60 seconds in Traefik.
+
 ## 2026-12-31 14:11 — The plugin does not skip forbidden names (4.1c)
 
 Decided by the owner: the alert is enough, without additional logic for such names in the sync. The owner renames the

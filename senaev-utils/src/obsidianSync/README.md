@@ -65,7 +65,7 @@ never syncs. If it is lost, the device does its first sync again and deletes not
 
 1. The device asks: "What changed after version 120 of state `a7f3`?"
 2. The server answers at once with the changed paths, their versions and hashes, without contents.
-3. The device compares each path (see below) and downloads the contents that it needs.
+3. The device compares each path (see below) and downloads the contents that it needs, five files at once.
 4. When everything is handled, it stores the new version. After a crash it asks again from 120.
 5. Then the device sends a waiting request: "Tell me when there is something after version 125." The server answers
    when a change comes, or after 25 seconds. The server cannot contact a device itself, so this is how a device learns

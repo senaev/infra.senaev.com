@@ -333,7 +333,7 @@ is `409` with an error, and the folder stays.
     conflict and its rule, a repeat after `409`, connection lost or back, an error.
   - The lines never contain the text of a note or the token.
   - The engine reports each action through a callback, and the plugin shows it.
-  - The last 1,000 lines stay on the device, outside the vault, so they survive a restart and never sync.
+  - The last 1,000 lines are only in memory, so the log starts again with Obsidian.
 - In `.obsidian/`, only the same files sync as in Obsidian Sync:
   - `*.json` directly in it, except `workspace.json` and `workspace-mobile.json`;
   - `theme.css` and `manifest.json` of a theme, and `*.css` in `snippets/`;
@@ -492,12 +492,12 @@ sync working. A stage starts when the one before it works in production.
     - [x] The loop that decides when to sync, and the time limits of the requests. Not used yet.
     - [x] The server allows requests from the pages of Obsidian (CORS).
     - [x] The sync runs in the plugin, with the status, in a vault that has the token.
-  - [ ] 4.1b The command "Open sync log":
+  - [x] 4.1b The command "Open sync log":
     - [x] The window with the lines since the start of Obsidian.
     - [x] The status shows how many files are left.
     - [x] A line when everything is synced.
-    - [ ] The lines survive a restart.
   - [x] 4.1c Names that Android forbids: the server checks all names, with an alert. The plugin does not skip them.
+  - [x] 4.1d A device downloads five files at once, for a faster first sync.
 - [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
   as handled.
 - [ ] 4.3 The public route and the token.
