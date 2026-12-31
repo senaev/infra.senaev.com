@@ -15,8 +15,10 @@ import type { SpeakerSegment } from './timedText';
 // The models are downloaded into the image by the Dockerfile.
 const SEGMENTATION_MODEL = 'sherpa-onnx-pyannote-segmentation-3-0/model.onnx';
 const EMBEDDING_MODEL = '3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx';
-// The default of sherpa-onnx for this embedding model.
-const CLUSTERING_THRESHOLD = 0.5;
+// A larger threshold makes fewer speakers. The sherpa-onnx default of 0.5 found 28 voices in a
+// 36-minute recording of 2 people; 0.9 found the 2 and one 14-second extra, and the 2 stay apart
+// up to at least 1.1. 0.9 leaves a margin for 2 similar voices.
+const CLUSTERING_THRESHOLD = 0.9;
 const MAX_OUTPUT_BYTES: Bytes = 64 * 1024 * 1024;
 
 /**
