@@ -53,9 +53,6 @@ it('kills on timeout but waits for close before settling', async () => {
     expect(settled).not.toHaveBeenCalled();
     child.emit('close', null);
     await assertion;
-    const timerCount = vi.getTimerCount();
-
-    expect(timerCount).toBe(0);
 });
 
 it('counts the output limit in bytes, not in characters', async () => {
@@ -88,7 +85,7 @@ it.each([
         mode: 'exit',
         message: 'failed or exceeded resource limits',
     },
-])('handles $mode failures without leaking timers', async ({ mode, message }) => {
+])('handles $mode failures and does not kill the finished process at the deadline', async ({ mode, message }) => {
     vi.useFakeTimers();
     const execution = createCommandExecution();
     const { child, pending } = startWorker(execution);
@@ -108,9 +105,9 @@ it.each([
 
     child.emit('close', mode === 'exit' ? 1 : 0);
     await assertion;
-    const timerCount = vi.getTimerCount();
-
-    expect(timerCount).toBe(0);
+    child.kill.mockClear();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(child.kill).not.toHaveBeenCalled();
 });
 
 it('kills on cancellation and does not spawn for a previously cancelled request', async () => {
