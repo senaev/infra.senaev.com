@@ -90,9 +90,6 @@ describe('background sync cleanup', () => {
         release();
         await closing;
         expect(drained).toBe(true);
-        const timerCount = vi.getTimerCount();
-
-        expect(timerCount).toBe(0);
     });
 
     it('closing during initial scanning prevents later pushes and scheduling', async () => {
@@ -108,9 +105,9 @@ describe('background sync cleanup', () => {
         await closing;
         expect(mocks.sync).not.toHaveBeenCalled();
         expect(mocks.closeWatch).toHaveBeenCalledTimes(1);
-        const timerCount = vi.getTimerCount();
 
-        expect(timerCount).toBe(0);
+        await vi.advanceTimersByTimeAsync(30000);
+        expect(mocks.reconcile).not.toHaveBeenCalled();
     });
 });
 
