@@ -1,4 +1,4 @@
-import { type IconName, type Plugin, requestUrl, setIcon, setTooltip } from 'obsidian';
+import { type IconName, type Plugin, setIcon, setTooltip } from 'obsidian';
 import type { ClientSyncAction } from 'senaev-utils/src/obsidianSync/ClientSyncAction';
 import { createHttpSyncApi, type SyncHttpRequest } from 'senaev-utils/src/obsidianSync/createHttpSyncApi';
 import { startSyncLoop, type SyncLoop } from 'senaev-utils/src/obsidianSync/startSyncLoop';
@@ -28,22 +28,24 @@ const STATUS_ICONS: Record<VaultSyncStatus['type'], IconName> = {
 
 type RunningSync = Pick<SyncLoop, 'syncNow' | 'stop'>;
 
-/** `requestUrl` and not `fetch`, because the server does not allow requests from the page of the app. */
-async function sendRequest(serverAddress: string, { method, url, content }: SyncHttpRequest): Promise<Response> {
-	const { status, arrayBuffer } = await requestUrl({
-		url: `${serverAddress}${url}`,
+/** `fetch` and not `requestUrl` of Obsidian, which cannot cancel a request. */
+function sendRequest({ serverAddress, request, signal }: {
+	serverAddress: string;
+	request: SyncHttpRequest;
+	signal: AbortSignal;
+}): Promise<Response> {
+	const { method, url, content } = request;
+
+	return fetch(`${serverAddress}${url}`, {
 		method,
-		throw: false,
-		...content && { body: content, contentType: 'application/octet-stream' },
+		signal,
+		// The app must not keep copies of the notes outside the vault.
+		cache: 'no-store',
+		...content && {
+			body: content,
+			headers: { 'content-type': 'application/octet-stream' },
+		},
 	});
-
-	return new Response(arrayBuffer, { status });
-}
-
-function reportFailure(action: ClientSyncAction): void {
-	if (action.type === 'failed') {
-		console.error(`Sync of ${action.path} failed: ${action.message}`);
-	}
 }
 
 export function registerVaultSync(plugin: Plugin): VaultSync {
@@ -62,9 +64,22 @@ export function registerVaultSync(plugin: Plugin): VaultSync {
 
 		const databaseName = getSyncDatabaseName(app);
 		const { syncState, close } = await openSyncState(databaseName);
+		const stopped = new AbortController();
+
+		function reportFailure(action: ClientSyncAction): void {
+			// After the stop, every file that is left fails.
+			if (action.type === 'failed' && !stopped.signal.aborted) {
+				console.error(`Sync of ${action.path} failed: ${action.message}`);
+			}
+		}
+
 		const server = createHttpSyncApi({
 			device: deviceName,
-			send: (request) => sendRequest(serverAddress, request),
+			send: (request, signal) => sendRequest({
+				serverAddress,
+				request,
+				signal: AbortSignal.any([signal, stopped.signal]),
+			}),
 		});
 		const loop = startSyncLoop({
 			device: {
@@ -80,7 +95,10 @@ export function registerVaultSync(plugin: Plugin): VaultSync {
 		return {
 			syncNow: loop.syncNow,
 			stop: async () => {
-				await loop.stop();
+				const ended = loop.stop();
+
+				stopped.abort();
+				await ended;
 				close();
 			},
 		};

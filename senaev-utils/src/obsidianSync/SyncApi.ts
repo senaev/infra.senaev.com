@@ -73,12 +73,12 @@ export type SyncWriteResponse =
      */
     | { result: 'outdated' };
 
-/** What the server offers and the client calls. A call rejects when there is no connection. */
+/** What the server offers and the client calls. A call rejects when there is no connection or no answer. */
 export type SyncApi = {
     /** `null` asks for every path. */
     getChanges: (after: SyncLastHandledChange | null) => Promise<SyncChanges>;
-    /** Resolves when the server has something newer, or after 25 seconds. */
-    waitForNextChange: (after: SyncLastHandledChange) => Promise<void>;
+    /** Resolves when the server has something newer, after 25 seconds, or when `signal` aborts. */
+    waitForNextChange: (after: SyncLastHandledChange, signal: AbortSignal) => Promise<void>;
     readContent: (hash: Sha256Hash) => Promise<Uint8Array>;
     write: (request: SyncWriteRequest) => Promise<SyncWriteResponse>;
 };

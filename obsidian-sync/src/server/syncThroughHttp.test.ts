@@ -87,7 +87,7 @@ describe('The client and the server of the sync', () => {
     it('waits for the change of the other device', async () => {
         const phoneApi = connect('phone');
         const { lastChange } = await phoneApi.getChanges(null);
-        const waiting = phoneApi.waitForNextChange(lastChange);
+        const waiting = phoneApi.waitForNextChange(lastChange, new AbortController().signal);
 
         await connect('mac').write({
             path: 'folder',

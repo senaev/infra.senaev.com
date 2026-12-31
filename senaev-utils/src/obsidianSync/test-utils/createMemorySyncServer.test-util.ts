@@ -77,11 +77,12 @@ export function createMemorySyncServer(): MemorySyncServer {
                         .sort((a, b) => a.version - b.version),
                 });
             },
-            waitForNextChange: (after) => new Promise((resolve) => {
+            waitForNextChange: (after, signal) => new Promise((resolve) => {
                 const lastChange = getLastChange();
 
-                if (deepEqual(lastChange, after)) {
+                if (!signal.aborted && deepEqual(lastChange, after)) {
                     waitingDevices.add(resolve);
+                    signal.addEventListener('abort', () => resolve(), { once: true });
                 } else {
                     resolve();
                 }
