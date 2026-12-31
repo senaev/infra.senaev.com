@@ -40,6 +40,9 @@ export async function requestChatCompletion({
     /** Stops the request early, for example on shutdown. */
     signal: AbortSignal | undefined;
 }): Promise<string> {
+    // An abort listener does not fire for a signal that has already aborted.
+    signal?.throwIfAborted();
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
         controller.abort(new Error(`${endpoint.name} request timed out after ${timeoutMs}ms`));

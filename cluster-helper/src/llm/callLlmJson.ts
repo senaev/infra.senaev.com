@@ -33,7 +33,6 @@ export async function callLlmJson<T>({
     const attempts: LlmAttempt[] = [];
 
     for (const provider of providers) {
-        // A stopped request goes to no other provider.
         request.signal?.throwIfAborted();
 
         const startTime = Date.now();
@@ -63,6 +62,9 @@ export async function callLlmJson<T>({
                 attempts,
             };
         } catch (err) {
+            // Stopped while this provider ran: not a failure of the provider.
+            request.signal?.throwIfAborted();
+
             const durationMs = Date.now() - startTime;
             const error = stringifyUnknownError(err);
 

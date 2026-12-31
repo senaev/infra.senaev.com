@@ -178,4 +178,23 @@ describe('callLlmJson', () => {
         await expect(result).rejects.toBe(stopReason);
         expect(REMOTE.requestJson).not.toHaveBeenCalled();
     });
+
+    it('throws the stop, not a failed result, when the last provider is stopped', async () => {
+        answerBy({ local: new Error('local failed') });
+        const controller = new AbortController();
+        const stopReason = new Error('stopped');
+
+        REMOTE.requestJson.mockImplementationOnce(() => {
+            controller.abort(stopReason);
+
+            return Promise.reject(stopReason);
+        });
+
+        const result = call({
+            ...REQUEST,
+            signal: controller.signal,
+        });
+
+        await expect(result).rejects.toBe(stopReason);
+    });
 });
