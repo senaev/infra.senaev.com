@@ -498,12 +498,12 @@ sync working. A stage starts when the one before it works in production.
     - [x] A line when everything is synced.
   - [x] 4.1c Names that Android forbids: the server checks all names, with an alert. The plugin does not skip them.
   - [x] 4.1d A device downloads five files at once, for a faster first sync.
-- [ ] 4.2 `.obsidian/`:
+- [x] 4.2 `.obsidian/`:
   - [x] 4.2a On the first sync of a device, the settings of the server win.
   - [x] 4.2b The plugin can read and write the files in this folder, which Obsidian does not list as files of the
-    vault. Not used yet.
-  - [ ] 4.2c The plugin syncs them, and looks for changes on a timer. Each device must ask for every path once: until
-    then it skips these changes, but counts them as handled.
+    vault.
+  - [x] 4.2c The plugin syncs them, and asks for a restart when they change. Each device starts with a new sync state,
+    because it skipped these changes before, but counted them as handled.
 - [ ] 4.3 The public route and the token.
   - [x] 4.3a The server checks the token, with a metric and an alert. The requests are still not registered in the
     service.
@@ -559,7 +559,9 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   `note.md`, and another one edits `Note.md` offline. A Mac or a phone can hold only one of them, so each device keeps
   its own until the user renames one. No text is lost, but nothing tells the user. Not solved yet.
 - **Changes in `.obsidian/` have no documented event** in the plugin API, so the client scans that
-  folder at start and on a timer.
+  folder at start and at each sync, at least every 25 seconds.
+- **Obsidian can keep old settings in memory** after the sync changed them, and save them again. The plugin asks for a
+  restart, but cannot prevent this.
 - **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 5.2.
 - **hetzner becomes the single point for sync.** When it is down, devices keep working offline and
   sync later.

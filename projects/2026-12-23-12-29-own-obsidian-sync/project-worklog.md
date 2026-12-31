@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-31 15:49 — The plugin syncs the settings of Obsidian (4.2c)
+
+The plugin now syncs the notes and `.obsidian/` together. A separate timer is not needed: a device looks at all files at
+least every 25 seconds.
+
+Chosen by the agent: when settings come from another device, a message asks for a restart, once after each start of
+Obsidian. Obsidian can still use the old settings, and would save them again when the user changes one.
+
+Not known yet: which settings Obsidian applies without a restart when our plugin writes them. The owner tests it in the
+test vault.
+
 ## 2026-12-31 15:23 — Reading and writing the settings of Obsidian (4.2b)
 
 Decided by the owner: at least the hotkeys, the plugins and their settings sync. The agent keeps the full list of the
