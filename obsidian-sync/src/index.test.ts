@@ -4,9 +4,7 @@ import {
 
 const mocks = vi.hoisted(() => {
     return {
-        setup: vi.fn(),
         serve: vi.fn(),
-        continuous: vi.fn(),
         background: vi.fn(),
         diskChecks: vi.fn(),
         closeServer: vi.fn(),
@@ -17,12 +15,6 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('./logger', () => {
     return { logger: mocks.logger };
-});
-vi.mock('./obsidian-cli/setUpVaultSync', () => {
-    return { setUpVaultSync: mocks.setup };
-});
-vi.mock('./obsidian-cli/runContinuousSync', () => {
-    return { runContinuousSync: mocks.continuous };
 });
 vi.mock('./server/runVaultServer', () => {
     return { runVaultServer: mocks.serve };
@@ -75,7 +67,6 @@ beforeEach(() => {
         originalSignals.set(signal, new Set(process.listeners(signal)));
     }
 
-    mocks.setup.mockResolvedValue(undefined);
     mocks.serve.mockResolvedValue({ close: mocks.closeServer });
     started = completion();
     serverClosed = completion();
@@ -86,14 +77,11 @@ beforeEach(() => {
     });
     mocks.closeBackground.mockResolvedValue(undefined);
     mocks.background.mockReturnValue({ close: mocks.closeBackground });
-    mocks.diskChecks.mockReturnValue({
-        firstCheck: Promise.resolve(),
-        close: () => Promise.resolve(),
-    });
-    mocks.continuous.mockImplementation((signal: AbortSignal) => new Promise<void>((resolve) => {
+    mocks.diskChecks.mockImplementation(() => {
         started.resolve();
-        signal.addEventListener('abort', () => resolve(), { once: true });
-    }));
+
+        return { close: () => Promise.resolve() };
+    });
 });
 
 afterEach(() => {
@@ -130,45 +118,15 @@ describe('Obsidian process wiring', () => {
         mocks.closeBackground.mockReturnValue(backgroundClosed.promise);
         await import('./index.js');
         await started.promise;
-        expect(mocks.continuous).toHaveBeenCalledTimes(1);
         stop();
         await vi.advanceTimersByTimeAsync(10_001);
         expect(mocks.closeBackground).toHaveBeenCalledTimes(1);
         expect(mocks.closeServer).not.toHaveBeenCalled();
-        expect(mocks.continuous.mock.calls[0]?.[0].aborted).toBe(false);
         expect(exit).not.toHaveBeenCalled();
         backgroundClosed.resolve();
         await serverClosed.promise;
         await finished;
         expect(mocks.closeServer).toHaveBeenCalledTimes(1);
-        expect(mocks.continuous.mock.calls[0]?.[0].aborted).toBe(true);
-        expect(exit).toHaveBeenCalledExactlyOnceWith(0);
-    });
-
-    it('starts the continuous sync only after the first disk check', async () => {
-        const checked = completion();
-
-        mocks.diskChecks.mockReturnValue({
-            firstCheck: checked.promise,
-            close: () => Promise.resolve(),
-        });
-        await import('./index.js');
-        await vi.waitFor(() => expect(mocks.diskChecks).toHaveBeenCalledTimes(1));
-        expect(mocks.continuous).not.toHaveBeenCalled();
-        checked.resolve();
-        await started.promise;
-        expect(mocks.continuous).toHaveBeenCalledTimes(1);
-    });
-
-    it('aborts the set up and exits with 0 after a startup signal', async () => {
-        const { exit, finished } = observeExit();
-
-        mocks.setup.mockReturnValue(new Promise<void>(() => undefined));
-        await import('./index.js');
-        expect(mocks.setup).toHaveBeenCalledTimes(1);
-        stop();
-        await finished;
-        expect(mocks.setup.mock.calls[0]?.[0].aborted).toBe(true);
         expect(exit).toHaveBeenCalledExactlyOnceWith(0);
     });
 });

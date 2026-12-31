@@ -51,23 +51,11 @@ spec:
               containerPort: 8443
               protocol: TCP
           env:
-            - name: OBSIDIAN_AUTH_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: OBSIDIAN_AUTH_TOKEN
-                  optional: false
             - name: OBSIDIAN_SYNC_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: senaev-com-kv-secrets
                   key: OBSIDIAN_SYNC_TOKEN
-                  optional: false
-            - name: OBSIDIAN_VAULT_NAME
-              valueFrom:
-                secretKeyRef:
-                  name: senaev-com-kv-secrets
-                  key: OBSIDIAN_VAULT_NAME
                   optional: false
             - name: OBSIDIAN_VAULT_PATH
               value: {{ .Values.obsidianSync.containerVaultPath }}
@@ -142,8 +130,8 @@ spec:
         keyFile: /etc/vm/secrets/vmagent-tls/tls.key
         serverName: {{ include "internalMtls.name" (dict "service" "obsidian-sync" "namespace" .Release.Namespace) }}
 ---
-# Egress is not limited, because `ob sync` needs the internet. k3s enforces this with its
-# built-in kube-router policy controller.
+# Egress is not limited, because the service needs the internet, for example for Telegram. k3s
+# enforces this with its built-in kube-router policy controller.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

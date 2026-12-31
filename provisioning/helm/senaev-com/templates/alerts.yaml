@@ -111,14 +111,14 @@ spec:
       rules:
         - alert: obsidian-vault-file-too-large
           expr: |
-            obsidian_vault_largest_file_bytes{namespace="{{ .Release.Namespace }}"} > 4500000
+            obsidian_vault_largest_file_bytes{namespace="{{ .Release.Namespace }}"} > 10000000
           for: 2m
           labels:
             severity: warning
             route: senaev-com-alerts
           annotations:
-            summary: "Obsidian vault file exceeds 4.5 MB: {{`{{ $labels.path }}`}}"
-            description: "Vault file {{`{{ $labels.path }}`}} is {{`{{ $value }}`}} bytes; Obsidian Sync Standard rejects files larger than 5 MB."
+            summary: "Obsidian vault file exceeds 10 MB: {{`{{ $labels.path }}`}}"
+            description: "Vault file {{`{{ $labels.path }}`}} is {{`{{ $value }}`}} bytes. It syncs, but each device holds the whole file in memory while it syncs, so a phone can fail on a very large one."
         # The rules for names are in senaev-utils/src/obsidianSync/isNameAllowedOnDevices.ts.
         - alert: obsidian-vault-forbidden-name
           expr: |
@@ -186,7 +186,7 @@ spec:
             route: senaev-com-alerts
           annotations:
             summary: "The sync server cannot compare the vault with its index for 10 minutes"
-            description: "The devices do not get the changes that Obsidian Sync writes. The error is in the logs of obsidian-sync."
+            description: "A file that is lost or damaged on the disk of the server is not noticed. The error is in the logs of obsidian-sync."
     - name: node-connectivity
       rules:
         # No node gets an answer to its Tailscale pings to firstvds. Replayed over 60 days: true for

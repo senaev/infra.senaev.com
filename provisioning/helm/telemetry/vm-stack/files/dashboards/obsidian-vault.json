@@ -168,7 +168,7 @@
     },
     {
       "id": 4,
-      "title": "Files over 4.5 MB",
+      "title": "Files over 10 MB",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -423,7 +423,7 @@
     {
       "id": 10,
       "title": "Files in memory",
-      "description": "Files whose contents the vault store has in memory at the moment of the scrape. A file stays there for 1 second while Obsidian Sync still changes the vault.",
+      "description": "Files whose contents the vault store has in memory at the moment of the scrape. A file stays there for 1 second.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -1437,7 +1437,7 @@
     {
       "id": 30,
       "title": "Differences between the disk and the index",
-      "description": "Normal while Obsidian Sync runs, because it writes the files itself. A file that a full check misses was lost.",
+      "description": "Not normal: only the service writes the files, and it updates its index itself. A file that a full check misses was lost.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",

@@ -9,12 +9,10 @@ import { checkDisk } from './checkDisk';
 import type { ServerIndex } from './ServerIndex';
 import type { SyncMetrics } from './syncMetrics';
 
-/** The longest delay before the devices learn about a change that `ob` or a feature of the service makes. */
+/** The longest delay before the devices learn about a change that another program makes on the disk. */
 const QUICK_CHECK_INTERVAL_MS: Milliseconds = 5000;
 
 type DiskChecks = {
-    /** Resolves after the first check, also when it failed. */
-    firstCheck: Promise<void>;
     close: () => Promise<void>;
 };
 
@@ -48,7 +46,7 @@ export function startDiskChecks({
         } catch (error) {
             if (!signal.aborted) {
                 metrics.recordFailedDiskCheck(type);
-                // Normal while `ob` runs: it can remove a file between the listing and the reading.
+                // Normal: a file can be removed between the listing and the reading.
                 logger.warn({
                     err: error,
                     type,
@@ -71,17 +69,12 @@ export function startDiskChecks({
         runningCheck ??= check().finally(() => {
             runningCheck = null;
         });
-
-        return runningCheck;
     };
 
-    const firstCheck = checkIfIdle();
-    const timer = setInterval(() => {
-        void checkIfIdle();
-    }, QUICK_CHECK_INTERVAL_MS);
+    checkIfIdle();
+    const timer = setInterval(checkIfIdle, QUICK_CHECK_INTERVAL_MS);
 
     return {
-        firstCheck,
         close: async () => {
             clearInterval(timer);
             controller.abort(new Error('Service stopping'));

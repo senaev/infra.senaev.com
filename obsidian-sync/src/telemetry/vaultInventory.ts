@@ -9,7 +9,7 @@ import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries
 
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
-/** Obsidian Sync does not sync hidden/trash/dependency files. Keep the report scoped to vault content. */
+/** With the hidden folders, they are not content of the vault, so the report skips them. */
 const EXCLUDED_DIR_NAMES = new Set([
     'plugins',
     'node_modules',
@@ -51,7 +51,7 @@ const KNOWN_TYPES = new Set([
     'pptx',
 ]);
 
-export const OVERSIZE_THRESHOLD_BYTES = 4_500_000;
+export const OVERSIZE_THRESHOLD_BYTES = 10_000_000;
 
 export type VaultFileStat = { path: string; bytes: number; type: string };
 export type VaultInventory = {
@@ -207,7 +207,7 @@ export function renderVaultMetrics(inventory: VaultInventory): string {
     }
 
     lines.push(
-        '# HELP obsidian_vault_oversized_files Files above the 4.5 MB early-warning threshold.',
+        '# HELP obsidian_vault_oversized_files Files above the 10 MB early-warning threshold.',
         '# TYPE obsidian_vault_oversized_files gauge',
         `obsidian_vault_oversized_files ${inventory.oversizedFiles}`,
         '# HELP obsidian_vault_forbidden_names Files and folders with a name that some devices cannot save, labelled with the first path.',
