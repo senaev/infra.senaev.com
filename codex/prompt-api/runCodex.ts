@@ -83,6 +83,29 @@ const SESSIONS_DIRECTORY = '/code';
 
 // After SIGTERM, the time the CLI has to stop before SIGKILL.
 const KILL_GRACE_MS = 10_000;
+/**
+ * A run that only needs an answer: the read-only sandbox, no approvals, no web search, no
+ * connectors or plugins, and no env for its commands.
+ *
+ * Accepted risk (the owner, 2026-12-03): Codex 0.170.0 cannot turn off its command tool
+ * (`unified_exec`), and the read-only sandbox reads the whole disk. A crafted message could make
+ * Codex read `/code`, the ChatGPT login in its HOME or `/etc/mtls` and put it into the answer. It
+ * cannot write or reach the network. Revisit when Codex can turn its tools off.
+ */
+const TOOLS_DISABLED_ARGS = [
+    '--sandbox',
+    'read-only',
+    '--config',
+    'approval_policy="never"',
+    '--config',
+    'web_search="disabled"',
+    '--config',
+    'shell_environment_policy.inherit="none"',
+    '--disable',
+    'apps',
+    '--disable',
+    'plugins',
+];
 // The end of stderr that a failed run without events reports.
 const STDERR_TAIL_LENGTH = 500;
 
@@ -158,8 +181,8 @@ function removeSchemaFolder(folder: string): void {
 /**
  * Runs one prompt with `codex exec`, without approvals or a sandbox (the container is the
  * sandbox), and returns the final answer. The prompt goes through stdin (`-`), so its length is
- * not limited by the command line. The model and the reasoning effort come from config.toml,
- * which start.sh writes. The run folder is not a git repository, hence --skip-git-repo-check.
+ * not limited by the command line. Without a model or a reasoning effort in the request, they
+ * come from config.toml, which start.sh writes. The run folder is not a git repository, hence --skip-git-repo-check.
  * `--output-schema` reads the JSON Schema from a file, which lives only while the run goes on.
  * With `sessionId`, the prompt is a new turn of that session.
  */
@@ -171,7 +194,7 @@ export function createPromptRunner({
     timeoutMs: number;
 }): PromptRunner {
     return ({
-        prompt, jsonSchema, sessionId,
+        prompt, jsonSchema, sessionId, model, reasoningEffort, toolsEnabled,
     }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
@@ -187,6 +210,20 @@ export function createPromptRunner({
                 schemaFile.file,
             ];
 
+        const modelArgs = model === undefined
+            ? []
+            : [
+                '--model',
+                model,
+            ];
+        const effortArgs = reasoningEffort === undefined
+            ? []
+            : [
+                '--config',
+                `model_reasoning_effort="${reasoningEffort}"`,
+            ];
+        const toolArgs = toolsEnabled ? ['--dangerously-bypass-approvals-and-sandbox'] : TOOLS_DISABLED_ARGS;
+
         const startedAt = Date.now();
         const command = sessionId === undefined
             ? ['exec']
@@ -200,7 +237,9 @@ export function createPromptRunner({
             ...command,
             '--json',
             '--skip-git-repo-check',
-            '--dangerously-bypass-approvals-and-sandbox',
+            ...toolArgs,
+            ...modelArgs,
+            ...effortArgs,
             ...schemaArgs,
             ...sessionArgs,
             '-',
