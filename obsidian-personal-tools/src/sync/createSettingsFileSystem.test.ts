@@ -58,6 +58,31 @@ void test('writes and deletes a file only over the expected contents', async () 
 	assert.equal(await fileSystem.readFile(HOTKEYS), null);
 });
 
+void test('a file that changes during the comparison is not replaced or deleted', async () => {
+	const { adapter, edit, getTexts } = createFixture();
+	const fileSystem = createSettingsFileSystem({
+		adapter: {
+			...adapter,
+			readBinary: async (path) => {
+				const content = await adapter.readBinary(path);
+
+				edit({ path, text: 'new', modifiedAt: 8 });
+
+				return content;
+			},
+		},
+		settingsFolder: '.obsidian',
+	});
+	const file = { content: encode('from the server'), createdAt: 5, modifiedAt: 6 };
+
+	edit({ path: HOTKEYS, text: 'old', modifiedAt: 7 });
+	assert.equal(await fileSystem.writeFile(HOTKEYS, { replaced: encode('old'), file }), false);
+
+	edit({ path: HOTKEYS, text: 'old', modifiedAt: 7 });
+	assert.equal(await fileSystem.deleteFile(HOTKEYS, encode('old')), false);
+	assert.deepEqual(getTexts(), { [HOTKEYS]: 'new' });
+});
+
 void test('deletes the folder of a plugin with the files that do not sync, but not with the others', async () => {
 	const { fileSystem, edit, hasPath } = createFixture();
 

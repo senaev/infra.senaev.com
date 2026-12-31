@@ -52,10 +52,12 @@ export function createSettingsFileSystem({ adapter, settingsFolder }: {
 		};
 	}
 
+	/** Also `false` when the file changes during the reading. */
 	async function hasContent(path: RelativePath, expected: Uint8Array): Promise<boolean> {
 		const file = await readFile(path);
+		const stat = await adapter.stat(path);
 
-		return file !== null && areSameBytes(file.content, expected);
+		return file !== null && file.modifiedAt === stat?.mtime && areSameBytes(file.content, expected);
 	}
 
 	return {
