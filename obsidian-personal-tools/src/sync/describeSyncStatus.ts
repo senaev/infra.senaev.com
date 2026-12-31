@@ -1,11 +1,14 @@
 import type { ClientSyncProgress } from 'senaev-utils/src/obsidianSync/ClientDevice';
 import type { SyncStatus } from 'senaev-utils/src/obsidianSync/startSyncLoop';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 /** In the keychain of Obsidian. It is separate for each vault and does not sync. */
 export const TOKEN_SECRET_NAME = 'senaev-sync-token';
 
 export type VaultSyncStatus =
-	| SyncStatus
+	| Exclude<SyncStatus, { type: 'synced' }>
+	/** Everything is synced, except the paths that this device cannot save. */
+	| Extract<SyncStatus, { type: 'synced' }> & { skippedPaths: RelativePath[] }
 	| { type: 'off' }
 	/** Follows `syncing` when there is something to do. */
 	| { type: 'in_progress'; progress: ClientSyncProgress };
@@ -31,7 +34,12 @@ export function describeSyncStatus(status: VaultSyncStatus): string {
 	}
 
 	if (status.type === 'synced') {
-		return `Synced at ${new Date(status.syncedAt).toLocaleTimeString()}`;
+		const { syncedAt, skippedPaths } = status;
+		const synced = `Synced at ${new Date(syncedAt).toLocaleTimeString()}`;
+
+		return skippedPaths.length === 0
+			? synced
+			: `${synced}, except names that Android does not allow: ${skippedPaths.join(', ')}`;
 	}
 
 	if (status.type === 'interrupted') {

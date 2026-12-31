@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest';
 
-import { isNameAllowedOnDevices } from './isNameAllowedOnDevices';
+import { isNameAllowedOnAndroid, isNameAllowedOnDevices } from './isNameAllowedOnDevices';
+
+it('allows a dot at the end only on Android', () => {
+    const isAllowedOnAndroid = isNameAllowedOnAndroid('Acme Inc.');
+    const isAllowedOnDevices = isNameAllowedOnDevices('Acme Inc.');
+
+    expect(isAllowedOnAndroid).toBe(true);
+    expect(isAllowedOnDevices).toBe(false);
+});
 
 it.each([
     'Note.md',

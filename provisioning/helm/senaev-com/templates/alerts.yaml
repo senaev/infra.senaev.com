@@ -128,8 +128,8 @@ spec:
             severity: warning
             route: senaev-com-alerts
           annotations:
-            summary: "Android cannot save this name from the Obsidian vault: {{`{{ $labels.path }}`}}"
-            description: "Rename it without \\ : * ? \" < > | and without a dot or a space at the end. Files and folders with such names: {{`{{ $value }}`}}."
+            summary: "Some devices cannot save this name from the Obsidian vault: {{`{{ $labels.path }}`}}"
+            description: "Rename it without \\ : * ? \" < > | (Android forbids them) and without a dot or a space at the end (Windows). Files and folders with such names: {{`{{ $value }}`}}."
         - alert: obsidian-vault-telemetry-unavailable
           expr: |
             (obsidian_vault_scan_success{namespace="{{ .Release.Namespace }}"} == 0)

@@ -10,6 +10,7 @@ import { describeSyncAction } from './describeSyncAction';
 import { describeSyncStatus, TOKEN_SECRET_NAME, type VaultSyncStatus } from './describeSyncStatus';
 import { getSyncDatabaseName } from './getSyncDatabaseName';
 import { openSyncState } from './openSyncState';
+import { readSkippedPaths, skipForbiddenNames } from './skipForbiddenNames';
 import { skipSettingsFolder } from './skipSettingsFolder';
 import { SyncLog } from './SyncLog';
 import { SyncLogModal } from './SyncLogModal';
@@ -85,6 +86,7 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 				signal: AbortSignal.any([signal, stopped.signal]),
 			}),
 		});
+		const vaultServer = skipSettingsFolder(server, app.vault.configDir);
 		const loop = startSyncLoop({
 			device: {
 				fileSystem: createVaultFileSystem(app),
@@ -93,8 +95,15 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 				onAction: logAction,
 				onProgress: (progress) => status.dispatch({ type: 'in_progress', progress }),
 			},
-			server: skipSettingsFolder(server, app.vault.configDir),
-			onStatus: (nextStatus) => status.dispatch(nextStatus),
+			server: Platform.isAndroidApp
+				? skipForbiddenNames(vaultServer, {
+					storage: app,
+					onSkip: (path) => log.add({ time: Date.now(), text: `🚫 Skipped, Android does not allow this name: ${path}` }),
+				})
+				: vaultServer,
+			onStatus: (nextStatus) => status.dispatch(nextStatus.type === 'synced'
+				? { ...nextStatus, skippedPaths: readSkippedPaths(app) }
+				: nextStatus),
 		});
 
 		return {

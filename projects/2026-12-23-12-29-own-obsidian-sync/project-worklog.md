@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-31 12:23 — Android skips names that it forbids (4.1c)
+
+The plugin on Android does not try to save a file or a folder with `\ : * ? " < > |` or a control character in its
+path. The rest of the vault reaches "Synced", and the status and the sync log name the skipped paths. After a rename,
+the file arrives as a new one.
+
+The list of skipped paths is in the local storage of the vault, because the server lists each change only once.
+
+Correction: a dot or a space at the end of a name is a problem of Windows, not of Android. The plugin does not skip
+such names, and the text of the alert is right now.
+
 ## 2026-12-31 12:14 — The log says when everything is synced (4.1b)
 
 Asked by the owner. The line comes after a sync that finished everything. Chosen by the agent: it is not repeated until
