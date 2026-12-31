@@ -3,9 +3,7 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import { logger } from '../logger';
 
 import type { LlmProvider } from './llmProviders';
-import {
-    type ChatMessage, type JsonSchemaFormat, requestChatCompletion,
-} from './requestChatCompletion';
+import type { ChatMessage, JsonSchemaFormat } from './requestChatCompletion';
 
 export type LlmAttempt = {
     provider: string;
@@ -41,8 +39,7 @@ export async function callLlmJson<T>({
         logger.info({ provider: provider.name }, '👉 Requesting LLM');
 
         try {
-            const content = await requestChatCompletion({
-                provider,
+            const content = await provider.requestJson({
                 messages,
                 jsonSchema,
             });

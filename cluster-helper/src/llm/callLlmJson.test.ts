@@ -5,7 +5,6 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { callLlmJson } from './callLlmJson';
 import type { LlmProvider } from './llmProviders';
-import { requestChatCompletion } from './requestChatCompletion';
 
 vi.mock('../logger', () => {
     return {
@@ -16,18 +15,19 @@ vi.mock('../logger', () => {
     };
 });
 
-vi.mock('./requestChatCompletion', () => {
-    return { requestChatCompletion: vi.fn() };
-});
+/** The answer of each provider by its name; a missing one fails. */
+let contentByProvider: Record<string, string | Error> = {};
 
-function buildProvider(name: string): LlmProvider {
+function buildProvider(name: string) {
     return {
         name,
-        url: `http://${name}/v1/chat/completions`,
-        model: 'model',
-        headers: {},
-        timeoutMs: 1000,
-        maxTokens: null,
+        requestJson: vi.fn<LlmProvider['requestJson']>(() => {
+            const content = contentByProvider[name];
+
+            return content instanceof Error || content === undefined
+                ? Promise.reject(content ?? new Error('no answer'))
+                : Promise.resolve(content);
+        }),
     };
 }
 
@@ -64,14 +64,8 @@ function call() {
     });
 }
 
-function answerBy(contentByProvider: Record<string, string | Error>): void {
-    vi.mocked(requestChatCompletion).mockImplementation(({ provider }) => {
-        const content = contentByProvider[provider.name];
-
-        return content instanceof Error || content === undefined
-            ? Promise.reject(content ?? new Error('no answer'))
-            : Promise.resolve(content);
-    });
+function answerBy(contents: Record<string, string | Error>): void {
+    contentByProvider = contents;
 }
 
 beforeEach(() => {
@@ -92,7 +86,19 @@ describe('callLlmJson', () => {
                 error: null,
             }),
         ]);
-        expect(requestChatCompletion).toHaveBeenCalledTimes(1);
+        expect(LOCAL.requestJson).toHaveBeenCalledExactlyOnceWith({
+            messages: [
+                {
+                    role: 'user',
+                    content: 'hi',
+                },
+            ],
+            jsonSchema: {
+                name: 'answer',
+                schema: {},
+            },
+        });
+        expect(REMOTE.requestJson).not.toHaveBeenCalled();
     });
 
     it('falls back to the next provider when a request fails', async () => {
