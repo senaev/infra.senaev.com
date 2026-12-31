@@ -1,3 +1,4 @@
+import type { UnsignedInteger } from '../types/Number/UnsignedInteger';
 import type { RelativePath } from '../types/Path/RelativePath';
 import type { UnixTimeMs } from '../types/Time/UnixTimeMs';
 
@@ -66,8 +67,16 @@ export type ClientSyncState = {
     writeSentEntry: (path: RelativePath, sent: ClientSentEntry) => Promise<void>;
 };
 
+/** First the new and changed files are read, then the files and folders that differ are synced. */
+export type ClientSyncProgress = {
+    step: 'reading' | 'syncing';
+    /** With the current one. */
+    remaining: UnsignedInteger;
+};
+
 /** Everything that the sync engine gets from the device. */
 export type ClientDevice = {
+    onProgress: (progress: ClientSyncProgress) => void;
     fileSystem: ClientFileSystem;
     syncState: ClientSyncState;
     now: () => UnixTimeMs;
