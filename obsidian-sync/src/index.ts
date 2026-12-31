@@ -1,6 +1,8 @@
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
-import { OBSIDIAN_VAULT_PATH, SYNC_INDEX_PATH } from './env';
+import {
+    OBSIDIAN_SYNC_TOKEN, OBSIDIAN_VAULT_PATH, SYNC_INDEX_PATH,
+} from './env';
 import { logger } from './logger';
 import { createVaultSync } from './obsidian-cli/createVaultSync';
 import { runVaultServer } from './server/runVaultServer';
@@ -34,7 +36,12 @@ async function main(): Promise<void> {
         index,
     });
     const metrics = createSyncMetrics();
-    const server = await runVaultServer(store, metrics);
+    const server = await runVaultServer({
+        store,
+        index,
+        syncMetrics: metrics,
+        syncToken: OBSIDIAN_SYNC_TOKEN,
+    });
 
     subscribeShutdown(() => server.close());
 

@@ -57,6 +57,12 @@ spec:
                   name: senaev-com-kv-secrets
                   key: OBSIDIAN_AUTH_TOKEN
                   optional: false
+            - name: OBSIDIAN_SYNC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: senaev-com-kv-secrets
+                  key: OBSIDIAN_SYNC_TOKEN
+                  optional: false
             - name: OBSIDIAN_VAULT_NAME
               valueFrom:
                 secretKeyRef:
@@ -163,6 +169,13 @@ spec:
         - podSelector:
             matchLabels:
               app: nextjs-app
+        # The sync requests of the devices.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app: traefik
       ports:
         - protocol: TCP
           port: 8443

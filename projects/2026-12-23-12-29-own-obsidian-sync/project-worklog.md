@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-31 11:00 — The sync is reachable from the internet, with the token (4.3b)
+
+The running service registers the sync requests, and Traefik forwards `https://api.senaev.com/obsidian-sync/` to it.
+Traefik reaches only these requests, not the other ones of the service. The token is `OBSIDIAN_SYNC_TOKEN` in Vault.
+
+The merge waits until the owner has added the token: without it, the secret of the whole namespace stops updating and
+the service does not start.
+
+Known limit, not changed: Traefik reads a request for 60 seconds at most (`readTimeout`, its default), so an upload that
+takes longer fails, although the device waits 10 minutes. A file of 5 MB needs about 0.7 Mbit/s. The setting is for the
+whole entry point of Traefik, with all the websites, so the owner decides.
+
 ## 2026-12-31 10:35 — The server checks the token (4.3a)
 
 Every sync request needs the token now. The check is inside the function that adds the requests, so they cannot be

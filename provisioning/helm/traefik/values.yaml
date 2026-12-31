@@ -39,6 +39,11 @@ ingressRoutes:
         service: cluster-helper
         port: 8443
         mtls: true
+      - host: api.senaev.com
+        path: /obsidian-sync/
+        service: obsidian-sync
+        port: 8443
+        mtls: true
       # Old name of api.senaev.com. Remove it when the Alisa skill URL points to api.senaev.com.
       - host: webhook-endpoint.senaev.com
         service: cluster-helper

@@ -3,12 +3,14 @@ import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/cre
 
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { createShortLinksStore } from '../short-links/shortLinksStore';
+import type { ServerIndex } from '../sync-server/ServerIndex';
 import type { SyncMetrics } from '../sync-server/syncMetrics';
 import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import {
     ALLOWED_CALLERS, DAILY_NOTE_CALLERS, DIARY_TRACKING_ITEMS_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
+    SYNC_CALLERS,
 } from './MTLS_CLIENTS';
 import { registerDailyNoteRoutes } from './registerDailyNoteRoutes';
 import { registerDiaryTrackingItemsRoutes } from './registerDiaryTrackingItemsRoutes';
@@ -18,6 +20,7 @@ import { registerPublicFileRoutes } from './registerPublicFileRoutes';
 import { registerPublicStaticRoutes } from './registerPublicStaticRoutes';
 import { registerShortLinkRoutes } from './registerShortLinkRoutes';
 import { registerReminderRoutes } from './registerReminderRoutes';
+import { registerSyncRoutes } from './registerSyncRoutes';
 import { registerVaultMetricsRoutes } from './registerVaultMetricsRoutes';
 import { registerVaultToolRoutes } from './registerVaultToolRoutes';
 
@@ -47,19 +50,22 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
 /**
  * All routes of the one mTLS listener. Each group of routes is a Fastify scope with its own
  * allowlist, so a service reaches only its own routes on the shared port: the public-facing
- * nextjs-app reads published notes and files and cannot reach the vault API, and vmagent reads
- * only the metrics. The server itself must allow `ALL_CALLERS` (`createMtlsFastifyServer`), which
+ * nextjs-app reads published notes and files and cannot reach the vault API, vmagent reads
+ * only the metrics, and Traefik reaches only the sync, which also checks a token. The server itself must allow `ALL_CALLERS` (`createMtlsFastifyServer`), which
  * also covers the 404 handler.
  */
 export async function registerVaultServerRoutes(server: FastifyInstance, {
-    store, syncMetrics, diaryTrackingItemsWatch,
+    store, index, syncMetrics, syncToken, diaryTrackingItemsWatch,
 }: {
     store: VaultStore;
-    syncMetrics: Pick<SyncMetrics, 'render'>;
+    index: ServerIndex;
+    syncMetrics: SyncMetrics;
+    syncToken: string;
     diaryTrackingItemsWatch: Pick<DiaryTrackingItemsMessageWatch, 'track'>;
 }): Promise<void> {
     const diaryFiles = store.createFileManagerForSource('diary');
     const publicFiles = store.createFileManagerForSource('public_files');
+    const syncFiles = store.createFileManagerForSource('sync');
 
     await createMtlsScopeForFastifyServer(server, ALLOWED_CALLERS, (scope) => {
         registerProtectedVaultRoutes(scope, store);
@@ -83,5 +89,13 @@ export async function registerVaultServerRoutes(server: FastifyInstance, {
 
     await createMtlsScopeForFastifyServer(server, DAILY_NOTE_CALLERS, (scope) => {
         registerDailyNoteRoutes(scope, dailyNoteConfig);
+    });
+    await createMtlsScopeForFastifyServer(server, SYNC_CALLERS, (scope) => {
+        registerSyncRoutes(scope, {
+            token: syncToken,
+            index,
+            files: syncFiles,
+            metrics: syncMetrics,
+        });
     });
 }

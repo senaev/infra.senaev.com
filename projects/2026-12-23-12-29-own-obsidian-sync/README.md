@@ -495,7 +495,8 @@ sync working. A stage starts when the one before it works in production.
 - [ ] 4.3 The public route and the token.
   - [x] 4.3a The server checks the token, with a metric and an alert. The requests are still not registered in the
     service.
-  - [ ] 4.3b The owner adds the token to Vault. Then the service registers the requests, and Traefik forwards them.
+  - [x] 4.3b The owner adds the token to Vault as `OBSIDIAN_SYNC_TOKEN`, before the merge: the service does not start
+    without it. The service registers the requests, and Traefik forwards `api.senaev.com/obsidian-sync/` to it.
   - [ ] 4.3c The limit on failed attempts, if the owner wants it: a random token of 32 bytes cannot be guessed, and the
     limit can also stop the own devices.
 
