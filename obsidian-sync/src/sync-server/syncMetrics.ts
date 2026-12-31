@@ -92,8 +92,16 @@ export function createSyncMetrics() {
         ],
         registers,
     });
+    const wrongTokens = new Counter({
+        name: 'obsidian_sync_wrong_tokens_total',
+        help: 'Requests without the right token.',
+        registers,
+    });
 
     return {
+        recordWrongToken: (): void => {
+            wrongTokens.inc();
+        },
         recordContact: (device: string): void => {
             lastContact.setToCurrentTime({ device });
         },

@@ -35,9 +35,12 @@ vi.mock('../logger', () => {
     return { logger: mocks };
 });
 
+const AUTHORIZATION = { authorization: 'Bearer secret' };
+
 describe('GET /obsidian-sync/changes and /obsidian-sync/wait-for-next-change', () => {
     let server: FastifyInstance;
     let index: ServerIndex;
+    let metrics: SyncMetrics;
 
     function saveFolder(path: string): void {
         index.saveChanges([
@@ -53,6 +56,7 @@ describe('GET /obsidian-sync/changes and /obsidian-sync/wait-for-next-change', (
             method: 'GET',
             url: `/obsidian-sync/${name}`,
             query,
+            headers: AUTHORIZATION,
         });
     }
 
@@ -86,14 +90,17 @@ describe('GET /obsidian-sync/changes and /obsidian-sync/wait-for-next-change', (
             ],
         });
         mocks.info.mockClear();
+        mocks.warn.mockClear();
         index = new ServerIndex(':memory:');
         saveFolder('a');
         saveFolder('b');
+        metrics = createSyncMetrics();
         server = Fastify();
         registerSyncRoutes(server, {
+            token: 'secret',
             index,
             files: createTestVaultStore('/vault').createFileManagerForSource('sync'),
-            metrics: createSyncMetrics(),
+            metrics,
         });
         await server.ready();
     });
@@ -265,6 +272,71 @@ describe('GET /obsidian-sync/changes and /obsidian-sync/wait-for-next-change', (
         expect(response.headers['access-control-allow-origin']).toBe(allowedOrigin);
     });
 
+    it.each<{
+        method: 'GET' | 'PUT' | 'DELETE';
+        url: string;
+        headers: Record<string, string>;
+    }>([
+        {
+            method: 'GET',
+            url: 'changes',
+            headers: {},
+        },
+        {
+            method: 'GET',
+            url: 'wait-for-next-change',
+            headers: {},
+        },
+        {
+            method: 'GET',
+            url: 'files',
+            headers: {},
+        },
+        {
+            method: 'PUT',
+            url: 'files',
+            headers: {},
+        },
+        {
+            method: 'DELETE',
+            url: 'files',
+            headers: {},
+        },
+        {
+            method: 'PUT',
+            url: 'folders',
+            headers: {},
+        },
+        {
+            method: 'GET',
+            url: 'changes',
+            headers: { authorization: 'Bearer wrong' },
+        },
+    ])('refuses $method $url without the right token: $headers', async ({
+        method, url, headers,
+    }) => {
+        const response = await server.inject({
+            method,
+            url: `/obsidian-sync/${url}?device=phone`,
+            headers,
+        });
+        const answer: unknown = response.json();
+        const text = await metrics.render();
+
+        expect(response.statusCode).toBe(401);
+        expect(answer).toEqual({
+            status: 'error',
+            message: 'The sync token is wrong',
+        });
+        expect(text).toContain('obsidian_sync_wrong_tokens_total 1');
+        expect(mocks.warn.mock.calls).toEqual([
+            [
+                { method },
+                '⛔ Rejected a sync request with a wrong token',
+            ],
+        ]);
+    });
+
     it.each([
         'PUT',
         'DELETE',
@@ -329,7 +401,10 @@ describe('/obsidian-sync/files', () => {
                 modifiedAt: '1700000000123',
                 ...query,
             },
-            headers: { 'content-type': 'application/octet-stream' },
+            headers: {
+                ...AUTHORIZATION,
+                'content-type': 'application/octet-stream',
+            },
             body,
         });
     }
@@ -351,6 +426,7 @@ describe('/obsidian-sync/files', () => {
                 stateId: index.getLastChange().stateId,
                 replacedVersion: String(replacedVersion),
             },
+            headers: AUTHORIZATION,
         });
     }
 
@@ -390,6 +466,7 @@ describe('/obsidian-sync/files', () => {
             method: 'GET',
             url: '/obsidian-sync/files',
             query,
+            headers: AUTHORIZATION,
         });
     }
 
@@ -405,6 +482,7 @@ describe('/obsidian-sync/files', () => {
         metrics = createSyncMetrics();
         server = Fastify();
         registerSyncRoutes(server, {
+            token: 'secret',
             index,
             files,
             metrics,
@@ -452,6 +530,7 @@ describe('/obsidian-sync/files', () => {
             method: 'GET',
             url: '/obsidian-sync/changes',
             query: { device: 'laptop' },
+            headers: AUTHORIZATION,
         });
         await get({
             device: 'laptop',

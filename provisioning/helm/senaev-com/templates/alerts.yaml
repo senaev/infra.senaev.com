@@ -155,6 +155,16 @@ spec:
           annotations:
             summary: "Sync of {{`{{ $labels.device }}`}} fails: {{`{{ $labels.action }}`}}, {{`{{ $value }}`}} times in 15 minutes"
             description: "The errors and the paths are in the logs of obsidian-sync."
+        # A device with a wrong token tries again every 10 seconds. A single request can be a scanner.
+        - alert: obsidian-sync-wrong-tokens
+          expr: |
+            sum(increase(obsidian_sync_wrong_tokens_total{namespace="{{ .Release.Namespace }}"}[15m])) > 5
+          labels:
+            severity: warning
+            route: senaev-com-alerts
+          annotations:
+            summary: "Obsidian sync refused {{`{{ $value }}`}} requests without the right token in 15 minutes"
+            description: "A device has a wrong token, or somebody else tries to get in. The token is the secret senaev-sync-token in Settings → Keychain of Obsidian."
         - alert: obsidian-sync-disk-checks-failing
           expr: |
             sum(increase(obsidian_sync_disk_checks_total{namespace="{{ .Release.Namespace }}", result="failed"}[10m])) > 0
