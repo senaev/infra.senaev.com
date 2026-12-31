@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-12-31 15:23 — Reading and writing the settings of Obsidian (4.2b)
+
+Decided by the owner: at least the hotkeys, the plugins and their settings sync. The agent keeps the full list of the
+plan, as in Obsidian Sync: also the main settings, the appearance, the themes and the snippets.
+
+Chosen by the agent: what another device deleted in `.obsidian/` goes to the folder `.trash/` of the vault, and not to
+the trash from the settings of Obsidian, which works only for the files that Obsidian lists. When a plugin or a theme is
+deleted, its files that do not sync go there too. Otherwise the folder would stay and the sync would never finish.
+
 ## 2026-12-31 15:17 — On a first sync, the settings of the server win (4.2a)
 
 The agent asked if `.obsidian/` must sync at all. Decided by the owner: yes, at least the hotkeys, the plugins and

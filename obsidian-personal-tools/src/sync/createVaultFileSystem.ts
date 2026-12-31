@@ -2,6 +2,7 @@ import type { DataAdapter, FileManager, TFile, Vault } from 'obsidian';
 import type { ClientEntry, ClientFileSystem } from 'senaev-utils/src/obsidianSync/ClientDevice';
 import { isSyncedFile, isSyncedFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import { decodeMergeableText } from 'senaev-utils/src/obsidianSync/syncPath';
+import { areSameBytes } from './areSameBytes';
 
 export type VaultForSync = Pick<
 	Vault,
@@ -21,11 +22,7 @@ export function createVaultFileSystem({ vault, fileManager }: {
 		const buffer = await vault.readBinary(file);
 		const content = new Uint8Array(buffer);
 
-		if (file.stat.mtime !== mtime || content.length !== expected.length) {
-			return false;
-		}
-
-		return content.every((byte, index) => byte === expected[index]);
+		return file.stat.mtime === mtime && areSameBytes(content, expected);
 	}
 
 	return {
