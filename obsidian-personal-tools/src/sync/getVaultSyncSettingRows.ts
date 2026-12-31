@@ -1,4 +1,5 @@
 import type { App, Setting, TextComponent } from 'obsidian';
+import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
 import { describeSyncStatus } from './describeSyncStatus';
 import type { VaultSync } from './registerVaultSync';
 import { readVaultSyncSettings, saveVaultSyncSettings, type VaultSyncSettings } from './vaultSyncSettings';
@@ -61,12 +62,11 @@ export function getVaultSyncSettingRows(app: App, sync: VaultSync): SettingRow[]
 			name: 'Sync status',
 			desc: '',
 			render: (setting) => {
-				const show = () => setting.setDesc(describeSyncStatus(sync.status.getValue()));
-
 				setting.addButton((button) => button.setButtonText('Sync now').onClick(sync.syncNow));
-				show();
 
-				return sync.status.subscribe(show);
+				return subscribeSignalAndCallWithCurrentValue(sync.status, (status) => {
+					setting.setDesc(describeSyncStatus(status));
+				});
 			},
 		},
 	];

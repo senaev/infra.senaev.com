@@ -4,6 +4,7 @@ import { createHttpSyncApi, type SyncHttpRequest } from 'senaev-utils/src/obsidi
 import { startSyncLoop, type SyncLoop } from 'senaev-utils/src/obsidianSync/startSyncLoop';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
 import { createVaultFileSystem } from './createVaultFileSystem';
 import { describeSyncStatus, type VaultSyncStatus } from './describeSyncStatus';
 import { openSyncState } from './openSyncState';
@@ -139,15 +140,10 @@ export function registerVaultSync(plugin: Plugin): VaultSync {
 
 	const statusBarItem = plugin.addStatusBarItem();
 
-	function showStatus(): void {
-		const currentStatus = status.getValue();
-
+	plugin.register(subscribeSignalAndCallWithCurrentValue(status, (currentStatus) => {
 		setIcon(statusBarItem, STATUS_ICONS[currentStatus.type]);
 		setTooltip(statusBarItem, describeSyncStatus(currentStatus), { placement: 'top' });
-	}
-
-	showStatus();
-	plugin.register(status.subscribe(showStatus));
+	}));
 	plugin.register(() => {
 		isUnloaded = true;
 		restart();
