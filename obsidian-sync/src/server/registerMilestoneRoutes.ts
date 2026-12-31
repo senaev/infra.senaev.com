@@ -3,11 +3,15 @@ import type { FastifyInstance } from 'fastify';
 import { logger } from '../logger';
 import { parseIsoCalendarDay, todayInTimeZone } from '../milestones/calendarDay';
 import { getMilestones } from '../milestones/getMilestones';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 /** The day that `GET /milestones` uses when the request gives no `date`. */
 const DEFAULT_TIME_ZONE = 'Europe/Madrid';
 
-export function registerMilestoneRoutes(server: Pick<FastifyInstance, 'get'>): void {
+export function registerMilestoneRoutes(
+    server: Pick<FastifyInstance, 'get'>,
+    files: Pick<VaultFileManager, 'listWithStats' | 'readText'>
+): void {
     server.get<{ Querystring: { date?: string } }>('/milestones', async (request, reply) => {
         const { date } = request.query;
         const today = date === undefined ? todayInTimeZone(DEFAULT_TIME_ZONE) : parseIsoCalendarDay(date);
@@ -22,7 +26,7 @@ export function registerMilestoneRoutes(server: Pick<FastifyInstance, 'get'>): v
         try {
             return reply.code(200).send({
                 status: 'ok',
-                ...await getMilestones(today),
+                ...await getMilestones(files, today),
             });
         } catch (error) {
             logger.error(error, '❌ Failed to collect milestones');

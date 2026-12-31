@@ -1,6 +1,6 @@
 # Replace the Obsidian Tasks plugin with Senaev Personal Tools
 
-- [ ] Reminders work without the Tasks plugin, and daily-note files contain only the diary text
+- [x] Reminders work without the Tasks plugin, and daily-note files contain only the diary text
 
 ## Goal
 
@@ -108,7 +108,6 @@ Done:
 - [x] The vault `AGENTS.md` no longer links to the Tasks documentation for the reminder syntax
 - [x] Old daily notes are cleaned of everything the templates left, with a backup before each run (see the
   worklog, 2026-12-22 12:33 to 13:46)
-
 - [x] The Tasks plugin is deleted in Obsidian (owner, 2026-12-22)
 - [x] Checkbox in the daily reminder list (#566, plugin 0.1.77): a click closes or reopens the reminder in its
   own note, Command- or Option-click toggles cancelled, and closed reminders look closed
@@ -116,10 +115,8 @@ Done:
   reminder's note. Nothing is written when the line changed meanwhile.
 - [x] The last check for the Tasks plugin's own lists is removed from the checkbox clicks (plugin 0.1.79)
 - [x] PR [#538](https://github.com/senaev/infra.senaev.com/pull/538/changes) is closed: the small PRs replace it
-
-Next:
-
-- [ ] **Test on desktop and phone** (owner) by the list in Verification. The PRs left these checks open.
+- [x] The fields of the reminder window line up and use its whole width (#573, plugin 0.1.80)
+- [x] Test on desktop and phone (owner, 2026-12-22)
 
 ## Verification
 
@@ -138,3 +135,15 @@ Test the PR pre-releases on desktop and mobile.
 - A valid reminder kept in a diary test note can appear under the normal filter rules in Reading
   view and in `obsidian-reminders_list`. Diary tracking entries stay in their own widgets.
 - The reminder calendars draw without "Waiting for the Tasks plugin…".
+
+## Result
+
+Finished on 2026-12-22. Senaev Personal Tools and senaev-utils do everything the owner used the Tasks plugin
+for, and the plugin is deleted. Daily notes hold only their properties and the diary text; the plugin draws the
+rest. The format of the reminder line did not change.
+
+Open points:
+
+- The backups of the daily notes from the cleanup are still on hetzner,
+  `/root/obsidian-daily-notes-backup-2026-12-22*.tar.gz`. Delete them after a few weeks without problems.
+- By decision, Obsidian handles checkbox clicks in callouts and embedded notes: no ✅ date and no next occurrence.

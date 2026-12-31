@@ -1,10 +1,15 @@
+import { posix } from 'node:path';
+
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { createTelegramRichMessage } from 'senaev-utils/src/utils/TelegramApi/createTelegramRichMessage';
 import { editTelegramRichMessage } from 'senaev-utils/src/utils/TelegramApi/editTelegramRichMessage';
-import { TelegramRichMessageMedia } from 'senaev-utils/src/utils/TelegramApi/types';
+import type { TelegramRichMessageMedia } from 'senaev-utils/src/utils/TelegramApi/types';
 
 import { TG_TOKEN_SENAEV_COM_BOT } from '../env';
 import { logger } from '../logger';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 import { hashRenderedNote } from './hashRenderedNote';
 import { buildTelegramPostLink } from './parseTelegramPostLink';
@@ -15,6 +20,7 @@ import {
 } from './pushedNoteHashes';
 import { readNoteTracking } from './readNoteTracking';
 import { renderNoteForTelegram } from './render/renderNoteForTelegram';
+import type { EmbeddedImage } from './render/resolveImageEmbeds';
 import { replaceTrackingLinkInFrontmatter } from './replaceTrackingLinkInFrontmatter';
 import { reportSyncError } from './reportSyncError';
 import {
@@ -125,13 +131,37 @@ async function resolvePostForChannel({
     };
 }
 
+/** Reads the images that go to Telegram with the note. */
+async function readImages(files: VaultFileManager, images: EmbeddedImage[]): Promise<TelegramRichMessageMedia[]> {
+    const media: TelegramRichMessageMedia[] = [];
+
+    for (const { id, path } of images) {
+        const content = await files.read({
+            path,
+            maxBytes: MAX_FILE_BYTES,
+            execution: createCommandExecution(),
+        });
+
+        media.push({
+            id,
+            fileName: posix.basename(path),
+            content,
+        });
+    }
+
+    return media;
+}
+
 /** Pushes one mirror and returns the link the content now lives at. */
-async function pushTarget(
-    relativePath: string,
-    entry: TrackedTarget,
-    markdown: string,
-    media: TelegramRichMessageMedia[]
-): Promise<string> {
+async function pushTarget({
+    files, relativePath, entry, markdown, media,
+}: {
+    files: VaultFileManager;
+    relativePath: string;
+    entry: TrackedTarget;
+    markdown: string;
+    media: TelegramRichMessageMedia[];
+}): Promise<string> {
     if (entry.target.kind === 'channel') {
         const { chatId } = entry.target;
         const { messageId, reused } = await resolvePostForChannel({
@@ -168,7 +198,12 @@ async function pushTarget(
         }
 
         try {
-            await replaceTrackingLinkInFrontmatter(relativePath, entry.link, postLink);
+            await replaceTrackingLinkInFrontmatter({
+                files,
+                relativePath,
+                originalLink: entry.link,
+                postLink,
+            });
         } catch (error) {
             // The post exists but nothing points at it. Surface the link so it can be pasted
             // in by hand — it cannot be recovered from the Bot API, which has no getMessage.
@@ -208,13 +243,13 @@ async function pushTarget(
     return entry.link;
 }
 
-async function pushOnce(relativePath: string): Promise<void> {
-    const result = await readNoteTracking(relativePath);
+async function pushOnce(files: VaultFileManager, relativePath: string): Promise<void> {
+    const result = await readNoteTracking(files, relativePath);
 
     if (result === null) {
         // The note lost its tracking key or vanished between the event and this read.
         if (deleteTrackedNote(relativePath)) {
-            deletePushedNoteHash(relativePath);
+            await deletePushedNoteHash(files, relativePath);
             logger.info({ relativePath }, '🚫 Note is no longer tracked, leaving the post as is');
         }
 
@@ -227,11 +262,11 @@ async function pushOnce(relativePath: string): Promise<void> {
 
     const storedHash = getPushedNoteHash(relativePath);
 
-    const { markdown, media } = renderNoteForTelegram(content);
+    const { markdown, media: images } = await renderNoteForTelegram(files, content);
     const currentLinks = tracked.targets.map((entry) => entry.link);
     const currentHash = hashRenderedNote({
         markdown,
-        media,
+        media: images,
         telegramPostCloneLinks: currentLinks,
     });
 
@@ -249,12 +284,14 @@ async function pushOnce(relativePath: string): Promise<void> {
             relativePath,
             targets: currentLinks,
             characters: markdown.length,
-            images: media.length,
+            images: images.length,
             storedHash: storedHash ?? null,
             currentHash,
         },
         '📤 Syncing note to Telegram'
     );
+
+    const media = await readImages(files, images);
 
     // Targets are independent mirrors, so one failure must not strand the others. Failures
     // are collected and reported together once every target has had its turn.
@@ -263,7 +300,13 @@ async function pushOnce(relativePath: string): Promise<void> {
 
     for (const entry of tracked.targets) {
         try {
-            const finalLink = await pushTarget(relativePath, entry, markdown, media);
+            const finalLink = await pushTarget({
+                files,
+                relativePath,
+                entry,
+                markdown,
+                media,
+            });
 
             finalLinks.push(finalLink);
         } catch (error) {
@@ -282,11 +325,15 @@ async function pushOnce(relativePath: string): Promise<void> {
     // the pre-push value would look stale at once and cost a redundant push.
     const pushedHash = hashRenderedNote({
         markdown,
-        media,
+        media: images,
         telegramPostCloneLinks: finalLinks,
     });
 
-    setPushedNoteHash(relativePath, pushedHash);
+    await setPushedNoteHash({
+        files,
+        relativePath,
+        hash: pushedHash,
+    });
     logger.info({
         relativePath,
         hash: pushedHash,
@@ -300,7 +347,7 @@ async function pushOnce(relativePath: string): Promise<void> {
  * Never rejects — failures are logged and mirrored to the cluster chat, because callers
  * are filesystem event handlers with nobody left to catch.
  */
-export function syncNoteToTelegramPost(relativePath: string): Promise<void> {
+export function syncNoteToTelegramPost(files: VaultFileManager, relativePath: string): Promise<void> {
     const existing = inFlight.get(relativePath);
 
     if (existing) {
@@ -318,7 +365,7 @@ export function syncNoteToTelegramPost(relativePath: string): Promise<void> {
         try {
             do {
                 state.pending = false;
-                await pushOnce(relativePath);
+                await pushOnce(files, relativePath);
             } while (state.pending);
         } catch (error) {
             await reportSyncError(`Failed to sync note "${relativePath}"`, error);

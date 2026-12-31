@@ -51,7 +51,7 @@ afterEach(async () => {
 });
 
 describe('GET /diary-tracking-items', () => {
-    it('lists the scores of the daily note with their values and the message id, without the checks', async () => {
+    it('lists the checks and then the scores of the daily note with their values, and the message id', async () => {
         const { server: app } = await serverWith({
             [DAY]: dailyNoteWith('diary_check-shower: true\ndiary_score-mood:\ntelegram_diary_tracking_items_message: 77\n'),
         });
@@ -69,17 +69,24 @@ describe('GET /diary-tracking-items', () => {
             messageId: 77,
             items: [
                 {
+                    id: 'diary_check-shower',
+                    name: 'Shower',
+                    kind: 'check',
+                    value: true,
+                },
+                {
                     id: 'diary_score-mood',
                     name: 'Mood',
+                    kind: 'score',
                     value: null,
                 },
             ],
         });
     });
 
-    it('gives no scores for a day without a daily note, or a daily note without the score', async () => {
+    it('gives no items for a day without a daily note, or a daily note without them', async () => {
         const { server: app } = await serverWith({
-            [DAY]: dailyNoteWith('diary_check-shower: true\n'),
+            [DAY]: dailyNoteWith('other: true\n'),
         });
 
         const noScore = await app.inject({
@@ -183,6 +190,7 @@ describe('GET /diary-tracking-items/explanation', () => {
 
         expect(response.statusCode).toBe(200);
         expect(body).toEqual({
+            kind: 'score',
             name,
             description,
             keyQuestion,
@@ -207,7 +215,7 @@ describe('GET /diary-tracking-items/explanation', () => {
         expect(response.statusCode).toBe(422);
         expect(body).toEqual({
             status: 'error',
-            code: 'invalid_score_note',
+            code: 'invalid_item_note',
             message: 'Rating 6 has no meaning',
             notePath,
             line: 23,
@@ -282,10 +290,52 @@ describe('GET /diary-tracking-items/explanation', () => {
         });
     });
 
+    it('finds the note by check id and returns its key question and criteria', async () => {
+        const { server: app } = await serverWith({
+            'habits/Shower.md': [
+                '---\ndiary_check: shower\ndiary_check-section: morning\n---',
+                '# 🚿 Shower',
+                '## Key question\n\nDid I take a cold shower?',
+                '## Criteria\n\n- Done: a shower that is **not hot**.',
+            ].join('\n\n'),
+        });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/diary-tracking-items/explanation?id=diary_check-shower',
+        });
+        const body: unknown = response.json();
+
+        expect(response.statusCode).toBe(200);
+        expect(body).toEqual({
+            kind: 'check',
+            name: '🚿 Shower',
+            keyQuestion: 'Did I take a cold shower?',
+            criteria: '- Done: a shower that is **not hot**.',
+        });
+    });
+
+    it('returns 422 for a check note without the key question', async () => {
+        const { server: app } = await serverWith({});
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/diary-tracking-items/explanation?id=diary_check-shower',
+        });
+        const body: unknown = response.json();
+
+        expect(response.statusCode).toBe(422);
+        expect(body).toMatchObject({
+            code: 'invalid_item_note',
+            notePath: 'habits/Shower.md',
+            message: 'The Key question section is missing',
+        });
+    });
+
     it.each([
-        'diary_check-shower',
+        'diary_check-missing',
         'diary_score-missing',
-    ])('returns 404 when %s does not identify a defined score', async (id) => {
+    ])('returns 404 when %s does not identify a defined item', async (id) => {
         const { server: app } = await serverWith({});
 
         const response = await app.inject({
@@ -318,7 +368,50 @@ describe('POST /diary-tracking-items/value', () => {
         expect(note).toContain('diary_score-mood: 8\n');
     });
 
-    it('refuses a check, a score the day does not have and a value out of range, and writes nothing', async () => {
+    it('clears a score with null and keeps its property', async () => {
+        const { server: app } = await serverWith({
+            [DAY]: dailyNoteWith('diary_score-mood: 8\n'),
+        });
+
+        const response = await app.inject({
+            method: 'POST',
+            url: '/diary-tracking-items/value',
+            payload: {
+                date: DATE,
+                id: 'diary_score-mood',
+                value: null,
+            },
+        });
+        const note = await readDayNote();
+
+        expect(response.statusCode).toBe(204);
+        expect(note).toMatch(/^diary_score-mood:\s*$/m);
+    });
+
+    it.each([
+        true,
+        false,
+    ])('sets a check of the daily note to %s', async (value) => {
+        const { server: app } = await serverWith({
+            [DAY]: dailyNoteWith('diary_check-shower:\n'),
+        });
+
+        const response = await app.inject({
+            method: 'POST',
+            url: '/diary-tracking-items/value',
+            payload: {
+                date: DATE,
+                id: 'diary_check-shower',
+                value,
+            },
+        });
+        const note = await readDayNote();
+
+        expect(response.statusCode).toBe(204);
+        expect(note).toContain(`diary_check-shower: ${value}\n`);
+    });
+
+    it('refuses a number for a check, a score the day does not have and a value out of range, and writes nothing', async () => {
         const before = dailyNoteWith('diary_check-shower:\n');
         const { server: app } = await serverWith({ [DAY]: before });
 

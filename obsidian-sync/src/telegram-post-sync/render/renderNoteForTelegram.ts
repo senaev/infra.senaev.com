@@ -1,7 +1,7 @@
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
-import { TelegramRichMessageMedia } from 'senaev-utils/src/utils/TelegramApi/types';
 import { replaceWikiLinksWithHighlights } from 'senaev-utils/src/obsidianMarkdown/replaceWikiLinksWithHighlights';
 
+import type { VaultFileManager } from '../../vault-store/VaultFileManager';
 import { readFrontmatterList } from '../readFrontmatterList';
 
 import { appendAliasesToTitle } from './appendAliasesToTitle';
@@ -9,11 +9,11 @@ import { cutHistorySection } from './cutHistorySection';
 import { ensureEmptyLineAfterTables } from './ensureEmptyLineAfterTables';
 import { markTitleAsProvisioned } from './markTitleAsProvisioned';
 import { preserveParagraphLineBreaks } from './preserveParagraphLineBreaks';
-import { resolveImageEmbeds } from './resolveImageEmbeds';
+import { type EmbeddedImage, resolveImageEmbeds } from './resolveImageEmbeds';
 
 export type RenderedNote = {
     markdown: string;
-    media: TelegramRichMessageMedia[];
+    media: EmbeddedImage[];
 };
 
 /**
@@ -29,12 +29,15 @@ export type RenderedNote = {
  * the first alias; and aliases go in last so they are never themselves processed as note
  * content.
  */
-export function renderNoteForTelegram(rawContent: string): RenderedNote {
+export async function renderNoteForTelegram(
+    files: Pick<VaultFileManager, 'list'>,
+    rawContent: string
+): Promise<RenderedNote> {
     const { frontmatter, body } = stripFrontmatter(rawContent);
     const aliases = readFrontmatterList(frontmatter, 'aliases');
 
     const withoutHistory = cutHistorySection(body);
-    const { markdown: withImages, media } = resolveImageEmbeds(withoutHistory);
+    const { markdown: withImages, media } = await resolveImageEmbeds(files, withoutHistory);
     const withLinks = replaceWikiLinksWithHighlights(withImages);
     const spaced = ensureEmptyLineAfterTables(withLinks);
     const trimmedMarkdown = spaced.trim();

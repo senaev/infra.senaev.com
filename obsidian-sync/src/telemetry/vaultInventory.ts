@@ -1,9 +1,12 @@
-import { lstat, readdir } from 'node:fs/promises';
-import {
-    extname, join, relative, sep,
-} from 'node:path';
+import { posix } from 'node:path';
 
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
+import type { WalkDirectoryError } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 /** Obsidian Sync does not sync hidden/trash/dependency files. Keep the report scoped to vault content. */
 const EXCLUDED_DIR_NAMES = new Set([
@@ -59,8 +62,18 @@ export type VaultInventory = {
     oversizedFiles: number;
 };
 
-function fileType(name: string): string {
-    const extension = extname(name).slice(1).toLowerCase();
+function isHidden(path: RelativePath): boolean {
+    return posix.basename(path).startsWith('.');
+}
+
+function isContentFolder(path: RelativePath): boolean {
+    const name = posix.basename(path);
+
+    return !isHidden(path) && !EXCLUDED_DIR_NAMES.has(name);
+}
+
+function fileType(path: RelativePath): string {
+    const extension = posix.extname(path).slice(1).toLowerCase();
 
     if (!extension) {
         return 'no_extension';
@@ -78,13 +91,25 @@ function isLarger(candidate: VaultFileStat, current: VaultFileStat | null): bool
     return candidate.bytes === current.bytes && candidate.path.localeCompare(current.path) < 0;
 }
 
-/** Read metadata only. Never follow symbolic links, including directory links. */
-export async function scanVaultInventory(root: string): Promise<VaultInventory> {
-    const scanRoot = await lstat(root);
-
-    if (!scanRoot.isDirectory() || scanRoot.isSymbolicLink()) {
-        throw new Error('Vault root must be a real directory');
+/** Only a folder that was removed during the scan may be missing from the counts. */
+function throwUnlessRemoved({ path, error }: WalkDirectoryError): void {
+    if (!isNotFoundError(error)) {
+        throw new Error(`Could not read the folder "${path}"`, { cause: error });
     }
+}
+
+/** Reads metadata only. */
+export async function scanVaultInventory(files: Pick<VaultFileManager, 'listWithStats'>): Promise<VaultInventory> {
+    const { files: listedFiles, errors } = await files.listWithStats({
+        folder: '',
+        filters: {
+            includeFolder: isContentFolder,
+            includeFile: (path) => !isHidden(path),
+        },
+        execution: createCommandExecution(),
+    });
+
+    errors.forEach(throwUnlessRemoved);
 
     const result: VaultInventory = {
         scannedAt: Date.now() / 1000,
@@ -94,66 +119,30 @@ export async function scanVaultInventory(root: string): Promise<VaultInventory> 
         largest: null,
         oversizedFiles: 0,
     };
-    const queue = [root];
 
-    while (queue.length) {
-        const folder = queue.pop()!;
-        const entries = await readdir(folder, { withFileTypes: true });
+    for (const { path, size } of listedFiles) {
+        const type = fileType(path);
+        const stat: VaultFileStat = {
+            path,
+            bytes: size,
+            type,
+        };
+        const aggregate = result.byType[type] ?? {
+            files: 0,
+            bytes: 0,
+        };
 
-        for (const entry of entries) {
-            if (entry.name.startsWith('.')) {
-                continue;
-            }
+        aggregate.files++;
+        aggregate.bytes += size;
+        result.byType[type] = aggregate;
+        result.totalFiles++;
+        result.totalBytes += size;
+        if (size > OVERSIZE_THRESHOLD_BYTES) {
+            result.oversizedFiles++;
+        }
 
-            if (entry.isDirectory() && EXCLUDED_DIR_NAMES.has(entry.name)) {
-                continue;
-            }
-
-            // Dirent filters are only a fast precheck: lstat also ensures a changing
-            // symlink cannot make us follow content outside the intended vault.
-            if (entry.isSymbolicLink()) {
-                continue;
-            }
-
-            const path = join(folder, entry.name);
-            const meta = await lstat(path);
-
-            if (meta.isSymbolicLink()) {
-                continue;
-            }
-
-            if (meta.isDirectory()) {
-                queue.push(path);
-                continue;
-            }
-
-            if (!meta.isFile()) {
-                continue;
-            }
-
-            const type = fileType(entry.name);
-            const stat: VaultFileStat = {
-                path: relative(root, path).split(sep).join('/'),
-                bytes: meta.size,
-                type,
-            };
-            const aggregate = result.byType[type] ?? {
-                files: 0,
-                bytes: 0,
-            };
-
-            aggregate.files++;
-            aggregate.bytes += meta.size;
-            result.byType[type] = aggregate;
-            result.totalFiles++;
-            result.totalBytes += meta.size;
-            if (meta.size > OVERSIZE_THRESHOLD_BYTES) {
-                result.oversizedFiles++;
-            }
-
-            if (isLarger(stat, result.largest)) {
-                result.largest = stat;
-            }
+        if (isLarger(stat, result.largest)) {
+            result.largest = stat;
         }
     }
 

@@ -1,6 +1,8 @@
+import type { JsonObject } from '../types/Object/JsonObject';
+
 export type ReminderNote = {
     path: string;
-    frontmatter: Readonly<Record<string, unknown>>;
+    frontmatter: Readonly<JsonObject>;
 };
 
 export type ReminderSource = {

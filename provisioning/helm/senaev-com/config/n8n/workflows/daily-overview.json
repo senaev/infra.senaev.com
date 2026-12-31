@@ -25,7 +25,7 @@
     },
     {
       "parameters": {
-        "url": "https://cluster-helper.senaev-com.svc.cluster.local:8443/send-daily-overview",
+        "url": "={{ $env.CLUSTER_HELPER_URL }}/send-daily-overview",
         "provideSslCertificates": true,
         "options": {
           "timeout": 120000

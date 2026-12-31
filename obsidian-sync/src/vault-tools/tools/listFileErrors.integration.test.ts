@@ -23,14 +23,15 @@ it('retains other entries and advances pagination when a file disappears after s
         'b.csv': 'b',
         'c.csv': 'c',
     });
-    const resolve = vaultFiles.resolveExistingFile;
+    const { files } = vault.config;
+    const read = files.read.bind(files);
 
-    vi.spyOn(vaultFiles, 'resolveExistingFile').mockImplementationOnce(async (...args) => {
+    vi.spyOn(files, 'read').mockImplementationOnce(async (options) => {
         const aPath = vault.path('a.csv');
 
         await unlink(aPath);
 
-        return resolve(...args);
+        return read(options);
     });
     const result = await listTool(vault.config, {
         includeAttachments: true,

@@ -35,6 +35,12 @@ const mocks = vi.hoisted(() => {
 vi.mock('./env', () => {
     return {
         API_DOMAIN: 'api.test',
+        MEDIA_WORKSPACES: [
+            { name: 'first' },
+            { name: 'second' },
+        ],
+        FAMILY_CALENDAR_ID: 'calendar-id',
+        FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY: 'key',
         TG_CLUSTER_CHAT_ID: 1,
         TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID: 'owner-chat',
         TG_TOKEN_SENAEV_COM_BOT: 'token',
@@ -75,6 +81,21 @@ vi.mock('./alerts/outageReport', () => {
         createOutageReport: () => new Signal(null),
     };
 });
+vi.mock('./familyCalendar/googleCalendarApi', () => {
+    return { createGoogleCalendarApi: vi.fn() };
+});
+vi.mock('./familyCalendar/familyCalendarWatcher', () => {
+    return {
+        createFamilyCalendarWatcher: () => {
+            return {
+                start: vi.fn(),
+                stop: () => {
+                    mocks.closed.push('family calendar watcher');
+                },
+            };
+        },
+    };
+});
 vi.mock('./createInternalServer', () => {
     return { createInternalServer: () => mocks.createServer('internal') };
 });
@@ -85,17 +106,6 @@ vi.mock('./createPublicRoutes', () => {
             mocks.publicServerWebhookSecretToken = webhookSecretToken;
 
             return () => Promise.resolve();
-        },
-    };
-});
-vi.mock('./torrentOutbox', () => {
-    return {
-        startTorrentOutboxProcessor: ({ subscribeShutdown }: { subscribeShutdown: (close: () => void) => void }) => {
-            subscribeShutdown(() => {
-                mocks.closed.push('torrent outbox');
-            });
-
-            return Promise.resolve();
         },
     };
 });
@@ -156,7 +166,7 @@ beforeEach(() => {
 });
 
 describe('run', () => {
-    it('after SIGTERM stops the outbox, closes the servers, then the heartbeat monitor, the clients and the certificate watcher, and exits', async () => {
+    it('after SIGTERM closes the servers, then the heartbeat monitor, the clients and the certificate watcher, and exits', async () => {
         await run();
 
         expect(mocks.closed).toEqual([]);
@@ -165,14 +175,15 @@ describe('run', () => {
 
         expect(await exited).toBe(0);
         expect(mocks.closed).toEqual([
-            'torrent outbox',
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
+            'family calendar watcher',
             'senaev-codex client',
             'senaev-claude-code client',
             'node-shell client',
-            'media-server-helper client',
+            'second-media-server-helper client',
+            'first-media-server-helper client',
             'senaev-code-tools client',
             'obsidian-sync client',
             'certificate watcher',
@@ -187,14 +198,15 @@ describe('run', () => {
 
         expect(await exited).toBe(1);
         expect(mocks.closed).toEqual([
-            'torrent outbox',
             'internal server',
             'mtls server',
             'alerting heartbeat monitor',
+            'family calendar watcher',
             'senaev-codex client',
             'senaev-claude-code client',
             'node-shell client',
-            'media-server-helper client',
+            'second-media-server-helper client',
+            'first-media-server-helper client',
             'senaev-code-tools client',
             'obsidian-sync client',
             'certificate watcher',

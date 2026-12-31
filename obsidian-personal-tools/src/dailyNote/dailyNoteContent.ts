@@ -5,6 +5,7 @@ import {
 	type DiaryCheck,
 	type DiaryCheckSection,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 import { renderDailyHeaderWidget } from './dailyHeaderWidget';
 import { renderDailyNoteDateHeading } from './dailyNoteDateHeading';
 import { formatDailyNoteBasename } from './dailyNotePath';
@@ -23,7 +24,7 @@ export interface DailyDefinitions {
 export interface DailyNoteData {
 	readonly file: TFile;
 	readonly noteDate: Date;
-	readonly frontmatter: Readonly<Record<string, unknown>> | undefined;
+	readonly frontmatter: Readonly<JsonObject> | undefined;
 }
 
 function renderChecks(

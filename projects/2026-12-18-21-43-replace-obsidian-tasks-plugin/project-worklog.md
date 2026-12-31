@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-22 15:33 — The project is finished
+
+The owner tested everything on desktop and phone and reported in the chat that it works. During the test they
+asked for a better layout of the reminder window: the label "Priority" was cut and the date input was too
+narrow. #573 (0.1.80) puts the fields on one grid.
+
 ## 2026-12-22 15:09 — The daily list closes and edits reminders; #538 is closed
 
 The owner approved the checkbox (#566, 0.1.77) and the edit button (#567, 0.1.78), and both are merged.

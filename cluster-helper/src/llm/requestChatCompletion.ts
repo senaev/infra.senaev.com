@@ -1,10 +1,11 @@
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import type { LlmProvider } from './llmProviders';
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
-export type JsonSchemaFormat = { name: string; schema: Record<string, unknown> };
+export type JsonSchemaFormat = { name: string; schema: JsonObject };
 
 type ChatCompletionResponse = {
     choices?: Array<{

@@ -83,7 +83,7 @@ describe('handleMcpMessage', () => {
         const mappedItems = tools.map((tool) => tool.name);
 
         expect(mappedItems).toEqual([
-            'obsidian-csv_query',
+            'obsidian-sqlite_query',
             'obsidian-download',
             'obsidian-download_chunk',
             'obsidian-upload',
@@ -413,7 +413,7 @@ describe('ChatGPT file references', () => {
     });
 });
 
-describe('CSV SQL proxy contract', () => {
+describe('SQL proxy contract', () => {
     it.each([
         {
             status: 'ok',
@@ -428,7 +428,7 @@ describe('CSV SQL proxy contract', () => {
                 { name: 'x' },
             ],
             truncated: true,
-            sources: [{ hash: 'a'.repeat(64) }],
+            hash: 'a'.repeat(64),
         },
         {
             status: 'ok',
@@ -442,14 +442,9 @@ describe('CSV SQL proxy contract', () => {
             code: 'invalid_arguments',
             message: 'Query rejected during SQL preparation/authorization',
         },
-    ])('preserves CSV arguments and structured query/operation/error results %#', async (body) => {
+    ])('preserves SQL arguments and structured query/operation/error results %#', async (body) => {
         const args = {
-            tables: [
-                {
-                    name: 't',
-                    paths: ['a.csv'],
-                },
-            ],
+            path: 'a.sqlite',
             sql: 'SELECT * FROM t WHERE id = ?',
             params: ['00123'],
             executionPolicy: 'parallel',
@@ -459,13 +454,13 @@ describe('CSV SQL proxy contract', () => {
             body,
         });
         const requestResult = request('tools/call', {
-            name: 'obsidian-csv_query',
+            name: 'obsidian-sqlite_query',
             arguments: args,
         });
         const handlersResult = handlers({ callVaultTool });
         const result = await handleMcpMessage(requestResult, handlersResult);
 
-        expect(callVaultTool).toHaveBeenCalledWith('csv_query', args);
+        expect(callVaultTool).toHaveBeenCalledWith('sqlite_query', args);
         expect(result).toMatchObject({
             result: {
                 isError: body.status === 'error',

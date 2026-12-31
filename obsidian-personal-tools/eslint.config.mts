@@ -43,4 +43,9 @@ export default defineConfig(
 		// Tests run in Node; the shipped plugin must remain browser-compatible.
 		rules: { 'import/no-nodejs-modules': 'off' },
 	},
+	{
+		files: ['src/**/*.test-util.ts'],
+		// The class `TFile` exists only inside Obsidian, so a stub of a file needs a cast.
+		rules: { 'obsidianmd/no-tfile-tfolder-cast': 'off' },
+	},
 );

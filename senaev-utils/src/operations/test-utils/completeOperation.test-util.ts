@@ -3,6 +3,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import {
     isTerminalOperation, type OperationLaunchReply, type OperationObservation,
 } from '../operationTypes';
+import type { JsonObject } from '../../types/Object/JsonObject';
 
 type Control = (args: { id: string; offset?: number }) => Promise<OperationObservation>;
 
@@ -51,7 +52,7 @@ export async function awaitOperation(id: string, control: Control): Promise<Oper
             offset = page.nextOffset;
         }
 
-        retained.result = JSON.parse(serialized) as Record<string, unknown>;
+        retained.result = JSON.parse(serialized) as JsonObject;
     }
 
     if (retained.result === undefined) {

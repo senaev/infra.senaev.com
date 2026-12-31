@@ -47,9 +47,11 @@ if ! claude auth status > /dev/null 2>&1; then
     echo "Claude Code is logged in."
 fi
 
+# crossSessionInbound: without it, a chat with bypassPermissions holds the messages of
+# `/chat-message` for an approval, then drops them. It also accepts the owner's other sessions.
 settings=/tmp/server-settings.json
 jq -n --arg model "$CLAUDE_CODE_MODEL" --arg compact "$CLAUDE_CODE_AUTO_COMPACT_PERCENT" \
-    '{model: $model, env: {CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: $compact}}' > "$settings"
+    '{model: $model, crossSessionInbound: "accept", env: {CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: $compact}}' > "$settings"
 
 cd "$workdir"
 claude remote-control \

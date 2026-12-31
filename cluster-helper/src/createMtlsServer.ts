@@ -2,9 +2,10 @@ import Fastify, { type FastifyPluginAsync } from 'fastify';
 import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
+import type { FastifyRequestWithMtls } from 'senaev-utils/src/utils/mtls/registerMtlsAuthentication';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
-    ALERTMANAGER, N8N, OBSIDIAN_SYNC, QBITTORRENT, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, OBSIDIAN_SYNC, TRAEFIK, VPN_SUBSCRIPTION,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
@@ -13,27 +14,51 @@ import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
 import { sendDailyOverview } from './dailyOverview/sendDailyOverview';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import { registerDiaryTrackingItemsChangedRoute, registerSendDiaryTrackingItemsRoute } from './diaryTrackingItems/registerDiaryTrackingItemsRoutes';
-import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from './env';
+import { MEDIA_WORKSPACES, TG_TOKEN_SENAEV_COM_BOT } from './env';
+import type { GoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import type { JobSearchRound } from './jobSearchRound/jobSearchRound';
 import { registerJobSearchRoundRoute } from './jobSearchRound/registerJobSearchRoundRoute';
 import { logger } from './logger';
-import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
+import {
+    ALLOWED_CALLERS, getQbittorrentMtlsName, MEDIA_SERVER_HELPER_CALLERS, QBITTORRENT_CALLERS,
+} from './MTLS_CLIENTS';
+import { getMediaServerHelperMtlsName } from './MTLS_SERVERS';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import { formatTorrentEvent, isTorrentEvent } from './qbittorrent/formatTorrentEvent';
 import { registerSendTelegramMessageRoute } from './registerSendTelegramMessageRoute';
+
+/** The media workspace whose service, named by `getCallerMtlsName`, sent the request. */
+function getMediaWorkspaceOfCaller(
+    { mtlsCaller }: Pick<FastifyRequestWithMtls, 'mtlsCaller'>,
+    getCallerMtlsName: (workspaceName: string) => string
+) {
+    const mediaWorkspace = MEDIA_WORKSPACES.find(({ name }) => {
+        const callerMtlsName = getCallerMtlsName(name);
+
+        return mtlsCaller?.hasDnsName(callerMtlsName);
+    });
+
+    if (!mediaWorkspace) {
+        throw new Error('The caller has no media workspace');
+    }
+
+    return mediaWorkspace;
+}
 
 /**
  * The routes for the services with a certificate of the internal CA. Only the services in
  * `ALLOWED_CALLERS` reach the server at all, and each group of routes below is a scope with an
  * allowlist of its one caller: Alertmanager cannot send arbitrary Telegram messages,
- * vpn-subscription cannot fake an alert, and obsidian-sync can only report a changed daily note.
+ * vpn-subscription cannot fake an alert, obsidian-sync can only report a changed daily note, and
+ * a media-server-helper can only write to the chat of its own media workspace.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor, obsidianSyncApi, jobSearchRound, diaryTrackingItemsReminder, publicRoutes,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi, familyCalendarApi, jobSearchRound, diaryTrackingItemsReminder, publicRoutes,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones'>;
+    familyCalendarApi: Pick<GoogleCalendarApi, 'listEvents'>;
     jobSearchRound: Pick<JobSearchRound, 'start'>;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'send' | 'noteChanged'>;
     /** The routes of the public hosts (`createPublicRoutes`), which Traefik forwards. */
@@ -67,20 +92,55 @@ export async function createMtlsServer({
         });
     });
 
-    await createMtlsScopeForFastifyServer(server, [QBITTORRENT], (scope) => {
+    await createMtlsScopeForFastifyServer(server, QBITTORRENT_CALLERS, (scope) => {
         scope.post<{ Body: unknown }>('/qbittorrent/torrent-event', async (request, reply) => {
+            const mediaWorkspace = getMediaWorkspaceOfCaller(request as FastifyRequestWithMtls, getQbittorrentMtlsName);
+
             if (!isTorrentEvent(request.body)) {
                 throw new Error('Invalid qBittorrent torrent event payload');
             }
 
             logger.info({
+                mediaWorkspace: mediaWorkspace.name,
                 event: request.body.event,
                 name: request.body.name,
             }, '🆕 Received qBittorrent torrent event');
 
             await sendTelegramMessage({
-                text: formatTorrentEvent(request.body),
-                chatId: TG_MEDIA_SERVER_CHAT_ID,
+                text: formatTorrentEvent(request.body, mediaWorkspace.domain),
+                chatId: mediaWorkspace.telegramChatId,
+                token: TG_TOKEN_SENAEV_COM_BOT,
+            });
+            reply.code(204).send();
+        });
+    });
+
+    await createMtlsScopeForFastifyServer(server, MEDIA_SERVER_HELPER_CALLERS, (scope) => {
+        scope.post<{ Body: { text: string } }>('/media-server/cleanup-notification', {
+            schema: {
+                body: {
+                    type: 'object',
+                    required: ['text'],
+                    properties: {
+                        text: {
+                            type: 'string',
+                            minLength: 1,
+                        },
+                    },
+                },
+            },
+        }, async (request, reply) => {
+            const mediaWorkspace = getMediaWorkspaceOfCaller(request as FastifyRequestWithMtls, getMediaServerHelperMtlsName);
+            const { text } = request.body;
+
+            logger.info({
+                mediaWorkspace: mediaWorkspace.name,
+                textLength: text.length,
+            }, '🆕 Received media server cleanup notification');
+
+            await sendTelegramMessage({
+                text,
+                chatId: mediaWorkspace.telegramChatId,
                 token: TG_TOKEN_SENAEV_COM_BOT,
             });
             reply.code(204).send();
@@ -92,12 +152,14 @@ export async function createMtlsServer({
         // the scheduler needs no body.
         scope.get<{ Querystring: { date?: string } }>('/send-daily-overview', async (request, reply) => {
             try {
-                const { messageId, text } = await sendDailyOverview(obsidianSyncApi, request.query.date);
+                const { messageId } = await sendDailyOverview({
+                    obsidianSyncApi,
+                    familyCalendarApi,
+                    date: request.query.date,
+                });
 
-                logger.info({
-                    messageId,
-                    text,
-                }, '✅ Daily overview sent');
+                // Without the text: the titles of the family calendar events are private.
+                logger.info({ messageId }, '✅ Daily overview sent');
 
                 return reply.code(200).send({
                     status: 'ok',

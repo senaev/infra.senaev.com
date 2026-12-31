@@ -1,41 +1,63 @@
-import { readFile } from 'node:fs/promises';
-
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
-import { replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
+import { assertWritableText, MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
-import { JOB_SEARCH_RECOMMENDATIONS_LOG_PATH } from '../vaultPaths';
+import { findNoteByName } from '../vault-tools/access/findNoteByName';
+import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { hasRecord, insertRecordAfterHeader } from './insertRecordAfterHeader';
 
 /**
- * Adds a record at the top of the LLM Recommendations Log. The note must exist: its header is
- * written by hand. It takes the same per-file lock as the vault tools, so it cannot race with
- * an edit through the Obsidian MCP. Returns false when a record with this heading is already
- * there: n8n retries a request whose answer was lost after the write.
+ * Receives each job search round's answer through `POST /job-search/recommendations`, from
+ * cluster-helper's job search round (`cluster-helper/src/jobSearchRound/`), which posts the same text to Telegram: the note
+ * never depends on an LLM copying it.
  */
-export async function prependRecommendationsRecord(heading: string, text: string): Promise<boolean> {
+export const JOB_SEARCH_RECOMMENDATIONS_LOG_NOTE_NAME = 'LLM Recommendations Log';
+
+/**
+ * Adds a record at the top of the LLM Recommendations Log. The note must exist: its header is
+ * written by hand. Fails with `conflict`, and writes nothing, when something else changes the note
+ * at the same time. Returns false when a record with this heading is already there: n8n retries a
+ * request whose answer was lost after the write.
+ */
+export async function prependRecommendationsRecord({
+    config, heading, text,
+}: {
+    config: VaultToolsConfig;
+    heading: string;
+    text: string;
+}): Promise<boolean> {
     const execution = createCommandExecution();
-
-    return await withExclusiveFileWrite({
-        path: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
+    const path = await findNoteByName({
+        config,
+        name: JOB_SEARCH_RECOMMENDATIONS_LOG_NOTE_NAME,
         execution,
-        run: async () => {
-            const content = await readFile(JOB_SEARCH_RECOMMENDATIONS_LOG_PATH, 'utf8');
-
-            if (hasRecord(content, heading)) {
-                return false;
-            }
-
-            const updatedContent = insertRecordAfterHeader(content, heading, text);
-
-            await replaceFileAtomically({
-                absolutePath: JOB_SEARCH_RECOMMENDATIONS_LOG_PATH,
-                content: updatedContent,
-                signal: undefined,
-            });
-
-            return true;
-        },
     });
+    const before = await config.files.readText({
+        path,
+        maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
+        execution,
+    });
+
+    if (hasRecord(before, heading)) {
+        return false;
+    }
+
+    const after = insertRecordAfterHeader(before, heading, text);
+
+    assertWritableText(after);
+
+    await config.files.write({
+        writes: [
+            {
+                operation: 'replace',
+                path,
+                content: Buffer.from(after),
+                expectedHash: hashContent(before),
+            },
+        ],
+        execution,
+    });
+
+    return true;
 }

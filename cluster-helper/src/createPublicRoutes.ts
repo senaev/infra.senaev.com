@@ -8,6 +8,9 @@ import { TelegramUpdate, TelegramUser } from 'senaev-utils/src/utils/TelegramApi
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
+import type { AgentChatSenders } from './agentChat/chatMessageApi';
+import { githubActionsKeys } from './agentChat/githubActionsToken';
+import { githubEventRoute } from './agentChat/githubEventRoute';
 import {
     describeMcpExchange, handleMcpMessage, McpServerOptions,
 } from './chatGptMcp/handleMcpMessage';
@@ -18,6 +21,7 @@ import type { CodeToolsApi } from './codeToolsApi';
 import { describeTelegramUpdate } from './describeTelegramUpdate';
 import {
     ALISA_ALLOWED_USER_IDS,
+    API_DOMAIN,
     AUTH_DOMAIN,
     AUTH_TOKEN_SIGNING_SECRET,
     GOOGLE_OAUTH_ADMIN_EMAILS,
@@ -29,6 +33,9 @@ import {
     TG_CLUSTER_CHAT_ID,
     TG_TOKEN_SENAEV_COM_BOT,
 } from './env';
+import { createFamilyCalendarToolFamily, type FamilyCalendarToolApi } from './familyCalendar/familyCalendarToolFamily';
+import type { FamilyCalendarWatcher } from './familyCalendar/familyCalendarWatcher';
+import { FAMILY_CALENDAR_WEBHOOK_PATH, familyCalendarWebhook } from './familyCalendar/familyCalendarWebhook';
 import { logger } from './logger';
 import { mcpEndpoints, mcpResources } from './mcpEndpoints';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
@@ -41,7 +48,7 @@ import { createGoogleLogin, parseGoogleAdminEmails } from './oauth/googleLogin';
 import { GOOGLE_CALLBACK_PATH } from './oauth/registerOAuthRoutes';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
-import { processTelegramWebhookData } from './processTelegramWebhookData';
+import { type ConnectedMediaWorkspace, processTelegramWebhookData } from './processTelegramWebhookData';
 import { proxyPublicStaticFile } from './publicStaticProxy';
 import { TELEGRAM_MCP_CHANNELS } from './telegramMcp/telegramMcpChannels';
 import { createTelegramToolFamily } from './telegramMcp/telegramToolFamily';
@@ -96,8 +103,9 @@ function notifyLoginAttempt({
  * The routes that the five ingresses target: api.senaev.com, auth.senaev.com, mcp.senaev.com,
  * s.senaev.com and static.senaev.com. Every route is either authenticated (Telegram secret token,
  * Alisa secret path or skill and user check, OAuth bearer tokens for the MCP endpoints,
- * the bearer secret of /telegram-public-bot-api), part of the OAuth flow, or
- * safe to publish, and the catch-all answers 401 so nothing new leaks by accident.
+ * the bearer secret of /telegram-public-bot-api, the GitHub Actions token of /github/event, the
+ * channel token of the Google Calendar notifications), part of the OAuth flow, or safe to publish,
+ * and the catch-all answers 401 so nothing new leaks by accident.
  *
  * Returns a plugin, registered in the TRAEFIK scope of the mTLS server (`createMtlsServer`).
  *
@@ -105,18 +113,24 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, nodeCommandRequests, diaryTrackingItemsReminder, botUser, webhookSecretToken,
+    obsidianSyncApi, codeToolsApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, agentChatSenders, botUser, webhookSecretToken,
+    familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken,
 }: {
+    familyCalendarApi: FamilyCalendarToolApi;
+    familyCalendarWatcher: Pick<FamilyCalendarWatcher, 'notifyChanged'>;
+    familyCalendarWebhookToken: string;
     obsidianSyncApi: ObsidianSyncApi;
     codeToolsApi: CodeToolsApi;
+    mediaWorkspaces: readonly ConnectedMediaWorkspace[];
     nodeCommandRequests: NodeCommandRequests;
     diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
+    agentChatSenders: AgentChatSenders;
     botUser: TelegramUser;
     webhookSecretToken: string;
 }): FastifyPluginAsync {
     const alisaAllowedUserIds = parseAlisaAllowedUserIds(ALISA_ALLOWED_USER_IDS);
 
-    // Four MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
+    // The MCP servers, each on its own endpoint. The obsidian-* tools are forwarded to obsidian-sync,
     // which does all vault work, the code-* tools to code-tools, and the
     // telegram-* tools post with the senaev.com bot to the chats of TELEGRAM_MCP_CHANNELS.
     const obsidianMcpServer: LocalMcpServer = {
@@ -164,6 +178,14 @@ export function createPublicRoutes({
             securitySchemes: MCP_SECURITY_SCHEMES,
         },
         logMessage: '🖥️ Node shell MCP message',
+    };
+    const familyCalendarMcpServer: LocalMcpServer = {
+        families: [createFamilyCalendarToolFamily({ api: familyCalendarApi })],
+        options: {
+            serverName: 'senaev-family-calendar',
+            securitySchemes: MCP_SECURITY_SCHEMES,
+        },
+        logMessage: '📅 Family calendar MCP message',
     };
     const resourceReads = new ResourceReadGate();
 
@@ -339,6 +361,7 @@ export function createPublicRoutes({
                 botUser,
                 update: update as TelegramUpdate,
                 obsidianSyncApi,
+                mediaWorkspaces,
                 nodeCommandRequests,
                 diaryTrackingItemsReminder,
             }).then(
@@ -367,6 +390,7 @@ export function createPublicRoutes({
             replyToCodeMessage: (message, reply) => replyToMcpMessage(message, reply, codeMcpServer),
             replyToTelegramMessage: (message, reply) => replyToMcpMessage(message, reply, telegramMcpServer),
             replyToNodeShellMessage: (message, reply) => replyToMcpMessage(message, reply, nodeShellMcpServer),
+            replyToFamilyCalendarMessage: (message, reply) => replyToMcpMessage(message, reply, familyCalendarMcpServer),
             grafanaUpstreamUrl: MCP_GRAFANA_URL,
         });
 
@@ -376,10 +400,22 @@ export function createPublicRoutes({
             mcpDomain: MCP_DOMAIN,
         });
 
+        await server.register(familyCalendarWebhook, {
+            prefix: FAMILY_CALENDAR_WEBHOOK_PATH,
+            token: familyCalendarWebhookToken,
+            watcher: familyCalendarWatcher,
+        });
+
         await server.register(telegramPublicApi, {
             prefix: TELEGRAM_PUBLIC_API_PATH,
             secret: TELEGRAM_PUBLIC_API_SECRET,
             telegramApiBaseUrl: createTelegramApiBaseUrl(TG_TOKEN_SENAEV_COM_BOT),
+        });
+
+        await server.register(githubEventRoute, {
+            apiDomain: API_DOMAIN,
+            githubActionsKeys,
+            agentChatSenders,
         });
     };
 }

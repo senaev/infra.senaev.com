@@ -12,6 +12,8 @@ const FILES = [
     'places/cities/Madrid.md',
     'work/DataDog/Flex.md',
     'work/Yandex/Flex.md',
+    'work/common/Log.md',
+    'home/common/Log.md',
     '_Resources/photo.png',
     'periodic/day/2026-10-07.md',
 ];
@@ -82,6 +84,25 @@ describe('resolveLink', () => {
         const absolutePath = resolve('[[Flex]]');
 
         expect(absolutePath).toMatchObject({ status: 'ambiguous' });
+        const absolutePath3 = resolve('[[common/Log]]');
+
+        expect(absolutePath3).toEqual({
+            status: 'ambiguous',
+            candidates: [
+                'home/common/Log.md',
+                'work/common/Log.md',
+            ],
+        });
+    });
+
+    it.each([
+        '[[Nowhere/Flex]]',
+        '[[Dog/Flex]]',
+        '[[DataDog/]]',
+    ])('does not resolve the partial path %s, which is not the ending of a path', (markdown) => {
+        const absolutePath = resolve(markdown);
+
+        expect(absolutePath).toEqual({ status: 'unresolved' });
     });
 
     it('resolves attachments by their full file name', () => {

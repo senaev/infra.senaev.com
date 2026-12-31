@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => {
         serve: vi.fn(),
         continuous: vi.fn(),
         background: vi.fn(),
+        diskChecks: vi.fn(),
         closeServer: vi.fn(),
         closeBackground: vi.fn(),
         logger: { error: vi.fn() },
@@ -25,6 +26,9 @@ vi.mock('./obsidian-cli/runContinuousSync', () => {
 });
 vi.mock('./server/runVaultServer', () => {
     return { runVaultServer: mocks.serve };
+});
+vi.mock('./sync-server/startDiskChecks', () => {
+    return { startDiskChecks: mocks.diskChecks };
 });
 vi.mock('./telegram-post-sync/startTelegramPostSync', () => {
     return { startTelegramPostSyncInBackground: mocks.background };
@@ -82,6 +86,10 @@ beforeEach(() => {
     });
     mocks.closeBackground.mockResolvedValue(undefined);
     mocks.background.mockReturnValue({ close: mocks.closeBackground });
+    mocks.diskChecks.mockReturnValue({
+        firstCheck: Promise.resolve(),
+        close: () => Promise.resolve(),
+    });
     mocks.continuous.mockImplementation((signal: AbortSignal) => new Promise<void>((resolve) => {
         started.resolve();
         signal.addEventListener('abort', () => resolve(), { once: true });
@@ -135,6 +143,21 @@ describe('Obsidian process wiring', () => {
         expect(mocks.closeServer).toHaveBeenCalledTimes(1);
         expect(mocks.continuous.mock.calls[0]?.[0].aborted).toBe(true);
         expect(exit).toHaveBeenCalledExactlyOnceWith(0);
+    });
+
+    it('starts the continuous sync only after the first disk check', async () => {
+        const checked = completion();
+
+        mocks.diskChecks.mockReturnValue({
+            firstCheck: checked.promise,
+            close: () => Promise.resolve(),
+        });
+        await import('./index.js');
+        await vi.waitFor(() => expect(mocks.diskChecks).toHaveBeenCalledTimes(1));
+        expect(mocks.continuous).not.toHaveBeenCalled();
+        checked.resolve();
+        await started.promise;
+        expect(mocks.continuous).toHaveBeenCalledTimes(1);
     });
 
     it('aborts the set up and exits with 0 after a startup signal', async () => {

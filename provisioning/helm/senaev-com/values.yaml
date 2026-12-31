@@ -16,51 +16,24 @@ nextjs:
     limits:
       memory: 256Mi
 
-webdavSenaevRu:
-  enabled: true
-  vps: senaev-media
-
-# Downloads and never_remove, apart from the config of any service (templates/_media.tpl).
-media:
-  volumePath: media
-
-qbittorrent:
-  enabled: true
-  volumePath: volumes/qbittorrent
-  vps: senaev-media
-  webuiUsername: qbittorrent_admin
-  webuiPort: 9001
-  torrentPort: 6881
-  paths:
-    completed: /downloads/completed
-    incomplete: /downloads/incomplete
-    watch: /downloads/watch-torrent-files
-    archiveTorrents: /downloads/archive-torrent-files
-    convertedForMobile: /downloads/converted-for-mobile
-    neverRemove: /never_remove
-
-filebrowser:
-  enabled: true
-  vps: senaev-media
-  volumePath: volumes/filebrowser/config
-  resources:
-    requests:
-      cpu: 10m
-      memory: 32Mi
-    limits:
-      memory: 128Mi
-
-unmanic:
-  enabled: false
-  vps: senaev-media
-  volumePath: volumes/unmanic
-  resources:
-    requests:
-      cpu: 512m
-      memory: 512Mi
-    limits:
-      cpu: 2048m
-      memory: 2Gi
+# Media servers, each with its own Telegram chat.
+mediaWorkspaces:
+  ekb:
+    telegramChatId: "-1003923897462"
+    domain: senaev.ru
+    vps: senaev-media
+    storageRoot: /mnt/sdb1
+    mediaServerHelper:
+      percentTriggerToRemove: 95
+      percentRemoveTarget: 90
+  madrid:
+    telegramChatId: "-1006009202737"
+    domain: senaev.com
+    vps: senaev-madrid
+    storageRoot: /mnt/media
+    mediaServerHelper:
+      percentTriggerToRemove: 90
+      percentRemoveTarget: 80
 
 prowlarr:
   enabled: true
@@ -158,12 +131,6 @@ prowlarr:
         - name: "torrentBaseSettings.preferMagnetUrl"
           value: false
 
-jellyfin:
-  enabled: true
-  volumePath: volumes/jellyfin
-  vps: senaev-media
-  webuiPort: 8096
-
 clusterHelper:
   enabled: true
   vps: hetzner
@@ -177,18 +144,11 @@ clusterHelper:
   # Host of the OAuth-protected MCP endpoints. The tokens are issued for it, so changing it
   # makes every issued token invalid too.
   mcpDomain: mcp.senaev.com
-  torrentOutboxVolumePath: volumes/webhook-endpoint/torrent-outbox
   persistentStateVolumePath: volumes/cluster-helper/persistent-state
 
 logGenerator:
   enabled: true
   vps: senaev-madrid
-
-mediaServerHelper:
-  enabled: true
-  vps: senaev-media
-  percentTriggerToRemove: 98
-  percentRemoveTarget: 95
 
 nodeShell:
   enabled: true
@@ -199,6 +159,8 @@ obsidianSync:
   vps: hetzner
   volumePath: volumes/obsidian-sync/vault
   containerVaultPath: /vault
+  syncStateVolumePath: volumes/obsidian-sync/sync-state
+  containerSyncStatePath: /sync-state
 
 browserless:
   enabled: true
@@ -280,6 +242,8 @@ llmWorkspaces:
       mcp:
         datadog:
           url: https://mcp.datadoghq.eu/v1/mcp?toolsets=core,software-delivery
+        family-calendar:
+          url: https://mcp.senaev.com/family-calendar
         grafana:
           url: https://mcp.senaev.com/grafana
         node-shell:
@@ -288,8 +252,6 @@ llmWorkspaces:
           url: https://mcp.senaev.com/obsidian
         telegram:
           url: https://mcp.senaev.com/telegram
-        vas3k:
-          url: https://vas3k-mcp.rmbk.me/mcp
     # Codex with the ChatGPT login. The LLM workspace Telegram login logs it in (/codex_auth)
     # and sends a code for Pair manually in the ChatGPT app (/codex_pair). Remote control runs in
     # the Codex daemon; its enrollment answered 403 "Multi-factor authentication required" on

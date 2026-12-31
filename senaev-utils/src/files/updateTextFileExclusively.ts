@@ -67,6 +67,7 @@ export async function updateTextFileExclusively({
             await replaceFileAtomically({
                 absolutePath,
                 content: after,
+                modifiedAt: undefined,
                 signal: execution.signal,
             });
             // Recorded the moment the new content is in place, so the operation reports the change even

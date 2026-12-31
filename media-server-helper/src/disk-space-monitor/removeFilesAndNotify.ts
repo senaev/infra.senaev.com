@@ -8,29 +8,11 @@ import {
     telegramBold, telegramCode, telegramCodeBlock,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import { formatBytes } from 'senaev-utils/src/types/Bytes/formatBytes/formatBytes';
-import { createTelegramRichMessage } from 'senaev-utils/src/utils/TelegramApi/createTelegramRichMessage';
 
-import { TG_MEDIA_SERVER_CHAT_ID, TG_TOKEN_SENAEV_COM_BOT } from '../env';
+import type { ClusterHelperApi } from '../clusterHelperApi';
 import { logger } from '../logger';
 
 import { type FileToRemove } from './getFilesToRemove';
-
-/**
- * Sends a Rich Markdown notification to the media-server chat.
- * Long directory listings are split into multiple complete rich messages.
- */
-async function sendCleanupNotification(message: string): Promise<void> {
-    logger.info({ characters: message.length }, '📤 Sending disk cleanup notification');
-
-    await createTelegramRichMessage({
-        markdown: message,
-        chatId: TG_MEDIA_SERVER_CHAT_ID,
-        token: TG_TOKEN_SENAEV_COM_BOT,
-        media: [],
-    });
-
-    logger.info('✅ Disk cleanup notification sent');
-}
 
 function buildFileLine(file: FileToRemove): string {
     return [
@@ -155,6 +137,7 @@ function renderRemovedFilesTree(node: RemovedFilesTreeNode, prefix = ''): string
 }
 
 export async function sendRemovalNotification({
+    sendCleanupNotification,
     removedFiles,
     bytesToRemove,
     removedBytes,
@@ -163,7 +146,7 @@ export async function sendRemovalNotification({
     totalBytes,
     usedBytesBefore,
     usedBytesAfter,
-}: {
+}: Pick<ClusterHelperApi, 'sendCleanupNotification'> & {
     removedFiles: FileToRemove[];
     removedBytes: number;
     bytesToRemove: number;
@@ -203,12 +186,13 @@ export async function sendRemovalNotification({
 }
 
 export async function sendManualCleanupRequiredNotification({
+    sendCleanupNotification,
     bytesToRemove,
     removableBytes,
     totalBytes,
     usedBytes,
     occupiedPercent,
-}: {
+}: Pick<ClusterHelperApi, 'sendCleanupNotification'> & {
     bytesToRemove: number;
     removableBytes: number;
     totalBytes: number;

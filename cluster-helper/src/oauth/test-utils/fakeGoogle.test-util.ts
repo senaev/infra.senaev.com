@@ -2,6 +2,7 @@ import {
     exportJWK, generateKeyPair, SignJWT,
 } from 'jose';
 import type { CustomFetch } from 'openid-client';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 const GOOGLE_ISSUER = 'https://accounts.google.com';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -36,7 +37,7 @@ export async function createFakeGoogle(clientId: string) {
         privateKey, otherKey, jwk,
     } = await (signingKeys ??= createSigningKeys());
 
-    let idTokenClaims: Record<string, unknown> = {};
+    let idTokenClaims: JsonObject = {};
     let signWithOtherKey = false;
     const tokenRequests: URLSearchParams[] = [];
 
@@ -77,7 +78,7 @@ export async function createFakeGoogle(clientId: string) {
         fetch,
         tokenRequests,
         /** The claims of the next ID token, in addition to iss, aud, sub, iat and exp. */
-        setIdTokenClaims(claims: Record<string, unknown>) {
+        setIdTokenClaims(claims: JsonObject) {
             idTokenClaims = claims;
         },
         signWithUnknownKey() {

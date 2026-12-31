@@ -16,40 +16,24 @@ import {
 
 describe('normalizeRootRelativePath', () => {
     it('reads a leading slash as the root and drops "./" and trailing slashes', () => {
-        const normalizeRootRelativePathResult3 = normalizeRootRelativePath({
-            input: '/src/a.ts',
-            field: 'path',
-            rootName: 'project',
-        });
+        const filePath = normalizeRootRelativePath('/src/a.ts');
+        const folderPath = normalizeRootRelativePath('./src/');
+        const rootPath = normalizeRootRelativePath('');
 
-        expect(normalizeRootRelativePathResult3).toBe('src/a.ts');
-        const normalizeRootRelativePathResult2 = normalizeRootRelativePath({
-            input: './src/',
-            field: 'path',
-            rootName: 'project',
-        });
-
-        expect(normalizeRootRelativePathResult2).toBe('src');
-        const normalizeRootRelativePathResult = normalizeRootRelativePath({
-            input: '',
-            field: 'path',
-            rootName: 'project',
-        });
-
-        expect(normalizeRootRelativePathResult).toBe('');
+        expect(filePath).toBe('src/a.ts');
+        expect(folderPath).toBe('src');
+        expect(rootPath).toBe('');
     });
 
-    it('names the root in the error for a path that climbs out of it', () => {
-        expect(() => normalizeRootRelativePath({
-            input: 'src/../../x',
-            field: 'path',
-            rootName: 'project',
-        })).toThrow('"path" points outside the project');
-        expect(() => normalizeRootRelativePath({
-            input: 'a\\b',
-            field: 'path',
-            rootName: 'project',
-        })).toThrow('forbidden character');
+    it('keeps spaces at the start and the end of a name', () => {
+        const path = normalizeRootRelativePath(' notes/a.md ');
+
+        expect(path).toBe(' notes/a.md ');
+    });
+
+    it('shows the path in the error when it climbs out of the root or has a forbidden character', () => {
+        expect(() => normalizeRootRelativePath('src/../../x')).toThrow('"src/../../x" points outside the root folder');
+        expect(() => normalizeRootRelativePath('a\\b')).toThrow('"a\\b" contains a forbidden character');
     });
 });
 

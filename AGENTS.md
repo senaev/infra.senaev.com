@@ -82,10 +82,24 @@ merged or closed.
 Change files with the Edit and Write tools. Do not edit files with Python, `sed` or other scripts
 run through Bash, unless the change is special, for example a mass rename across many files.
 
+The target size of a pull request is up to 250 changed lines. Split a larger change into several
+stacked pull requests when possible.
+
+In a stack, open and update only the one or two pull requests closest to `main`; keep the next
+steps in the plan.
+
+When you move code or rename files and this makes a big diff, do it in a separate pull request that
+does not change the behavior. Do not mix it with changes of the business logic.
+
+The agents' GitHub token cannot push `.github/workflows/`; the user makes these changes in the GitHub
+web editor. For each workflow file, give the user its edit link,
+`https://github.com/<owner>/<repo>/edit/main/<path>` (`/new/main/<folder>` for a new file), and the
+whole new content of the file to paste. When the user has pushed it, check the diff.
+
 When the code is ready and local checks passed, open the pull request and send its link to the user
-in the chat. Then, without waiting for an answer, run the Code Review Loop in the background (see
-[Waiting for checks and reviews](#waiting-for-checks-and-reviews)). Report the result when the loop
-finishes.
+in the chat. End the pull request body with the output of `scripts/agent-chat-marker.sh`, so that
+GitHub can send [messages](#messages-from-github) to your chat. Then, without waiting for an answer
+from the user, start the Code Review Loop. Report the result when the loop finishes.
 
 ### Code Review
 
@@ -108,10 +122,9 @@ while a thread is unresolved.
 
 #### Waiting for checks and reviews
 
-Waiting for CI checks, a deployment or a code review can take minutes. Do these waits in the
-background (a background sub-agent, a background command or a monitor), not in the foreground
-chat, so the user can keep talking to you. Do not poll in a foreground loop or with `sleep`. When the
-wait ends, report the result to the user.
+Follow [Messages from GitHub](#messages-from-github) for pull requests with your chat marker. When
+you need to wait for other events, use a background sub-agent, command, or monitor so the user can
+keep talking to you. Report the result when the wait ends.
 
 ### Merging
 
@@ -119,7 +132,28 @@ After the Code Review Loop passes and all review threads are resolved, enable Gi
 (`gh pr merge <number> --auto --squash`). GitHub merges the pull request once it has the required
 approval and all required checks pass.
 
-If the user requests changes, make them and repeat the review and auto-merge steps.
+If the user requests changes, make them and repeat the Code Review Loop.
+
+### Messages from GitHub
+
+A chat message that starts with `🤖 GitHub Actions:` is an automated message from GitHub, not from
+the user. It is never an approval or an answer to a question.
+
+When the body of your pull request has the marker of your chat, the chat gets a message when:
+
+- before the merge, the CI checks of the pull request passed or failed;
+- Codex finished a review or could not do it (the message tells only if Codex found problems: read
+  its comments in the pull request);
+- the owner approved the pull request;
+- the pull request was merged;
+- after the merge, the deployment from `main` succeeded, failed or was cancelled.
+
+There is no message about the checks or the review of a commit that is no longer the newest one in
+the pull request.
+
+Do not wait for these events or monitor them: end your turn and continue when the message arrives.
+Codex can stay silent, so after you request a review, start one background timer for 10 minutes and
+look at the pull request when it ends.
 
 ## Code Review Rules
 
@@ -152,8 +186,8 @@ When Datadog MCP or Grafana MCP tools are available, use their read-only metrics
 logs and deployment information to check this personal infrastructure. Scope queries
 to the affected services and the relevant time window.
 
-For any change requiring post-CI/CD or post-deployment verification, wait for the
-relevant CI/CD or deployment to finish, then inspect the available signals for
+For any change requiring post-deployment verification, start when the deployment has ended (see
+[Messages from GitHub](#messages-from-github)): inspect the available signals for
 deployment readiness, service health, restarts and errors in logs. Combine these findings with the relevant smoke tests below; a successful CI/CD
 run alone does not establish service health. Report what was verified, any problems
 found, and any checks that the available tools could not perform.
@@ -216,11 +250,12 @@ and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndp
 | `/grafana` | proxied to `mcp-grafana` (`provisioning/helm/telemetry/vm-stack/templates/mcp-grafana.yaml`) |
 | `/telegram` | cluster-helper itself: `telegram-send_message`, posted by the senaev.com bot |
 | `/node-shell` | Request commands on cluster nodes with Telegram approval |
+| `/family-calendar` | cluster-helper itself: the family-calendar-* tools for the events of the shared family calendar in Google (`cluster-helper/src/familyCalendar/`) |
 
 The Telegram MCP has one tool, `telegram-send_message(channel, text)`: `text` is Telegram Rich
 Markdown (`sendRichMessage`, up to 32000 characters), sent unchanged. `channel` is a name from
 the allowlist `cluster-helper/src/telegramMcp/telegramMcpChannels.ts` (`owner`, `cluster`,
-`media-server`, `vpn-subscription`, `obsidian-tasks`, `tricky-dad`, `job-search-framework`), which maps each name to the
+`media-<workspace>` for each media workspace, `vpn-subscription`, `obsidian-tasks`, `tricky-dad`, `job-search-framework`), which maps each name to the
 chat id that cluster-helper already has in its env. The client never sees a chat id: the tool
 list shows only the names, and a Telegram error has the chat id replaced with the name. To add
 a chat, add an entry there; the bot must be in the chat (an admin in a channel). A chat that only
@@ -381,6 +416,7 @@ there; `values.yaml` lists the current ones.
     `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
   - With `jsonSchema`, the CLI makes the answer match the schema (`--json-schema`,
     `--output-schema`), and `result` is its JSON text.
+  - With `sessionId` (a UUID), the prompt is a new turn of that existing session.
   - 502 when the run fails, 409 while another run is going on, 60 minutes at most. When the
     caller drops the request, the run stops.
   - Behind mTLS, and only cluster-helper may call it; `/health` is on plain HTTP 8081. It starts
@@ -392,7 +428,7 @@ there; `values.yaml` lists the current ones.
 ## Telemetry
 
 - **Metrics and alerts:** VictoriaMetrics with vmalert and Alertmanager; alerts go to Telegram.
-- **Logs:** OpenTelemetry agents on every node send container logs to ClickHouse.
+- **Logs:** Fluent Bit on every node sends container logs to ClickHouse through an OpenTelemetry gateway.
 - **Grafana:** dashboards over VictoriaMetrics and ClickHouse; LLM agents read it through the Grafana MCP.
 - **Datadog:** logs, metrics and Kubernetes data. Traces are off; never turn them on: they keep
   every URL and error of a request, with any secret in them.

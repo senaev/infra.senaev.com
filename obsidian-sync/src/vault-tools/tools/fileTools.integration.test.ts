@@ -6,12 +6,13 @@ import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { validateDownloadUrl } from 'senaev-utils/src/files/downloadChatGptFile';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
 import { hashBytes } from '../access/vaultFiles';
 
-import { uploadTool, validateDownloadUrl } from './uploadTool';
+import { uploadTool } from './uploadTool';
 import { deleteTool } from './deleteTool';
 import { readTool } from './readTool';
 import { listTool } from './listTool';
@@ -30,7 +31,7 @@ afterEach(async () => {
 });
 
 describe('file upload', () => {
-    it('streams original binary bytes to nested folders and refuses overwrite', async () => {
+    it('saves the original binary bytes in nested folders and refuses overwrite', async () => {
         vault = await createTestVault({});
         const bytes = Buffer.from([
             0,
@@ -100,23 +101,33 @@ describe('file upload', () => {
             await expect(uploadResult).rejects.toMatchObject({ code: 'forbidden_path' });
         }
 
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('does not write through a symbolic link', async () => {
+        vault = await createTestVault({});
         const aliasPath = vault.path('alias');
 
-        await symlink(vault.config.root, aliasPath);
-        const uploadResult2 = uploadTool(vault.config, {
+        await symlink(vault.root, aliasPath);
+        const fetchMock = vi.fn().mockResolvedValue(new Response('x'));
+
+        vi.stubGlobal('fetch', fetchMock);
+        const uploadResult = uploadTool(vault.config, {
             path: 'alias/a.csv',
             file,
         });
 
-        await expect(uploadResult2).rejects.toMatchObject({ code: 'forbidden_path' });
-        expect(fetchMock).not.toHaveBeenCalled();
+        await expect(uploadResult).rejects.toMatchObject({ code: 'forbidden_path' });
+        const entries = await readdir(vault.root);
+
+        expect(entries).toEqual(['alias']);
     });
 
     it.each([
         'http://localhost/admin',
         'https://sdmntpr-attacker.s3.amazonaws.com/a',
         'https://oaisdmntprattacker.blob.core.windows.net/a',
-    ])('rejects redirect to %s and removes temporary files', async (location) => {
+    ])('rejects redirect to %s and leaves no file', async (location) => {
         vault = await createTestVault({});
         const fetchMock = vi.fn().mockResolvedValue(new Response(null, {
             status: 302,
@@ -131,7 +142,7 @@ describe('file upload', () => {
 
         await expect(uploadResult).rejects.toThrow();
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual([]);
     });
@@ -166,12 +177,12 @@ describe('file upload', () => {
         });
 
         await expect(uploadResult2).rejects.toMatchObject({ code: 'file_too_large' });
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual([]);
     });
 
-    it('sanitizes failed/expired download URLs and removes incomplete data', async () => {
+    it('sanitizes failed/expired download URLs and leaves no file', async () => {
         vault = await createTestVault({});
         const mockRejectedValueResult = vi.fn().mockRejectedValue(new Error(file.download_url));
 
@@ -194,7 +205,7 @@ describe('file upload', () => {
         });
 
         await expect(uploadResult).rejects.toMatchObject({ code: 'download_failed' });
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual([]);
     });
@@ -217,7 +228,7 @@ describe('file upload', () => {
         }, commandExecution);
 
         await expect(uploadResult).rejects.toThrow();
-        const entries = await readdir(vault.config.root);
+        const entries = await readdir(vault.root);
 
         expect(entries).toEqual([]);
     });
@@ -338,9 +349,15 @@ describe('file lifecycle', () => {
     });
 
     it('lists attachments with hashes, returns binary metadata and rejects binary/Markdown-specific edits', async () => {
+        const brokenText = Buffer.from([
+            255,
+            0,
+        ]);
+
         vault = await createTestVault({
             'a.pdf': '%PDF ascii binary',
             'a.csv': 'a,b',
+            'broken.csv': brokenText,
         });
         const entries = await listTool(vault.config, { includeAttachments: true });
 
@@ -387,16 +404,9 @@ describe('file lifecycle', () => {
         });
 
         await expect(patchResult3).rejects.toMatchObject({ code: 'invalid_arguments' });
-        const aPath = vault.path('a.csv');
-        const buffer = Buffer.from([
-            255,
-            0,
-        ]);
-
-        await writeFile(aPath, buffer);
         const patchResult = patchTool(vault.config, {
-            path: 'a.csv',
-            expectedHash: csv?.hash,
+            path: 'broken.csv',
+            expectedHash: hashBytes(brokenText),
             operations: [
                 {
                     type: 'append',
@@ -489,6 +499,34 @@ describe('file lifecycle', () => {
 
         expect(fileContents2).toBe('[[a.csv]]');
     });
+
+    it('reports every link to a deleted note, however it is written, and not its links to itself', async () => {
+        const content = 'See [[My note]]\n';
+
+        vault = await createTestVault({
+            'notes/My note.md': content,
+            'Encoded.md': 'text\n[a](notes/My%20note.md)',
+            'Path.md': '[[notes/my NOTE|shown]]',
+            'Unrelated.md': 'My note is not linked here, and [[Encoded]] is another note',
+        });
+        const buffer = Buffer.from(content);
+        const result = await deleteTool(vault.config, {
+            path: 'notes/My note.md',
+            expectedHash: hashBytes(buffer),
+        });
+
+        expect(result.backlinkCount).toBe(2);
+        expect(result.backlinks).toEqual([
+            {
+                path: 'Encoded.md',
+                line: 2,
+            },
+            {
+                path: 'Path.md',
+                line: 1,
+            },
+        ]);
+    });
 });
 
 describe('text size boundaries', () => {
@@ -565,7 +603,7 @@ describe('text size boundaries', () => {
 
         await expect(moveResult)
             .rejects.toMatchObject({ code: 'file_too_large' });
-        const entries = (await readdir(vault.config.root));
+        const entries = (await readdir(vault.root));
 
         expect(entries).toEqual(['huge.md']);
     });

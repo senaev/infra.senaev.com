@@ -1,5 +1,5 @@
 {
-    "{{ .Values.qbittorrent.paths.watch }}": {
+    "/downloads/watch-torrent-files": {
         "add_torrent_params": {
             "category": "",
             "download_limit": -1,

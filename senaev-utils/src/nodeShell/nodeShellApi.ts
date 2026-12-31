@@ -2,6 +2,7 @@ import { TRANSPORT_TIMEOUT_MS } from '../operations/operationLimits';
 import { isObject } from '../types/Object/Object';
 import type { MtlsClient } from '../utils/mtls/mtlsClient';
 import { isString } from '../utils/String/isString';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 import {
     NODE_SHELL_EXECUTIONS_PATH, type NodeShellCommand, type NodeShellExecution, type NodeShellExecutionOutput,
@@ -26,7 +27,7 @@ export type NodeShellApi = {
     stopExecution: (executionId: string) => Promise<StopExecutionResult>;
 };
 
-async function readBody(response: Response): Promise<Record<string, unknown>> {
+async function readBody(response: Response): Promise<JsonObject> {
     const body: unknown = await response.json();
 
     if (!isObject(body)) {
@@ -36,7 +37,7 @@ async function readBody(response: Response): Promise<Record<string, unknown>> {
     return body;
 }
 
-function readExecution(body: Record<string, unknown>): NodeShellExecutionResult {
+function readExecution(body: JsonObject): NodeShellExecutionResult {
     const { execution } = body;
 
     if (!isObject(execution)) {

@@ -10,9 +10,68 @@
   "type": "object",
   "required": [
     "llmWorkspaces",
-    "llmSecrets"
+    "llmSecrets",
+    "mediaWorkspaces"
   ],
   "properties": {
+    "mediaWorkspaces": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{0,29}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "telegramChatId",
+          "domain",
+          "vps",
+          "storageRoot",
+          "mediaServerHelper"
+        ],
+        "properties": {
+          "telegramChatId": {
+            "description": "A string: Helm turns a large number into the exponent form",
+            "type": "string",
+            "pattern": "^-[0-9]+$"
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vps": {
+            "type": "string",
+            "minLength": 1
+          },
+          "storageRoot": {
+            "description": "The mount point of the media disk on the node",
+            "type": "string",
+            "pattern": "^/.*[^/]$"
+          },
+          "mediaServerHelper": {
+            "description": "When the disk is fuller than the trigger, the oldest downloads are removed down to the target",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "percentTriggerToRemove",
+              "percentRemoveTarget"
+            ],
+            "properties": {
+              "percentTriggerToRemove": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "percentRemoveTarget": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              }
+            }
+          }
+        }
+      }
+    },
     "llmSecrets": {
       "type": "object",
       "additionalProperties": false,

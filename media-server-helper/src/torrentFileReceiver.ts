@@ -2,14 +2,13 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
-import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
 import { ALLOWED_CALLERS } from './MTLS_CLIENTS';
 import { logger } from './logger';
 import { registerTorrentFileRoutes } from './registerTorrentFileRoutes';
 
 const PORT = 8443;
-// The outbox sends the Base64-encoded torrent inside a JSON body.
+// cluster-helper sends the Base64-encoded torrent inside a JSON body.
 const BODY_LIMIT_BYTES = 50 * 1024 * 1024;
 
 export function createTorrentFileReceiver(
@@ -33,11 +32,13 @@ export function createTorrentFileReceiver(
 
 /**
  * Receives torrent files on an mTLS port. There is no plain HTTP port and no probe: the only
- * caller is cluster-helper, which keeps the files in its outbox until the delivery works.
+ * caller is cluster-helper, which reports a failed delivery to the Telegram chat.
  */
-export async function runTorrentFileReceiver(writeFile: (buffer: Buffer, fileName: string) => string): Promise<void> {
-    const certificates = await watchTlsCredentials({ logger });
-    const server = createTorrentFileReceiver(certificates.credentials, writeFile);
+export async function runTorrentFileReceiver(
+    credentials: Signal<TlsCredentials>,
+    writeFile: (buffer: Buffer, fileName: string) => string
+): Promise<void> {
+    const server = createTorrentFileReceiver(credentials, writeFile);
 
     await server.listen({
         port: PORT,
