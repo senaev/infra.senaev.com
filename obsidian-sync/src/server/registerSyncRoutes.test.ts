@@ -241,6 +241,48 @@ describe('GET /obsidian-sync/changes and /obsidian-sync/wait-for-next-change', (
 
         expect(response.statusCode).toBe(400);
     });
+
+    it.each([
+        {
+            origin: 'app://obsidian.md',
+            allowedOrigin: 'app://obsidian.md',
+        },
+        {
+            origin: 'http://localhost',
+            allowedOrigin: 'http://localhost',
+        },
+        {
+            origin: 'https://example.com',
+            allowedOrigin: undefined,
+        },
+    ])('lets only the pages of Obsidian read an answer: $origin', async ({ origin, allowedOrigin }) => {
+        const response = await server.inject({
+            method: 'GET',
+            url: '/obsidian-sync/changes?device=phone',
+            headers: { origin },
+        });
+
+        expect(response.headers['access-control-allow-origin']).toBe(allowedOrigin);
+    });
+
+    it.each([
+        'PUT',
+        'DELETE',
+    ])('lets Obsidian send a change: %s', async (method) => {
+        const response = await server.inject({
+            method: 'OPTIONS',
+            url: '/obsidian-sync/files?device=phone',
+            headers: {
+                origin: 'app://obsidian.md',
+                'access-control-request-method': method,
+                'access-control-request-headers': 'content-type',
+            },
+        });
+
+        expect(response.statusCode).toBe(204);
+        expect(response.headers['access-control-allow-methods']).toContain(method);
+        expect(response.headers['access-control-allow-headers']).toBe('content-type');
+    });
 });
 
 describe('/obsidian-sync/files', () => {

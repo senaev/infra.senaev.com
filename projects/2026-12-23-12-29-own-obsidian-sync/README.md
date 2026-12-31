@@ -283,6 +283,9 @@ keeps the token in a header, and needs no reconnect protocol.
 A move is a delete plus a create, and the contents are sent again. Not sending them would be only an optimization,
 so the owner skipped it for now.
 
+Obsidian is a web page inside an app, so the server allows requests from its addresses (CORS): `app://obsidian.md` on a
+computer and `http://localhost` on Android. This is not a protection, because other programs can send any address.
+
 **File size has no limit.** A download is not a stream: the server reads the whole file and compares its hash before it
 sends anything, so a device never gets other contents than it asked for. A phone also holds a whole file in memory
 while it syncs, so a file of some hundred MB can fail there. The owner accepts this: the alert for files over 10 MB is
