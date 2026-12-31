@@ -350,10 +350,11 @@ sync server".
 
 - One token for all devices, random, 32 bytes, in Vault. After a lost phone, replace it in Vault and
   enter the new one on the other devices.
-- Each device also sends its name, set in the plugin. It is for the logs only, not a proof of
+- Each device also sends its name, `mac` or `android`. It is for the logs only, not a proof of
   identity.
-- On the device the token is in Obsidian's `SecretStorage`, never in `data.json`: that file is in the
-  vault and is synced.
+- On the device the token is in the keychain of Obsidian (`SecretStorage`), never in `data.json`: that file is in the
+  vault and is synced. The owner adds it there by hand, once per device. The keychain is separate for each vault.
+- The token is the only thing to set: the sync is on in a vault that has it. The address of the server is in the code.
 - The token gives read and write access to the whole vault from the internet. So: a constant-time
   check, a limit on failed attempts, a Telegram alert on them, and no file contents or tokens in logs.
 - `obsidian-sync` adds Traefik to its allowed callers for the `/obsidian-sync/` scope only. The other
@@ -479,15 +480,15 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 4. Plugin client.**
 
-- [ ] 4.1 The engine in the plugin, for notes and attachments. Tested on a separate test vault with a
-  local server:
-  - [ ] 4.1a The engine, with the settings and the status:
+- [ ] 4.1 The engine in the plugin, for notes and attachments. The first test in the real Obsidian comes after 4.3,
+  because the plugin knows only the real server:
+  - [ ] 4.1a The engine, with the status:
     - [x] The HTTP client of the server, tested with the real routes. Not used yet.
     - [x] The sync state in IndexedDB. Not used yet.
     - [x] The files and folders of the vault. Not used yet.
     - [x] The loop that decides when to sync, and the time limits of the requests. Not used yet.
     - [x] The server allows requests from the pages of Obsidian (CORS).
-    - [x] The sync runs in the plugin, with the settings and the status, off until it is turned on.
+    - [x] The sync runs in the plugin, with the status, in a vault that has the token.
   - [ ] 4.1b The command "Open sync log".
 - [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
   as handled.

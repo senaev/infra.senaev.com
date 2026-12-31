@@ -5,8 +5,7 @@
   "type": "commonjs",
   "main": "src/index.ts",
   "scripts": {
-    "start": "tsx src/index.ts",
-    "sync:local": "tsx src/runLocalSyncServer.ts"
+    "start": "tsx src/index.ts"
   },
   "dependencies": {
     "@fastify/cors": "11.4.3",

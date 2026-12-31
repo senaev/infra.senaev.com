@@ -1,4 +1,4 @@
-import { type IconName, type Plugin, setIcon, setTooltip } from 'obsidian';
+import { type IconName, Platform, type Plugin, setIcon, setTooltip } from 'obsidian';
 import type { ClientSyncAction } from 'senaev-utils/src/obsidianSync/ClientSyncAction';
 import { createHttpSyncApi, type SyncHttpRequest } from 'senaev-utils/src/obsidianSync/createHttpSyncApi';
 import { startSyncLoop, type SyncLoop } from 'senaev-utils/src/obsidianSync/startSyncLoop';
@@ -6,17 +6,12 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
 import { createVaultFileSystem } from './createVaultFileSystem';
-import { describeSyncStatus, type VaultSyncStatus } from './describeSyncStatus';
+import { describeSyncStatus, TOKEN_SECRET_NAME, type VaultSyncStatus } from './describeSyncStatus';
+import { getSyncDatabaseName } from './getSyncDatabaseName';
 import { openSyncState } from './openSyncState';
 import { skipSettingsFolder } from './skipSettingsFolder';
-import { getSyncDatabaseName, readVaultSyncSettings } from './vaultSyncSettings';
 
-export type VaultSync = {
-	status: Signal<VaultSyncStatus>;
-	syncNow: VoidFunction;
-	/** After a change of the settings. */
-	restart: VoidFunction;
-};
+const SERVER_ADDRESS = 'https://api.senaev.com';
 
 /** Icons, because a text would move the status bar at each sync. */
 const STATUS_ICONS: Record<VaultSyncStatus['type'], IconName> = {
@@ -30,26 +25,28 @@ const STATUS_ICONS: Record<VaultSyncStatus['type'], IconName> = {
 type RunningSync = Pick<SyncLoop, 'syncNow' | 'stop'>;
 
 /** `fetch` and not `requestUrl` of Obsidian, which cannot cancel a request. */
-function sendRequest({ serverAddress, request, signal }: {
-	serverAddress: string;
+function sendRequest({ token, request, signal }: {
+	token: string;
 	request: SyncHttpRequest;
 	signal: AbortSignal;
 }): Promise<Response> {
 	const { method, url, content } = request;
 
-	return fetch(`${serverAddress}${url}`, {
+	return fetch(`${SERVER_ADDRESS}${url}`, {
 		method,
 		signal,
 		// The app must not keep copies of the notes outside the vault.
 		cache: 'no-store',
-		...content && {
-			body: content,
-			headers: { 'content-type': 'application/octet-stream' },
+		headers: {
+			authorization: `Bearer ${token}`,
+			...content && { 'content-type': 'application/octet-stream' },
 		},
+		body: content,
 	});
 }
 
-export function registerVaultSync(plugin: Plugin): VaultSync {
+/** The sync is on in a vault that has the token. Returns the status. */
+export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 	const { app } = plugin;
 	const status = new Signal<VaultSyncStatus>({ type: 'off' });
 	let running: RunningSync | null = null;
@@ -57,9 +54,9 @@ export function registerVaultSync(plugin: Plugin): VaultSync {
 	let isUnloaded = false;
 
 	async function start(): Promise<RunningSync | null> {
-		const { isOn, serverAddress, deviceName } = readVaultSyncSettings(app);
+		const token = app.secretStorage.getSecret(TOKEN_SECRET_NAME);
 
-		if (isUnloaded || !isOn) {
+		if (isUnloaded || !token) {
 			return null;
 		}
 
@@ -75,9 +72,9 @@ export function registerVaultSync(plugin: Plugin): VaultSync {
 		}
 
 		const server = createHttpSyncApi({
-			device: deviceName,
+			device: Platform.isMacOS ? 'mac' : 'android',
 			send: (request, signal) => sendRequest({
-				serverAddress,
+				token,
 				request,
 				signal: AbortSignal.any([signal, stopped.signal]),
 			}),
@@ -129,6 +126,8 @@ export function registerVaultSync(plugin: Plugin): VaultSync {
 			return;
 		}
 
+		// The user can add, replace or remove the token.
+		plugin.registerEvent(app.secretStorage.on('changed', restart));
 		plugin.registerEvent(app.vault.on('create', syncNow));
 		plugin.registerEvent(app.vault.on('modify', syncNow));
 		plugin.registerEvent(app.vault.on('delete', syncNow));
@@ -149,5 +148,5 @@ export function registerVaultSync(plugin: Plugin): VaultSync {
 		restart();
 	});
 
-	return { status, syncNow, restart };
+	return status;
 }

@@ -1,16 +1,20 @@
 import {
 	App, PluginSettingTab, Setting, type SettingDefinitionItem,
 } from 'obsidian';
+import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
 import SenaevPersonalTools from './main';
-import { getVaultSyncSettingRows } from './sync/getVaultSyncSettingRows';
+import { describeSyncStatus } from './sync/describeSyncStatus';
 
 export type SenaevPluginSettings = Record<string, never>;
 
 export const DEFAULT_SETTINGS: SenaevPluginSettings = {};
 
+const SYNC_STATUS_NAME = 'Sync status';
+
+/** It has no settings, only the status of the sync, because a phone has no status bar. */
 export class SenaevSettingTab extends PluginSettingTab {
 	plugin: SenaevPersonalTools;
-	private cleanups: VoidFunction[] = [];
+	private unsubscribe: VoidFunction = () => undefined;
 
 	constructor(app: App, plugin: SenaevPersonalTools) {
 		super(app, plugin);
@@ -18,27 +22,27 @@ export class SenaevSettingTab extends PluginSettingTab {
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
-		return getVaultSyncSettingRows(this.app, this.plugin.vaultSync);
+		return [{
+			name: SYNC_STATUS_NAME,
+			render: (setting) => this.showSyncStatus(setting),
+		}];
 	}
 
 	/** Obsidian before 1.13 renders the tab only through display(). */
 	display(): void {
-		this.cleanUp();
+		this.unsubscribe();
 		this.containerEl.empty();
-		this.cleanups = getVaultSyncSettingRows(this.app, this.plugin.vaultSync).map(({ name, desc, render }) => {
-			const setting = new Setting(this.containerEl).setName(name).setDesc(desc);
-
-			return render(setting);
-		});
+		this.unsubscribe = this.showSyncStatus(new Setting(this.containerEl).setName(SYNC_STATUS_NAME));
 	}
 
 	hide(): void {
-		this.cleanUp();
+		this.unsubscribe();
 		super.hide();
 	}
 
-	private cleanUp(): void {
-		this.cleanups.forEach((cleanup) => cleanup());
-		this.cleanups = [];
+	private showSyncStatus(setting: Setting): VoidFunction {
+		return subscribeSignalAndCallWithCurrentValue(this.plugin.syncStatus, (status) => {
+			setting.setDesc(describeSyncStatus(status));
+		});
 	}
 }
