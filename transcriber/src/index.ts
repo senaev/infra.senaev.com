@@ -11,8 +11,9 @@ import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServ
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
+import { DIARIZATION_MODELS_DIRECTORY, WORK_DIRECTORY } from './DIRECTORIES';
 import {
-    DIARIZATION_MODELS_DIRECTORY, DIARIZATION_THREADS, GROQ_API_KEY, MCP_DOMAIN, WORK_DIRECTORY,
+    DIARIZATION_THREADS, GROQ_API_KEY, MCP_DOMAIN,
 } from './env';
 import { logger } from './logger';
 import { createTranscriberServer } from './server/createTranscriberServer';
