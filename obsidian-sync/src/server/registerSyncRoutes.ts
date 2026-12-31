@@ -341,7 +341,7 @@ export function registerSyncRoutes(
         return reply.code(200).send(result);
     });
 
-    server.get('/obsidian-sync/next-change', async (request, reply) => {
+    server.get('/obsidian-sync/wait-for-next-change', async (request, reply) => {
         const query = parseChangesQuery(request.query);
 
         if (!query?.after) {

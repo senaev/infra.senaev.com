@@ -2,7 +2,7 @@
 
 ## 2026-12-30 21:30 — A separate request waits for the next change (4.1a)
 
-`GET /obsidian-sync/changes` now always answers at once. The waiting is a new request, `GET /obsidian-sync/next-change`.
+`GET /obsidian-sync/changes` now always answers at once. The waiting is a new request, `GET /obsidian-sync/wait-for-next-change`.
 No device uses them yet.
 
 Chosen by the agent, while it planned how the sync runs in the plugin. With one request for both:
@@ -11,6 +11,10 @@ Chosen by the agent, while it planned how the sync runs in the plugin. With one 
 - An answer that arrives during a sync can already be old, and the device could take an old version for a new one.
 
 The price is one more small request for each change.
+
+The owner asked for a name that says that the request waits, and whether server-sent events would be better now. The
+agent advised to keep the waiting request: `requestUrl` of Obsidian cannot read a stream, `EventSource` cannot send the
+token in a header, and `fetch` needs CORS on the server. Only `waitForNextChange` would change, so it is possible later.
 
 ## 2026-12-30 21:15 — The files and folders of the vault (4.1a, third part)
 

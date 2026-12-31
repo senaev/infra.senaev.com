@@ -35,7 +35,7 @@ vi.mock('../logger', () => {
     return { logger: mocks };
 });
 
-describe('GET /obsidian-sync/changes and /obsidian-sync/next-change', () => {
+describe('GET /obsidian-sync/changes and /obsidian-sync/wait-for-next-change', () => {
     let server: FastifyInstance;
     let index: ServerIndex;
 
@@ -48,7 +48,7 @@ describe('GET /obsidian-sync/changes and /obsidian-sync/next-change', () => {
         ]);
     }
 
-    function get(name: 'changes' | 'next-change', query: Record<string, string>) {
+    function get(name: 'changes' | 'wait-for-next-change', query: Record<string, string>) {
         return server.inject({
             method: 'GET',
             url: `/obsidian-sync/${name}`,
@@ -60,7 +60,7 @@ describe('GET /obsidian-sync/changes and /obsidian-sync/next-change', () => {
     async function startWaiting() {
         const { stateId, version } = index.getLastChange();
         const onAnswer = vi.fn();
-        const answer = get('next-change', {
+        const answer = get('wait-for-next-change', {
             device: 'phone',
             stateId,
             since: String(version),
@@ -158,7 +158,7 @@ describe('GET /obsidian-sync/changes and /obsidian-sync/next-change', () => {
         },
     ])('does not wait when the device has $name', async ({ createKnown }) => {
         const known = createKnown();
-        const response = await get('next-change', {
+        const response = await get('wait-for-next-change', {
             device: 'phone',
             ...known,
         });
@@ -230,14 +230,14 @@ describe('GET /obsidian-sync/changes and /obsidian-sync/next-change', () => {
         },
     ])('refuses $name', async ({ query }) => {
         const changes = await get('changes', query);
-        const nextChange = await get('next-change', query);
+        const nextChange = await get('wait-for-next-change', query);
 
         expect(changes.statusCode).toBe(400);
         expect(nextChange.statusCode).toBe(400);
     });
 
     it('does not wait for the next change of a device that knows nothing yet', async () => {
-        const response = await get('next-change', { device: 'phone' });
+        const response = await get('wait-for-next-change', { device: 'phone' });
 
         expect(response.statusCode).toBe(400);
     });
