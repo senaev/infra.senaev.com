@@ -21,6 +21,7 @@ const MAX_LOG_LINES = 1000;
 const STATUS_ICONS: Record<VaultSyncStatus['type'], IconName> = {
 	off: 'cloud-off',
 	syncing: 'refresh-cw',
+	in_progress: 'refresh-cw',
 	synced: 'cloud',
 	unfinished: 'upload',
 	interrupted: 'cloud-lightning',
@@ -90,6 +91,7 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 				syncState,
 				now: Date.now,
 				onAction: logAction,
+				onProgress: (progress) => status.dispatch({ type: 'in_progress', progress }),
 			},
 			server: skipSettingsFolder(server, app.vault.configDir),
 			onStatus: (nextStatus) => status.dispatch(nextStatus),

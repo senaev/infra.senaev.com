@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-31 11:50 — The status shows how much is left (4.1b)
+
+The owner downloads the vault to a new test vault on Android and asked to see the progress. The status now shows how
+many files are left to read, and then how many files and folders are left to sync.
+
+The server got no requests from the phone for about a minute, and then for more than 5 minutes. The download continued
+later without errors. The likely reason, not checked, is that Android stops Obsidian in the background.
+
 ## 2026-12-31 11:35 — The sync log in a window, after the first try on a phone (4.1b)
 
 The owner tried the sync on Android and asked for a live log in a pop-up, as Obsidian Sync has. The command

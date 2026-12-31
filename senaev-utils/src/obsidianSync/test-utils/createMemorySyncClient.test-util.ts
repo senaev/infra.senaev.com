@@ -159,6 +159,7 @@ export function createMemorySyncClient(): MemorySyncClient {
                 },
             },
             now: () => 0,
+            onProgress: () => undefined,
             onAction: (action) => {
                 actions.push(action);
             },

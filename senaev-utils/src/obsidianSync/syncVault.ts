@@ -12,7 +12,9 @@ import type { ClientDevice, ClientLastSyncedEntry } from './ClientDevice';
 import type { SyncEntry, SyncApi } from './SyncApi';
 
 async function readLocalEntries(
-    { fileSystem, onAction }: Pick<ClientDevice, 'fileSystem' | 'onAction'>,
+    {
+        fileSystem, onAction, onProgress,
+    }: Pick<ClientDevice, 'fileSystem' | 'onAction' | 'onProgress'>,
     syncedEntries: Map<RelativePath, ClientLastSyncedEntry>
 ): Promise<Map<RelativePath, SyncEntry>> {
     const entries = new Map<RelativePath, SyncEntry>();
@@ -44,7 +46,15 @@ async function readLocalEntries(
         });
     }
 
-    for (const path of pathsToRead) {
+    for (const [
+        index,
+        path,
+    ] of pathsToRead.entries()) {
+        onProgress({
+            step: 'reading',
+            remaining: pathsToRead.length - index,
+        });
+
         const file = await fileSystem.readFile(path);
 
         if (file !== null) {
@@ -80,7 +90,9 @@ function mustDeletionWait(plan: ClientPathPlan, unfinishedPlans: ClientPathPlan[
 
 /** Returns the unfinished paths, or that it must be repeated: after a conflict, or when the server had newer changes. */
 async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<RelativePath[] | 'repeat_now'> {
-    const { syncState, onAction } = device;
+    const {
+        syncState, onAction, onProgress,
+    } = device;
     const lastHandledChange = await syncState.readLastHandledChange();
     const syncedEntries = await syncState.readLastSyncedEntries();
     const sentEntries = await syncState.readSentEntries();
@@ -142,8 +154,16 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<Rel
         return 'repeat_now';
     }
 
-    for (const plan of plans) {
+    for (const [
+        index,
+        plan,
+    ] of plans.entries()) {
         const { target } = plan;
+
+        onProgress({
+            step: 'syncing',
+            remaining: plans.length - index,
+        });
 
         if (target === null) {
             continue;

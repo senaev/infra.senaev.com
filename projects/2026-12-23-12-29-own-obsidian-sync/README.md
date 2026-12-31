@@ -491,6 +491,7 @@ sync working. A stage starts when the one before it works in production.
     - [x] The sync runs in the plugin, with the status, in a vault that has the token.
   - [ ] 4.1b The command "Open sync log":
     - [x] The window with the lines since the start of Obsidian.
+    - [x] The status shows how many files are left.
     - [ ] The lines survive a restart.
 - [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
   as handled.

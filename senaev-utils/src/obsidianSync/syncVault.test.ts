@@ -369,6 +369,37 @@ describe('syncVault', () => {
         ]);
     });
 
+    it('reports how much is left to read and to sync', async () => {
+        const { server } = createMemorySyncServer();
+        const { device, edit } = createMemorySyncClient();
+        const onProgress = vi.fn();
+
+        for (const path of [
+            'a.md',
+            'b.md',
+        ]) {
+            edit({
+                path,
+                text: path,
+                modifiedAt: 1,
+            });
+        }
+
+        await syncVault({
+            ...device,
+            onProgress,
+        }, server);
+
+        const reported = onProgress.mock.calls.map(([{ step, remaining }]) => `${step} ${remaining}`);
+
+        expect(reported).toEqual([
+            'reading 2',
+            'reading 1',
+            'syncing 2',
+            'syncing 1',
+        ]);
+    });
+
     it('reads only the files with another modification time', async () => {
         const { readPaths } = await syncAfterChanges({
             prepare: (mac) => {
