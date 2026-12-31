@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-31 16:47 — Changed settings reach Obsidian Sync only after a restart of `ob`
+
+Found in the test of the owner: settings that a tablet with our sync changed did not reach a phone with Obsidian Sync.
+The server got and saved them, but `ob` did not send them on. Its code shows why: on Linux it looks for changed
+settings only when it starts. Notes are not affected, and settings from Obsidian Sync do reach the devices with our sync.
+
+Decided by the owner: leave it, because `ob` goes away when all devices use our sync. Until then, change settings only
+on a device that still uses Obsidian Sync. If both sides change the same file before `ob` restarts, the change from our
+sync can be lost.
+
 ## 2026-12-31 15:49 — The plugin syncs the settings of Obsidian (4.2c)
 
 The plugin now syncs the notes and `.obsidian/` together. A separate timer is not needed: a device looks at all files at

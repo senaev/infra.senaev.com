@@ -562,6 +562,8 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   folder at start and at each sync, at least every 25 seconds.
 - **Obsidian can keep old settings in memory** after the sync changed them, and save them again. The plugin asks for a
   restart, but cannot prevent this.
+- **While some devices still use Obsidian Sync, change settings only on them.** `ob` sends settings from our sync to
+  Obsidian Sync only when it starts, for example after a deployment. Notes are not affected.
 - **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 5.2.
 - **hetzner becomes the single point for sync.** When it is down, devices keep working offline and
   sync later.
