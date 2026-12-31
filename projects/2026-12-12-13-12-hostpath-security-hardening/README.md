@@ -83,13 +83,18 @@ workspace pods' dropped capabilities and seccomp.
      ([#529](https://github.com/senaev/infra.senaev.com/pull/529/changes), verified on 2026-12-20).
      The helper re-enables a disabled Remote Control after a login, at startup and in its login
      check; `/codex_pair` worked afterwards.
-4. [ ] **Traefik and xray-hysteria**
+4. [x] **Traefik and xray-hysteria**
    - [x] Isolate xray-hysteria's TLS key ([#530](https://github.com/senaev/infra.senaev.com/pull/530/changes),
      deployed and verified on 2026-12-20). A dedicated exporter on FirstVDS reads Traefik's ACME
      store and atomically publishes a `0600` PEM bundle for `senaev.ru`. A NetworkPolicy denies
      ingress and egress for the exporter, and service account token automount is disabled. Xray
      mounts only the export directory, read-only. Traefik still issues and renews the certificate.
-   - [ ] Run Traefik as a non-root user with only `NET_BIND_SERVICE`.
+   - [x] Run Traefik as a non-root user ([#576](https://github.com/senaev/infra.senaev.com/pull/576/changes),
+     deployed on 2026-12-30, verified on 2026-12-31). Traefik and the certificate exporter run as
+     uid 65532 (`global.traefikAcme.ownerUid`) with no capabilities. Instead of `NET_BIND_SERVICE`,
+     the pod sysctl `net.ipv4.ip_unprivileged_port_start=80` lets Traefik bind 80 and 443: a
+     non-root process does not get added capabilities as effective ones. A root init container
+     with `CHOWN` alone hands the ACME store, and the exporter's folder, to that uid on each start.
 5. [ ] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped
    capabilities, `type: Directory` for paths that must exist.
 6. [ ] **Node level** (sensitive nodes: ask first, one node at a time): `nosuid,nodev` on the
@@ -126,5 +131,9 @@ after #529 the helper re-enabled it and `/codex_pair` worked. Step 3 is complete
 
 Xray's TLS key isolation is deployed. In the first 70 minutes, FirstVDS Hysteria2 passed all 25 VPN
 probes, including three after the first hourly reread was due. Xray and the exporter stayed Ready
-with zero restarts. A production certificate renewal remains unverified. Traefik's non-root
-migration and steps 5–6 remain open. See [project-worklog.md](project-worklog.md).
+with zero restarts. A production certificate renewal remains unverified.
+
+Traefik runs as a non-root user since 2026-12-30. Both Traefik pods, Xray and the exporter came
+back Ready on their own after FirstVDS rebooted, Traefik logged no permission, port or ACME
+errors, and profile 1 kept passing. Step 4 is complete; steps 5–6 remain open. See
+[project-worklog.md](project-worklog.md).
