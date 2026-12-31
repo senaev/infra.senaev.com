@@ -95,7 +95,7 @@ describe('startSyncLoop', () => {
         const getChanges = vi.spyOn(server, 'getChanges');
 
         await startPhone();
-        await pass(39_999);
+        await pass(60_000);
 
         expect(getChanges).toHaveBeenCalledTimes(1);
     });
@@ -187,18 +187,6 @@ describe('startSyncLoop', () => {
         await pass(1);
 
         expect(lastStatus?.type).toBe('synced');
-    });
-
-    it('syncs again when the answer to the waiting request is lost', async () => {
-        vi.spyOn(server, 'waitForNextChange').mockReturnValueOnce(new Promise(() => undefined));
-        await startPhone();
-        editFiles(mac, { 'note.md': 'text' });
-        await syncVault(mac.device, server);
-        await pass(40_000);
-
-        const contents = phone.getContents();
-
-        expect(contents).toEqual({ 'note.md': 'text' });
     });
 
     it('does nothing after the stop', async () => {

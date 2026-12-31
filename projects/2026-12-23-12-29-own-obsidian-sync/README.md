@@ -277,8 +277,9 @@ Plain HTTP requests under the path `/obsidian-sync/`, which has no version:
 Each request also has `device=<name>` in the query, for the logs. It is not a header, because a header cannot have
 letters such as Cyrillic.
 
-Long polling instead of a WebSocket: it works through Obsidian's `requestUrl` on every platform,
-keeps the token in a header, and needs no reconnect protocol.
+Long polling instead of a WebSocket: it keeps the token in a header and needs no reconnect protocol.
+
+The plugin sends the requests with `fetch` and not with Obsidian's `requestUrl`, which cannot cancel a request.
 
 A move is a delete plus a create, and the contents are sent again. Not sending them would be only an optimization,
 so the owner skipped it for now.
@@ -481,7 +482,8 @@ sync working. A stage starts when the one before it works in production.
     - [x] The HTTP client of the server, tested with the real routes. Not used yet.
     - [x] The sync state in IndexedDB. Not used yet.
     - [x] The files and folders of the vault. Not used yet.
-    - [x] The loop that decides when to sync. Not used yet.
+    - [x] The loop that decides when to sync, and the time limits of the requests. Not used yet.
+    - [ ] The server allows requests from the pages of Obsidian (CORS).
     - [ ] The sync runs in the plugin, with the settings and the status.
   - [ ] 4.1b The command "Open sync log".
 - [ ] 4.2 `.obsidian/`.

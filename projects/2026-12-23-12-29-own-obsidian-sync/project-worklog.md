@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-31 09:40 — `fetch` instead of `requestUrl`, and a time limit for each request (4.1a)
+
+The owner asked why the waiting request has a limit of 40 seconds. The agent found that the other requests had none: a
+lost answer to one of them would stop the sync until Obsidian starts again. The owner proposed usual HTTP requests
+instead of `requestUrl`, and agreed to this plan:
+
+- The plugin uses `fetch`, because it can cancel a request. `requestUrl` can only stop waiting for it.
+- The server allows requests from the pages of Obsidian (CORS). This is not a protection: the token is.
+- The limit is 40 seconds, and 10 minutes for a request with the contents of a file.
+
+This step adds the limits. A lost answer to the waiting request now counts as a failure, so the next sync comes 10
+seconds after the limit.
+
 ## 2026-12-30 21:40 — The loop that decides when to sync (4.1a)
 
 `startSyncLoop` runs the sync engine again and again: after an edit on the device, after a change on the server, and

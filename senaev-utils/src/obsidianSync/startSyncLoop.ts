@@ -10,8 +10,6 @@ import type { ClientDevice } from './ClientDevice';
 import type { SyncApi } from './SyncApi';
 
 const RETRY_DELAY: Milliseconds = 10 * MILLISECONDS_IN_SECOND;
-/** Longer than the server waits. A phone that changes the network can lose the answer without an error. */
-const LONGEST_WAIT: Milliseconds = 40 * MILLISECONDS_IN_SECOND;
 
 export type SyncStatus =
     | { type: 'syncing' }
@@ -69,12 +67,7 @@ export function startSyncLoop({
             syncedAt: now(),
         });
 
-        if (!signal.aborted) {
-            await Promise.race([
-                server.waitForNextChange(lastHandledChange),
-                abortableTimeout(LONGEST_WAIT, signal),
-            ]);
-        }
+        await server.waitForNextChange(lastHandledChange, signal);
     }
 
     async function run(): Promise<void> {
@@ -101,9 +94,6 @@ export function startSyncLoop({
                 });
                 await abortableTimeout(RETRY_DELAY, pause.signal);
             }
-
-            // Stops the timer when the server has answered first.
-            pause.abort();
         }
     }
 

@@ -99,10 +99,13 @@ One sync always goes in both directions. It starts:
 
 - when Obsidian starts;
 - after a change on the device;
-- after an answer to the waiting request, or after 40 seconds without one;
+- after an answer to the waiting request;
 - 10 seconds after a sync that failed or left something unfinished, for example a file that the user was typing in.
 
 Two syncs never run at the same time. Changes during a sync lead to one more sync after it.
+
+A phone that changes the network can lose an answer without an error. So the device cancels a request without a complete
+answer after 40 seconds, or after 10 minutes when it sends or receives a file, and takes it for a failed one.
 
 ## Reconciliation
 
