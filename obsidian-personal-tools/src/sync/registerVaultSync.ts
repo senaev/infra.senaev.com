@@ -6,12 +6,16 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
 import { createVaultFileSystem } from './createVaultFileSystem';
+import { describeSyncAction } from './describeSyncAction';
 import { describeSyncStatus, TOKEN_SECRET_NAME, type VaultSyncStatus } from './describeSyncStatus';
 import { getSyncDatabaseName } from './getSyncDatabaseName';
 import { openSyncState } from './openSyncState';
 import { skipSettingsFolder } from './skipSettingsFolder';
+import { SyncLog } from './SyncLog';
+import { SyncLogModal } from './SyncLogModal';
 
 const SERVER_ADDRESS = 'https://api.senaev.com';
+const MAX_LOG_LINES = 1000;
 
 /** Icons, because a text would move the status bar at each sync. */
 const STATUS_ICONS: Record<VaultSyncStatus['type'], IconName> = {
@@ -49,6 +53,7 @@ function sendRequest({ token, request, signal }: {
 export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 	const { app } = plugin;
 	const status = new Signal<VaultSyncStatus>({ type: 'off' });
+	const log = new SyncLog(MAX_LOG_LINES);
 	let running: RunningSync | null = null;
 	let lastRestart = Promise.resolve();
 	let isUnloaded = false;
@@ -64,10 +69,10 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 		const { syncState, close } = await openSyncState(databaseName);
 		const stopped = new AbortController();
 
-		function reportFailure(action: ClientSyncAction): void {
+		function logAction(action: ClientSyncAction): void {
 			// After the stop, every file that is left fails.
-			if (action.type === 'failed' && !stopped.signal.aborted) {
-				console.error(`Sync of ${action.path} failed: ${action.message}`);
+			if (action.type !== 'failed' || !stopped.signal.aborted) {
+				log.add({ time: Date.now(), text: describeSyncAction(action) });
 			}
 		}
 
@@ -84,7 +89,7 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 				fileSystem: createVaultFileSystem(app),
 				syncState,
 				now: Date.now,
-				onAction: reportFailure,
+				onAction: logAction,
 			},
 			server: skipSettingsFolder(server, app.vault.configDir),
 			onStatus: (nextStatus) => status.dispatch(nextStatus),
@@ -135,6 +140,12 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 		plugin.registerDomEvent(window, 'online', syncNow);
 		plugin.registerDomEvent(app.workspace.containerEl.ownerDocument, 'visibilitychange', syncNow);
 		restart();
+	});
+
+	plugin.addCommand({
+		id: 'open-sync-log',
+		name: 'Open sync log',
+		callback: () => new SyncLogModal(app, { log, status }).open(),
 	});
 
 	const statusBarItem = plugin.addStatusBarItem();

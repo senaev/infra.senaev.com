@@ -192,5 +192,12 @@ export async function syncPath({
         unsentConflict: null,
     });
 
+    if (isLocalReady && isServerReady) {
+        onAction({
+            type: 'already_same',
+            path,
+        });
+    }
+
     return 'finished';
 }

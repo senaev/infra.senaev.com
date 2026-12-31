@@ -588,3 +588,12 @@ body:not(.is-mobile) .senaev-week-navbar {
 .is-phone .senaev-daily-reminder > button.senaev-daily-reminder-edit {
 	padding: var(--size-2-3);
 }
+
+.senaev-sync-log-lines {
+	height: 50vh;
+	overflow: auto;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	overflow-wrap: anywhere;
+	user-select: text;
+}

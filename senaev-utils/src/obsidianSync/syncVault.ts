@@ -8,13 +8,15 @@ import {
 } from './planSync';
 import { resolveConflict } from './resolveConflict';
 import { syncPath, type ClientPathResult } from './syncPath';
-import type {
-    ClientFileSystem, ClientDevice, ClientLastSyncedEntry,
-} from './ClientDevice';
+import type { ClientDevice, ClientLastSyncedEntry } from './ClientDevice';
 import type { SyncEntry, SyncApi } from './SyncApi';
 
-async function readLocalEntries(fileSystem: ClientFileSystem, syncedEntries: Map<RelativePath, ClientLastSyncedEntry>): Promise<Map<RelativePath, SyncEntry>> {
+async function readLocalEntries(
+    { fileSystem, onAction }: Pick<ClientDevice, 'fileSystem' | 'onAction'>,
+    syncedEntries: Map<RelativePath, ClientLastSyncedEntry>
+): Promise<Map<RelativePath, SyncEntry>> {
     const entries = new Map<RelativePath, SyncEntry>();
+    const pathsToRead: RelativePath[] = [];
 
     for (const item of await fileSystem.list()) {
         if (item.type === 'folder') {
@@ -32,10 +34,21 @@ async function readLocalEntries(fileSystem: ClientFileSystem, syncedEntries: Map
             continue;
         }
 
-        const file = await fileSystem.readFile(item.path);
+        pathsToRead.push(item.path);
+    }
+
+    if (pathsToRead.length > 0) {
+        onAction({
+            type: 'reading_files',
+            count: pathsToRead.length,
+        });
+    }
+
+    for (const path of pathsToRead) {
+        const file = await fileSystem.readFile(path);
 
         if (file !== null) {
-            entries.set(item.path, {
+            entries.set(path, {
                 type: 'file',
                 hash: await hashFileContent(file.content),
                 createdAt: file.createdAt,
@@ -67,9 +80,7 @@ function mustDeletionWait(plan: ClientPathPlan, unfinishedPlans: ClientPathPlan[
 
 /** Returns the unfinished paths, or that it must be repeated: after a conflict, or when the server had newer changes. */
 async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<RelativePath[] | 'repeat_now'> {
-    const {
-        fileSystem, syncState, onAction,
-    } = device;
+    const { syncState, onAction } = device;
     const lastHandledChange = await syncState.readLastHandledChange();
     const syncedEntries = await syncState.readLastSyncedEntries();
     const sentEntries = await syncState.readSentEntries();
@@ -78,7 +89,7 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<Rel
     const { stateId } = lastChange;
     const entries = {
         stateId,
-        localEntries: await readLocalEntries(fileSystem, syncedEntries),
+        localEntries: await readLocalEntries(device, syncedEntries),
         serverEntries: new Map(changes.map((change) => [
             change.path,
             change,
