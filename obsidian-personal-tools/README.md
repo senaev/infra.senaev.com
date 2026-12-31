@@ -47,6 +47,9 @@ and add a secret with the ID `senaev-sync-token` and the token from Vault. Remov
 The token stays on the device and only in this vault, so each device needs it once. The plugin settings show the status.
 The command **Open sync log** shows live what the sync does. Never use it together with Obsidian Sync.
 
+The settings in `.obsidian/` sync too: hotkeys, plugins with their settings, themes and so on. Obsidian can need a
+restart to use the settings that came from another device.
+
 ## Install with BRAT
 
 Install and enable BRAT in Obsidian. Under **Settings → BRAT → Add Plugin**, enter
