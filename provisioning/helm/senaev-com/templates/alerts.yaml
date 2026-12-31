@@ -178,6 +178,21 @@ spec:
             description: "The devices do not get the changes that Obsidian Sync writes. The error is in the logs of obsidian-sync."
     - name: node-connectivity
       rules:
+        # No node gets an answer to its Tailscale pings to firstvds. Replayed over 60 days: true for
+        # at most 3 minutes in a row, except the real outage of 2026-12-31.
+        - alert: node-connectivity-failed-to-firstvds
+          expr: |
+            label_replace(
+              sum(rate(smokeping_response_duration_seconds_count{host="firstvds"}[5m])) == 0,
+              "node", "firstvds", "", ""
+            )
+          for: 5m
+          labels:
+            severity: critical
+            route: senaev-com-alerts
+          annotations:
+            summary: "firstvds (senaev.ru) does not answer pings from any node"
+            description: "Check the VM console in the FirstVDS panel."
         {{- range .Values.mediaWorkspaces }}
         - alert: node-connectivity-failed-to-{{ .vps }}
           expr: |
