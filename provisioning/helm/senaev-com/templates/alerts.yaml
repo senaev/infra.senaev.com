@@ -52,20 +52,6 @@ spec:
             route: senaev-com-alerts
           annotations:
             summary: "{{`{{ $value | humanizePercentage }}`}} free on {{`{{ $labels.mountpoint }}`}} ({{`{{ $labels.device }}`}}); k3s evicts pods below 5%"
-    - name: website
-      rules:
-        # vpn-probe requests the site every 30-45 s from senaev-media (Russia) and hetzner (Finland).
-        # One source alone can fail because of the network path, as Hetzner did on 2026-12-03..06.
-        - alert: senaev-ru-down
-          expr: |
-            max(max_over_time(vpn_probe_success{check="website_senaev_ru"}[3m])) == 0
-          for: 2m
-          labels:
-            severity: critical
-            route: senaev-com-alerts
-          annotations:
-            summary: "https://senaev.ru does not answer from Russia and from Finland"
-            description: "Check firstvds: KubeNodeNotReady and the VM console in the FirstVDS panel."
     # VPN profiles 1 (Hysteria2 Salamander) and 2 (TCP Reality) work from home. Both go
     # home -> FirstVDS -> Tailscale -> Hetzner. See projects/2026-06-10-debug-vpn-connection/README.md
     - name: vpn
@@ -192,6 +178,21 @@ spec:
             description: "The devices do not get the changes that Obsidian Sync writes. The error is in the logs of obsidian-sync."
     - name: node-connectivity
       rules:
+        # No node gets an answer to its Tailscale pings to firstvds. Replayed over 60 days: true for
+        # at most 3 minutes in a row, except the real outage of 2026-12-31.
+        - alert: node-connectivity-failed-to-firstvds
+          expr: |
+            label_replace(
+              sum(rate(smokeping_response_duration_seconds_count{host="firstvds"}[5m])) == 0,
+              "node", "firstvds", "", ""
+            )
+          for: 5m
+          labels:
+            severity: critical
+            route: senaev-com-alerts
+          annotations:
+            summary: "firstvds does not answer pings from any node: senaev.ru and VPN profiles 1 and 2 are down"
+            description: "Check the VM console in the FirstVDS panel."
         {{- range .Values.mediaWorkspaces }}
         - alert: node-connectivity-failed-to-{{ .vps }}
           expr: |
