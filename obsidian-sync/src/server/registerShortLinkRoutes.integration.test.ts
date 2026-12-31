@@ -6,8 +6,7 @@ import { dirname } from 'node:path';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
-import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import Fastify, { type FastifyInstance } from 'fastify';
 
@@ -152,20 +151,12 @@ describe('short link routes', () => {
         expect(newUrl).toBe('https://example.com/new');
     });
 
-    it('answers 409 while another tool edits the table', async () => {
-        let release!: () => void;
-        const commandExecution = createCommandExecution();
-        const editing = withExclusiveFileWrite({
-            path: databasePath,
-            execution: commandExecution,
-            run: () => new Promise<void>((done) => {
-                release = done;
-            }),
-        });
+    it('answers 409 when another tool edits the table at the same time', async () => {
+        vi.spyOn(vault.config.files, 'write').mockRejectedValueOnce(new CommandError('conflict', 'Another write is in progress'));
 
-        expect((await create('https://example.com/a')).statusCode).toBe(409);
-        release();
-        await editing;
+        const { statusCode } = await create('https://example.com/a');
+
+        expect(statusCode).toBe(409);
     });
 
     it.each([

@@ -1,5 +1,5 @@
 import {
-    appendFile, mkdir, readFile, symlink,
+    appendFile, mkdir, readFile, symlink, writeFile,
 } from 'node:fs/promises';
 
 import {
@@ -149,43 +149,35 @@ describe('diaryAppendTool', () => {
         expect(dayContents).toBe('Text\n');
     });
 
-    it('fails without writing anything when another write holds one of the notes', async () => {
-        const { config, path } = await vaultWith({
-            [DAY]: 'Text\n',
-            [OTHER_DAY]: 'Other\n',
+    it('waits for another write of the note, and keeps its text', async () => {
+        const { config, path } = await vaultWith({ [DAY]: 'Text\n' });
+        const dayPath = path(DAY);
+        const gate = Promise.withResolvers<void>();
+        const otherWrite = withExclusiveFileWrite({
+            path: dayPath,
+            execution: createCommandExecution(),
+            run: async () => {
+                await gate.promise;
+                await writeFile(dayPath, 'Edited\n');
+            },
         });
-        const otherDayPath = path(OTHER_DAY);
-        let release = () => {};
-        const gate = new Promise<void>((resolve) => {
-            release = resolve;
-        });
-        const holder = createCommandExecution();
-        const held = withExclusiveFileWrite({
-            path: otherDayPath,
-            execution: holder,
-            run: () => gate,
-        });
-
-        const diaryAppendResult = diaryAppendTool(config, {
+        const appending = diaryAppendTool(config, {
             records: [
                 {
                     date: '2026-11-18',
                     text: 'x',
                 },
-                {
-                    date: '2026-11-17',
-                    text: 'y',
-                },
             ],
         });
 
-        await expect(diaryAppendResult).rejects.toMatchObject({ code: 'conflict' });
-        release();
-        await held;
-        const dayPath = path(DAY);
+        gate.resolve();
+        await otherWrite;
+        await appending;
         const dayContents = await readFile(dayPath, 'utf8');
+        const newRecord = record('2026-11-18', 'x');
 
-        expect(dayContents).toBe('Text\n');
+        expect(dayContents).toMatch(/^Edited\n/);
+        expect(dayContents).toMatch(newRecord);
     });
 
     it('rejects invalid records and unknown arguments without writing', async () => {

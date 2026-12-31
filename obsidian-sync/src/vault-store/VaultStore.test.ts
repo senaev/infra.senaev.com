@@ -1,6 +1,7 @@
 import {
     readdir, readFile, rm, symlink, utimes, writeFile,
 } from 'node:fs/promises';
+import { setImmediate } from 'node:timers/promises';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
@@ -113,28 +114,59 @@ describe('VaultStore', () => {
             await expect(reading).rejects.toMatchObject({ code });
         });
 
-        it('reads the file again when another program changes it during the read', async () => {
+        it('does not keep the old contents in memory when a write starts during the read', async () => {
             const { files, execution } = await setUp({ 'note.md': OLD });
-            const notePath = vault.path('note.md');
-            const changed = Buffer.from('changed by another program\n');
+            const firstPartRead = Promise.withResolvers<void>();
+            const pause = Promise.withResolvers<void>();
             // The first one is before the first part of the file, the second one is after it.
             const checkpoint = vi.fn(execution.checkpoint)
                 .mockImplementationOnce(execution.checkpoint)
-                .mockImplementationOnce(() => writeFile(notePath, changed));
+                .mockImplementationOnce(() => {
+                    firstPartRead.resolve();
 
-            const options = {
+                    return pause.promise;
+                });
+            const target = {
                 path: 'note.md',
                 maxBytes: MAX_FILE_BYTES,
+            };
+            const reading = files.read({
+                ...target,
                 execution: {
                     ...execution,
                     checkpoint,
                 },
-            };
-            const result = await files.read(options);
-            const remembered = await files.read(options);
+            });
 
-            expect(result).toEqual(changed);
-            expect(remembered).toBe(result);
+            await firstPartRead.promise;
+            const writing = files.write({
+                writes: [
+                    {
+                        operation: 'replace',
+                        path: 'note.md',
+                        content: NEW,
+                        expectedHash: OLD_HASH,
+                    },
+                ],
+                execution,
+            });
+
+            // Long enough for the whole write, if it did not wait for the read.
+            for (let turn = 0; turn < 100; turn += 1) {
+                await setImmediate();
+            }
+
+            pause.resolve();
+            const result = await reading;
+
+            await writing;
+            const resultAfterWrite = await files.read({
+                ...target,
+                execution,
+            });
+
+            expect(result).toEqual(OLD);
+            expect(resultAfterWrite).toEqual(NEW);
         });
 
         it('does not follow a symbolic link', async () => {

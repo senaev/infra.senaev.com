@@ -3,8 +3,8 @@
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
 **Status:** all devices use our sync since 2026-12-31, and stage 7 is in progress. `ob` is removed from the service
-(7.1), so the sections about the time while `ob` runs describe the past. Their rules stay in the code until 7.2 and
-7.3. Every case that the engine must handle is in
+(7.1), so the sections about the time while `ob` runs describe the past. The rules that are left of it stay in
+the code until 7.3. Every case that the engine must handle is in
 [2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 **Start here:** [how the sync works](../../senaev-utils/src/obsidianSync/README.md), a short description next to the
@@ -140,15 +140,14 @@ the memory is always right, and a file in memory is used without looking at the 
   knows nothing about the index. A created or changed file goes to the disk first, then to the index; a deletion goes to
   the index first.
 - The store tells the Telegram post sync about each change that goes through it.
-- [Reading locks the file too](#locks-for-reading-inside-the-store): it stops writes, but not other reads. It starts
-  after `ob` is gone.
+- [Reading locks the file too](#locks-for-reading-inside-the-store): it stops writes, but not other reads.
 - At start, with an empty memory, the store [compares the disk with the index](#the-disk-is-compared-with-the-index). After `ob` is gone,
   nobody edits `/vault` by hand on the node while the service runs: such an edit is not seen until the
   next check and can be overwritten. Use a device or the MCP tools.
 
 ### Locks for reading, inside the store
 
-This is the final state (step 7.2), decided by the owner: a read locks the file too, with the same mechanism as a
+Done in step 7.2, decided by the owner: a read locks the file too, with the same mechanism as a
 write. This is simpler than a comparison of the file before and after each read, which is
 [only for the time of `ob`](#while-ob-still-runs) and is deleted then.
 
@@ -162,7 +161,7 @@ write. This is simpler than a comparison of the file before and after each read,
 - A download in parts takes the lock for each part, not for the whole download. The hash shows if the file changed
   between two parts, and then the download starts again, as now.
 
-It cannot start earlier: `ob` is another program and does not take our locks.
+It could not start earlier: `ob` was another program and did not take our locks.
 
 ### Memory cache, inside the store
 
@@ -526,7 +525,7 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 **Stage 7. Remove Obsidian Sync.** The owner decided on 2026-12-31 not to wait two weeks.
 
 - [x] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
-- [ ] 7.2 [Reading locks the file too](#locks-for-reading-inside-the-store), shared between readers, and the comparison of a file
+- [x] 7.2 [Reading locks the file too](#locks-for-reading-inside-the-store), shared between readers, and the comparison of a file
   before and after the reading is deleted. Before 7.3: a wrong copy in the memory would then stay for a day.
 - [ ] 7.3 Raise the memory time to one day, let writes use the memory, remove the 5-second scan, and
   turn on the hourly check of the disk, the check of a file at each read from the disk (H8), and their alert.

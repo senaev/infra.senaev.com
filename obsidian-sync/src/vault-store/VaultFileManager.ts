@@ -10,7 +10,7 @@ import { decodeTextFile } from 'senaev-utils/src/files/readTextFile';
 import {
     assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
 } from 'senaev-utils/src/files/rootRelativePath';
-import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import { withExclusiveFileWrites, withSharedFileRead } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import type { SyncFile } from 'senaev-utils/src/obsidianSync/SyncApi';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
@@ -93,10 +93,6 @@ function assertPlainPath(path: RelativePath): void {
     if (normalized !== path) {
         throw invalidArguments(`"${path}" must be written as "${normalized}"`);
     }
-}
-
-function isUnchanged(before: Stats, after: Stats): boolean {
-    return before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
 }
 
 function getModificationDate(deviceTimes: VaultDeviceTimes | null): Date | undefined {
@@ -197,7 +193,7 @@ export class VaultFileManager {
     }: FileTarget & { offset: Bytes; length: Bytes; maxBytes: Bytes }): Promise<FilePart> {
         assertPlainPath(path);
         const startedAt = performance.now();
-        const part = await this.withExistingFile({
+        const part = await this.readExistingFile({
             path,
             execution,
             run: (absolutePath) => readFilePart({
@@ -453,31 +449,31 @@ export class VaultFileManager {
         path, execution, maxBytes,
     }: FileTarget & { maxBytes: Bytes }): Promise<Buffer> {
         const startedAt = performance.now();
-        const bytes = await this.withExistingFile({
+        const bytes = await this.readExistingFile({
             path,
             execution,
-            run: async (absolutePath, stats) => {
-                let statsBeforeRead = stats;
+            run: async (absolutePath) => {
+                const currentBytes = await readFileBytes(absolutePath, execution, maxBytes);
 
-                // A file that changes during the read can give old or mixed contents, so it is read again.
-                for (;;) {
-                    const currentBytes = await readFileBytes(absolutePath, execution, maxBytes);
-                    const statsAfterRead = await stat(absolutePath);
+                // Under the lock: after it, these bytes could replace newer ones of a write.
+                this.fileCache.remember(path, currentBytes);
 
-                    if (isUnchanged(statsBeforeRead, statsAfterRead)) {
-                        this.fileCache.remember(path, currentBytes);
-
-                        return currentBytes;
-                    }
-
-                    statsBeforeRead = statsAfterRead;
-                }
+                return currentBytes;
             },
         });
 
         this.reportDiskRead(bytes.byteLength, startedAt);
 
         return bytes;
+    }
+
+    /** Like `withExistingFile`, while no other command writes the file. */
+    private readExistingFile<T>(options: FileTarget & { run: (absolutePath: AbsolutePath) => Promise<T> }): Promise<T> {
+        return withSharedFileRead({
+            path: join(this.root, options.path),
+            execution: options.execution,
+            run: () => this.withExistingFile(options),
+        });
     }
 
     /** Runs `run` for a regular file, and fails with `not_found` when it is missing or disappears meanwhile. */
