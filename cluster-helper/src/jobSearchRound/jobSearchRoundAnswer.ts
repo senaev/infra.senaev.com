@@ -1,8 +1,9 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
-import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
+
+import { jsonErrorPosition } from '../llm/jsonErrorPosition';
 
 /**
  * The answer of a job search round, as step 5 of the "LLM Job Search Playbook" note asks for it.
@@ -192,17 +193,6 @@ export function toJobSearchRoundAnswer(json: unknown): JobSearchRoundAnswer {
         },
         broken: readOptionalString(json, 'broken'),
     };
-}
-
-/**
- * Where `JSON.parse` failed, e.g. "at position 27 (line 2 column 3)". Only this part of its message:
- * the rest can quote the answer, and the reason is logged.
- */
-function jsonErrorPosition(error: unknown): string | undefined {
-    const message = stringifyUnknownError(error);
-    const start = message.indexOf('at position ');
-
-    return start === -1 ? undefined : message.slice(start);
 }
 
 /** The structured answer, or the reason why the text is not one. */
