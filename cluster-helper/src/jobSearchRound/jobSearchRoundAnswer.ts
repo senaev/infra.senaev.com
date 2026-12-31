@@ -29,14 +29,14 @@ export type JobSearchRoundAnswer = {
     broken: string | undefined;
 };
 
-/** The agent that ran the round: Claude Code, or Codex when the Claude limit is used up. */
-export type JobSearchRoundEngine = 'Claude Code' | 'Codex';
-
-/** A run of the round: its start time in UTC, `YYYY-MM-DD` and `HH:MM`, and its engine. */
+/**
+ * A run of the round: its start time in UTC, `YYYY-MM-DD` and `HH:MM`, and its engine, the name of
+ * the LLM provider that answered.
+ */
 export type JobSearchRoundRun = {
     date: string;
     time: string;
-    engine: JobSearchRoundEngine;
+    engine: string;
 };
 
 function stringSchema(description: string) {
@@ -151,7 +151,8 @@ function extractJson(text: string): string {
     return trimmed.slice(firstLineEnd + 1, closingFence);
 }
 
-function toAnswer(json: unknown): JobSearchRoundAnswer {
+/** The answer in the parsed JSON of the round. Throws, naming the field, when it does not match the schema. */
+export function toJobSearchRoundAnswer(json: unknown): JobSearchRoundAnswer {
     if (!isObject(json)) {
         throw new InvalidAnswerError('the answer must be a JSON object');
     }
@@ -219,7 +220,7 @@ export function parseJobSearchRoundAnswer(text: string): { answer: JobSearchRoun
     }
 
     try {
-        return { answer: toAnswer(json) };
+        return { answer: toJobSearchRoundAnswer(json) };
     } catch (error) {
         if (error instanceof InvalidAnswerError) {
             return { error: error.message };

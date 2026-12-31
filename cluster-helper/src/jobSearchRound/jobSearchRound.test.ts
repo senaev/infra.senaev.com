@@ -2,11 +2,10 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
+import type { LlmProvider } from '../llm/llmProviders';
+
 import { createJobSearchRound, createJobSearchRoundPrompt } from './jobSearchRound';
-import {
-    JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA, type JobSearchRoundEngine,
-} from './jobSearchRoundAnswer';
-import type { PromptApi, PromptApiResult } from './promptApi';
+import { JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA } from './jobSearchRoundAnswer';
 
 vi.mock('../logger', () => {
     return {
@@ -48,32 +47,29 @@ function createMessage(engine: string) {
     ].join('\n\n');
 }
 
-const MESSAGE = createMessage('Claude Code');
+const PROMPT = createJobSearchRoundPrompt({
+    date: '2026-12-04',
+    time: '04:00',
+});
 
-function createRequest(engine: JobSearchRoundEngine) {
-    return {
-        prompt: createJobSearchRoundPrompt({
-            date: '2026-12-04',
-            time: '04:00',
-            engine,
-        }),
-        jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
-        toolsEnabled: true,
-    };
-}
-
-const REQUEST = createRequest('Claude Code');
-
-const claude = vi.fn<PromptApi>();
-const codex = vi.fn<PromptApi>();
+const claude = {
+    name: 'Claude Code',
+    requestJson: vi.fn<LlmProvider['requestJson']>(),
+};
+const codex = {
+    name: 'Codex',
+    requestJson: vi.fn<LlmProvider['requestJson']>(),
+};
 const sendTelegramMessage = vi.fn<(text: string) => Promise<unknown>>();
 const addToRecommendationsLog = vi.fn<(report: { date: string; time: string; text: string }) => Promise<void>>();
 const notify = vi.fn<(text: string) => Promise<unknown>>();
 
 function createRound() {
     return createJobSearchRound({
-        claude,
-        codex,
+        providers: [
+            claude,
+            codex,
+        ],
         targets: {
             sendTelegramMessage,
             addToRecommendationsLog,
@@ -89,18 +85,11 @@ async function runRound() {
     await round.start();
 }
 
-const OK: PromptApiResult = {
-    ok: true,
-    result: ANSWER,
-};
-
-const ANY_SIGNAL = expect.any(AbortSignal);
-
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-04T04:00:12Z'));
-    claude.mockReset().mockResolvedValue(OK);
-    codex.mockReset().mockResolvedValue(OK);
+    claude.requestJson.mockReset().mockResolvedValue(ANSWER);
+    codex.requestJson.mockReset().mockResolvedValue(ANSWER);
     sendTelegramMessage.mockReset().mockResolvedValue({ message_id: 1 });
     addToRecommendationsLog.mockReset().mockResolvedValue(undefined);
     notify.mockReset().mockResolvedValue(undefined);
@@ -111,83 +100,76 @@ afterEach(() => {
 });
 
 describe('createJobSearchRoundPrompt', () => {
-    it('gives the time and the engine of the round and the answer format', () => {
-        expect(REQUEST.prompt).toBe(`Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now 2026-12-04 04:00 UTC. This round runs in Claude Code.\n\n${JOB_SEARCH_ROUND_ANSWER_FORMAT}`);
+    it('gives the time of the round and the answer format, the same for every provider', () => {
+        expect(PROMPT).toBe(`Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now 2026-12-04 04:00 UTC.\n\n${JOB_SEARCH_ROUND_ANSWER_FORMAT}`);
     });
 });
 
 describe('createJobSearchRound', () => {
-    it('runs the prompt with the answer schema in Claude Code and delivers the formatted answer', async () => {
+    it('runs the prompt with tools and the answer schema in the first provider and delivers the formatted answer', async () => {
         await runRound();
 
-        expect(claude).toHaveBeenCalledExactlyOnceWith(REQUEST, ANY_SIGNAL);
-        expect(codex).not.toHaveBeenCalled();
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(MESSAGE);
+        const message = createMessage('Claude Code');
+        const anySignal = expect.any(AbortSignal);
+
+        expect(claude.requestJson).toHaveBeenCalledExactlyOnceWith({
+            messages: [
+                {
+                    role: 'user',
+                    content: PROMPT,
+                },
+            ],
+            jsonSchema: {
+                name: 'job_search_round_answer',
+                schema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
+            },
+            timeoutMs: 61 * 60 * 1000,
+            toolsEnabled: true,
+            signal: anySignal,
+        });
+        expect(codex.requestJson).not.toHaveBeenCalled();
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(message);
         expect(addToRecommendationsLog).toHaveBeenCalledExactlyOnceWith({
             date: '2026-12-04',
             time: '04:00',
-            text: MESSAGE,
+            text: message,
         });
         expect(notify).not.toHaveBeenCalled();
     });
 
-    it('runs the prompt in Codex when the Claude limit is used up', async () => {
-        claude.mockResolvedValue({
-            ok: false,
-            message: 'You\'ve hit your weekly limit',
-            limitReached: true,
-        });
+    it('runs the round in the next provider on any failure, and puts the failure on top of the message', async () => {
+        claude.requestJson.mockRejectedValue(new Error('not logged in'));
 
         await runRound();
 
-        const codexRequest = createRequest('Codex');
         const codexMessage = createMessage('Codex');
 
-        expect(codex).toHaveBeenCalledExactlyOnceWith(codexRequest, ANY_SIGNAL);
-        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(codexMessage);
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(`⚠️ Claude Code failed: not logged in\n\n${codexMessage}`);
+        expect(notify).not.toHaveBeenCalled();
     });
 
-    it('does not switch to Codex on another Claude error, and reports it', async () => {
-        claude.mockResolvedValue({
-            ok: false,
-            message: 'not logged in',
-            limitReached: false,
-        });
+    it('runs the round in the next provider when the answer does not match the schema', async () => {
+        claude.requestJson.mockResolvedValue('{}');
 
         await runRound();
 
-        expect(codex).not.toHaveBeenCalled();
+        const codexMessage = createMessage('Codex');
+
+        expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(`⚠️ Claude Code failed: "apply" must be an object\n\n${codexMessage}`);
+    });
+
+    it('reports the error of each provider when all of them fail', async () => {
+        claude.requestJson.mockRejectedValue(new Error('not logged in'));
+        codex.requestJson.mockRejectedValue(new Error('usage limit'));
+
+        await runRound();
+
         expect(sendTelegramMessage).not.toHaveBeenCalled();
-        expect(notify).toHaveBeenCalledExactlyOnceWith('⚠️ Failed to run the job search round: Claude Code: not logged in');
+        expect(notify).toHaveBeenCalledExactlyOnceWith('⚠️ Failed to run the job search round: Claude Code: not logged in; Codex: usage limit');
     });
 
-    it('reports a Codex failure after the Claude limit', async () => {
-        claude.mockResolvedValue({
-            ok: false,
-            message: 'usage limit',
-            limitReached: true,
-        });
-        codex.mockResolvedValue({
-            ok: false,
-            message: 'You\'ve hit your usage limit',
-            limitReached: true,
-        });
-
-        await runRound();
-
-        expect(notify).toHaveBeenCalledExactlyOnceWith('⚠️ Failed to run the job search round: Claude Code: the limit is used up. Codex: You\'ve hit your usage limit');
-    });
-
-    it('reports a failed request and a partial delivery', async () => {
-        claude.mockRejectedValue(new Error('connect ECONNREFUSED'));
-
-        await runRound();
-
-        expect(notify).toHaveBeenCalledExactlyOnceWith('⚠️ Failed to run the job search round: connect ECONNREFUSED');
-
-        claude.mockResolvedValue(OK);
+    it('reports a partial delivery', async () => {
         addToRecommendationsLog.mockRejectedValue(new Error('obsidian-sync is down'));
-        notify.mockClear();
 
         await runRound();
 
@@ -196,9 +178,9 @@ describe('createJobSearchRound', () => {
     });
 
     it('runs one round at a time', async () => {
-        const run = Promise.withResolvers<PromptApiResult>();
+        const run = Promise.withResolvers<string>();
 
-        claude.mockReturnValue(run.promise);
+        claude.requestJson.mockReturnValue(run.promise);
 
         const round = createRound();
         const first = round.start();
@@ -207,7 +189,7 @@ describe('createJobSearchRound', () => {
         expect(first).toBeInstanceOf(Promise);
         expect(second).toBeUndefined();
 
-        run.resolve(OK);
+        run.resolve(ANSWER);
         await first;
         expect(sendTelegramMessage).toHaveBeenCalledOnce();
 
@@ -217,9 +199,9 @@ describe('createJobSearchRound', () => {
         await next;
     });
 
-    it('on stop, aborts the running round and reports it once', async () => {
-        claude.mockImplementation((_prompt, signal) => new Promise((_resolve, reject) => {
-            signal.addEventListener('abort', () => reject(signal.reason));
+    it('on stop, aborts the running round, asks no other provider and reports it once', async () => {
+        claude.requestJson.mockImplementation(({ signal }) => new Promise((_resolve, reject) => {
+            signal?.addEventListener('abort', () => reject(signal.reason));
         }));
 
         const round = createRound();
@@ -227,6 +209,7 @@ describe('createJobSearchRound', () => {
         round.start();
         await round.stop();
 
+        expect(codex.requestJson).not.toHaveBeenCalled();
         expect(notify).toHaveBeenCalledExactlyOnceWith('⚠️ The job search round was stopped by a restart of cluster-helper. The next one starts on schedule, or start it in n8n.');
         expect(sendTelegramMessage).not.toHaveBeenCalled();
     });

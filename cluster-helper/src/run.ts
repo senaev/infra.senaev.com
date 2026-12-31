@@ -211,8 +211,21 @@ export async function run(): Promise<void> {
     subscribeShutdown(() => alertingHeartbeatMonitor.stop());
 
     const jobSearchRound = createJobSearchRound({
-        claude: claudePromptApi,
-        codex: codexPromptApi,
+        // The default models of the agents; Codex answers when Claude Code fails.
+        providers: [
+            createPromptApiLlmProvider({
+                name: 'Claude Code',
+                promptApi: claudePromptApi,
+                model: undefined,
+                reasoningEffort: undefined,
+            }),
+            createPromptApiLlmProvider({
+                name: 'Codex',
+                promptApi: codexPromptApi,
+                model: undefined,
+                reasoningEffort: undefined,
+            }),
+        ],
         targets: {
             sendTelegramMessage: (text) => sendTelegramMessage({
                 text,

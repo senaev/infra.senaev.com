@@ -110,6 +110,6 @@ describe('createPromptApiLlmProvider', () => {
 
         const answer = provider.requestJson(REQUEST);
 
-        await expect(answer).rejects.toThrow('codex failed: Another prompt is running');
+        await expect(answer).rejects.toThrow('Another prompt is running');
     });
 });
