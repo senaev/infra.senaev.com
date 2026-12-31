@@ -189,6 +189,19 @@ describe('transcribeWithGemini', () => {
         expect(sentBody(1).model).toBe('gemini-3.5-transcribe');
     });
 
+    it('retries when the body of a successful answer breaks off', async () => {
+        const brokenOff = new Response('{"status":', { status: 200 });
+        const completed = jsonResponse(200, INTERACTION);
+
+        fetchMock.mockResolvedValueOnce(brokenOff).mockResolvedValueOnce(completed);
+
+        const { result } = transcribe();
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        await expect(result).resolves.toHaveLength(3);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     it('fails with the message of a client error, without retrying', async () => {
         const invalid = errorResponse(400, 'Unable to process input');
 

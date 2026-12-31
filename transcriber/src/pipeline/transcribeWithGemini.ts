@@ -143,8 +143,9 @@ export async function transcribeWithGemini({
                     AbortSignal.timeout(REQUEST_TIMEOUT_MS),
                 ]),
             });
-            // Read here too: the connection can drop while the body arrives.
-            body = await response.json().catch(() => undefined);
+            // Read here too, so a connection that drops while the body arrives is retried. The body
+            // of an error answer may be no JSON at all; its status is enough then.
+            body = response.ok ? await response.json() : await response.json().catch(() => undefined);
         } catch (error) {
             execution.throwIfAborted();
             if (failureRetries >= MAX_FAILURE_RETRIES) {
