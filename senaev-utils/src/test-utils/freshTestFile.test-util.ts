@@ -13,3 +13,26 @@ vi.restoreAllMocks();
 vi.useRealTimers();
 vi.unstubAllEnvs();
 vi.unstubAllGlobals();
+
+// Timers that the previous file left, for example those of lru-cache, which removes old entries
+// one second later. Such a timer fires during a later file and can add a timer to its fake clock.
+const worker = globalThis as typeof globalThis & { timersOfTestFile?: NodeJS.Timeout[] };
+
+if (worker.timersOfTestFile === undefined) {
+    const timers: NodeJS.Timeout[] = [];
+
+    worker.timersOfTestFile = timers;
+    worker.setTimeout = new Proxy(worker.setTimeout, {
+        apply: (realSetTimeout, thisArgument, args) => {
+            const timer = Reflect.apply(realSetTimeout, thisArgument, args) as NodeJS.Timeout;
+
+            timers.push(timer);
+
+            return timer;
+        },
+    });
+}
+
+for (const timer of worker.timersOfTestFile.splice(0)) {
+    clearTimeout(timer);
+}
