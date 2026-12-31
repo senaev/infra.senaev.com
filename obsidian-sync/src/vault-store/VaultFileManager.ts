@@ -326,6 +326,11 @@ export class VaultFileManager {
         });
     }
 
+    /** For files that another program changed on the disk: the next read of each one reads the disk. */
+    public forgetContents(paths: readonly RelativePath[]): void {
+        paths.forEach((path) => this.fileCache.forget(path));
+    }
+
     /**
      * Saves a file that a device sent, with its times. `expectedHash` is `null` for a new file. Fails like `write`.
      */
@@ -440,7 +445,7 @@ export class VaultFileManager {
             });
         } catch (error) {
             // The write could be based on an old copy: the caller must read the disk before a retry.
-            paths.forEach((path) => this.fileCache.forget(path));
+            this.forgetContents(paths);
             throw error;
         }
     }
@@ -503,7 +508,7 @@ export class VaultFileManager {
         }
     }
 
-    /** Always reads the disk: a write based on the memory could overwrite a change by `ob`. */
+    /** Fails with `conflict` when the current contents, from the memory or else from the disk, have another hash. */
     private async readExpectedVersion({
         path, execution, expectedHash,
     }: FileTarget & { expectedHash: string }): Promise<{ absolutePath: AbsolutePath; stats: Stats }> {
@@ -516,7 +521,7 @@ export class VaultFileManager {
                 return {
                     absolutePath: currentPath,
                     stats: currentStats,
-                    bytes: await readFileBytes(currentPath, execution, Infinity),
+                    bytes: this.fileCache.get(path) ?? await readFileBytes(currentPath, execution, Infinity),
                 };
             },
         });

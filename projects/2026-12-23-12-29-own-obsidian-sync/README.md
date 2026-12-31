@@ -3,8 +3,7 @@
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
 **Status:** all devices use our sync since 2026-12-31, and stage 7 is in progress. `ob` is removed from the service
-(7.1), so the sections about the time while `ob` runs describe the past. The rules that are left of it stay in
-the code until 7.3. Every case that the engine must handle is in
+(7.1), so the sections about the time while `ob` runs describe the past. Every case that the engine must handle is in
 [2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 **Start here:** [how the sync works](../../senaev-utils/src/obsidianSync/README.md), a short description next to the
@@ -165,14 +164,15 @@ It could not start earlier: `ob` was another program and did not take our locks.
 
 ### Memory cache, inside the store
 
-This is the final state. While `ob` runs, the stricter rules of the next section apply.
+Works this way since step 7.3b. [While `ob` ran](#while-ob-still-runs), the rules were stricter.
 
 1. **Read:** if the file is in memory, return it. Otherwise read the disk, keep it, return it.
 2. **Write:** compare with the current contents, as in a read. If nothing changed, do not write.
    Otherwise write the disk first (atomically), then the memory, and only then answer. So a crash
    never loses a write that was confirmed.
 3. **A file leaves memory one day after its last read or write.** Each use restarts the day. A
-   restart of the container empties the cache, and it fills again on use.
+   restart of the container empties the cache, and it fills again on use. A file leaves it at once when the
+   [check of the disk](#the-disk-is-compared-with-the-index) finds a difference in it.
 4. **Memory limit: 256 MB** in total; over it, the least recently used files leave first. A file over
    10 MB is streamed from the disk and never cached. The whole vault is 70 MB, so in practice only
    the one-day rule works; the limit protects the node, because file size is now unlimited.
@@ -191,6 +191,8 @@ complete: it has no age and no limit. It is filled at start by the comparison of
 (3.1), and each write updates it.
 
 ### While `ob` still runs
+
+Not valid any more, kept as the reason for the steps 7.1–7.3.
 
 `ob` and our sync work in `/vault` in parallel until the last device has moved, so the memory cannot be
 trusted for long. Until then:
@@ -521,15 +523,16 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   before and after the reading is deleted. Before 7.3: a wrong copy in the memory would then stay for a day.
 - [ ] 7.3 The memory and the checks of the disk without `ob`:
   - [x] 7.3a The check of the whole disk every hour, with its alert, instead of the scan every 5 seconds.
-  - [ ] 7.3b Files stay in memory for one day, and writes use the memory. A file with a difference leaves the memory.
+  - [x] 7.3b Files stay in memory for one day, and writes use the memory. A file with a difference leaves the memory.
   - [ ] 7.3c The check of a file at each read from the disk (H8), with the same alert.
 - [ ] 7.4 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
 - [x] 7.5 The owner cancels the subscription (not a pull request).
 
 ## Risks
 
-- **An old copy in memory** would be served and then written over a newer file. So while `ob` runs, a
-  file stays in memory for 1 second and a write never trusts the memory. One day starts only in 7.3.
+- **An old copy in memory** would be served and then written over a newer file. Only the service writes to `/vault`,
+  so this needs an edit by hand on the node. The hourly check finds it and raises the alert, but a write before the check
+  overwrites the edit.
 - **Two syncs write to `/vault` during stage 5.** A mass deletion by one would reach the devices of the
   other. The way back is the Git backup. A restore from it is not tested in this project.
 - **A deletion on a device is always trusted.** If a device loses files without the user, they are deleted

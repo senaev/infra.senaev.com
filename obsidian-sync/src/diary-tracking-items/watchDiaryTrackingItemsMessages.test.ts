@@ -80,8 +80,10 @@ function notePath(date: DateString): string {
 /** Writes the daily note of `date` again, so its modification time changes. */
 async function write(date: DateString, content: string): Promise<void> {
     const absolutePath = notePath(date);
+    const relativePath = dailyNotePath(date);
 
     await writeFile(absolutePath, content, 'utf8');
+    vault?.config.files.forgetContents([relativePath]);
 }
 
 function change(date: DateString): Promise<void> {

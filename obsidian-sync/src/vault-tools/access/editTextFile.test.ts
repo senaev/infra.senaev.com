@@ -1,5 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { withCommandExecution } from 'senaev-utils/src/commands/test-utils/withCommandExecution.test-util';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import {
@@ -70,10 +71,19 @@ describe('editTextFile', () => {
 
     it('keeps a change that is saved while the edit runs', async () => {
         vault = await createTestVault({ 'a.md': 'one' });
-        const filePath = vault.path('a.md');
 
         const result = await edit('one', async () => {
-            await writeFile(filePath, 'saved meanwhile');
+            await vault.config.files.write({
+                writes: [
+                    {
+                        operation: 'replace',
+                        path: 'a.md',
+                        content: Buffer.from('saved meanwhile'),
+                        expectedHash: hashContent('one'),
+                    },
+                ],
+                execution: createCommandExecution(),
+            });
 
             return 'edited';
         });

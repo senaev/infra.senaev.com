@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { writeFileSync } from 'node:fs';
 
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { OperationManager } from 'senaev-utils/src/operations/OperationManager';
@@ -68,68 +67,6 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
 
         await expect(withCommandExecutionResult).rejects.toThrow('cancelled');
         expect(reading.mock.calls.length).toBeLessThan(notes.length);
-    });
-
-    it('preserves a source edited by an external writer after the target was published', async () => {
-        vault = await createTestVault({ 'Source.md': 'original' });
-        hooks.afterPublish = () => {
-            const sourcePath = vault.path('Source.md');
-
-            return writeFileSync(sourcePath, 'external edit');
-        };
-
-        const moveResult = moveTool(vault.config, {
-            path: 'Source.md',
-            newPath: 'Target.md',
-        });
-
-        await expect(moveResult).rejects.toMatchObject({ code: 'conflict' });
-        const sourcePath = vault.path('Source.md');
-        const sourceContents = await readFile(sourcePath, 'utf8');
-
-        expect(sourceContents).toBe('external edit');
-        const targetPath = vault.path('Target.md');
-        const targetContents = await readFile(targetPath, 'utf8');
-
-        expect(targetContents).toBe('original');
-    });
-
-    it('preserves a backlink edited externally after target publication and reports the partial move', async () => {
-        vault = await createTestVault({
-            'Source.md': 'original',
-            'Backlink.md': '[[Source]]',
-        });
-        const changedPaths = new Set<string>();
-
-        hooks.afterPublish = () => {
-            const backlinkPath = vault.path('Backlink.md');
-
-            return writeFileSync(backlinkPath, '[[Source]]\nexternal edit');
-        };
-
-        const withCommandExecutionResult = withCommandExecution({
-            signal: new AbortController().signal,
-            changedPaths,
-            log: () => {},
-        }, (execution: CommandExecution) => moveTool(vault.config, {
-            path: 'Source.md',
-            newPath: 'Target.md',
-        }, execution));
-
-        await expect(withCommandExecutionResult).rejects.toMatchObject({ code: 'conflict' });
-        const backlinkPath = vault.path('Backlink.md');
-        const backlinkContents = await readFile(backlinkPath, 'utf8');
-
-        expect(backlinkContents).toBe('[[Source]]\nexternal edit');
-        const sourcePath = vault.path('Source.md');
-        const sourceContents = await readFile(sourcePath, 'utf8');
-
-        expect(sourceContents).toBe('original');
-        const targetPath = vault.path('Target.md');
-        const targetContents = await readFile(targetPath, 'utf8');
-
-        expect(targetContents).toBe('original');
-        expect([...changedPaths]).toEqual(['Target.md']);
     });
 
     it('reports an atomically published move target after cancellation and preserves the source and backlinks', async () => {

@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-31 — Files stay in memory for one day (7.3b)
+
+A file leaves the memory one day after its last use, not one second after it was read. A write compares with the memory
+too, and reads the disk only when the file is not in memory. When the check of the disk finds a difference in a file,
+the file leaves the memory.
+
+So an edit by another program is overwritten if a write comes before the next check. The two tests that kept such an
+edit in the middle of a move are deleted: only the service writes to the vault, and its writes wait for each other or
+fail. The tests of edits at the same time now save the other edit through the store, as a device does.
+
 ## 2026-12-31 — The subscription is cancelled (7.5)
 
 The owner stopped the renewal of the Obsidian Sync subscription, and removed the secrets of `ob` from Vault.
