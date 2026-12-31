@@ -498,8 +498,11 @@ sync working. A stage starts when the one before it works in production.
     - [x] A line when everything is synced.
   - [x] 4.1c Names that Android forbids: the server checks all names, with an alert. The plugin does not skip them.
   - [x] 4.1d A device downloads five files at once, for a faster first sync.
-- [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
-  as handled.
+- [ ] 4.2 `.obsidian/`:
+  - [x] 4.2a On the first sync of a device, the settings of the server win.
+  - [ ] 4.2b The plugin reads and writes the files in this folder. Obsidian does not list them as files of the vault.
+  - [ ] 4.2c The plugin syncs them, and looks for changes on a timer. Each device must ask for every path once: until
+    then it skips these changes, but counts them as handled.
 - [ ] 4.3 The public route and the token.
   - [x] 4.3a The server checks the token, with a metric and an alert. The requests are still not registered in the
     service.

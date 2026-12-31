@@ -29,6 +29,10 @@ const THEME_FILES = new Set([
 /** BRAT updates it on each device: a broken build that syncs itself could stop the sync everywhere. */
 const OWN_PLUGIN = 'senaev-personal-tools';
 
+export function isInSettingsFolder(path: RelativePath): boolean {
+    return path.startsWith(`${SETTINGS_FOLDER}/`);
+}
+
 function isIgnoredName(name: string): boolean {
     return name === 'node_modules' || name.startsWith('.');
 }

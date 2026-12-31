@@ -138,7 +138,8 @@ The rule for all files: compare both versions with the last synced one, and keep
 | A file on one side, a folder on the other | The file becomes `… (Conflicted copy)` |
 
 The first sync of a device is an exception: it has no last synced state, and its files can be very old. If a file
-differs, the newer one wins, without a merge and without a copy.
+differs, the newer one wins, without a merge and without a copy. In `.obsidian/` the server version always wins: the
+default settings of a new vault are newer than the real ones and would replace them on every device.
 
 ## How two texts are merged
 
