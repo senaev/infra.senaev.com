@@ -178,7 +178,7 @@ A move is a delete and a create.
 | H11 | The service stopped after a deletion in the index, before the disk | The file is accepted as new: the deletion is undone |
 | H12 | A deleted path has a file, also with the same contents | Accepted as a new file |
 | H13 | The index is empty or missing, the disk is full | Every file is added, a new state ID |
-| H14 | While `ob` runs, a file disappears | A deletion, logged, no alert |
-| H15 | While `ob` runs, a file is missing at start | Lost, as H2, no alert |
+| H14 | While `ob` runs, a file disappears | Not possible any more: `ob` is removed |
+| H15 | While `ob` runs, a file is missing at start | Not possible any more: `ob` is removed |
 | H16 | A device uploads a lost file | Accepted as a new file |
 | H17 | No log line or alert has contents of a file, and the alert has no paths | |

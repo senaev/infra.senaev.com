@@ -12,7 +12,7 @@ import {
 import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
-import { checkDisk, type DiskCheckType } from './checkDisk';
+import { checkDisk } from './checkDisk';
 import type { DiskDifference } from './findDiskDifferences';
 import { ServerIndex } from './ServerIndex';
 
@@ -38,9 +38,8 @@ describe('checkDisk', () => {
         }).createFileManagerForSource('sync');
     }
 
-    function check(type: DiskCheckType, files = createFiles()): Promise<DiskDifference[]> {
+    function check(files = createFiles()): Promise<DiskDifference[]> {
         return checkDisk({
-            type,
             index,
             files,
             execution: createCommandExecution(),
@@ -78,7 +77,7 @@ describe('checkDisk', () => {
         const emptyFolder = vault.path('empty');
 
         await mkdir(emptyFolder);
-        await check('full');
+        await check();
     });
 
     afterEach(async () => {
@@ -99,65 +98,30 @@ describe('checkDisk', () => {
         });
     });
 
-    it('H5: finds other contents with the same size and time only in a full check', async () => {
+    it('H5: finds other contents with the same size and time', async () => {
         await writeNote('two', TIME);
-        await check('quick');
 
-        const namesAfterQuickCheck = getEntryNames();
-
-        await check('full');
-
-        const namesAfterFullCheck = getEntryNames();
-        const oldHash = hashContent('one');
-        const newHash = hashContent('two');
-
-        expect(namesAfterQuickCheck['note.md']).toBe(oldHash);
-        expect(namesAfterFullCheck['note.md']).toBe(newHash);
-    });
-
-    it('reads only the changed files in a quick check', async () => {
-        const files = createFiles();
-        const readPart = vi.spyOn(files, 'readPart');
-        const newTime = new Date('2026-01-02T03:04:06Z');
-
-        await writeNote('two', newTime);
-
-        const differences = await check('quick', files);
+        const differences = await check();
         const differentPaths = differences.map(({ path }) => path);
         const names = getEntryNames();
-        const readPaths = readPart.mock.calls.map(([{ path }]) => path);
         const newHash = hashContent('two');
 
-        expect(names['note.md']).toBe(newHash);
-        expect(readPaths).toEqual(['note.md']);
         expect(differentPaths).toEqual(['note.md']);
+        expect(names['note.md']).toBe(newHash);
     });
 
-    it.each<{ type: DiskCheckType; expected: string | undefined; isNewState: boolean }>([
-        {
-            type: 'full',
-            expected: undefined,
-            isNewState: true,
-        },
-        {
-            type: 'quick',
-            expected: 'deleted',
-            isNewState: false,
-        },
-    ])('H2, H14: takes a missing file as $expected in a $type check', async ({
-        type, expected, isNewState,
-    }) => {
+    it('H2: forgets a missing file and takes a new state ID', async () => {
         const before = index.getLastChange();
         const notePath = vault.path('note.md');
 
         await rm(notePath);
-        await check(type);
+        await check();
 
         const after = index.getLastChange();
         const names = getEntryNames();
 
-        expect(names['note.md']).toBe(expected);
-        expect(after.stateId !== before.stateId).toBe(isNewState);
+        expect(names['note.md']).toBeUndefined();
+        expect(after.stateId).not.toBe(before.stateId);
     });
 
     it('H7: changes nothing when a folder cannot be read', async () => {
@@ -175,7 +139,7 @@ describe('checkDisk', () => {
             ],
         });
 
-        const checking = check('full', files);
+        const checking = check(files);
 
         await expect(checking).rejects.toThrow('Could not read the folder "folder"');
 
@@ -199,7 +163,7 @@ describe('checkDisk', () => {
 
             return result;
         });
-        await check('full', files);
+        await check(files);
 
         const after = index.getLastChange();
         const rowAfterCheck = index.getRow('note.md');

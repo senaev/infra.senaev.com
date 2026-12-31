@@ -808,10 +808,7 @@ export class VaultFileManager {
         }
     }
 
-    /**
-     * `stats` must be of the contents with this `hash`, not read after the write: `ob` can already have
-     * changed the file again, and with its time in the index the quick checks would miss that change.
-     */
+    /** `stats` must be of the contents with this `hash`. */
     private saveToIndex({
         path, hash, stats, deviceTimes,
     }: {

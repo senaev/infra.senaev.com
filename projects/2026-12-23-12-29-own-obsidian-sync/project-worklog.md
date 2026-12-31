@@ -1,5 +1,18 @@
 # Worklog
 
+## 2026-12-31 — The subscription is cancelled (7.5)
+
+The owner stopped the renewal of the Obsidian Sync subscription, and removed the secrets of `ob` from Vault.
+
+## 2026-12-31 22:15 — The disk is checked every hour, not every 5 seconds (7.3a)
+
+7.3 is split into three parts. In the first one, the service reads all files at start and then every hour. After a
+failed check it tries again in 5 seconds. A missing file is now always lost, never deleted, because the service saves a
+deletion to the index first.
+
+Every difference is an incident now, so it raises an alert. Before this change there were none since 17:06, when `ob`
+stopped syncing the settings.
+
 ## 2026-12-31 21:40 — Reading locks the file too (7.2)
 
 Reads of one file run together; a read and a write of it wait for each other. A second write still fails at once. The

@@ -187,6 +187,19 @@ spec:
           annotations:
             summary: "The sync server cannot compare the vault with its index for 10 minutes"
             description: "A file that is lost or damaged on the disk of the server is not noticed. The error is in the logs of obsidian-sync."
+        # Not `increase`: it skips the first value of a counter when it is large, as after a check at start that finds many
+        # lost files.
+        - alert: obsidian-sync-disk-differences
+          expr: |
+            sum by (kind) (
+              increase_pure(obsidian_sync_disk_differences_total{namespace="{{ .Release.Namespace }}"}[10m])
+            ) > 0
+          labels:
+            severity: warning
+            route: senaev-com-alerts
+          annotations:
+            summary: "The disk of the sync server differs from its index: {{`{{ $labels.kind }}`}}, files and folders: {{`{{ $value }}`}}"
+            description: "Only the service writes to the vault, so this is a lost or damaged file, or a change by hand. The devices send a missing file again, and get a new or changed one. The paths are in the logs of obsidian-sync."
     - name: node-connectivity
       rules:
         # No node gets an answer to its Tailscale pings to firstvds. Replayed over 60 days: true for

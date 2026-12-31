@@ -8,32 +8,21 @@ import { readDiskEntries } from './readDiskEntries';
 import type { ServerIndex } from './ServerIndex';
 
 /**
- * - `full` reads the contents of every file, and a missing file is lost: the devices must send it again.
- * - `quick` finds the changes that `ob` makes while it runs: it reads only the files with another size or modification
- *   time, and a missing file is deleted.
- */
-export type DiskCheckType = 'full' | 'quick';
-
-/**
- * Makes the index the same as the disk. Fails and changes nothing when the disk cannot be read, or when a file with a
- * difference is being written now. The next check tries again. Returns the differences that were there.
+ * Reads the contents of every file, and makes the index the same as the disk. Fails and changes nothing when the disk
+ * cannot be read, or when a file with a difference is being written now. The next check tries again. Returns the
+ * differences that were there.
  */
 export async function checkDisk({
-    type, index, files, execution,
+    index, files, execution,
 }: {
-    type: DiskCheckType;
     index: ServerIndex;
     files: VaultFileManager;
     execution: CommandExecution;
 }): Promise<DiskDifference[]> {
     const indexRows = index.getAllRows();
-    const trustedRows = type === 'full' ? [] : indexRows;
     const diskEntries = await readDiskEntries({
         files,
-        knownEntries: new Map(trustedRows.map(({ path, entry }) => [
-            path,
-            entry,
-        ])),
+        knownEntries: new Map(),
         execution,
     });
     const paths = findDiskDifferences({
@@ -64,7 +53,6 @@ export async function checkDisk({
             acceptDiskDifferences({
                 index,
                 differences,
-                missingFileMeaning: type === 'full' ? 'lost' : 'deleted',
             });
 
             return differences;
