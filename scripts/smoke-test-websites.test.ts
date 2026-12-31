@@ -22,6 +22,9 @@ const SHORT_LINK = {
     location: 'https://senaev.com/cv',
 };
 
+// The sync of the vault: hetzner Traefik → obsidian-sync, which asks for a token.
+const VAULT_SYNC = 'https://api.senaev.com/obsidian-sync/changes?device=smoke-test';
+
 const REQUEST_TIMEOUT_MS = 15_000;
 
 async function request(url: string): Promise<Response> {
@@ -40,6 +43,12 @@ describe('public websites', () => {
         const response = await request(url);
 
         expect(response.status).toBe(200);
+    });
+
+    it.concurrent(`${VAULT_SYNC} refuses a request without a token`, async () => {
+        const response = await request(VAULT_SYNC);
+
+        expect(response.status).toBe(401);
     });
 
     it.concurrent(`${SHORT_LINK.url} redirects to ${SHORT_LINK.location}`, async () => {

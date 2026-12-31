@@ -11,11 +11,12 @@ import {
     afterAll, beforeAll, describe, expect, it,
 } from 'vitest';
 import {
-    CLUSTER_HELPER, NEXTJS_APP, VMAGENT,
+    CLUSTER_HELPER, NEXTJS_APP, TRAEFIK, VMAGENT,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
+import { ServerIndex } from '../sync-server/ServerIndex';
 import { createSyncMetrics } from '../sync-server/syncMetrics';
 import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 
@@ -85,6 +86,9 @@ let allowedClient: MtlsClient;
 let nextjsAppClient: MtlsClient;
 let otherServiceClient: MtlsClient;
 let vmagentClient: MtlsClient;
+let traefikClient: MtlsClient;
+
+const index = new ServerIndex(':memory:');
 
 beforeAll(async () => {
     const ca = await createTestCa();
@@ -105,7 +109,9 @@ beforeAll(async () => {
 
     await registerVaultServerRoutes(server, {
         store: createTestVaultStore(OBSIDIAN_VAULT_PATH),
+        index,
         syncMetrics: createSyncMetrics(),
+        syncToken: 'secret',
         diaryTrackingItemsWatch: {
             track: () => undefined,
         },
@@ -137,6 +143,11 @@ beforeAll(async () => {
         origin,
         dnsName: VMAGENT,
     });
+    traefikClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: TRAEFIK,
+    });
 });
 
 afterAll(async () => {
@@ -145,8 +156,64 @@ afterAll(async () => {
         otherServiceClient.close(),
         vmagentClient.close(),
         nextjsAppClient.close(),
+        traefikClient.close(),
         server.close(),
     ]);
+    index.close();
+});
+
+describe('sync routes on the same listener', () => {
+    const path = '/obsidian-sync/changes?device=phone';
+    const headers = { authorization: 'Bearer secret' };
+
+    it('serve a device with the token through Traefik', async () => {
+        const response = await traefikClient.fetch(path, { headers });
+
+        expect(response.status).toBe(200);
+    });
+
+    it('refuse a device without the token', async () => {
+        const response = await traefikClient.fetch(path);
+
+        expect(response.status).toBe(401);
+    });
+
+    it('refuse the other services, also with the token', async () => {
+        const responses = await Promise.all([
+            allowedClient.fetch(path, { headers }),
+            vmagentClient.fetch(path, { headers }),
+            nextjsAppClient.fetch(path, { headers }),
+            otherServiceClient.fetch(path, { headers }),
+        ]);
+        const statuses = responses.map((response) => response.status);
+
+        expect(statuses).toEqual([
+            403,
+            403,
+            403,
+            403,
+        ]);
+    });
+
+    it.each([
+        ...PROTECTED_REQUESTS,
+        ...DIARY_TRACKING_ITEMS_REQUESTS,
+        {
+            method: 'GET',
+            path: '/metrics',
+        },
+        {
+            method: 'GET',
+            path: '/?note=anything',
+        },
+    ])('are the only ones for Traefik, also with the token: $method $path', async ({ method, path: otherPath }) => {
+        const response = await traefikClient.fetch(otherPath, {
+            method,
+            headers,
+        });
+
+        expect(response.status).toBe(403);
+    });
 });
 
 describe('protected vault routes', () => {
