@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-31 12:14 — The log says when everything is synced (4.1b)
+
+Asked by the owner. The line comes after a sync that finished everything. Chosen by the agent: it is not repeated until
+something else happens, because a sync also starts each time Obsidian is opened, and mostly finds nothing to do.
+
 ## 2026-12-31 11:50 — The status shows how much is left (4.1b)
 
 The owner downloads the vault to a new test vault on Android and asked to see the progress. The status now shows how

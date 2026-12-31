@@ -34,5 +34,7 @@ export function describeSyncAction(action: ClientSyncAction): string {
 			return `⚠️ Interrupted: ${action.message}`;
 		case 'resumed':
 			return '▶️ Works again';
+		case 'synced':
+			return '☁️ Everything is synced';
 	}
 }
