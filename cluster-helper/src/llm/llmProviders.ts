@@ -10,7 +10,7 @@ export type LlmProvider = {
     requestJson: (request: { messages: ChatMessage[]; jsonSchema: JsonSchemaFormat }) => Promise<string>;
 };
 
-const OPENROUTER_TIMEOUT_MS = 60_000;
+export const OPENROUTER_TIMEOUT_MS = 60_000;
 
 const OPENROUTER_ENDPOINT: ChatCompletionEndpoint = {
     name: 'openrouter',

@@ -409,21 +409,10 @@ there; `values.yaml` lists the current ones.
 
 ### Prompt API
 
-- Claude Code and Codex each serve a prompt API, `POST https://<name>-<component>:8443/run` with
-  `{ "prompt": "..." }` and an optional `jsonSchema` (`claude-code/prompt-api/`, `codex/prompt-api/`).
-  The contract and the route are shared, in `senaev-utils/src/promptApi/`.
-  - It runs the CLI without approvals in `/prompt-api`. When the run ends, it answers with
-    `{ status, result, isError, durationMs, numTurns }`; Claude also adds `costUsd`.
-  - With `jsonSchema`, the CLI makes the answer match the schema (`--json-schema`,
-    `--output-schema`), and `result` is its JSON text.
-  - With `sessionId` (a UUID), the prompt is a new turn of that existing session.
-  - 502 when the run fails, 409 while another run is going on, 60 minutes at most. When the
-    caller drops the request, the run stops.
-  - Behind mTLS, and only cluster-helper may call it; `/health` is on plain HTTP 8081. It starts
-    before the login check, so the readiness probe does not wait for a login.
-- The job search round uses it: n8n calls `POST /job-search/round` of cluster-helper on schedule,
-  and cluster-helper runs the round with the JSON Schema of the answer
-  (`cluster-helper/src/jobSearchRound/`).
+- Claude Code and Codex each serve a prompt API: it runs one prompt in the CLI of the agent and
+  answers with the result (`claude-code/prompt-api/`, `codex/prompt-api/`). The contract and the
+  route are shared, in `senaev-utils/src/promptApi/`.
+- Behind mTLS; only cluster-helper may call it.
 
 ## Telemetry
 
