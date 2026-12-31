@@ -6,9 +6,9 @@ import type { PromptApi } from '../jobSearchRound/promptApi';
 import type { LlmProvider } from './llmProviders';
 
 /**
- * Claude Code or Codex through its prompt API, with no tools: the messages come from outside, so
- * the run can only answer. A busy agent answers 409 at once, and a run longer than `timeoutMs` is
- * stopped: the next provider gets the request.
+ * Claude Code or Codex through its prompt API. Turn the tools on only for a trusted prompt: with
+ * them, the run can read and change files and call MCP servers. A busy agent answers 409 at once,
+ * and a run longer than `timeoutMs` is stopped: the next provider gets the request.
  */
 export function createPromptApiLlmProvider({
     name,
@@ -18,24 +18,25 @@ export function createPromptApiLlmProvider({
 }: {
     name: string;
     promptApi: PromptApi;
-    model: string;
+    /** Undefined runs the default model of the agent. */
+    model: string | undefined;
     reasoningEffort: PromptReasoningEffort | undefined;
 }): LlmProvider {
     return {
         name,
         requestJson: async ({
-            messages, jsonSchema, timeoutMs,
+            messages, jsonSchema, timeoutMs, toolsEnabled, signal,
         }) => {
             const prompt = messages.map(({ role, content }) => `${role}:\n${content}`).join('\n\n');
-            const signal = createAbortSignalWithTimeout(timeoutMs);
+            const runSignal = createAbortSignalWithTimeout(timeoutMs, signal);
             const answer = await promptApi({
                 prompt,
                 jsonSchema: jsonSchema.schema,
                 sessionId: undefined,
                 model,
                 reasoningEffort,
-                toolsEnabled: false,
-            }, signal);
+                toolsEnabled,
+            }, runSignal);
 
             if (!answer.ok) {
                 throw new Error(`${name} failed: ${answer.message}`);

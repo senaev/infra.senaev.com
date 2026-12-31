@@ -12,7 +12,7 @@ const PROVIDER: ChatCompletionEndpoint = {
     maxTokens: 256,
 };
 
-function request(endpoint: ChatCompletionEndpoint = PROVIDER) {
+function requestWithSignal(endpoint: ChatCompletionEndpoint, signal: AbortSignal | undefined) {
     return requestChatCompletion({
         endpoint,
         messages: [
@@ -26,7 +26,12 @@ function request(endpoint: ChatCompletionEndpoint = PROVIDER) {
             schema: { type: 'object' },
         },
         timeoutMs: 1000,
+        signal,
     });
+}
+
+function request(endpoint: ChatCompletionEndpoint = PROVIDER) {
+    return requestWithSignal(endpoint, undefined);
 }
 
 afterEach(() => {
@@ -169,5 +174,33 @@ describe('requestChatCompletion', () => {
 
         await vi.advanceTimersByTimeAsync(1000);
         await assertion;
+    });
+
+    it('aborts the request when the signal of the caller aborts', async () => {
+        const mock = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }));
+
+        vi.stubGlobal('fetch', mock);
+
+        const controller = new AbortController();
+        const stopReason = new Error('stopped');
+        const result = requestWithSignal(PROVIDER, controller.signal);
+
+        controller.abort(stopReason);
+        await expect(result).rejects.toBe(stopReason);
+    });
+
+    it('sends nothing when the signal of the caller has already aborted', async () => {
+        const mock = vi.fn();
+
+        vi.stubGlobal('fetch', mock);
+
+        const stopReason = new Error('stopped');
+        const abortedSignal = AbortSignal.abort(stopReason);
+        const result = requestWithSignal(PROVIDER, abortedSignal);
+
+        await expect(result).rejects.toBe(stopReason);
+        expect(mock).not.toHaveBeenCalled();
     });
 });
