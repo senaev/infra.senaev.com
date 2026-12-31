@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-31 10:35 — The server checks the token (4.3a)
+
+Every sync request needs the token now. The check is inside the function that adds the requests, so they cannot be
+registered without it. A wrong token gets 401 before the body is read. The requests are still not registered in the
+running service.
+
+Chosen by the agent:
+
+- 4.3 comes before 4.1b and 4.2, because the first test in the real Obsidian needs it.
+- The alert comes after more than 5 refused requests in 15 minutes. The log has no token and no address of the request.
+- The planned limit on failed attempts is not here. It waits for the decision of the owner (4.3c).
+
 ## 2026-12-31 10:15 — The sync runs in the plugin (4.1a, last part)
 
 The plugin can sync a vault. The status is in the status bar and in the settings of the plugin.

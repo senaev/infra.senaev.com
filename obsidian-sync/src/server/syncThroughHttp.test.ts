@@ -38,10 +38,11 @@ describe('The client and the server of the sync', () => {
                 const response = await server.inject({
                     method,
                     url,
-                    ...content && {
-                        payload: Buffer.from(content),
-                        headers: { 'content-type': 'application/octet-stream' },
+                    headers: {
+                        authorization: 'Bearer secret',
+                        ...content && { 'content-type': 'application/octet-stream' },
                     },
+                    ...content && { payload: Buffer.from(content) },
                 });
                 const body = new Uint8Array(response.rawPayload);
 
@@ -56,6 +57,7 @@ describe('The client and the server of the sync', () => {
         metrics = createSyncMetrics();
         server = Fastify();
         registerSyncRoutes(server, {
+            token: 'secret',
             index,
             files: new VaultStore({
                 root: vault.root,

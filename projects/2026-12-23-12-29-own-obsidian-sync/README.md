@@ -492,7 +492,12 @@ sync working. A stage starts when the one before it works in production.
   - [ ] 4.1b The command "Open sync log".
 - [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
   as handled.
-- [ ] 4.3 The public route and the token. The owner adds the token to Vault.
+- [ ] 4.3 The public route and the token.
+  - [x] 4.3a The server checks the token, with a metric and an alert. The requests are still not registered in the
+    service.
+  - [ ] 4.3b The owner adds the token to Vault. Then the service registers the requests, and Traefik forwards them.
+  - [ ] 4.3c The limit on failed attempts, if the owner wants it: a random token of 32 bytes cannot be guessed, and the
+    limit can also stop the own devices.
 
 **Before stage 5,** restore a note from the Git backup on the Mac: without old versions on the server, it is
 the only way back after a wrong deletion.

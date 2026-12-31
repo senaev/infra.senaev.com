@@ -11,6 +11,7 @@ import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
 import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
+import { isValidBearerAuthorizationHeader } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 import { deepEqual } from 'senaev-utils/src/utils/Object/deepEqual/deepEqual';
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
@@ -65,7 +66,7 @@ type SyncSources = {
         VaultFileManager,
         'createFolder' | 'deleteFolder' | 'readPart' | 'runWithoutOtherWrites' | 'write' | 'writeFromDevice'
     >;
-    metrics: Pick<SyncMetrics, 'recordConflict' | 'recordContact' | 'recordDelivery' | 'recordRequest'>;
+    metrics: Pick<SyncMetrics, 'recordConflict' | 'recordContact' | 'recordDelivery' | 'recordRequest' | 'recordWrongToken'>;
 };
 
 const SENT_ACTIONS: Record<DeviceChange['type'], SyncRequestAction> = {
@@ -308,7 +309,10 @@ async function saveSentChange({
 }
 
 /** The HTTP side of `SyncApi` from `senaev-utils/src/obsidianSync/SyncApi.ts`. */
-export function registerSyncRoutes(server: Pick<FastifyInstance, 'register'>, sources: SyncSources): void {
+export function registerSyncRoutes(server: Pick<FastifyInstance, 'register'>, { token, ...sources }: SyncSources & {
+    /** It gives access to the whole vault from the internet. */
+    token: string;
+}): void {
     server.register(async (scope) => {
         await scope.register(fastifyCors, {
             origin: OBSIDIAN_ORIGINS,
@@ -317,6 +321,21 @@ export function registerSyncRoutes(server: Pick<FastifyInstance, 'register'>, so
                 'PUT',
                 'DELETE',
             ],
+        });
+        // After CORS, because a browser asks for the permission without the token. Before the body is read.
+        scope.addHook('onRequest', (request, reply, done) => {
+            if (isValidBearerAuthorizationHeader(request.headers.authorization, token)) {
+                done();
+
+                return;
+            }
+
+            sources.metrics.recordWrongToken();
+            logger.warn({ method: request.method }, '⛔ Rejected a sync request with a wrong token');
+            reply.code(401).send({
+                status: 'error',
+                message: 'The sync token is wrong',
+            });
         });
         addRoutes(scope, sources);
     }, { prefix: '/obsidian-sync' });
