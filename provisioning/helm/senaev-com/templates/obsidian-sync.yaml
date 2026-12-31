@@ -83,11 +83,11 @@ spec:
         - name: vault
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.obsidianSync.volumePath }}
-            type: DirectoryOrCreate
+            type: Directory
         - name: sync-state
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.obsidianSync.syncStateVolumePath }}
-            type: DirectoryOrCreate
+            type: Directory
         - name: mtls
           secret:
             secretName: obsidian-sync-tls
