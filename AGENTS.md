@@ -424,6 +424,9 @@ there; `values.yaml` lists the current ones.
 - The job search round uses it: n8n calls `POST /job-search/round` of cluster-helper on schedule,
   and cluster-helper runs the round with the JSON Schema of the answer
   (`cluster-helper/src/jobSearchRound/`).
+- Tricky Dad uses it with `toolsEnabled: false`: Codex, then OpenRouter
+  (`cluster-helper/src/run.ts`). Codex can still read the disk: an accepted risk, see
+  `codex/prompt-api/runCodex.ts`.
 
 ## Telemetry
 
