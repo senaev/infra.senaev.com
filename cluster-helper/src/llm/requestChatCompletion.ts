@@ -1,7 +1,15 @@
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
-import type { LlmProvider } from './llmProviders';
+/** An OpenAI-compatible `/chat/completions` endpoint and the model to ask there. */
+export type ChatCompletionEndpoint = {
+    name: string;
+    url: string;
+    model: string;
+    headers: Record<string, string>;
+    timeoutMs: number;
+    maxTokens: number | null;
+};
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -20,30 +28,30 @@ type ChatCompletionResponse = {
  * response format, and returns the raw message content.
  */
 export async function requestChatCompletion({
-    provider,
+    endpoint,
     messages,
     jsonSchema,
 }: {
-    provider: LlmProvider;
+    endpoint: ChatCompletionEndpoint;
     messages: ChatMessage[];
     jsonSchema: JsonSchemaFormat;
 }): Promise<string> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
-        controller.abort(new Error(`${provider.name} request timed out after ${provider.timeoutMs}ms`));
-    }, provider.timeoutMs);
+        controller.abort(new Error(`${endpoint.name} request timed out after ${endpoint.timeoutMs}ms`));
+    }, endpoint.timeoutMs);
 
     try {
-        const response = await fetch(provider.url, {
+        const response = await fetch(endpoint.url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                ...provider.headers,
+                ...endpoint.headers,
             },
             body: JSON.stringify({
-                model: provider.model,
+                model: endpoint.model,
                 temperature: 0,
-                ...provider.maxTokens !== null && { max_tokens: provider.maxTokens },
+                ...endpoint.maxTokens !== null && { max_tokens: endpoint.maxTokens },
                 messages,
                 response_format: {
                     type: 'json_schema',
@@ -57,14 +65,14 @@ export async function requestChatCompletion({
         });
 
         if (!response.ok) {
-            throw new Error(`${provider.name} request failed: ${response.status} ${await response.text()}`);
+            throw new Error(`${endpoint.name} request failed: ${response.status} ${await response.text()}`);
         }
 
         const data = (await response.json()) as ChatCompletionResponse;
         const content = data.choices?.[0]?.message?.content;
 
         if (!isString(content)) {
-            throw new Error(`${provider.name} response did not contain message content`);
+            throw new Error(`${endpoint.name} response did not contain message content`);
         }
 
         return content;

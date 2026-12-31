@@ -1,17 +1,18 @@
 import { OPENROUTER_API_KEY, API_DOMAIN } from '../env';
 
+import {
+    type ChatCompletionEndpoint, type ChatMessage, type JsonSchemaFormat, requestChatCompletion,
+} from './requestChatCompletion';
+
+/** An LLM that answers with the JSON text of `jsonSchema`, or throws. */
 export type LlmProvider = {
     name: string;
-    url: string;
-    model: string;
-    headers: Record<string, string>;
-    timeoutMs: number;
-    maxTokens: number | null;
+    requestJson: (request: { messages: ChatMessage[]; jsonSchema: JsonSchemaFormat }) => Promise<string>;
 };
 
 const OPENROUTER_TIMEOUT_MS = 60_000;
 
-export const OPENROUTER_PROVIDER: LlmProvider = {
+const OPENROUTER_ENDPOINT: ChatCompletionEndpoint = {
     name: 'openrouter',
     url: 'https://openrouter.ai/api/v1/chat/completions',
     model: 'google/gemini-3-flash-preview',
@@ -22,4 +23,13 @@ export const OPENROUTER_PROVIDER: LlmProvider = {
     },
     timeoutMs: OPENROUTER_TIMEOUT_MS,
     maxTokens: null,
+};
+
+export const OPENROUTER_PROVIDER: LlmProvider = {
+    name: OPENROUTER_ENDPOINT.name,
+    requestJson: ({ messages, jsonSchema }) => requestChatCompletion({
+        endpoint: OPENROUTER_ENDPOINT,
+        messages,
+        jsonSchema,
+    }),
 };
