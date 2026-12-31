@@ -4,7 +4,7 @@ import {
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import { callLlmJson } from './callLlmJson';
-import type { LlmProvider } from './llmProviders';
+import type { LlmProvider, LlmRequest } from './llmProviders';
 
 vi.mock('../logger', () => {
     return {
@@ -44,23 +44,29 @@ function parseAnswer(value: unknown): string {
     return answer;
 }
 
-function call() {
+const REQUEST: LlmRequest = {
+    messages: [
+        {
+            role: 'user',
+            content: 'hi',
+        },
+    ],
+    jsonSchema: {
+        name: 'answer',
+        schema: {},
+    },
+    timeoutMs: 1000,
+    toolsEnabled: true,
+    signal: undefined,
+};
+
+function call(request: LlmRequest = REQUEST) {
     return callLlmJson({
         providers: [
             LOCAL,
             REMOTE,
         ],
-        messages: [
-            {
-                role: 'user',
-                content: 'hi',
-            },
-        ],
-        jsonSchema: {
-            name: 'answer',
-            schema: {},
-        },
-        timeoutMs: 1000,
+        request,
         parse: parseAnswer,
     });
 }
@@ -87,19 +93,7 @@ describe('callLlmJson', () => {
                 error: null,
             }),
         ]);
-        expect(LOCAL.requestJson).toHaveBeenCalledExactlyOnceWith({
-            messages: [
-                {
-                    role: 'user',
-                    content: 'hi',
-                },
-            ],
-            jsonSchema: {
-                name: 'answer',
-                schema: {},
-            },
-            timeoutMs: 1000,
-        });
+        expect(LOCAL.requestJson).toHaveBeenCalledExactlyOnceWith(REQUEST);
         expect(REMOTE.requestJson).not.toHaveBeenCalled();
     });
 
@@ -164,5 +158,24 @@ describe('callLlmJson', () => {
             'local',
             'remote',
         ]);
+    });
+
+    it('asks no other provider once the request is stopped', async () => {
+        const controller = new AbortController();
+        const stopReason = new Error('stopped');
+
+        LOCAL.requestJson.mockImplementationOnce(() => {
+            controller.abort(stopReason);
+
+            return Promise.reject(stopReason);
+        });
+
+        const result = call({
+            ...REQUEST,
+            signal: controller.signal,
+        });
+
+        await expect(result).rejects.toBe(stopReason);
+        expect(REMOTE.requestJson).not.toHaveBeenCalled();
     });
 });

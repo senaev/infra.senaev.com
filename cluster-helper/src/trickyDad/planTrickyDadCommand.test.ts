@@ -56,7 +56,7 @@ function answerWithNothing(): void {
     });
 }
 
-function getRequest(): CallLlmJsonArgs {
+function getCall(): CallLlmJsonArgs {
     const args = vi.mocked(callLlmJson).mock.calls[0]?.[0];
 
     if (!args) {
@@ -64,6 +64,10 @@ function getRequest(): CallLlmJsonArgs {
     }
 
     return args;
+}
+
+function getRequest(): CallLlmJsonArgs['request'] {
+    return getCall().request;
 }
 
 /** Only their names matter: `callLlmJson` is mocked. */
@@ -95,12 +99,23 @@ describe('planTrickyDadCommand', () => {
 
         await planCommand('купи хлеб', 'Tricky Dad Telegram chat');
 
-        const mappedItems = getRequest().providers.map(({ name }) => name);
+        const mappedItems = getCall().providers.map(({ name }) => name);
 
         expect(mappedItems).toEqual([
             'codex',
             'openrouter',
         ]);
+    });
+
+    it('asks without tools, within 60 seconds for each provider', async () => {
+        answerWith({ items: ['Хлеб'] });
+
+        await planCommand('купи хлеб', 'Alisa');
+
+        const { toolsEnabled, timeoutMs } = getRequest();
+
+        expect(toolsEnabled).toBe(false);
+        expect(timeoutMs).toBe(60_000);
     });
 
     it.each([

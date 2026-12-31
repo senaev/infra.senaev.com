@@ -4,16 +4,17 @@ import {
 
 import type { PromptApi } from '../jobSearchRound/promptApi';
 
+import type { LlmRequest } from './llmProviders';
 import { createPromptApiLlmProvider } from './promptApiLlmProvider';
 
-const REQUEST = {
+const REQUEST: LlmRequest = {
     messages: [
         {
-            role: 'system' as const,
+            role: 'system',
             content: 'Extract the items.',
         },
         {
-            role: 'user' as const,
+            role: 'user',
             content: 'купи хлеб',
         },
     ],
@@ -22,6 +23,8 @@ const REQUEST = {
         schema: { type: 'object' },
     },
     timeoutMs: 1000,
+    toolsEnabled: false,
+    signal: undefined,
 };
 
 function createProvider(promptApi: PromptApi) {
@@ -70,6 +73,32 @@ describe('createPromptApiLlmProvider', () => {
 
         expect(promptApi).toHaveBeenCalledWith(anyRequest, timeoutSignal);
         timeout.mockRestore();
+    });
+
+    it('runs with the tools when the request enables them, and stops when its signal aborts', async () => {
+        const controller = new AbortController();
+        let runSignal: AbortSignal | undefined;
+        const promptApi = vi.fn<PromptApi>((_request, signal) => {
+            runSignal = signal;
+
+            return Promise.resolve({
+                ok: true,
+                result: '{}',
+            });
+        });
+
+        await createProvider(promptApi).requestJson({
+            ...REQUEST,
+            toolsEnabled: true,
+            signal: controller.signal,
+        });
+
+        const withTools = expect.objectContaining({ toolsEnabled: true });
+
+        expect(promptApi).toHaveBeenCalledWith(withTools, runSignal);
+        expect(runSignal?.aborted).toBe(false);
+        controller.abort();
+        expect(runSignal?.aborted).toBe(true);
     });
 
     it('throws when the run fails, so the next provider is asked', async () => {

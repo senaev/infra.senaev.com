@@ -31,16 +31,22 @@ export async function requestChatCompletion({
     messages,
     jsonSchema,
     timeoutMs,
+    signal,
 }: {
     endpoint: ChatCompletionEndpoint;
     messages: ChatMessage[];
     jsonSchema: JsonSchemaFormat;
     timeoutMs: number;
+    /** Stops the request early, for example on shutdown. */
+    signal: AbortSignal | undefined;
 }): Promise<string> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
         controller.abort(new Error(`${endpoint.name} request timed out after ${timeoutMs}ms`));
     }, timeoutMs);
+    const abortRequest = () => controller.abort(signal?.reason);
+
+    signal?.addEventListener('abort', abortRequest, { once: true });
 
     try {
         const response = await fetch(endpoint.url, {
@@ -85,5 +91,6 @@ export async function requestChatCompletion({
         throw error;
     } finally {
         clearTimeout(timeoutId);
+        signal?.removeEventListener('abort', abortRequest);
     }
 }

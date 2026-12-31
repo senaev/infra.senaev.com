@@ -12,7 +12,7 @@ const PROVIDER: ChatCompletionEndpoint = {
     maxTokens: 256,
 };
 
-function request(endpoint: ChatCompletionEndpoint = PROVIDER) {
+function request(endpoint: ChatCompletionEndpoint = PROVIDER, signal?: AbortSignal) {
     return requestChatCompletion({
         endpoint,
         messages: [
@@ -26,6 +26,7 @@ function request(endpoint: ChatCompletionEndpoint = PROVIDER) {
             schema: { type: 'object' },
         },
         timeoutMs: 1000,
+        signal,
     });
 }
 
@@ -169,5 +170,20 @@ describe('requestChatCompletion', () => {
 
         await vi.advanceTimersByTimeAsync(1000);
         await assertion;
+    });
+
+    it('aborts the request when the signal of the caller aborts', async () => {
+        const mock = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }));
+
+        vi.stubGlobal('fetch', mock);
+
+        const controller = new AbortController();
+        const stopReason = new Error('stopped');
+        const result = request(PROVIDER, controller.signal);
+
+        controller.abort(stopReason);
+        await expect(result).rejects.toBe(stopReason);
     });
 });

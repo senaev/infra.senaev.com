@@ -92,15 +92,20 @@ export async function planTrickyDadCommand({
 
     const result = await callLlmJson({
         providers: llmProviders,
-        messages: [
-            ...request.messages,
-            {
-                role: 'user',
-                content: command,
-            },
-        ],
-        jsonSchema: request.jsonSchema,
-        timeoutMs: TRICKY_DAD_LLM_TIMEOUT_MS,
+        request: {
+            messages: [
+                ...request.messages,
+                {
+                    role: 'user',
+                    content: command,
+                },
+            ],
+            jsonSchema: request.jsonSchema,
+            timeoutMs: TRICKY_DAD_LLM_TIMEOUT_MS,
+            // The command comes from outside, so the LLM may only answer.
+            toolsEnabled: false,
+            signal: undefined,
+        },
         parse: request.parse,
     });
 
