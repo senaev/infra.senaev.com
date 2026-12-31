@@ -107,7 +107,7 @@ export function createPromptRunner({
     timeoutMs: number;
 }): PromptRunner {
     return ({
-        prompt, jsonSchema, sessionId,
+        prompt, jsonSchema, sessionId, model: requestModel, reasoningEffort, toolsEnabled,
     }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
@@ -127,15 +127,34 @@ export function createPromptRunner({
                 '--resume',
                 sessionId,
             ];
+        const effortArgs = reasoningEffort === undefined
+            ? []
+            : [
+                '--effort',
+                reasoningEffort,
+            ];
+        // Without tools, the run can only answer: no tool, no MCP server, nothing to approve.
+        const toolArgs = toolsEnabled
+            ? [
+                '--permission-mode',
+                'bypassPermissions',
+            ]
+            : [
+                '--permission-mode',
+                'dontAsk',
+                '--tools',
+                '',
+                '--strict-mcp-config',
+            ];
         const cwd = sessionId === undefined ? undefined : SESSIONS_DIRECTORY;
         const child = spawnProcess([
             '--print',
             '--output-format',
             'json',
-            '--permission-mode',
-            'bypassPermissions',
+            ...toolArgs,
             '--model',
-            model,
+            requestModel ?? model,
+            ...effortArgs,
             ...schemaArgs,
             ...resumeArgs,
         ], cwd);

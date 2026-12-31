@@ -6,15 +6,17 @@ import type { PromptApiRequest } from 'senaev-utils/src/promptApi/promptApiContr
 import { createFakeClaude } from './createFakeClaude.test-util';
 import { createPromptRunner, parsePromptResult } from './runClaude';
 
-const WEATHER_REQUEST: PromptApiRequest = {
-    prompt: 'Weather in Madrid?',
-    jsonSchema: undefined,
-    sessionId: undefined,
-};
 const X_REQUEST: PromptApiRequest = {
     prompt: 'x',
     jsonSchema: undefined,
     sessionId: undefined,
+    model: undefined,
+    reasoningEffort: undefined,
+    toolsEnabled: true,
+};
+const WEATHER_REQUEST: PromptApiRequest = {
+    ...X_REQUEST,
+    prompt: 'Weather in Madrid?',
 };
 
 describe('parsePromptResult', () => {
@@ -96,8 +98,8 @@ describe('createPromptRunner', () => {
             model: 'sonnet',
             timeoutMs: 1000,
         })({
+            ...X_REQUEST,
             prompt: 'PR #1 was merged',
-            jsonSchema: undefined,
             sessionId: '98c99010-0d60-436d-b52a-4b126a0b7fd3',
         }, signal);
 
@@ -121,9 +123,8 @@ describe('createPromptRunner', () => {
             model: 'sonnet',
             timeoutMs: 1000,
         })({
-            prompt: 'x',
+            ...X_REQUEST,
             jsonSchema: { type: 'object' },
-            sessionId: undefined,
         }, signal);
 
         fake.close('{"is_error":false,"result":"","structured_output":{}}', '');
@@ -134,6 +135,38 @@ describe('createPromptRunner', () => {
         expect(schemaArgs).toEqual([
             '--json-schema',
             '{"type":"object"}',
+        ]);
+    });
+
+    it('runs the model and effort of the request without tools', async () => {
+        const { fake, spawn } = createFakeClaude();
+        const run = createPromptRunner({
+            spawnClaude: spawn,
+            model: 'sonnet',
+            timeoutMs: 1000,
+        })({
+            ...X_REQUEST,
+            model: 'haiku',
+            reasoningEffort: 'low',
+            toolsEnabled: false,
+        }, signal);
+
+        fake.close('{"is_error":false,"result":"Milk"}', '');
+
+        await expect(run).resolves.toMatchObject({ result: 'Milk' });
+        expect(fake.args).toEqual([
+            '--print',
+            '--output-format',
+            'json',
+            '--permission-mode',
+            'dontAsk',
+            '--tools',
+            '',
+            '--strict-mcp-config',
+            '--model',
+            'haiku',
+            '--effort',
+            'low',
         ]);
     });
 
