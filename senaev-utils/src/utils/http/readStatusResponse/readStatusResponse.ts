@@ -1,15 +1,6 @@
 import { isString } from '../../String/isString';
-import { isObject } from '../../../types/Object/Object';
-
-function parseJsonObject(text: string): Record<string, unknown> | null {
-    try {
-        const value: unknown = JSON.parse(text);
-
-        return isObject(value) ? value : null;
-    } catch {
-        return null;
-    }
-}
+import { parseJsonObject } from '../../Object/parseJsonObject/parseJsonObject';
+import type { JsonObject } from '../../../types/Object/JsonObject';
 
 /**
  * Reads the reply of one of our APIs. The HTTP status alone tells success from failure: the
@@ -18,7 +9,7 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
  * HTTP error; the error text is the `message` of the reply when it has one, so it can be shown
  * to a person as it is.
  */
-export async function readStatusResponse(response: Response): Promise<Record<string, unknown>> {
+export async function readStatusResponse(response: Response): Promise<JsonObject> {
     const text = await response.text();
     const body = parseJsonObject(text);
 

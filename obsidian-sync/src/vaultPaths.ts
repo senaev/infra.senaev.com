@@ -1,38 +1,21 @@
 import { join } from 'node:path';
 
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+
 import { OBSIDIAN_VAULT_PATH } from './env';
 
-/** Only files under this directory are exposed by the `?note=`/`?file=` routes. */
-export const PUBLIC_DIR = join(OBSIDIAN_VAULT_PATH, 'public');
+/** Only files under this folder of the vault are exposed by the `?note=`/`?file=` routes. */
+export const PUBLIC_FOLDER: RelativePath = 'public';
 
 /**
  * Served byte-for-byte under `GET /public-static/*`, keeping the directory
- * layout intact. Unlike PUBLIC_DIR, where only a file's basename matters, the
+ * layout intact. Unlike PUBLIC_FOLDER, where only a file's basename matters, the
  * request path here maps directly onto a path inside this directory.
  */
 export const PUBLIC_STATIC_DIR = join(OBSIDIAN_VAULT_PATH, 'public-static');
 
-/**
- * The note that receives reminders created via `POST /reminders`, the vault's
- * default place for new reminders.
- */
-export const REMINDERS_FILE_PATH = join(OBSIDIAN_VAULT_PATH, '@senaev', 'reminders', 'reminders_stream.md');
-
-/**
- * Receives each job search round's answer through `POST /job-search/recommendations`, from
- * cluster-helper's job search round (`cluster-helper/src/jobSearchRound/`), which posts the same text to Telegram: the note
- * never depends on an LLM copying it.
- */
-export const JOB_SEARCH_RECOMMENDATIONS_LOG_PATH = join(
-    OBSIDIAN_VAULT_PATH,
-    '@senaev',
-    'My Career',
-    'Job Search Framework',
-    'LLM Recommendations Log.md'
-);
-
-/** `id,url` table backing the short link routes; obsidian-csv_query can read and edit it. */
-export const SHORT_LINKS_FILE_PATH = join(OBSIDIAN_VAULT_PATH, 'short_links', 'short_links.csv');
+/** The database behind the short link routes, in the vault; obsidian-sqlite_query can read and edit it. */
+export const SHORT_LINKS_FILE_PATH: RelativePath = 'short_links/short_links.sqlite';
 
 /**
  * `note path -> pushed content hash` map that survives a restart, so a new pod does not
@@ -42,9 +25,4 @@ export const SHORT_LINKS_FILE_PATH = join(OBSIDIAN_VAULT_PATH, 'short_links', 's
  * state, and keeping it under the vault plugins folder keeps it out of search results,
  * out of the graph, and out of the vault walk, which only looks at `.md`.
  */
-export const TELEGRAM_SYNC_HASHES_FILE_PATH = join(
-    OBSIDIAN_VAULT_PATH,
-    'plugins',
-    'senaev-personal-tools',
-    'telegram-sync-hashes.json'
-);
+export const TELEGRAM_SYNC_HASHES_FILE_PATH: RelativePath = 'plugins/senaev-personal-tools/telegram-sync-hashes.json';

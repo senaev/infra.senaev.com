@@ -8,11 +8,12 @@ import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatte
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 
 export type NoteParts = {
-    frontmatter: Record<string, unknown> | null;
+    frontmatter: JsonObject | null;
     /** Set when the frontmatter is not valid YAML, together with the raw block. */
     frontmatterError?: string;
     frontmatterRaw?: string;
@@ -45,7 +46,7 @@ export function splitNote(content: string): NoteParts {
 }
 
 /** Obsidian accepts `aliases` as a list or a single string. */
-export function readAliases(frontmatter: Record<string, unknown> | null): string[] {
+export function readAliases(frontmatter: JsonObject | null): string[] {
     if (frontmatter === null) {
         return [];
     }
@@ -133,7 +134,7 @@ function readEditableFrontmatter(content: string): { document: Document; body: s
 }
 
 /** `null` deletes a property; comments, key order and formatting of the others stay. */
-export function setFrontmatterProperties(content: string, properties: Record<string, unknown>): string {
+export function setFrontmatterProperties(content: string, properties: JsonObject): string {
     const { document, body } = readEditableFrontmatter(content);
 
     for (const [
@@ -155,7 +156,7 @@ export function setFrontmatterProperties(content: string, properties: Record<str
 }
 
 /** Like `setFrontmatterProperties`, but `null` leaves the property empty (`key:`), as Obsidian does. */
-export function setFrontmatterValues(content: string, values: Record<string, unknown>): string {
+export function setFrontmatterValues(content: string, values: JsonObject): string {
     const { document, body } = readEditableFrontmatter(content);
 
     for (const [
@@ -174,6 +175,6 @@ export function setFrontmatterValues(content: string, values: Record<string, unk
     return `---\n${document.toString({ nullStr: '' })}---\n${body}`;
 }
 
-export function formatFrontmatterBlock(properties: Record<string, unknown>): string {
+export function formatFrontmatterBlock(properties: JsonObject): string {
     return `---\n${new Document(properties).toString()}---\n`;
 }

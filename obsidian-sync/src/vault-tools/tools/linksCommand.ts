@@ -4,7 +4,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { type ExtractedLink, extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
 import { readVaultNotes } from '../access/readVaultNotes';
-import { normalizeVaultPath, resolveExistingNote } from '../access/vaultAccess';
+import { assertNotePath, normalizeVaultPath } from '../access/vaultAccess';
 import {
     createLinkIndex, type LinkIndex, type LinkResolution, resolveLink,
 } from '../markdown/resolveLink';
@@ -73,9 +73,9 @@ export function createBacklinkPrefilter(targetPath: string, aliases: readonly st
     return (content) => {
         const lower = content.toLowerCase();
 
-        // Any percent encoding or Markdown escape may spell the same target differently.
-        // False positives cost a parse; false negatives lose backlinks during a move.
-        return /%[0-9a-f]{2}|\\/.test(lower) || needles.some((needle) => lower.includes(needle));
+        // Any percent encoding, Markdown escape or character reference (`&amp;`, `&#38;`) may spell the
+        // same target differently. False positives cost a parse; false negatives lose backlinks during a move.
+        return /%[0-9a-f]{2}|\\|&#?[a-z0-9]+;/.test(lower) || needles.some((needle) => lower.includes(needle));
     };
 }
 
@@ -92,12 +92,17 @@ export type LinksCommandInput = {
  */
 export async function linksCommand(config: VaultToolsConfig, input: LinksCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
-    const path = normalizeVaultPath(input.path, 'path');
+    const path = normalizeVaultPath(input.path);
     const {
         direction, offset, limit,
     } = input;
 
-    await resolveExistingNote(config, path, execution);
+    assertNotePath(config, path);
+    // Fails for a missing note before the whole vault is read.
+    await config.files.stat({
+        path,
+        execution,
+    });
 
     const {
         files, contents, aliasesByNote, scan,

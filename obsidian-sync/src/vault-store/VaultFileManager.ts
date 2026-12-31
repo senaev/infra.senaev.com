@@ -1,0 +1,881 @@
+import type { Stats } from 'node:fs';
+import {
+    link, lstat, mkdir, readdir, rmdir, stat, unlink,
+} from 'node:fs/promises';
+import { join, posix } from 'node:path';
+
+import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
+import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { decodeTextFile } from 'senaev-utils/src/files/readTextFile';
+import {
+    assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
+} from 'senaev-utils/src/files/rootRelativePath';
+import { withExclusiveFileWrites } from 'senaev-utils/src/files/withExclusiveFileWrite';
+import type { SyncFile } from 'senaev-utils/src/obsidianSync/SyncApi';
+import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
+import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
+import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
+import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
+import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
+import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
+import {
+    walkDirectory, type WalkDirectoryError, type WalkDirectoryFilters, type WalkDirectoryResult,
+} from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
+import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
+
+import {
+    saveDeletionToIndex, saveFolderDeletionToIndex, saveNewFolderToIndex, saveWrittenFileToIndex,
+} from '../sync-server/saveWriteToIndex';
+import type { ServerIndex } from '../sync-server/ServerIndex';
+import {
+    assertByteHash, hashBytes, readFileBytes,
+} from '../vault-tools/access/vaultFiles';
+
+import { type FilePart, readFilePart } from './readFilePart';
+import type { VaultFileMemoryCache } from './VaultFileMemoryCache';
+import type {
+    VaultSource, VaultStoreMetrics, VaultWriteOperation,
+} from './vaultStoreMetrics';
+
+export type VaultFileStats = {
+    size: Bytes;
+    modifiedAt: Date;
+};
+
+export type VaultListedFile = VaultFileStats & {
+    path: RelativePath;
+    createdAt: Date;
+};
+
+export type VaultFolderEntry = {
+    path: RelativePath;
+    type: 'folder' | 'file';
+};
+
+export type VaultChange = {
+    path: RelativePath;
+    operation: VaultWriteOperation;
+    source: VaultSource;
+};
+
+type FileTarget = {
+    path: RelativePath;
+    execution: CommandExecution;
+};
+
+/** The times that a file has on the device that sent it. */
+export type VaultDeviceTimes = Pick<SyncFile, 'createdAt' | 'modifiedAt'>;
+
+type FileContent = {
+    content: Uint8Array;
+    /** `null` when the service itself writes the file now. */
+    deviceTimes: VaultDeviceTimes | null;
+};
+
+/** `expectedHash` is the hash of the version that the write is based on. */
+export type VaultWrite =
+    /** Creates the file and its folders. */
+    | { operation: 'create'; path: RelativePath; content: Uint8Array }
+    | { operation: 'replace'; path: RelativePath; content: Uint8Array; expectedHash: string }
+    | { operation: 'remove'; path: RelativePath; expectedHash: string }
+    /** Listeners get a `create` of the new path, then a `remove` of the old one. */
+    | { operation: 'move'; path: RelativePath; newPath: RelativePath; expectedHash: string };
+
+/**
+ * Refuses a path outside the vault, and another spelling of a path, e.g. `./note.md` or `a//b.md`:
+ * two spellings of one file would look like two files.
+ */
+function assertPlainPath(path: RelativePath): void {
+    const normalized = normalizeRootRelativePath(path);
+
+    if (normalized !== path) {
+        throw invalidArguments(`"${path}" must be written as "${normalized}"`);
+    }
+}
+
+function isUnchanged(before: Stats, after: Stats): boolean {
+    return before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
+}
+
+function getModificationDate(deviceTimes: VaultDeviceTimes | null): Date | undefined {
+    return deviceTimes === null ? undefined : new Date(deviceTimes.modifiedAt);
+}
+
+function pathsOf(write: VaultWrite): RelativePath[] {
+    return write.operation === 'move'
+        ? [
+            write.path,
+            write.newPath,
+        ]
+        : [write.path];
+}
+
+function newPathOf(write: VaultWrite): RelativePath | null {
+    if (write.operation === 'create') {
+        return write.path;
+    }
+
+    return write.operation === 'move' ? write.newPath : null;
+}
+
+/**
+ * Reads and writes the vault for one feature of the service, for example the MCP tools or the
+ * reminders. All features see the same files; the feature's name is only used in metrics, logs and
+ * change events. Every path is relative to the vault.
+ *
+ * Created by `VaultStore`, which owns everything that the features share. A manager keeps no state
+ * of its own, so two features never see different contents of one file.
+ */
+export class VaultFileManager {
+    private readonly root: AbsolutePath;
+    private readonly source: VaultSource;
+    private readonly index: ServerIndex;
+    private readonly fileCache: VaultFileMemoryCache;
+    private readonly metrics: VaultStoreMetrics;
+    private readonly notifyChange: (change: VaultChange) => void;
+
+    public constructor({
+        root, source, index, fileCache, metrics, notifyChange,
+    }: {
+        root: AbsolutePath;
+        source: VaultSource;
+        index: ServerIndex;
+        fileCache: VaultFileMemoryCache;
+        metrics: VaultStoreMetrics;
+        notifyChange: (change: VaultChange) => void;
+    }) {
+        this.root = root;
+        this.source = source;
+        this.index = index;
+        this.fileCache = fileCache;
+        this.metrics = metrics;
+        this.notifyChange = notifyChange;
+    }
+
+    /**
+     * Fails with `not_found` when there is no such file. The bytes come from the memory when it has
+     * them, and other readers get the same buffer, so the caller must not change it.
+     */
+    public async read(options: FileTarget & { maxBytes: Bytes }): Promise<Buffer> {
+        const {
+            path, execution, maxBytes,
+        } = options;
+
+        assertPlainPath(path);
+        const remembered = this.fileCache.get(path);
+
+        if (remembered === undefined) {
+            return this.readAndRemember(options);
+        }
+
+        await execution.checkpoint();
+
+        if (remembered.byteLength > maxBytes) {
+            throw new CommandError('file_too_large', `File exceeds ${maxBytes} bytes`);
+        }
+
+        this.metrics.recordMemoryRead(this.source, remembered.byteLength);
+
+        return remembered;
+    }
+
+    /** Like `read`, but also fails when the file is not text; see `decodeTextFile`. */
+    public async readText(options: FileTarget & { maxBytes: Bytes }): Promise<string> {
+        const bytes = await this.read(options);
+
+        return decodeTextFile(bytes, options.maxBytes);
+    }
+
+    /**
+     * A part of a file, with the size and the hash of the whole file, for files too large to keep in
+     * memory, so it always reads the disk. `maxBytes` limits the whole file. Fails with `not_found` when there is no such file.
+     */
+    public async readPart({
+        path, offset, length, maxBytes, execution,
+    }: FileTarget & { offset: Bytes; length: Bytes; maxBytes: Bytes }): Promise<FilePart> {
+        assertPlainPath(path);
+        const startedAt = performance.now();
+        const part = await this.withExistingFile({
+            path,
+            execution,
+            run: (absolutePath) => readFilePart({
+                absolutePath,
+                offset,
+                length,
+                maxBytes,
+                execution,
+            }),
+        });
+
+        this.reportDiskRead(part.size, startedAt);
+
+        return part;
+    }
+
+    /** Fails with `not_found` when there is no such file. */
+    public async stat({ path, execution }: FileTarget): Promise<VaultFileStats> {
+        assertPlainPath(path);
+
+        const { size, mtime } = await this.withExistingFile({
+            path,
+            execution,
+            run: (_absolutePath, stats) => Promise.resolve(stats),
+        });
+
+        return {
+            size,
+            modifiedAt: mtime,
+        };
+    }
+
+    /**
+     * The files and folders directly in `folder`, in no particular order, without symbolic links.
+     * Fails with `not_found` when there is no such folder.
+     */
+    public async listFolder({ folder, execution }: { folder: RelativePath; execution: CommandExecution }): Promise<VaultFolderEntry[]> {
+        assertPlainPath(folder);
+        const absolutePath = await this.assertFolder({
+            path: folder,
+            execution,
+        });
+        const entries = await readdir(absolutePath, { withFileTypes: true });
+
+        execution.throwIfAborted();
+
+        return entries
+            .filter((entry) => entry.isDirectory() || entry.isFile())
+            .map((entry) => {
+                return {
+                    path: posix.join(folder, entry.name),
+                    type: entry.isDirectory() ? 'folder' : 'file',
+                };
+            });
+    }
+
+    /** Every file below `folder`, at any depth. Fails with `not_found` when there is no such folder. */
+    public async list({
+        folder, filters, execution,
+    }: {
+        folder: RelativePath;
+        filters: WalkDirectoryFilters;
+        execution: CommandExecution;
+    }): Promise<WalkDirectoryResult> {
+        assertPlainPath(folder);
+        await this.assertFolder({
+            path: folder,
+            execution,
+        });
+
+        return walkDirectory(this.root, folder, filters, execution);
+    }
+
+    /** Like `list`, with the size and the times of each file. A file that disappears meanwhile is left out. */
+    public async listWithStats(options: {
+        folder: RelativePath;
+        filters: WalkDirectoryFilters;
+        execution: CommandExecution;
+    }): Promise<{ files: VaultListedFile[]; folders: RelativePath[]; errors: WalkDirectoryError[] }> {
+        const {
+            files: paths, folders, errors,
+        } = await this.list(options);
+        const files: VaultListedFile[] = [];
+
+        for (const path of paths) {
+            options.execution.throwIfAborted();
+            const absolutePath = join(this.root, path);
+
+            try {
+                // Not `this.stat`: its check of every folder on the path is slow for thousands of files.
+                const stats = await lstat(absolutePath);
+
+                if (stats.isFile()) {
+                    files.push({
+                        path,
+                        size: stats.size,
+                        createdAt: stats.birthtime,
+                        modifiedAt: stats.mtime,
+                    });
+                }
+            } catch (error) {
+                if (!isNotFoundError(error)) {
+                    throw error;
+                }
+            }
+        }
+
+        return {
+            files,
+            folders,
+            errors,
+        };
+    }
+
+    /**
+     * Runs `run` while no feature of the service writes to `paths`. Fails with `conflict` when one of them is being
+     * written now.
+     */
+    public runWithoutOtherWrites<T>({
+        paths, execution, run,
+    }: {
+        paths: readonly RelativePath[];
+        execution: CommandExecution;
+        run: () => Promise<T>;
+    }): Promise<T> {
+        return withExclusiveFileWrites({
+            paths: paths.map((path) => join(this.root, path)),
+            execution,
+            run,
+        });
+    }
+
+    /**
+     * Saves a file that a device sent, with its times. `expectedHash` is `null` for a new file. Fails like `write`.
+     */
+    public async writeFromDevice({
+        path, content, deviceTimes, expectedHash, execution,
+    }: FileTarget & {
+        content: Uint8Array;
+        deviceTimes: VaultDeviceTimes;
+        expectedHash: Sha256Hash | null;
+    }): Promise<void> {
+        assertPlainPath(path);
+
+        const file = {
+            path,
+            content,
+            deviceTimes,
+            execution,
+        };
+
+        try {
+            await this.runWithoutOtherWrites({
+                paths: [path],
+                execution,
+                run: () => expectedHash === null
+                    ? this.createFile(file)
+                    : this.replaceFile({
+                        ...file,
+                        expectedHash,
+                    }),
+            });
+        } catch (error) {
+            // The same as in `write`.
+            this.fileCache.forget(path);
+            throw error;
+        }
+    }
+
+    /** Also creates its missing parent folders. Fails with `already_exists` when something is at the path. */
+    public async createFolder({ path, execution }: FileTarget): Promise<void> {
+        assertPlainPath(path);
+        await this.publishNewFile({
+            path,
+            execution,
+            publish: (absolutePath) => mkdir(absolutePath),
+        });
+        saveNewFolderToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+        });
+    }
+
+    /** Fails with `not_found` when there is no such folder, and with `conflict` when something is in it. */
+    public async deleteFolder({ path, execution }: FileTarget): Promise<void> {
+        assertPlainPath(path);
+        const absolutePath = await this.assertFolder({
+            path,
+            execution,
+        });
+        // Not `listFolder`: it leaves out the symbolic links.
+        const names = await readdir(absolutePath);
+
+        execution.throwIfAborted();
+        if (names.length > 0) {
+            throw new CommandError('conflict', `Folder "${path}" is not empty`);
+        }
+
+        saveFolderDeletionToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+        });
+        await rmdir(absolutePath);
+    }
+
+    /**
+     * Makes all the writes of one command, in the given order. No other write of the service touches
+     * these files meanwhile, and every write is checked before the first one is made. So nothing is
+     * written when one of them fails with:
+     *
+     * - `conflict`: a file no longer has its `expectedHash`, or another command is writing it;
+     * - `already_exists`: something is at the path of a new file;
+     * - `not_found`: there is no file to change.
+     *
+     * It is not a transaction: a crash, a cancelled command, or another program that changes a file
+     * after the check can leave only the first writes made.
+     */
+    public async write({ writes, execution }: { writes: readonly VaultWrite[]; execution: CommandExecution }): Promise<void> {
+        const paths = writes.flatMap(pathsOf);
+
+        paths.forEach(assertPlainPath);
+
+        if (new Set(paths).size < paths.length) {
+            throw invalidArguments('Each file can be in only one of the writes');
+        }
+
+        if (paths.some((path) => paths.some((other) => other.startsWith(`${path}/`)))) {
+            throw invalidArguments('One path cannot be both a file and a folder in the same command');
+        }
+
+        try {
+            await withExclusiveFileWrites({
+                paths: paths.map((path) => join(this.root, path)),
+                execution,
+                run: async () => {
+                    await this.assertWritesPossible(writes, execution);
+
+                    for (const write of writes) {
+                        await this.makeWrite(write, execution);
+                    }
+                },
+            });
+        } catch (error) {
+            // The write could be based on an old copy: the caller must read the disk before a retry.
+            paths.forEach((path) => this.fileCache.forget(path));
+            throw error;
+        }
+    }
+
+    private async readAndRemember({
+        path, execution, maxBytes,
+    }: FileTarget & { maxBytes: Bytes }): Promise<Buffer> {
+        const startedAt = performance.now();
+        const bytes = await this.withExistingFile({
+            path,
+            execution,
+            run: async (absolutePath, stats) => {
+                let statsBeforeRead = stats;
+
+                // A file that changes during the read can give old or mixed contents, so it is read again.
+                for (;;) {
+                    const currentBytes = await readFileBytes(absolutePath, execution, maxBytes);
+                    const statsAfterRead = await stat(absolutePath);
+
+                    if (isUnchanged(statsBeforeRead, statsAfterRead)) {
+                        this.fileCache.remember(path, currentBytes);
+
+                        return currentBytes;
+                    }
+
+                    statsBeforeRead = statsAfterRead;
+                }
+            },
+        });
+
+        this.reportDiskRead(bytes.byteLength, startedAt);
+
+        return bytes;
+    }
+
+    /** Runs `run` for a regular file, and fails with `not_found` when it is missing or disappears meanwhile. */
+    private async withExistingFile<T>({
+        path, execution, run,
+    }: FileTarget & { run: (absolutePath: AbsolutePath, stats: Stats) => Promise<T> }): Promise<T> {
+        try {
+            const absolutePath = await assertNoSymlinkOnPath({
+                root: this.root,
+                relativePath: path,
+                execution,
+            });
+            const stats = await stat(absolutePath);
+
+            if (!stats.isFile()) {
+                throw new CommandError('not_found', 'Path is not a regular file');
+            }
+
+            return await run(absolutePath, stats);
+        } catch (error) {
+            execution.throwIfAborted();
+            if (isNotFoundError(error)) {
+                throw new CommandError('not_found', 'File does not exist');
+            }
+
+            throw error;
+        }
+    }
+
+    /** Always reads the disk: a write based on the memory could overwrite a change by `ob`. */
+    private async readExpectedVersion({
+        path, execution, expectedHash,
+    }: FileTarget & { expectedHash: string }): Promise<{ absolutePath: AbsolutePath; stats: Stats }> {
+        const {
+            absolutePath, stats, bytes,
+        } = await this.withExistingFile({
+            path,
+            execution,
+            run: async (currentPath, currentStats) => {
+                return {
+                    absolutePath: currentPath,
+                    stats: currentStats,
+                    bytes: await readFileBytes(currentPath, execution, Infinity),
+                };
+            },
+        });
+
+        try {
+            assertByteHash(bytes, expectedHash);
+        } catch (error) {
+            this.metrics.recordConflict(this.source);
+            throw error;
+        }
+
+        return {
+            absolutePath,
+            stats,
+        };
+    }
+
+    /** `walkDirectory` skips the symbolic links it finds, but follows one in the path of its start folder. */
+    private async assertFolder({ path, execution }: FileTarget): Promise<AbsolutePath> {
+        try {
+            const absolutePath = await assertNoSymlinkOnPath({
+                root: this.root,
+                relativePath: path,
+                execution,
+            });
+            const stats = await stat(absolutePath);
+
+            if (!stats.isDirectory()) {
+                throw new CommandError('not_found', `"${path}" is not a folder`);
+            }
+
+            return absolutePath;
+        } catch (error) {
+            execution.throwIfAborted();
+            if (isNotFoundError(error)) {
+                throw new CommandError('not_found', `Folder "${path}" does not exist`);
+            }
+
+            throw error;
+        }
+    }
+
+    private async assertNothingAt({ path, execution }: FileTarget): Promise<void> {
+        const absolutePath = join(this.root, path);
+
+        try {
+            await lstat(absolutePath);
+        } catch (error) {
+            execution.throwIfAborted();
+            if (isNotFoundError(error)) {
+                return;
+            }
+
+            throw error;
+        }
+
+        throw new CommandError('already_exists', `"${path}" already exists`);
+    }
+
+    private async assertWritesPossible(writes: readonly VaultWrite[], execution: CommandExecution): Promise<void> {
+        const newPaths = writes.map(newPathOf).filter((path) => path !== null);
+
+        for (const write of writes) {
+            if (write.operation !== 'create') {
+                await this.readExpectedVersion({
+                    path: write.path,
+                    execution,
+                    expectedHash: write.expectedHash,
+                });
+            }
+        }
+
+        for (const path of newPaths) {
+            await this.assertNothingAt({
+                path,
+                execution,
+            });
+        }
+
+        // The last check, because it creates the missing folders.
+        for (const path of newPaths) {
+            await prepareNewFilePath({
+                root: this.root,
+                relativePath: path,
+                execution,
+            });
+        }
+    }
+
+    private async makeWrite(write: VaultWrite, execution: CommandExecution): Promise<void> {
+        switch (write.operation) {
+        case 'create':
+            await this.createFile({
+                ...write,
+                deviceTimes: null,
+                execution,
+            });
+            break;
+        case 'replace':
+            await this.replaceFile({
+                ...write,
+                deviceTimes: null,
+                execution,
+            });
+            break;
+        case 'remove':
+            await this.removeFile({
+                ...write,
+                execution,
+            });
+            break;
+        case 'move':
+            await this.moveFile({
+                ...write,
+                execution,
+            });
+            break;
+        }
+    }
+
+    private async createFile({
+        path, content, deviceTimes, execution,
+    }: FileTarget & FileContent): Promise<void> {
+        const startedAt = performance.now();
+
+        const stats = await this.publishNewFile({
+            path,
+            execution,
+            publish: (absolutePath) => createFileIfNotExists({
+                absolutePath,
+                content,
+                modifiedAt: getModificationDate(deviceTimes),
+                signal: execution.signal,
+            }),
+        });
+
+        this.rememberWritten(path, content);
+        this.saveToIndex({
+            path,
+            hash: hashBytes(content),
+            stats,
+            deviceTimes,
+        });
+        this.reportWrite({
+            path,
+            execution,
+            operation: 'create',
+            bytes: content.byteLength,
+            startedAt,
+        });
+    }
+
+    private async replaceFile({
+        path, content, deviceTimes, expectedHash, execution,
+    }: FileTarget & FileContent & { expectedHash: string }): Promise<void> {
+        const startedAt = performance.now();
+        const { absolutePath } = await this.readExpectedVersion({
+            path,
+            execution,
+            expectedHash,
+        });
+        const hash = hashBytes(content);
+
+        if (hash === expectedHash) {
+            this.rememberWritten(path, content);
+            this.metrics.recordUnchangedWrite(this.source);
+
+            return;
+        }
+
+        const stats = await replaceFileAtomically({
+            absolutePath,
+            content,
+            modifiedAt: getModificationDate(deviceTimes),
+            signal: execution.signal,
+        });
+
+        this.rememberWritten(path, content);
+        this.saveToIndex({
+            path,
+            hash,
+            stats,
+            deviceTimes,
+        });
+        this.reportWrite({
+            path,
+            execution,
+            operation: 'replace',
+            bytes: content.byteLength,
+            startedAt,
+        });
+    }
+
+    private async removeFile({
+        path, expectedHash, execution,
+    }: FileTarget & { expectedHash: string }): Promise<void> {
+        const startedAt = performance.now();
+        const { absolutePath } = await this.readExpectedVersion({
+            path,
+            execution,
+            expectedHash,
+        });
+
+        execution.throwIfAborted();
+        saveDeletionToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+        });
+        await unlink(absolutePath);
+        this.fileCache.forget(path);
+        this.reportWrite({
+            path,
+            execution,
+            operation: 'remove',
+            bytes: 0,
+            startedAt,
+        });
+    }
+
+    private async moveFile({
+        path, newPath, expectedHash, execution,
+    }: FileTarget & { newPath: RelativePath; expectedHash: string }): Promise<void> {
+        const createStartedAt = performance.now();
+        const { absolutePath: oldAbsolutePath, stats } = await this.readExpectedVersion({
+            path,
+            execution,
+            expectedHash,
+        });
+
+        // `link` fails when the new path is taken, while `rename` would overwrite it.
+        await this.publishNewFile({
+            path: newPath,
+            execution,
+            publish: (newAbsolutePath) => link(oldAbsolutePath, newAbsolutePath),
+        });
+        this.fileCache.forget(newPath);
+        this.saveToIndex({
+            path: newPath,
+            hash: expectedHash,
+            stats,
+            deviceTimes: null,
+        });
+        this.reportWrite({
+            path: newPath,
+            execution,
+            operation: 'create',
+            bytes: 0,
+            startedAt: createStartedAt,
+        });
+
+        const removeStartedAt = performance.now();
+
+        saveDeletionToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+        });
+        await unlink(oldAbsolutePath);
+        this.fileCache.forget(path);
+        this.reportWrite({
+            path,
+            execution,
+            operation: 'remove',
+            bytes: 0,
+            startedAt: removeStartedAt,
+        });
+    }
+
+    /** Runs `publish`, which must fail with `EEXIST` instead of overwriting, for a new file. */
+    private async publishNewFile<T>({
+        path, execution, publish,
+    }: FileTarget & { publish: (absolutePath: AbsolutePath) => Promise<T> }): Promise<T> {
+        const absolutePath = await prepareNewFilePath({
+            root: this.root,
+            relativePath: path,
+            execution,
+        });
+
+        try {
+            return await publish(absolutePath);
+        } catch (error) {
+            execution.throwIfAborted();
+            if (isAlreadyExistsError(error)) {
+                throw new CommandError('already_exists', `"${path}" already exists`);
+            }
+
+            throw error;
+        }
+    }
+
+    /**
+     * `stats` must be of the contents with this `hash`, not read after the write: `ob` can already have
+     * changed the file again, and with its time in the index the quick checks would miss that change.
+     */
+    private saveToIndex({
+        path, hash, stats, deviceTimes,
+    }: {
+        path: RelativePath;
+        hash: Sha256Hash;
+        stats: Stats;
+        deviceTimes: VaultDeviceTimes | null;
+    }): void {
+        const {
+            size, birthtime, mtime,
+        } = stats;
+
+        saveWrittenFileToIndex({
+            index: this.index,
+            path,
+            source: this.source,
+            file: {
+                type: 'file',
+                hash,
+                size,
+                // The disk cannot save another creation time.
+                createdAt: deviceTimes?.createdAt ?? birthtime.getTime(),
+                modifiedAt: mtime.getTime(),
+            },
+        });
+    }
+
+    private rememberWritten(path: RelativePath, content: Uint8Array): void {
+        // A copy, because the caller can use its own bytes again.
+        const copy = Buffer.from(content);
+
+        this.fileCache.remember(path, copy);
+    }
+
+    private reportDiskRead(bytes: Bytes, startedAt: Milliseconds): void {
+        const duration = millisecondsSince(startedAt);
+
+        this.metrics.recordDiskRead({
+            source: this.source,
+            bytes,
+            duration,
+        });
+    }
+
+    private reportWrite({
+        path, execution, operation, bytes, startedAt,
+    }: FileTarget & { operation: VaultWriteOperation; bytes: Bytes; startedAt: Milliseconds }): void {
+        const duration = millisecondsSince(startedAt);
+
+        this.metrics.recordWrite({
+            source: this.source,
+            operation,
+            bytes,
+            duration,
+        });
+        execution.updateChangedFilesList(path);
+        this.notifyChange({
+            path,
+            operation,
+            source: this.source,
+        });
+    }
+}

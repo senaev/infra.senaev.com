@@ -5,6 +5,7 @@ import type {
 } from 'fastify';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import type { AccessTokenCheck } from '../oauth/authorizationServer';
 import { sendBearerChallenge } from '../oauth/sendBearerChallenge';
@@ -42,7 +43,7 @@ export type GrafanaMcpProxyOptions = {
     fetch?: typeof fetch;
 };
 
-function parseJsonRpcMessage(body: unknown): Record<string, unknown> | undefined {
+function parseJsonRpcMessage(body: unknown): JsonObject | undefined {
     if (!Buffer.isBuffer(body)) {
         return undefined;
     }
@@ -57,7 +58,7 @@ function parseJsonRpcMessage(body: unknown): Record<string, unknown> | undefined
     }
 }
 
-function describeJsonRpcMessage(message: Record<string, unknown> | undefined) {
+function describeJsonRpcMessage(message: JsonObject | undefined) {
     if (message === undefined) {
         return {};
     }
@@ -68,7 +69,7 @@ function describeJsonRpcMessage(message: Record<string, unknown> | undefined) {
     };
 }
 
-function sendMethodNotFound(reply: FastifyReply, message: Record<string, unknown>) {
+function sendMethodNotFound(reply: FastifyReply, message: JsonObject) {
     return reply.code(200).send({
         jsonrpc: '2.0',
         id: message.id ?? null,

@@ -1,8 +1,8 @@
 import {
     JOB_SEARCH_FRAMEWORK_CHAT_ID,
+    MEDIA_WORKSPACES,
     OBSIDIAN_TASKS_CHAT_ID,
     TG_CLUSTER_CHAT_ID,
-    TG_MEDIA_SERVER_CHAT_ID,
     TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
     TG_VPN_SUBSCRIPTION_CHAT_ID,
     TRICKY_DAD_CHAT_ID,
@@ -25,11 +25,15 @@ export const TELEGRAM_MCP_CHANNELS: readonly TelegramMcpChannel[] = [
         description: 'cluster alerts and operational notifications',
         chatId: TG_CLUSTER_CHAT_ID,
     },
-    {
-        name: 'media-server',
-        description: 'the media server: torrents, downloads, movies and series',
-        chatId: TG_MEDIA_SERVER_CHAT_ID,
-    },
+    ...MEDIA_WORKSPACES.map(({
+        name, domain, telegramChatId,
+    }): TelegramMcpChannel => {
+        return {
+            name: `media-${name}`,
+            description: `the media server of ${domain}: torrents, downloads, movies and series`,
+            chatId: telegramChatId,
+        };
+    }),
     {
         name: 'vpn-subscription',
         description: 'the chat of the VPN subscription service',

@@ -31,7 +31,7 @@ The command **Senaev Personal Tools: Open or create today’s daily note** works
 Notes and creates missing folders. Existing Periodic Notes commands and shortcuts keep working.
 The old Templater daily folder rule and `dailyBody.js` are removed. Templater stays enabled for
 manual insertion of the three static interview templates; their migration is a separate change.
-The manifest requires Obsidian 1.4.0 for the atomic processing and folder APIs.
+The manifest requires Obsidian 1.6.6 for the file, folder and trash APIs of the sync (`src/sync/`).
 
 Validation: run lint, typecheck, tests and build. The template itself is tested in senaev-utils. For manual desktop
 and mobile QA, create a daily note via Periodic Notes/calendar, a full-path link, file explorer,

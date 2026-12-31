@@ -1,0 +1,781 @@
+# Worklog
+
+## 2026-12-30 21:30 — A separate request waits for the next change (4.1a)
+
+`GET /obsidian-sync/changes` now always answers at once. The waiting is a new request, `GET /obsidian-sync/wait-for-next-change`.
+No device uses them yet.
+
+Chosen by the agent, while it planned how the sync runs in the plugin. With one request for both:
+
+- An edit made on the device had to wait up to 25 seconds, because each sync starts with the question about changes.
+- An answer that arrives during a sync can already be old, and the device could take an old version for a new one.
+
+The price is one more small request for each change.
+
+The owner asked for a name that says that the request waits, and whether server-sent events would be better now. The
+agent advised to keep the waiting request: `requestUrl` of Obsidian cannot read a stream, `EventSource` cannot send the
+token in a header, and `fetch` needs CORS on the server. Only `waitForNextChange` would change, so it is possible later.
+
+## 2026-12-30 21:15 — The files and folders of the vault (4.1a, third part)
+
+The sync engine can now read and change a real vault through the API of Obsidian. A test syncs a vault with another
+device, with a merge, a new folder and a deletion. The plugin does not use it yet.
+
+Checked in the published code of Obsidian 1.16.2, because its documentation does not say it:
+
+- `Vault.process` reads, compares and writes a note as one step, and writes nothing when the text stays the same.
+- A new file or folder is refused when the same name in another letter case is there.
+- Obsidian sets the given times on the Mac and on Android.
+- When an open note has text that is not saved yet, Obsidian merges it with the new contents of the file.
+
+Chosen by the agent:
+
+- A deleted file goes to the trash that is chosen in the settings of Obsidian. It is one more way back after a wrong
+  deletion.
+- An attachment is compared and then written in two steps, because Obsidian has one step only for texts. An edit exactly
+  between them would be lost.
+- The plugin needs Obsidian 1.6.6 or newer. Before, it was 1.4.0.
+
+Changed after the review by Codex: a file that the user changes during the comparison is not deleted or replaced. Its
+modification time must be the same before and after the reading.
+
+## 2026-12-30 21:05 — The sync state of a device in IndexedDB (4.1a, second part)
+
+The plugin can now keep what the sync remembers between its runs: the last synced entries, the texts for the next merge,
+the sent changes and the last handled change. A test with the engine shows that after a restart the device reads and
+sends only what has changed. The plugin does not use it yet.
+
+Chosen by the agent:
+
+- The library `idb` instead of the bare IndexedDB, which works with events, not promises. `fake-indexeddb` is for tests
+  only.
+- A synced path, its text and its sent change are saved together, so a crash cannot leave only a part of them.
+- All vaults of a device share one IndexedDB, so each vault gets its own database. Otherwise the test vault would mix
+  with the real one.
+
+## 2026-12-30 18:25 — The HTTP client of the sync (4.1a, first part)
+
+The device side of the requests: it asks for the changes, downloads a file and sends a change. One test runs two devices
+in memory against the real routes of the server, with a merge. The plugin does not use the client yet.
+
+Chosen by the agent:
+
+- 4.1a is split into four parts: the HTTP client, the sync state in IndexedDB, the files of the vault, and the sync in
+  the plugin with the settings and the status.
+- The client is in senaev-utils, next to the engine, and gets the function that sends a request. So it is tested without
+  Obsidian.
+
+Decided by the owner: the device does not check the hash of a downloaded file. HTTPS already protects the contents, and
+the server checks the hash before it sends them.
+
+## 2026-12-30 17:50 — The dashboard and the alerts of the sync (3.3b)
+
+The **Obsidian Vault** dashboard has three new rows: the sync, its conflicts and its problems. There are three new
+alerts: a conflict kept something twice, the requests of a device fail, the disk checks fail.
+
+Chosen by the agent:
+
+- A request can fail by accident, for example when a file changes during a download. So the alert comes only after more
+  than 5 failures of one device in 15 minutes.
+- The first conflict after a restart also raises the alert. Checked on another counter of the service in
+  VictoriaMetrics: `increase` counts the first value of a new counter.
+
+## 2026-12-30 17:35 — Metrics of the sync (3.3a)
+
+`/metrics` counts the requests by device, action and result, the conflicts, the disk checks and their differences. It
+also has the last contact of each device and the time of a delivery. Until the devices connect (4.3), only the disk
+checks have values.
+
+Chosen by the agent:
+
+- 3.3 is split: first the metrics, then the dashboard and the alerts that use them.
+- The time of a delivery starts at the last edit of the file, not when the server gets it. The server answers a waiting
+  device at once, so its own part is always near zero. A device that was offline makes this time long.
+- A conflict has the label `kept_twice`, so the alert does not repeat the rule.
+
+3.2 is complete: its last part is merged.
+
+## 2026-12-30 17:10 — The server logs how a device resolved a conflict (3.2d, last part)
+
+The upload of a resolved file has the report in the query, as JSON, and the server checks every field of it. After the
+file is saved, one log line has the kind of the conflict and the hashes of all four versions. The alert comes with 3.3.
+
+Chosen by the agent: the report is not a separate request, because then a lost connection could leave a file without its
+report, or a report without its file.
+
+Changed after the review by Codex: the device sends the hash of the server version too. The server read it from its index
+before, but when a folder replaces the file, the folder arrives before the copy, and the hash is not there anymore.
+
+The first two parts of 3.2d are merged.
+
+## 2026-12-30 16:45 — A device sends folders and deletions (3.2d, second part)
+
+`PUT /obsidian-sync/folders` creates a folder, and `DELETE /obsidian-sync/files` deletes a file or an empty folder. A file
+can replace a folder and the reverse. The comparison of the version is the same as for files.
+
+Chosen by the agent:
+
+- One request deletes both files and folders, because the index knows what is at the path.
+- The server never deletes a folder with something in it, also when it is a file that does not sync.
+- Two pull requests: first the vault store creates and deletes folders, then the requests.
+
+Checked with a real connection and a real disk: each request, a folder with a hidden file and with a symbolic link. The
+checks of the disk after them found no differences.
+
+## 2026-12-30 16:05 — The query of a request is unknown until it is checked
+
+Decided by the owner: the code takes the query as `unknown`, checks that it is an object and then checks every field.
+Each request has one function for this, and the types describe only a checked query.
+
+## 2026-12-30 15:40 — A device sends a file (3.2d, first part)
+
+`PUT /obsidian-sync/files` saves a file when the device has seen its last version, and otherwise answers `409`. The
+comparison of the version and the write are under one lock, so of two devices that send at the same time only one wins.
+
+Chosen by the agent:
+
+- 3.2d is split into files, folders with deletions, and the reports about conflicts.
+- The contents are the body, and everything else is in the query, like in the other requests.
+- The file on the disk gets the modification time of the device, so the next check of the disk finds no difference.
+
+Checked with a real connection and a real disk: an empty file, a file of 100 MB, a Cyrillic name, an outdated version.
+
+3.2c is in production.
+
+## 2026-12-30 15:05 — One place for all the requests, and the download stays by hash
+
+Decided by the owner:
+
+- A device downloads a file by its hash, so the server compares the hash and the device does not. For a short time the
+  request was by the path of the file, with the comparison on the device. That was not merged.
+- All the requests are in one function, `registerSyncRoutes`.
+
+The agent put the hash in the query, `GET /obsidian-sync/files?hash=<hash>`, so reading, writing and deleting a file
+have the same path.
+
+## 2026-12-30 11:35 — The paths of the requests have simpler names
+
+Decided by the owner: the path is `/obsidian-sync/` instead of `/sync/v1/`, without a version. Nobody calls these
+requests yet, so nothing else changes.
+
+Decided by the owner: no separate host `sync.senaev.com`. The requests use the existing `api.senaev.com`. Traefik can
+send one path of a host to another service, so `/obsidian-sync/` goes directly to `obsidian-sync`, and the other paths
+still go to `cluster-helper`.
+
+## 2026-12-30 11:20 — A device downloads a file (3.2c, second part)
+
+The server finds the path in the index by the hash and sends the file.
+
+Chosen by the agent: the server reads the whole file into memory and compares its hash before it sends anything. The
+plan had a stream. But a stream sends the first bytes before the hash is known, so the device could get a half-written
+file of `ob` and would have to find it itself. The whole vault is 70 MB, so one file in memory is no problem.
+
+## 2026-12-30 10:20 — A device gets the list of changes (3.2c, first part)
+
+`GET /sync/v1/changes` answers at once when there is something new, and otherwise waits up to 25 seconds for a change.
+Nobody can call it yet: it is not registered in the service before the public route and the token exist (4.3).
+
+Chosen by the agent:
+
+- 3.2c is split: the list of changes, and the contents of a file.
+- The name of the device is in the query, because a header cannot have Cyrillic letters.
+
+Found with a real connection: a waiting device could hold back the restart of the service, because its connection
+stayed open after the answer. Now the answer of a closing server also closes the connection.
+
+3.2a and 3.2b are in production, and the service started without errors after both. The quick check found its first
+real changes on the disk, made by `ob`.
+
+## 2026-12-30 10:12 — Reading will lock the file too
+
+Decided by the owner: a read locks the file with the same mechanism as a write, instead of the comparison of the file
+before and after the reading, because it is simpler. The lock of a read is not exclusive: it stops only writes, and the
+number of readers is not limited. It is done after `ob` is removed (new step 7.2), because `ob` does not take our
+locks. Until then the comparison stays (3.2b).
+
+Suggested by the agent: a read waits for a write and does not fail.
+
+3.2a is merged: the vault store updates the index with each write. The review found that the time of a written file was
+read after the write, so a change by `ob` right after it could be missed. Now the time is of the written version.
+
+## 2026-12-30 08:42 — A file that changes during the reading is read again (3.2b)
+
+Before, the usual reading of a file returned the bytes even when `ob` changed the file meanwhile, so a reader could get
+half of the old text and half of the new one. Now the store reads until the size and the times are the same before and
+after the reading.
+
+Chosen by the agent:
+
+- There is no limit of attempts: the writes of `ob` are short, and a cancelled command stops the reading.
+- The reading in parts still fails instead. A download must start again from its first part, and the check of the disk
+  runs again after 5 seconds anyway.
+
+## 2026-12-30 08:10 — The vault store will update the index
+
+Decided by the owner: the vault store updates the index with each write, for every feature and device, not only for the
+MCP tools. The store already locks the files of a write, so the index changes under the same lock. The check every 5
+seconds stays only for the changes by `ob`.
+
+Asked by the owner: is a file checked again after it was read? Yes, in both ways to read a file. But only the reading in
+parts (downloads and the check of the disk) refuses a file that changed meanwhile. The usual reading only does not keep
+it in memory, and still returns the bytes, which can be half-written, because `ob` writes into the file itself. Suggested
+by the agent: read the file again (3.2b).
+
+Checked in production after 3.1d: the first full check took 10.9 seconds and added 4,408 files and folders, `ob` started
+after it, no restarts, no failed checks. The service uses 0.14 of a core, before it was 0.05, most likely because of the
+quick check every 5 seconds.
+
+## 2026-12-29 21:20 — The service checks the disk (3.1d)
+
+The service keeps the index in `/sync-state`, a new folder on hetzner next to the vault. It makes a full check at start
+and a quick one every 5 seconds. No device uses the index yet.
+
+Chosen by the agent:
+
+- `ob` starts only after the first full check, because that check takes a missing file as lost.
+- When the full check fails, `ob` starts anyway, and the full check is repeated every 5 seconds until it succeeds.
+- At the first start the index is empty, so the log gets one line for each file and folder of the vault, once.
+
+Found: a file that is deleted less than 5 seconds before the service stops is taken as lost at the next start. It has
+no effect before devices use the server. In 3.2, the deletions by the MCP tools go to the index first; the same case
+for `ob` stays until `ob` is removed.
+
+## 2026-12-29 21:10 — The check of the whole disk (3.1c)
+
+It reads the vault, compares it with the index and accepts the differences. The service does not use it yet.
+
+Chosen by the agent:
+
+- 3.1c is split: the check itself, and its use in the service (3.1d).
+- When something cannot be read, the whole check fails and changes nothing. The next one tries again.
+- While `ob` runs, there is no check at each read from the disk, because the scan every 5 seconds finds the same. It
+  moves to stage 7. The scan also finds the writes by the MCP tools, Telegram and reminders, so a moved device gets
+  them up to 5 seconds later. Uploads by the devices will go to the index at once.
+- Hidden files outside `.obsidian/` are not synced: the trash, Git and temporary files. Obsidian Sync does the same.
+
+Decided by the owner: in `.obsidian/`, only the files that Obsidian Sync syncs are synced. The first list had only
+exclusions, so the caches and logs of plugins would sync too. The new list is from the code of `obsidian-headless`
+0.0.14. Our plugin's own folder in `.obsidian/plugins/` still does not sync, and `node_modules` does not sync anywhere.
+
+## 2026-12-29 20:55 — The comparison of the disk with the index (3.1b)
+
+It finds what is different, changes the index and logs each difference with the path, the hashes and the times. The
+service does not use it yet.
+
+Changed by the agent, against the earlier plan: a file at a deleted path is always accepted. The plan was to finish an
+interrupted deletion when the file has the hash of the deleted one. But a file that the user deleted and restored also
+has this hash, so the server could delete it again. The price: if the service stops between the two steps of a
+deletion, the file comes back, and the user deletes it again. The index no longer keeps the hash of a deleted file.
+
+Also chosen by the agent: a file with the same contents and a new modification time gets a new version. The devices
+see equal contents and do nothing.
+
+## 2026-12-29 18:55 — The index of the server (3.1a)
+
+The first part of the server: a SQLite database with one row for each path. The service does not use it yet.
+
+Decided by the owner: the index does not remember lost files. When a file is missing on the disk, its row is removed
+and the state ID is new. A device that has the file still sends it back. The price: the alert does not stay until the
+file is back, and the lost paths are only in the log.
+
+Also decided by the owner: only the state ID is stored apart from the rows. The last version is the largest one of the
+rows. It never goes down in one state, because only a loss removes rows, and then the state ID is new too.
+
+Chosen by the agent:
+
+- 3.1 is split into three pull requests: the index, the comparison with the disk, and their use in the service.
+- The row of a deleted file keeps the hash of the file. After a crash between the two steps of a deletion, the server
+  can tell the old file, which must be deleted, from a new one at the same path.
+
+## 2026-12-29 18:30 — Random tests, and a bug that they found (2.2g)
+
+Three devices edit, move and delete files and sync in a random order, with interruptions and losses on the server. At
+the end all devices must be equal, and only words that a user removed may be missing. The test runs 10 histories. By
+hand it ran 60,000 of them without a problem.
+
+**A bug that lost text, fixed (G12).** A device deletes or moves a file, the server saves the deletion, and its answer
+is lost. Then the user brings the file back. The next sync saw an unchanged file and a deletion on the server, and
+deleted the file again. In the same way an undone edit came back.
+
+Chosen by the agent: the device stores what it sends before it sends it. If the server has exactly this, it is the
+device's own change and not a change of another device.
+
+From the review of #699: another device can have sent the same contents. So this rule never deletes a file: if the file
+is deleted here and the server has it, it comes back (G13).
+
+The bug is too rare for the 10 random histories, so it has its own tests.
+
+Not fixed, proposed as accepted (D22): after a loss on the server, a new file at the path of a lost one is synced and
+deleted. Then a device that still has the old file deletes it too. To avoid it, the server would have to tell the hash
+of each deleted file.
+
+## 2026-12-29 18:05 — Interrupted syncs (2.2f, part 2), and what the server logs
+
+Decided by the owner: the logs must show everything that happens in the sync, with file names and without file
+contents. For example: a device sends a file, the server accepts or rejects it, a file changes on the server. The list
+of events is in the README, and it is built with the server in stage 3.
+
+Tested with the scenarios G1–G10. The engine needed no changes.
+
+- For G1–G5 a test interrupts the sync after each single step, in two ways: the app closes, or only the connection is
+  lost. Each time the next sync must end as one without an interruption: the same files on both devices, the same
+  number of versions on the server, and the same number of conflict reports.
+- A file that is moved, edited and then fails to upload is deleted at the old path on the server. The new text is on
+  the device and is uploaded next time. Chosen by the agent: this stays so, because the device cannot tell such a
+  move from a deletion and a new file.
+
+## 2026-12-29 17:46 — Moves, and the letter case of a name (2.2f, part 1)
+
+Tested with the scenarios E1–E8.
+
+Decided by the owner: the contents of a moved file are sent again. Sending only the hash is an optimization, and it is
+skipped for now. It was ready in #696, which is closed without a merge.
+
+Chosen by the agent:
+
+- A Mac and Android do not keep `Note.md` and `note.md` as two files. So the device that receives such a rename deletes
+  the old name first. The device that sends it still uploads the new name first, so the server always has the contents.
+- For this the server must accept a path from a device that differs from another one only in letter case. Before, the
+  plan was to reject every such path.
+
+Not solved: both names can stay on the server when another device edits the old one at the same time. See the risks in
+the README.
+
+## 2026-12-29 17:22 — The devices refill the server after a loss (2.2e)
+
+When the server has a new state ID, the device brings back the files that the server does not know. Tested with the
+scenarios D1–D21.
+
+Decided by the owner: after a loss, two different versions are merged, and the newer one does not win by its
+modification time. With the time, the last edit of one device could replace an edit of another one, and a wrong clock
+could choose the wrong file.
+
+Chosen by the agent:
+
+- This merge does not use the last synced text, because the version of the server can be older than it. All different
+  lines stay, so an old line can come back.
+- In the first sync of a device the newer file still wins. Otherwise a very old vault would bring old lines back into
+  many notes.
+- The device stores the state ID with each last synced path, not only once for the vault. After an interrupted refill
+  it still knows which versions belong to the new state.
+
+## 2026-12-29 15:22 — The engine resolves conflicts (2.2d)
+
+A path that changed on both sides is resolved by the merge rules, and the device reports it with the upload.
+Tested with the scenarios B, C, F6–F8.
+
+Decided by the owner: resolving a conflict and syncing are separate.
+
+- `resolveConflict` changes only the device. After a merge, the server version becomes the last synced one, so the
+  merged file is a usual local edit. The normal sync sends it.
+- When one side deleted the file, and in the first sync, there is no conflict: `planSync` chooses the version.
+
+Chosen by the agent:
+
+- For a conflicted copy, the local file is renamed. Then the copy is a usual new file, and the old path takes the
+  server version. If the connection is lost in between, the old path stays empty until the next sync.
+- All conflicts are resolved before the other changes, and then the plan is made again.
+- The report is stored with the last synced state until it is sent. If the server changes again before that, the
+  reports of the merges are joined into one.
+- After a `409` the whole sync is repeated at once.
+- A conflicted copy that an interrupted sync already made is used again, so there is no second copy or report.
+- A setting that both sides changed is reported even when the result is equal to the server version. This report is
+  lost if the server changes the file again and then the connection breaks between the download and the report. It is
+  only a log line, without an alert.
+
+From the review of #676: a moved file stays at its old path until it is saved at the new one (E9).
+
+## 2026-12-29 13:23 — The merge rules are merged, new names, tests go with their code
+
+The specification (#671), the merge of notes (#673) and the merge of settings (#674) are merged.
+
+Decided by the owner:
+
+- A type name says where the type is used: `Client…` only on a device, `Server…` only on the server, `Sync…` on
+  both. So `ClientFileSystem` works with the real files, and `ClientSyncState` keeps what the device last synced.
+- Tests and their helpers go in the pull request of the code that they test. The device in memory (#675) is
+  therefore part of the engine (#676).
+
+## 2026-12-28 10:23 — The engine syncs changes on one side (2.2c)
+
+`syncVault` compares the three states of every path, chooses what both sides must have, changes the side that
+differs, and then stores the last synced state. Tested with two devices and a server in memory: the scenarios A
+and F1–F5.
+
+- A conflict and a new state ID are not supported yet: such a path, or the whole sync, is reported and nothing
+  changes.
+- Files are hashed with Web Crypto, because Obsidian on Android has no `node:crypto`.
+- The device storage reads the text of one file at a time, not all texts at start.
+
+## 2026-12-28 10:20 — 2.1c is ready
+
+Settings are merged by key, or by item for a list. Plain text is merged like a note. Any other file gets a
+conflicted copy. In the first sync the newer file wins for every type.
+
+## 2026-12-28 10:17 — The specification is approved, 2.1b is ready
+
+The owner approved the description of the sync (#671), so the code continues. First the finished parts change to
+the new design (2.1b, 2.1c), then the engine.
+
+2.1b: `diff3` by lines, then by words, with `node-diff3` instead of `diff-match-patch-es`. The merge also returns
+the number of lines kept twice, and in the types a conflict report replaces the dropped pieces. A test with 500
+random merges checks that no added or changed word is lost.
+
+## 2026-12-28 10:08 — An alert when a conflict keeps something twice
+
+Decided by the owner in the chat: a conflict that duplicates information is logged and raises an alert. Until now a
+merge had no alert.
+
+Chosen by the agent:
+
+- The device reports it with the upload, because the server does not merge and cannot see it.
+- No alert when both sides only added lines in the same place, for example two diary records: nothing is twice.
+- The alert works from the first moved device, also while `ob` runs, because it comes from our own merge.
+
+## 2026-12-28 10:05 — The same idea for every type of file
+
+Decided by the owner in the chat, instead of the rules of Obsidian Sync:
+
+- Settings are compared by key with the last synced version. Until now the server value won for every key, so a
+  local change was lost when the other side changed another key.
+- Plain text is merged like a note.
+- Of any other file both versions stay, the local one as a conflicted copy.
+
+Chosen by the agent: in the first sync of a device the newer file wins for every type. Otherwise a device with an old
+vault would make a copy of every file that differs.
+
+## 2026-12-28 09:56 — Another merge of notes, long polling stays
+
+Decided by the owner in the chat:
+
+- Long polling, not server-sent events.
+- The merge of notes keeps as much information as possible.
+- No 3-minute rule.
+
+An example showed that diff-match-patch can lose the server edit without reporting it: from "Meet on Monday", the
+local "Meet on Tuesday" and the server "Meet on Friday" it made "Meet on Tuesday". Six methods were compared on
+examples and on 20,000 random merges. The results are in the README.
+
+Then the owner chose `diff3` by lines, then by words, where both lines stay when the same words changed. No code
+changes, this merge included, until the description of the sync is finished.
+
+Notes of the agent: reconcile-text is made for this case, but it can glue lines together and move words to another line, and
+it ships WebAssembly. The first sync of a device still takes one version of a note: merging a vault that
+is months old would bring back old lines in every note.
+
+## 2026-12-28 09:23 — The client keeps its state in IndexedDB
+
+Decided by the owner in the chat: the last synced state is in a database, because files can be slow on a phone,
+and the database is IndexedDB. Chosen by the agent: only files with another modification time are read.
+
+## 2026-12-28 09:04 — A short description of the sync
+
+Asked by the owner: [one short document](../../senaev-utils/src/obsidianSync/README.md) about the whole sync. It
+lives next to the code, not in the project, and is kept up to date with every change of the design. The owner
+reviews it before the implementation continues, so step 2.2c waits for that.
+
+## 2026-12-26 20:17 — Existing solutions checked again, the design is simpler
+
+The owner asked whether we invent something that is already solved. Checked again: Self-hosted LiveSync now has
+a command-line program that syncs a plain folder, so it could replace `ob`. Syncthing does not merge texts.
+The design itself is a known approach; the sources are in the README.
+
+Decided by the owner in the chat:
+
+- Continue with our own server and plugin. An approach to implement is wanted, not a ready tool.
+- No old versions of files on the server and no restore: over-engineering, there is a Git backup. This drops
+  step 3.2 and stage 6, and the local text is no longer sent after a merge. Later steps of stage 3 have new numbers.
+- No limit on mass deletions: it only adds complexity. Instead, the server compares the disk with its index at
+  start and while it runs, logs each difference with the hashes and the times, and alerts.
+- A missing file is asked from the devices.
+- A file with a different hash is kept as it is, for simplicity. It is not asked from the devices.
+- While `ob` runs, differences are logged without an alert.
+- Tests must cover all scenarios: losses on the server, conflicts, deletions. They are listed in
+  [2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md).
+
+Chosen by the agent:
+
+- The state ID goes with every request. Without it, a write could replace the wrong text when a version number
+  of the old state also exists in the new one.
+- To ask for a lost file, the server takes a new state ID, so it needs no other mechanism.
+- After a new state ID, a file that changed on one side only: the newer modification time wins.
+- A recorded deletion is still a deletion after a new state ID. Only a missing record is not.
+- Every read from the disk and an hourly check compare the contents.
+- A restore from the Git backup is tested before the first device moves.
+
+## 2026-12-24 12:36 — The types of the client engine (step 2.2a)
+
+Step 2.2 is split into six pull requests, because the target size of one is now 250 changed lines (decided by
+the owner).
+
+Chosen by the agent:
+
+- A change of a local file names the content that it replaces. When the file has other content by then, for
+  example because the user is typing, nothing is written, and the engine looks at the file again.
+- The hash will come from Web Crypto: the helper `sha256Hex` uses `node:crypto`, which a phone does not have.
+
+## 2026-12-24 12:20 — The plugin gets a sync log
+
+Asked by the owner: the plugin has a command "Open sync log" that shows the updates and actions of the sync
+in real time. It is step 4.1b, and the engine (2.2) reports the actions for it.
+
+Chosen by the agent: the log opens in a tab, never contains the text of notes, and keeps the last 1,000
+lines on the device, outside the vault. So after a restart it still shows why a note changed.
+
+## 2026-12-24 10:10 — The merge rules (step 2.1)
+
+Step 1.5 works in production: no restarts, no warnings or errors in the logs, the same file counts, and the
+smoke test passes. Only about 0.1–0.5% of the reads came from memory, because files stay there for just one
+second. The new dashboard rows are in Grafana, but nobody has looked at the drawn panels yet.
+
+The rules are in `senaev-utils/src/obsidianSync/`, not used yet. Reading the code of `obsidian-headless`
+0.0.14 again showed a rule that the design had missed: in the first sync of a device, a newer server file
+wins. Without it, a device with old files would upload them over newer ones in stage 5.
+
+Experiments with `diff-match-patch-es` 2.0.1:
+
+- With the rough comparison that today's client uses, a merge lost the server edit between several local edits
+  in two cases, and reported no dropped pieces. The normal comparison kept it in both.
+- When the server had deleted the edited line and a similar line was next to it, the edit went to that line
+  and counted as applied. For example, a tick on a deleted task went to the next task.
+
+Chosen by the agent:
+
+- The normal comparison instead of the rough one, although the results can differ from today's.
+- The history will keep the local text of every merge, because the count of dropped pieces does not show
+  every loss. Merges are rare, so it costs little.
+- Where a device has a folder and the server a file with the same name, the server file is saved as a
+  conflicted copy. Today it is rejected.
+
+## 2026-12-24 09:30 — The store keeps files in memory for one second (step 1.5)
+
+Step 1.4c works in production: no restarts, no warnings or errors in the logs, the same file counts, and the
+smoke test passes. After the start, the pass every 15 seconds read no notes, because none had changed. No
+post was pushed again. The milestones were not opened there.
+
+Chosen by the agent:
+
+- **`lru-cache` does the caching:** age, memory limit and the least recently used files. The service already
+  had it through another package.
+- A file that changes while it is read is not kept.
+- After a failed write, for example a conflict, its files are forgotten, so the retry reads the disk.
+- `readPart`, for downloads in parts, always reads the disk.
+- The counters of reads have a new label, `from`: `memory` or `disk`.
+
+Decided by the owner: `stat` does not compare the file with its copy in memory. So when `ob` changes a note
+less than a second after it was read, the Telegram post sync can miss that edit until the next one. The case
+is too rare for extra code, and it ends with `ob`.
+
+Asked by the owner: by the end of the project the file tree is in memory too, in a separate instance, and the
+cache of the contents is named `VaultFileMemoryCache`. The agent put the tree into step 7.3, after `ob` is
+gone: until then, the tree in memory could differ from the disk.
+
+The dashboard **Obsidian Vault** has two new rows, "Memory cache" and "Reads and writes". With a time of
+1 second, the memory is almost always empty at the moment of a scrape.
+
+## 2026-12-24 07:19 — Milestones and the Telegram post sync use the store (step 1.4c)
+
+Step 1.4b works in production: no restarts, no warnings or errors in the logs, the same file counts as before,
+and a public note, a public image and a short link open. Creating a short link was not tested there. The job
+search round of the night wrote its record through the store (1.4a).
+
+Now only the store reads and writes the vault, and an ESLint rule keeps it so. Its exceptions, chosen by the
+agent: the store itself with its byte reader, `public-static` (see step 1.4b), and the watcher of the
+Telegram post sync, which reads no files.
+
+Chosen by the agent:
+
+- The Telegram post sync hears from the store about each note that the service itself changes. The watcher and
+  the pass every 15 seconds stay for the changes by `ob`.
+- That pass read every note of the vault each time. Now it reads only the notes whose time changed.
+- When a note changes while the link of its new post is written into it, the write fails and the change is
+  kept. The next pass writes the link again.
+- The images of a post are read through the store, so `TelegramRichMessageMedia` in senaev-utils has the
+  contents of a file instead of its path.
+- An image in `.trash` or `.obsidian` is not used in a post any more.
+- The stored hashes of the pushed notes keep their format. Otherwise every note with an image would be
+  pushed again after the deploy.
+
+## 2026-12-23 23:10 — Short links, public files and the file counts use the store (step 1.4b)
+
+Step 1.4a works in production: no restarts, no warnings or errors in the logs, and the diary has its own
+name in the metrics. Not tested there yet: a new reminder and a job search record.
+
+Chosen by the agent:
+
+- **`public-static` stays outside the store,** as an exception for the ESLint rule of 1.4c. The library that
+  serves it (`@fastify/static`) can read only from the disk. It gives partial downloads, browser caching and
+  streaming of large files, which we would have to write again. It only reads, so it cannot overwrite a
+  change.
+- A new store method, `listWithStats`, lists files with their size and time. The scan of step 3.1 needs
+  the same.
+- A file or folder that is removed during the count of the files no longer makes the whole count fail.
+- When several public files have the same name, the first path in alphabetical order is served. Before, it
+  depended on the order on the disk.
+
+Asked by the owner in the review (#615): reuse the existing error answers. `sendError` and `sendBadRequest`
+of the diary routes are shared now, so the public file routes answer errors as JSON, not as plain text.
+
+## 2026-12-23 22:40 — Reminders, job search and diary tracking items use the store (step 1.4a)
+
+After the faster link search (#611), the same test in the real vault took 7.3 s for the delete (21.9 s
+before) and 7.9 s for the move (9.3 s before). The cause of the rest is not known yet. The owner agreed to
+start 1.4 and leave it for later; step 1.5 is a good moment, because it adds the metrics of the cache.
+
+Chosen by the agent:
+
+- Step 1.4 is three pull requests. Milestones go together with the Telegram post sync, because both use
+  the same code to find the notes.
+- Reminders, job search and diary now have their own source names in the metrics.
+- A missing reminders note is an error now. It was created before, but a name does not say in which folder.
+- `VaultToolsConfig` has no `root` any more, so a vault tool can reach the files only through the store.
+- When another program changes the reminders file or the job search note between the read and the write,
+  the request fails and that change is kept. Before, the request could overwrite it.
+
+Asked by the owner in the review (#613, #614):
+
+- The code declares a note by its name, not by its path, so the owner can move it to another folder.
+  `findNoteByName` finds it, and fails when several notes have the name. Daily notes keep their folder,
+  because the code creates them.
+
+## 2026-12-23 22:05 — Step 1.3 works in production; faster delete and move
+
+A test with a temporary note in the real vault passed: create, edit, an edit with an old hash (refused with
+`conflict`), move, delete. The six writes of the store took about 0.03 s in total. But the whole move
+took 9.3 s and the delete 21.9 s, and a tool call is stopped after 60 s by default. Most of the time goes to
+finding the links to the file, in code that is older than the store.
+
+The owner agreed to fix this before 1.4. A link with a folder in it is now compared only with the files of
+the same name, not with every file of the vault. Delete now parses only the notes that can contain a link to the file, as move already did.
+In a made-up vault of 4,000 notes, delete takes 0.8 s instead of 3.7 s, and move 0.9 s instead of 1.9 s.
+
+## 2026-12-23 19:15 — The MCP tools write through the store (step 1.3)
+
+Step 1.2 works in production: a search of the whole vault (3,968 notes) takes 1.7–2.2 s, and it took
+2.4–3.7 s earlier the same day. Now the tools that write use the store too, SQLite included. Each command
+prepares its changes in memory and makes them in one `write`. Chosen by the agent:
+
+- A command that changes several notes (move, diary records, tracking values) checks all of them before it
+  writes the first one.
+- A note is not read back after the write. The next edit still finds any other change, because it needs
+  the hash of the version it changes.
+- An upload is kept in memory (25 MiB at most) instead of a temporary file in the vault.
+- A move of a note creates the new file first and removes the old one last, as before, so a failure
+  leaves a duplicate and never loses the note.
+
+## 2026-12-23 17:51 — The MCP tools read through the store (step 1.2)
+
+The tools that read, list, search, download and query SQLite use the store, and `/metrics` shows its
+counters. Chosen by the agent:
+
+- The store got `readText`, `readPart` (a part of a file with the size and hash of the whole file, for
+  downloads), `stat` and `listFolder`.
+- The scans of many notes (search, links, diary) read 32 notes at once, as the reminders already did. One
+  read through the store takes about twice as long as before, because the store checks for symbolic links.
+  On a local disk with 3,800 notes the one-by-one scan took about 0.39 s before, 0.77 s through the store,
+  and 0.32 s through the store with 32 reads at once. Production is not measured yet.
+- Everything that uses the config of the MCP tools counts as `mcp` in the metrics, the diary tracking
+  items included, until 1.4 gives them their own source.
+
+## 2026-12-23 13:21 — The vault store module (step 1.1)
+
+The owner approved the design (#591). The module is `obsidian-sync/src/vault-store/`; nothing uses it
+yet. Chosen by the agent:
+
+- Replacing, removing and moving a file need the hash of the version they change, and fail with
+  `conflict` when the file on the disk is another version. So no caller can overwrite an edit it has not
+  seen.
+- Each part of the service gets its own access with a source name, which labels its metrics and change
+  events.
+- The store does not decide which files a caller may see. Those rules stay in the MCP tools, because
+  other parts write to hidden folders, for example `.trash`.
+- Reading a part of a large file, and creating a file from a download, are not in the module yet. They
+  come with the first tools that need them (1.2 and 1.3).
+- The metrics are not on `/metrics` yet, because they would all be empty. They are added with 1.2.
+
+Asked by the owner in the review:
+
+- Reuse the metrics code of the other services. The counters use `prom-client`, the library and version
+  of `nextjs-app`, instead of our own code.
+- Support several files by default, and keep the reservation of files inside the store. There is one
+  `write` operation: it takes all the writes of a command, reserves their files, and checks every write
+  before it makes the first one.
+- Use classes. `VaultStore` owns what all features share: the folder, the metrics, the listeners, and the
+  memory cache later. `VaultFileManager` reads and writes for one feature and keeps no state, so two
+  features never see different contents of one file.
+
+## 2026-12-23 13:10 — `ob` stays in `/vault`, with a 1-second memory until it is removed
+
+Proposed by the owner in the chat, instead of a separate folder for `ob` (the record of 12:55): both
+syncs work in `/vault` in parallel, the memory keeps a file for 1 second, and for one day only after `ob`
+is removed. It is simpler: no folder client and no second copy of the vault for `ob`.
+
+Added by the agent, to be approved with the pull request:
+
+- The second is counted from the read or write of the disk, not from the last use, and a write always
+  reads the disk first.
+- A scan every 5 seconds finds the changes by `ob`. The comment in `watchVaultForNoteChanges.ts` says that a
+  watcher stops reporting edits of a file after the service has replaced it.
+- The history saves each version when it appears, because `ob` replaces files without asking us.
+
+The numbers of the stages changed: the check of the Git backup is now 5.2.
+
+## 2026-12-23 12:55 — One controller of the files, and the plan in stages
+
+Decided by the owner in the chat:
+
+- Only one controller reads and writes the disk, and a file in memory is used without a check of the
+  disk. The first design compared size and `mtime` on each read, because `ob` writes to `/vault` too.
+- The project is split into stages with small pull requests; the shared module is one of the stages.
+- Approved: the 256 MB memory limit, one version in the history for files over 10 MB, the size alert
+  changed only after `ob` is removed. For large files on Android the alert is enough.
+- The Git backup runs on the Mac, and its check is in the plan (7.2).
+
+Chosen by the agent, to be approved with the pull request: `ob` gets its own folder, and our engine
+syncs that folder as one more device. The other way was to keep `ob` in `/vault` and turn the memory on
+only after all devices move. It needs no folder client, but until the end there would be two writers. As a
+result the memory cache comes in stage 5, not first.
+
+## 2026-12-23 12:45 — The owner answered the questions and added a memory cache and statistics
+
+Decided by the owner in the chat (details in `2026-12-23-12-29-questions.md`): a lost edit stays lost as
+today but gets a log and a metric; history for 90 days, up to 3 GB; one shared token; no backup here,
+because there is one in Git; no file size limit, with an alert over 10 MB; a memory-first vault where a
+file stays for one day after its last use; statistics in Grafana.
+
+Chosen by the agent, to be approved with the pull request:
+
+- A write goes to the disk before the answer, so a crash loses nothing.
+- The cache holds at most 256 MB, and files over 10 MB are never cached: with no size limit, one file
+  could otherwise take the memory of the node (3.2 GB available on hetzner).
+- Only the last replaced version of a file over 10 MB is kept, so it cannot push out the history.
+- The cache is built first. All reads and writes must go through one module for it, and the sync
+  server needs the same module to see the changes of the MCP tools.
+- The size alert stays at 4.5 MB until `ob` is removed, because Obsidian Sync rejects files over 5 MB.
+
+## 2026-12-23 12:29 — Project created, draft design
+
+The owner asked to replace the Obsidian Sync implementation with our own: the container is the only
+control plane, clients use a token from Vault, the plugin is the client, conflicts are resolved as
+today. They asked for questions and suggestions before the design is final.
+
+Proposed by the agent, not confirmed yet: build our own server and client instead of LiveSync; the
+server never merges, it rejects a write to an old version; long polling instead of a WebSocket; a
+direct route from Traefik to `obsidian-sync`; both syncs run in the container during the move.
+
+Conflicts are rare. Logs of the `obsidian-sync` container in ClickHouse, 2026-11-22 to 2026-12-23:
+
+```
+upload        3648
+downloaded    3154
+deleting       240
+disconnected   186
+rejected         2   (both .json)
+merging          1   (.md)
+```
+
+There is no `Merge successful` or `Merge failed` line, so in that one case the client found nothing to merge.
+
+The conflict rules come from `cli.js` of `obsidian-headless` 0.0.14 (npm, `UNLICENSED`), read for its
+behavior only. In that code the merge returns only the text of `patch_apply` and ignores its list of
+failed patches, so an edit that does not fit is lost silently.

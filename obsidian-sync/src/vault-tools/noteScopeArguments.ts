@@ -25,7 +25,7 @@ export function readNoteScope(args: ToolArguments): NoteScope {
     const glob = optionalString(args, 'glob', MAX_GLOB_LENGTH);
 
     return {
-        folder: normalizeVaultPath(optionalString(args, 'folder') ?? '', 'folder'),
+        folder: normalizeVaultPath(optionalString(args, 'folder') ?? ''),
         matchesGlob: glob === undefined ? null : compileFileGlob(glob),
         ...readDiaryRange(args),
     };

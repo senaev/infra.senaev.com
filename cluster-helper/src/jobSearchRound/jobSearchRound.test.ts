@@ -58,6 +58,7 @@ function createRequest(engine: JobSearchRoundEngine) {
             engine,
         }),
         jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
+        toolsEnabled: true,
     };
 }
 

@@ -2,6 +2,7 @@ import { isNumber } from '../types/Number/Number';
 import { readToolArguments, requiredNonEmptyString } from '../toolServer/toolArguments';
 import { invalidArguments } from '../commands/CommandError';
 import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
+import type { JsonObject } from '../types/Object/JsonObject';
 
 export const OPERATION_COMMAND_ARGUMENTS = {
     operations: [],
@@ -24,7 +25,7 @@ export function isOperationToolName(name: string): name is OperationToolName {
 }
 
 /** Validate control arguments before looking up a record or cancelling any work. */
-export function readOperationArguments(name: OperationToolName, value: unknown): Record<string, unknown> {
+export function readOperationArguments(name: OperationToolName, value: unknown): JsonObject {
     const args = readToolArguments(value, OPERATION_COMMAND_ARGUMENTS[name]);
 
     if (name !== 'operations') {

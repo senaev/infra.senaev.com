@@ -1,12 +1,9 @@
-import { join } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { MAX_FILE_BYTES, readTextFile } from 'senaev-utils/src/files/readTextFile';
-import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
 import { readAliases, splitNote } from '../markdown/frontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
+import { readNotes } from './readNotes';
 import { isNotePath } from './vaultAccess';
 import { type PathError, walkVault } from './walkVault';
 
@@ -30,32 +27,26 @@ export type VaultNotes = {
 export async function readVaultNotes(config: VaultToolsConfig, execution: CommandExecution): Promise<VaultNotes> {
     const walk = await walkVault(config, '', execution);
     const notePaths = walk.files.filter((file) => isNotePath(config, file));
+    const { results: notes, errors: readErrors } = await readNotes({
+        config,
+        paths: notePaths,
+        processNote: (path, content) => {
+            return {
+                path,
+                content,
+                aliases: readAliases(splitNote(content).frontmatter),
+            };
+        },
+        execution,
+    });
     const contents = new Map<string, string>();
     const aliasesByNote = new Map<string, string[]>();
-    const readErrors: PathError[] = [];
 
-    for (const notePath of notePaths) {
-        await execution.checkpoint();
-        try {
-            const absolutePath = join(config.root, notePath);
-
-            const content = await readTextFile({
-                path: absolutePath,
-                execution,
-                maxBytes: MAX_FILE_BYTES,
-            });
-
-            contents.set(notePath, content);
-            const aliases = readAliases(splitNote(content).frontmatter);
-
-            aliasesByNote.set(notePath, aliases);
-        } catch (error) {
-            execution.throwIfAborted();
-            readErrors.push({
-                path: notePath,
-                message: stringifyUnknownError(error),
-            });
-        }
+    for (const {
+        path, content, aliases,
+    } of notes) {
+        contents.set(path, content);
+        aliasesByNote.set(path, aliases);
     }
 
     return {

@@ -53,6 +53,7 @@ describe('replaceFileAtomically', () => {
         await replaceFileAtomically({
             absolutePath: path,
             content: 'new',
+            modifiedAt: undefined,
             signal: undefined,
         });
 
@@ -76,6 +77,7 @@ describe('replaceFileAtomically', () => {
         await replaceFileAtomically({
             absolutePath: path,
             content: 'new',
+            modifiedAt: undefined,
             signal: undefined,
         });
 
@@ -91,6 +93,7 @@ describe('replaceFileAtomically', () => {
             absolutePath: path,
             content: 'new',
             mode: 0o600,
+            modifiedAt: undefined,
             signal: undefined,
         });
 
@@ -101,6 +104,35 @@ describe('replaceFileAtomically', () => {
     });
 });
 
+test.each([
+    {
+        name: 'replaceFileAtomically',
+        write: replaceFileAtomically,
+        path: 'old.md',
+    },
+    {
+        name: 'createFileIfNotExists',
+        write: createFileIfNotExists,
+        path: 'new.md',
+    },
+])('$name saves the requested modification time and returns it', async ({ write, path }) => {
+    const absolutePath = join(folder, path);
+    const modifiedAt = new Date(1_700_000_000_123);
+    const oldPath = join(folder, 'old.md');
+
+    await writeFile(oldPath, 'old');
+    const written = await write({
+        absolutePath,
+        content: 'new',
+        modifiedAt,
+        signal: undefined,
+    });
+    const saved = await stat(absolutePath);
+
+    expect(written.mtime).toEqual(modifiedAt);
+    expect(saved.mtime).toEqual(modifiedAt);
+});
+
 describe('createFileIfNotExists', () => {
     test('creates a new file and leaves no temporary file', async () => {
         const path = join(folder, 'note.md');
@@ -108,6 +140,7 @@ describe('createFileIfNotExists', () => {
         await createFileIfNotExists({
             absolutePath: path,
             content: 'content',
+            modifiedAt: undefined,
             signal: undefined,
         });
 
@@ -127,6 +160,7 @@ describe('createFileIfNotExists', () => {
         const created = createFileIfNotExists({
             absolutePath: path,
             content: 'new',
+            modifiedAt: undefined,
             signal: undefined,
         });
         const error: unknown = await created.catch((caught: unknown) => caught);

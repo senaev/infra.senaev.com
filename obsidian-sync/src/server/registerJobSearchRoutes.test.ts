@@ -2,15 +2,21 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { prependRecommendationsRecord } from '../jobSearch/prependRecommendationsRecord';
 import { logger } from '../logger';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
+import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 
 vi.mock('../jobSearch/prependRecommendationsRecord', () => {
     return { prependRecommendationsRecord: vi.fn() };
 });
+
+const files = createTestVaultStore('/vault').createFileManagerForSource('job_search');
+const config = createVaultToolsConfig(files);
 
 let server: FastifyInstance;
 
@@ -20,7 +26,7 @@ beforeEach(async () => {
     server = Fastify({
         loggerInstance: logger,
     });
-    registerJobSearchRoutes(server);
+    registerJobSearchRoutes(server, config);
     await server.ready();
 });
 
@@ -28,7 +34,7 @@ afterEach(async () => {
     await server.close();
 });
 
-function post(payload: Record<string, unknown>) {
+function post(payload: JsonObject) {
     return server.inject({
         method: 'POST',
         url: '/job-search/recommendations',
@@ -45,7 +51,11 @@ describe('POST /job-search/recommendations', () => {
         });
 
         expect(response.statusCode).toBe(201);
-        expect(prependRecommendationsRecord).toHaveBeenCalledWith('## [[2026-11-22]] 04:00 UTC', '**Job search round, 2026-11-22**');
+        expect(prependRecommendationsRecord).toHaveBeenCalledWith({
+            config,
+            heading: '## [[2026-11-22]] 04:00 UTC',
+            text: '**Job search round, 2026-11-22**',
+        });
     });
 
     it.each([

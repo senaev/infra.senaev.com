@@ -45,7 +45,7 @@ fine-grained tokens and repository rules.
 | GitHub Actions secrets `REMOTE_SSH_KEY`, `TG_BOT_TOKEN` | — | none, but an agent could push a branch with a workflow that reads them | repository secrets | deploy over SSH, Telegram notifications | **Done:** environment `production`, `main` only (PR #429); `REMOTE_SSH_KEY` is a new deploy key |
 | `OPENROUTER_API_KEY` (connector) | senaev, galkin | — (`llm-secrets` sidecar of OpenCode and OMP) | env of the sidecar; the apps get a placeholder | the model calls, through `/forward/openrouter.ai/...` | **Done:** PR #485, verified on 2026-12-16 |
 | `GROQ_API_KEY` (speech to text) | senaev, galkin | — (`llm-secrets` sidecar of OpenCode and OMP) | env of the sidecar; the apps get a placeholder | OMP and bot voice input, through `/forward/api.groq.com/...` | **Done:** PR #485, verified on 2026-12-16 |
-| `OPENCODE_PASSWORD` | senaev | `opencode-serve` | env | OpenCode's own web authentication | Future task: authenticate at a proxy or Traefik in front |
+| `OPENCODE_PASSWORD` | senaev | `opencode-serve` | env (also `OPENCODE_SERVER_PASSWORD` of `opencode-telegram-bot`) | OpenCode's own web authentication, the only lock on `opencode.senaev.com` | **Open:** Traefik Basic auth in front, so this password works only inside the pod; see the plan below |
 | `INTERNAL_TOKEN_BETWEEN_CLUSTER_HELPER_AND_CODE_TOOLS` | senaev | — | — | — | **Done:** replaced by mTLS between cluster-helper and Code Tools |
 | `TG_TOKEN_OPENCODE_SENAEV_BOT`, `TG_SENAEV_USER_ID` | senaev | — (`opencode-telegram-bot`) | env | the OpenCode bot | Already separated |
 | `TG_TOKEN_CLAUDE_HELPER_BOT`, `TG_SENAEV_USER_ID` | senaev | — (`telegram-login`) | env | the Claude login bot | Already separated |
@@ -58,8 +58,9 @@ Not in Vault, readable by the agent, and needed by the harness itself. Accepted 
   `/k3s-cluster/volumes/opencode-data`. Their own project:
   [`2026-11-16-20-55-isolate-mcp-credentials`](../2026-11-16-20-55-isolate-mcp-credentials/README.md).
 - OpenCode state in `/k3s-cluster/volumes/opencode-data`. The bot folder
-  `/root/.config/opencode-telegram-bot` is on the same node folder, so check what the bot
-  stores there.
+  `/root/.config/opencode-telegram-bot` (its `.env` with the bot token and the OpenCode
+  password) is the subPath `telegram-bot` of the same node folder, but only the bot container
+  mounts it: `opencode-serve` mounts sibling subPaths, and no pod mounts the parent folder.
 - OMP state in its `state` PVC.
 
 ## Plan
@@ -244,8 +245,9 @@ permissions and tokens that live one hour. Planned setup:
 - [x] **Rename the sidecar to `llm-secrets`:** with `ssh-agent` gone it is the only sidecar
   that holds secrets. The code folder, image, container, volumes, ConfigMap, the shared folder
   `/llm-secrets` and the values key `llmSecrets` are renamed; the proxy inside keeps
-  `MITM_PORT`, `MITM_RULES` and `createMitmProxy`. The old `ghcr.io/senaev/mitm-proxy` package
-  can be deleted after the deploy.
+  `MITM_PORT`, `MITM_RULES` and `createMitmProxy`. The user deletes the old
+  `ghcr.io/senaev/mitm-proxy` package later, with other deprecated packages, outside this
+  project.
 - [x] **LLM keys (`OPENROUTER_API_KEY`) and speech-to-text keys (`GROQ_API_KEY`)** in OpenCode
   and OMP: Node's `fetch` ignores `HTTPS_PROXY`, so they get a local `baseUrl` instead. The
   sidecar forwards `http://127.0.0.1:3128/forward/<host>/<path>` to `https://<host>/<path>`
@@ -259,10 +261,39 @@ permissions and tokens that live one hour. Planned setup:
   the GitHub App and the Codex review route. Verified on 2026-12-16 after the deploy of PR #485:
   voice messages in OMP and the OpenCode Telegram bot, and OpenCode and OMP prompts, went
   through the sidecar with status 200 (see the worklog).
-- [ ] **`OPENCODE_PASSWORD`:** authenticate at a proxy or Traefik in front of OpenCode, so
-  `opencode-serve` does not need it.
-- [ ] **Shared `opencode-data` folder:** check what `opencode-telegram-bot` stores in
-  `/root/.config/opencode-telegram-bot`, which `opencode-serve` can read.
+- [ ] **`OPENCODE_PASSWORD`:** today it is the only lock on `opencode.senaev.com`, and the agent
+  in `opencode-serve` can read it from the OpenCode process (`/proc/<pid>/environ`; OpenCode
+  removes it only from the env of the commands it runs). Checked in OpenCode v2.2.3: `serve`
+  always has auth, with `OPENCODE_PASSWORD` or a random password, so it cannot run without one.
+  Its auth takes `Authorization: Basic opencode:<password>`, `?auth_token=` or a session cookie
+  signed with the password. Plan:
+  - a Traefik `basicAuth` middleware with a new htpasswd hash in Vault, kept only in the
+    `traefik` namespace; the MCP OAuth callback `/auth/mcp/callback` gets its own
+    `ingressRoutes` entry without it (middlewares apply to a whole entry);
+  - OpenCode listens on `127.0.0.1:4096` only; the existing nginx container gets a server block
+    that proxies to it and sets `Authorization: Basic opencode:<OPENCODE_PASSWORD>`, because
+    `basicAuth` removes the header (`removeHeader: true`) and OpenCode would ask again. The
+    Service and the NetworkPolicy point at that nginx port;
+  - the bot and the probes keep using `localhost:4096` with the password.
+
+  Then a leaked `OPENCODE_PASSWORD` opens nothing from the internet. To check while building:
+  nginx fills the password from env only through the image entrypoint (`args:` instead of
+  `command:`, `NGINX_ENVSUBST_OUTPUT_DIR` in `/tmp` on the read-only root); server-sent events
+  and WebSockets need HTTP/1.1, upgrade headers, no buffering and long timeouts; `Host` must
+  pass unchanged for OpenCode's cookie and origin check. The user adds the Vault property and
+  logs in once with the new password.
+- [x] **Shared `opencode-data` folder:** checked on 2026-12-18 in the chart. Only
+  `opencode-telegram-bot` mounts its subPath `telegram-bot`; `opencode-serve` mounts the
+  sibling subPaths `opencode-sessions`, `opencode-config` and `opencode-state`, and no pod
+  mounts `volumes/` or the whole `opencode-data` folder. The agent cannot read the bot's `.env`.
+- [ ] **Workflows permission of the app** (asked on 2026-12-17, kept off): a workflow pushed to
+  a branch runs before review with the permissions it declares. With it, an agent could publish
+  `senaev-utils` to npm (trusted publishing is bound to the repository and the file name, not
+  to an environment) and push `ghcr.io/senaev/<service>:latest` with `packages: write`, which
+  production pulls on the next restart. Before turning it on: bind the npm trusted publisher
+  and the `publish` job to the environment `production`; push images only from a `production`
+  job with its own credential (or deploy by digest); check that Actions cannot approve pull
+  requests and that there are no self-hosted runners (the app cannot read these settings).
 
 ## Verification
 
@@ -346,5 +377,6 @@ GitHub Actions secrets, after the merge:
   resolved; "Approval of the most recent push" stays off.
 - Old credentials: the user revoked all old tokens and secrets on 2026-12-16, including the
   SSH key (on GitHub and in Vault) and the token in the Codex session log.
-- Open: deleting the old `ghcr.io/senaev/mitm-proxy` package, `OPENCODE_PASSWORD`, the shared
-  `opencode-data` folder.
+- The bot's folder in `opencode-data` is mounted only by the bot (checked on 2026-12-18).
+- Open: `OPENCODE_PASSWORD` (plan above). The Workflows permission of the app stays off until
+  its preconditions are met.

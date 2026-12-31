@@ -1,13 +1,12 @@
+import { readFile, writeFile } from 'node:fs/promises';
+
 import {
-    beforeEach, describe, expect, it, vi,
+    afterEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { replaceTrackingLinkInFrontmatter } from './replaceTrackingLinkInFrontmatter';
-import { updateNoteFrontmatter } from './updateNoteFrontmatter';
+import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
-vi.mock('./updateNoteFrontmatter', () => {
-    return { updateNoteFrontmatter: vi.fn() };
-});
+import { replaceTrackingLinkInFrontmatter } from './replaceTrackingLinkInFrontmatter';
 
 vi.mock('../logger', () => {
     return {
@@ -22,34 +21,29 @@ vi.mock('../logger', () => {
 const CHANNEL_LINK = 'https://t.me/c/1728968094';
 const POST_LINK = 'https://t.me/c/1728968094/107';
 
-/**
- * Runs the real rewrite against in-memory note lines. The file layer is mocked out because
- * what matters here is which single line changes, not how it reaches the disk.
- */
-async function rewrite(lines: string[], originalLink = CHANNEL_LINK): Promise<string[]> {
-    let result: string[] | undefined;
+let vault: TestVault | undefined;
 
-    vi.mocked(updateNoteFrontmatter).mockImplementation((_relativePath, mutate) => {
-        result = mutate({
-            lines,
-            closingIndex: lines.indexOf('---', 1),
-        });
+afterEach(async () => {
+    await vault?.remove();
+    vault = undefined;
+});
 
-        return Promise.resolve();
+/** Replaces CHANNEL_LINK in a note with these lines and returns the lines of the new note. */
+async function rewrite(lines: string[]): Promise<string[]> {
+    vault = await createTestVault({ 'note.md': lines.join('\n') });
+
+    await replaceTrackingLinkInFrontmatter({
+        files: vault.config.files,
+        relativePath: 'note.md',
+        originalLink: CHANNEL_LINK,
+        postLink: POST_LINK,
     });
 
-    await replaceTrackingLinkInFrontmatter('note.md', originalLink, POST_LINK);
+    const notePath = vault.path('note.md');
+    const text = await readFile(notePath, 'utf8');
 
-    if (result === undefined) {
-        throw new Error('the rewrite never ran');
-    }
-
-    return result;
+    return text.split('\n');
 }
-
-beforeEach(() => {
-    vi.clearAllMocks();
-});
 
 describe('replaceTrackingLinkInFrontmatter', () => {
     it('rewrites a scalar value', async () => {
@@ -131,12 +125,47 @@ describe('replaceTrackingLinkInFrontmatter', () => {
     // Writing a link the sync cannot parse would make the note look untracked, and the next
     // edit would publish a second post for it.
     it('refuses to write a link that is not a post link, without touching the file', async () => {
-        const replaceTrackingLinkInFrontmatterResult = replaceTrackingLinkInFrontmatter('note.md', CHANNEL_LINK, CHANNEL_LINK);
+        const note = `---\ntelegram-post-clone: ${CHANNEL_LINK}\n---\n`;
 
-        await expect(replaceTrackingLinkInFrontmatterResult)
-            .rejects.toThrow(/Refusing to write an unusable/);
+        vault = await createTestVault({ 'note.md': note });
+        const replacing = replaceTrackingLinkInFrontmatter({
+            files: vault.config.files,
+            relativePath: 'note.md',
+            originalLink: CHANNEL_LINK,
+            postLink: CHANNEL_LINK,
+        });
 
-        expect(updateNoteFrontmatter).not.toHaveBeenCalled();
+        await expect(replacing).rejects.toThrow(/Refusing to write an unusable/);
+        const notePath = vault.path('note.md');
+        const text = await readFile(notePath, 'utf8');
+
+        expect(text).toBe(note);
+    });
+
+    it('keeps an edit that another program makes after the note is read', async () => {
+        vault = await createTestVault({ 'note.md': `---\ntelegram-post-clone: ${CHANNEL_LINK}\n---\n` });
+        const { files } = vault.config;
+        const notePath = vault.path('note.md');
+        const replacing = replaceTrackingLinkInFrontmatter({
+            files: {
+                readText: async (options) => {
+                    const text = await files.readText(options);
+
+                    await writeFile(notePath, 'edited meanwhile');
+
+                    return text;
+                },
+                write: (options) => files.write(options),
+            },
+            relativePath: 'note.md',
+            originalLink: CHANNEL_LINK,
+            postLink: POST_LINK,
+        });
+
+        await expect(replacing).rejects.toMatchObject({ code: 'conflict' });
+        const text = await readFile(notePath, 'utf8');
+
+        expect(text).toBe('edited meanwhile');
     });
 
     it('fails when the note no longer lists the link', async () => {

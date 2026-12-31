@@ -1,0 +1,11 @@
+{
+  "name": "transcriber",
+  "version": "1.0.0",
+  "description": "Transcribes recordings as a dialogue: speaker separation with sherpa-onnx, speech-to-text with Whisper on Groq",
+  "type": "commonjs",
+  "main": "src/index.ts",
+  "dependencies": {
+    "senaev-utils": "file:../senaev-utils",
+    "sherpa-onnx-node": "2.0.4"
+  }
+}

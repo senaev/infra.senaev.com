@@ -20,7 +20,7 @@ spec:
         tags.datadoghq.com/env: prod
         tags.datadoghq.com/version: latest
       annotations:
-        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
+        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets,family-calendar-secrets"
     spec:
       securityContext:
         runAsUser: 1000
@@ -38,20 +38,17 @@ spec:
             - sh
             - -c
             - |
-              for dir in /torrent-outbox /persistent-state; do
-                mkdir -p "$dir"
-                chown -R 1000:1000 "$dir"
-                chmod -R u+rwX,g+rwX "$dir"
-                bad_paths="$(find "$dir" \( -not -user 1000 -o -not -group 1000 -o -not -perm -u+w \) | head -n 20)"
-                if [ -n "$bad_paths" ]; then
-                  echo "Permissions in $dir are still invalid after repair:"
-                  echo "$bad_paths"
-                  exit 1
-                fi
-              done
+              dir=/persistent-state
+              mkdir -p "$dir"
+              chown -R 1000:1000 "$dir"
+              chmod -R u+rwX,g+rwX "$dir"
+              bad_paths="$(find "$dir" \( -not -user 1000 -o -not -group 1000 -o -not -perm -u+w \) | head -n 20)"
+              if [ -n "$bad_paths" ]; then
+                echo "Permissions in $dir are still invalid after repair:"
+                echo "$bad_paths"
+                exit 1
+              fi
           volumeMounts:
-            - name: torrent-outbox
-              mountPath: /torrent-outbox
             - name: persistent-state
               mountPath: /persistent-state
       containers:
@@ -72,8 +69,16 @@ spec:
               value: {{ .Values.clusterHelper.mcpDomain }}
             - name: TG_CLUSTER_CHAT_ID
               value: {{ .Values.global.telegramClusterChatId | quote }}
-            - name: TG_MEDIA_SERVER_CHAT_ID
-              value: {{ .Values.global.telegramMediaServerChatId | quote }}
+            {{- $mediaWorkspaces := list }}
+            {{- range $name, $workspace := .Values.mediaWorkspaces }}
+            {{- $mediaWorkspaces = append $mediaWorkspaces (dict
+              "name" $name
+              "telegramChatId" $workspace.telegramChatId
+              "domain" $workspace.domain
+            ) }}
+            {{- end }}
+            - name: MEDIA_WORKSPACES
+              value: {{ $mediaWorkspaces | toJson | quote }}
             - name: TG_VPN_SUBSCRIPTION_CHAT_ID
               value: {{ .Values.global.telegramVpnSubscriptionChatId | quote }}
             - name: OBSIDIAN_TASKS_CHAT_ID
@@ -160,6 +165,18 @@ spec:
                   name: senaev-com-kv-secrets
                   key: SUPABASE_PUBLISHABLE_KEY
                   optional: false
+            - name: FAMILY_CALENDAR_ID
+              valueFrom:
+                secretKeyRef:
+                  name: family-calendar-secrets
+                  key: FAMILY_CALENDAR_ID
+                  optional: false
+            - name: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: family-calendar-secrets
+                  key: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY
+                  optional: false
           startupProbe:
             httpGet:
               path: /health/ready
@@ -179,18 +196,12 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
           volumeMounts:
-            - name: torrent-outbox
-              mountPath: /torrent-outbox
             - name: persistent-state
               mountPath: /persistent-state
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true
       volumes:
-        - name: torrent-outbox
-          hostPath:
-            path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.torrentOutboxVolumePath }}
-            type: DirectoryOrCreate
         - name: persistent-state
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.clusterHelper.persistentStateVolumePath }}
@@ -198,6 +209,31 @@ spec:
         - name: mtls
           secret:
             secretName: cluster-helper-tls
+---
+# Apart from senaev-com-kv-secrets: one missing Vault property stops the sync of a whole ExternalSecret.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: family-calendar-secrets
+  namespace: {{ .Release.Namespace }}
+spec:
+  refreshInterval: 30s
+  secretStoreRef:
+    name: vault-cluster-secret-store
+    kind: ClusterSecretStore
+  target:
+    name: family-calendar-secrets
+    creationPolicy: Owner
+    deletionPolicy: Delete
+  data:
+    - secretKey: FAMILY_CALENDAR_ID
+      remoteRef:
+        key: senaev-com-kv
+        property: FAMILY_CALENDAR_ID
+    - secretKey: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY
+      remoteRef:
+        key: senaev-com-kv
+        property: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY
 ---
 apiVersion: v1
 kind: Service
@@ -244,6 +280,10 @@ spec:
         - podSelector:
             matchLabels:
               app: qbittorrent
+        # Sends the notifications about the cleanup of the disk.
+        - podSelector:
+            matchLabels:
+              app: media-server-helper
         - podSelector:
             matchLabels:
               app: n8n

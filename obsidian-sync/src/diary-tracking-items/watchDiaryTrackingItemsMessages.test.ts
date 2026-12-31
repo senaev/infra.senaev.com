@@ -133,6 +133,10 @@ beforeEach(() => {
             'setInterval',
             'clearInterval',
             'Date',
+            // For the age of the files in the memory of the vault store.
+            'performance',
+            'setTimeout',
+            'clearTimeout',
         ],
     });
     clusterHelper = {

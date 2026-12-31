@@ -34,12 +34,12 @@ function extractTrackerDomain(tracker: string): string {
     }
 }
 
-function formatTorrentAdded(event: TorrentEvent): string {
+function formatTorrentAdded(event: TorrentEvent, domain: string): string {
     const lines: string[] = [`🚀 ${telegramBold('Началась загрузка:')} ${escapeTelegramMarkdown(event.name)}`];
 
     const telegramLinkResult = telegramLink({
         text: 'Отслеживать',
-        url: 'https://qbittorrent.senaev.ru/',
+        url: `https://qbittorrent.${domain}/`,
     });
 
     lines.push(telegramLinkResult);
@@ -72,24 +72,25 @@ function formatTorrentAdded(event: TorrentEvent): string {
     return lines.join('\n');
 }
 
-function formatTorrentFinished(event: TorrentEvent): string {
+function formatTorrentFinished(event: TorrentEvent, domain: string): string {
     return [
         `🏁 ${telegramBold('Загрузка завершена:')} ${escapeTelegramMarkdown(event.name)}`,
         telegramLink({
             text: 'Смотреть',
-            url: 'https://jellyfin.senaev.ru/',
+            url: `https://jellyfin.${domain}/`,
         }),
         telegramLink({
             text: 'Скачать',
-            url: 'https://filebrowser.senaev.ru/files/downloads/completed/',
+            url: `https://filebrowser.${domain}/files/downloads/completed/`,
         }),
     ].join('\n');
 }
 
-export function formatTorrentEvent(event: TorrentEvent): string {
+/** `domain` is the domain of the media workspace, for the links to its web interfaces. */
+export function formatTorrentEvent(event: TorrentEvent, domain: string): string {
     if (event.event === 'torrent_finished') {
-        return formatTorrentFinished(event);
+        return formatTorrentFinished(event, domain);
     }
 
-    return formatTorrentAdded(event);
+    return formatTorrentAdded(event, domain);
 }

@@ -1,10 +1,10 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
-import { DIARY_SCORE_MAX, DIARY_SCORE_MIN } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import type { DiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
-import { type Integer, isInteger } from 'senaev-utils/src/types/Number/Integer';
+import { isNumber } from 'senaev-utils/src/types/Number/Number';
 import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/NonEmptyString';
@@ -13,53 +13,14 @@ import {
     readDiaryTrackingItemExplanation, readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
 } from '../diary-tracking-items/diaryTrackingItems';
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
-import { logger } from '../logger';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-const ERROR_STATUS: Partial<Record<CommandError['code'], number>> = {
-    invalid_arguments: 400,
-    not_found: 404,
-    conflict: 409,
-};
+import { sendBadRequest } from './sendBadRequest';
+import { sendError } from './sendError';
 
-function sendBadRequest(reply: FastifyReply, message: string) {
-    return reply.code(400).send({
-        status: 'error',
-        message,
-    });
-}
-
-function sendError({
-    reply, error, action,
-}: {
-    reply: FastifyReply;
-    error: unknown;
-    action: string;
-}) {
-    const status = error instanceof CommandError ? ERROR_STATUS[error.code] : undefined;
-
-    if (status !== undefined && error instanceof CommandError) {
-        return reply.code(status).send({
-            status: 'error',
-            code: error.code,
-            message: error.message,
-        });
-    }
-
-    logger.error(error, `❌ Failed to ${action}`);
-
-    return reply.code(500).send({
-        status: 'error',
-        message: 'Internal Server Error',
-    });
-}
-
-function isScoreValue(value: unknown): value is Integer {
-    if (!isInteger(value)) {
-        return false;
-    }
-
-    return value >= DIARY_SCORE_MIN && value <= DIARY_SCORE_MAX;
+/** `null` clears the item. Whether the value fits the kind of the item is checked when it is set. */
+function isDiaryTrackingValue(value: unknown): value is DiaryTrackingValue {
+    return value === null || isBoolean(value) || isNumber(value);
 }
 
 /**
@@ -99,7 +60,7 @@ export function registerDiaryTrackingItemsRoutes(
         const { id } = request.query;
 
         if (!isNonEmptyString(id)) {
-            return sendBadRequest(reply, 'Query parameter "id" must be a diary score property');
+            return sendBadRequest(reply, 'Query parameter "id" must be a diary check or score property');
         }
 
         try {
@@ -112,14 +73,14 @@ export function registerDiaryTrackingItemsRoutes(
             if (result === undefined) {
                 return reply.code(404).send({
                     status: 'error',
-                    message: 'No explanation is available for this score',
+                    message: 'No explanation is available for this item',
                 });
             }
 
             if (result.error !== undefined) {
                 return reply.code(422).send({
                     status: 'error',
-                    code: 'invalid_score_note',
+                    code: 'invalid_item_note',
                     message: result.error.message,
                     notePath: result.notePath,
                     line: result.error.line,
@@ -131,7 +92,7 @@ export function registerDiaryTrackingItemsRoutes(
             return sendError({
                 reply,
                 error,
-                action: 'read the diary score explanation',
+                action: 'read the diary tracking item explanation',
             });
         }
     });
@@ -147,8 +108,8 @@ export function registerDiaryTrackingItemsRoutes(
             date, id, value,
         } = body;
 
-        if (!isDateString(date) || !isString(id) || !isScoreValue(value)) {
-            return sendBadRequest(reply, `Expected { date: "YYYY-MM-DD", id: string, value: ${DIARY_SCORE_MIN}..${DIARY_SCORE_MAX} }`);
+        if (!isDateString(date) || !isString(id) || !isDiaryTrackingValue(value)) {
+            return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD", id: string, value: boolean, number or null }');
         }
 
         try {

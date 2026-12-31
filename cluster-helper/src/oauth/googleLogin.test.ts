@@ -2,6 +2,7 @@ import {
     beforeAll, beforeEach, describe, expect, it,
 } from 'vitest';
 import { fromEntries } from 'senaev-utils/src/utils/Object/fromEntries/fromEntries';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import type { AuthorizeRequest } from './authorizationServer';
 import {
@@ -62,7 +63,7 @@ function cookiesOf(start: GoogleLoginStart): Record<string, string> {
     return { [start.cookie.name]: start.cookie.value };
 }
 
-async function finishWithClaims(claims: Record<string, unknown>) {
+async function finishWithClaims(claims: JsonObject) {
     const start = await googleLogin.start(request);
 
     fakeGoogle.setIdTokenClaims({

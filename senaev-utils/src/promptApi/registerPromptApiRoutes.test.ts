@@ -4,10 +4,23 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import type { JsonObject } from '../types/Object/JsonObject';
+
 import {
     MAX_PROMPT_LENGTH, type PromptApiRequest, type PromptRunner, type PromptRunResult,
 } from './promptApiContract';
 import { registerPromptApiRoutes } from './registerPromptApiRoutes';
+
+const SESSION_ID = '98c99010-0d60-436d-b52a-4b126a0b7fd3';
+
+/** The fields of a request whose body has only the prompt. */
+const DEFAULTS: Omit<PromptApiRequest, 'prompt'> = {
+    jsonSchema: undefined,
+    sessionId: undefined,
+    model: undefined,
+    reasoningEffort: undefined,
+    toolsEnabled: true,
+};
 
 const RESULT: PromptRunResult = {
     result: '☀️ Sunny, 12–21 °C',
@@ -62,7 +75,28 @@ describe('registerPromptApiRoutes', () => {
         expect(requests).toEqual([
             {
                 prompt: 'Weather in Madrid?',
-                jsonSchema: undefined,
+                ...DEFAULTS,
+            },
+        ]);
+    });
+
+    it('passes the session to add the prompt to', async () => {
+        const { requests, server } = createRecordingServer();
+        const response = await server.inject({
+            method: 'POST',
+            url: '/run',
+            payload: {
+                prompt: 'PR #1 was merged',
+                sessionId: SESSION_ID,
+            },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(requests).toEqual([
+            {
+                prompt: 'PR #1 was merged',
+                ...DEFAULTS,
+                sessionId: SESSION_ID,
             },
         ]);
     });
@@ -82,7 +116,33 @@ describe('registerPromptApiRoutes', () => {
         expect(requests).toEqual([
             {
                 prompt: 'x',
+                ...DEFAULTS,
                 jsonSchema: { type: 'object' },
+            },
+        ]);
+    });
+
+    it('passes the model, the reasoning effort and whether tools are enabled', async () => {
+        const { requests, server } = createRecordingServer();
+        const response = await server.inject({
+            method: 'POST',
+            url: '/run',
+            payload: {
+                prompt: 'x',
+                model: 'claude-haiku-4-5[1m]',
+                reasoningEffort: 'low',
+                toolsEnabled: false,
+            },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(requests).toEqual([
+            {
+                prompt: 'x',
+                ...DEFAULTS,
+                model: 'claude-haiku-4-5[1m]',
+                reasoningEffort: 'low',
+                toolsEnabled: false,
             },
         ]);
     });
@@ -97,7 +157,7 @@ describe('registerPromptApiRoutes', () => {
             url: '/run',
             payload: { prompt: 'x' },
         });
-        const body = response.json<Record<string, unknown>>();
+        const body = response.json<JsonObject>();
 
         expect(body).not.toHaveProperty('costUsd');
     });
@@ -112,6 +172,26 @@ describe('registerPromptApiRoutes', () => {
                 prompt: 'x',
                 jsonSchema: 'object',
             },
+            {
+                prompt: 'x',
+                sessionId: '--dangerously-skip-permissions',
+            },
+            {
+                prompt: 'x',
+                model: '--dangerously-skip-permissions',
+            },
+            {
+                prompt: 'x',
+                model: 'haiku sonnet',
+            },
+            {
+                prompt: 'x',
+                reasoningEffort: 'extreme',
+            },
+            {
+                prompt: 'x',
+                toolsEnabled: 'yes',
+            },
         ];
         const statusCodes: number[] = [];
 
@@ -125,12 +205,9 @@ describe('registerPromptApiRoutes', () => {
             statusCodes.push(response.statusCode);
         }
 
-        expect(statusCodes).toEqual([
-            400,
-            400,
-            400,
-            400,
-        ]);
+        const badRequests = payloads.map(() => 400);
+
+        expect(statusCodes).toEqual(badRequests);
         expect(requests).toEqual([]);
     });
 

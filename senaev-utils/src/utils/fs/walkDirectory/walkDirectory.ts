@@ -19,11 +19,13 @@ export type WalkDirectoryError = {
 export type WalkDirectoryResult = {
     /** Root-relative POSIX paths of the files, in no particular order. */
     files: string[];
+    /** Root-relative POSIX paths of the folders, empty ones too, without the start folder. */
+    folders: string[];
     errors: WalkDirectoryError[];
 };
 
 /**
- * Every file below `root/startFolder`, at any depth, as paths relative to `root`.
+ * Every file and folder below `root/startFolder`, at any depth, as paths relative to `root`.
  *
  * Symlinks are never followed: a `Dirent` describes the entry itself, so a link is neither
  * a file nor a folder here. A folder that cannot be read (for example, one that vanished
@@ -37,6 +39,7 @@ export async function walkDirectory(
     execution: CommandExecution
 ): Promise<WalkDirectoryResult> {
     const files: string[] = [];
+    const folders: string[] = [];
     const errors: WalkDirectoryError[] = [];
     const pending = [startFolder];
 
@@ -59,6 +62,7 @@ export async function walkDirectory(
                 const path = folder === '' ? entry.name : posix.join(folder, entry.name);
 
                 if (entry.isDirectory() && includeFolder(path)) {
+                    folders.push(path);
                     pending.push(path);
                 } else if (entry.isFile() && includeFile(path)) {
                     files.push(path);
@@ -75,6 +79,7 @@ export async function walkDirectory(
 
     return {
         files,
+        folders,
         errors,
     };
 }

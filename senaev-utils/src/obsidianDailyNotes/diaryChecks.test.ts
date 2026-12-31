@@ -13,6 +13,42 @@ function readValid(notes: Parameters<typeof readDiaryChecks>[0]): ReturnType<typ
 }
 
 describe('readDiaryChecks', () => {
+    it('sorts by section in the order of a day before the order of a habit', () => {
+        const habits = readValid([
+            {
+                path: 'Journal.md',
+                frontmatter: {
+                    diary_check: 'journal',
+                    'diary_check-section': 'evening',
+                    'diary_check-order': 10,
+                },
+            },
+            {
+                path: 'Work.md',
+                frontmatter: {
+                    diary_check: 'work',
+                    'diary_check-section': 'day',
+                    'diary_check-order': 60,
+                },
+            },
+            {
+                path: 'Shower.md',
+                frontmatter: {
+                    diary_check: 'shower',
+                    'diary_check-section': 'morning',
+                },
+            },
+        ]);
+
+        const properties = habits.map(({ property }) => property);
+
+        expect(properties).toEqual([
+            'diary_check-shower',
+            'diary_check-work',
+            'diary_check-journal',
+        ]);
+    });
+
     it('reads habits sorted by order, then by note path, and skips notes without one', () => {
         const habits = readValid([
             {

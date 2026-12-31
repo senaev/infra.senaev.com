@@ -14,6 +14,7 @@ import { createDailyReminderList } from '../reminders/createDailyReminderList';
 import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
 import { readDiaryCheckValue } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 const WIDGET_CLASS = 'senaev-daily-note-widget';
 
@@ -25,11 +26,16 @@ interface WidgetContext {
 	index: VaultRemindersIndex;
 }
 
-// CodeMirror can reuse the DOM when an equivalent widget replaces the one that created it.
+// The reminder list of each header element. A widget can take over the element of another one
+// (`updateDOM`), so the list belongs to the element.
 const editorReminders = new WeakMap<HTMLElement, MarkdownRenderChild>();
 
+// The `place` of the widget that drew each element. CodeMirror before 6.40 passes no previous widget
+// to `updateDOM`, so the element keeps it.
+const elementPlaces = new WeakMap<HTMLElement, string>();
+
 /** The frontmatter of the editor text, which is newer than the metadata cache while typing. */
-function readFrontmatter(text: string): Readonly<Record<string, unknown>> | undefined {
+function readFrontmatter(text: string): Readonly<JsonObject> | undefined {
 	const { frontmatter } = stripFrontmatter(text);
 
 	if (frontmatter === '') {
@@ -39,14 +45,14 @@ function readFrontmatter(text: string): Readonly<Record<string, unknown>> | unde
 	try {
 		const parsed: unknown = parseYaml(frontmatter);
 
-		return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : undefined;
+		return parsed && typeof parsed === 'object' ? parsed as JsonObject : undefined;
 	} catch {
 		return undefined;
 	}
 }
 
 /** What the widgets show of the definitions and the note, so a widget redraws only when it changes. */
-function widgetKey(definitions: DailyDefinitions, frontmatter: Readonly<Record<string, unknown>> | undefined): string {
+function widgetKey(definitions: DailyDefinitions, frontmatter: Readonly<JsonObject> | undefined): string {
 	return JSON.stringify([
 		definitions.scores.revision,
 		definitions.checks.revision,
@@ -69,6 +75,9 @@ function widgetKey(definitions: DailyDefinitions, frontmatter: Readonly<Record<s
 class DailyNoteWidget extends WidgetType {
 	private readonly key: string;
 
+	/** The note and the position of the widget, whatever it shows. */
+	private readonly place: string;
+
 	constructor(
 		private readonly context: WidgetContext,
 		private readonly note: DailyNoteData,
@@ -76,34 +85,52 @@ class DailyNoteWidget extends WidgetType {
 	) {
 		super();
 		this.key = widgetKey(context.definitions, note.frontmatter);
+		this.place = JSON.stringify([note.file.path, note.noteDate.getTime(), position]);
 	}
 
 	override eq(other: DailyNoteWidget): boolean {
-		return other.note.file.path === this.note.file.path &&
-			other.note.noteDate.getTime() === this.note.noteDate.getTime() &&
-			other.position === this.position &&
-			other.key === this.key;
+		return other.place === this.place && other.key === this.key;
 	}
 
 	override toDOM(view: EditorView): HTMLElement {
-		const { plugin, definitions, index } = this.context;
-		const { doc } = view.dom;
-		const el = doc.createElement('div');
+		const el = view.dom.doc.createElement('div');
 		el.addClass(WIDGET_CLASS);
 		keepTapsFromEditor(el);
+		this.render(el);
+		return el;
+	}
+
+	/**
+	 * A new value redraws the existing element and keeps its reminder list. A new element would draw
+	 * the reminders again, asynchronously, so the header would shrink and grow back and the note under
+	 * it would jump.
+	 */
+	override updateDOM(dom: HTMLElement): boolean {
+		if (elementPlaces.get(dom) !== this.place) return false;
+
+		this.render(dom);
+		return true;
+	}
+
+	private render(el: HTMLElement): void {
+		const { plugin, definitions, index } = this.context;
+		elementPlaces.set(el, this.place);
 
 		if (this.position === 'footer') {
 			renderDailyNoteFooterContent(plugin.app, el, this.note, definitions);
-			return el;
+			return;
 		}
 
-		const reminders = plugin.addChild(createDailyReminderList({
-			app: plugin.app,
-			index,
-			noteDate: formatDailyNoteBasename(this.note.noteDate),
-			doc,
-		}));
-		editorReminders.set(el, reminders);
+		let reminders = editorReminders.get(el);
+		if (reminders === undefined) {
+			reminders = plugin.addChild(createDailyReminderList({
+				app: plugin.app,
+				index,
+				noteDate: formatDailyNoteBasename(this.note.noteDate),
+				doc: el.doc,
+			}));
+			editorReminders.set(el, reminders);
+		}
 		renderDailyNoteHeaderContent({
 			app: plugin.app,
 			containerEl: el,
@@ -111,7 +138,6 @@ class DailyNoteWidget extends WidgetType {
 			definitions,
 			reminders: reminders.containerEl,
 		});
-		return el;
 	}
 
 	override destroy(el: HTMLElement): void {

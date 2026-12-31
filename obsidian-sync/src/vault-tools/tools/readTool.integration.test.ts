@@ -96,7 +96,7 @@ describe('readTool', () => {
     });
 
     it('cuts only a note larger than the per-note limit, says so, and can continue it', async () => {
-        const { config } = await vaultWith({ 'Big.md': 'x'.repeat(25_000) });
+        const { config } = await vaultWith({ 'Big.md': 'x'.repeat(405_000) });
 
         const first = await readTool(config, { paths: ['Big.md'] });
         const rest = await readTool(config, {
@@ -106,14 +106,33 @@ describe('readTool', () => {
 
         expect(first.notes[0]).toMatchObject({
             truncated: true,
-            totalChars: 25_000,
-            nextStartChar: 20_000,
+            totalChars: 405_000,
+            nextStartChar: 400_000,
         });
         expect(rest.notes[0]).toMatchObject({
             truncated: false,
-            startChar: 20_000,
+            startChar: 400_000,
         });
         expect(rest.notes[0]?.content).toHaveLength(5_000);
+    });
+
+    it('returns a note larger than the response budget whole, but alone', async () => {
+        const { config } = await vaultWith({
+            'long.md': 'x'.repeat(100_000),
+            'short.md': 'short',
+        });
+
+        const result = await readTool(config, {
+            paths: [
+                'long.md',
+                'short.md',
+            ],
+        });
+
+        expect(result.notes).toHaveLength(1);
+        expect(result.notes[0]?.content).toHaveLength(100_000);
+        expect(result.notes[0]?.truncated).toBe(false);
+        expect(result.remainingPaths).toEqual(['short.md']);
     });
 
     it('stops at the response budget and names the notes it did not return', async () => {

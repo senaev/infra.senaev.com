@@ -16,7 +16,8 @@ import {
 
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
-import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
+import { createSyncMetrics } from '../sync-server/syncMetrics';
+import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
@@ -101,8 +102,10 @@ beforeAll(async () => {
         allowedCallers: ALL_CALLERS,
         logController: undefined,
     }) as unknown as FastifyInstance;
+
     await registerVaultServerRoutes(server, {
-        config: createVaultToolsConfig(OBSIDIAN_VAULT_PATH),
+        store: createTestVaultStore(OBSIDIAN_VAULT_PATH),
+        syncMetrics: createSyncMetrics(),
         diaryTrackingItemsWatch: {
             track: () => undefined,
         },

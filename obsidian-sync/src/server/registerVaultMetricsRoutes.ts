@@ -1,23 +1,32 @@
 import type { FastifyInstance } from 'fastify';
 
 import { logger } from '../logger';
+import type { SyncMetrics } from '../sync-server/syncMetrics';
 import { renderVaultMetrics, scanVaultInventory } from '../telemetry/vaultInventory';
+import type { VaultStore } from '../vault-store/VaultStore';
 
 const METRICS_CACHE_MS = 15_000;
 
-export function registerVaultMetricsRoutes(server: Pick<FastifyInstance, 'get'>, root: string): void {
+export function registerVaultMetricsRoutes(
+    server: Pick<FastifyInstance, 'get'>,
+    { store, syncMetrics }: {
+        store: Pick<VaultStore, 'createFileManagerForSource' | 'renderMetrics'>;
+        syncMetrics: Pick<SyncMetrics, 'render'>;
+    }
+): void {
+    const files = store.createFileManagerForSource('metrics');
     let lastScanAt = 0;
     let lastSuccessfulScan = 0;
     let lastMetrics: string | undefined;
     let running: Promise<string> | undefined;
 
-    const metrics = (): Promise<string> => {
+    const inventoryMetrics = (): Promise<string> => {
         if (lastMetrics && Date.now() - lastScanAt < METRICS_CACHE_MS) {
             return Promise.resolve(lastMetrics);
         }
 
         if (!running) {
-            running = scanVaultInventory(root).then((snapshot) => {
+            running = scanVaultInventory(files).then((snapshot) => {
                 lastSuccessfulScan = snapshot.scannedAt;
 
                 return renderVaultMetrics(snapshot);
@@ -46,9 +55,13 @@ export function registerVaultMetricsRoutes(server: Pick<FastifyInstance, 'get'>,
         return running;
     };
 
-    server.get('/metrics', (_request, reply) => {
+    server.get('/metrics', async (_request, reply) => {
         reply.type('text/plain; version=0.0.4; charset=utf-8');
 
-        return metrics();
+        const inventory = await inventoryMetrics();
+        const storeText = await store.renderMetrics();
+        const syncText = await syncMetrics.render();
+
+        return `${inventory}${storeText}${syncText}`;
     });
 }

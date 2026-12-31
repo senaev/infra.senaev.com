@@ -1,4 +1,5 @@
 import { isString } from '../../../utils/String/isString';
+import type { DaysCount } from '../DaysCount';
 
 /** A calendar day as `YYYY-MM-DD`, e.g. `2026-12-18`; it compares chronologically as a string. */
 export type DateString = string;
@@ -43,6 +44,15 @@ export function dateStringToUtcDate(day: DateString): Date {
 /** The day of `date` in UTC. */
 export function utcDateToDateString(date: Date): DateString {
     return date.toISOString().slice(0, 10);
+}
+
+/** The day `days` days after `day`, or before it when `days` is negative. */
+export function shiftDateString(day: DateString, days: DaysCount): DateString {
+    const date = dateStringToUtcDate(day);
+
+    date.setUTCDate(date.getUTCDate() + days);
+
+    return utcDateToDateString(date);
 }
 
 /** Today in the given time zone, e.g. `Europe/Madrid`. */

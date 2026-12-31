@@ -74,15 +74,21 @@ export type SpawnedCodex = {
     kill: () => void;
 };
 
-export type CodexSpawner = (args: string[]) => SpawnedCodex;
+/** An undefined `cwd` is the working folder of the server. */
+export type CodexSpawner = (args: string[], cwd: string | undefined) => SpawnedCodex;
+
+// The chats run here (`workdir` in start.sh). A resumed session is started here, not in the folder
+// of the prompt API.
+const SESSIONS_DIRECTORY = '/code';
 
 // After SIGTERM, the time the CLI has to stop before SIGKILL.
 const KILL_GRACE_MS = 10_000;
 // The end of stderr that a failed run without events reports.
 const STDERR_TAIL_LENGTH = 500;
 
-export const spawnCodex: CodexSpawner = (args) => {
+export const spawnCodex: CodexSpawner = (args, cwd) => {
     const child = spawn('codex', args, {
+        cwd,
         stdio: [
             'pipe',
             'pipe',
@@ -155,6 +161,7 @@ function removeSchemaFolder(folder: string): void {
  * not limited by the command line. The model and the reasoning effort come from config.toml,
  * which start.sh writes. The run folder is not a git repository, hence --skip-git-repo-check.
  * `--output-schema` reads the JSON Schema from a file, which lives only while the run goes on.
+ * With `sessionId`, the prompt is a new turn of that session.
  */
 export function createPromptRunner({
     spawnCodex: spawnProcess,
@@ -163,7 +170,9 @@ export function createPromptRunner({
     spawnCodex: CodexSpawner;
     timeoutMs: number;
 }): PromptRunner {
-    return ({ prompt, jsonSchema }, signal) => new Promise((resolve, reject) => {
+    return ({
+        prompt, jsonSchema, sessionId,
+    }, signal) => new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new Error('The caller cancelled the run'));
 
@@ -179,14 +188,23 @@ export function createPromptRunner({
             ];
 
         const startedAt = Date.now();
+        const command = sessionId === undefined
+            ? ['exec']
+            : [
+                'exec',
+                'resume',
+            ];
+        const sessionArgs = sessionId === undefined ? [] : [sessionId];
+        const cwd = sessionId === undefined ? undefined : SESSIONS_DIRECTORY;
         const child = spawnProcess([
-            'exec',
+            ...command,
             '--json',
             '--skip-git-repo-check',
             '--dangerously-bypass-approvals-and-sandbox',
             ...schemaArgs,
+            ...sessionArgs,
             '-',
-        ]);
+        ], cwd);
         let settled = false;
         // Why the run was stopped, when it was.
         let stopReason: string | undefined;

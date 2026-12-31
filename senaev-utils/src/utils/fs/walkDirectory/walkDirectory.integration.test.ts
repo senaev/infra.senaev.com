@@ -54,11 +54,20 @@ afterEach(async () => {
 });
 
 describe('walkDirectory', () => {
-    test('returns every file at any depth as root-relative paths, and never follows symlinks', async () => {
+    test('returns every file and folder at any depth as root-relative paths, and never follows symlinks', async () => {
         const commandExecution = createCommandExecution();
-        const { files, errors } = await walkDirectory(root, '', {}, commandExecution);
+        const {
+            files, folders, errors,
+        } = await walkDirectory(root, '', {}, commandExecution);
 
         const sortedItems = files.sort();
+        const sortedFolders = folders.sort();
+
+        expect(sortedFolders).toEqual([
+            'a',
+            'a/b',
+            'skip',
+        ]);
 
         expect(sortedItems).toEqual([
             'a/b/two.txt',

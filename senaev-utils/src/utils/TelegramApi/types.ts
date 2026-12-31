@@ -81,9 +81,10 @@ export type InlineKeyboardMarkup = {
  * One photo attached to a rich message.
  *
  * `id` is referenced from the markdown as `tg://photo?id=<id>` and must match
- * `[A-Za-z0-9_-]{1,64}`; the bytes are uploaded from `absolutePath` in the same request.
+ * `[A-Za-z0-9_-]{1,64}`; `content` is uploaded in the same request.
  */
 export type TelegramRichMessageMedia = {
     id: string;
-    absolutePath: string;
+    fileName: string;
+    content: Uint8Array;
 };

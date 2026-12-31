@@ -33,21 +33,27 @@ afterEach(async () => {
 
 describe('normalizeVaultPath', () => {
     it('reads a leading slash as the vault root and drops "./" and trailing slashes', () => {
-        const normalizeVaultPathResult3 = normalizeVaultPath('/notes/Deep.md', 'path');
+        const normalizeVaultPathResult3 = normalizeVaultPath('/notes/Deep.md');
 
         expect(normalizeVaultPathResult3).toBe('notes/Deep.md');
-        const normalizeVaultPathResult2 = normalizeVaultPath('./notes/', 'path');
+        const normalizeVaultPathResult2 = normalizeVaultPath('./notes/');
 
         expect(normalizeVaultPathResult2).toBe('notes');
-        const normalizeVaultPathResult = normalizeVaultPath('', 'path');
+        const normalizeVaultPathResult = normalizeVaultPath('');
 
         expect(normalizeVaultPathResult).toBe('');
     });
 
+    it('drops spaces around the argument', () => {
+        const path = normalizeVaultPath(' /notes/Deep note.md ');
+
+        expect(path).toBe('notes/Deep note.md');
+    });
+
     it('rejects paths that climb out of the vault, and forbidden characters', () => {
-        expect(() => normalizeVaultPath('../etc/passwd', 'path')).toThrow('outside the vault');
-        expect(() => normalizeVaultPath('notes/../../x.md', 'path')).toThrow('outside the vault');
-        expect(() => normalizeVaultPath('a\0b', 'path')).toThrow('forbidden character');
+        expect(() => normalizeVaultPath('../etc/passwd')).toThrow('outside the root folder');
+        expect(() => normalizeVaultPath('notes/../../x.md')).toThrow('outside the root folder');
+        expect(() => normalizeVaultPath('a\0b')).toThrow('forbidden character');
     });
 });
 
