@@ -1,5 +1,22 @@
 # Worklog — hostPath security hardening
 
+## 2026-12-22 — Remote Control recovery after re-login verified (#529)
+
+The user logged Codex out and back in through Telegram on 2026-12-20 (logout 07:45 UTC, login
+07:49 UTC) and reported the test done. Datadog logs for the week show the sequence:
+
+- 08:15 UTC: two `/codex_pair` runs logged `Could not list paired Codex devices`: Remote Control
+  stayed disabled after the login, as recorded at 07:50 UTC.
+- 08:30 UTC: #529 merged. At 08:34 UTC the new helper started, and the Codex daemon logged
+  `remote control enable requested` (`current_status=Disabled`), then `Connecting` → `Connected`
+  with the existing environment, reusing the persisted enrollment.
+- 08:46 UTC: `/codex_pair` was handled without a warning.
+
+No later logout and login happened, so the recovery ran from the helper's startup check, not
+right after a login with #529 already running; both paths use the same status check. The helper
+logged no errors other than transient `Polling Telegram failed` network errors
+(`fetch failed`, `ECONNRESET`, about 30 a day), from which polling recovers.
+
 ## 2026-12-20 17:49 UTC — Xray TLS isolation deployed and verified
 
 The user merged [#530](https://github.com/senaev/infra.senaev.com/pull/530/changes) and asked to

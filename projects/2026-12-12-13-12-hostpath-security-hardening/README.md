@@ -62,7 +62,7 @@ workspace pods' dropped capabilities and seccomp.
    `templates/_media.tpl`), which both apps mount once at `/data`. One mount, not one per folder:
    a move between folders is a rename, which fails across mounts (`EXDEV`). Filebrowser's init
    container chowns only its own config.
-3. [ ] **LLM workspaces**, one pull request each:
+3. [x] **LLM workspaces**, one pull request each:
    - [x] every node folder named `volumes/<workspace>-<folder>` (#500, verified on 2026-12-18);
    - [-] ~~the agents run as uid 1000~~: skipped on 2026-12-18. The agents keep running as root;
      a non-root uid stays the decision of whoever runs a workspace (#508, closed);
@@ -79,7 +79,10 @@ workspace pods' dropped capabilities and seccomp.
      The helper sets the mode before writing to a temporary file on the shared mount, renames
      the file into place, then restores its `auth.json` symlink.
    - [x] verify the shared file mode after a fresh production device login (2026-12-20).
-   - [ ] verify that Remote Control recovers after logging out and back in through Telegram.
+   - [x] Remote Control recovers after logging out and back in through Telegram
+     ([#529](https://github.com/senaev/infra.senaev.com/pull/529/changes), verified on 2026-12-20).
+     The helper re-enables a disabled Remote Control after a login, at startup and in its login
+     check; `/codex_pair` worked afterwards.
 4. [ ] **Traefik and xray-hysteria**
    - [x] Isolate xray-hysteria's TLS key ([#530](https://github.com/senaev/infra.senaev.com/pull/530/changes),
      deployed and verified on 2026-12-20). A dedicated exporter on FirstVDS reads Traefik's ACME
@@ -118,8 +121,8 @@ requests after the first hourly certificate reread is due.
 Steps 1 and 2, workspace folder naming, and Telegram login HOME isolation are complete. The
 Telegram bot handled a live `/codex_pair` after #526. On 2026-12-20, a fresh Telegram login
 published a new shared `auth.json` with mode `0600`, the Codex agent's symlink resolved to it,
-and `codex login status` confirmed a ChatGPT login. The running daemon reported Remote Control
-as `disabled` after the login. Recovery of pairing after re-login remains open.
+and `codex login status` confirmed a ChatGPT login. The daemon then had Remote Control disabled;
+after #529 the helper re-enabled it and `/codex_pair` worked. Step 3 is complete.
 
 Xray's TLS key isolation is deployed. In the first 70 minutes, FirstVDS Hysteria2 passed all 25 VPN
 probes, including three after the first hourly reread was due. Xray and the exporter stayed Ready
