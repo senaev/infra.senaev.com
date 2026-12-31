@@ -52,6 +52,20 @@ spec:
             route: senaev-com-alerts
           annotations:
             summary: "{{`{{ $value | humanizePercentage }}`}} free on {{`{{ $labels.mountpoint }}`}} ({{`{{ $labels.device }}`}}); k3s evicts pods below 5%"
+    - name: website
+      rules:
+        # vpn-probe requests the site every 30-45 s from senaev-media (Russia) and hetzner (Finland).
+        # One source alone can fail because of the network path, as Hetzner did on 2026-12-03..06.
+        - alert: senaev-ru-down
+          expr: |
+            max(max_over_time(vpn_probe_success{check="website_senaev_ru"}[3m])) == 0
+          for: 2m
+          labels:
+            severity: critical
+            route: senaev-com-alerts
+          annotations:
+            summary: "https://senaev.ru does not answer from Russia and from Finland"
+            description: "Check firstvds: KubeNodeNotReady and the VM console in the FirstVDS panel."
     # VPN profiles 1 (Hysteria2 Salamander) and 2 (TCP Reality) work from home. Both go
     # home -> FirstVDS -> Tailscale -> Hetzner. See projects/2026-06-10-debug-vpn-connection/README.md
     - name: vpn
