@@ -2,9 +2,9 @@
 
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
-**Status:** the owner approved the design. Stage 1 works in production: the whole service reads and
-writes the vault through the store, which keeps files in memory for 1 second. Stage 2 is in progress: the
-merge rules are ready (2.1), the client engine is next (2.2). Every case that the engine must handle is in
+**Status:** all devices use our sync since 2026-12-31, and stage 7 is in progress. `ob` is removed from the service
+(7.1), so the sections about the time while `ob` runs describe the past. Their rules stay in the code until 7.2 and
+7.3. Every case that the engine must handle is in
 [2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 **Start here:** [how the sync works](../../senaev-utils/src/obsidianSync/README.md), a short description next to the
@@ -12,7 +12,7 @@ code. It is kept up to date with every change of the design.
 
 ## Goal
 
-Today the `obsidian-sync` container is one more client of the paid Obsidian Sync service: it runs
+Before this project the `obsidian-sync` container was one more client of the paid Obsidian Sync service: it ran
 the `ob` CLI (`obsidian-headless`). We want to own the whole path:
 
 - The `obsidian-sync` container is the only control plane. It holds the vault.
@@ -413,9 +413,8 @@ moved device on, also while `ob` runs: it comes from our own merge. Any other me
 alert. One more alert comes when the disk checks fail for 10 minutes, because then the devices do not get the changes
 that `ob` writes.
 
-The alert `obsidian-vault-file-too-large` exists with a limit of 4.5 MB, because Obsidian Sync rejects
-files over 5 MB. It changes to 10 MB (with `OVERSIZE_THRESHOLD_BYTES` in `vaultInventory.ts`) only when
-`ob` is removed: until then, a 6 MB file would silently not reach the old devices.
+The alert `obsidian-vault-file-too-large` has a limit of 10 MB, the same as `OVERSIZE_THRESHOLD_BYTES` in
+`vaultInventory.ts`. While `ob` ran, it was 4.5 MB, because Obsidian Sync rejects files over 5 MB.
 
 The alert `obsidian-vault-forbidden-name` comes for a file or a folder with a name that Android or Windows cannot
 save. The server still accepts such a file from a device: a refusal would leave the note on that device only.
@@ -516,18 +515,17 @@ sync working. A stage starts when the one before it works in production.
 syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
 - [x] 5.1 The first Android device.
-- [ ] 5.2 The Mac:
+- [x] 5.2 The Mac:
   - [x] It uses our sync.
-  - [ ] **Check the Git backup, which runs there:** the next backup contains a note that was changed on Android, and
-    has no mass deletions.
+  - [x] The Git backup, which runs there, works (checked by the owner).
 - [x] 5.3 The other devices.
 - [x] 5.4 `ob` syncs only the notes and attachments, not the settings.
 
 Stage 6, old versions and their restore, is dropped (decided by the owner on 2026-12-26).
 
-**Stage 7. Remove Obsidian Sync,** after two weeks without problems on all devices.
+**Stage 7. Remove Obsidian Sync.** The owner decided on 2026-12-31 not to wait two weeks.
 
-- [ ] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
+- [x] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
 - [ ] 7.2 [Reading locks the file too](#locks-for-reading-inside-the-store), shared between readers, and the comparison of a file
   before and after the reading is deleted. Before 7.3: a wrong copy in the memory would then stay for a day.
 - [ ] 7.3 Raise the memory time to one day, let writes use the memory, remove the 5-second scan, and
@@ -561,10 +559,9 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   folder at start and at each sync, at least every 25 seconds.
 - **Obsidian can keep old settings in memory** after the sync changed them, and save them again when the user changes a
   setting before a restart. The plugin does not warn about it.
-- **Obsidian Sync keeps an old copy of the settings** until stage 7. `ob` does not sync them, because at each start it
-  would replace changed settings with the version of Obsidian Sync, on all devices. A device that goes back to Obsidian
-  Sync can get the old settings.
-- **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 5.2.
+- **There is no simple way back to Obsidian Sync** after 7.1: its copy of the vault gets no more changes. A device that
+  connects to it again gets old notes and settings.
+- **The Git backup runs on the Mac,** so it only has what the Mac received.
 - **hetzner becomes the single point for sync.** When it is down, devices keep working offline and
   sync later.
 

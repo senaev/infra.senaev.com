@@ -102,10 +102,10 @@ it('detects the exact early-warning threshold and escapes metric label values', 
     });
 
     expect(result.oversizedFiles).toBe(1);
-    expect(result.largest?.bytes).toBe(4_500_001);
+    expect(result.largest?.bytes).toBe(10_000_001);
     const vaultMetrics = renderVaultMetrics(result);
 
-    expect(vaultMetrics).toContain('obsidian_vault_largest_file_bytes{path="a\\"\\\\\\n.csv",type="csv"} 4500001');
+    expect(vaultMetrics).toContain('obsidian_vault_largest_file_bytes{path="a\\"\\\\\\n.csv",type="csv"} 10000001');
     expect(vaultMetrics).toContain('obsidian_vault_oversized_files 1');
 });
 
