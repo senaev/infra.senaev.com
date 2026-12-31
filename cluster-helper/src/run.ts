@@ -188,7 +188,7 @@ export async function run(): Promise<void> {
                 name: 'claude-code',
                 promptApi: claudePromptApi,
                 model: 'haiku',
-                reasoningEffort: undefined,
+                reasoningEffort: 'low',
                 timeoutMs: OPENROUTER_TIMEOUT_MS,
             }),
             OPENROUTER_PROVIDER,
