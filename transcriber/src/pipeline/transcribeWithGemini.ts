@@ -5,10 +5,10 @@ import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
-import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
 import type { TimedText } from './timedText';
+import { waitBeforeRetry as wait } from './waitBeforeRetry';
 
 const INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 // When one model answers a server error, such as 503 "high demand", the next try uses the other:
@@ -81,11 +81,6 @@ function readRateLimitWaitSeconds(message: string): Seconds {
     const seconds = Number(RETRY_IN_PATTERN.exec(message)?.[1]);
 
     return isFiniteNumber(seconds) ? Math.ceil(seconds) : DEFAULT_RATE_LIMIT_WAIT_SECONDS;
-}
-
-async function wait(seconds: Seconds, execution: CommandExecution): Promise<void> {
-    await abortableTimeout(seconds * 1000, execution.signal);
-    execution.throwIfAborted();
 }
 
 /**
