@@ -1,5 +1,32 @@
 # Worklog
 
+## 2026-12-31 10:20 — Datadog has no line that Fluent Bit lost
+
+- Compared: the 60 hours from 2026-12-28 12:00 to 2026-12-31 00:00 on hetzner, senaev-madrid and
+  senaev-media. Datadog has no agent on firstvds, proxmox and proxmox-madrid, so these nodes are not compared.
+- What Datadog leaves out: nothing by its settings (no filters, no quota), but it drops blank lines. The
+  comparison counts only the lines that are not blank, without `clickhouse`, `otel-gateway` and `fluent-bit`,
+  which Fluent Bit excludes on purpose.
+- ClickHouse has 6,393,811 lines, Datadog 6,395,147: 1,336 more (0.02 %). The counts of most containers are
+  equal, for example (lines): log-generator 2,158,036, vault 137,521, xray 114,681, browserless 93,155.
+- Where Datadog has more, it has the same line twice, or a second half of a line, and ClickHouse has the line
+  once. Almost all of them are from the restart of the Datadog agent on 2026-12-30 between 21:30 and 21:46
+  (claude-code: 1,421 lines in one minute), the others from its network errors and from a pod that restarted
+  in a loop. Checked by the time and the text of the lines for the large differences, and by the counts per
+  minute for the differences of 1 or 2 lines.
+- Where ClickHouse has more, Datadog lost the lines: about 350 of its own agent, at the same restart.
+- Hard cases in these 60 hours, all without a loss:
+  - 129 rotations of log files, 70 of them of log-generator, whose count is equal.
+  - 157 lines longer than 16 KiB, which containerd splits: each one is one complete JSON record.
+  - 29 pods of code-tools that replaced each other, and pods that lived for some seconds.
+- Memory of the agent on senaev-madrid: it reached 127.7 of 128 MiB on 2026-12-30 at about 14:30. The kernel
+  took back about 40 MiB; no restart, no OOM kill, no failed probe. Decided by the agent: the limit stays 128Mi.
+- Found: Fluent Bit writes one `info` line for every request to the gateway, about 430,000 lines per day on
+  the three nodes. Only Datadog gets them. `log_level: warn` stops this, but it restarts the agents, so it
+  waits for the check of the certificate on 2027-01-02.
+- The change of the image names is deployed (2026-12-30 07:37): the names are right, and the restart of the
+  gateway lost no logs.
+
 ## 2026-12-29 23:17 — 38 hours on all nodes; the image names are fixed, the memory limit waits
 
 - No restarts, no refused records in the gateway, no duplicates, no empty `ServiceName`. The four nodes that

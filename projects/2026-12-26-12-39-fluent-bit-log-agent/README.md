@@ -116,13 +116,16 @@ lines. No text is lost, but a JSON line split in this way cannot be parsed. The 
 - [ ] After 2027-01-02 22:38 UTC, when the client certificate that the running agents started with has expired,
   check that the logs still arrive. An agent that restarts after the renewal of 2026-12-30 22:38 UTC starts
   with a newer certificate, so it needs a later check.
-- [ ] Choose the memory limit from the measured use, after the agent of senaev-madrid has reached the current
-  one ([worklog](project-worklog.md)).
+- [x] Choose the memory limit from the measured use, after the agent of senaev-madrid has reached the current
+  one. Result: it stays 128Mi ([worklog](project-worklog.md)).
 - [ ] Remove the storage folders of `otel-agent` on the nodes. Ask the owner before deleting them.
 - [x] Gateway: write the image names as the old agent did, without `docker.io/` and `library/`, and with the
   real name when Kubernetes reports only a local ID.
-- [ ] At the end, after some days on all nodes, compare the logs in ClickHouse with those in Datadog, which
-  has its own agent, to make sure that Fluent Bit loses nothing (asked by the owner).
+- [x] At the end, after some days on all nodes, compare the logs in ClickHouse with those in Datadog, which
+  has its own agent, to make sure that Fluent Bit loses nothing (asked by the owner). Result: no lost line in
+  6.4 million ([worklog](project-worklog.md)).
+- [ ] After the check of the certificate, set `log_level: warn`: Fluent Bit writes one line for every request
+  to the gateway. This restarts the agents.
 
 A short gap or some duplicates in the logs during the change are acceptable for the owner. If Fluent Bit
 fails, the way back is to revert the pull request that removed `otel-agent`: its storage folders stay until
