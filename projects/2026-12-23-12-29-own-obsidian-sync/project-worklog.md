@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-31 17:47 — No limit on failed attempts (4.3c)
+
+The owner confirmed that a program generated the token randomly. So it cannot be guessed, and the limit proposed as
+optional is dropped. The alert on failed attempts stays. Next: the first Android device moves (5.1).
+
 ## 2026-12-31 17:08 — Correction: a restart of `ob` undoes the changed settings
 
 The deployment at 17:05 restarted `ob`. It did not send on the two settings files that the tablet had changed, as

@@ -356,7 +356,7 @@ sync server".
   vault and is synced. The owner adds it there by hand, once per device. The keychain is separate for each vault.
 - The token is the only thing to set: the sync is on in a vault that has it. The address of the server is in the code.
 - The token gives read and write access to the whole vault from the internet. So: a constant-time
-  check, a limit on failed attempts, a Telegram alert on them, and no file contents or tokens in logs.
+  check, a Telegram alert on failed attempts, and no file contents or tokens in logs.
 - `obsidian-sync` adds Traefik to its allowed callers for the `/obsidian-sync/` scope only. The other
   routes stay closed to it.
 
@@ -483,9 +483,9 @@ sync working. A stage starts when the one before it works in production.
 
 **Stage 4. Plugin client.**
 
-- [ ] 4.1 The engine in the plugin, for notes and attachments. The first test in the real Obsidian comes after 4.3,
+- [x] 4.1 The engine in the plugin, for notes and attachments. The first test in the real Obsidian comes after 4.3,
   because the plugin knows only the real server:
-  - [ ] 4.1a The engine, with the status:
+  - [x] 4.1a The engine, with the status:
     - [x] The HTTP client of the server, tested with the real routes. Not used yet.
     - [x] The sync state in IndexedDB. Not used yet.
     - [x] The files and folders of the vault. Not used yet.
@@ -504,13 +504,13 @@ sync working. A stage starts when the one before it works in production.
     vault.
   - [x] 4.2c The plugin syncs them. Each device starts with a new sync state, because it skipped these changes before,
     but counted them as handled.
-- [ ] 4.3 The public route and the token.
+- [x] 4.3 The public route and the token.
   - [x] 4.3a The server checks the token, with a metric and an alert. The requests are still not registered in the
     service.
   - [x] 4.3b The owner adds the token to Vault as `OBSIDIAN_SYNC_TOKEN`, before the merge: the service does not start
     without it. The service registers the requests, and Traefik forwards `api.senaev.com/obsidian-sync/` to it.
-  - [ ] 4.3c The limit on failed attempts, if the owner wants it: a random token of 32 bytes cannot be guessed, and the
-    limit can also stop the own devices.
+  - 4.3c A limit on failed attempts is dropped (decided by the owner on 2026-12-31): the token is random, so it cannot
+    be guessed, and the limit could also stop the own devices.
 
 **Stage 5. Move the devices one by one.** These steps are not pull requests. No device ever runs both
 syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
