@@ -8,6 +8,7 @@ import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { readApiErrorMessage } from './readApiErrorMessage';
 import type { TimedText } from './timedText';
 import { waitBeforeRetry as wait } from './waitBeforeRetry';
 
@@ -80,7 +81,7 @@ function readRetryAfterSeconds(response: Response): Seconds {
 
 async function readErrorMessage(response: Response): Promise<string> {
     const body: unknown = await response.json().catch(() => undefined);
-    const message = isObject(body) && isObject(body.error) && isString(body.error.message) ? body.error.message : '';
+    const message = readApiErrorMessage(body);
 
     return message.slice(0, MAX_ERROR_MESSAGE_CHARACTERS);
 }

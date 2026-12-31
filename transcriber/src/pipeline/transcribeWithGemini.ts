@@ -7,6 +7,7 @@ import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { readApiErrorMessage } from './readApiErrorMessage';
 import type { TimedText } from './timedText';
 import { waitBeforeRetry as wait } from './waitBeforeRetry';
 
@@ -71,10 +72,6 @@ export function parseInteractionWords(body: unknown): SpeakerWord[] {
     const annotations = contents.flatMap((content: unknown) => isObject(content) && Array.isArray(content.annotations) ? content.annotations : []);
 
     return annotations.flatMap(readWord);
-}
-
-function readErrorMessage(body: unknown): string {
-    return isObject(body) && isObject(body.error) && isString(body.error.message) ? body.error.message : '';
 }
 
 function readRateLimitWaitSeconds(message: string): Seconds {
@@ -157,7 +154,7 @@ export async function transcribeWithGemini({
             return parseInteractionWords(body);
         }
 
-        const message = readErrorMessage(body);
+        const message = readApiErrorMessage(body);
 
         if (response.status === 429 && rateLimitWaits < MAX_RATE_LIMIT_WAITS) {
             const seconds = readRateLimitWaitSeconds(message);
