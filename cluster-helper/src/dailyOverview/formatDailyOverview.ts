@@ -1,7 +1,7 @@
 import { formatMonthsAge } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 import {
-    escapeTelegramMarkdown, telegramBold,
+    escapeTelegramMarkdown, TELEGRAM_LINE_BREAK, telegramBold,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
 import type { FamilyCalendarEvent } from '../familyCalendar/listFamilyCalendarEvents';
@@ -59,9 +59,9 @@ function formatMilestone(milestone: Milestone): string {
     ].filter((part) => part !== null).join(' ');
 }
 
-/** The indent keeps every line of `text` inside the item. */
-function formatListItem(text: string): string {
-    return `- ${text.replaceAll(/\n(?!\n)/gu, '\n  ')}`;
+/** The dot shows where an item starts. It is plain text: a Markdown list would change the layout. */
+function markItem(item: string): string {
+    return `• ${item}`;
 }
 
 function formatSection({
@@ -71,23 +71,24 @@ function formatSection({
     day: DayMilestones;
     familyEvents: FamilyCalendarEvent[];
 }): string | null {
+    const milestones = day.milestones.map(formatMilestone).map(markItem).join(TELEGRAM_LINE_BREAK);
     const wholeDayEvents = familyEvents.filter((event) => isWholeDayEvent(event, day.date));
     const otherEvents = familyEvents.filter((event) => !isWholeDayEvent(event, day.date));
-    const items = [
-        ...day.milestones.map(formatMilestone),
+    const blocks = [
+        ...milestones === '' ? [] : [milestones],
         ...[
             ...wholeDayEvents,
             ...otherEvents,
-        ].map((event) => formatFamilyEvent(event, day.date)),
+        ].map((event) => formatFamilyEvent(event, day.date)).map(markItem),
     ];
 
-    if (items.length === 0) {
+    if (blocks.length === 0) {
         return null;
     }
 
     return [
         `### ${title}`,
-        ...items.map(formatListItem),
+        ...blocks,
     ].join('\n\n');
 }
 

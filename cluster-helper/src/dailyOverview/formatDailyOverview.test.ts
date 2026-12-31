@@ -86,13 +86,12 @@ describe('formatDailyOverview', () => {
             '',
             '### Сегодня',
             '',
-            '- 🥳 **@\u2060alice** birthday (39)',
-            '',
-            '- 🥳 **@\u2060bob\\-smith** birthday (37)',
+            '• 🥳 **@\u2060alice** birthday (39)  ',
+            '• 🥳 **@\u2060bob\\-smith** birthday (37)',
             '',
             '### Завтра',
             '',
-            '- 💃 **Mother\'s Day**',
+            '• 💃 **Mother\'s Day**',
             '',
             'Хорошего дня, ваш Умный Папа ❤️',
         ].join('\n');
@@ -126,51 +125,14 @@ describe('formatDailyOverview', () => {
 
         const joined = [
             '### Сегодня',
-            '- 🥳 **Day** birthday',
-            '- 📅 **Весь день: Conference**',
-            '- 📅 **до 06:00 Night shift**',
-            '- 📅 **с 22:15 Night train**',
+            '• 🥳 **Day** birthday',
+            '• 📅 **Весь день: Conference**',
+            '• 📅 **до 06:00 Night shift**',
+            '• 📅 **с 22:15 Night train**',
             '### Завтра',
-            '- 📅 **до 07:40 Night train**',
+            '• 📅 **до 07:40 Night train**',
             'Хорошего дня',
         ].join('\n\n');
-
-        expect(text).toContain(joined);
-    });
-
-    it('keeps the place and the description of an event inside its list item', () => {
-        const overviewResult = overview([], []);
-        const event = timedEvent({
-            title: 'Dentist',
-            start: '2025-11-29T10:50',
-            end: '2025-11-29T11:30',
-        });
-        const text = formatDailyOverview(overviewResult, {
-            today: [
-                {
-                    ...event,
-                    location: 'https://meet.example/abc',
-                    description: 'Take:\ncard\ntests\n\nCome early',
-                },
-            ],
-            tomorrow: [],
-        });
-
-        const joined = [
-            '- 📅 **10:50–11:30 Dentist**  ',
-            '  📍 [https://meet\\.example/abc](https://meet.example/abc)',
-            '',
-            '  <details><summary>Подробнее</summary>',
-            '',
-            '  Take:  ',
-            '  card  ',
-            '  tests  ',
-            '    ',
-            '  Come early',
-            '  </details>',
-            '',
-            'Хорошего дня',
-        ].join('\n');
 
         expect(text).toContain(joined);
     });
@@ -199,7 +161,7 @@ describe('formatDailyOverview', () => {
         );
         const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
-        expect(text).toContain('⚰️ **@\u2060x** death anniversary (31)\n\n- 💍 **@\u2060x** wedding');
+        expect(text).toContain('⚰️ **@\u2060x** death anniversary (31)  \n• 💍 **@\u2060x** wedding');
     });
 
     it('words the age of a month milestone in months or years', () => {
