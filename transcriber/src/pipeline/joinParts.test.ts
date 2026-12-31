@@ -270,4 +270,92 @@ describe('joinParts', () => {
             'three',
         ]);
     });
+
+    it('matches a word that two voices say a moment apart to each voice once', () => {
+        const before = {
+            range: {
+                start: 0,
+                end: 100,
+            },
+            words: [
+                word({
+                    text: 'Hello.',
+                    start: 10,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'Hi.',
+                    start: 20,
+                    speaker: 'spk:1',
+                }),
+                word({
+                    text: 'Yes.',
+                    start: 69.2,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'Yes.',
+                    start: 69.8,
+                    speaker: 'spk:1',
+                }),
+            ],
+        };
+        const after = {
+            range: {
+                start: 60,
+                end: 160,
+            },
+            words: [
+                word({
+                    text: 'Yes.',
+                    start: 9.2,
+                    speaker: 'spk:1',
+                }),
+                word({
+                    text: 'Yes.',
+                    start: 9.8,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'Later.',
+                    start: 50,
+                    speaker: 'spk:0',
+                }),
+            ],
+        };
+
+        const joined = joinParts([
+            before,
+            after,
+        ]);
+        const words = spoken(joined);
+
+        expect(words).toEqual([
+            {
+                text: 'Hello.',
+                start: 10,
+                speaker: 1,
+            },
+            {
+                text: 'Hi.',
+                start: 20,
+                speaker: 2,
+            },
+            {
+                text: 'Yes.',
+                start: 69.2,
+                speaker: 1,
+            },
+            {
+                text: 'Yes.',
+                start: 69.8,
+                speaker: 2,
+            },
+            {
+                text: 'Later.',
+                start: 110,
+                speaker: 2,
+            },
+        ]);
+    });
 });

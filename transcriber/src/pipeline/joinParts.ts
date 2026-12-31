@@ -47,19 +47,45 @@ function normalize(text: string): string {
 /** A word that both parts heard in their overlap. */
 type SameWord = { previous: JoinedWord; next: SpeakerWord };
 
+/**
+ * Pairs each word of the next part with the closest word of the previous part with the same text,
+ * each word in one pair at most: two voices can say the same short word a moment apart.
+ */
 function findSameWords({ previous, next }: { previous: readonly JoinedWord[]; next: readonly SpeakerWord[] }): SameWord[] {
+    const paired = new Set<JoinedWord>();
+
     return next.flatMap((word) => {
         const text = normalize(word.text);
-        const same = previous.find((candidate) => text !== '' && normalize(candidate.text) === text && Math.abs(candidate.start - word.start) <= SAME_WORD_SECONDS);
+        let same: JoinedWord | undefined;
 
-        return same === undefined
-            ? []
-            : [
-                {
-                    previous: same,
-                    next: word,
-                },
-            ];
+        for (const candidate of previous) {
+            const distance = Math.abs(candidate.start - word.start);
+
+            if (text === '' || paired.has(candidate) || distance > SAME_WORD_SECONDS) {
+                continue;
+            }
+
+            if (normalize(candidate.text) !== text) {
+                continue;
+            }
+
+            if (same === undefined || distance < Math.abs(same.start - word.start)) {
+                same = candidate;
+            }
+        }
+
+        if (same === undefined) {
+            return [];
+        }
+
+        paired.add(same);
+
+        return [
+            {
+                previous: same,
+                next: word,
+            },
+        ];
     });
 }
 
