@@ -417,6 +417,9 @@ The alert `obsidian-vault-file-too-large` exists with a limit of 4.5 MB, because
 files over 5 MB. It changes to 10 MB (with `OVERSIZE_THRESHOLD_BYTES` in `vaultInventory.ts`) only when
 `ob` is removed: until then, a 6 MB file would silently not reach the old devices.
 
+The alert `obsidian-vault-forbidden-name` comes for a file or a folder with a name that Android cannot save. The
+server still accepts such a file from a device: a refusal would leave the note on that device only.
+
 ## Plan
 
 Each line with a number like 1.2 is one pull request, small enough to review. Each leaves the current
@@ -494,6 +497,9 @@ sync working. A stage starts when the one before it works in production.
     - [x] The status shows how many files are left.
     - [x] A line when everything is synced.
     - [ ] The lines survive a restart.
+  - [ ] 4.1c Names that Android forbids:
+    - [x] The server checks all names, with an alert.
+    - [ ] The plugin on Android skips such files and shows them in the status.
 - [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
   as handled.
 - [ ] 4.3 The public route and the token.

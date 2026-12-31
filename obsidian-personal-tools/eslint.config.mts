@@ -38,6 +38,12 @@ export default defineConfig(
 		},
 	},
 	{
+		files: ['src/sync/registerVaultSync.ts'],
+		// Only here `fetch` is allowed: the sync cancels its requests, and `requestUrl` of Obsidian cannot do it.
+		// The other globals of the recommended config stay forbidden.
+		rules: { 'no-restricted-globals': ['warn', 'app', 'localStorage'] },
+	},
+	{
 		files: ['src/**/*.test.ts'],
 		languageOptions: { globals: globals.node },
 		// Tests run in Node; the shipped plugin must remain browser-compatible.
