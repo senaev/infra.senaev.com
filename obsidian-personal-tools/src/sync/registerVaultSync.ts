@@ -2,6 +2,7 @@ import { type IconName, type Plugin, requestUrl, setIcon, setTooltip } from 'obs
 import type { ClientSyncAction } from 'senaev-utils/src/obsidianSync/ClientSyncAction';
 import { createHttpSyncApi, type SyncHttpRequest } from 'senaev-utils/src/obsidianSync/createHttpSyncApi';
 import { startSyncLoop, type SyncLoop } from 'senaev-utils/src/obsidianSync/startSyncLoop';
+import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
 import { createVaultFileSystem } from './createVaultFileSystem';
 import { describeSyncStatus, type VaultSyncStatus } from './describeSyncStatus';
@@ -93,7 +94,7 @@ export function registerVaultSync(plugin: Plugin): VaultSync {
 		try {
 			running = await start();
 		} catch (error) {
-			status.dispatch({ type: 'interrupted', message: String(error) });
+			status.dispatch({ type: 'interrupted', message: stringifyUnknownError(error) });
 		}
 	}
 
