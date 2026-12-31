@@ -191,7 +191,7 @@ spec:
             severity: critical
             route: senaev-com-alerts
           annotations:
-            summary: "firstvds does not answer pings from any node: senaev.ru and VPN profiles 1 and 2 are down"
+            summary: "firstvds (senaev.ru) does not answer pings from any node"
             description: "Check the VM console in the FirstVDS panel."
         {{- range .Values.mediaWorkspaces }}
         - alert: node-connectivity-failed-to-{{ .vps }}
