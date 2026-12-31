@@ -123,6 +123,29 @@ it('picks the first path among the largest files', async () => {
     });
 });
 
+it('reports files and folders with a name that some devices cannot save', async () => {
+    const result = await scan({
+        'notes/What?.md': 'a',
+        'folder: one/normal.md': 'b',
+        '.obsidian/hidden?.json': 'c',
+    });
+
+    expect(result.forbiddenNames).toEqual([
+        'folder: one',
+        'notes/What?.md',
+    ]);
+    const vaultMetrics = renderVaultMetrics(result);
+
+    expect(vaultMetrics).toContain('obsidian_vault_forbidden_names{path="folder: one"} 2');
+});
+
+it('has no metric of forbidden names when all names are allowed', async () => {
+    const result = await scan({ 'notes/🤝 Meeting (1).md': 'a' });
+    const vaultMetrics = renderVaultMetrics(result);
+
+    expect(vaultMetrics).not.toContain('obsidian_vault_forbidden_names{');
+});
+
 it('refuses a missing vault', async () => {
     const removedVault = await createTestVault({});
 

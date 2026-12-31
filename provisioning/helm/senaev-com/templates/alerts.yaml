@@ -119,6 +119,17 @@ spec:
           annotations:
             summary: "Obsidian vault file exceeds 4.5 MB: {{`{{ $labels.path }}`}}"
             description: "Vault file {{`{{ $labels.path }}`}} is {{`{{ $value }}`}} bytes; Obsidian Sync Standard rejects files larger than 5 MB."
+        # The rules for names are in senaev-utils/src/obsidianSync/isNameAllowedOnDevices.ts.
+        - alert: obsidian-vault-forbidden-name
+          expr: |
+            obsidian_vault_forbidden_names{namespace="{{ .Release.Namespace }}"} > 0
+          for: 2m
+          labels:
+            severity: warning
+            route: senaev-com-alerts
+          annotations:
+            summary: "Android cannot save this name from the Obsidian vault: {{`{{ $labels.path }}`}}"
+            description: "Rename it without \\ : * ? \" < > | and without a dot or a space at the end. Files and folders with such names: {{`{{ $value }}`}}."
         - alert: obsidian-vault-telemetry-unavailable
           expr: |
             (obsidian_vault_scan_success{namespace="{{ .Release.Namespace }}"} == 0)

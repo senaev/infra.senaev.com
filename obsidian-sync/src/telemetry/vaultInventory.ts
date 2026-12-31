@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { isNameAllowedOnDevices } from 'senaev-utils/src/obsidianSync/isNameAllowedOnDevices';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import type { WalkDirectoryError } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
@@ -60,6 +61,8 @@ export type VaultInventory = {
     byType: Record<string, { files: number; bytes: number }>;
     largest: VaultFileStat | null;
     oversizedFiles: number;
+    /** Sorted files and folders whose own name some devices cannot save. */
+    forbiddenNames: RelativePath[];
 };
 
 function isHidden(path: RelativePath): boolean {
@@ -70,6 +73,12 @@ function isContentFolder(path: RelativePath): boolean {
     const name = posix.basename(path);
 
     return !isHidden(path) && !EXCLUDED_DIR_NAMES.has(name);
+}
+
+function hasForbiddenName(path: RelativePath): boolean {
+    const name = posix.basename(path);
+
+    return !isNameAllowedOnDevices(name);
 }
 
 function fileType(path: RelativePath): string {
@@ -100,7 +109,9 @@ function throwUnlessRemoved({ path, error }: WalkDirectoryError): void {
 
 /** Reads metadata only. */
 export async function scanVaultInventory(files: Pick<VaultFileManager, 'listWithStats'>): Promise<VaultInventory> {
-    const { files: listedFiles, errors } = await files.listWithStats({
+    const {
+        files: listedFiles, folders, errors,
+    } = await files.listWithStats({
         folder: '',
         filters: {
             includeFolder: isContentFolder,
@@ -111,6 +122,10 @@ export async function scanVaultInventory(files: Pick<VaultFileManager, 'listWith
 
     errors.forEach(throwUnlessRemoved);
 
+    const paths = [
+        ...folders,
+        ...listedFiles.map(({ path }) => path),
+    ];
     const result: VaultInventory = {
         scannedAt: Date.now() / 1000,
         totalFiles: 0,
@@ -118,6 +133,7 @@ export async function scanVaultInventory(files: Pick<VaultFileManager, 'listWith
         byType: {},
         largest: null,
         oversizedFiles: 0,
+        forbiddenNames: paths.filter(hasForbiddenName).sort((a, b) => a.localeCompare(b)),
     };
 
     for (const { path, size } of listedFiles) {
@@ -153,7 +169,7 @@ function escapeLabel(value: string): string {
     return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n');
 }
 
-/** At most one path label (the current largest file), never a series per file. */
+/** At most one path label in a metric (the largest file, the first forbidden name), never a series per file. */
 export function renderVaultMetrics(inventory: VaultInventory): string {
     const lines = [
         '# HELP obsidian_vault_scan_success Whether the most recent inventory scan succeeded.',
@@ -193,8 +209,16 @@ export function renderVaultMetrics(inventory: VaultInventory): string {
     lines.push(
         '# HELP obsidian_vault_oversized_files Files above the 4.5 MB early-warning threshold.',
         '# TYPE obsidian_vault_oversized_files gauge',
-        `obsidian_vault_oversized_files ${inventory.oversizedFiles}`
+        `obsidian_vault_oversized_files ${inventory.oversizedFiles}`,
+        '# HELP obsidian_vault_forbidden_names Files and folders with a name that some devices cannot save, labelled with the first path.',
+        '# TYPE obsidian_vault_forbidden_names gauge'
     );
+
+    const [firstForbiddenName] = inventory.forbiddenNames;
+
+    if (firstForbiddenName !== undefined) {
+        lines.push(`obsidian_vault_forbidden_names{path="${escapeLabel(firstForbiddenName)}"} ${inventory.forbiddenNames.length}`);
+    }
 
     return `${lines.join('\n')}\n`;
 }
