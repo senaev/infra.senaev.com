@@ -512,9 +512,6 @@ sync working. A stage starts when the one before it works in production.
   - [ ] 4.3c The limit on failed attempts, if the owner wants it: a random token of 32 bytes cannot be guessed, and the
     limit can also stop the own devices.
 
-**Before stage 5,** restore a note from the Git backup on the Mac: without old versions on the server, it is
-the only way back after a wrong deletion.
-
 **Stage 5. Move the devices one by one.** These steps are not pull requests. No device ever runs both
 syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
@@ -541,7 +538,7 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 - **An old copy in memory** would be served and then written over a newer file. So while `ob` runs, a
   file stays in memory for 1 second and a write never trusts the memory. One day starts only in 7.3.
 - **Two syncs write to `/vault` during stage 5.** A mass deletion by one would reach the devices of the
-  other. The way back is the Git backup, so a restore from it is tested before the first device moves.
+  other. The way back is the Git backup. A restore from it is not tested in this project.
 - **A deletion on a device is always trusted.** If a device loses files without the user, they are deleted
   everywhere. The client must not compare before Obsidian has loaded the whole vault, because until then the
   list of files is not complete.

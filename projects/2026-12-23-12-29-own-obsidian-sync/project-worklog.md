@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-31 17:03 — No test of a restore from the Git backup
+
+Decided by the owner: the Git backup is a separate mechanism, so this project does not test a restore from it before
+the first device moves. This replaces the earlier decision to test it.
+
 ## 2026-12-31 16:53 — No message about a restart (4.2c)
 
 Decided by the owner: the plugin does not ask for a restart when settings come from another device. The owner does not
