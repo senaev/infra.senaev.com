@@ -328,8 +328,8 @@ is `409` with an error, and the folder stays.
   has typed in an open note but Obsidian has not saved yet is not lost: Obsidian merges it with the new contents itself.
 - A file or a folder that another device deleted goes to the trash that is chosen in the settings of Obsidian.
 - A status bar item and a settings tab: state, last sync, pending files, errors, "Sync now", pause.
-- A command "Open sync log": a tab that shows in real time what the sync does on this device.
-  - Each line has the time, the path and the action: uploaded, downloaded, deleted, merged, another
+- A command "Open sync log": a window that shows in real time what the sync does on this device.
+  - Each line has the time, the path and the action: uploaded, downloaded, already the same, deleted, merged, another
     conflict and its rule, a repeat after `409`, connection lost or back, an error.
   - The lines never contain the text of a note or the token.
   - The engine reports each action through a callback, and the plugin shows it.
@@ -489,7 +489,9 @@ sync working. A stage starts when the one before it works in production.
     - [x] The loop that decides when to sync, and the time limits of the requests. Not used yet.
     - [x] The server allows requests from the pages of Obsidian (CORS).
     - [x] The sync runs in the plugin, with the status, in a vault that has the token.
-  - [ ] 4.1b The command "Open sync log".
+  - [ ] 4.1b The command "Open sync log":
+    - [x] The window with the lines since the start of Obsidian.
+    - [ ] The lines survive a restart.
 - [ ] 4.2 `.obsidian/`. Each device must ask for every path once: until then it skips these changes, but counts them
   as handled.
 - [ ] 4.3 The public route and the token.

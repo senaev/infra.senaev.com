@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-31 11:35 — The sync log in a window, after the first try on a phone (4.1b)
+
+The owner tried the sync on Android and asked for a live log in a pop-up, as Obsidian Sync has. The command
+"Open sync log" shows the status and the lines since the start of Obsidian, and can copy them.
+
+The first try was by mistake in the main vault, which still uses Obsidian Sync. The phone asked for the list of changes
+and then compared its files. It sent and downloaded nothing before the owner removed the token. Obsidian on Android
+sends its requests as expected, so the CORS rules work there.
+
+Such a first sync does not transfer anything for a long time. So the engine now also reports how many files it reads,
+and each file that is already the same.
+
 ## 2026-12-31 11:00 — The sync is reachable from the internet, with the token (4.3b)
 
 The running service registers the sync requests, and Traefik forwards `https://api.senaev.com/obsidian-sync/` to it.

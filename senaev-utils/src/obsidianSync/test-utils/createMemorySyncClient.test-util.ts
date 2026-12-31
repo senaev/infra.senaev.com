@@ -10,7 +10,7 @@ import type { SyncLastHandledChange } from '../SyncApi';
 
 export type MemorySyncClient = {
     device: ClientDevice;
-    /** Everything that the sync did, e.g. `uploaded note.md`, since the last call. */
+    /** Everything that the sync changed, e.g. `uploaded note.md`, since the last call. Without the comparison of the files. */
     takeActions: () => string[];
     /** The user writes a file. The parent folders are created too, as Obsidian does. */
     edit: (file: { path: RelativePath; text: string; modifiedAt: UnixTimeMs }) => void;
@@ -164,7 +164,8 @@ export function createMemorySyncClient(): MemorySyncClient {
             },
         },
         takeActions: () => {
-            const taken = actions.map((action) => 'path' in action ? `${action.type} ${action.path}` : action.type);
+            const changes = actions.filter(({ type }) => type !== 'reading_files' && type !== 'already_same');
+            const taken = changes.map((action) => 'path' in action ? `${action.type} ${action.path}` : action.type);
 
             actions = [];
 

@@ -1,5 +1,5 @@
 import {
-    describe, expect, it,
+    describe, expect, it, vi,
 } from 'vitest';
 
 import { syncVault } from './syncVault';
@@ -325,6 +325,47 @@ describe('syncVault', () => {
             'uploaded note.md',
             'deleted_on_server note.md',
             'uploaded note.md',
+        ]);
+    });
+
+    it('reports the files that are already the same in the first sync, and only once', async () => {
+        const { server } = createMemorySyncServer();
+        const mac = createMemorySyncClient();
+        const phone = createMemorySyncClient();
+        const onAction = vi.fn();
+        const phoneDevice = {
+            ...phone.device,
+            onAction,
+        };
+
+        for (const { edit } of [
+            mac,
+            phone,
+        ]) {
+            edit({
+                path: 'note.md',
+                text: 'X',
+                modifiedAt: 1,
+            });
+        }
+
+        await syncVault(mac.device, server);
+        await syncVault(phoneDevice, server);
+        await syncVault(phoneDevice, server);
+
+        expect(onAction.mock.calls).toEqual([
+            [
+                {
+                    type: 'reading_files',
+                    count: 1,
+                },
+            ],
+            [
+                {
+                    type: 'already_same',
+                    path: 'note.md',
+                },
+            ],
         ]);
     });
 
