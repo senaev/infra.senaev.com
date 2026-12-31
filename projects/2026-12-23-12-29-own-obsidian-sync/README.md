@@ -515,11 +515,13 @@ sync working. A stage starts when the one before it works in production.
 **Stage 5. Move the devices one by one.** These steps are not pull requests. No device ever runs both
 syncs. Rollback for each: pause ours, reconnect Obsidian Sync.
 
-- [ ] 5.1 The first Android device: check that BRAT is installed, move it, use it for some days.
-- [ ] 5.2 The Mac: the same, and **check the Git backup, which runs there.** Before the move, note the
-  last commit. After it, change a note on Android and check that the next backup contains it, and that
-  the backup has no mass deletions.
-- [ ] 5.3 The other devices.
+- [x] 5.1 The first Android device.
+- [ ] 5.2 The Mac:
+  - [x] It uses our sync.
+  - [ ] **Check the Git backup, which runs there:** the next backup contains a note that was changed on Android, and
+    has no mass deletions.
+- [x] 5.3 The other devices.
+- [x] 5.4 `ob` syncs only the notes and attachments, not the settings.
 
 Stage 6, old versions and their restore, is dropped (decided by the owner on 2026-12-26).
 
@@ -559,9 +561,9 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   folder at start and at each sync, at least every 25 seconds.
 - **Obsidian can keep old settings in memory** after the sync changed them, and save them again when the user changes a
   setting before a restart. The plugin does not warn about it.
-- **While some devices still use Obsidian Sync, change settings only on them.** `ob` does not
-  notice settings that our sync changed. When it restarts, for example after a deployment, it merges them with the
-  version of Obsidian Sync, which wins, so such a change is undone on all devices. Notes are not affected.
+- **Obsidian Sync keeps an old copy of the settings** until stage 7. `ob` does not sync them, because at each start it
+  would replace changed settings with the version of Obsidian Sync, on all devices. A device that goes back to Obsidian
+  Sync can get the old settings.
 - **The Git backup runs on the Mac,** so it only has what the Mac received. It is checked in 5.2.
 - **hetzner becomes the single point for sync.** When it is down, devices keep working offline and
   sync later.

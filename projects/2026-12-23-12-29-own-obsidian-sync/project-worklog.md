@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-31 18:54 — All devices use our sync (stage 5)
+
+The owner moved all devices on one day instead of some days apart. The logs of the server show no errors, deletions or
+conflicts. The devices already had the same notes as the server. No note that a device changed after its move is seen
+in the logs yet, and the Git backup on the Mac is not checked yet.
+
+Found by the agent: moving all devices does not solve the problem with the settings. While `ob` runs, each of its
+restarts would undo changed settings. So `ob` does not sync the settings any more (5.4). It still syncs the notes, so
+going back to Obsidian Sync stays possible until stage 7.
+
 ## 2026-12-31 17:47 — No limit on failed attempts (4.3c)
 
 The owner confirmed that a program generated the token randomly. So it cannot be guessed, and the limit proposed as
