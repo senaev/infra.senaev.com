@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-12-31 17:08 — Correction: a restart of `ob` undoes the changed settings
+
+The deployment at 17:05 restarted `ob`. It did not send on the two settings files that the tablet had changed, as
+expected at 16:47, but merged them with the version of Obsidian Sync. In such a merge that version wins, and nothing was
+uploaded. So a setting changed through our sync is undone. The decision stays: change settings only on a device
+that still uses Obsidian Sync.
+
 ## 2026-12-31 17:03 — No test of a restore from the Git backup
 
 Decided by the owner: the Git backup is a separate mechanism, so this project does not test a restore from it before
