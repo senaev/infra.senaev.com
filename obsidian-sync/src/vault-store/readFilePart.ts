@@ -18,8 +18,8 @@ export type FilePart = {
 };
 
 /**
- * Reads the whole file to hash it, but keeps only the asked part in memory. Fails with `conflict`
- * when the file changes meanwhile.
+ * Reads the whole file to hash it, but keeps only the asked part in memory. The caller makes sure
+ * that nobody writes the file meanwhile.
  */
 export async function readFilePart({
     absolutePath, offset, length, maxBytes, execution,
@@ -34,13 +34,13 @@ export async function readFilePart({
     const handle = await open(absolutePath, constants.O_RDONLY | constants.O_NONBLOCK);
 
     try {
-        const initial = await handle.stat({ bigint: true });
+        const stats = await handle.stat();
 
-        if (!initial.isFile()) {
+        if (!stats.isFile()) {
             throw new CommandError('forbidden_path', 'Downloads require a regular file');
         }
 
-        if (initial.size > BigInt(maxBytes)) {
+        if (stats.size > maxBytes) {
             throw new CommandError('file_too_large', `File exceeds ${maxBytes} byte read limit`);
         }
 
@@ -77,15 +77,6 @@ export async function readFilePart({
             }
 
             size += bytesRead;
-        }
-
-        const final = await handle.stat({ bigint: true });
-
-        if (initial.size !== final.size || initial.mtimeNs !== final.mtimeNs || initial.ctimeNs !== final.ctimeNs) {
-            throw new CommandError('conflict', 'File changed during download; request fresh metadata', {
-                reason: 'version_changed',
-                retryable: false,
-            });
         }
 
         execution.throwIfAborted();

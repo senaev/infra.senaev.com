@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-12-31 21:40 — Reading locks the file too (7.2)
+
+Reads of one file run together; a read and a write of it wait for each other. A second write still fails at once. The
+comparison of a file before and after the reading is deleted.
+
+A command that reads a file and then changes it, for example a new diary record, now waits for another write at its
+first read. Before, it failed with `conflict`.
+
+Two commands could wait for each other if both held a write lock and read the file of the other one. Only the check of
+the disk reads other files under its lock, and only one check runs at a time, so this cannot happen. The rule is in the
+comment of `withSharedFileRead`.
+
 ## 2026-12-31 21:25 — `ob` is removed without the two weeks of waiting (7.1)
 
 Decided by the owner: stage 7 starts now, not after two weeks without problems. The service does not run `ob` any more,
