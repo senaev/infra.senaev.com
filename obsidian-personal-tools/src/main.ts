@@ -12,12 +12,17 @@ import { registerReminderCheckboxClicks } from './reminders/registerReminderChec
 import { VaultRemindersIndex } from './reminders/vaultRemindersIndex';
 import { registerReminderAndMentionCalendars } from './noteCalendar/registerReminderAndMentionCalendars';
 import { registerWeekNavbar } from './weekNavbar/registerWeekNavbar';
+import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import type { VaultSyncStatus } from './sync/describeSyncStatus';
+import { registerVaultSync } from './sync/registerVaultSync';
 
 export default class SenaevPersonalTools extends Plugin {
 	settings!: SenaevPluginSettings;
+	syncStatus!: Signal<VaultSyncStatus>;
 
 	async onload() {
 		await this.loadSettings();
+		this.syncStatus = registerVaultSync(this);
 		this.addSettingTab(new SenaevSettingTab(this.app, this));
 
 		registerCommands(this);

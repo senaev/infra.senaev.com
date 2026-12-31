@@ -1,5 +1,25 @@
 # Worklog
 
+## 2026-12-31 10:15 — The sync runs in the plugin (4.1a, last part)
+
+The plugin can sync a vault. The status is in the status bar and in the settings of the plugin.
+
+The first version had settings for the server, the device name and on/off. The owner does not need them: only the token
+is entered, everything else is in the code. So the sync is on in a vault that has the token.
+
+Checked with two vaults in memory, the real plugin module and the real sync routes on the same computer: a note arrives
+in less than 100 ms, edits of both devices are merged, turning off and on works also during an upload without an answer,
+and nothing is sent without the token. Not checked in the real Obsidian: it does not run in the container of the agent.
+
+Chosen by the agent:
+
+- The token is a secret in the keychain of Obsidian, `senaev-sync-token`, so the plugin has no field for it. In the
+  code of Obsidian 1.16.2, the keychain is separate for each vault, so a test vault does not sync by itself.
+- The name of the device is `mac` or `android`. Two Android devices look the same in the logs.
+- The plugin skips changes in `.obsidian/` until 4.2.
+- The plugin needs Obsidian 1.11.4 or newer, for the keychain. Before, it was 1.6.6.
+- Turning the sync off cancels the running requests. The next sync continues with the files that are left.
+
 ## 2026-12-31 09:40 — `fetch` instead of `requestUrl`, and a time limit for each request (4.1a)
 
 The owner asked why the waiting request has a limit of 40 seconds. The agent found that the other requests had none: a

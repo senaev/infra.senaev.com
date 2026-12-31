@@ -31,13 +31,21 @@ The command **Senaev Personal Tools: Open or create today’s daily note** works
 Notes and creates missing folders. Existing Periodic Notes commands and shortcuts keep working.
 The old Templater daily folder rule and `dailyBody.js` are removed. Templater stays enabled for
 manual insertion of the three static interview templates; their migration is a separate change.
-The manifest requires Obsidian 1.6.6 for the file, folder and trash APIs of the sync (`src/sync/`).
+The manifest requires Obsidian 1.11.4 for the APIs of the sync (`src/sync/`).
 
 Validation: run lint, typecheck, tests and build. The template itself is tested in senaev-utils. For manual desktop
 and mobile QA, create a daily note via Periodic Notes/calendar, a full-path link, file explorer,
 rename/move, and the personal command; reopen it and check that a diary check persists.
 Also open a synced note with diary content and verify that it is untouched.
 
+
+## Sync
+
+Our own sync of the vault with `api.senaev.com`, off by default. To turn it on, open **Settings → Keychain** in Obsidian
+and add a secret with the ID `senaev-sync-token` and the token from Vault. Remove the secret to turn the sync off.
+
+The token stays on the device and only in this vault, so each device needs it once. The plugin settings show the status.
+Never use it together with Obsidian Sync.
 
 ## Install with BRAT
 

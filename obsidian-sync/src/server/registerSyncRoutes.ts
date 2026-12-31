@@ -1,3 +1,4 @@
+import fastifyCors from '@fastify/cors';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
@@ -28,6 +29,11 @@ import { parseConflictReport } from './parseConflictReport';
 import { sendBadRequest } from './sendBadRequest';
 import { sendError } from './sendError';
 
+/** The pages of Obsidian on a computer and on Android. This is not a protection: other programs can send any origin. */
+const OBSIDIAN_ORIGINS = [
+    'app://obsidian.md',
+    'http://localhost',
+];
 const LONGEST_WAIT: Milliseconds = 25 * MILLISECONDS_IN_SECOND;
 const WRONG_CHANGE_QUERY = 'Query parameters must be "device", "path", "stateId" and "replacedVersion"';
 
@@ -302,7 +308,21 @@ async function saveSentChange({
 }
 
 /** The HTTP side of `SyncApi` from `senaev-utils/src/obsidianSync/SyncApi.ts`. */
-export function registerSyncRoutes(
+export function registerSyncRoutes(server: Pick<FastifyInstance, 'register'>, sources: SyncSources): void {
+    server.register(async (scope) => {
+        await scope.register(fastifyCors, {
+            origin: OBSIDIAN_ORIGINS,
+            methods: [
+                'GET',
+                'PUT',
+                'DELETE',
+            ],
+        });
+        addRoutes(scope, sources);
+    }, { prefix: '/obsidian-sync' });
+}
+
+function addRoutes(
     server: Pick<FastifyInstance, 'addContentTypeParser' | 'addHook' | 'delete' | 'get' | 'put'>,
     sources: SyncSources
 ): void {
@@ -319,7 +339,7 @@ export function registerSyncRoutes(
         done();
     });
 
-    server.get('/obsidian-sync/changes', (request, reply) => {
+    server.get('/changes', (request, reply) => {
         const query = parseChangesQuery(request.query);
 
         if (query === undefined) {
@@ -341,7 +361,7 @@ export function registerSyncRoutes(
         return reply.code(200).send(result);
     });
 
-    server.get('/obsidian-sync/wait-for-next-change', async (request, reply) => {
+    server.get('/wait-for-next-change', async (request, reply) => {
         const query = parseChangesQuery(request.query);
 
         if (!query?.after) {
@@ -373,7 +393,7 @@ export function registerSyncRoutes(
         return reply.code(200).send({ status: 'success' });
     });
 
-    server.get('/obsidian-sync/files', async (request, reply) => {
+    server.get('/files', async (request, reply) => {
         const query = parseFileQuery(request.query);
 
         if (query === undefined) {
@@ -416,7 +436,7 @@ export function registerSyncRoutes(
         }
     });
 
-    server.put('/obsidian-sync/files', {
+    server.put('/files', {
         // The owner wants no limit of the file size.
         bodyLimit: Number.MAX_SAFE_INTEGER,
     }, (request, reply) => {
@@ -444,7 +464,7 @@ export function registerSyncRoutes(
         });
     });
 
-    server.put('/obsidian-sync/folders', (request, reply) => {
+    server.put('/folders', (request, reply) => {
         const query = parseSentChangeQuery(request.query);
 
         if (query === undefined) {
@@ -461,7 +481,7 @@ export function registerSyncRoutes(
     });
 
     // The index knows whether a file or a folder is at the path.
-    server.delete('/obsidian-sync/files', (request, reply) => {
+    server.delete('/files', (request, reply) => {
         const query = parseSentChangeQuery(request.query);
 
         if (query === undefined) {

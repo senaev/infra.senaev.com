@@ -1,8 +1,8 @@
 {
 	"id": "senaev-personal-tools",
 	"name": "Senaev Personal Tools",
-	"version": "0.1.86",
-	"minAppVersion": "1.6.6",
+	"version": "0.1.87",
+	"minAppVersion": "1.11.4",
 	"description": "Personal tools for Andrei Senaev's vault.",
 	"author": "Andrei Senaev",
 	"authorUrl": "https://github.com/senaev",
