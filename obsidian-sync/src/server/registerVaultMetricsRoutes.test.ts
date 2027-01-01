@@ -58,12 +58,11 @@ it('serves the scrape metrics', async () => {
     expect(metrics.statusCode).toBe(200);
     expect(metrics.headers['content-type']).toMatch(/^text\/plain; version=0\.0\.4/u);
     expect(metrics.body).toContain('obsidian_vault_files_total 1');
-    expect(metrics.body).toContain('obsidian_vault_scan_success 1');
     expect(metrics.body).toContain('\nobsidian_vault_store_reads_total{source="mcp",from="disk"} 1\n');
     expect(metrics.body).toContain('\nobsidian_sync_disk_checks_total{result="done"} 1\n');
 });
 
-it('indicates scan failure instead of serving stale inventory as healthy', async () => {
+it('fails the scrape when the vault cannot be listed, so the alert about missing metrics fires', async () => {
     const server = Fastify({
         loggerInstance: logger,
     });
@@ -84,7 +83,5 @@ it('indicates scan failure instead of serving stale inventory as healthy', async
         url: '/metrics',
     });
 
-    expect(metrics.statusCode).toBe(200);
-    expect(metrics.body).toContain('obsidian_vault_scan_success 0');
-    expect(metrics.body).not.toContain('obsidian_vault_files_total');
+    expect(metrics.statusCode).toBe(500);
 });

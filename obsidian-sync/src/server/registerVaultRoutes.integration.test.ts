@@ -222,7 +222,7 @@ describe('protected vault routes', () => {
         const body = await metrics.text();
 
         expect(metrics.status).toBe(200);
-        expect(body).toContain('obsidian_vault_scan_success');
+        expect(body).toContain('obsidian_vault_files_total');
     });
 
     it.each(PROTECTED_REQUESTS)('do not let vmagent into the vault API: $method $path', async ({ method, path }) => {

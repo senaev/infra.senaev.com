@@ -1,9 +1,10 @@
 import { posix } from 'node:path';
 
+import { Gauge, Registry } from 'prom-client';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isNameAllowedOnDevices } from 'senaev-utils/src/obsidianSync/isNameAllowedOnDevices';
+import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
-import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
@@ -49,19 +50,7 @@ const KNOWN_TYPES = new Set([
     'pptx',
 ]);
 
-export const OVERSIZE_THRESHOLD_BYTES = 10_000_000;
-
-export type VaultFileStat = { path: string; bytes: number; type: string };
-export type VaultInventory = {
-    scannedAt: number;
-    totalFiles: number;
-    totalBytes: number;
-    byType: Record<string, { files: number; bytes: number }>;
-    largest: VaultFileStat | null;
-    oversizedFiles: number;
-    /** Sorted files and folders whose own name some devices cannot save. */
-    forbiddenNames: RelativePath[];
-};
+export const OVERSIZE_THRESHOLD_BYTES: Bytes = 10_000_000;
 
 function isHidden(path: RelativePath): boolean {
     return posix.basename(path).startsWith('.');
@@ -93,17 +82,57 @@ function fileType(path: RelativePath): string {
     return 'other';
 }
 
-/** The bigger file wins; equal sizes go to the path that sorts first, so the result does not depend on the scan order. */
-function isLarger(candidate: VaultFileStat, current: VaultFileStat | null): boolean {
-    if (!current || candidate.bytes > current.bytes) {
-        return true;
-    }
+/**
+ * Metrics of the content of the vault in the Prometheus text format. Each call counts from zero in new gauges.
+ * At most one path label in a metric (the largest file, the first forbidden name), never a series per file.
+ */
+export async function renderVaultInventory(vaultFiles: Pick<VaultFileManager, 'list'>): Promise<string> {
+    const registry = new Registry();
+    const registers = [registry];
+    const filesTotal = new Gauge({
+        name: 'obsidian_vault_files_total',
+        help: 'Number of vault content files.',
+        registers,
+    });
+    const bytesTotal = new Gauge({
+        name: 'obsidian_vault_bytes_total',
+        help: 'Total bytes of vault content.',
+        registers,
+    });
+    const filesByType = new Gauge({
+        name: 'obsidian_vault_files_by_type',
+        help: 'Number of vault files grouped by extension.',
+        labelNames: ['type'],
+        registers,
+    });
+    const bytesByType = new Gauge({
+        name: 'obsidian_vault_bytes_by_type',
+        help: 'Bytes of vault files grouped by extension.',
+        labelNames: ['type'],
+        registers,
+    });
+    const largestFileBytes = new Gauge({
+        name: 'obsidian_vault_largest_file_bytes',
+        help: 'Size of the largest vault file, labelled with its vault-relative path.',
+        labelNames: [
+            'path',
+            'type',
+        ],
+        registers,
+    });
+    const oversizedFiles = new Gauge({
+        name: 'obsidian_vault_oversized_files',
+        help: 'Files above the 10 MB early-warning threshold.',
+        registers,
+    });
+    const forbiddenNames = new Gauge({
+        name: 'obsidian_vault_forbidden_names',
+        help: 'Files and folders with a name that some devices cannot save, labelled with the first path.',
+        labelNames: ['path'],
+        registers,
+    });
 
-    return candidate.bytes === current.bytes && candidate.path.localeCompare(current.path) < 0;
-}
-
-export async function scanVaultInventory(files: Pick<VaultFileManager, 'list'>): Promise<VaultInventory> {
-    const { files: listedFiles, folders } = await files.list({
+    const { files, folders } = await vaultFiles.list({
         folder: '',
         filters: {
             includeFolder: isContentFolder,
@@ -112,103 +141,41 @@ export async function scanVaultInventory(files: Pick<VaultFileManager, 'list'>):
         execution: createCommandExecution(),
     });
 
+    for (const { path, size } of files) {
+        const type = fileType(path);
+
+        filesTotal.inc();
+        bytesTotal.inc(size);
+        filesByType.inc({ type });
+        bytesByType.inc({ type }, size);
+
+        if (size > OVERSIZE_THRESHOLD_BYTES) {
+            oversizedFiles.inc();
+        }
+    }
+
+    // Equal sizes go to the path that sorts first, so the label does not change between the scrapes.
+    const [largest] = files.toSorted((a, b) => b.size - a.size || a.path.localeCompare(b.path));
+
+    if (largest !== undefined) {
+        const { path, size } = largest;
+
+        largestFileBytes.set({
+            path,
+            type: fileType(path),
+        }, size);
+    }
+
     const paths = [
         ...folders,
-        ...listedFiles.map(({ path }) => path),
+        ...files.map(({ path }) => path),
     ];
-    const result: VaultInventory = {
-        scannedAt: Date.now() / 1000,
-        totalFiles: 0,
-        totalBytes: 0,
-        byType: {},
-        largest: null,
-        oversizedFiles: 0,
-        forbiddenNames: paths.filter(hasForbiddenName).sort((a, b) => a.localeCompare(b)),
-    };
+    const forbiddenPaths = paths.filter(hasForbiddenName).sort((a, b) => a.localeCompare(b));
+    const [firstForbiddenPath] = forbiddenPaths;
 
-    for (const { path, size } of listedFiles) {
-        const type = fileType(path);
-        const stat: VaultFileStat = {
-            path,
-            bytes: size,
-            type,
-        };
-        const aggregate = result.byType[type] ?? {
-            files: 0,
-            bytes: 0,
-        };
-
-        aggregate.files++;
-        aggregate.bytes += size;
-        result.byType[type] = aggregate;
-        result.totalFiles++;
-        result.totalBytes += size;
-        if (size > OVERSIZE_THRESHOLD_BYTES) {
-            result.oversizedFiles++;
-        }
-
-        if (isLarger(stat, result.largest)) {
-            result.largest = stat;
-        }
+    if (firstForbiddenPath !== undefined) {
+        forbiddenNames.set({ path: firstForbiddenPath }, forbiddenPaths.length);
     }
 
-    return result;
-}
-
-function escapeLabel(value: string): string {
-    return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n');
-}
-
-/** At most one path label in a metric (the largest file, the first forbidden name), never a series per file. */
-export function renderVaultMetrics(inventory: VaultInventory): string {
-    const lines = [
-        '# HELP obsidian_vault_scan_success Whether the most recent inventory scan succeeded.',
-        '# TYPE obsidian_vault_scan_success gauge',
-        'obsidian_vault_scan_success 1',
-        '# HELP obsidian_vault_last_scan_timestamp_seconds Time of the latest successful scan.',
-        '# TYPE obsidian_vault_last_scan_timestamp_seconds gauge',
-        `obsidian_vault_last_scan_timestamp_seconds ${inventory.scannedAt}`,
-        '# HELP obsidian_vault_files_total Number of vault content files.',
-        '# TYPE obsidian_vault_files_total gauge',
-        `obsidian_vault_files_total ${inventory.totalFiles}`,
-        '# HELP obsidian_vault_bytes_total Total bytes of vault content.',
-        '# TYPE obsidian_vault_bytes_total gauge',
-        `obsidian_vault_bytes_total ${inventory.totalBytes}`,
-        '# HELP obsidian_vault_files_by_type Number of vault files grouped by extension.',
-        '# TYPE obsidian_vault_files_by_type gauge',
-        '# HELP obsidian_vault_bytes_by_type Bytes of vault files grouped by extension.',
-        '# TYPE obsidian_vault_bytes_by_type gauge',
-    ];
-
-    for (const [
-        type,
-        group,
-    ] of getObjectEntries(inventory.byType).sort(([a], [b]) => a.localeCompare(b))) {
-        lines.push(`obsidian_vault_files_by_type{type="${type}"} ${group.files}`);
-        lines.push(`obsidian_vault_bytes_by_type{type="${type}"} ${group.bytes}`);
-    }
-
-    lines.push(
-        '# HELP obsidian_vault_largest_file_bytes Size of the largest vault file, labelled with its vault-relative path.',
-        '# TYPE obsidian_vault_largest_file_bytes gauge'
-    );
-    if (inventory.largest) {
-        lines.push(`obsidian_vault_largest_file_bytes{path="${escapeLabel(inventory.largest.path)}",type="${inventory.largest.type}"} ${inventory.largest.bytes}`);
-    }
-
-    lines.push(
-        '# HELP obsidian_vault_oversized_files Files above the 10 MB early-warning threshold.',
-        '# TYPE obsidian_vault_oversized_files gauge',
-        `obsidian_vault_oversized_files ${inventory.oversizedFiles}`,
-        '# HELP obsidian_vault_forbidden_names Files and folders with a name that some devices cannot save, labelled with the first path.',
-        '# TYPE obsidian_vault_forbidden_names gauge'
-    );
-
-    const [firstForbiddenName] = inventory.forbiddenNames;
-
-    if (firstForbiddenName !== undefined) {
-        lines.push(`obsidian_vault_forbidden_names{path="${escapeLabel(firstForbiddenName)}"} ${inventory.forbiddenNames.length}`);
-    }
-
-    return `${lines.join('\n')}\n`;
+    return await registry.metrics();
 }

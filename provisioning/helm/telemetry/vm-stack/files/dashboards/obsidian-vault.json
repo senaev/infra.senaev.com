@@ -326,7 +326,7 @@
       "gridPos": {
         "x": 0,
         "y": 13,
-        "w": 17,
+        "w": 24,
         "h": 6
       },
       "targets": [
@@ -357,55 +357,6 @@
         "cellHeight": "sm"
       },
       "description": "One series contains the current largest vault-relative path. File contents are never exported."
-    },
-    {
-      "id": 8,
-      "title": "Inventory scanner healthy (1 = yes)",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "P4169E866C3094E38"
-      },
-      "gridPos": {
-        "x": 17,
-        "y": 13,
-        "w": 7,
-        "h": 6
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "P4169E866C3094E38"
-          },
-          "refId": "A",
-          "expr": "obsidian_vault_scan_success",
-          "instant": true,
-          "range": false,
-          "format": "time_series",
-          "legendFormat": "__auto"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "textMode": "auto"
-      }
     },
     {
       "id": 9,
