@@ -12,7 +12,6 @@ import { isNonEmptyString } from 'senaev-utils/src/utils/String/NonEmptyString/N
 import {
     readDiaryTrackingItemExplanation, readDiaryTrackingItemsState, setDiaryTrackingItem, setDiaryTrackingItemsMessageId,
 } from '../diary-tracking-items/diaryTrackingItems';
-import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { sendBadRequest } from './sendBadRequest';
@@ -29,7 +28,7 @@ function isDiaryTrackingValue(value: unknown): value is DiaryTrackingValue {
  */
 export function registerDiaryTrackingItemsRoutes(
     server: Pick<FastifyInstance, 'get' | 'post' | 'put'>,
-    { config, watch }: { config: VaultToolsConfig; watch: Pick<DiaryTrackingItemsMessageWatch, 'track'> }
+    config: VaultToolsConfig
 ): void {
     server.get<{ Querystring: { date?: string } }>('/diary-tracking-items', async (request, reply) => {
         const { date } = request.query;
@@ -155,6 +154,8 @@ export function registerDiaryTrackingItemsRoutes(
                 messageId,
                 execution,
             });
+
+            return reply.code(204).send();
         } catch (error) {
             return sendError({
                 reply,
@@ -162,9 +163,5 @@ export function registerDiaryTrackingItemsRoutes(
                 action: 'keep the diary tracking items message id',
             });
         }
-
-        watch.track(date);
-
-        return reply.code(204).send();
     });
 }

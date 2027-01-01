@@ -112,9 +112,6 @@ beforeAll(async () => {
         index,
         syncMetrics: createSyncMetrics(),
         syncToken: 'secret',
-        diaryTrackingItemsWatch: {
-            track: () => undefined,
-        },
     });
     await server.listen({
         port: 0,

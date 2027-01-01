@@ -1,91 +1,60 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { type DateString, todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
-import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 
 import { logger } from '../logger';
-import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
+import type { VaultStore } from '../vault-store/VaultStore';
+import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { readDiaryTrackingItemsMessageIdOfDay } from './diaryTrackingItems';
 
-/** How often the watched daily notes are checked: a stat of one or two files. */
-export const DIARY_TRACKING_ITEMS_POLL_INTERVAL_MS: Milliseconds = 5_000;
+export const DIARY_TRACKING_ITEMS_RETRY_DELAY_MS: Milliseconds = 5_000;
 
-export type DiaryTrackingItemsMessageWatch = {
-    /** Starts watching the daily note of `date`, which has just got a message. */
-    track: (date: DateString) => void;
-    stop: () => void;
-};
+/** The note keeps the message id for good, so only today and yesterday are watched. */
+function watchedDays(): DateString[] {
+    const day = todayDateString(REMINDERS_TIME_ZONE);
+
+    return [
+        ...previousDays(day, 1),
+        day,
+    ];
+}
 
 /**
- * Watches the daily notes that have a diary tracking items message and reports each change of one
- * of them to cluster-helper, so the message follows the scores set from anywhere, e.g. in Obsidian.
+ * Reports each change of a daily note that has a diary tracking items message to cluster-helper, so
+ * the message follows the scores set from anywhere, e.g. in Obsidian.
  *
- * It compares the modification time of each note every `DIARY_TRACKING_ITEMS_POLL_INTERVAL_MS`.
- * The note keeps the message id for good, so only today and yesterday are watched; after a restart,
- * the notes of those days with a message id are watched again and reported once, so a message missed
- * while the service was down catches up.
+ * The notes of today and yesterday are also reported once at the start, so a change missed while the
+ * service was down catches up. A report of a message that is up to date changes nothing.
  */
-export function watchDiaryTrackingItemsMessages({ config, clusterHelper }: {
-    config: VaultToolsConfig;
+export function watchDiaryTrackingItemsMessages({ store, clusterHelper }: {
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'onChange'>;
     clusterHelper: Pick<MtlsClient, 'fetch'>;
-}): DiaryTrackingItemsMessageWatch {
-    // The date of each watched daily note and the modification time that cluster-helper last got,
-    // `null` until it got one.
-    const watched = new Map<DateString, UnixTimeMs | null>();
-    let polling = false;
+}): { stop: () => void } {
+    const files = store.createFileManagerForSource('diary');
+    const config = createVaultToolsConfig(files);
+    const changedDays = new Set(watchedDays());
+    let reporting = false;
+    let stopped = false;
+    let retryTimer: NodeJS.Timeout | undefined;
 
-    function watchedDays(): DateString[] {
-        const day = todayDateString(REMINDERS_TIME_ZONE);
-
-        return [
-            ...previousDays(day, 1),
-            day,
-        ];
-    }
-
-    // The days whose notes are not read yet after the start, to find a message sent before it.
-    const undiscovered = new Set(watchedDays());
-
-    async function hasMessage(date: DateString): Promise<boolean> {
-        const execution = createCommandExecution();
+    async function reportDay(date: DateString): Promise<void> {
         const messageId = await readDiaryTrackingItemsMessageIdOfDay({
             config,
             date,
-            execution,
+            execution: createCommandExecution(),
         });
 
-        return messageId !== null;
-    }
-
-    /** The modification time of the daily note of `date`, or `undefined` when there is none. */
-    async function readModifiedAt(date: DateString): Promise<UnixTimeMs | undefined> {
-        const execution = createCommandExecution();
-
-        try {
-            const { modifiedAt } = await config.files.stat({
-                path: dailyNotePath(date),
-                execution,
-            });
-
-            return modifiedAt.getTime();
-        } catch (error) {
-            if (isCommandErrorWithCode(error, 'not_found')) {
-                return undefined;
-            }
-
-            throw error;
+        if (messageId === null) {
+            return;
         }
-    }
 
-    async function notifyChanged(date: DateString): Promise<void> {
         const response = await clusterHelper.fetch('/diary-tracking-items/changed', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -95,100 +64,63 @@ export function watchDiaryTrackingItemsMessages({ config, clusterHelper }: {
         await readStatusResponse(response);
     }
 
-    /**
-     * The note may already be newer than the message: a score set between reading the note and
-     * keeping the message id, or a change while the service was down. So the first poll reports
-     * the note in any case; a refresh of a message that is up to date changes nothing.
-     */
-    function track(date: DateString): void {
-        watched.set(date, null);
-    }
-
-    async function pollDate(date: DateString, lastModifiedAt: UnixTimeMs | null): Promise<void> {
-        const modifiedAt = await readModifiedAt(date);
-
-        if (modifiedAt === undefined) {
-            watched.delete(date);
-
+    async function reportChangedDays(): Promise<void> {
+        if (reporting) {
             return;
         }
 
-        if (modifiedAt === lastModifiedAt) {
-            return;
-        }
+        reporting = true;
+        clearTimeout(retryTimer);
+        const failedDays: DateString[] = [];
 
-        await notifyChanged(date);
-        // Only after cluster-helper got it: a failed report is sent again on the next poll.
-        watched.set(date, modifiedAt);
-    }
+        // The loop also visits a day that changes while it runs.
+        for (const date of changedDays) {
+            changedDays.delete(date);
 
-    /**
-     * Finds the messages of the days that were watched before a restart. Each day is checked on its
-     * own and checked again on the next poll when its note cannot be read, e.g. a sync left its
-     * frontmatter broken for a moment.
-     */
-    async function discover(days: DateString[]): Promise<void> {
-        for (const date of [...undiscovered]) {
-            if (!days.includes(date)) {
-                undiscovered.delete(date);
+            if (!watchedDays().includes(date)) {
                 continue;
             }
 
             try {
-                const found = await hasMessage(date);
-
-                undiscovered.delete(date);
-
-                if (found) {
-                    track(date);
-                }
+                await reportDay(date);
             } catch (error) {
-                logger.warn({
-                    err: wrapError(error),
-                    date,
-                }, '⚠️ Failed to find the diary tracking items message, retrying on the next poll');
-            }
-        }
-    }
-
-    async function poll(): Promise<void> {
-        const days = watchedDays();
-
-        await discover(days);
-
-        for (const [
-            date,
-            lastModifiedAt,
-        ] of [...watched]) {
-            if (!days.includes(date)) {
-                watched.delete(date);
-                continue;
-            }
-
-            try {
-                await pollDate(date, lastModifiedAt);
-            } catch (error) {
+                failedDays.push(date);
                 logger.warn({
                     err: wrapError(error),
                     date,
                 }, '⚠️ Failed to report a change of the diary tracking items');
             }
         }
-    }
 
-    const timer = setInterval(() => {
-        if (polling) {
+        reporting = false;
+
+        if (stopped || failedDays.length === 0) {
             return;
         }
 
-        polling = true;
-        void poll().finally(() => {
-            polling = false;
-        });
-    }, DIARY_TRACKING_ITEMS_POLL_INTERVAL_MS);
+        failedDays.forEach((date) => changedDays.add(date));
+        retryTimer = setTimeout(() => {
+            void reportChangedDays();
+        }, DIARY_TRACKING_ITEMS_RETRY_DELAY_MS);
+    }
+
+    const stopListening = store.onChange(({ path }) => {
+        const date = watchedDays().find((day) => dailyNotePath(day) === path);
+
+        if (date !== undefined) {
+            changedDays.add(date);
+            void reportChangedDays();
+        }
+    });
+
+    void reportChangedDays();
 
     return {
-        track,
-        stop: () => clearInterval(timer),
+        stop: () => {
+            stopped = true;
+            stopListening();
+            clearTimeout(retryTimer);
+            changedDays.clear();
+        },
     };
 }
