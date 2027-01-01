@@ -27,12 +27,23 @@ const HOUR = 3_600_000;
 describe('startDiskChecks', () => {
     let index: ServerIndex;
     let metrics: SyncMetrics;
+    let findDifference: VoidFunction;
 
     function start() {
+        const store = createTestVaultStore('/vault');
+
+        vi.spyOn(store, 'onDiskDifference').mockImplementation((listener) => {
+            findDifference = listener;
+
+            return () => {
+                findDifference = () => {};
+            };
+        });
+
         return startDiskChecks({
             index,
             metrics,
-            files: createTestVaultStore('/vault').createFileManagerForSource('sync'),
+            store,
         });
     }
 
@@ -66,6 +77,22 @@ describe('startDiskChecks', () => {
         await checks.close();
         await vi.advanceTimersByTimeAsync(HOUR);
         expect(checkDiskMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('H8: checks the disk at once when a feature finds a difference, and then again every hour', async () => {
+        const checks = start();
+
+        await vi.advanceTimersByTimeAsync(1000);
+        findDifference();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(checkDiskMock).toHaveBeenCalledTimes(2);
+
+        await vi.advanceTimersByTimeAsync(HOUR - 1);
+        expect(checkDiskMock).toHaveBeenCalledTimes(2);
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(checkDiskMock).toHaveBeenCalledTimes(3);
+        await checks.close();
     });
 
     it('tries again 5 seconds after a failure', async () => {

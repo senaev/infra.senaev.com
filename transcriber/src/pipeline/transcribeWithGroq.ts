@@ -6,10 +6,11 @@ import type { ISOLang } from 'senaev-utils/src/types/ISOLang';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
-import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
+import { readApiErrorMessage } from './readApiErrorMessage';
 import type { TimedText } from './timedText';
+import { waitBeforeRetry as wait } from './waitBeforeRetry';
 
 // More accurate than whisper-large-v3-turbo, with the same free-tier limits.
 const GROQ_MODEL = 'whisper-large-v3';
@@ -80,14 +81,9 @@ function readRetryAfterSeconds(response: Response): Seconds {
 
 async function readErrorMessage(response: Response): Promise<string> {
     const body: unknown = await response.json().catch(() => undefined);
-    const message = isObject(body) && isObject(body.error) && isString(body.error.message) ? body.error.message : '';
+    const message = readApiErrorMessage(body);
 
     return message.slice(0, MAX_ERROR_MESSAGE_CHARACTERS);
-}
-
-async function wait(seconds: Seconds, execution: CommandExecution): Promise<void> {
-    await abortableTimeout(seconds * 1000, execution.signal);
-    execution.throwIfAborted();
 }
 
 /**

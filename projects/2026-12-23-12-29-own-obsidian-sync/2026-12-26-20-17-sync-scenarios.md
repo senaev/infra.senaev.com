@@ -172,7 +172,7 @@ A move is a delete and a create.
 | H5 | The same size and time, but other contents | Found, because contents are compared |
 | H6 | A file that is not in the index | Logged and accepted as new |
 | H7 | An error while reading the disk | Nothing changes, the check fails and is reported |
-| H8 | A difference found by a normal read | The same as in the full check |
+| H8 | A difference found by a normal read | The full check starts at once |
 | H9 | The store writes a file during the check | No false difference |
 | H10 | The service stopped after a write to the disk, before the index | Accepted as H4 or H6 |
 | H11 | The service stopped after a deletion in the index, before the disk | The file is accepted as new: the deletion is undone |
