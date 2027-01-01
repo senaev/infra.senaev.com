@@ -23,10 +23,10 @@ import { transcribeAudio, type TranscriptionConfig } from '../pipeline/transcrib
 import type { UploadStore } from '../uploads/uploadStore';
 
 const CHATGPT_DOWNLOAD_TIMEOUT_MS: Milliseconds = 10 * 60 * 1000;
-const LOWERCASE_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+const LANGUAGE_PATTERN = /^[a-z]{2}$/;
 
 export type TranscriberConfig = TranscriptionConfig & {
-    uploads: Pick<UploadStore, 'take' | 'forgetFile'>;
+    uploads: UploadStore;
     /** Each transcription works in a folder of its own here. */
     workDirectory: AbsolutePath;
 };
@@ -40,7 +40,7 @@ function readLanguage(value: string | undefined): ISOLang | undefined {
         return undefined;
     }
 
-    if (value.length !== 2 || [...value].some((character) => !LOWERCASE_LETTERS.includes(character))) {
+    if (!LANGUAGE_PATTERN.test(value)) {
         throw invalidArguments('"language" must be an ISO 639-1 code of two lowercase letters, such as "en"');
     }
 

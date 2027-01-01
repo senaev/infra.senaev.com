@@ -7,7 +7,7 @@ import { mean } from 'senaev-utils/src/utils/Math/mean/mean';
 import {
     shiftTimedText, type TimedText, type TimeRange,
 } from './timedText';
-import type { SpeakerWord } from './transcribeWithGemini';
+import type { SpeakerWord, VoiceLabel } from './transcribeWithGemini';
 
 // Gemini gives speaker labels for at most 15 minutes of audio per request.
 const PART_SECONDS: Seconds = 15 * 60;
@@ -19,7 +19,10 @@ const SAME_WORD_SECONDS: Seconds = 1;
 /** A word with its voice numbered for the whole recording. */
 export type NumberedWord = TimedText & { speaker: PositiveInteger };
 
-type JoinedWord = TimedText & { speaker: number };
+/** A voice of the whole recording, numbered from 0 as the parts are joined. */
+type Voice = number;
+
+type JoinedWord = TimedText & { speaker: Voice };
 
 /** Parts of at most 15 minutes, each starting one minute before the end of the previous one. */
 export function planParts(durationSeconds: Seconds): TimeRange[] {
@@ -94,35 +97,38 @@ function findSameWords({ previous, next }: { previous: readonly JoinedWord[]; ne
  * The voice of the previous part for each label of the next one: the voice that said the same
  * words most often. Each voice takes one label at most.
  */
-function matchSpeakers(sameWords: readonly SameWord[]): Map<string, number> {
-    const votes = new Map<string, number>();
+function matchSpeakers(sameWords: readonly SameWord[]): Map<VoiceLabel, Voice> {
+    const votes = new Map<VoiceLabel, Map<Voice, number>>();
 
     for (const { previous, next } of sameWords) {
-        const key = JSON.stringify([
-            next.speaker,
-            previous.speaker,
-        ]);
+        const empty = new Map<Voice, number>();
+        const labelVotes = mapGetOrSet(votes, next.speaker, empty);
 
-        votes.set(key, (votes.get(key) ?? 0) + 1);
+        labelVotes.set(previous.speaker, (labelVotes.get(previous.speaker) ?? 0) + 1);
     }
 
-    const matches = new Map<string, number>();
-    const taken = new Set<number>();
-    const ranked = [...votes].sort(([
-        , a,
-    ], [
-        , b,
-    ]) => b - a);
-
-    for (const [key] of ranked) {
-        const [
+    const ranked = [...votes].flatMap(([
+        label,
+        labelVotes,
+    ]) => [...labelVotes].map(([
+        voice,
+        count,
+    ]) => {
+        return {
             label,
-            speaker,
-        ] = JSON.parse(key) as [string, number];
+            voice,
+            count,
+        };
+    }));
+    const matches = new Map<VoiceLabel, Voice>();
+    const taken = new Set<Voice>();
 
-        if (!matches.has(label) && !taken.has(speaker)) {
-            matches.set(label, speaker);
-            taken.add(speaker);
+    ranked.sort((a, b) => b.count - a.count);
+
+    for (const { label, voice } of ranked) {
+        if (!matches.has(label) && !taken.has(voice)) {
+            matches.set(label, voice);
+            taken.add(voice);
         }
     }
 
@@ -137,7 +143,7 @@ function matchSpeakers(sameWords: readonly SameWord[]): Map<string, number> {
  */
 function pairSilentVoices({
     matches, previous, next,
-}: { matches: ReadonlyMap<string, number>; previous: readonly JoinedWord[]; next: readonly SpeakerWord[] }): Map<string, number> {
+}: { matches: ReadonlyMap<VoiceLabel, Voice>; previous: readonly JoinedWord[]; next: readonly SpeakerWord[] }): Map<VoiceLabel, Voice> {
     const matchedVoices = new Set(matches.values());
     const previousVoices = previous.map(({ speaker }) => speaker);
     const silentVoices = getUniqueValues(previousVoices).filter((voice) => !matchedVoices.has(voice));
@@ -195,44 +201,52 @@ function findSeam({ sameWords, middle }: { sameWords: readonly SameWord[]; middl
  * of a part. The voices are numbered from 1 in the order in which they first speak.
  */
 export function joinParts(parts: ReadonlyArray<{ range: TimeRange; words: readonly SpeakerWord[] }>): NumberedWord[] {
-    let joined: JoinedWord[] = [];
-    let previous: { range: TimeRange; words: JoinedWord[] } | undefined;
+    const [
+        first,
+        ...rest
+    ] = parts;
+
+    if (first === undefined) {
+        return [];
+    }
+
     let voices = 0;
+    /** Gives each label its matched voice, or a new one. */
+    const numberVoices = (words: readonly SpeakerWord[], matches: Map<VoiceLabel, Voice>) => words.map((word) => {
+        const speaker = mapGetOrSet(matches, word.speaker, voices);
 
-    for (const { range, words } of parts) {
-        const shifted = shiftTimedText(words, range.start);
-        const sameWords = previous === undefined
-            ? []
-            : findSameWords({
-                previous: previous.words,
-                next: shifted,
-            });
-        const matches = previous === undefined
-            ? new Map<string, number>()
-            : pairSilentVoices({
-                matches: matchSpeakers(sameWords),
-                previous: previous.words,
-                next: shifted,
-            });
-        const numbered = shifted.map((word) => {
-            const speaker = mapGetOrSet(matches, word.speaker, voices);
+        voices = Math.max(voices, speaker + 1);
 
-            voices = Math.max(voices, speaker + 1);
+        return {
+            ...word,
+            speaker,
+        };
+    });
+    const firstWords = shiftTimedText(first.words, first.range.start);
+    let previous = {
+        range: first.range,
+        words: numberVoices(firstWords, new Map()),
+    };
+    let joined = previous.words;
 
-            return {
-                ...word,
-                speaker,
-            };
+    for (const part of rest) {
+        const shifted = shiftTimedText(part.words, part.range.start);
+        const sameWords = findSameWords({
+            previous: previous.words,
+            next: shifted,
         });
-        const middle = previous === undefined
-            ? range.start
-            : mean([
-                range.start,
-                previous.range.end,
-            ]);
+        const matches = pairSilentVoices({
+            matches: matchSpeakers(sameWords),
+            previous: previous.words,
+            next: shifted,
+        });
+        const numbered = numberVoices(shifted, matches);
         const { previousEnd, nextStart } = findSeam({
             sameWords,
-            middle,
+            middle: mean([
+                part.range.start,
+                previous.range.end,
+            ]),
         });
         const before = joined.filter((word) => word.start < previousEnd);
         const after = numbered.filter((word) => word.start >= nextStart);
@@ -242,12 +256,12 @@ export function joinParts(parts: ReadonlyArray<{ range: TimeRange; words: readon
             ...after,
         ];
         previous = {
-            range,
+            range: part.range,
             words: numbered,
         };
     }
 
-    const order = new Map<number, PositiveInteger>();
+    const order = new Map<Voice, PositiveInteger>();
 
     return joined.map((word) => {
         return {
