@@ -456,6 +456,64 @@ describe('VaultStore', () => {
 
             await expect(reading).rejects.toMatchObject({ code: 'conflict' });
         });
+
+        it('keeps the links of a note longer than its contents', async () => {
+            const note = Buffer.from('[[Target]]\n');
+            const {
+                files, target, changeOnDisk, metricLines,
+            } = await setUpNote(note);
+
+            const first = await files.readLinks(target);
+
+            await changeOnDisk();
+            vi.advanceTimersByTime(MILLISECONDS_IN_DAY + 1);
+            const second = await files.readLinks(target);
+            const lines = await metricLines();
+
+            expect(second).toBe(first);
+            expect(second).toMatchObject({
+                hash: hashBytes(note),
+                links: [{ target: 'Target' }],
+            });
+            expect(lines).toContain('obsidian_vault_store_memory_notes_with_links 1');
+        });
+
+        it('keeps the links when the same version is read from the disk again', async () => {
+            const note = Buffer.from('[[Target]]\n');
+            const {
+                files, target, read,
+            } = await setUpNote(note);
+
+            const first = await files.readLinks(target);
+
+            vi.advanceTimersByTime(MILLISECONDS_IN_DAY + 1);
+            await read();
+            const second = await files.readLinks(target);
+
+            expect(second).toBe(first);
+        });
+
+        it('has the links of the written version', async () => {
+            const note = Buffer.from('[[Old]]\n');
+            const newNote = Buffer.from('[[New]]\n');
+            const {
+                files, target, write,
+            } = await setUpNote(note);
+
+            await files.readLinks(target);
+            await write({
+                operation: 'replace',
+                path: 'note.md',
+                content: newNote,
+                expectedHash: hashBytes(note),
+            });
+            const links = await files.readLinks(target);
+
+            expect(links).toMatchObject({
+                hash: hashBytes(newNote),
+                links: [{ target: 'New' }],
+            });
+        });
     });
 
     describe('readText', () => {

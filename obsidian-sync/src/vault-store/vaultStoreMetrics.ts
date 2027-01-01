@@ -95,6 +95,11 @@ export function createVaultStoreMetrics() {
         help: 'Notes with their parsed frontmatter in the memory of the vault store.',
         registers,
     });
+    const memoryNotesWithLinks = new Gauge({
+        name: 'obsidian_vault_store_memory_notes_with_links',
+        help: 'Notes with their links in the memory of the vault store.',
+        registers,
+    });
     const memoryRemovals = new Counter({
         name: 'obsidian_vault_store_memory_removals_total',
         help: 'Files that left the memory because of their age or of the memory limit.',
@@ -150,8 +155,9 @@ export function createVaultStoreMetrics() {
         },
         /** The metrics in the Prometheus text format. */
         render: ({
-            files, bytes, frontmatters,
+            files, bytes, frontmatters, notesWithLinks,
         }: VaultMemoryUsage): Promise<string> => {
+            memoryNotesWithLinks.set(notesWithLinks);
             memoryFiles.set(files);
             memoryBytes.set(bytes);
             memoryFrontmatters.set(frontmatters);
