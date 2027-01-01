@@ -311,11 +311,9 @@ with `vi.stubEnv` and `vi.stubGlobal`. Never override `core.hooksPath` permanent
 ## Shared Package: senaev-utils
 
 - Reuse shared TypeScript helpers from [`senaev-utils/`](senaev-utils/).
-- Services using `file:../senaev-utils` rebuild when a library file that they import, directly or
-  through other library files, changes (`scripts/utils_imports.py`).
-- Services that pin a published version need two pull requests: first the senaev-utils change
-  (published on merge), then `npm install --save-exact senaev-utils@<version>` in the service,
-  with the version from `npm view senaev-utils dist-tags.ci`.
+- Every service uses `file:../senaev-utils`, never a published version. It rebuilds when a library
+  file that it imports, directly or through other library files, changes
+  (`scripts/utils_imports.py`).
 
 ## Secrets Management
 

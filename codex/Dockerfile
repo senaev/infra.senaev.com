@@ -29,9 +29,15 @@ ENV HOME=/home/codex
 # Codex sessions started with kubectl exec have no browser for transcript links.
 ENV BROWSER=/usr/bin/true
 
+# Node resolves the imports of the linked senaev-utils from its real path, so its dependencies are
+# installed next to it.
+COPY senaev-utils/package*.json /app/senaev-utils/
 COPY codex/package*.json /app/codex/
+WORKDIR /app/senaev-utils
+RUN npm ci --omit=dev
 WORKDIR /app/codex
 RUN npm ci --omit=dev
+COPY senaev-utils/src /app/senaev-utils/src
 COPY codex /app/codex
 
 WORKDIR /code

@@ -27,9 +27,15 @@ RUN npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.325 
 ENV HOME=/home/claude \
     DISABLE_UPDATES=1
 
+# Node resolves the imports of the linked senaev-utils from its real path, so its dependencies are
+# installed next to it.
+COPY senaev-utils/package*.json /app/senaev-utils/
 COPY claude-code/package*.json /app/claude-code/
+WORKDIR /app/senaev-utils
+RUN npm ci --omit=dev
 WORKDIR /app/claude-code
 RUN npm ci --omit=dev
+COPY senaev-utils/src /app/senaev-utils/src
 COPY claude-code /app/claude-code
 
 WORKDIR /code
