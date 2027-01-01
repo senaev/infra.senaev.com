@@ -27,6 +27,8 @@ export const TG_VPN_SUBSCRIPTION_CHAT_ID = requireEnv('TG_VPN_SUBSCRIPTION_CHAT_
 export const OBSIDIAN_TASKS_CHAT_ID = requireEnv('OBSIDIAN_TASKS_CHAT_ID');
 export const TRICKY_DAD_CHAT_ID = requireEnv('TRICKY_DAD_CHAT_ID');
 export const JOB_SEARCH_FRAMEWORK_CHAT_ID = requireEnv('JOB_SEARCH_FRAMEWORK_CHAT_ID');
+/** The group of the owner and the bot for the diary tracking items of senaev. */
+export const DIARY_TRACKING_SENAEV_CHAT_ID = requireEnv('DIARY_TRACKING_SENAEV_CHAT_ID');
 /** The streamable-HTTP endpoint of mcp-grafana, which the /grafana MCP endpoint proxies to. */
 export const MCP_GRAFANA_URL = requireEnv('MCP_GRAFANA_URL');
 export const TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID = requireEnv('TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID');
