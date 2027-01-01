@@ -5,7 +5,7 @@ import {
 const mocks = vi.hoisted(() => {
     return {
         load: vi.fn(),
-        scan: vi.fn(),
+        find: vi.fn(),
         reconcile: vi.fn(),
         sync: vi.fn(),
         watch: vi.fn(),
@@ -22,8 +22,8 @@ vi.mock('../logger', () => {
 vi.mock('./pushedNoteHashes', () => {
     return { loadPushedNoteHashes: mocks.load };
 });
-vi.mock('./scanVaultForTrackedNotes', () => {
-    return { scanVaultForTrackedNotes: mocks.scan };
+vi.mock('./findTrackedNotes', () => {
+    return { findTrackedNotes: mocks.find };
 });
 vi.mock('./reconcileTrackedNotes', () => {
     return { reconcileTrackedNotes: mocks.reconcile };
@@ -53,7 +53,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     vi.resetAllMocks();
     mocks.onChange.mockReturnValue(mocks.stopListening);
-    mocks.scan.mockResolvedValue([]);
+    mocks.find.mockResolvedValue([]);
     mocks.sync.mockResolvedValue(undefined);
     mocks.reconcile.mockResolvedValue(undefined);
     mocks.watch.mockReturnValue(mocks.closeWatch);
@@ -92,16 +92,16 @@ describe('background sync cleanup', () => {
         expect(drained).toBe(true);
     });
 
-    it('closing during initial scanning prevents later pushes and scheduling', async () => {
-        let release: (notes: { relativePath: string }[]) => void = () => undefined;
+    it('closing during the search for tracked notes prevents later pushes and scheduling', async () => {
+        let release: (paths: string[]) => void = () => undefined;
 
-        mocks.scan.mockReturnValue(new Promise((resolve) => {
+        mocks.find.mockReturnValue(new Promise((resolve) => {
             release = resolve;
         }));
         const background = startTelegramPostSyncInBackground(store);
         const closing = background.close();
 
-        release([{ relativePath: 'A.md' }]);
+        release(['A.md']);
         await closing;
         expect(mocks.sync).not.toHaveBeenCalled();
         expect(mocks.closeWatch).toHaveBeenCalledTimes(1);

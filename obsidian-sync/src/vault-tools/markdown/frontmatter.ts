@@ -45,12 +45,20 @@ export function splitNote(content: string): NoteParts {
     }
 }
 
-/** Obsidian accepts `aliases` as a list or a single string. */
-export function readAliases(frontmatter: Readonly<JsonObject>): string[] {
-    const value = frontmatter.aliases;
+/** The texts of a property that is a list or a single text. */
+export function readTextList(frontmatter: Readonly<JsonObject>, key: string): string[] {
+    const value = frontmatter[key];
     const list = Array.isArray(value) ? value : [value];
 
-    return list.filter((alias): alias is string => isString(alias) && alias.trim() !== '').map((alias) => alias.trim());
+    return list
+        .filter(isString)
+        .map((text) => text.trim())
+        .filter((text) => text !== '');
+}
+
+/** Obsidian accepts `aliases` as a list or a single string. */
+export function readAliases(frontmatter: Readonly<JsonObject>): string[] {
+    return readTextList(frontmatter, 'aliases');
 }
 
 /**

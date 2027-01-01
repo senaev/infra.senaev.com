@@ -18,10 +18,10 @@ import {
     getPushedNoteHash,
     setPushedNoteHash,
 } from './pushedNoteHashes';
-import { readNoteTracking } from './readNoteTracking';
+import { readNoteTracking, TRACKING_KEY } from './readNoteTracking';
 import { renderNoteForTelegram } from './render/renderNoteForTelegram';
 import type { EmbeddedImage } from './render/resolveImageEmbeds';
-import { replaceTrackingLinkInFrontmatter } from './replaceTrackingLinkInFrontmatter';
+import { findTrackingLink, replaceTrackingLinkInFrontmatter } from './replaceTrackingLinkInFrontmatter';
 import { reportSyncError } from './reportSyncError';
 import {
     deleteTrackedNote, setTrackedNote, type TrackedTarget,
@@ -154,15 +154,22 @@ async function readImages(files: VaultFileManager, images: EmbeddedImage[]): Pro
 
 /** Pushes one mirror and returns the link the content now lives at. */
 async function pushTarget({
-    files, relativePath, entry, markdown, media,
+    files, relativePath, content, entry, markdown, media,
 }: {
     files: VaultFileManager;
     relativePath: string;
+    content: string;
     entry: TrackedTarget;
     markdown: string;
     media: TelegramRichMessageMedia[];
 }): Promise<string> {
     if (entry.target.kind === 'channel') {
+        // Checked before the post exists: a link that is not written in place, e.g. a YAML alias, could not be
+        // replaced with the link of the post, and each restart would publish one more post.
+        if (findTrackingLink(content, entry.link) === null) {
+            throw new Error(`Write the link itself under ${TRACKING_KEY}, not a reference to it`);
+        }
+
         const { chatId } = entry.target;
         const { messageId, reused } = await resolvePostForChannel({
             relativePath,
@@ -256,13 +263,19 @@ async function pushOnce(files: VaultFileManager, relativePath: string): Promise<
         return;
     }
 
-    const { tracked, content } = result;
+    const {
+        tracked, aliases, content,
+    } = result;
 
     setTrackedNote(tracked);
 
     const storedHash = getPushedNoteHash(relativePath);
 
-    const { markdown, media: images } = await renderNoteForTelegram(files, content);
+    const { markdown, media: images } = await renderNoteForTelegram({
+        files,
+        content,
+        aliases,
+    });
     const currentLinks = tracked.targets.map((entry) => entry.link);
     const currentHash = hashRenderedNote({
         markdown,
@@ -303,6 +316,7 @@ async function pushOnce(files: VaultFileManager, relativePath: string): Promise<
             const finalLink = await pushTarget({
                 files,
                 relativePath,
+                content,
                 entry,
                 markdown,
                 media,

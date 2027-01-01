@@ -5,11 +5,11 @@ import { logger } from '../logger';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import type { VaultStore } from '../vault-store/VaultStore';
 
+import { findTrackedNotes } from './findTrackedNotes';
 import { isSyncableNote } from './ignoredPaths';
 import { loadPushedNoteHashes } from './pushedNoteHashes';
 import { reconcileTrackedNotes } from './reconcileTrackedNotes';
 import { reportSyncError } from './reportSyncError';
-import { scanVaultForTrackedNotes } from './scanVaultForTrackedNotes';
 import { syncNoteToTelegramPost } from './syncNoteToTelegramPost';
 import { watchVaultForNoteChanges } from './watchVaultForNoteChanges';
 
@@ -122,14 +122,14 @@ async function startTelegramPostSync({
 
     own(stopListening);
 
-    const tracked = await scanVaultForTrackedNotes(files);
+    const trackedPaths = await findTrackedNotes(files);
 
-    for (const note of tracked) {
+    for (const relativePath of trackedPaths) {
         if (signal.aborted) {
             return;
         }
 
-        await syncNoteToTelegramPost(files, note.relativePath);
+        await syncNoteToTelegramPost(files, relativePath);
     }
 
     if (signal.aborted) {
@@ -146,7 +146,7 @@ async function startTelegramPostSync({
 
     logger.info(
         {
-            tracked: tracked.length,
+            tracked: trackedPaths.length,
             reconcileIntervalMs: RECONCILE_INTERVAL_MS,
         },
         '✅ Telegram post sync ready'

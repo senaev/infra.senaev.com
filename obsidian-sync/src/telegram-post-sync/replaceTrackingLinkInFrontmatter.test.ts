@@ -123,6 +123,51 @@ describe('replaceTrackingLinkInFrontmatter', () => {
         expect(result[1]).toBe(`telegram-post-clone: ${POST_LINK}`);
     });
 
+    it('keeps Windows line endings and a comment after the link', async () => {
+        const result = await rewrite([
+            '---\r',
+            `telegram-post-clone: ${CHANNEL_LINK} # songs\r`,
+            '---\r',
+            'body',
+        ]);
+
+        expect(result).toEqual([
+            '---\r',
+            `telegram-post-clone: ${POST_LINK} # songs\r`,
+            '---\r',
+            'body',
+        ]);
+    });
+
+    it('keeps the line break after a block scalar', async () => {
+        const result = await rewrite([
+            '---',
+            'telegram-post-clone: >-',
+            `  ${CHANNEL_LINK}`,
+            'tags: [travel]',
+            '---',
+        ]);
+
+        expect(result).toEqual([
+            '---',
+            `telegram-post-clone: ${POST_LINK}`,
+            'tags: [travel]',
+            '---',
+        ]);
+    });
+
+    it('rewrites the last one of repeated keys, which is the one that is read', async () => {
+        const result = await rewrite([
+            '---',
+            `telegram-post-clone: ${CHANNEL_LINK}`,
+            `telegram-post-clone: ${CHANNEL_LINK}`,
+            '---',
+        ]);
+
+        expect(result[1]).toBe(`telegram-post-clone: ${CHANNEL_LINK}`);
+        expect(result[2]).toBe(`telegram-post-clone: ${POST_LINK}`);
+    });
+
     // Writing a link the sync cannot parse would make the note look untracked, and the next
     // edit would publish a second post for it.
     it('refuses to write a link that is not a post link, without touching the file', async () => {
@@ -198,6 +243,6 @@ describe('replaceTrackingLinkInFrontmatter', () => {
             '---',
         ]);
 
-        await expect(rewriteResult).rejects.toThrow(/no longer has a telegram-post-clone key/);
+        await expect(rewriteResult).rejects.toThrow(/no longer lists/);
     });
 });

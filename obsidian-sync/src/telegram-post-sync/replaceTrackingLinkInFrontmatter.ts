@@ -1,16 +1,66 @@
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
+import { isString } from 'senaev-utils/src/utils/String/isString';
+import {
+    isMap, isScalar, isSeq, parseDocument,
+} from 'yaml';
+
 import { logger } from '../logger';
+import { createOrReplaceFile } from '../vault-store/createOrReplaceFile';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
 import { parseTelegramPostLink } from './parseTelegramPostLink';
 import { TRACKING_KEY } from './readNoteTracking';
-import { unquoteFrontmatterItem } from './unquoteFrontmatterItem';
-import { updateNoteFrontmatter } from './updateNoteFrontmatter';
+
+/**
+ * Finds the first entry with `link` under the tracking key, and returns where it is in the note, with its quotes.
+ * The YAML parser finds it, so it is the same entry that `readNoteTracking` has read. `null` when there is none.
+ *
+ * If the same channel is listed twice, each published post replaces one entry, and the next run fills in the other.
+ */
+export function findTrackingLink(text: string, link: string): { start: number; end: number } | null {
+    const yamlStart = text.indexOf('\n') + 1;
+    const yamlEnd = text.indexOf('\n---', yamlStart - 1);
+
+    if (!text.startsWith('---') || yamlEnd === -1) {
+        return null;
+    }
+
+    // With the last line break, so Windows line endings are complete.
+    const yaml = text.slice(yamlStart, yamlEnd + 1);
+    const { contents } = parseDocument(yaml, { uniqueKeys: false });
+
+    if (!isMap(contents)) {
+        return null;
+    }
+
+    // The last one of repeated keys, as the value that is read.
+    const value = contents.items.findLast(({ key }) => isScalar(key) && key.value === TRACKING_KEY)?.value;
+    const entries = isSeq(value) ? value.items : [value];
+    const entry = entries.find((item) => isScalar(item) && isString(item.value) && item.value.trim() === link);
+
+    if (!entry?.range) {
+        return null;
+    }
+
+    const [
+        start,
+        end,
+    ] = entry.range;
+    // The range of a block scalar (`>-`) includes its last line break, which must stay in the note.
+    const source = yaml.slice(start, end).trimEnd();
+
+    return {
+        start: yamlStart + start,
+        end: yamlStart + start + source.length,
+    };
+}
 
 /**
  * Swaps one `telegram-post-clone` entry from a channel-only link to the full link of the
  * post we just published, leaving every other entry and the rest of the note untouched.
  *
- * This is the only place obsidian-sync writes to a note the user authored, so it is
+ * This is the only place where the Telegram sync writes to a note the user authored, so it is
  * deliberately narrow: the file is re-read immediately beforehand, exactly one item is
  * rewritten, and the vault store refuses the write when the note changed meanwhile.
  *
@@ -31,35 +81,27 @@ export async function replaceTrackingLinkInFrontmatter({
         throw new Error(`Refusing to write an unusable ${TRACKING_KEY} link: ${postLink}`);
     }
 
-    await updateNoteFrontmatter({
-        files,
-        relativePath,
-        rewrite: ({ lines, closingIndex }) => {
-            // Matching includes the colon, so this cannot latch onto a longer key the tracking key
-            // happens to be a prefix of.
-            const keyIndex = lines.findIndex((line, index) =>
-                index > 0 && index < closingIndex && line.trim().startsWith(`${TRACKING_KEY}:`));
-            const keyLine = keyIndex === -1 ? undefined : lines[keyIndex];
+    const execution = createCommandExecution();
+    const existingText = await files.readText({
+        path: relativePath,
+        maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
+        execution,
+    });
+    const place = findTrackingLink(existingText, originalLink);
 
-            if (keyLine === undefined) {
-                throw new Error(`Note "${relativePath}" no longer has a ${TRACKING_KEY} key`);
-            }
+    if (place === null) {
+        throw new Error(`Note "${relativePath}" no longer lists ${originalLink} under ${TRACKING_KEY}`);
+    }
 
-            const replacedLines = replaceItem({
-                lines,
-                keyIndex,
-                keyLine,
-                closingIndex,
-                originalLink,
-                postLink,
-            });
+    const write = createOrReplaceFile({
+        path: relativePath,
+        existingText,
+        newText: `${existingText.slice(0, place.start)}${postLink}${existingText.slice(place.end)}`,
+    });
 
-            if (replacedLines === null) {
-                throw new Error(`Note "${relativePath}" no longer lists ${originalLink} under ${TRACKING_KEY}`);
-            }
-
-            return replacedLines;
-        },
+    await files.write({
+        writes: [write],
+        execution,
     });
 
     logger.info({
@@ -67,91 +109,4 @@ export async function replaceTrackingLinkInFrontmatter({
         originalLink,
         postLink,
     }, '✍️ Wrote post link back to note');
-}
-
-type ReplaceInput = {
-    lines: string[];
-    keyIndex: number;
-    keyLine: string;
-    closingIndex: number;
-    originalLink: string;
-    postLink: string;
-};
-
-/**
- * Rewrites the first item matching `originalLink`, in whichever of the three YAML shapes the
- * key uses. Returns null when no item matches, which the caller treats as an error.
- *
- * Only the first match is replaced: if the same channel is listed twice, each published post
- * consumes one entry, and the next run fills in the other.
- */
-function replaceItem({
-    lines,
-    keyIndex,
-    keyLine,
-    closingIndex,
-    originalLink,
-    postLink,
-}: ReplaceInput): string[] | null {
-    const updated = [...lines];
-    const indent = keyLine.slice(0, keyLine.length - keyLine.trimStart().length);
-    const inlineValue = keyLine.trim().slice(TRACKING_KEY.length + 1).trim();
-
-    // telegram-post-clone: [link, link]
-    if (inlineValue.startsWith('[')) {
-        const items = inlineValue.replace(/^\[|\]$/g, '').split(',');
-        const itemIndex = items.findIndex((item) => unquoteFrontmatterItem(item) === originalLink);
-
-        if (itemIndex === -1) {
-            return null;
-        }
-
-        items[itemIndex] = postLink;
-        updated[keyIndex] = `${indent}${TRACKING_KEY}: [${items.map((item) => item.trim()).join(', ')}]`;
-
-        return updated;
-    }
-
-    // telegram-post-clone: link
-    if (inlineValue !== '') {
-        if (unquoteFrontmatterItem(inlineValue) !== originalLink) {
-            return null;
-        }
-
-        updated[keyIndex] = `${indent}${TRACKING_KEY}: ${postLink}`;
-
-        return updated;
-    }
-
-    // telegram-post-clone:
-    //   - link
-    //   - link
-    for (let index = keyIndex + 1; index < closingIndex; index += 1) {
-        const line = updated[index];
-
-        if (line === undefined) {
-            break;
-        }
-
-        const trimmed = line.trim();
-
-        if (!trimmed.startsWith('- ') && trimmed !== '-') {
-            // Any other content ends the block — either the next key or a blank line.
-            break;
-        }
-
-        const rawItem = trimmed.slice(1);
-
-        if (unquoteFrontmatterItem(rawItem) !== originalLink) {
-            continue;
-        }
-
-        const itemIndent = line.slice(0, line.length - line.trimStart().length);
-
-        updated[index] = `${itemIndent}- ${postLink}`;
-
-        return updated;
-    }
-
-    return null;
 }
