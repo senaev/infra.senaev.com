@@ -132,16 +132,14 @@ spec:
             description: "Rename it without \\ : * ? \" < > | (Android forbids them) and without a dot or a space at the end (Windows). Files and folders with such names: {{`{{ $value }}`}}."
         - alert: obsidian-vault-telemetry-unavailable
           expr: |
-            (obsidian_vault_scan_success{namespace="{{ .Release.Namespace }}"} == 0)
-            or absent(obsidian_vault_scan_success{namespace="{{ .Release.Namespace }}"})
-            or (time() - obsidian_vault_last_scan_timestamp_seconds{namespace="{{ .Release.Namespace }}"} > 180)
+            absent(obsidian_vault_files_total{namespace="{{ .Release.Namespace }}"})
           for: 5m
           labels:
             severity: warning
             route: senaev-com-alerts
           annotations:
-            summary: "Obsidian vault telemetry unavailable or stale"
-            description: "Vault inventory scanning or metrics scraping has failed for more than five minutes."
+            summary: "Obsidian vault telemetry unavailable"
+            description: "The metrics of obsidian-sync have been missing for more than five minutes: it is down, or its /metrics fails."
         # See "When something is kept twice" in senaev-utils/src/obsidianSync/README.md.
         - alert: obsidian-sync-kept-twice
           expr: |
