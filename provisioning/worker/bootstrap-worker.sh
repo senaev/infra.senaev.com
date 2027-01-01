@@ -19,6 +19,10 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 set -a; source "$SCRIPT_DIR/../common/.env"; set +a
 
 echo "👉 $LOG_PREFIX Bootstrapping worker with vps=[${VPS}] to control plane=[$CONTROL_PLANE_SERVER_URL]"
+
+# Before the worker check, so a healthy worker gets it too.
+bash "$SCRIPT_DIR/../common/protect-volumes.sh"
+
 if bash "$SCRIPT_DIR/check-worker.sh" "$CONTROL_PLANE_SERVER_URL" "$NODE_TOKEN" "$VPS"; then
   echo "✅ $LOG_PREFIX Worker is OK"
 
