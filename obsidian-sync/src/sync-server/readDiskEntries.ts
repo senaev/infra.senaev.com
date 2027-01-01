@@ -12,14 +12,14 @@ import type { VaultStore } from '../vault-store/VaultStore';
 export async function readDiskEntries({
     store, knownEntries, execution,
 }: {
-    store: Pick<VaultStore, 'createFileManagerForSource' | 'disk'>;
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'forDiskCheck'>;
     knownEntries: ReadonlyMap<RelativePath, ServerIndexEntry>;
     execution: CommandExecution;
 }): Promise<Map<RelativePath, ServerDiskEntry>> {
     const files = store.createFileManagerForSource('sync');
     const {
         files: listedFiles, folders, errors,
-    } = await store.disk.list({
+    } = await store.forDiskCheck.list({
         filters: {
             includeFolder: isSyncedFolder,
             includeFile: isSyncedFile,

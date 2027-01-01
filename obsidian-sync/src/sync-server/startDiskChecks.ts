@@ -26,7 +26,7 @@ export function startDiskChecks({
     index, store, metrics,
 }: {
     index: ServerIndex;
-    store: Pick<VaultStore, 'createFileManagerForSource' | 'disk' | 'onDiskDifference'>;
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'forDiskCheck' | 'onDiskDifference'>;
     metrics: Pick<SyncMetrics, 'recordDiskCheck' | 'recordFailedDiskCheck'>;
 }): DiskChecks {
     const controller = new AbortController();
