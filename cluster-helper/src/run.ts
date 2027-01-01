@@ -11,6 +11,7 @@ import { getCurrentTelegramBotInfo } from 'senaev-utils/src/utils/TelegramApi/ge
 import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 import type { PromptReasoningEffort } from 'senaev-utils/src/promptApi/promptApiContract';
+import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 
 import { createSendChatMessage } from './agentChat/chatMessageApi';
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
@@ -166,6 +167,7 @@ export async function run(): Promise<void> {
         token: TG_TOKEN_SENAEV_COM_BOT,
     });
     const diaryTrackingItemsReminder = createDiaryTrackingItemsReminder({
+        person: DIARY_TRACKING_DEFAULT_PERSON,
         vault: obsidianSyncApi,
         chat: diaryTrackingItemsChat,
     });
@@ -248,7 +250,7 @@ export async function run(): Promise<void> {
         obsidianSyncApi,
         familyCalendarApi,
         jobSearchRound,
-        diaryTrackingItemsReminder,
+        diaryTrackingItemsReminders: [diaryTrackingItemsReminder],
         publicRoutes,
     });
 

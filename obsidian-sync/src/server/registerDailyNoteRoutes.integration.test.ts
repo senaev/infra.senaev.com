@@ -69,6 +69,7 @@ describe('POST /daily-notes', () => {
         const state = await readDiaryTrackingItemsState({
             config: testVault.config,
             date: DATE,
+            person: 'senaev',
             execution: createCommandExecution(),
         });
 
@@ -100,24 +101,29 @@ describe('POST /daily-notes', () => {
         ]);
     });
 
-    it('gives a new daily note a value of each person of a score, and the message of the default person only theirs', async () => {
+    it('gives a new daily note a value of each person of a score, and each person only their items', async () => {
         const { app, testVault } = await serverWith({ 'habits/Mood.md': '---\ndiary_score: mood\ndiary_tracking-people: [senaev, wife]\n---\n# Mood\n' });
 
         await createNote(app, DATE);
         const created = await readDayNote(testVault);
-        const state = await readDiaryTrackingItemsState({
+        const readState = (person: string) => readDiaryTrackingItemsState({
             config: testVault.config,
             date: DATE,
+            person,
             execution: createCommandExecution(),
         });
-        const ids = state.items.map(({ id }) => id);
+        const senaev = await readState('senaev');
+        const wife = await readState('wife');
+        const senaevIds = senaev.items.map(({ id }) => id);
+        const wifeIds = wife.items.map(({ id }) => id);
 
         expect(created).toContain('\ndiary_score-senaev-mood:\ndiary_score-wife-mood:\n');
-        expect(ids).toEqual([
+        expect(senaevIds).toEqual([
             'diary_check-senaev-shower',
             'diary_check-senaev-journal',
             'diary_score-senaev-mood',
         ]);
+        expect(wifeIds).toEqual(['diary_score-wife-mood']);
     });
 
     it('keeps a daily note that has content as it is', async () => {

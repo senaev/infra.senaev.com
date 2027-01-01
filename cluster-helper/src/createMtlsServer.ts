@@ -53,14 +53,15 @@ function getMediaWorkspaceOfCaller(
  * a media-server-helper can only write to the chat of its own media workspace.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor, obsidianSyncApi, familyCalendarApi, jobSearchRound, diaryTrackingItemsReminder, publicRoutes,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi, familyCalendarApi, jobSearchRound, diaryTrackingItemsReminders, publicRoutes,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones'>;
     familyCalendarApi: Pick<GoogleCalendarApi, 'listEvents'>;
     jobSearchRound: Pick<JobSearchRound, 'start'>;
-    diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'send' | 'noteChanged'>;
+    /** One reminder for each person, each in the chat of the person. */
+    diaryTrackingItemsReminders: readonly Pick<DiaryTrackingItemsReminder, 'person' | 'send' | 'noteChanged'>[];
     /** The routes of the public hosts (`createPublicRoutes`), which Traefik forwards. */
     publicRoutes: FastifyPluginAsync;
 }) {
@@ -176,11 +177,11 @@ export async function createMtlsServer({
         });
 
         registerJobSearchRoundRoute(scope, jobSearchRound);
-        registerSendDiaryTrackingItemsRoute(scope, diaryTrackingItemsReminder);
+        registerSendDiaryTrackingItemsRoute(scope, diaryTrackingItemsReminders);
     });
 
     await createMtlsScopeForFastifyServer(server, [OBSIDIAN_SYNC], (scope) => {
-        registerDiaryTrackingItemsChangedRoute(scope, diaryTrackingItemsReminder);
+        registerDiaryTrackingItemsChangedRoute(scope, diaryTrackingItemsReminders);
     });
 
     // Every public host. Its routes check the end user themselves (OAuth, secret tokens), and

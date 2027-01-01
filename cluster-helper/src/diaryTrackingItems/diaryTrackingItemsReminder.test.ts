@@ -98,6 +98,7 @@ function setUpDay({
         ],
     });
     const reminder = createDiaryTrackingItemsReminder({
+        person: 'senaev',
         vault,
         chat,
     });
@@ -110,6 +111,50 @@ function setUpDay({
 
 beforeEach(() => {
     chat = createFakeChat();
+});
+
+describe('a reminder of another person', () => {
+    it('reads their items, keeps their message and sets their item by a press', async () => {
+        const wifeMood = 'diary_score-wife-mood';
+        const vault = createFakeVault({
+            date: DATE,
+            messageId: null,
+            items: [
+                {
+                    id: wifeMood,
+                    name: 'Mood',
+                    kind: 'score',
+                    value: null,
+                },
+            ],
+        });
+        const reminder = createDiaryTrackingItemsReminder({
+            person: 'wife',
+            vault,
+            chat,
+        });
+
+        await reminder.send(DATE);
+        await reminder.pressButton({
+            id: 'press-1',
+            data: `diary-tracking-item:${DATE}:s:mood:6`,
+        });
+
+        expect(vault.getDiaryTrackingItems).toHaveBeenCalledWith({
+            date: DATE,
+            person: 'wife',
+        });
+        expect(vault.setDiaryTrackingItemsMessage).toHaveBeenCalledExactlyOnceWith({
+            date: DATE,
+            person: 'wife',
+            messageId: 77,
+        });
+        expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
+            date: DATE,
+            id: wifeMood,
+            value: 6,
+        });
+    });
 });
 
 describe('send', () => {
@@ -158,6 +203,7 @@ describe('send', () => {
         });
 
         const reminder = createDiaryTrackingItemsReminder({
+            person: 'senaev',
             vault,
             chat,
         });
@@ -191,6 +237,7 @@ describe('send', () => {
             items: [],
         });
         const reminder = createDiaryTrackingItemsReminder({
+            person: 'senaev',
             vault,
             chat,
         });

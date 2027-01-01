@@ -11,9 +11,8 @@ import { parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/
 import { DiaryTrackingNoteError } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingNote';
 import {
     type DiaryTrackingItemExplanation, type DiaryTrackingItemState, type DiaryTrackingItemsState,
-    diaryTrackingItemsMessageProperty, readDiaryTrackingItemsMessageId,
+    diaryTrackingItemsMessageProperty, readDiaryTrackingItemsMessageId, readDiaryTrackingItemsMessagePeople,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
-import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 import {
     type DiaryTrackingItem, type DiaryTrackingValue, readDiaryTrackingValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
@@ -27,14 +26,19 @@ import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';
 import { diaryTrackingSetCommand } from '../vault-tools/tools/diaryTrackingSetCommand';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-/** The checks and scores that the daily note of `date` has, with their values, and the id of its message. */
-export async function readDiaryTrackingItemsState({
+type DayItems = {
+    frontmatter: Awaited<ReturnType<typeof readDailyNoteFrontmatter>>;
+    /** Every item that the daily note has, of every person. */
+    items: (DiaryTrackingItemState & { person: string })[];
+};
+
+async function readDayItems({
     config, date, execution,
 }: {
     config: VaultToolsConfig;
     date: DateString;
     execution: CommandExecution;
-}): Promise<DiaryTrackingItemsState> {
+}): Promise<DayItems> {
     const frontmatter = await readDailyNoteFrontmatter({
         config,
         path: dailyNotePath(date),
@@ -44,21 +48,15 @@ export async function readDiaryTrackingItemsState({
     // Without frontmatter the note has no items and no message, the same as a missing note.
     if (!frontmatter) {
         return {
-            date,
-            messageId: null,
+            frontmatter,
             items: [],
         };
     }
 
     const source = await readDailyContentSource(config, execution);
-    const items: DiaryTrackingItemState[] = [];
+    const items: DayItems['items'] = [];
 
     for (const item of readTrackingItems(source)) {
-        // The message of the default person shows only their items.
-        if (item.person !== DIARY_TRACKING_DEFAULT_PERSON) {
-            continue;
-        }
-
         const value = readDiaryTrackingValue(item, frontmatter);
 
         // `undefined`: the item was not expected that day.
@@ -66,27 +64,54 @@ export async function readDiaryTrackingItemsState({
             continue;
         }
 
-        const { id, name } = item;
+        const {
+            id, name, person,
+        } = item;
 
         items.push(item.kind === 'check'
             ? {
                 id,
                 name,
+                person,
                 kind: 'check',
                 value: isBoolean(value) ? value : null,
             }
             : {
                 id,
                 name,
+                person,
                 kind: 'score',
                 value: isNumber(value) ? value : null,
             });
     }
 
     return {
-        date,
-        messageId: readDiaryTrackingItemsMessageId(frontmatter, DIARY_TRACKING_DEFAULT_PERSON),
+        frontmatter,
         items,
+    };
+}
+
+/** The checks and scores of `person` that the daily note of `date` has, with their values, and the id of their message. */
+export async function readDiaryTrackingItemsState({
+    config, date, person, execution,
+}: {
+    config: VaultToolsConfig;
+    date: DateString;
+    person: string;
+    execution: CommandExecution;
+}): Promise<DiaryTrackingItemsState> {
+    const { frontmatter, items } = await readDayItems({
+        config,
+        date,
+        execution,
+    });
+
+    return {
+        date,
+        messageId: readDiaryTrackingItemsMessageId(frontmatter ?? undefined, person),
+        items: items
+            .filter((item) => item.person === person)
+            .map(({ person: _, ...item }) => item),
     };
 }
 
@@ -143,21 +168,21 @@ export async function readDiaryTrackingItemExplanation({
     }
 }
 
-/** The id of the message of `date`, or `null` when there is none or no daily note. */
-export async function readDiaryTrackingItemsMessageIdOfDay({
+/** The people whose message of `date` the daily note keeps, none when there is no daily note. */
+export async function readDiaryTrackingItemsMessagePeopleOfDay({
     config, date, execution,
 }: {
     config: VaultToolsConfig;
     date: DateString;
     execution: CommandExecution;
-}): Promise<PositiveInteger | null> {
+}): Promise<string[]> {
     const frontmatter = await readDailyNoteFrontmatter({
         config,
         path: dailyNotePath(date),
         execution,
     });
 
-    return readDiaryTrackingItemsMessageId(frontmatter ?? undefined, DIARY_TRACKING_DEFAULT_PERSON);
+    return readDiaryTrackingItemsMessagePeople(frontmatter ?? undefined);
 }
 
 /**
@@ -173,13 +198,13 @@ export async function setDiaryTrackingItem({
     value: DiaryTrackingValue;
     execution: CommandExecution;
 }): Promise<void> {
-    const state = await readDiaryTrackingItemsState({
+    const { items } = await readDayItems({
         config,
         date,
         execution,
     });
 
-    if (!state.items.some((item) => item.id === id)) {
+    if (!items.some((item) => item.id === id)) {
         throw invalidArguments(`"${id}" is not a diary tracking item of ${date}`);
     }
 
@@ -194,12 +219,13 @@ export async function setDiaryTrackingItem({
     }, execution);
 }
 
-/** Keeps `messageId` in the daily note of `date`, for good: the message of a day is sent once. */
+/** Keeps `messageId` of `person` in the daily note of `date`, for good: the message of a day is sent once. */
 export async function setDiaryTrackingItemsMessageId({
-    config, date, messageId, execution,
+    config, date, person, messageId, execution,
 }: {
     config: VaultToolsConfig;
     date: DateString;
+    person: string;
     messageId: PositiveInteger;
     execution: CommandExecution;
 }): Promise<void> {
@@ -214,7 +240,7 @@ export async function setDiaryTrackingItemsMessageId({
         throw new CommandError('not_found', `There is no daily note for ${date}`);
     }
 
-    const after = setFrontmatterProperties(before, { [diaryTrackingItemsMessageProperty(DIARY_TRACKING_DEFAULT_PERSON)]: messageId });
+    const after = setFrontmatterProperties(before, { [diaryTrackingItemsMessageProperty(person)]: messageId });
 
     assertWritableText(after);
 

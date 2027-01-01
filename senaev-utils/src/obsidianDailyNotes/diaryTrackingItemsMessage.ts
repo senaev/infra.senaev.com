@@ -2,6 +2,7 @@ import type { Integer } from '../types/Number/Integer';
 import type { DateString } from '../types/Time/DateString/DateString';
 import { isPositiveInteger, type PositiveInteger } from '../types/Number/PositiveInteger';
 import type { JsonObject } from '../types/Object/JsonObject';
+import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 import type { DiaryCheckExplanation } from './diaryCheckNote';
 
@@ -10,9 +11,21 @@ import type { DiaryCheckExplanation } from './diaryCheckNote';
  * it; obsidian-sync keeps its id in the daily note and reports the changes of that note.
  */
 
+const MESSAGE_PROPERTY_PREFIX = 'telegram_diary_tracking_items_message-';
+
 /** The frontmatter property of the daily note with the id of the Telegram message of `person`. */
 export function diaryTrackingItemsMessageProperty(person: string): string {
-    return `telegram_diary_tracking_items_message-${person}`;
+    return `${MESSAGE_PROPERTY_PREFIX}${person}`;
+}
+
+/** The people whose message id a daily note's frontmatter keeps. */
+export function readDiaryTrackingItemsMessagePeople(frontmatter: Readonly<JsonObject> | undefined): string[] {
+    const keys = getObjectKeys(frontmatter ?? {});
+
+    return keys
+        .filter((key) => key.startsWith(MESSAGE_PROPERTY_PREFIX))
+        .map((key) => key.slice(MESSAGE_PROPERTY_PREFIX.length))
+        .filter((person) => readDiaryTrackingItemsMessageId(frontmatter, person) !== null);
 }
 
 /** An item that the daily note has: `value` is `null` while it is empty. */

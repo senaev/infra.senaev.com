@@ -3,7 +3,6 @@ import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateStri
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
-import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 
 import { logger } from '../logger';
 import type { ObsidianSyncApi } from '../obsidianSyncApi';
@@ -58,8 +57,24 @@ const MAX_ANSWER_LENGTH = 200;
  * every item is set. All work on the message of a day runs one at a time, so two quick presses
  * cannot leave it showing an older state.
  */
-export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: DiaryTrackingItemsVault; chat: DiaryTrackingItemsChat }) {
+export function createDiaryTrackingItemsReminder({
+    person,
+    vault,
+    chat,
+}: {
+    /** The person whose items the message asks for, e.g. `senaev`. */
+    person: string;
+    vault: DiaryTrackingItemsVault;
+    chat: DiaryTrackingItemsChat;
+}) {
     const queues = new Map<DateString, Promise<unknown>>();
+
+    function readItems(date: DateString) {
+        return vault.getDiaryTrackingItems({
+            date,
+            person,
+        });
+    }
 
     function runInOrder<T>(date: DateString, work: () => Promise<T>): Promise<T> {
         const previous = queues.get(date) ?? Promise.resolve();
@@ -81,7 +96,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
      * good, so a message that the owner deleted stays deleted.
      */
     async function refresh(date: DateString): Promise<void> {
-        const state = await vault.getDiaryTrackingItems(date);
+        const state = await readItems(date);
         const { messageId } = state;
 
         if (messageId === null) {
@@ -103,7 +118,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     /** Whether the note of `date` keeps `messageId`, or `undefined` when the note cannot be read. */
     async function isMessageKept(date: DateString, messageId: PositiveInteger): Promise<boolean | undefined> {
         try {
-            const state = await vault.getDiaryTrackingItems(date);
+            const state = await readItems(date);
 
             return state.messageId === messageId;
         } catch {
@@ -118,7 +133,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     async function send(date: DateString): Promise<SendDiaryTrackingItemsResult> {
         return await runInOrder(date, async () => {
             await vault.createMissingDailyNote(date);
-            const state = await vault.getDiaryTrackingItems(date);
+            const state = await readItems(date);
 
             if (state.messageId !== null) {
                 await refresh(date);
@@ -142,6 +157,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
             try {
                 await vault.setDiaryTrackingItemsMessage({
                     date,
+                    person,
                     messageId,
                 });
             } catch (error) {
@@ -173,7 +189,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
 
     async function explainItem(callbackQueryId: string, pressed: { date: DateString; id: string }): Promise<void> {
         const notice = await runInOrder(pressed.date, async () => {
-            const state = await vault.getDiaryTrackingItems(pressed.date);
+            const state = await readItems(pressed.date);
             const { messageId } = state;
             const item = state.items.find(({ id }) => id === pressed.id);
 
@@ -218,8 +234,8 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
 
     /** Handles a button of the message; the caller routes only these buttons here. */
     async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<void> {
-        // The chat of the default person: any press in it sets the items of that person.
-        const press = parseDiaryTrackingItemButton(data, DIARY_TRACKING_DEFAULT_PERSON);
+        // Any press in the chat of the person sets their items.
+        const press = parseDiaryTrackingItemButton(data, person);
 
         if (press === undefined) {
             const date = data === undefined ? undefined : diaryTrackingItemButtonDate(data);
@@ -285,6 +301,7 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     }
 
     return {
+        person,
         send,
         pressButton,
         /** Called when the daily note of `date` changed, e.g. a score was set in Obsidian. */
