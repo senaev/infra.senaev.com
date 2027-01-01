@@ -1,5 +1,6 @@
 import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
+import { getUniqueValues } from 'senaev-utils/src/utils/Array/getUniqueValues/getUniqueValues';
 import { mapGetOrSet } from 'senaev-utils/src/utils/Map/mapGetOrSet/mapGetOrSet';
 import { mean } from 'senaev-utils/src/utils/Math/mean/mean';
 
@@ -129,6 +130,36 @@ function matchSpeakers(sameWords: readonly SameWord[]): Map<string, number> {
 }
 
 /**
+ * Adds to the matches the labels that no words matched, each paired with a voice of the previous
+ * part that was not matched either, in the order in which they first speak: one person can talk
+ * through the whole overlap while the other is silent. A label stays a new voice only when no such
+ * voice is left.
+ */
+function pairSilentVoices({
+    matches, previous, next,
+}: { matches: ReadonlyMap<string, number>; previous: readonly JoinedWord[]; next: readonly SpeakerWord[] }): Map<string, number> {
+    const matchedVoices = new Set(matches.values());
+    const previousVoices = previous.map(({ speaker }) => speaker);
+    const silentVoices = getUniqueValues(previousVoices).filter((voice) => !matchedVoices.has(voice));
+    const nextLabels = next.map(({ speaker }) => speaker);
+    const silentLabels = getUniqueValues(nextLabels).filter((label) => !matches.has(label));
+    const paired = new Map(matches);
+
+    for (const [
+        index,
+        label,
+    ] of silentLabels.entries()) {
+        const voice = silentVoices[index];
+
+        if (voice !== undefined) {
+            paired.set(label, voice);
+        }
+    }
+
+    return paired;
+}
+
+/**
  * Where each part ends and the next one begins: at the word both heard nearest to the middle of the
  * overlap, so that word comes once even if the parts give it slightly different times. Without
  * such a word, both cut at the middle.
@@ -158,7 +189,8 @@ function findSeam({ sameWords, middle }: { sameWords: readonly SameWord[]; middl
 /**
  * Joins the words of overlapping parts into one recording. Gemini numbers the voices anew in each
  * part, so the labels of a part are matched to the voices of the previous one by the words both
- * heard in the overlap; a label without a match is a new voice. The overlap comes from the previous
+ * heard in the overlap, then to the voices that were silent in it; a label left over is a new
+ * voice. The overlap comes from the previous
  * part up to its middle and from the next part after it: Gemini mixes up voices most near the edges
  * of a part. The voices are numbered from 1 in the order in which they first speak.
  */
@@ -175,7 +207,13 @@ export function joinParts(parts: ReadonlyArray<{ range: TimeRange; words: readon
                 previous: previous.words,
                 next: shifted,
             });
-        const matches = matchSpeakers(sameWords);
+        const matches = previous === undefined
+            ? new Map<string, number>()
+            : pairSilentVoices({
+                matches: matchSpeakers(sameWords),
+                previous: previous.words,
+                next: shifted,
+            });
         const numbered = shifted.map((word) => {
             const speaker = mapGetOrSet(matches, word.speaker, voices);
 

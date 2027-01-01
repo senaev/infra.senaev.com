@@ -182,7 +182,8 @@ describe('joinParts', () => {
         ]);
     });
 
-    it('numbers a label without a match as a new voice', () => {
+    it('gives a label without a match the voice that was silent in the overlap', () => {
+        // Only the first voice speaks in the overlap; the second one speaks again after it.
         const second = {
             range: {
                 start: 60,
@@ -198,6 +199,49 @@ describe('joinParts', () => {
                     text: 'are',
                     start: 11,
                     speaker: 'spk:0',
+                }),
+                word({
+                    text: 'Excuse',
+                    start: 50,
+                    speaker: 'spk:2',
+                }),
+            ],
+        };
+
+        const joined = joinParts([
+            first,
+            second,
+        ]);
+        const last = joined.at(-1);
+
+        expect(last).toMatchObject({
+            text: 'Excuse',
+            start: 110,
+            speaker: 2,
+        });
+    });
+
+    it('numbers a label as a new voice when every voice of the previous part is matched', () => {
+        const second = {
+            range: {
+                start: 60,
+                end: 160,
+            },
+            words: [
+                word({
+                    text: 'How',
+                    start: 10,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'are',
+                    start: 11,
+                    speaker: 'spk:0',
+                }),
+                word({
+                    text: 'you?',
+                    start: 25,
+                    speaker: 'spk:1',
                 }),
                 word({
                     text: 'Excuse',
