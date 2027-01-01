@@ -3,12 +3,12 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import { callLlmJson, type LlmAttempt } from '../llm/callLlmJson';
 import type { LlmProvider } from '../llm/llmProviders';
 import { logger } from '../logger';
+import { PROMPT_API_RESPONSE_TIMEOUT_MS } from '../llm/promptApiLlmProvider';
 
 import { deliverJobSearchRoundReport, type JobSearchRoundReportTargets } from './deliverJobSearchRoundReport';
 import {
     formatJobSearchRoundAnswer, JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA, toJobSearchRoundAnswer,
 } from './jobSearchRoundAnswer';
-import { PROMPT_API_RESPONSE_TIMEOUT_MS } from './promptApi';
 
 export type JobSearchRound = {
     /**
