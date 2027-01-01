@@ -4,6 +4,7 @@ import {
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
@@ -108,6 +109,25 @@ describe('checkDisk', () => {
 
         expect(differentPaths).toEqual(['note.md']);
         expect(names['note.md']).toBe(newHash);
+    });
+
+    it('removes a file with a difference from the memory', async () => {
+        const files = createFiles();
+        const read = () => files.readText({
+            path: 'note.md',
+            maxBytes: MAX_FILE_BYTES,
+            execution: createCommandExecution(),
+        });
+
+        await read();
+        await writeNote('two', TIME);
+        const textBeforeCheck = await read();
+
+        await check(files);
+        const textAfterCheck = await read();
+
+        expect(textBeforeCheck).toBe('one');
+        expect(textAfterCheck).toBe('two');
     });
 
     it('H2: forgets a missing file and takes a new state ID', async () => {

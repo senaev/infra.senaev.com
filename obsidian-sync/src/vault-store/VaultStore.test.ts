@@ -5,6 +5,7 @@ import { setImmediate } from 'node:timers/promises';
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
+import { MILLISECONDS_IN_DAY } from 'senaev-utils/src/types/Time/const';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -186,7 +187,6 @@ describe('VaultStore', () => {
     });
 
     describe('memory', () => {
-        /** The change of another program, e.g. `ob`. Its size differs from `OLD`, so its version does too. */
         const OTHER = Buffer.from('changed by another program\n');
 
         async function setUpNote(content: Uint8Array) {
@@ -242,27 +242,31 @@ describe('VaultStore', () => {
             vi.useRealTimers();
         });
 
-        it('serves a file to all features for one second after it was read, not after its last use', async () => {
+        it('serves a file to all features for one day after its last use', async () => {
             const {
                 read, readByTelegram, changeOnDisk, metricLines,
             } = await setUpNote(OLD);
 
             await read();
             await changeOnDisk();
-            vi.advanceTimersByTime(900);
-            const early = await readByTelegram();
+            vi.advanceTimersByTime(MILLISECONDS_IN_DAY - 1);
+            const onFirstDay = await readByTelegram();
+
+            vi.advanceTimersByTime(MILLISECONDS_IN_DAY - 1);
+            const onSecondDay = await readByTelegram();
             const linesBefore = await metricLines();
 
-            vi.advanceTimersByTime(200);
+            vi.advanceTimersByTime(MILLISECONDS_IN_DAY + 1);
             const linesAfter = await metricLines();
             const late = await readByTelegram();
 
-            expect(early).toEqual(OLD);
+            expect(onFirstDay).toEqual(OLD);
+            expect(onSecondDay).toEqual(OLD);
             expect(late).toEqual(OTHER);
             const expectedLinesBefore = expect.arrayContaining([
                 'obsidian_vault_store_reads_total{source="mcp",from="disk"} 1',
-                'obsidian_vault_store_reads_total{source="telegram",from="memory"} 1',
-                'obsidian_vault_store_read_bytes_total{source="telegram",from="memory"} 4',
+                'obsidian_vault_store_reads_total{source="telegram",from="memory"} 2',
+                'obsidian_vault_store_read_bytes_total{source="telegram",from="memory"} 8',
                 'obsidian_vault_store_memory_files 1',
                 'obsidian_vault_store_memory_bytes 4',
             ]);
@@ -322,10 +326,29 @@ describe('VaultStore', () => {
             await expect(reading).rejects.toMatchObject({ code: 'not_found' });
         });
 
-        it('compares a write with the disk, and reads the disk again after the conflict', async () => {
+        it('compares a write with the memory', async () => {
             const {
                 read, write, changeOnDisk,
             } = await setUpNote(OLD);
+
+            await read();
+            await changeOnDisk();
+            await write({
+                operation: 'replace',
+                path: 'note.md',
+                content: NEW,
+                expectedHash: OLD_HASH,
+            });
+            const text = await textOf('note.md');
+
+            expect(text).toBe('new\n');
+        });
+
+        it('reads the disk again after a conflict with the memory', async () => {
+            const {
+                read, write, changeOnDisk,
+            } = await setUpNote(OLD);
+            const otherHash = hashBytes(OTHER);
 
             await read();
             await changeOnDisk();
@@ -333,7 +356,7 @@ describe('VaultStore', () => {
                 operation: 'replace',
                 path: 'note.md',
                 content: NEW,
-                expectedHash: OLD_HASH,
+                expectedHash: otherHash,
             });
 
             await expect(writing).rejects.toMatchObject({ code: 'conflict' });

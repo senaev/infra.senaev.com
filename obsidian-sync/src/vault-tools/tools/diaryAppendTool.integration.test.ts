@@ -1,11 +1,12 @@
 import {
-    appendFile, mkdir, readFile, symlink, writeFile,
+    mkdir, readFile, symlink, writeFile,
 } from 'node:fs/promises';
 
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { withExclusiveFileWrite } from 'senaev-utils/src/files/withExclusiveFileWrite';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
@@ -250,26 +251,39 @@ describe('diaryAppendTool', () => {
     });
 
     it('never loses an edit that another writer saves while the call runs', async () => {
-        // The other writer appends a line at the k-th checkpoint of the call, so every gap
-        // between the read of the plan and the write is covered. An edit before the plan is
-        // read is kept with the record; a later one fails the call and keeps the note as edited.
+        // The other writer saves its edit at the k-th checkpoint of the call, so every gap between
+        // the read of the plan and the write is covered. An edit before the plan is read is kept with
+        // the record; after it, one of the two writers gets a conflict.
         const original = 'Morning\n';
         const edit = 'Edited in Obsidian\n';
-        const outcomes: string[] = [];
+        const recordPattern = `\\n${record('2026-11-18', 'Record\\.').source}\\n`;
+        const outcomes = new Set<string>();
 
         // Until a call ends before its k-th checkpoint, so the edit lands in every gap, also after the write.
         for (let k = 1, edited = true; edited; k++) {
             const { config, path } = await vaultWith({ [DAY]: original });
             const execution = createCommandExecution();
             const { checkpoint } = execution;
+            const edits: Promise<string>[] = [];
             let calls = 0;
 
             execution.checkpoint = async () => {
                 calls++;
                 if (calls === k) {
-                    const filePath = path(DAY);
+                    const saving = config.files.write({
+                        writes: [
+                            {
+                                operation: 'replace',
+                                path: DAY,
+                                content: Buffer.from(original + edit),
+                                expectedHash: hashContent(original),
+                            },
+                        ],
+                        execution: createCommandExecution(),
+                    }).then(() => 'saved', () => 'conflict');
 
-                    await appendFile(filePath, edit);
+                    // Not awaited here: the edit waits until the call has read the note.
+                    edits.push(saving);
                 }
 
                 await checkpoint();
@@ -283,22 +297,19 @@ describe('diaryAppendTool', () => {
                     },
                 ],
             }, execution).then(() => undefined, (reason: unknown) => reason);
+            const [editOutcome] = await Promise.all(edits);
             const filePath = path(DAY);
             const content = await readFile(filePath, 'utf8');
 
             edited = calls >= k;
 
-            // The record is at the end of the note as it was read, so an edit is above or below it.
-            const recordPattern = `\\n${record('2026-11-18', 'Record\\.').source}\\n`;
-            const withRecord = new RegExp(edited
-                ? `^Morning\\n(?:${edit}${recordPattern}|${recordPattern}${edit})$`
-                : `^Morning\\n${recordPattern}$`);
-
             if (error === undefined) {
-                outcomes.push('written');
-                expect(content, `edit at checkpoint ${k}`).toMatch(withRecord);
+                const savedEdit = editOutcome === 'saved' ? edit : '';
+
+                outcomes.add(`record saved, edit ${editOutcome}`);
+                expect(content, `edit at checkpoint ${k}`).toMatch(new RegExp(`^Morning\\n${savedEdit}${recordPattern}$`));
             } else {
-                outcomes.push('conflict');
+                outcomes.add(`record conflict, edit ${editOutcome}`);
                 expect(error, `edit at checkpoint ${k}`).toMatchObject({ code: 'conflict' });
                 expect(content, `edit at checkpoint ${k}`).toBe(original + edit);
             }
@@ -307,8 +318,14 @@ describe('diaryAppendTool', () => {
             vault = undefined;
         }
 
-        expect(outcomes).toContain('written');
-        expect(outcomes).toContain('conflict');
+        const sortedOutcomes = [...outcomes].sort();
+
+        expect(sortedOutcomes).toEqual([
+            'record conflict, edit saved',
+            'record saved, edit conflict',
+            'record saved, edit saved',
+            'record saved, edit undefined',
+        ]);
     });
 
     it('writes no note when one of them changed after it was read', async () => {
@@ -321,7 +338,17 @@ describe('diaryAppendTool', () => {
         const write = config.files.write.bind(config.files);
 
         vi.spyOn(config.files, 'write').mockImplementation(async (options) => {
-            await appendFile(otherDayPath, 'Edited in Obsidian\n');
+            await write({
+                writes: [
+                    {
+                        operation: 'replace',
+                        path: OTHER_DAY,
+                        content: Buffer.from('Other\nEdited in Obsidian\n'),
+                        expectedHash: hashContent('Other\n'),
+                    },
+                ],
+                execution: createCommandExecution(),
+            });
             await write(options);
         });
 

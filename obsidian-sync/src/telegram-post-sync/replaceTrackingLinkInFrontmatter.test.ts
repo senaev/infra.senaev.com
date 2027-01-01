@@ -1,5 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
@@ -142,8 +143,10 @@ describe('replaceTrackingLinkInFrontmatter', () => {
         expect(text).toBe(note);
     });
 
-    it('keeps an edit that another program makes after the note is read', async () => {
-        vault = await createTestVault({ 'note.md': `---\ntelegram-post-clone: ${CHANNEL_LINK}\n---\n` });
+    it('keeps an edit that is saved after the note is read', async () => {
+        const note = `---\ntelegram-post-clone: ${CHANNEL_LINK}\n---\n`;
+
+        vault = await createTestVault({ 'note.md': note });
         const { files } = vault.config;
         const notePath = vault.path('note.md');
         const replacing = replaceTrackingLinkInFrontmatter({
@@ -151,7 +154,17 @@ describe('replaceTrackingLinkInFrontmatter', () => {
                 readText: async (options) => {
                     const text = await files.readText(options);
 
-                    await writeFile(notePath, 'edited meanwhile');
+                    await files.write({
+                        writes: [
+                            {
+                                operation: 'replace',
+                                path: 'note.md',
+                                content: Buffer.from('edited meanwhile'),
+                                expectedHash: hashContent(note),
+                            },
+                        ],
+                        execution: options.execution,
+                    });
 
                     return text;
                 },

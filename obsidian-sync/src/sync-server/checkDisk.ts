@@ -8,9 +8,9 @@ import { readDiskEntries } from './readDiskEntries';
 import type { ServerIndex } from './ServerIndex';
 
 /**
- * Reads the contents of every file, and makes the index the same as the disk. Fails and changes nothing when the disk
- * cannot be read, or when a file with a difference is being written now. The next check tries again. Returns the
- * differences that were there.
+ * Reads the contents of every file from the disk, and makes the index the same as the disk. A file with a difference
+ * also leaves the memory. Fails and changes nothing when the disk cannot be read, or when a file with a difference is
+ * being written now. The next check tries again. Returns the differences that were there.
  */
 export async function checkDisk({
     index, files, execution,
@@ -49,7 +49,9 @@ export async function checkDisk({
                 indexRows: index.getAllRows(),
                 diskEntries: currentDiskEntries,
             }).filter(({ path }) => checkedPaths.has(path));
+            const differentPaths = differences.map(({ path }) => path);
 
+            files.forgetContents(differentPaths);
             acceptDiskDifferences({
                 index,
                 differences,
