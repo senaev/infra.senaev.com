@@ -10,7 +10,6 @@ import { logger } from '../logger';
 import type { ServerIndex } from '../vault-store/ServerIndex';
 import type { SyncMetrics } from '../sync-server/syncMetrics';
 import type { VaultStore } from '../vault-store/VaultStore';
-import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import { ALL_CALLERS } from './MTLS_CLIENTS';
 import { registerVaultServerRoutes } from './registerVaultRoutes';
@@ -35,15 +34,10 @@ export async function runVaultServer({
     syncToken: string;
 }): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
-    const diaryFiles = store.createFileManagerForSource('diary');
     const clusterHelper = createMtlsClient({
         origin: getMtlsUrl(CLUSTER_HELPER),
         credentials: certificates.credentials,
         responseTimeoutMs: undefined,
-    });
-    const diaryTrackingItemsWatch = watchDiaryTrackingItemsMessages({
-        config: createVaultToolsConfig(diaryFiles),
-        clusterHelper,
     });
     const server = createMtlsFastifyServer({
         Fastify,
@@ -59,7 +53,6 @@ export async function runVaultServer({
         index,
         syncMetrics,
         syncToken,
-        diaryTrackingItemsWatch,
     });
 
     await server.listen({
@@ -67,6 +60,12 @@ export async function runVaultServer({
         host: HOST,
     });
     logger.info({ port: PORT }, '✅ Vault server listening');
+
+    // After the server listens, because cluster-helper reads the note from it during a report.
+    const diaryTrackingItemsWatch = watchDiaryTrackingItemsMessages({
+        store,
+        clusterHelper,
+    });
 
     return {
         close: async () => {

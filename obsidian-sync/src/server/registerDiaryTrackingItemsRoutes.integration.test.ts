@@ -2,13 +2,12 @@ import { readFile } from 'node:fs/promises';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
-    afterEach, describe, expect, it, vi,
+    afterEach, describe, expect, it,
 } from 'vitest';
 
 import { logger } from '../logger';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 import { TRACKING_DEFINITION_NOTES, dailyNoteWith } from '../vault-tools/diaryTracking/diaryTracking.test-util';
-import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 
 import { registerDiaryTrackingItemsRoutes } from './registerDiaryTrackingItemsRoutes';
 
@@ -17,9 +16,6 @@ const DAY = `periodic/day/${DATE}.md`;
 
 let vault: TestVault | undefined;
 let server: FastifyInstance | undefined;
-const watch = {
-    track: vi.fn<DiaryTrackingItemsMessageWatch['track']>(),
-};
 
 async function serverWith(files: Record<string, string>) {
     vault = await createTestVault({
@@ -27,10 +23,7 @@ async function serverWith(files: Record<string, string>) {
         ...files,
     });
     server = Fastify({ loggerInstance: logger });
-    registerDiaryTrackingItemsRoutes(server, {
-        config: vault.config,
-        watch,
-    });
+    registerDiaryTrackingItemsRoutes(server, vault.config);
     await server.ready();
 
     return { server };
@@ -47,7 +40,6 @@ afterEach(async () => {
     await vault?.remove();
     server = undefined;
     vault = undefined;
-    vi.clearAllMocks();
 });
 
 describe('GET /diary-tracking-items', () => {
@@ -458,7 +450,7 @@ describe('POST /diary-tracking-items/value', () => {
 });
 
 describe('PUT /diary-tracking-items/message', () => {
-    it('keeps the message id in the daily note and starts watching it', async () => {
+    it('keeps the message id in the daily note', async () => {
         const { server: app } = await serverWith({
             [DAY]: dailyNoteWith('diary_score-mood:\n'),
         });
@@ -477,7 +469,6 @@ describe('PUT /diary-tracking-items/message', () => {
         const expected = dailyNoteWith('diary_score-mood:\ntelegram_diary_tracking_items_message: 77\n');
 
         expect(note).toBe(expected);
-        expect(watch.track).toHaveBeenCalledExactlyOnceWith(DATE);
     });
 
     it('refuses to remove the message id: the message of a day is kept for good', async () => {
@@ -514,6 +505,5 @@ describe('PUT /diary-tracking-items/message', () => {
         });
 
         expect(response.statusCode).toBe(404);
-        expect(watch.track).not.toHaveBeenCalled();
     });
 });

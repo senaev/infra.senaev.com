@@ -1,7 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 
-import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { createShortLinksStore } from '../short-links/shortLinksStore';
 import type { ServerIndex } from '../vault-store/ServerIndex';
 import type { SyncMetrics } from '../sync-server/syncMetrics';
@@ -55,13 +54,12 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
  * also covers the 404 handler.
  */
 export async function registerVaultServerRoutes(server: FastifyInstance, {
-    store, index, syncMetrics, syncToken, diaryTrackingItemsWatch,
+    store, index, syncMetrics, syncToken,
 }: {
     store: VaultStore;
     index: ServerIndex;
     syncMetrics: SyncMetrics;
     syncToken: string;
-    diaryTrackingItemsWatch: Pick<DiaryTrackingItemsMessageWatch, 'track'>;
 }): Promise<void> {
     const diaryFiles = store.createFileManagerForSource('diary');
     const publicFiles = store.createFileManagerForSource('public_files');
@@ -79,16 +77,13 @@ export async function registerVaultServerRoutes(server: FastifyInstance, {
     await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, (scope) => {
         registerPublicFileRoutes(scope, publicFiles);
     });
-    await createMtlsScopeForFastifyServer(server, DIARY_TRACKING_ITEMS_CALLERS, (scope) => {
-        registerDiaryTrackingItemsRoutes(scope, {
-            config: createVaultToolsConfig(diaryFiles),
-            watch: diaryTrackingItemsWatch,
-        });
-    });
-    const dailyNoteConfig = createVaultToolsConfig(diaryFiles);
+    const diaryConfig = createVaultToolsConfig(diaryFiles);
 
+    await createMtlsScopeForFastifyServer(server, DIARY_TRACKING_ITEMS_CALLERS, (scope) => {
+        registerDiaryTrackingItemsRoutes(scope, diaryConfig);
+    });
     await createMtlsScopeForFastifyServer(server, DAILY_NOTE_CALLERS, (scope) => {
-        registerDailyNoteRoutes(scope, dailyNoteConfig);
+        registerDailyNoteRoutes(scope, diaryConfig);
     });
     await createMtlsScopeForFastifyServer(server, SYNC_CALLERS, (scope) => {
         registerSyncRoutes(scope, {
