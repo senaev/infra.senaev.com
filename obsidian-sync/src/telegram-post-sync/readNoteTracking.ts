@@ -7,25 +7,31 @@ import { logger } from '../logger';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import { readAliases, readTextList } from '../vault-tools/markdown/frontmatter';
 
-import { parseTelegramPostLink } from './parseTelegramPostLink';
-import type { TrackedNote, TrackedTarget } from './trackedNotes';
+import { parseTelegramPostLink, type TelegramPostTarget } from './parseTelegramPostLink';
 
 /** Frontmatter key that opts a note into being mirrored to one or more Telegram posts. */
 export const TRACKING_KEY = 'telegram-post-clone';
 
+export type TrackedTarget = {
+    /** The exact frontmatter value this target came from, so write-back can find the item again. */
+    link: string;
+    /** Either an existing post to rewrite, or a channel to publish into. */
+    target: TelegramPostTarget;
+};
+
 export type NoteTracking = {
-    tracked: TrackedNote;
+    /** One note can mirror into several posts; always at least one entry. */
+    targets: TrackedTarget[];
     aliases: string[];
     content: string;
 };
 
-type TrackingFiles = Pick<VaultFileManager, 'readFrontmatter' | 'readText' | 'stat'>;
+type TrackingFiles = Pick<VaultFileManager, 'readFrontmatter' | 'readText'>;
 
 type TrackedNoteParts = {
     links: string[];
     aliases: string[];
     content: string;
-    mtimeMs: number;
 };
 
 /** `null` when the note has no links. The text is read only for a note with links. */
@@ -34,9 +40,6 @@ async function readTrackedNoteParts(files: TrackingFiles, relativePath: string):
         path: relativePath,
         execution: createCommandExecution(),
     };
-    // The time first: if the note changes before it is read, the old time makes the next
-    // reconcile read it again. The other way round, that change would be missed.
-    const { modifiedAt } = await files.stat(target);
     const frontmatter = await files.readFrontmatter(target) ?? {};
     const links = readTextList(frontmatter, TRACKING_KEY);
 
@@ -51,7 +54,6 @@ async function readTrackedNoteParts(files: TrackingFiles, relativePath: string):
             ...target,
             maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
         }),
-        mtimeMs: modifiedAt.getTime(),
     };
 }
 
@@ -125,11 +127,7 @@ export async function readNoteTracking(files: TrackingFiles, relativePath: strin
     }
 
     return {
-        tracked: {
-            relativePath,
-            targets,
-            mtimeMs: parts.mtimeMs,
-        },
+        targets,
         aliases: parts.aliases,
         content: parts.content,
     };
