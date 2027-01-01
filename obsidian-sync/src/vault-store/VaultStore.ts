@@ -57,7 +57,10 @@ export class VaultStore {
         };
     }
 
-    /** Calls `listener` after each write of any file manager, and returns the function that stops it. */
+    /**
+     * Calls `listener` after each write of any file manager, and after the disk check finds a file that another program
+     * changed. Returns the function that stops it.
+     */
     public onChange(listener: (change: VaultChange) => void): () => void {
         this.listeners.add(listener);
 

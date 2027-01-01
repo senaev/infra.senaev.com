@@ -11,6 +11,7 @@ import {
 } from 'vitest';
 
 import { VaultStore } from '../vault-store/VaultStore';
+import type { VaultWriteOperation } from '../vault-store/vaultStoreMetrics';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
 import { checkDisk } from './checkDisk';
@@ -128,6 +129,51 @@ describe('checkDisk', () => {
 
         expect(textBeforeCheck).toBe('one');
         expect(textAfterCheck).toBe('two');
+    });
+
+    it('tells the listeners of the store about each difference after the files are unlocked', async () => {
+        const store = new VaultStore({
+            root: vault.root,
+            index,
+        });
+        const files = store.createFileManagerForSource('sync');
+        const operations: Record<RelativePath, VaultWriteOperation> = {};
+        const reads: Promise<unknown>[] = [];
+
+        store.onChange(({ path, operation }) => {
+            operations[path] = operation;
+
+            if (operation !== 'remove') {
+                const read = files.readText({
+                    path,
+                    maxBytes: MAX_FILE_BYTES,
+                    execution: createCommandExecution(),
+                });
+
+                reads.push(read);
+            }
+        });
+
+        const newPath = vault.path('new.md');
+        const removedPath = vault.path('folder/other.md');
+
+        await writeNote('two', TIME);
+        await writeFile(newPath, 'new');
+        await rm(removedPath);
+        await check(files);
+
+        const texts = await Promise.all(reads);
+        const sortedTexts = texts.toSorted();
+
+        expect(operations).toEqual({
+            'folder/other.md': 'remove',
+            'new.md': 'create',
+            'note.md': 'replace',
+        });
+        expect(sortedTexts).toEqual([
+            'new',
+            'two',
+        ]);
     });
 
     it('H2: forgets a missing file and takes a new state ID', async () => {

@@ -29,8 +29,7 @@ export type HashInput = {
  * publish its new post. They are sorted so that merely reordering them does not force one.
  *
  * Image bytes are deliberately not read: replacing an image without editing the note leaves
- * the fingerprint unchanged, exactly as it already leaves the watcher unaware, since only
- * markdown files are watched.
+ * the fingerprint unchanged, and only changes of markdown files start a push anyway.
  */
 export function hashRenderedNote({
     markdown, media, telegramPostCloneLinks,

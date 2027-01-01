@@ -18,14 +18,13 @@ import {
     getPushedNoteHash,
     setPushedNoteHash,
 } from './pushedNoteHashes';
-import { readNoteTracking, TRACKING_KEY } from './readNoteTracking';
+import {
+    readNoteTracking, type TrackedTarget, TRACKING_KEY,
+} from './readNoteTracking';
 import { renderNoteForTelegram } from './render/renderNoteForTelegram';
 import type { EmbeddedImage } from './render/resolveImageEmbeds';
 import { findTrackingLink, replaceTrackingLinkInFrontmatter } from './replaceTrackingLinkInFrontmatter';
 import { reportSyncError } from './reportSyncError';
-import {
-    deleteTrackedNote, setTrackedNote, type TrackedTarget,
-} from './trackedNotes';
 
 // The retries happen inside the Bot API call with nobody watching, so this is the only place
 // a stalled push shows up as anything other than a long silence.
@@ -44,8 +43,8 @@ function logRateLimit({
 
 type InFlight = { pending: boolean };
 
-// One entry per note currently being pushed. A single Obsidian save emits several inotify
-// events, so without this the same edit would be sent two to four times. This is not a
+// One entry per note currently being pushed. Obsidian saves a note many times while the user
+// types, so without this several pushes of one note would run at once. This is not a
 // debounce — nothing is delayed; concurrent requests for the same note simply collapse
 // into one follow-up run after the current push finishes.
 const inFlight = new Map<string, InFlight>();
@@ -255,7 +254,7 @@ async function pushOnce(files: VaultFileManager, relativePath: string): Promise<
 
     if (result === null) {
         // The note lost its tracking key or vanished between the event and this read.
-        if (deleteTrackedNote(relativePath)) {
+        if (getPushedNoteHash(relativePath) !== undefined) {
             await deletePushedNoteHash(files, relativePath);
             logger.info({ relativePath }, '🚫 Note is no longer tracked, leaving the post as is');
         }
@@ -264,11 +263,8 @@ async function pushOnce(files: VaultFileManager, relativePath: string): Promise<
     }
 
     const {
-        tracked, aliases, content,
+        targets, aliases, content,
     } = result;
-
-    setTrackedNote(tracked);
-
     const storedHash = getPushedNoteHash(relativePath);
 
     const { markdown, media: images } = await renderNoteForTelegram({
@@ -276,7 +272,7 @@ async function pushOnce(files: VaultFileManager, relativePath: string): Promise<
         content,
         aliases,
     });
-    const currentLinks = tracked.targets.map((entry) => entry.link);
+    const currentLinks = targets.map((entry) => entry.link);
     const currentHash = hashRenderedNote({
         markdown,
         media: images,
@@ -311,7 +307,7 @@ async function pushOnce(files: VaultFileManager, relativePath: string): Promise<
     const failures: string[] = [];
     const finalLinks: string[] = [];
 
-    for (const entry of tracked.targets) {
+    for (const entry of targets) {
         try {
             const finalLink = await pushTarget({
                 files,
@@ -329,9 +325,9 @@ async function pushOnce(files: VaultFileManager, relativePath: string): Promise<
     }
 
     if (failures.length > 0) {
-        // No hash is recorded, so the next pass retries this note rather than mistaking it for
-        // one that is already up to date.
-        throw new Error(`${failures.length} of ${tracked.targets.length} targets failed\n${failures.join('\n')}`);
+        // No hash is recorded, so the next edit or start pushes this note again rather than mistaking
+        // it for one that is already up to date.
+        throw new Error(`${failures.length} of ${targets.length} targets failed\n${failures.join('\n')}`);
     }
 
     // Fingerprinted against the links the content actually landed on, which differ from the

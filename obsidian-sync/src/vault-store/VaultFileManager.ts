@@ -371,6 +371,15 @@ export class VaultFileManager {
         paths.forEach((path) => this.memory.forget(path));
     }
 
+    /** Tells the listeners of the store about a change that another program made on the disk. */
+    public reportDiskChange(path: RelativePath, operation: VaultWriteOperation): void {
+        this.notifyChange({
+            path,
+            operation,
+            source: this.source,
+        });
+    }
+
     /**
      * Saves a file that a device sent, with its times. `expectedHash` is `null` for a new file. Fails like `write`.
      */

@@ -8,7 +8,7 @@ import { logger } from '../logger';
 /**
  * Logs a sync failure and mirrors it to the cluster chat.
  *
- * Never throws: a broken alert channel must not take down the watcher, and these are
+ * Never throws: a broken alert channel must not take down the sync, and this is
  * called from event handlers where there is nobody left to catch.
  */
 export async function reportSyncError(context: string, error: unknown): Promise<void> {

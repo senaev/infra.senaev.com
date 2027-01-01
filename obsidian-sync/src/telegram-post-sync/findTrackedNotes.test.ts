@@ -48,10 +48,7 @@ it('reads the links and the aliases of a tracked note', async () => {
     const result = await readNoteTracking(vault.config.files, 'note.md');
 
     expect(result).toMatchObject({
-        tracked: {
-            relativePath: 'note.md',
-            targets: [{ link: 'https://t.me/c/123/4' }],
-        },
+        targets: [{ link: 'https://t.me/c/123/4' }],
         aliases: ['a, b'],
         content,
     });
