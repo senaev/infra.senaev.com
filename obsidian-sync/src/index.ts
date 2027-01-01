@@ -9,6 +9,7 @@ import { ServerIndex } from './sync-server/ServerIndex';
 import { startDiskChecks } from './sync-server/startDiskChecks';
 import { createSyncMetrics } from './sync-server/syncMetrics';
 import { startTelegramPostSyncInBackground } from './telegram-post-sync/startTelegramPostSync';
+import { startFindingLinks } from './vault-store/startFindingLinks';
 import { VaultStore } from './vault-store/VaultStore';
 
 const subscribeShutdown = createShutdownController(
@@ -49,6 +50,10 @@ async function main(): Promise<void> {
     });
 
     subscribeShutdown(() => diskChecks.close());
+
+    const linksSearch = startFindingLinks(store);
+
+    subscribeShutdown(() => linksSearch.close());
 }
 
 // A failure is an unhandled rejection: Node prints it and exits with 1.

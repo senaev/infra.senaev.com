@@ -39,7 +39,7 @@ import type {
     VaultFileList, VaultFileStats, VaultFolderEntry, VaultListedFile,
 } from './VaultFileTree';
 import {
-    type NoteFrontmatter, parseFrontmatterBytes, type VaultMemory,
+    type NoteFrontmatter, type NoteLinks, parseFrontmatterBytes, parseLinksBytes, type VaultMemory,
 } from './VaultMemory';
 import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
@@ -215,6 +215,27 @@ export class VaultFileManager {
         }
 
         return parsed.frontmatter;
+    }
+
+    /**
+     * The links of a note, found once for each version of it. Fails with `not_found` when there is no such note, and
+     * when it is not text.
+     */
+    public async readLinks({ path, execution }: FileTarget): Promise<NoteLinks> {
+        assertPlainPath(path);
+        const remembered = this.memory.getLinks(path);
+
+        if (remembered !== undefined) {
+            return remembered;
+        }
+
+        const bytes = await this.read({
+            path,
+            maxBytes: MAX_FILE_BYTES,
+            execution,
+        });
+
+        return this.memory.getLinks(path) ?? parseLinksBytes(bytes);
     }
 
     /**
