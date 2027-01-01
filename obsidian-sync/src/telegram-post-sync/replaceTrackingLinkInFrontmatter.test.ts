@@ -139,6 +139,23 @@ describe('replaceTrackingLinkInFrontmatter', () => {
         ]);
     });
 
+    it('keeps the line break after a block scalar', async () => {
+        const result = await rewrite([
+            '---',
+            'telegram-post-clone: >-',
+            `  ${CHANNEL_LINK}`,
+            'tags: [travel]',
+            '---',
+        ]);
+
+        expect(result).toEqual([
+            '---',
+            `telegram-post-clone: ${POST_LINK}`,
+            'tags: [travel]',
+            '---',
+        ]);
+    });
+
     it('rewrites the last one of repeated keys, which is the one that is read', async () => {
         const result = await rewrite([
             '---',

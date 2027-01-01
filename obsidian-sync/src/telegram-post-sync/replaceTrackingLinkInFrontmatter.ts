@@ -47,10 +47,12 @@ function findTrackingLink(text: string, link: string): { start: number; end: num
         start,
         end,
     ] = entry.range;
+    // The range of a block scalar (`>-`) includes its last line break, which must stay in the note.
+    const source = yaml.slice(start, end).trimEnd();
 
     return {
         start: yamlStart + start,
-        end: yamlStart + end,
+        end: yamlStart + start + source.length,
     };
 }
 
