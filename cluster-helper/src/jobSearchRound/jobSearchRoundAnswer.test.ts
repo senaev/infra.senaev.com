@@ -4,7 +4,7 @@ import {
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
 import {
-    formatJobSearchRoundAnswer, JOB_SEARCH_ROUND_ANSWER_SCHEMA, parseJobSearchRoundAnswer,
+    formatJobSearchRoundAnswer, JOB_SEARCH_ROUND_ANSWER_SCHEMA, toJobSearchRoundAnswer,
 } from './jobSearchRoundAnswer';
 
 const fullAnswer = {
@@ -30,30 +30,15 @@ const fullAnswer = {
     broken: 'Nothing that only you can fix.',
 };
 
-const fullAnswerJson = JSON.stringify(fullAnswer);
-
-/** Parses the JSON of `value`, as the round would send it. */
-function parse(value: unknown) {
-    const json = JSON.stringify(value);
-
-    return parseJobSearchRoundAnswer(json);
-}
-
-describe('parseJobSearchRoundAnswer', () => {
+describe('toJobSearchRoundAnswer', () => {
     it('reads a full answer', () => {
-        const result = parseJobSearchRoundAnswer(fullAnswerJson);
+        const result = toJobSearchRoundAnswer(fullAnswer);
 
-        expect(result).toEqual({ answer: fullAnswer });
-    });
-
-    it('reads JSON wrapped in a json code block', () => {
-        const result = parseJobSearchRoundAnswer(`\`\`\`json\n${fullAnswerJson}\n\`\`\``);
-
-        expect(result).toEqual({ answer: fullAnswer });
+        expect(result).toEqual(fullAnswer);
     });
 
     it('treats null, empty and missing optional fields as absent', () => {
-        const result = parse({
+        const result = toJobSearchRoundAnswer({
             apply: {
                 title: 'nothing this round',
                 text: 'No new position fits.',
@@ -71,30 +56,28 @@ describe('parseJobSearchRoundAnswer', () => {
         });
 
         expect(result).toEqual({
-            answer: {
-                apply: {
-                    title: 'nothing this round',
-                    text: 'No new position fits.',
-                    link: undefined,
-                    coverLetter: undefined,
-                },
-                followUps: [],
-                improveFramework: {
-                    title: 'nothing',
-                    text: 'No change.',
-                    proposedText: undefined,
-                },
-                improveChances: {
-                    title: 'practice live coding',
-                    text: 'Company B asks for it.',
-                },
-                broken: undefined,
+            apply: {
+                title: 'nothing this round',
+                text: 'No new position fits.',
+                link: undefined,
+                coverLetter: undefined,
             },
+            followUps: [],
+            improveFramework: {
+                title: 'nothing',
+                text: 'No change.',
+                proposedText: undefined,
+            },
+            improveChances: {
+                title: 'practice live coding',
+                text: 'Company B asks for it.',
+            },
+            broken: undefined,
         });
     });
 
     it('refuses a follow-up in the old object format', () => {
-        const result = parse({
+        const answer = {
             ...fullAnswer,
             followUps: [
                 {
@@ -102,13 +85,13 @@ describe('parseJobSearchRoundAnswer', () => {
                     text: 'Check your email.',
                 },
             ],
-        });
+        };
 
-        expect(result).toEqual({ error: 'each item of "followUps" must be a non-empty string' });
+        expect(() => toJobSearchRoundAnswer(answer)).toThrow('each item of "followUps" must be a non-empty string');
     });
 
     it('ignores a referral and a follow-up note from an answer in the old format', () => {
-        const result = parse({
+        const result = toJobSearchRoundAnswer({
             ...fullAnswer,
             followUpNote: '[[Career opportunities in Company C]] waits for the company.',
             apply: {
@@ -120,15 +103,11 @@ describe('parseJobSearchRoundAnswer', () => {
             },
         });
 
-        expect(result).toEqual({ answer: fullAnswer });
+        expect(result).toEqual(fullAnswer);
     });
 
-    it('refuses text that is not JSON, with the position but without the text', () => {
-        const markdown = parseJobSearchRoundAnswer('Company A: apply');
-        const trailingComma = parseJobSearchRoundAnswer('{"apply": {"title": "Company A",\n  },\n}');
-
-        expect(markdown).toEqual({ error: 'the answer is not JSON' });
-        expect(trailingComma).toEqual({ error: 'the answer is not JSON at position 35 (line 2 column 3)' });
+    it('refuses a value that is not an object', () => {
+        expect(() => toJobSearchRoundAnswer([])).toThrow('the answer must be a JSON object');
     });
 
     it('gives the CLI a strict schema with every field of the answer', () => {
@@ -140,33 +119,27 @@ describe('parseJobSearchRoundAnswer', () => {
     });
 
     it('names the missing field', () => {
-        const result = parse({
+        const answer = {
             ...fullAnswer,
             improveChances: { title: 'x' },
-        });
+        };
 
-        expect(result).toEqual({ error: '"text" must be a non-empty string' });
+        expect(() => toJobSearchRoundAnswer(answer)).toThrow('"text" must be a non-empty string');
     });
 
     it('refuses a follow-up list that is not an array', () => {
-        const result = parse({
+        const answer = {
             ...fullAnswer,
             followUps: 'none',
-        });
+        };
 
-        expect(result).toEqual({ error: '"followUps" must be an array' });
+        expect(() => toJobSearchRoundAnswer(answer)).toThrow('"followUps" must be an array');
     });
 });
 
 describe('formatJobSearchRoundAnswer', () => {
     it('renders every part in order, with drafts in quotes and follow-ups as a list', () => {
-        const parsed = parseJobSearchRoundAnswer(fullAnswerJson);
-
-        if (!('answer' in parsed)) {
-            throw new Error(parsed.error);
-        }
-
-        const text = formatJobSearchRoundAnswer(parsed.answer, {
+        const text = formatJobSearchRoundAnswer(fullAnswer, {
             date: '2026-12-04',
             time: '04:00',
             engine: 'Claude Code',

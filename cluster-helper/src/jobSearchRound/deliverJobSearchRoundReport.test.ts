@@ -2,7 +2,7 @@ import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { createJobSearchRoundMessage, deliverJobSearchRoundReport } from './deliverJobSearchRoundReport';
+import { deliverJobSearchRoundReport } from './deliverJobSearchRoundReport';
 
 vi.mock('../logger', () => {
     return {
@@ -31,52 +31,6 @@ const report = {
 beforeEach(() => {
     sendTelegramMessage.mockReset().mockResolvedValue({ message_id: 1 });
     addToRecommendationsLog.mockReset().mockResolvedValue(undefined);
-});
-
-const RUN = {
-    date: '2026-11-25',
-    time: '04:00',
-    engine: 'Claude Code',
-} as const;
-
-describe('createJobSearchRoundMessage', () => {
-    it('formats the JSON answer', () => {
-        const answer = JSON.stringify({
-            apply: {
-                title: 'nothing this round',
-                text: 'No new position fits.',
-            },
-            improveFramework: {
-                title: 'nothing',
-                text: 'No change.',
-            },
-            improveChances: {
-                title: 'practice live coding',
-                text: 'Company B asks for it.',
-            },
-        });
-        const message = createJobSearchRoundMessage(answer, RUN);
-        const paragraphs = message.split('\n\n');
-
-        expect(paragraphs).toEqual([
-            '**Job search round, 2026-11-25 (Claude Code)**',
-            '### Apply: nothing this round',
-            'No new position fits.',
-            '### Follow up',
-            'Nothing is due in the next three days.',
-            '### Improve the framework: nothing',
-            'No change.',
-            '### Improve my chances: practice live coding',
-            'Company B asks for it.',
-            'Details: LLM Work Log, 2026-11-25 04:00 UTC',
-        ]);
-    });
-
-    it('keeps an answer that is not the JSON, after a warning', () => {
-        const message = createJobSearchRoundMessage('**Job search round, 2026-11-25**', RUN);
-
-        expect(message).toBe('⚠️ The round in Claude Code didn\'t answer with the structured JSON (the answer is not JSON), so this is its answer as it came.\n\n**Job search round, 2026-11-25**');
-    });
 });
 
 describe('deliverJobSearchRoundReport', () => {
