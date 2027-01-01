@@ -1,7 +1,9 @@
 # Build and deployment
 
-`deploy.yml`: checks → build/publish affected images → sync provisioning →
-`helm upgrade --install --wait`. PRs only check/build; failures block deployment.
+`deploy.yml`: checks, and at the same time builds of the affected images, published as `next` →
+one job (`scripts/ci-deploy.sh`) that publishes them as `latest`, syncs provisioning, runs
+`helm upgrade --install --wait` and restarts the affected workloads together
+(`provisioning/control-plane/deploy-charts.sh`). PRs only check/build; failures block deployment.
 Runs are serialized and compare against the last successful deployment, retaining
 queued changes. Superseded revisions cannot deploy. First run, missing history
 or manual dispatch rebuilds/applies everything.

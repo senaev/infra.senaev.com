@@ -15,6 +15,8 @@ SHARED_CHART_FILES = {
     "provisioning/helm/global-values.yaml",
     "provisioning/helm/shared-templates/_internal-mtls.tpl",
     "provisioning/control-plane/upgrade-namespace.sh",
+    "provisioning/control-plane/deploy-charts.sh",
+    "scripts/ci-deploy.sh",
 }
 
 

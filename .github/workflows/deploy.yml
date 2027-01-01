@@ -49,8 +49,10 @@ jobs:
           echo "charts=$(jq -c .charts <<< "$plan")" >> "$GITHUB_OUTPUT"
           echo "$plan" | jq .
 
+  # Runs together with the checks and publishes only the tag `next`, which no workload uses.
+  # The deploy job turns it into `latest` after the checks passed.
   build:
-    needs: [check, plan]
+    needs: plan
     if: needs.plan.outputs.builds != '[]'
     strategy:
       fail-fast: false
@@ -71,7 +73,7 @@ jobs:
     secrets:
       TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
 
-  sync-provisioning:
+  deploy:
     needs: [check, plan, build]
     if: >-
       always() && github.event_name != 'pull_request' &&
@@ -83,100 +85,47 @@ jobs:
     environment: production
     permissions:
       contents: read
+      packages: write
       actions: write
     steps:
       - uses: actions/checkout@v5
-      - name: Check that no newer commit replaced this revision
-        id: superseded
+      - name: Check if a newer commit replaced this revision
+        id: run
         env:
           GH_TOKEN: ${{ github.token }}
+        # Two commands: a failed check must stop the job, and `echo "$(…)"` would hide the failure.
         run: |
-          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)
-          if [[ "$current" != "$GITHUB_SHA" ]]; then
-            echo "superseded=true" >> "$GITHUB_OUTPUT"
-          fi
+          replaced=$(scripts/ci-is-run-replaced.sh)
+          echo "replaced=$replaced" >> "$GITHUB_OUTPUT"
       - name: Notify Telegram
-        if: steps.superseded.outputs.superseded == 'true'
+        if: steps.run.outputs.replaced == 'true'
         uses: ./.github/actions/notify-telegram
         with:
           bot_token: ${{ secrets.TG_BOT_TOKEN }}
           status: skipped
           title: Deploy replaced by a newer commit, the next deploy includes its changes
-      - name: Skip this run before changing the server
-        if: steps.superseded.outputs.superseded == 'true'
+      - name: Cancel this run before changing the server
+        if: steps.run.outputs.replaced == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run cancel "$GITHUB_RUN_ID"
-          # GitHub stops the job during this wait. If it does not, fail so nothing is synced.
-          sleep 300
-          exit 1
-      - name: Sync this revision after all images are published
-        uses: burnett01/rsync-deployments@9.0.0
+        run: scripts/ci-cancel-run.sh
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
         with:
-          switches: -avzr --delete
-          path: provisioning/
-          remote_path: /k3s-cluster/provisioning/
-          remote_host: senaev.com
-          remote_user: root
-          remote_key: ${{ secrets.REMOTE_SSH_KEY }}
-
-  deploy:
-    needs: [plan, sync-provisioning]
-    if: always() && needs.sync-provisioning.result == 'success'
-    runs-on: ubuntu-latest
-    environment: production
-    strategy:
-      fail-fast: false
-      # Controllers/webhooks must finish upgrading before dependent charts apply.
-      max-parallel: 1
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.charts) }}
-    steps:
-      - uses: actions/checkout@v5
-      - name: Create or update releases and refresh rebuilt images
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the images, sync provisioning and upgrade the charts
+        id: deploy
         env:
-          BUILT_IMAGES: ${{ needs.plan.outputs.builds }}
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: senaev.com
-          username: root
-          key: ${{ secrets.REMOTE_SSH_KEY }}
-          envs: BUILT_IMAGES
-          script: |
-            set -e
-            # One failed chart must not block the others of the namespace: a crash-looping
-            # otel-gateway once stopped the vm-stack upgrade, which was running behind it.
-            # The job still fails at the end, and nothing is restarted after a failure.
-            failed=""
-            for chart in ${{ join(matrix.charts, ' ') }}; do
-              if ! /k3s-cluster/provisioning/control-plane/upgrade-namespace.sh "$chart" ${{ matrix.namespace }} --wait --timeout 300s; then
-                echo "❌ Helm upgrade of $chart failed, continuing with the other charts"
-                failed="$failed $chart"
-              fi
-            done
-            if [ -n "$failed" ]; then
-              echo "❌ Failed charts:$failed"
-              exit 1
-            fi
-            # Helm has created any new workloads. Refresh only those using rebuilt
-            # latest images; chart-only changes need no additional restart.
-            resources=$(kubectl -n ${{ matrix.namespace }} get deployments,statefulsets,daemonsets -o json)
-            workloads=$(printf '%s' "$resources" | jq -r --argjson builds "$BUILT_IMAGES" '
-                [$builds[].repository + ":latest"] as $images |
-                .items[] | select(any((.spec.template.spec.containers + (.spec.template.spec.initContainers // []))[];
-                  .image as $image | $images | index($image))) |
-                (.kind | ascii_downcase) + "/" + .metadata.name')
-            printf '%s\n' "$workloads" | while IFS= read -r workload; do
-              [ -n "$workload" ] || continue
-              kubectl -n ${{ matrix.namespace }} rollout restart "$workload"
-              kubectl -n ${{ matrix.namespace }} rollout status "$workload" --timeout=180s
-            done
+          PLAN: '{"builds":${{ needs.plan.outputs.builds }},"charts":${{ needs.plan.outputs.charts }}}'
+          SSH_KEY: ${{ secrets.REMOTE_SSH_KEY }}
+        run: scripts/ci-deploy.sh
       - name: Notify Telegram
-        if: always()
+        if: always() && steps.run.outputs.replaced != 'true'
         uses: ./.github/actions/notify-telegram
         with:
           bot_token: ${{ secrets.TG_BOT_TOKEN }}
           status: ${{ job.status }}
-          title: Helm namespace ${{ matrix.namespace }}
+          title: Helm namespaces ${{ join(fromJSON(needs.plan.outputs.charts).*.namespace, ', ') }}
           link_text: deployed

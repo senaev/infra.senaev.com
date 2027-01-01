@@ -19,8 +19,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: "**/package-lock.json"
+          package-manager-cache: false
 
       # code-tools searches with ripgrep, as it does in the code-tools image. Downloaded from the
       # GitHub release, not apt: an Ubuntu mirror outage blocked every check on 2026-11-11.
@@ -39,7 +38,18 @@ jobs:
 
       # Typed linting, tsc and the tests all resolve each package's own imports, so every
       # package needs its dependencies present. There is no workspace hoisting to rely on.
+      # The installed folders are cached until a lockfile, the Node.js version or the script changes.
+      - name: Restore the installed dependencies
+        id: dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            */node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'scripts/ci-all.sh', 'package-lock.json', '*/package-lock.json') }}
+
       - name: Install the shared toolchain and package dependencies
+        if: steps.dependencies.outputs.cache-hit != 'true'
         run: npm run ci:all
 
       # One step, the same command the pre-push hook runs, so local and CI cannot drift.
