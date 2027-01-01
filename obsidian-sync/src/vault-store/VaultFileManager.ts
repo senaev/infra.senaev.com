@@ -12,6 +12,7 @@ import {
 } from 'senaev-utils/src/files/rootRelativePath';
 import { withExclusiveFileWrites, withSharedFileRead } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import type { SyncFile } from 'senaev-utils/src/obsidianSync/SyncApi';
+import { isSyncedFile } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
@@ -131,9 +132,10 @@ export class VaultFileManager {
     private readonly fileCache: VaultFileMemoryCache;
     private readonly metrics: VaultStoreMetrics;
     private readonly notifyChange: (change: VaultChange) => void;
+    private readonly notifyDiskDifference: VoidFunction;
 
     public constructor({
-        root, source, index, fileCache, metrics, notifyChange,
+        root, source, index, fileCache, metrics, notifyChange, notifyDiskDifference,
     }: {
         root: AbsolutePath;
         source: VaultSource;
@@ -141,6 +143,7 @@ export class VaultFileManager {
         fileCache: VaultFileMemoryCache;
         metrics: VaultStoreMetrics;
         notifyChange: (change: VaultChange) => void;
+        notifyDiskDifference: VoidFunction;
     }) {
         this.root = root;
         this.source = source;
@@ -148,6 +151,7 @@ export class VaultFileManager {
         this.fileCache = fileCache;
         this.metrics = metrics;
         this.notifyChange = notifyChange;
+        this.notifyDiskDifference = notifyDiskDifference;
     }
 
     /**
@@ -196,13 +200,19 @@ export class VaultFileManager {
         const part = await this.readExistingFile({
             path,
             execution,
-            run: (absolutePath) => readFilePart({
-                absolutePath,
-                offset,
-                length,
-                maxBytes,
-                execution,
-            }),
+            run: async (absolutePath) => {
+                const filePart = await readFilePart({
+                    absolutePath,
+                    offset,
+                    length,
+                    maxBytes,
+                    execution,
+                });
+
+                this.compareWithIndex(path, filePart.hash);
+
+                return filePart;
+            },
         });
 
         this.reportDiskRead(part.size, startedAt);
@@ -458,7 +468,12 @@ export class VaultFileManager {
             path,
             execution,
             run: async (absolutePath) => {
-                const currentBytes = await readFileBytes(absolutePath, execution, maxBytes);
+                const currentBytes = await this.readWholeFile({
+                    path,
+                    absolutePath,
+                    execution,
+                    maxBytes,
+                });
 
                 // Under the lock: after it, these bytes could replace newer ones of a write.
                 this.fileCache.remember(path, currentBytes);
@@ -470,6 +485,27 @@ export class VaultFileManager {
         this.reportDiskRead(bytes.byteLength, startedAt);
 
         return bytes;
+    }
+
+    private async readWholeFile({
+        path, absolutePath, execution, maxBytes,
+    }: FileTarget & { absolutePath: AbsolutePath; maxBytes: Bytes }): Promise<Buffer> {
+        const bytes = await readFileBytes(absolutePath, execution, maxBytes);
+        const hash = hashBytes(bytes);
+
+        this.compareWithIndex(path, hash);
+
+        return bytes;
+    }
+
+    /** `hash` is of the file on the disk, `null` when it is missing. */
+    private compareWithIndex(path: RelativePath, hash: Sha256Hash | null): void {
+        const entry = this.index.getRow(path)?.entry;
+        const expectedHash = entry?.type === 'file' ? entry.hash : null;
+
+        if (hash !== expectedHash && isSyncedFile(path)) {
+            this.notifyDiskDifference();
+        }
     }
 
     /** Like `withExistingFile`, while no other command writes the file. */
@@ -501,6 +537,7 @@ export class VaultFileManager {
         } catch (error) {
             execution.throwIfAborted();
             if (isNotFoundError(error)) {
+                this.compareWithIndex(path, null);
                 throw new CommandError('not_found', 'File does not exist');
             }
 
@@ -521,7 +558,12 @@ export class VaultFileManager {
                 return {
                     absolutePath: currentPath,
                     stats: currentStats,
-                    bytes: this.fileCache.get(path) ?? await readFileBytes(currentPath, execution, Infinity),
+                    bytes: this.fileCache.get(path) ?? await this.readWholeFile({
+                        path,
+                        absolutePath: currentPath,
+                        execution,
+                        maxBytes: Infinity,
+                    }),
                 };
             },
         });

@@ -207,7 +207,7 @@ without an alert.
 ## When the server loses data
 
 The server compares its files with the index, by hash: all of them at start and every hour, and one file at
-each read from the disk. Every difference is logged with the hashes and the times, and raises an alert.
+each read from the disk. If that one file differs, all files are checked at once. Every difference is logged with the hashes and the times, and raises an alert.
 
 | Difference | What happens |
 | --- | --- |

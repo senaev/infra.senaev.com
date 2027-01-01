@@ -5,7 +5,7 @@ import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
 import { logger } from '../logger';
-import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import type { VaultStore } from '../vault-store/VaultStore';
 
 import { checkDisk } from './checkDisk';
 import type { ServerIndex } from './ServerIndex';
@@ -19,14 +19,38 @@ type DiskChecks = {
     close: () => Promise<void>;
 };
 
-/** Checks the disk at once and then every hour. After a failure it tries again soon. */
+type DiskDifferencesSource = Pick<VaultStore, 'onDiskDifference'>;
+
+/** Resolves after `delay`, or at once when a feature finds a difference on the disk. */
+async function waitForNextCheck({
+    store, delay, signal,
+}: {
+    store: DiskDifferencesSource;
+    delay: Milliseconds;
+    signal: AbortSignal;
+}): Promise<void> {
+    const found = new AbortController();
+    const unsubscribe = store.onDiskDifference(() => found.abort());
+    const waitingSignal = AbortSignal.any([
+        signal,
+        found.signal,
+    ]);
+
+    await abortableTimeout(delay, waitingSignal);
+    unsubscribe();
+}
+
+/**
+ * Checks the disk at once, then every hour, and when a feature finds a difference. After a failure it tries again soon.
+ */
 export function startDiskChecks({
-    index, files, metrics,
+    index, store, metrics,
 }: {
     index: ServerIndex;
-    files: VaultFileManager;
+    store: DiskDifferencesSource & Pick<VaultStore, 'createFileManagerForSource'>;
     metrics: Pick<SyncMetrics, 'recordDiskCheck' | 'recordFailedDiskCheck'>;
 }): DiskChecks {
+    const files = store.createFileManagerForSource('sync');
     const controller = new AbortController();
     const { signal } = controller;
     const execution = createCommandExecution({ signal });
@@ -65,7 +89,11 @@ export function startDiskChecks({
         while (!signal.aborted) {
             const delay = await check();
 
-            await abortableTimeout(delay, signal);
+            await waitForNextCheck({
+                store,
+                delay,
+                signal,
+            });
         }
     };
 
