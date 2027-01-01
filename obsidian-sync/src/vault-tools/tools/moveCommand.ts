@@ -5,10 +5,9 @@ import { type FileDiff } from 'senaev-utils/src/files/createFileDiff';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 
+import { assertByteHash, hashBytes } from '../../vault-store/fileBytes';
 import type { VaultWrite } from '../../vault-store/VaultFileManager';
-import {
-    assertByteHash, assertFilePath, hashBytes,
-} from '../access/vaultFiles';
+import { assertFilePath } from '../access/vaultFiles';
 import { readVaultNotes, type VaultNotes } from '../access/readVaultNotes';
 import {
     assertNotePath, isNotePath, normalizeVaultPath,

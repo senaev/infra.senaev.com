@@ -7,7 +7,7 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { ServerIndex } from '../sync-server/ServerIndex';
+import { ServerIndex } from '../vault-store/ServerIndex';
 import { createSyncMetrics, type SyncMetrics } from '../sync-server/syncMetrics';
 import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';

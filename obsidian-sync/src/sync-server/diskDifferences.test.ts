@@ -7,10 +7,10 @@ import {
 } from 'vitest';
 
 import { logger } from '../logger';
+import { type ServerDiskEntry, ServerIndex } from '../vault-store/ServerIndex';
 
 import { acceptDiskDifferences } from './acceptDiskDifferences';
 import { findDiskDifferences } from './findDiskDifferences';
-import { type ServerDiskEntry, ServerIndex } from './ServerIndex';
 
 vi.mock('../logger', () => {
     return {

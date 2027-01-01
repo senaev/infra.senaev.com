@@ -28,12 +28,11 @@ import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSin
 
 import {
     saveDeletionToIndex, saveFolderDeletionToIndex, saveNewFolderToIndex, saveWrittenFileToIndex,
-} from '../sync-server/saveWriteToIndex';
-import type { ServerIndex } from '../sync-server/ServerIndex';
+} from './saveWriteToIndex';
+import type { ServerIndex } from './ServerIndex';
 import {
     assertByteHash, hashBytes, readFileBytes,
-} from '../vault-tools/access/vaultFiles';
-
+} from './fileBytes';
 import { type FilePart, readFilePart } from './readFilePart';
 import type {
     VaultFileList, VaultFileStats, VaultFolderEntry, VaultListedFile,

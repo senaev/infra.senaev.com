@@ -4,8 +4,7 @@ import type {
 } from 'senaev-utils/src/obsidianSync/SyncApi';
 
 import type { VaultDeviceTimes, VaultFileManager } from '../vault-store/VaultFileManager';
-
-import type { ServerIndex } from './ServerIndex';
+import type { ServerIndex } from '../vault-store/ServerIndex';
 
 export type DeviceChange =
     | { type: 'file'; content: Uint8Array; times: VaultDeviceTimes }

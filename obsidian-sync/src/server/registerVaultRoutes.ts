@@ -3,7 +3,7 @@ import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/cre
 
 import type { DiaryTrackingItemsMessageWatch } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { createShortLinksStore } from '../short-links/shortLinksStore';
-import type { ServerIndex } from '../sync-server/ServerIndex';
+import type { ServerIndex } from '../vault-store/ServerIndex';
 import type { SyncMetrics } from '../sync-server/syncMetrics';
 import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';

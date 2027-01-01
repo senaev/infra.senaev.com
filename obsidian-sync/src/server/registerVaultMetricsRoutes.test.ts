@@ -6,7 +6,7 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { logger } from '../logger';
-import { ServerIndex } from '../sync-server/ServerIndex';
+import { ServerIndex } from '../vault-store/ServerIndex';
 import { createSyncMetrics } from '../sync-server/syncMetrics';
 import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';

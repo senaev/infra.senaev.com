@@ -1,8 +1,8 @@
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 
 import { logger } from '../logger';
-import type { ServerIndex } from '../sync-server/ServerIndex';
 
+import type { ServerIndex } from './ServerIndex';
 import { VaultFileManager, type VaultChange } from './VaultFileManager';
 import { VaultMemory } from './VaultMemory';
 import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';

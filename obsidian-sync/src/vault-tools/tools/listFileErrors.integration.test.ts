@@ -5,7 +5,7 @@ import {
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import * as vaultFiles from '../access/vaultFiles';
+import * as vaultFiles from '../../vault-store/fileBytes';
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
 
 import { listTool } from './listTool';

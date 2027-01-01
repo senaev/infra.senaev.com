@@ -16,7 +16,7 @@ import {
 
 import { OBSIDIAN_VAULT_PATH } from '../env';
 import { logger } from '../logger';
-import { ServerIndex } from '../sync-server/ServerIndex';
+import { ServerIndex } from '../vault-store/ServerIndex';
 import { createSyncMetrics } from '../sync-server/syncMetrics';
 import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 

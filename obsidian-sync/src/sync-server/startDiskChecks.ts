@@ -6,9 +6,9 @@ import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSin
 
 import { logger } from '../logger';
 import type { VaultStore } from '../vault-store/VaultStore';
+import type { ServerIndex } from '../vault-store/ServerIndex';
 
 import { checkDisk } from './checkDisk';
-import type { ServerIndex } from './ServerIndex';
 import type { SyncMetrics } from './syncMetrics';
 
 /** A check of the vault takes about 13 seconds on the server. */

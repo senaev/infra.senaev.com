@@ -6,7 +6,7 @@ import {
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
-import { hashBytes } from '../access/vaultFiles';
+import { hashBytes } from '../../vault-store/fileBytes';
 import { transactionsDatabase } from '../sqlite/test-utils/transactionsDatabase.test-util';
 
 import { sqliteQueryTool } from './sqliteQueryTool';

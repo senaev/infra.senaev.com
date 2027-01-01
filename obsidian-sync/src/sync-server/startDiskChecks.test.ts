@@ -3,9 +3,9 @@ import {
 } from 'vitest';
 
 import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
+import { ServerIndex } from '../vault-store/ServerIndex';
 
 import { checkDisk } from './checkDisk';
-import { ServerIndex } from './ServerIndex';
 import { startDiskChecks } from './startDiskChecks';
 import { createSyncMetrics, type SyncMetrics } from './syncMetrics';
 

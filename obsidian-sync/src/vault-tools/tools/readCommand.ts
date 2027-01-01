@@ -4,9 +4,8 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_FILE_BYTES, MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
-import {
-    assertFilePath, decodeText, hashBytes,
-} from '../access/vaultFiles';
+import { hashBytes } from '../../vault-store/fileBytes';
+import { assertFilePath, decodeText } from '../access/vaultFiles';
 import { normalizeVaultPath, isNotePath } from '../access/vaultAccess';
 import { walkVault } from '../access/walkVault';
 import { splitNote } from '../markdown/frontmatter';

@@ -7,12 +7,12 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import type { VaultFileManager, VaultWrite } from '../vault-store/VaultFileManager';
-import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
+import { checkDisk } from '../sync-server/checkDisk';
+import type { DiskDifference } from '../sync-server/findDiskDifferences';
 
-import { checkDisk } from './checkDisk';
-import type { DiskDifference } from './findDiskDifferences';
+import { VaultStore } from './VaultStore';
+import type { VaultFileManager, VaultWrite } from './VaultFileManager';
 import { ServerIndex } from './ServerIndex';
 
 const mocks = vi.hoisted(() => {

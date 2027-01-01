@@ -11,9 +11,9 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
+import { hashBytes } from './fileBytes';
 import type { VaultChange, VaultWrite } from './VaultFileManager';
 
 vi.mock('../logger', () => {

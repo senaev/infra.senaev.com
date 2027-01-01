@@ -1,9 +1,9 @@
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import { logger } from '../logger';
+import type { ServerDiskEntry, ServerIndex } from '../vault-store/ServerIndex';
 
 import type { DiskDifference, DiskDifferenceKind } from './findDiskDifferences';
-import type { ServerDiskEntry, ServerIndex } from './ServerIndex';
 
 const MESSAGES: Record<DiskDifferenceKind, string> = {
     missing: '⚠️ Lost from the disk, the devices must send it again',

@@ -3,8 +3,7 @@ import { isSyncedFile, isSyncedFolder } from 'senaev-utils/src/obsidianSync/sync
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
-
-import type { ServerDiskEntry, ServerIndexEntry } from './ServerIndex';
+import type { ServerDiskEntry, ServerIndexEntry } from '../vault-store/ServerIndex';
 
 /**
  * Every synced file and folder of the vault. A file with the size and the modification time of its known entry is not

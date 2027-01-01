@@ -13,10 +13,10 @@ import {
 import { VaultStore } from '../vault-store/VaultStore';
 import type { VaultWriteOperation } from '../vault-store/vaultStoreMetrics';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
+import { ServerIndex } from '../vault-store/ServerIndex';
 
 import { checkDisk } from './checkDisk';
 import type { DiskDifference } from './findDiskDifferences';
-import { ServerIndex } from './ServerIndex';
 
 vi.mock('../logger', () => {
     return {
