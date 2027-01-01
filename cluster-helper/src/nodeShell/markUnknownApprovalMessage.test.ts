@@ -26,12 +26,8 @@ const edit = vi.mocked(editTelegramMessage);
 
 const MESSAGE = {
     message_id: 7,
-    chat: {
-        id: 42,
-        type: 'private',
-    },
     text: 'Command for hetzner',
-} as const;
+};
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -39,19 +35,37 @@ beforeEach(() => {
 
 describe('markUnknownApprovalMessage', () => {
     it('keeps the text, removes the buttons and adds the unknown request outcome', async () => {
-        await markUnknownApprovalMessage(MESSAGE);
+        await markUnknownApprovalMessage({
+            chatId: '42',
+            message: MESSAGE,
+        });
 
         expect(edit).toHaveBeenCalledWith({
             chatId: '42',
             messageId: 7,
-            text: expect.stringMatching(/^Command for hetzner[\s\S]*👻 Unknown request: .*Nothing ran/u),
+            text: expect.stringMatching(/^Command for hetzner[\s\S]*👻 Unknown request: .*check on the node whether it ran/u),
             replyMarkup: { inline_keyboard: [] },
             token: 'token',
         });
     });
 
-    it('logs and does nothing when Telegram sent no message', async () => {
-        await markUnknownApprovalMessage(undefined);
+    it.each([
+        [
+            'no message_id',
+            { text: 'Command' },
+        ],
+        [
+            'a text that is not a string',
+            {
+                message_id: 7,
+                text: 42,
+            },
+        ],
+    ])('logs and edits nothing for a message with %s', async (_name, message) => {
+        await markUnknownApprovalMessage({
+            chatId: '42',
+            message,
+        });
 
         expect(edit).not.toHaveBeenCalled();
         expect(logger.warn).toHaveBeenCalled();
@@ -60,7 +74,10 @@ describe('markUnknownApprovalMessage', () => {
     it('logs a failed edit instead of throwing', async () => {
         edit.mockRejectedValueOnce(new Error('Bad Request'));
 
-        await markUnknownApprovalMessage(MESSAGE);
+        await markUnknownApprovalMessage({
+            chatId: '42',
+            message: MESSAGE,
+        });
 
         expect(logger.error).toHaveBeenCalled();
     });

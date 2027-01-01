@@ -66,9 +66,7 @@ export async function processTelegramWebhookData({
 
         if (chatIdStr === TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID) {
             logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in owner direct message chat');
-            const {
-                id, data, message: buttonMessage,
-            } = callback_query as unknown as TelegramCallbackQuery;
+            const { id, data } = callback_query as unknown as TelegramCallbackQuery;
 
             if (isDiaryTrackingItemButton(data)) {
                 await diaryTrackingItemsReminder.pressButton({
@@ -86,7 +84,10 @@ export async function processTelegramWebhookData({
                 });
 
                 if (approval !== undefined && nodeCommandRequests.decide(approval.requestId, approval.decision) === 'not_found') {
-                    await markUnknownApprovalMessage(buttonMessage);
+                    await markUnknownApprovalMessage({
+                        chatId: chatIdStr,
+                        message: callbackMessage,
+                    });
                 }
 
                 return;
