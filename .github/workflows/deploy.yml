@@ -93,7 +93,10 @@ jobs:
         id: run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "replaced=$(scripts/ci-is-run-replaced.sh)" >> "$GITHUB_OUTPUT"
+        # Two commands: a failed check must stop the job, and `echo "$(…)"` would hide the failure.
+        run: |
+          replaced=$(scripts/ci-is-run-replaced.sh)
+          echo "replaced=$replaced" >> "$GITHUB_OUTPUT"
       - name: Notify Telegram
         if: steps.run.outputs.replaced == 'true'
         uses: ./.github/actions/notify-telegram
