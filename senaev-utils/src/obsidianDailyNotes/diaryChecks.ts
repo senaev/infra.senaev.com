@@ -10,6 +10,13 @@ import {
     type ReminderNote, expandReminderHeading, noteName,
 } from './dailyReminders';
 import { ruleOccursOn } from './ruleOccursOn';
+import {
+    DIARY_TRACKING_HEADING_PROPERTY as HEADING_PROPERTY,
+    DIARY_TRACKING_LABEL_PROPERTY as LABEL_PROPERTY,
+    DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY,
+    DIARY_TRACKING_SCHEDULE_PROPERTY as SCHEDULE_PROPERTY,
+    DIARY_TRACKING_SECTION_PROPERTY as SECTION_PROPERTY,
+} from './diaryTrackingSettings';
 
 export type DiaryCheckSection = 'morning' | 'day' | 'evening';
 
@@ -18,11 +25,11 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
  *
  * ```yaml
  * diary_check: cold_shower         # the name: the daily note keeps it in `diary_check-cold_shower`
- * diary_check-section: morning     # morning, day or evening: where the daily note shows it
- * diary_check-order: 10            # optional: lower first, then the habits without an order
- * diary_check-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
- * diary_check-label: Call Mom      # optional: the text shown; the name of the note without it
- * diary_check-heading: "{{day}}"   # optional: the link opens this heading of the note
+ * diary_tracking-section: morning  # morning, day or evening: where the daily note shows it
+ * diary_tracking-order: 10         # optional: lower first, then the habits without an order
+ * diary_tracking-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
+ * diary_tracking-label: Call Mom   # optional: the text shown; the name of the note without it
+ * diary_tracking-heading: "{{day}}"  # optional: the link opens this heading of the note
  * ```
  *
  * To stop a habit, end its schedule with `UNTIL` (`FREQ=DAILY;UNTIL=20270101`): new daily notes no
@@ -40,7 +47,7 @@ export type DiaryCheck = {
     /** The frontmatter property of the daily note that keeps the value, e.g. `diary_check-cold_shower`. */
     property: string;
     section: DiaryCheckSection;
-    /** What the daily note shows: `diary_check-label`, or the name of the defining note. */
+    /** What the daily note shows: `diary_tracking-label`, or the name of the defining note. */
     label: string;
     /** A recurrence rule (RRULE), or `null` for every day. */
     schedule: string | null;
@@ -52,20 +59,9 @@ export type DiaryCheck = {
 export type DiaryCheckValue = boolean | null;
 
 const HABIT_PROPERTY = 'diary_check';
-const SECTION_PROPERTY = 'diary_check-section';
-const ORDER_PROPERTY = 'diary_check-order';
-const SCHEDULE_PROPERTY = 'diary_check-schedule';
-const LABEL_PROPERTY = 'diary_check-label';
-const HEADING_PROPERTY = 'diary_check-heading';
 
-/** The settings of a check, which no check name may repeat: `diary_check-order` must stay a setting. */
-const SETTINGS: readonly string[] = [
-    SECTION_PROPERTY,
-    ORDER_PROPERTY,
-    SCHEDULE_PROPERTY,
-    LABEL_PROPERTY,
-    HEADING_PROPERTY,
-];
+/** The settings of a check with its own prefix, which no check name may repeat: none, all are shared. */
+const SETTINGS: readonly string[] = [];
 
 /** In the order of a day: the order in which a new daily note lists the properties. */
 export const DIARY_CHECK_SECTIONS: readonly DiaryCheckSection[] = [

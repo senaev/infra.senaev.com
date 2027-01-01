@@ -17,7 +17,7 @@ const SHOWER = {
     path: 'habits/Shower.md',
     frontmatter: {
         diary_check: 'shower',
-        'diary_check-section': 'morning',
+        'diary_tracking-section': 'morning',
     },
 };
 
@@ -138,7 +138,7 @@ describe('properties of a new daily note', () => {
             path: 'habits/Journal.md',
             frontmatter: {
                 diary_check: 'journal',
-                'diary_check-section': 'evening',
+                'diary_tracking-section': 'evening',
             },
         },
         SHOWER,
@@ -146,8 +146,8 @@ describe('properties of a new daily note', () => {
             path: 'habits/Old.md',
             frontmatter: {
                 diary_check: 'old',
-                'diary_check-section': 'evening',
-                'diary_check-schedule': 'FREQ=DAILY;UNTIL=20261212',
+                'diary_tracking-section': 'evening',
+                'diary_tracking-schedule': 'FREQ=DAILY;UNTIL=20261212',
             },
         },
         {
@@ -168,14 +168,14 @@ describe('properties of a new daily note', () => {
                 path: 'scores/Stress.md',
                 frontmatter: {
                     diary_score: 'stress',
-                    'diary_score-order': 2,
+                    'diary_tracking-order': 2,
                 },
             },
             {
                 path: 'scores/Feel.md',
                 frontmatter: {
                     diary_score: 'how_i_feel',
-                    'diary_score-order': 1,
+                    'diary_tracking-order': 1,
                 },
             },
         ];
@@ -200,8 +200,8 @@ describe('properties of a new daily note', () => {
                 path: 'Breakfast.md',
                 frontmatter: {
                     diary_check: 'sunday_breakfast',
-                    'diary_check-section': 'day',
-                    'diary_check-schedule': 'FREQ=WEEKLY;BYDAY=SU',
+                    'diary_tracking-section': 'day',
+                    'diary_tracking-schedule': 'FREQ=WEEKLY;BYDAY=SU',
                 },
             },
         ];

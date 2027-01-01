@@ -19,23 +19,23 @@ describe('readDiaryChecks', () => {
                 path: 'Journal.md',
                 frontmatter: {
                     diary_check: 'journal',
-                    'diary_check-section': 'evening',
-                    'diary_check-order': 10,
+                    'diary_tracking-section': 'evening',
+                    'diary_tracking-order': 10,
                 },
             },
             {
                 path: 'Work.md',
                 frontmatter: {
                     diary_check: 'work',
-                    'diary_check-section': 'day',
-                    'diary_check-order': 60,
+                    'diary_tracking-section': 'day',
+                    'diary_tracking-order': 60,
                 },
             },
             {
                 path: 'Shower.md',
                 frontmatter: {
                     diary_check: 'shower',
-                    'diary_check-section': 'morning',
+                    'diary_tracking-section': 'morning',
                 },
             },
         ]);
@@ -55,23 +55,23 @@ describe('readDiaryChecks', () => {
                 path: 'B.md',
                 frontmatter: {
                     diary_check: 'b',
-                    'diary_check-section': 'evening',
+                    'diary_tracking-section': 'evening',
                 },
             },
             {
                 path: 'C.md',
                 frontmatter: {
                     diary_check: 'c',
-                    'diary_check-section': 'morning',
-                    'diary_check-order': 10,
+                    'diary_tracking-section': 'morning',
+                    'diary_tracking-order': 10,
                 },
             },
             {
                 path: 'A.md',
                 frontmatter: {
                     diary_check: 'a',
-                    'diary_check-section': 'morning',
-                    'diary_check-order': null,
+                    'diary_tracking-section': 'morning',
+                    'diary_tracking-order': null,
                 },
             },
             {
@@ -114,10 +114,10 @@ describe('readDiaryChecks', () => {
                 path: 'work/Work achievements.md',
                 frontmatter: {
                     diary_check: 'work_achievements',
-                    'diary_check-section': 'day',
-                    'diary_check-schedule': 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
-                    'diary_check-label': '  Write work achievements ',
-                    'diary_check-heading': '{{day}}',
+                    'diary_tracking-section': 'day',
+                    'diary_tracking-schedule': 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+                    'diary_tracking-label': '  Write work achievements ',
+                    'diary_tracking-heading': '{{day}}',
                 },
             },
         ]);
@@ -146,7 +146,7 @@ describe('readDiaryChecks', () => {
                 path: 'Shower.md',
                 frontmatter: {
                     diary_check: 'shower',
-                    'diary_check-section': 'morning',
+                    'diary_tracking-section': 'morning',
                 },
             },
         ]);
@@ -164,8 +164,8 @@ describe('readDiaryChecks', () => {
                 path: 'Smoke.md',
                 frontmatter: {
                     diary_check: 'do_not_smoke',
-                    'diary_check-section': 'evening',
-                    'diary_check-schedule': 'FREQ=DAILY;UNTIL=20261212',
+                    'diary_tracking-section': 'evening',
+                    'diary_tracking-schedule': 'FREQ=DAILY;UNTIL=20261212',
                 },
             },
         ]);
@@ -187,7 +187,7 @@ describe('readDiaryChecks', () => {
         const invalid: string[] = [];
         const valid = {
             diary_check: 'shower',
-            'diary_check-section': 'morning',
+            'diary_tracking-section': 'morning',
         };
         const habits = readDiaryChecks([
             {
@@ -210,7 +210,7 @@ describe('readDiaryChecks', () => {
                 frontmatter: {
                     ...valid,
                     diary_check: 'noon_habit',
-                    'diary_check-section': 'noon',
+                    'diary_tracking-section': 'noon',
                 },
             },
             {
@@ -218,7 +218,7 @@ describe('readDiaryChecks', () => {
                 frontmatter: {
                     ...valid,
                     diary_check: 'ordered',
-                    'diary_check-order': 'first',
+                    'diary_tracking-order': 'first',
                 },
             },
             {
@@ -226,7 +226,7 @@ describe('readDiaryChecks', () => {
                 frontmatter: {
                     ...valid,
                     diary_check: 'scheduled',
-                    'diary_check-schedule': 'every sunday',
+                    'diary_tracking-schedule': 'every sunday',
                 },
             },
             {
@@ -234,7 +234,7 @@ describe('readDiaryChecks', () => {
                 frontmatter: {
                     ...valid,
                     diary_check: 'labelled',
-                    'diary_check-label': ' ',
+                    'diary_tracking-label': ' ',
                 },
             },
             {
@@ -242,7 +242,7 @@ describe('readDiaryChecks', () => {
                 frontmatter: {
                     ...valid,
                     diary_check: 'headed',
-                    'diary_check-heading': '{{week}}',
+                    'diary_tracking-heading': '{{week}}',
                 },
             },
             {
@@ -252,13 +252,6 @@ describe('readDiaryChecks', () => {
                     diary_check: 'call-mom',
                 },
             },
-            {
-                path: 'Note 9b.md',
-                frontmatter: {
-                    ...valid,
-                    diary_check: 'order',
-                },
-            },
         ], (path, property) => invalid.push(`${path} ${property}`));
         const properties = habits.map(({ property }) => property);
 
@@ -266,13 +259,12 @@ describe('readDiaryChecks', () => {
         expect(invalid).toEqual([
             'Note 1.md diary_check',
             'Note 2.md diary_check',
-            'Note 3.md diary_check-section',
-            'Note 4.md diary_check-order',
-            'Note 6.md diary_check-schedule',
-            'Note 7.md diary_check-label',
-            'Note 8.md diary_check-heading',
+            'Note 3.md diary_tracking-section',
+            'Note 4.md diary_tracking-order',
+            'Note 6.md diary_tracking-schedule',
+            'Note 7.md diary_tracking-label',
+            'Note 8.md diary_tracking-heading',
             'Note 9.md diary_check',
-            'Note 9b.md diary_check',
         ]);
     });
 });
@@ -283,21 +275,21 @@ describe('readDiaryCheckValue and diaryChecksOfNote', () => {
             path: 'Shower.md',
             frontmatter: {
                 diary_check: 'shower',
-                'diary_check-section': 'morning',
+                'diary_tracking-section': 'morning',
             },
         },
         {
             path: 'Wake up.md',
             frontmatter: {
                 diary_check: 'wake_up',
-                'diary_check-section': 'morning',
+                'diary_tracking-section': 'morning',
             },
         },
         {
             path: 'Journal.md',
             frontmatter: {
                 diary_check: 'journal',
-                'diary_check-section': 'evening',
+                'diary_tracking-section': 'evening',
             },
         },
     ]);
