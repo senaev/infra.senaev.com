@@ -26,7 +26,7 @@ export async function checkDisk({
     index, store, execution,
 }: {
     index: ServerIndex;
-    store: Pick<VaultStore, 'createFileManagerForSource' | 'disk'>;
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'forDiskCheck'>;
     execution: CommandExecution;
 }): Promise<DiskDifference[]> {
     const indexRows = index.getAllRows();
@@ -61,7 +61,7 @@ export async function checkDisk({
             }).filter(({ path }) => checkedPaths.has(path));
             const differentPaths = differences.map(({ path }) => path);
 
-            store.disk.forgetContents(differentPaths);
+            store.forDiskCheck.forgetContents(differentPaths);
             acceptDiskDifferences({
                 index,
                 differences,
@@ -73,7 +73,7 @@ export async function checkDisk({
 
     // Only now, because a listener can read the file, and a read fails while the paths are locked.
     for (const { path, kind } of acceptedDifferences) {
-        store.disk.reportChange(path, OPERATIONS[kind]);
+        store.forDiskCheck.reportChange(path, OPERATIONS[kind]);
     }
 
     return acceptedDifferences;

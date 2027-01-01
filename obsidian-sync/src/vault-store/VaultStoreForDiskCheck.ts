@@ -22,7 +22,7 @@ type VaultDiskFile = VaultListedFile & {
  * Only for the check of the disk, which finds the changes that other programs made. The features of the service use
  * `VaultFileManager`. Created by `VaultStore`.
  */
-export class VaultDisk {
+export class VaultStoreForDiskCheck {
     private readonly root: AbsolutePath;
     private readonly memory: VaultMemory;
     private readonly notifyChange: (change: VaultChange) => void;

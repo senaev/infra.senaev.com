@@ -426,7 +426,7 @@ describe('VaultStore', () => {
 
             await files.readFrontmatter(target);
             await changeOnDisk();
-            vault.store.disk.forgetContents(['note.md']);
+            vault.store.forDiskCheck.forgetContents(['note.md']);
             const frontmatter = await files.readFrontmatter(target);
 
             expect(frontmatter).toBeNull();
@@ -1179,7 +1179,7 @@ describe('VaultStore', () => {
         });
     });
 
-    describe('disk.list', () => {
+    describe('forDiskCheck.list', () => {
         it('lists the files that pass the filters with their size and time', async () => {
             const { store, execution } = await setUp({
                 'a/note.md': OLD,
@@ -1192,7 +1192,7 @@ describe('VaultStore', () => {
             await utimes(notePath, modifiedAt, modifiedAt);
             await symlink(notePath, linkPath);
 
-            const result = await store.disk.list({
+            const result = await store.forDiskCheck.list({
                 filters: { includeFile: (path) => path.endsWith('.md') },
                 execution,
             });
@@ -1217,7 +1217,7 @@ describe('VaultStore', () => {
                 'note.md': OLD,
             });
             const gonePath = vault.path('gone.md');
-            const result = await store.disk.list({
+            const result = await store.forDiskCheck.list({
                 filters: {
                     includeFile: () => {
                         rmSync(gonePath, { force: true });
@@ -1388,7 +1388,7 @@ describe('VaultStore', () => {
                 ],
                 execution,
             });
-            store.disk.forgetContents([path]);
+            store.forDiskCheck.forgetContents([path]);
             store.onDiskDifference(listener);
 
             const target = {

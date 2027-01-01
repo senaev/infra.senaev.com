@@ -192,7 +192,7 @@ describe('checkDisk', () => {
         const store = createStore();
         const before = index.getAllRows();
 
-        vi.spyOn(store.disk, 'list').mockResolvedValue({
+        vi.spyOn(store.forDiskCheck, 'list').mockResolvedValue({
             files: [],
             folders: [],
             errors: [
@@ -214,13 +214,13 @@ describe('checkDisk', () => {
 
     it('H9: does not report a file that the service writes during the check', async () => {
         const store = createStore();
-        const listDisk = store.disk.list.bind(store.disk);
+        const listDisk = store.forDiskCheck.list.bind(store.forDiskCheck);
         const before = index.getLastChange();
         const row = index.getRow('note.md');
         const notePath = vault.path('note.md');
 
         await rm(notePath);
-        vi.spyOn(store.disk, 'list').mockImplementationOnce(async (options) => {
+        vi.spyOn(store.forDiskCheck, 'list').mockImplementationOnce(async (options) => {
             const result = await listDisk(options);
 
             await writeNote('one', TIME);
