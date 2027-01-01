@@ -10,7 +10,7 @@ import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
-import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
+import { waitForCallOrTimeout } from 'senaev-utils/src/utils/Abort/waitForCallOrTimeout/waitForCallOrTimeout';
 import { isValidBearerAuthorizationHeader } from 'senaev-utils/src/utils/auth/bearerToken/bearerToken';
 import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 import { deepEqual } from 'senaev-utils/src/utils/Object/deepEqual/deepEqual';
@@ -186,18 +186,6 @@ function isSyncedChange(path: RelativePath, { type }: DeviceChange): boolean {
     }
 
     return isSyncedFile(path) || (type === 'deleted' && isSyncedFolder(path));
-}
-
-async function waitForNextChange(index: ServerIndex, signal: AbortSignal): Promise<void> {
-    const changed = new AbortController();
-    const unsubscribe = index.onChange(() => changed.abort());
-    const waitingSignal = AbortSignal.any([
-        signal,
-        changed.signal,
-    ]);
-
-    await abortableTimeout(LONGEST_WAIT, waitingSignal);
-    unsubscribe();
 }
 
 async function readFileByHash({ index, files }: SyncSources, hash: Sha256Hash): Promise<{
@@ -401,7 +389,11 @@ function addRoutes(
                 disconnected.signal,
             ]);
 
-            await waitForNextChange(index, signal);
+            await waitForCallOrTimeout({
+                subscribe: (listener) => index.onChange(listener),
+                timeout: LONGEST_WAIT,
+                signal,
+            });
         }
 
         if (closing.signal.aborted) {
