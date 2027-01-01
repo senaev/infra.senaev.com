@@ -136,6 +136,16 @@ describe('transcribeTool', () => {
         expect(files).toEqual([]);
     });
 
+    it('accepts a recording of exactly the limit with the Opus pre-skip in its length', async () => {
+        vi.mocked(convertToOpus).mockResolvedValue(3 * 60 * 60 + 0.0065);
+
+        const uploadId = await uploadFile();
+        const execution = createCommandExecution();
+        const result = await transcribeTool(config, { uploadId }, execution);
+
+        expect(result).toMatchObject({ durationSeconds: 3 * 60 * 60 });
+    });
+
     it.each([
         [
             'no source',

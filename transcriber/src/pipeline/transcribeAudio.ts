@@ -43,15 +43,17 @@ export async function transcribeAudio({
     const audio = join(workDirectory, 'audio.ogg');
 
     execution.log('stdout', 'Converting the audio\n');
-    // One second more than allowed, to tell a longer recording from one of exactly the limit.
+    // One second more than allowed: only a longer recording fills it. The Ogg length also counts
+    // the few milliseconds of the Opus pre-skip, so a recording of exactly the limit stays below.
+    const convertedSeconds: Seconds = TRANSCRIBER_MAX_AUDIO_SECONDS + 1;
     const durationSeconds = await convertToOpus({
         input,
         output: audio,
-        maxSeconds: TRANSCRIBER_MAX_AUDIO_SECONDS + 1,
+        maxSeconds: convertedSeconds,
         execution,
     });
 
-    if (durationSeconds > TRANSCRIBER_MAX_AUDIO_SECONDS) {
+    if (durationSeconds >= convertedSeconds) {
         throw invalidArguments(`The recording is longer than ${TRANSCRIBER_MAX_AUDIO_SECONDS / 3600} hours`);
     }
 
