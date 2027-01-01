@@ -253,53 +253,6 @@ and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndp
 | `/family-calendar` | cluster-helper itself: the family-calendar-* tools for the events of the shared family calendar in Google (`cluster-helper/src/familyCalendar/`) |
 | `/transcriber` | cluster-helper itself: the transcriber-* tools, forwarded to the transcriber |
 
-The transcriber (`transcriber/`, senaev-madrid) transcribes a recording as a dialogue with
-`Speaker N` labels: speaker separation with sherpa-onnx in the pod, speech-to-text with Whisper
-on the free Groq tier (`GROQ_API_KEY`). A file comes either as a ChatGPT file reference or
-through `transcriber-create_upload`, a one-time URL for `curl --upload-file`; Traefik routes
-`mcp.senaev.com/transcriber/uploads/` straight to the transcriber, not through cluster-helper.
-Limits are in `senaev-utils/src/transcriber/transcriberContract.ts`.
-
-The Telegram MCP has one tool, `telegram-send_message(channel, text)`: `text` is Telegram Rich
-Markdown (`sendRichMessage`, up to 32000 characters), sent unchanged. `channel` is a name from
-the allowlist `cluster-helper/src/telegramMcp/telegramMcpChannels.ts` (`owner`, `cluster`,
-`media-<workspace>` for each media workspace, `vpn-subscription`, `obsidian-tasks`, `tricky-dad`, `job-search-framework`), which maps each name to the
-chat id that cluster-helper already has in its env. The client never sees a chat id: the tool
-list shows only the names, and a Telegram error has the chat id replaced with the name. To add
-a chat, add an entry there; the bot must be in the chat (an admin in a channel). A chat that only
-receives posts also goes into `cluster-helper/src/ignoredChatsWhitelist.ts`, or each message in it
-logs `Received Telegram message from unexpected chat`.
-The tool description (`TELEGRAM_RICH_MARKDOWN_SYNTAX`) lists the syntax checked in Telegram:
-`==highlight==`, `||spoiler||` and `>` quotes; a single newline is joined into the line before it.
-
-Each endpoint is its own OAuth resource (RFC 8707): the token `aud` is the resource that the
-client asked for, and a token for one endpoint is rejected by the others. All of them share the
-same login and authorization server. `/obsidian` is the default resource for a client that sends
-none. The only login is Google: a verified Gmail address listed in Vault `GOOGLE_OAUTH_ADMIN_EMAILS`.
-The username and password login was removed on 2026-11-17; that changed the token signing key
-(now derived from `AUTH_TOKEN_SIGNING_SECRET` alone), so every earlier token stopped working and
-each client (ChatGPT connectors, Claude Code, OpenCode) must log in again with Google. Google
-blocks its sign-in in embedded webviews (`disallowed_useragent`): open the login link in the
-system browser. ChatGPT needs one connector for each endpoint. The combined `/chat-gpt` endpoint was
-replaced by `/obsidian` and `/code-tools` on 2026-11-16.
-
-There is no client registration: the allowed clients are hard-coded in
-`authorizationServer.ts` by their Client ID Metadata Document URL — ChatGPT, OpenCode
-(`https://opencode.ai/oauth/opencode/client.json`, loopback redirect on any port) and Claude Code
-(`https://claude.ai/oauth/claude-code-client-metadata`, `http://localhost:<port>/callback` or
-`127.0.0.1`; Claude Code sends this client id only with that loopback redirect). One more client
-is static: OpenCode of the senaev workspace uses its public callback, and OpenCode sends its CIMD
-client id only when no `redirect_uri` is configured, so each cluster-helper server in `opencode.mcp`
-sets `oauth.client_id: opencode.senaev.com`, allowed only with
-`https://opencode.senaev.com/auth/mcp/callback`.
-
-`mcp-grafana` runs in the telemetry namespace as part of the vm-stack release, alongside Grafana. cluster-helper calls `http://mcp-grafana.telemetry.svc.cluster.local:8000/mcp`; its cross-namespace NetworkPolicy requires both namespace senaev-com and pod label app=cluster-helper. `mcp-grafana` has Editor rights in Grafana. Its init container logs in with the Grafana admin
-and creates the `mcp-grafana` service account and a new token on every pod start, so there is
-no manual step on a new cluster. The `watch-service-account-token` sidecar checks the token every
-minute and makes a new one if Grafana rejects it (for example after Grafana lost its database);
-`mcp-grafana` reads the token file on every call, so it needs no restart. Only cluster-helper can reach its MCP port through the NetworkPolicy; no public ingress or shared internal bearer token is configured. OAuth is checked by cluster-helper, which strips client credentials before proxying. See
-[`projects/2026-10-18-15-00-grafana-mcp-for-chatgpt`](projects/2026-10-18-15-00-grafana-mcp-for-chatgpt/README.md).
-
 ## Alerting heartbeat
 
 vmagent, VMSingle, vmalert and Alertmanager all run on senaev-madrid, so when that node or the
