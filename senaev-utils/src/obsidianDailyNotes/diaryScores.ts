@@ -6,13 +6,14 @@ import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 import type { JsonObject } from '../types/Object/JsonObject';
 
 import type { ReminderNote } from './dailyReminders';
+import { DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY } from './diaryTrackingSettings';
 
 /**
  * A diary score: a number that each daily note gets in its frontmatter, defined by a note with
  *
  * ```yaml
  * diary_score: how_i_feel   # the name: the daily note keeps it in `diary_score-how_i_feel`
- * diary_score-order: 10     # optional: lower first, then the metrics without an order
+ * diary_tracking-order: 10  # optional: lower first, then the metrics without an order
  * diary_score-higher_is_better: false   # optional, true by default
  * ```
  *
@@ -32,14 +33,10 @@ export const DIARY_SCORE_MIN = 0;
 export const DIARY_SCORE_MAX = 10;
 
 const METRIC_PROPERTY = 'diary_score';
-const ORDER_PROPERTY = 'diary_score-order';
 const HIGHER_IS_BETTER_PROPERTY = 'diary_score-higher_is_better';
 
-/** The settings of a score, which no score name may repeat: `diary_score-order` must stay a setting. */
-const SETTINGS: readonly string[] = [
-    ORDER_PROPERTY,
-    HIGHER_IS_BETTER_PROPERTY,
-];
+/** The settings of a score with its own prefix, which no score name may repeat. */
+const SETTINGS: readonly string[] = [HIGHER_IS_BETTER_PROPERTY];
 
 /**
  * A name of a check or a score: words joined with `_`, no `-`, so the `-` after the prefix is the only

@@ -1,7 +1,7 @@
 /** A vault with two checks and a score, for the diary tracking tests. */
 export const TRACKING_DEFINITION_NOTES: Record<string, string> = {
-    'habits/Shower.md': '---\ndiary_check: shower\ndiary_check-section: morning\n---\n# Shower\n',
-    'habits/Journal.md': '---\ndiary_check: journal\ndiary_check-section: evening\ndiary_check-label: Write the journal\n---\n# Journal\n',
+    'habits/Shower.md': '---\ndiary_check: shower\ndiary_tracking-section: morning\n---\n# Shower\n',
+    'habits/Journal.md': '---\ndiary_check: journal\ndiary_tracking-section: evening\ndiary_tracking-label: Write the journal\n---\n# Journal\n',
     'habits/Mood.md': '---\ndiary_score: mood\n---\n# Mood\n\n| Score | Description |\n| --- | --- |\n| 10 | Great. |\n',
 };
 

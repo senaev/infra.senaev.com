@@ -83,7 +83,7 @@ describe('diaryAppendTool', () => {
     });
 
     it('creates a missing daily note with the properties from vault frontmatter and the record', async () => {
-        const { config, path } = await vaultWith({ 'habits/Shower.md': '---\ndiary_check: shower\ndiary_check-section: morning\n---\n' });
+        const { config, path } = await vaultWith({ 'habits/Shower.md': '---\ndiary_check: shower\ndiary_tracking-section: morning\n---\n' });
 
         const result = await diaryAppendTool(config, {
             records: [

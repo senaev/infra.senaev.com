@@ -285,7 +285,7 @@ describe('GET /diary-tracking-items/explanation', () => {
     it('finds the note by check id and returns its key question and criteria', async () => {
         const { server: app } = await serverWith({
             'habits/Shower.md': [
-                '---\ndiary_check: shower\ndiary_check-section: morning\n---',
+                '---\ndiary_check: shower\ndiary_tracking-section: morning\n---',
                 '# 🚿 Shower',
                 '## Key question\n\nDid I take a cold shower?',
                 '## Criteria\n\n- Done: a shower that is **not hot**.',

@@ -63,7 +63,7 @@ describe('readDiaryScores', () => {
                 frontmatter: {
                     ...scale,
                     diary_score: 'b',
-                    'diary_score-order': 20,
+                    'diary_tracking-order': 20,
                     'diary_score-higher_is_better': false,
                 },
             },
@@ -72,7 +72,7 @@ describe('readDiaryScores', () => {
                 frontmatter: {
                     ...scale,
                     diary_score: 'c',
-                    'diary_score-order': 10,
+                    'diary_tracking-order': 10,
                     'diary_score-higher_is_better': true,
                 },
             },
@@ -81,7 +81,7 @@ describe('readDiaryScores', () => {
                 frontmatter: {
                     ...scale,
                     diary_score: 'd',
-                    'diary_score-order': null,
+                    'diary_tracking-order': null,
                 },
             },
         ];
@@ -106,7 +106,7 @@ describe('readDiaryScores', () => {
             { diary_score: '' },
             {
                 ...scale,
-                'diary_score-order': 'first',
+                'diary_tracking-order': 'first',
             },
             {
                 ...scale,
@@ -143,7 +143,7 @@ describe('readDiaryScores', () => {
             ],
             [
                 'Note 03.md',
-                'diary_score-order',
+                'diary_tracking-order',
             ],
             [
                 'Note 04.md',
