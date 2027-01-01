@@ -72,18 +72,29 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       nodeSelector:
         vps: {{ .Values.vps }}
       initContainers:
+        # Root with only what chown and writing into the user's folders need. Also hands /run to
+        # the user: without privilege escalation, s6 in the linuxserver image needs /run owned by
+        # the user.
         - name: init-folders
           image: busybox:1.37.0-uclibc
           securityContext:
             runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "DAC_OVERRIDE"]
           command:
             - sh
             - -c
             - |
               set -eu
+              chown 1000:1000 /run-s6
               mkdir -p /config/qBittorrent
               cp /provisioned/qBittorrent.conf /provisioned/watched_folders.json /config/qBittorrent/
               cd /downloads
@@ -102,14 +113,19 @@ spec:
             - name: provisioned-config
               mountPath: /provisioned
               readOnly: true
+            - name: run
+              mountPath: /run-s6
       containers:
+        # The non-root mode of the linuxserver image: started as the pod user, PUID and PGID
+        # have no effect.
         - name: qbittorrent
           image: lscr.io/linuxserver/qbittorrent:5.1.4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           env:
-            - name: PUID
-              value: "1000"
-            - name: PGID
-              value: "1000"
             - name: TZ
               value: Etc/UTC
             - name: WEBUI_PORT
@@ -147,8 +163,16 @@ spec:
             - name: mtls
               mountPath: /etc/mtls
               readOnly: true
+            - name: run
+              mountPath: /run
+            - name: tmp
+              mountPath: /tmp
         - name: webui-credentials-configurer
           image: python:3.13-alpine
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           command:
             - python
             - /provisioned/configure-webui-credentials.py
@@ -174,6 +198,10 @@ spec:
               mountPath: /provisioned
               readOnly: true
       volumes:
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: provisioned-config
           configMap:
             name: {{ $fullName }}-config
