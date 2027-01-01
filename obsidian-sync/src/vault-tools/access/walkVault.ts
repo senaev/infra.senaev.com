@@ -1,5 +1,5 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
+import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import type { VaultFolderEntry } from '../../vault-store/VaultFileTree';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
@@ -7,18 +7,6 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 import {
     assertVisibleFolder, isExcludedFolder, isVisibleFile, normalizeVaultPath,
 } from './vaultAccess';
-
-export type PathError = {
-    path: string;
-    message: string;
-};
-
-export type VaultWalk = {
-    /** Vault-relative paths of every visible file, sorted. */
-    files: string[];
-    /** Folders that could not be read, so the caller can tell the scan was incomplete. */
-    errors: PathError[];
-};
 
 /** The order people expect in a file list; `YYYY-MM-DD` names still sort by date. */
 function comparePaths(a: string, b: string): number {
@@ -49,13 +37,12 @@ export async function listFolder(config: VaultToolsConfig, folder: string, execu
     });
 }
 
-/** Every visible file below `folder`, at any depth. */
-export async function walkVault(config: VaultToolsConfig, folder: string, execution: CommandExecution): Promise<VaultWalk> {
+/** The sorted paths of every visible file below `folder`, at any depth. */
+export async function walkVault(config: VaultToolsConfig, folder: string, execution: CommandExecution): Promise<RelativePath[]> {
     folder = normalizeVaultPath(folder);
     assertVisibleFolder(config, folder);
 
-    // A folder that vanishes mid-walk is normal while sync runs; it is reported, not thrown.
-    const { files, errors } = await config.files.list({
+    const { files } = await config.files.list({
         folder,
         filters: {
             includeFolder: (path) => !isExcludedFolder(config, path),
@@ -64,13 +51,5 @@ export async function walkVault(config: VaultToolsConfig, folder: string, execut
         execution,
     });
 
-    return {
-        files: files.sort(comparePaths),
-        errors: errors.map(({ path, error }) => {
-            return {
-                path,
-                message: stringifyUnknownError(error),
-            };
-        }),
-    };
+    return files.map(({ path }) => path).sort(comparePaths);
 }

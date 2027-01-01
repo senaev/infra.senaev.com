@@ -22,7 +22,7 @@ import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExis
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import {
-    walkDirectory, type WalkDirectoryError, type WalkDirectoryFilters, type WalkDirectoryResult,
+    walkDirectory, type WalkDirectoryError, type WalkDirectoryFilters,
 } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
@@ -37,14 +37,13 @@ import {
 import { type FilePart, readFilePart } from './readFilePart';
 import type { VaultFileMemoryCache } from './VaultFileMemoryCache';
 import type {
-    VaultFileStats, VaultFileTree, VaultFolderEntry,
+    VaultFileList, VaultFileStats, VaultFileTree, VaultFolderEntry, VaultListedFile,
 } from './VaultFileTree';
 import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
 
-export type VaultListedFile = VaultFileStats & {
-    path: RelativePath;
+type VaultDiskFile = VaultListedFile & {
     createdAt: Date;
 };
 
@@ -249,36 +248,34 @@ export class VaultFileManager {
         return this.fileTree.listFolder(folder);
     }
 
-    /** Every file below `folder`, at any depth. Fails with `not_found` when there is no such folder. */
+    /**
+     * Every synced file and folder below `folder`, at any depth, without the disk. Fails with `not_found` when there
+     * is no such folder.
+     */
     public async list({
         folder, filters, execution,
     }: {
         folder: RelativePath;
         filters: WalkDirectoryFilters;
         execution: CommandExecution;
-    }): Promise<WalkDirectoryResult> {
-        assertPlainPath(folder);
-        await this.assertFolder({
-            path: folder,
-            execution,
-        });
+    }): Promise<VaultFileList> {
+        await this.assertFolderInTree(folder, execution);
 
-        return walkDirectory(this.root, folder, filters, execution);
+        return this.fileTree.list(folder, filters);
     }
 
-    /** Like `list`, with the size and the times of each file. A file that disappears meanwhile is left out. */
-    public async listWithStats(options: {
-        folder: RelativePath;
+    /** Reads the whole vault from the disk, to compare it with the index. A file that disappears meanwhile is left out. */
+    public async listDisk({ filters, execution }: {
         filters: WalkDirectoryFilters;
         execution: CommandExecution;
-    }): Promise<{ files: VaultListedFile[]; folders: RelativePath[]; errors: WalkDirectoryError[] }> {
+    }): Promise<{ files: VaultDiskFile[]; folders: RelativePath[]; errors: WalkDirectoryError[] }> {
         const {
             files: paths, folders, errors,
-        } = await this.list(options);
-        const files: VaultListedFile[] = [];
+        } = await walkDirectory(this.root, '', filters, execution);
+        const files: VaultDiskFile[] = [];
 
         for (const path of paths) {
-            options.execution.throwIfAborted();
+            execution.throwIfAborted();
             const absolutePath = join(this.root, path);
 
             try {
@@ -578,7 +575,6 @@ export class VaultFileManager {
         }
     }
 
-    /** `walkDirectory` skips the symbolic links it finds, but follows one in the path of its start folder. */
     private async assertFolder({ path, execution }: FileTarget): Promise<AbsolutePath> {
         try {
             const absolutePath = await assertNoSymlinkOnPath({

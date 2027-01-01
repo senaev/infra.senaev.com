@@ -1,13 +1,13 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import { logger } from '../logger';
-import type { VaultFileManager, VaultListedFile } from '../vault-store/VaultFileManager';
+import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import type { VaultListedFile } from '../vault-store/VaultFileTree';
 
 import { isIgnoredPath, isSyncableNote } from './ignoredPaths';
 
 /** Every markdown file in the vault, with its size and time. */
-export async function collectVaultMarkdownFiles(files: Pick<VaultFileManager, 'listWithStats'>): Promise<VaultListedFile[]> {
-    const { files: markdownFiles, errors } = await files.listWithStats({
+export async function collectVaultMarkdownFiles(files: Pick<VaultFileManager, 'list'>): Promise<VaultListedFile[]> {
+    const { files: markdownFiles } = await files.list({
         folder: '',
         filters: {
             includeFolder: (path) => !isIgnoredPath(path),
@@ -15,15 +15,6 @@ export async function collectVaultMarkdownFiles(files: Pick<VaultFileManager, 'l
         },
         execution: createCommandExecution(),
     });
-
-    // A directory that vanished mid-walk is normal while sync is running, and one we cannot
-    // read is not worth failing the whole pass over.
-    for (const { path, error } of errors) {
-        logger.warn({
-            err: error,
-            directory: path,
-        }, '⚠️ Could not read directory during walk');
-    }
 
     return markdownFiles;
 }

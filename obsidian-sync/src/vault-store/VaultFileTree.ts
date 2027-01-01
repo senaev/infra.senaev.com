@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
+import type { WalkDirectoryFilters } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 
 import type { ServerIndex, ServerIndexRow } from '../sync-server/ServerIndex';
 
@@ -10,15 +11,28 @@ export type VaultFileStats = {
     modifiedAt: Date;
 };
 
+export type VaultListedFile = VaultFileStats & {
+    path: RelativePath;
+};
+
 export type VaultFolderEntry = {
     path: RelativePath;
     type: 'folder' | 'file';
 };
 
+export type VaultFileList = {
+    files: VaultListedFile[];
+    folders: RelativePath[];
+};
+
 function getParentFolder(path: RelativePath): RelativePath {
     const folder = posix.dirname(path);
 
-    return folder === '.' ? '' : folder;
+    if (folder === '.') {
+        return '';
+    }
+
+    return folder;
 }
 
 /**
@@ -27,7 +41,7 @@ function getParentFolder(path: RelativePath): RelativePath {
  */
 export class VaultFileTree {
     private readonly index: ServerIndex;
-    /** `null` after a change of the index. */
+    /** A folder is always before what is in it. `null` after a change of the index. */
     private rows: readonly ServerIndexRow[] | null = null;
 
     public constructor(index: ServerIndex) {
@@ -69,6 +83,40 @@ export class VaultFileTree {
         }
 
         return entries;
+    }
+
+    /** Everything below `folder`, at any depth. */
+    public list(
+        folder: RelativePath,
+        { includeFolder = () => true, includeFile = () => true }: WalkDirectoryFilters
+    ): VaultFileList {
+        const includedFolders = new Set([folder]);
+        const files: VaultListedFile[] = [];
+        const folders: RelativePath[] = [];
+
+        for (const { path, entry } of this.getRows()) {
+            const parentFolder = getParentFolder(path);
+
+            if (!includedFolders.has(parentFolder)) {
+                continue;
+            }
+
+            if (entry.type === 'folder' && includeFolder(path)) {
+                includedFolders.add(path);
+                folders.push(path);
+            } else if (entry.type === 'file' && includeFile(path)) {
+                files.push({
+                    path,
+                    size: entry.size,
+                    modifiedAt: new Date(entry.modifiedAt),
+                });
+            }
+        }
+
+        return {
+            files,
+            folders,
+        };
     }
 
     private getRows(): readonly ServerIndexRow[] {

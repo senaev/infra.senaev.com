@@ -36,13 +36,8 @@ function readDailyContentNote(path: RelativePath, content: string): ReminderNote
  * diary scores. It reads the frontmatter of every note of the vault.
  */
 export async function readDailyContentSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
-    const { files, errors } = await walkVault(config, '', execution);
+    const files = await walkVault(config, '', execution);
     const notePaths = files.filter((path) => isNotePath(config, path) && !path.startsWith(`${config.diaryFolder}/`));
-
-    for (const { path } of errors) {
-        logger.warn({ path }, 'Could not search folder for diary checks and scores');
-    }
-
     const { results, errors: readErrors } = await readNotes({
         config,
         paths: notePaths,

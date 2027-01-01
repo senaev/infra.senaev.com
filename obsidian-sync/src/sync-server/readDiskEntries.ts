@@ -19,8 +19,7 @@ export async function readDiskEntries({
 }): Promise<Map<RelativePath, ServerDiskEntry>> {
     const {
         files: listedFiles, folders, errors,
-    } = await files.listWithStats({
-        folder: '',
+    } = await files.listDisk({
         filters: {
             includeFolder: isSyncedFolder,
             includeFile: isSyncedFile,

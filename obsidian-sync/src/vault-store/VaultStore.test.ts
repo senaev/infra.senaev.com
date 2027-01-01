@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import {
     readdir, readFile, rm, symlink, utimes, writeFile,
 } from 'node:fs/promises';
@@ -1007,34 +1008,28 @@ describe('VaultStore', () => {
             });
 
             expect(result).toEqual({
-                files: ['a/note.md'],
+                files: [
+                    {
+                        path: 'a/note.md',
+                        size: OLD.byteLength,
+                        modifiedAt: expect.any(Date) as Date,
+                    },
+                ],
                 folders: ['a'],
-                errors: [],
             });
         });
 
         it.each([
             {
-                name: 'a folder behind a symbolic link',
-                folder: 'link/inner',
-                code: 'forbidden_path',
-            },
-            {
                 name: 'a missing folder',
                 folder: 'missing',
-                code: 'not_found',
             },
             {
                 name: 'a file',
-                folder: 'target/inner/note.md',
-                code: 'not_found',
+                folder: 'folder/note.md',
             },
-        ])('refuses $name', async ({ folder, code }) => {
-            const { files, execution } = await setUp({ 'target/inner/note.md': OLD });
-            const targetPath = vault.path('target');
-            const linkPath = vault.path('link');
-
-            await symlink(targetPath, linkPath);
+        ])('refuses $name', async ({ folder }) => {
+            const { files, execution } = await setUp({ 'folder/note.md': OLD });
             const listing = files.list({
                 folder,
                 filters: {
@@ -1044,11 +1039,11 @@ describe('VaultStore', () => {
                 execution,
             });
 
-            await expect(listing).rejects.toMatchObject({ code });
+            await expect(listing).rejects.toMatchObject({ code: 'not_found' });
         });
     });
 
-    describe('listWithStats', () => {
+    describe('listDisk', () => {
         it('lists the files that pass the filters with their size and time', async () => {
             const { files, execution } = await setUp({
                 'a/note.md': OLD,
@@ -1061,8 +1056,7 @@ describe('VaultStore', () => {
             await utimes(notePath, modifiedAt, modifiedAt);
             await symlink(notePath, linkPath);
 
-            const result = await files.listWithStats({
-                folder: '',
+            const result = await files.listDisk({
                 filters: { includeFile: (path) => path.endsWith('.md') },
                 execution,
             });
@@ -1087,19 +1081,14 @@ describe('VaultStore', () => {
                 'note.md': OLD,
             });
             const gonePath = vault.path('gone.md');
-            const list = files.list.bind(files);
+            const result = await files.listDisk({
+                filters: {
+                    includeFile: () => {
+                        rmSync(gonePath, { force: true });
 
-            vi.spyOn(files, 'list').mockImplementation(async (options) => {
-                const result = await list(options);
-
-                await rm(gonePath);
-
-                return result;
-            });
-
-            const result = await files.listWithStats({
-                folder: '',
-                filters: {},
+                        return true;
+                    },
+                },
                 execution,
             });
             const paths = result.files.map(({ path }) => path);

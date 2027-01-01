@@ -76,6 +76,55 @@ describe('VaultFileTree', () => {
         expect(entries).toEqual(expected);
     });
 
+    it.each([
+        {
+            folder: '',
+            expectedFolders: [
+                'a',
+                'a/inner',
+            ],
+            expectedFiles: [
+                'a b.md',
+                'a/inner/deep.md',
+                'a/note.md',
+            ],
+        },
+        {
+            folder: 'a',
+            expectedFolders: ['a/inner'],
+            expectedFiles: [
+                'a/inner/deep.md',
+                'a/note.md',
+            ],
+        },
+    ])('lists everything below the folder "$folder"', ({
+        folder, expectedFolders, expectedFiles,
+    }) => {
+        const { files, folders } = tree.list(folder, {});
+        const paths = files.map(({ path }) => path);
+
+        expect(folders).toEqual(expectedFolders);
+        expect(paths).toEqual(expectedFiles);
+    });
+
+    it('skips an excluded folder with everything below it, and an excluded file', () => {
+        const list = tree.list('', {
+            includeFolder: (path) => path !== 'a/inner',
+            includeFile: (path) => path !== 'a b.md',
+        });
+
+        expect(list).toEqual({
+            files: [
+                {
+                    path: 'a/note.md',
+                    size: 5,
+                    modifiedAt: TIME,
+                },
+            ],
+            folders: ['a'],
+        });
+    });
+
     it('knows the size and the time of a file, but not of a folder or a deleted file', () => {
         const fileStats = tree.getFileStats('a/note.md');
         const folderStats = tree.getFileStats('a');

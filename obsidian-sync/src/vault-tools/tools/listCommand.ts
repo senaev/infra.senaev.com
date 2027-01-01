@@ -66,12 +66,11 @@ export async function listCommand(config: VaultToolsConfig, input: ListCommandIn
     } = input;
     const isRecursive = recursive || scope.matchesGlob !== null || isDiaryRangeRequested(scope);
     let entries: VaultFolderEntry[];
-    let walkErrors: { path: string; message: string }[] = [];
 
     if (isRecursive) {
-        const walk = await walkVault(config, scope.folder, execution);
+        const files = await walkVault(config, scope.folder, execution);
 
-        entries = walk.files
+        entries = files
             .filter((path) => (input.includeAttachments === true || isNotePath(config, path)) && matchesNoteScope(config, scope, path))
             .map((path) => {
                 return {
@@ -79,7 +78,6 @@ export async function listCommand(config: VaultToolsConfig, input: ListCommandIn
                     type: 'file',
                 };
             });
-        walkErrors = walk.errors;
     } else {
         entries = (await listFolder(config, scope.folder, execution))
             .filter((entry) => entry.type === 'folder' || input.includeAttachments === true || isNotePath(config, entry.path));
@@ -115,9 +113,8 @@ export async function listCommand(config: VaultToolsConfig, input: ListCommandIn
         limit,
         nextOffset,
         entries: describedEntries,
-        complete: walkErrors.length === 0 && entryErrors.length === 0,
+        complete: entryErrors.length === 0,
         entryErrors,
-        walkErrors,
     };
 }
 

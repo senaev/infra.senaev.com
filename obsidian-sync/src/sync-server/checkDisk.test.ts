@@ -148,7 +148,7 @@ describe('checkDisk', () => {
         const files = createFiles();
         const before = index.getAllRows();
 
-        vi.spyOn(files, 'listWithStats').mockResolvedValue({
+        vi.spyOn(files, 'listDisk').mockResolvedValue({
             files: [],
             folders: [],
             errors: [
@@ -170,14 +170,14 @@ describe('checkDisk', () => {
 
     it('H9: does not report a file that the service writes during the check', async () => {
         const files = createFiles();
-        const listWithStats = files.listWithStats.bind(files);
+        const listDisk = files.listDisk.bind(files);
         const before = index.getLastChange();
         const row = index.getRow('note.md');
         const notePath = vault.path('note.md');
 
         await rm(notePath);
-        vi.spyOn(files, 'listWithStats').mockImplementationOnce(async (options) => {
-            const result = await listWithStats(options);
+        vi.spyOn(files, 'listDisk').mockImplementationOnce(async (options) => {
+            const result = await listDisk(options);
 
             await writeNote('one', TIME);
 

@@ -1,10 +1,4 @@
 import {
-    mkdtemp, rm, writeFile,
-} from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
-import {
     afterEach, expect, it,
 } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -12,43 +6,37 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { logger } from '../logger';
+import { ServerIndex } from '../sync-server/ServerIndex';
 import { createSyncMetrics } from '../sync-server/syncMetrics';
-import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
+import { VaultStore } from '../vault-store/VaultStore';
+import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
 import { registerVaultMetricsRoutes } from './registerVaultMetricsRoutes';
 
 const servers: FastifyInstance[] = [];
-const roots: string[] = [];
+const vaults: TestVault[] = [];
 
 afterEach(async () => {
     const serversItems = servers.map((server) => server.close());
 
     await Promise.all(serversItems);
-    const rootsItems = roots.map((root) => rm(root, {
-        recursive: true,
-        force: true,
-    }));
+    const vaultsItems = vaults.map((vault) => vault.remove());
 
-    await Promise.all(rootsItems);
+    await Promise.all(vaultsItems);
     servers.length = 0;
-    roots.length = 0;
+    vaults.length = 0;
 });
 
 it('serves the scrape metrics', async () => {
-    const tempDir = tmpdir();
-    const vaultMetricsRoutePath = join(tempDir, 'vault-metrics-route-');
-    const root = await mkdtemp(vaultMetricsRoutePath);
+    const vault = await createTestVault({ 'file.csv': 'hello' });
+    const { store } = vault;
 
-    roots.push(root);
-    const filePath = join(root, 'file.csv');
-
-    await writeFile(filePath, 'hello');
+    vaults.push(vault);
     const server = Fastify({
         loggerInstance: logger,
     });
 
     servers.push(server);
-    const store = createTestVaultStore(root);
     const syncMetrics = createSyncMetrics();
 
     registerVaultMetricsRoutes(server, {
@@ -76,14 +64,16 @@ it('serves the scrape metrics', async () => {
 });
 
 it('indicates scan failure instead of serving stale inventory as healthy', async () => {
-    const tempDir = tmpdir();
-    const root = join(tempDir, 'this-vault-does-not-exist');
     const server = Fastify({
         loggerInstance: logger,
     });
+    const index = new ServerIndex(':memory:');
+    const store = new VaultStore({
+        root: '/vault',
+        index,
+    });
 
-    const store = createTestVaultStore(root);
-
+    index.close();
     servers.push(server);
     registerVaultMetricsRoutes(server, {
         store,
