@@ -93,14 +93,14 @@ describe('reconcileTrackedNotes', () => {
             text: 'Text',
             time: FIRST_TIME,
         });
-        const readText = vi.spyOn(vault.config.files, 'readText');
+        const readFrontmatter = vi.spyOn(vault.config.files, 'readFrontmatter');
 
         await reconcile();
         expect(syncNoteToTelegramPost).toHaveBeenCalledExactlyOnceWith(vault.config.files, 'tracked.md');
-        expect(readText).toHaveBeenCalledTimes(2);
+        expect(readFrontmatter).toHaveBeenCalledTimes(2);
 
         await reconcile();
-        expect(readText).toHaveBeenCalledTimes(2);
+        expect(readFrontmatter).toHaveBeenCalledTimes(2);
 
         await writeNote({
             name: 'tracked.md',
@@ -108,7 +108,7 @@ describe('reconcileTrackedNotes', () => {
             time: SECOND_TIME,
         });
         await reconcile();
-        expect(readText).toHaveBeenCalledTimes(3);
+        expect(readFrontmatter).toHaveBeenCalledTimes(3);
         expect(syncNoteToTelegramPost).toHaveBeenCalledTimes(2);
     });
 

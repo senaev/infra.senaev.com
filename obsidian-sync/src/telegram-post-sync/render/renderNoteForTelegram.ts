@@ -2,7 +2,6 @@ import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatte
 import { replaceWikiLinksWithHighlights } from 'senaev-utils/src/obsidianMarkdown/replaceWikiLinksWithHighlights';
 
 import type { VaultFileManager } from '../../vault-store/VaultFileManager';
-import { readFrontmatterList } from '../readFrontmatterList';
 
 import { appendAliasesToTitle } from './appendAliasesToTitle';
 import { cutHistorySection } from './cutHistorySection';
@@ -29,12 +28,17 @@ export type RenderedNote = {
  * the first alias; and aliases go in last so they are never themselves processed as note
  * content.
  */
-export async function renderNoteForTelegram(
-    files: Pick<VaultFileManager, 'list'>,
-    rawContent: string
-): Promise<RenderedNote> {
-    const { frontmatter, body } = stripFrontmatter(rawContent);
-    const aliases = readFrontmatterList(frontmatter, 'aliases');
+export async function renderNoteForTelegram({
+    files, content, aliases,
+}: {
+    files: Pick<VaultFileManager, 'list'>;
+    /** The whole note, with its frontmatter. */
+    content: string;
+    aliases: string[];
+}): Promise<RenderedNote> {
+    // Windows line endings hide the frontmatter block from `stripFrontmatter`.
+    const normalizedContent = content.replaceAll('\r\n', '\n');
+    const { body } = stripFrontmatter(normalizedContent);
 
     const withoutHistory = cutHistorySection(body);
     const { markdown: withImages, media } = await resolveImageEmbeds(files, withoutHistory);

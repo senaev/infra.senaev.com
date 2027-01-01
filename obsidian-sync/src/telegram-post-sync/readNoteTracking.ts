@@ -2,13 +2,12 @@ import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isCommandErrorWithCode } from 'senaev-utils/src/commands/isCommandErrorWithCode';
 import { MAX_EDITABLE_TEXT_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
-import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
 
 import { logger } from '../logger';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import { readAliases, readTextList } from '../vault-tools/markdown/frontmatter';
 
 import { parseTelegramPostLink } from './parseTelegramPostLink';
-import { readFrontmatterList } from './readFrontmatterList';
 import type { TrackedNote, TrackedTarget } from './trackedNotes';
 
 /** Frontmatter key that opts a note into being mirrored to one or more Telegram posts. */
@@ -16,42 +15,61 @@ export const TRACKING_KEY = 'telegram-post-clone';
 
 export type NoteTracking = {
     tracked: TrackedNote;
+    aliases: string[];
     content: string;
 };
+
+type TrackingFiles = Pick<VaultFileManager, 'readFrontmatter' | 'readText' | 'stat'>;
+
+type TrackedNoteParts = {
+    links: string[];
+    aliases: string[];
+    content: string;
+    mtimeMs: number;
+};
+
+/** `null` when the note has no links. The text is read only for a note with links. */
+async function readTrackedNoteParts(files: TrackingFiles, relativePath: string): Promise<TrackedNoteParts | null> {
+    const target = {
+        path: relativePath,
+        execution: createCommandExecution(),
+    };
+    // The time first: if the note changes before it is read, the old time makes the next
+    // reconcile read it again. The other way round, that change would be missed.
+    const { modifiedAt } = await files.stat(target);
+    const frontmatter = await files.readFrontmatter(target) ?? {};
+    const links = readTextList(frontmatter, TRACKING_KEY);
+
+    if (links.length === 0) {
+        return null;
+    }
+
+    return {
+        links,
+        aliases: readAliases(frontmatter),
+        content: await files.readText({
+            ...target,
+            maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
+        }),
+        mtimeMs: modifiedAt.getTime(),
+    };
+}
 
 /**
  * Reads a note and decides whether it is tracked.
  *
- * The key accepts a single link or a list of them, in any of the YAML shapes Obsidian
- * writes. Unusable entries are warned about and skipped rather than failing the whole note,
- * so one typo can't stop the other mirrors from updating.
+ * The key accepts a single link or a list of them. Unusable entries are warned about and skipped
+ * rather than failing the whole note, so one typo can't stop the other mirrors from updating.
  *
- * Returns null when the file is gone or is not text, carries no `telegram-post-clone` key, or
- * has no usable link left — all of which mean "not tracked" rather than "error". Fails when the
- * disk does, because then it is not known whether the note is tracked.
+ * Returns null when the file is gone or is not text, its frontmatter is not valid, it carries no
+ * `telegram-post-clone` key, or has no usable link left — all of which mean "not tracked" rather
+ * than "error". Fails when the disk does, because then it is not known whether the note is tracked.
  */
-export async function readNoteTracking(
-    files: Pick<VaultFileManager, 'readText' | 'stat'>,
-    relativePath: string
-): Promise<NoteTracking | null> {
-    const execution = createCommandExecution();
-    let content: string;
-    let mtimeMs: number;
+export async function readNoteTracking(files: TrackingFiles, relativePath: string): Promise<NoteTracking | null> {
+    let parts: TrackedNoteParts | null;
 
     try {
-        // The time first: if the note changes before it is read, the old time makes the next
-        // reconcile read it again. The other way round, that change would be missed.
-        const { modifiedAt } = await files.stat({
-            path: relativePath,
-            execution,
-        });
-
-        mtimeMs = modifiedAt.getTime();
-        content = await files.readText({
-            path: relativePath,
-            maxBytes: MAX_EDITABLE_TEXT_FILE_BYTES,
-            execution,
-        });
+        parts = await readTrackedNoteParts(files, relativePath);
     } catch (error) {
         if (isCommandErrorWithCode(error, 'not_found')) {
             return null;
@@ -59,8 +77,9 @@ export async function readNoteTracking(
 
         // Only the store's own errors say something about the note itself, e.g. that it is not text.
         if (error instanceof CommandError) {
+            // Without the message: the one of the YAML parser quotes the note.
             logger.warn({
-                err: error,
+                code: error.code,
                 relativePath,
             }, '⚠️ Could not read note, so it will not be synced');
 
@@ -70,19 +89,13 @@ export async function readNoteTracking(
         throw error;
     }
 
-    const { frontmatter } = stripFrontmatter(content);
-
-    warnAboutRepeatedKey(relativePath, frontmatter);
-
-    const links = readFrontmatterList(frontmatter, TRACKING_KEY);
-
-    if (links.length === 0) {
+    if (parts === null) {
         return null;
     }
 
     const targets: TrackedTarget[] = [];
 
-    for (const link of links) {
+    for (const link of parts.links) {
         const target = parseTelegramPostLink(link);
 
         if (target === null) {
@@ -115,28 +128,9 @@ export async function readNoteTracking(
         tracked: {
             relativePath,
             targets,
-            mtimeMs,
+            mtimeMs: parts.mtimeMs,
         },
-        content,
+        aliases: parts.aliases,
+        content: parts.content,
     };
-}
-
-/**
- * YAML keeps only the last of repeated keys, and our reader keeps only the first — either
- * way links go missing silently, which is exactly the failure this warning exists to avoid.
- */
-function warnAboutRepeatedKey(relativePath: string, frontmatter: string): void {
-    const occurrences = frontmatter
-        .split('\n')
-        .filter((line) => line.trim().startsWith(`${TRACKING_KEY}:`)).length;
-
-    if (occurrences > 1) {
-        logger.warn(
-            {
-                relativePath,
-                occurrences,
-            },
-            `⚠️ ${TRACKING_KEY} appears more than once — only the first is used, ` + 'list the links under a single key instead'
-        );
-    }
 }

@@ -27,7 +27,11 @@ describe('renderNoteForTelegram', () => {
             'Last line',
         ].join('\n');
 
-        const { markdown } = await renderNoteForTelegram(files, note);
+        const { markdown } = await renderNoteForTelegram({
+            files,
+            content: note,
+            aliases: [],
+        });
         const expectedMarkdown = [
             '# 🪨 Song',
             '',
@@ -57,7 +61,11 @@ describe('renderNoteForTelegram', () => {
             'Last',
         ].join('\n');
 
-        const { markdown } = await renderNoteForTelegram(files, note);
+        const { markdown } = await renderNoteForTelegram({
+            files,
+            content: note,
+            aliases: [],
+        });
         const expectedMarkdown = [
             '# 🪨 Song',
             '',
@@ -100,7 +108,11 @@ describe('renderNoteForTelegram', () => {
             'Next line',
         ].join('\n');
 
-        const { markdown } = await renderNoteForTelegram(files, note);
+        const { markdown } = await renderNoteForTelegram({
+            files,
+            content: note,
+            aliases: [],
+        });
         const expectedMarkdown = [
             '# 🪨 Song',
             '',

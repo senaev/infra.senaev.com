@@ -256,13 +256,19 @@ async function pushOnce(files: VaultFileManager, relativePath: string): Promise<
         return;
     }
 
-    const { tracked, content } = result;
+    const {
+        tracked, aliases, content,
+    } = result;
 
     setTrackedNote(tracked);
 
     const storedHash = getPushedNoteHash(relativePath);
 
-    const { markdown, media: images } = await renderNoteForTelegram(files, content);
+    const { markdown, media: images } = await renderNoteForTelegram({
+        files,
+        content,
+        aliases,
+    });
     const currentLinks = tracked.targets.map((entry) => entry.link);
     const currentHash = hashRenderedNote({
         markdown,
