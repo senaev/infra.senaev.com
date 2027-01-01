@@ -50,7 +50,7 @@ describe('GET /diary-tracking-items', () => {
 
         const response = await app.inject({
             method: 'GET',
-            url: `/diary-tracking-items?date=${DATE}`,
+            url: `/diary-tracking-items?date=${DATE}&person=senaev`,
         });
 
         const body: unknown = response.json();
@@ -83,11 +83,11 @@ describe('GET /diary-tracking-items', () => {
 
         const noScore = await app.inject({
             method: 'GET',
-            url: `/diary-tracking-items?date=${DATE}`,
+            url: `/diary-tracking-items?date=${DATE}&person=senaev`,
         });
         const noNote = await app.inject({
             method: 'GET',
-            url: '/diary-tracking-items?date=2026-11-19',
+            url: '/diary-tracking-items?date=2026-11-19&person=senaev',
         });
 
         const noScoreBody: unknown = noScore.json();
@@ -105,17 +105,49 @@ describe('GET /diary-tracking-items', () => {
         });
     });
 
-    it('requires the date', async () => {
+    it('requires the date and the person', async () => {
         const { server: app } = await serverWith({
             [DAY]: dailyNoteWith('diary_score-senaev-mood:\n'),
         });
 
-        const response = await app.inject({
+        const withoutDate = await app.inject({
             method: 'GET',
-            url: '/diary-tracking-items',
+            url: '/diary-tracking-items?person=senaev',
+        });
+        const withoutPerson = await app.inject({
+            method: 'GET',
+            url: `/diary-tracking-items?date=${DATE}`,
         });
 
-        expect(response.statusCode).toBe(400);
+        expect(withoutDate.statusCode).toBe(400);
+        expect(withoutPerson.statusCode).toBe(400);
+    });
+
+    it('gives the items and the message of the person only', async () => {
+        const { server: app } = await serverWith({
+            'habits/Mood.md': '---\ndiary_score: mood\ndiary_tracking-people: [senaev, wife]\n---\n# Mood\n',
+            [DAY]: dailyNoteWith('diary_score-senaev-mood: 3\ndiary_score-wife-mood: 8\ntelegram_diary_tracking_items_message-senaev: 77\ntelegram_diary_tracking_items_message-wife: 78\n'),
+        });
+
+        const response = await app.inject({
+            method: 'GET',
+            url: `/diary-tracking-items?date=${DATE}&person=wife`,
+        });
+
+        const body: unknown = response.json();
+
+        expect(body).toEqual({
+            date: DATE,
+            messageId: 78,
+            items: [
+                {
+                    id: 'diary_score-wife-mood',
+                    name: 'Mood',
+                    kind: 'score',
+                    value: 8,
+                },
+            ],
+        });
     });
 });
 
@@ -460,6 +492,7 @@ describe('PUT /diary-tracking-items/message', () => {
             url: '/diary-tracking-items/message',
             payload: {
                 date: DATE,
+                person: 'senaev',
                 messageId: 77,
             },
         });
@@ -481,6 +514,7 @@ describe('PUT /diary-tracking-items/message', () => {
             url: '/diary-tracking-items/message',
             payload: {
                 date: DATE,
+                person: 'senaev',
                 messageId: null,
             },
         });
@@ -500,6 +534,7 @@ describe('PUT /diary-tracking-items/message', () => {
             url: '/diary-tracking-items/message',
             payload: {
                 date: DATE,
+                person: 'senaev',
                 messageId: 77,
             },
         });
