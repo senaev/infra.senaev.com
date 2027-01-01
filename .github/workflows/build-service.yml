@@ -52,13 +52,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)
-          if [[ "$current" != "$GITHUB_SHA" ]]; then
-            gh run cancel "$GITHUB_RUN_ID"
-            # GitHub stops the job during this wait. If it does not, fail so nothing is published.
-            sleep 300
-            exit 1
+          replaced=$(scripts/ci-is-run-replaced.sh)
+          if [[ "$replaced" == true ]]; then
+            scripts/ci-cancel-run.sh
           fi
+      # The deploy job of deploy.yml turns `next` into `latest` after the checks passed.
       - name: Build image before any chart deployment
         uses: docker/build-push-action@v6
         with:
@@ -66,7 +64,7 @@ jobs:
           file: ${{ inputs.dockerfile }}
           platforms: linux/amd64
           push: ${{ inputs.publish_image }}
-          tags: ${{ inputs.registry_image }}:latest
+          tags: ${{ inputs.registry_image }}:next
           cache-from: type=gha,scope=${{ inputs.service }}
           cache-to: type=gha,mode=max,scope=${{ inputs.service }}
       - name: Verify published image is publicly pullable before deployment
@@ -80,7 +78,7 @@ jobs:
           try:
               url = 'https://ghcr.io/token?service=ghcr.io&scope=repository:' + repository + ':pull'
               token = json.load(urllib.request.urlopen(url, timeout=20))['token']
-              request = urllib.request.Request('https://ghcr.io/v2/' + repository + '/manifests/latest',
+              request = urllib.request.Request('https://ghcr.io/v2/' + repository + '/manifests/next',
                   headers={'Authorization': 'Bearer ' + token,
                            'Accept': 'application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json'}, method='HEAD')
               urllib.request.urlopen(request, timeout=20).close()
