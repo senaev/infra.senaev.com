@@ -26,10 +26,9 @@ export function startDiskChecks({
     index, store, metrics,
 }: {
     index: ServerIndex;
-    store: Pick<VaultStore, 'createFileManagerForSource' | 'onDiskDifference'>;
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'forDiskCheck' | 'onDiskDifference'>;
     metrics: Pick<SyncMetrics, 'recordDiskCheck' | 'recordFailedDiskCheck'>;
 }): DiskChecks {
-    const files = store.createFileManagerForSource('sync');
     const controller = new AbortController();
     const { signal } = controller;
     const execution = createCommandExecution({ signal });
@@ -41,7 +40,7 @@ export function startDiskChecks({
         try {
             const differences = await checkDisk({
                 index,
-                files,
+                store,
                 execution,
             });
 

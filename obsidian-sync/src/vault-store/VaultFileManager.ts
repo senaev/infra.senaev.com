@@ -21,9 +21,7 @@ import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash
 import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExistsError/isAlreadyExistsError';
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
-import {
-    walkDirectory, type WalkDirectoryError, type WalkDirectoryFilters,
-} from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
+import type { WalkDirectoryFilters } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
 import {
@@ -35,7 +33,7 @@ import {
 } from './fileBytes';
 import { type FilePart, readFilePart } from './readFilePart';
 import type {
-    VaultFileList, VaultFileStats, VaultFolderEntry, VaultListedFile,
+    VaultFileList, VaultFileStats, VaultFolderEntry,
 } from './VaultFileTree';
 import {
     type NoteFrontmatter, type NoteLinks, parseFrontmatterBytes, parseLinksBytes, type VaultMemory,
@@ -43,10 +41,6 @@ import {
 import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
-
-type VaultDiskFile = VaultListedFile & {
-    createdAt: Date;
-};
 
 export type VaultChange = {
     path: RelativePath;
@@ -308,45 +302,6 @@ export class VaultFileManager {
         return this.memory.tree.list(folder, filters);
     }
 
-    /** Reads the whole vault from the disk, to compare it with the index. A file that disappears meanwhile is left out. */
-    public async listDisk({ filters, execution }: {
-        filters: WalkDirectoryFilters;
-        execution: CommandExecution;
-    }): Promise<{ files: VaultDiskFile[]; folders: RelativePath[]; errors: WalkDirectoryError[] }> {
-        const {
-            files: paths, folders, errors,
-        } = await walkDirectory(this.root, '', filters, execution);
-        const files: VaultDiskFile[] = [];
-
-        for (const path of paths) {
-            execution.throwIfAborted();
-            const absolutePath = join(this.root, path);
-
-            try {
-                const stats = await lstat(absolutePath);
-
-                if (stats.isFile()) {
-                    files.push({
-                        path,
-                        size: stats.size,
-                        createdAt: stats.birthtime,
-                        modifiedAt: stats.mtime,
-                    });
-                }
-            } catch (error) {
-                if (!isNotFoundError(error)) {
-                    throw error;
-                }
-            }
-        }
-
-        return {
-            files,
-            folders,
-            errors,
-        };
-    }
-
     /**
      * Runs `run` while no feature of the service writes to `paths`. Fails with `conflict` when one of them is being
      * written now.
@@ -362,20 +317,6 @@ export class VaultFileManager {
             paths: paths.map((path) => join(this.root, path)),
             execution,
             run,
-        });
-    }
-
-    /** For files that another program changed on the disk: the next read of each one reads the disk. */
-    public forgetContents(paths: readonly RelativePath[]): void {
-        paths.forEach((path) => this.memory.forget(path));
-    }
-
-    /** Tells the listeners of the store about a change that another program made on the disk. */
-    public reportDiskChange(path: RelativePath, operation: VaultWriteOperation): void {
-        this.notifyChange({
-            path,
-            operation,
-            source: this.source,
         });
     }
 
@@ -493,7 +434,7 @@ export class VaultFileManager {
             });
         } catch (error) {
             // The write could be based on an old copy: the caller must read the disk before a retry.
-            this.forgetContents(paths);
+            paths.forEach((path) => this.memory.forget(path));
             throw error;
         }
     }

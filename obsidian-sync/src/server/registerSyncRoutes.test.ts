@@ -361,6 +361,7 @@ describe('/obsidian-sync/files', () => {
     const hash = hashContent('text');
     let vault: TestVault;
     let index: ServerIndex;
+    let store: VaultStore;
     let files: VaultFileManager;
     let metrics: SyncMetrics;
     let server: FastifyInstance;
@@ -368,7 +369,7 @@ describe('/obsidian-sync/files', () => {
     function check(): Promise<DiskDifference[]> {
         return checkDisk({
             index,
-            files,
+            store,
             execution: createCommandExecution(),
         });
     }
@@ -477,10 +478,11 @@ describe('/obsidian-sync/files', () => {
         vault = await createTestVault({ 'note.md': 'text' });
         index = new ServerIndex(':memory:');
 
-        files = new VaultStore({
+        store = new VaultStore({
             root: vault.root,
             index,
-        }).createFileManagerForSource('sync');
+        });
+        files = store.createFileManagerForSource('sync');
         await check();
         metrics = createSyncMetrics();
         server = Fastify();

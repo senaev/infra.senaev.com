@@ -48,7 +48,7 @@ async function writeDatabase(link: { id: string; url: string }) {
 
     await mkdir(folder, { recursive: true });
     await writeFile(databasePath, image);
-    vault.config.files.forgetContents([SHORT_LINKS_FILE_PATH]);
+    vault.store.forDiskCheck.forgetContents([SHORT_LINKS_FILE_PATH]);
     await vault.saveDiskToIndex();
 }
 

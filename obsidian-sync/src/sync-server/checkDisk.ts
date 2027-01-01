@@ -1,6 +1,6 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import type { VaultFileManager } from '../vault-store/VaultFileManager';
+import type { VaultStore } from '../vault-store/VaultStore';
 import type { VaultWriteOperation } from '../vault-store/vaultStoreMetrics';
 import type { ServerIndex } from '../vault-store/ServerIndex';
 
@@ -23,15 +23,15 @@ const OPERATIONS: Record<DiskDifferenceKind, VaultWriteOperation> = {
  * were there.
  */
 export async function checkDisk({
-    index, files, execution,
+    index, store, execution,
 }: {
     index: ServerIndex;
-    files: VaultFileManager;
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'forDiskCheck'>;
     execution: CommandExecution;
 }): Promise<DiskDifference[]> {
     const indexRows = index.getAllRows();
     const diskEntries = await readDiskEntries({
-        files,
+        store,
         knownEntries: new Map(),
         execution,
     });
@@ -44,13 +44,13 @@ export async function checkDisk({
         return [];
     }
 
-    const acceptedDifferences = await files.runWithoutOtherWrites({
+    const acceptedDifferences = await store.createFileManagerForSource('sync').runWithoutOtherWrites({
         paths,
         execution,
         // The service could have written these files since the first comparison, so it is made again.
         run: async () => {
             const currentDiskEntries = await readDiskEntries({
-                files,
+                store,
                 knownEntries: diskEntries,
                 execution,
             });
@@ -61,7 +61,7 @@ export async function checkDisk({
             }).filter(({ path }) => checkedPaths.has(path));
             const differentPaths = differences.map(({ path }) => path);
 
-            files.forgetContents(differentPaths);
+            store.forDiskCheck.forgetContents(differentPaths);
             acceptDiskDifferences({
                 index,
                 differences,
@@ -73,7 +73,7 @@ export async function checkDisk({
 
     // Only now, because a listener can read the file, and a read fails while the paths are locked.
     for (const { path, kind } of acceptedDifferences) {
-        files.reportDiskChange(path, OPERATIONS[kind]);
+        store.forDiskCheck.reportChange(path, OPERATIONS[kind]);
     }
 
     return acceptedDifferences;

@@ -33,6 +33,7 @@ const NEW_HASH = hashContent('new text');
 describe('the index after a write of the store', () => {
     let vault: TestVault;
     let index: ServerIndex;
+    let store: VaultStore;
     let files: VaultFileManager;
 
     const execution = createCommandExecution();
@@ -47,7 +48,7 @@ describe('the index after a write of the store', () => {
     function check(): Promise<DiskDifference[]> {
         return checkDisk({
             index,
-            files,
+            store,
             execution,
         });
     }
@@ -65,10 +66,11 @@ describe('the index after a write of the store', () => {
     beforeEach(async () => {
         vault = await createTestVault({ 'note.md': 'old' });
         index = new ServerIndex(':memory:');
-        files = new VaultStore({
+        store = new VaultStore({
             root: vault.root,
             index,
-        }).createFileManagerForSource('mcp');
+        });
+        files = store.createFileManagerForSource('mcp');
         await check();
         mocks.info.mockClear();
     });

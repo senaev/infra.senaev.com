@@ -3,6 +3,7 @@ import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import { logger } from '../logger';
 
 import type { ServerIndex } from './ServerIndex';
+import { VaultStoreForDiskCheck } from './VaultStoreForDiskCheck';
 import { VaultFileManager, type VaultChange } from './VaultFileManager';
 import { VaultMemory } from './VaultMemory';
 import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
@@ -13,6 +14,7 @@ import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
  * Each write also updates the index of the sync, so a feature does not need to know about it.
  */
 export class VaultStore {
+    public readonly forDiskCheck: VaultStoreForDiskCheck;
     private readonly root: AbsolutePath;
     private readonly index: ServerIndex;
     private readonly metrics = createVaultStoreMetrics();
@@ -26,6 +28,13 @@ export class VaultStore {
         this.memory = new VaultMemory({
             index,
             onContentRemoval: this.metrics.recordMemoryRemoval,
+        });
+        this.forDiskCheck = new VaultStoreForDiskCheck({
+            root,
+            memory: this.memory,
+            notifyChange: (change) => {
+                this.notifyListeners(change);
+            },
         });
     }
 
