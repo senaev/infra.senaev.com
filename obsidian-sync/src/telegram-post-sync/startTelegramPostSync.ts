@@ -1,8 +1,8 @@
 import { logger } from '../logger';
+import { isSyncedNote } from '../vault-store/listSyncedNotes';
 import type { VaultStore } from '../vault-store/VaultStore';
 
 import { findTrackedNotes } from './findTrackedNotes';
-import { isSyncableNote } from './ignoredPaths';
 import { loadPushedNoteHashes } from './pushedNoteHashes';
 import { reportSyncError } from './reportSyncError';
 import { syncNoteToTelegramPost } from './syncNoteToTelegramPost';
@@ -39,7 +39,7 @@ async function startTelegramPostSync({
     }
 
     const stopListening = store.onChange(({ path }) => {
-        if (isSyncableNote(path)) {
+        if (isSyncedNote(path)) {
             const syncTask = syncNoteToTelegramPost(files, path);
 
             track(syncTask);

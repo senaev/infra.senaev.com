@@ -3,8 +3,7 @@ import { posix } from 'node:path';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
 import { readNotes } from '../access/readNotes';
-import { isNotePath } from '../access/vaultAccess';
-import { walkVault } from '../access/walkVault';
+import { listVisibleNotes } from '../access/walkVault';
 import {
     getDiaryDate, matchesNoteScope, type NoteScope,
 } from '../noteScope';
@@ -153,8 +152,8 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
         ...input,
         patterns: queries.map((query) => compileTextQuery(query, input.wholeWord)),
     };
-    const files = await walkVault(config, scope.folder, execution);
-    const paths = files.filter((path) => isNotePath(config, path) && matchesNoteScope(config, scope, path));
+    const notes = await listVisibleNotes(config, scope.folder, execution);
+    const paths = notes.filter((path) => matchesNoteScope(config, scope, path));
     const { results, errors: readErrors } = await readNotes({
         config,
         paths,

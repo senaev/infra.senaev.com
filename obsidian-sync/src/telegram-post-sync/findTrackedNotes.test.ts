@@ -25,7 +25,7 @@ afterEach(async () => {
     await vault.remove();
 });
 
-it('finds the notes with the tracking key outside the ignored folders', async () => {
+it('finds the notes with the tracking key outside the trash', async () => {
     const note = '---\ntelegram-post-clone: https://t.me/c/123/4\n---\nText';
 
     vault = await createTestVault({

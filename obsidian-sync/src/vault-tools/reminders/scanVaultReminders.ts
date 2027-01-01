@@ -5,8 +5,7 @@ import type { ReminderFields } from 'senaev-utils/src/obsidianReminders/reminder
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import { readNotes } from '../access/readNotes';
-import { isNotePath } from '../access/vaultAccess';
-import { walkVault } from '../access/walkVault';
+import { listVisibleNotes } from '../access/walkVault';
 import { matchesNoteScope, type NoteScope } from '../noteScope';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
@@ -70,8 +69,8 @@ function readNoteReminders(path: RelativePath, content: string): { reminders: Va
 
 /** Every reminder of the notes in scope. A reminder line that cannot be read is reported, not listed. */
 export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteScope, execution: CommandExecution) {
-    const files = await walkVault(config, scope.folder, execution);
-    const paths = files.filter((path) => isNotePath(config, path) && !isReminderPathExcluded(path) && matchesNoteScope(config, scope, path));
+    const notes = await listVisibleNotes(config, scope.folder, execution);
+    const paths = notes.filter((path) => !isReminderPathExcluded(path) && matchesNoteScope(config, scope, path));
     const { results, errors: readErrors } = await readNotes({
         config,
         paths,

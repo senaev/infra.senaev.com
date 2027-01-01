@@ -2,8 +2,8 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
 import { logger } from '../logger';
-import { collectVaultMarkdownFiles } from '../telegram-post-sync/collectVaultMarkdownFiles';
 
+import { listSyncedNotes } from './listSyncedNotes';
 import type { VaultStore } from './VaultStore';
 
 /**
@@ -17,10 +17,10 @@ export function startFindingLinks(store: Pick<VaultStore, 'createFileManagerForS
 
     const findLinks = async () => {
         const startedAt = performance.now();
-        const notes = await collectVaultMarkdownFiles(files);
+        const paths = await listSyncedNotes(files, execution);
 
         // One by one, with a pause after each note, because the parsing blocks everything else.
-        for (const { path } of notes) {
+        for (const path of paths) {
             await execution.checkpoint();
 
             try {
@@ -35,7 +35,7 @@ export function startFindingLinks(store: Pick<VaultStore, 'createFileManagerForS
         }
 
         logger.info({
-            notes: notes.length,
+            notes: paths.length,
             durationMs: millisecondsSince(startedAt),
         }, '🔗 Found the links of all notes');
     };
