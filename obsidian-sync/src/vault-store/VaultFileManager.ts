@@ -323,38 +323,31 @@ export class VaultFileManager {
     /**
      * Saves a file that a device sent, with its times. `expectedHash` is `null` for a new file. Fails like `write`.
      */
-    public async writeFromDevice({
+    public writeFromDevice({
         path, content, deviceTimes, expectedHash, execution,
     }: FileTarget & {
         content: Uint8Array;
         deviceTimes: VaultDeviceTimes;
         expectedHash: Sha256Hash | null;
     }): Promise<void> {
-        assertPlainPath(path);
+        const write: VaultWrite = expectedHash === null
+            ? {
+                operation: 'create',
+                path,
+                content,
+            }
+            : {
+                operation: 'replace',
+                path,
+                content,
+                expectedHash,
+            };
 
-        const file = {
-            path,
-            content,
+        return this.makeWrites({
+            writes: [write],
             deviceTimes,
             execution,
-        };
-
-        try {
-            await this.runWithoutOtherWrites({
-                paths: [path],
-                execution,
-                run: () => expectedHash === null
-                    ? this.createFile(file)
-                    : this.replaceFile({
-                        ...file,
-                        expectedHash,
-                    }),
-            });
-        } catch (error) {
-            // The same as in `write`.
-            this.memory.forget(path);
-            throw error;
-        }
+        });
     }
 
     /** Also creates its missing parent folders. Fails with `already_exists` when something is at the path. */
@@ -407,7 +400,21 @@ export class VaultFileManager {
      * It is not a transaction: a crash, a cancelled command, or another program that changes a file
      * after the check can leave only the first writes made.
      */
-    public async write({ writes, execution }: { writes: readonly VaultWrite[]; execution: CommandExecution }): Promise<void> {
+    public write({ writes, execution }: { writes: readonly VaultWrite[]; execution: CommandExecution }): Promise<void> {
+        return this.makeWrites({
+            writes,
+            deviceTimes: null,
+            execution,
+        });
+    }
+
+    private async makeWrites({
+        writes, deviceTimes, execution,
+    }: {
+        writes: readonly VaultWrite[];
+        deviceTimes: VaultDeviceTimes | null;
+        execution: CommandExecution;
+    }): Promise<void> {
         const paths = writes.flatMap(pathsOf);
 
         paths.forEach(assertPlainPath);
@@ -421,14 +428,18 @@ export class VaultFileManager {
         }
 
         try {
-            await withExclusiveFileWrites({
-                paths: paths.map((path) => join(this.root, path)),
+            await this.runWithoutOtherWrites({
+                paths,
                 execution,
                 run: async () => {
                     await this.assertWritesPossible(writes, execution);
 
                     for (const write of writes) {
-                        await this.makeWrite(write, execution);
+                        await this.makeWrite({
+                            write,
+                            deviceTimes,
+                            execution,
+                        });
                     }
                 },
             });
@@ -640,19 +651,25 @@ export class VaultFileManager {
         }
     }
 
-    private async makeWrite(write: VaultWrite, execution: CommandExecution): Promise<void> {
+    private async makeWrite({
+        write, deviceTimes, execution,
+    }: {
+        write: VaultWrite;
+        deviceTimes: VaultDeviceTimes | null;
+        execution: CommandExecution;
+    }): Promise<void> {
         switch (write.operation) {
         case 'create':
             await this.createFile({
                 ...write,
-                deviceTimes: null,
+                deviceTimes,
                 execution,
             });
             break;
         case 'replace':
             await this.replaceFile({
                 ...write,
-                deviceTimes: null,
+                deviceTimes,
                 execution,
             });
             break;
