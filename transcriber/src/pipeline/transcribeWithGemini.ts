@@ -30,7 +30,11 @@ const RETRY_IN_PATTERN = /retry in (\d+(\.\d+)?)s/;
 export type SpeakerWord = TimedText & { speaker: string };
 
 function readOffset(value: unknown): Seconds | undefined {
-    return isString(value) && OFFSET_PATTERN.test(value) ? parseFloat(value) : undefined;
+    if (isString(value) && OFFSET_PATTERN.test(value)) {
+        return parseFloat(value);
+    }
+
+    return undefined;
 }
 
 function readWord(annotation: unknown): SpeakerWord[] {
@@ -77,7 +81,11 @@ export function parseInteractionWords(body: unknown): SpeakerWord[] {
 function readRateLimitWaitSeconds(message: string): Seconds {
     const seconds = Number(RETRY_IN_PATTERN.exec(message)?.[1]);
 
-    return isFiniteNumber(seconds) ? Math.ceil(seconds) : DEFAULT_RATE_LIMIT_WAIT_SECONDS;
+    if (isFiniteNumber(seconds)) {
+        return Math.ceil(seconds);
+    }
+
+    return DEFAULT_RATE_LIMIT_WAIT_SECONDS;
 }
 
 /**
