@@ -67,13 +67,15 @@ function serializeResult(result: JsonObject, reportFailure: (error: unknown) => 
         });
     }
 
-    return serialized.length <= MAX_RESULT_CHARS
-        ? serialized
-        : JSON.stringify({
-            status: 'error',
-            code: 'command_failed',
-            message: 'Result exceeds retained result quota; narrow the query',
-        });
+    if (serialized.length <= MAX_RESULT_CHARS) {
+        return serialized;
+    }
+
+    return JSON.stringify({
+        status: 'error',
+        code: 'command_failed',
+        message: 'Result exceeds retained result quota; narrow the query',
+    });
 }
 
 /** Canonical JSON makes request retries independent of object key order. */

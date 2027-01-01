@@ -326,7 +326,11 @@ describe('buildYearGrid', () => {
         const widthOf = (months: ReturnType<typeof buildYearGrid>) => {
             const size = widestGrid([months]);
 
-            return size === null ? 0 : size.columns * cell + size.cellGaps * gap + 11 * gap;
+            if (size === null) {
+                return 0;
+            }
+
+            return size.columns * cell + size.cellGaps * gap + 11 * gap;
         };
         const widest = widestGrid(years);
 

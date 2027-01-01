@@ -39,7 +39,11 @@ export function parsedText(node: Heading | Paragraph | PhrasingContent | TableCe
         return node.value;
     }
 
-    return 'alt' in node ? node.alt ?? '' : '';
+    if ('alt' in node) {
+        return node.alt ?? '';
+    }
+
+    return '';
 }
 
 export function isNonemptyParagraph(node: RootContent | undefined): boolean {
@@ -51,7 +55,11 @@ export function originalMarkdown(note: string, nodes: readonly Node[]): string {
     const start = nodes[0]?.position?.start.offset;
     const end = nodes[nodes.length - 1]?.position?.end.offset;
 
-    return start === undefined || end === undefined ? '' : note.slice(start, end).trim();
+    if (start === undefined || end === undefined) {
+        return '';
+    }
+
+    return note.slice(start, end).trim();
 }
 
 export function readTrackingNote(content: string): TrackingNote {

@@ -27,7 +27,11 @@ function getMessage({ expected, actual }: DiskDifference): string {
         return '⚠️ Lost from the disk, the devices must send it again';
     }
 
-    return expected === null ? '🆕 New on the disk' : '✏️ Changed on the disk';
+    if (expected === null) {
+        return '🆕 New on the disk';
+    }
+
+    return '✏️ Changed on the disk';
 }
 
 /** Nothing for a missing file. */

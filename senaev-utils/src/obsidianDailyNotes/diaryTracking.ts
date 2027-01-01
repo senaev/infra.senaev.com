@@ -154,7 +154,11 @@ export function invalidDiaryTrackingValue(item: DiaryTrackingItem, value: unknow
     }
 
     if (item.kind === 'check') {
-        return isBoolean(value) ? null : 'a check takes true, false or null';
+        if (isBoolean(value)) {
+            return null;
+        }
+
+        return 'a check takes true, false or null';
     }
 
     if (!isInteger(value) || value < DIARY_SCORE_MIN || value > DIARY_SCORE_MAX) {

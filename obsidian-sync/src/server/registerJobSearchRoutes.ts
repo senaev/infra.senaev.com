@@ -50,8 +50,10 @@ export function registerJobSearchRoutes(server: Pick<FastifyInstance, 'post'>, c
             textLength: text.length,
         }, added ? '✅ Job search recommendations added' : '🔁 Job search recommendations were already there');
 
-        return added
-            ? reply.code(201).type('text/plain').send('Created')
-            : reply.code(200).type('text/plain').send('Already there');
+        if (added) {
+            return reply.code(201).type('text/plain').send('Created');
+        }
+
+        return reply.code(200).type('text/plain').send('Already there');
     });
 }

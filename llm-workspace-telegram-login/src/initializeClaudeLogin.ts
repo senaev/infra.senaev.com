@@ -27,7 +27,11 @@ async function readMcpNotices(path: string): Promise<string[]> {
         const fileContents = await readFile(path, 'utf8');
         const parsed: unknown = JSON.parse(fileContents);
 
-        return Array.isArray(parsed) ? parsed.filter((name) => isString(name)) : [];
+        if (Array.isArray(parsed)) {
+            return parsed.filter((name) => isString(name));
+        }
+
+        return [];
     } catch (error) {
         // No file yet, or a broken one: at worst the notice comes once more.
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {

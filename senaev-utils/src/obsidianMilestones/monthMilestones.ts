@@ -36,10 +36,18 @@ export function findMonthMilestone(
 /** `1` → `1 month`, `6` → `6 months`, `18` → `1.5 years`, `24` → `2 years`. */
 export function formatMonthsAge(months: number): string {
     if (months < 12) {
-        return months === 1 ? '1 month' : `${months} months`;
+        if (months === 1) {
+            return '1 month';
+        }
+
+        return `${months} months`;
     }
 
     const years = months / 12;
 
-    return years === 1 ? '1 year' : `${years} years`;
+    if (years === 1) {
+        return '1 year';
+    }
+
+    return `${years} years`;
 }

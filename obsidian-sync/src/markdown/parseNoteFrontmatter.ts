@@ -16,5 +16,9 @@ export function parseNoteFrontmatter(content: string): JsonObject | null {
     // Obsidian accepts a repeated key, so the parser must not reject the whole note for it.
     const parsed: unknown = parse(frontmatter, { uniqueKeys: false });
 
-    return isObject(parsed) ? parsed : null;
+    if (isObject(parsed)) {
+        return parsed;
+    }
+
+    return null;
 }

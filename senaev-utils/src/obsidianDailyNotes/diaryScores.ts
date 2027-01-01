@@ -67,7 +67,11 @@ export function hasDiaryScore(frontmatter: ReminderNote['frontmatter']): boolean
 
 /** Two missing orders are both Infinity, and Infinity - Infinity is NaN, so equal orders compare first. */
 function compareOrder(left: { order: number }, right: { order: number }): number {
-    return left.order === right.order ? 0 : left.order - right.order;
+    if (left.order === right.order) {
+        return 0;
+    }
+
+    return left.order - right.order;
 }
 
 function isMissing(value: unknown): boolean {
@@ -142,7 +146,11 @@ export function readDiaryScoreValue(metric: Pick<DiaryScore, 'property'>, frontm
     const raw = frontmatter?.[metric.property];
     const value = isString(raw) && raw.trim() !== '' ? Number(raw) : raw;
 
-    return isInteger(value) && value >= DIARY_SCORE_MIN && value <= DIARY_SCORE_MAX ? value : undefined;
+    if (isInteger(value) && value >= DIARY_SCORE_MIN && value <= DIARY_SCORE_MAX) {
+        return value;
+    }
+
+    return undefined;
 }
 
 /**
@@ -154,14 +162,20 @@ export function diaryScoresOfNote(
     frontmatter: Readonly<JsonObject> | undefined
 ): DiaryScore[] {
     // Object.hasOwn needs ES2022, newer than the plugin's target.
-    return frontmatter === undefined
-        ? []
-        : metrics.filter((metric) => hasOwnProperty(frontmatter, metric.property));
+    if (frontmatter === undefined) {
+        return [];
+    }
+
+    return metrics.filter((metric) => hasOwnProperty(frontmatter, metric.property));
 }
 
 /** How good `value` is on the scale of `metric`: 0 for the worst value, 1 for the best. */
 export function diaryScoreValueQuality(metric: DiaryScore, value: number): number {
     const position = (value - DIARY_SCORE_MIN) / (DIARY_SCORE_MAX - DIARY_SCORE_MIN);
 
-    return metric.higherIsBetter ? position : 1 - position;
+    if (metric.higherIsBetter) {
+        return position;
+    }
+
+    return 1 - position;
 }

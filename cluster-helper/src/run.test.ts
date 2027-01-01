@@ -21,9 +21,11 @@ const mocks = vi.hoisted(() => {
                 close: () => {
                     closed.push(`${name} server`);
 
-                    return failingServers.has(name)
-                        ? Promise.reject(new Error(`${name} server failed to close`))
-                        : Promise.resolve();
+                    if (failingServers.has(name)) {
+                        return Promise.reject(new Error(`${name} server failed to close`));
+                    }
+
+                    return Promise.resolve();
                 },
             };
         },

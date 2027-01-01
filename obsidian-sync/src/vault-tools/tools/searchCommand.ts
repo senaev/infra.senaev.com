@@ -162,12 +162,14 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
             const fileMatch = await searchNote(path, content, options, execution);
             const diaryDate = getDiaryDate(config, path);
 
-            return fileMatch === null || diaryDate === null
-                ? fileMatch
-                : {
-                    ...fileMatch,
-                    diaryDate,
-                };
+            if (fileMatch === null || diaryDate === null) {
+                return fileMatch;
+            }
+
+            return {
+                ...fileMatch,
+                diaryDate,
+            };
         },
         execution,
     });

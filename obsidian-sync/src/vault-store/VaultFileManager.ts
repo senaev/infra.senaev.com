@@ -97,16 +97,22 @@ function assertPlainPath(path: RelativePath): void {
 }
 
 function getModificationDate(deviceTimes: VaultDeviceTimes | null): Date | undefined {
-    return deviceTimes === null ? undefined : new Date(deviceTimes.modifiedAt);
+    if (deviceTimes === null) {
+        return undefined;
+    }
+
+    return new Date(deviceTimes.modifiedAt);
 }
 
 function pathsOf(write: VaultWrite): RelativePath[] {
-    return write.operation === 'move'
-        ? [
+    if (write.operation === 'move') {
+        return [
             write.path,
             write.newPath,
-        ]
-        : [write.path];
+        ];
+    }
+
+    return [write.path];
 }
 
 function newPathOf(write: VaultWrite): RelativePath | null {
@@ -114,7 +120,11 @@ function newPathOf(write: VaultWrite): RelativePath | null {
         return write.path;
     }
 
-    return write.operation === 'move' ? write.newPath : null;
+    if (write.operation === 'move') {
+        return write.newPath;
+    }
+
+    return null;
 }
 
 /**

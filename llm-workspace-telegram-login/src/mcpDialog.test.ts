@@ -238,7 +238,11 @@ describe('the saved notices', () => {
             writeMcpNotices: (serverNames) => {
                 writes.push(serverNames);
 
-                return writes.length === 1 ? Promise.reject(new Error('disk full')) : Promise.resolve();
+                if (writes.length === 1) {
+                    return Promise.reject(new Error('disk full'));
+                }
+
+                return Promise.resolve();
             },
         });
         const assistant = createLoginAssistant(dependenciesWithResult);

@@ -37,7 +37,11 @@ const ERRORS: Record<Exclude<ReceiveResult['kind'], 'stored'>, { statusCode: num
 function readDeclaredBytes(header: string | undefined): Bytes | undefined {
     const bytes = Number(header);
 
-    return header === undefined || !Number.isSafeInteger(bytes) ? undefined : bytes;
+    if (header === undefined || !Number.isSafeInteger(bytes)) {
+        return undefined;
+    }
+
+    return bytes;
 }
 
 /**

@@ -130,7 +130,11 @@ type TokenGrant = {
 function readString(params: Params, name: string): string | undefined {
     const value = params[name];
 
-    return isString(value) && value !== '' ? value : undefined;
+    if (isString(value) && value !== '') {
+        return value;
+    }
+
+    return undefined;
 }
 
 function isAllowedClient(clientId: string, redirectUri: string): boolean {
@@ -285,12 +289,14 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
     }
 
     function readProvenance(payload: JsonObject): TokenProvenance | null {
-        return payload.idp === 'google' && isString(payload.email_hash)
-            ? {
+        if (payload.idp === 'google' && isString(payload.email_hash)) {
+            return {
                 idp: 'google',
                 emailHash: payload.email_hash,
-            }
-            : null;
+            };
+        }
+
+        return null;
     }
 
     function tokenError(error: string, description: string): TokenResponse {
@@ -356,13 +362,15 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
 
             const provenance = readProvenance(payload);
 
-            return isString(payload.client_id) && provenance !== null && isKnownResource(payload.aud)
-                ? {
+            if (isString(payload.client_id) && provenance !== null && isKnownResource(payload.aud)) {
+                return {
                     clientId: payload.client_id,
                     provenance,
                     resource: payload.aud,
-                }
-                : null;
+                };
+            }
+
+            return null;
         } catch {
             return null;
         }
@@ -487,12 +495,14 @@ export function createAuthorizationServer(config: AuthorizationServerConfig) {
 
             const verified = await verifyToken(token, ACCESS_TOKEN.type);
 
-            return verified?.resource !== resource
-                ? { kind: 'invalid' }
-                : {
-                    kind: 'valid',
-                    subject: TOKEN_SUBJECT,
-                };
+            if (verified?.resource !== resource) {
+                return { kind: 'invalid' };
+            }
+
+            return {
+                kind: 'valid',
+                subject: TOKEN_SUBJECT,
+            };
         },
     };
 }

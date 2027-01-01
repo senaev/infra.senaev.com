@@ -68,7 +68,11 @@ function readRows(statement, input, result) {
 
         const row = raw.map((value) => {
             if (typeof value === 'bigint') {
-                return value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(value) : String(value);
+                if (value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER)) {
+                    return Number(value);
+                }
+
+                return String(value);
             }
 
             if (ArrayBuffer.isView(value)) {
@@ -154,11 +158,19 @@ function query(input) {
         // keeps query_only on for its whole run.
         db.setAuthorizer((action, first, second) => {
             if (action === constants.SQLITE_ATTACH) {
-                return first === '' ? constants.SQLITE_OK : constants.SQLITE_DENY;
+                if (first === '') {
+                    return constants.SQLITE_OK;
+                }
+
+                return constants.SQLITE_DENY;
             }
 
             if (action === constants.SQLITE_DETACH) {
-                return loaded.has(first) ? constants.SQLITE_DENY : constants.SQLITE_OK;
+                if (loaded.has(first)) {
+                    return constants.SQLITE_DENY;
+                }
+
+                return constants.SQLITE_OK;
             }
 
             const setsPragma = action === constants.SQLITE_PRAGMA && second !== null;

@@ -457,7 +457,11 @@ describe('/obsidian-sync/files', () => {
             return 'nothing';
         }
 
-        return stats.isDirectory() ? 'folder' : 'file';
+        if (stats.isDirectory()) {
+            return 'folder';
+        }
+
+        return 'file';
     }
 
     function get(query: Record<string, string>) {

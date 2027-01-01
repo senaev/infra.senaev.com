@@ -45,12 +45,14 @@ function hashRequest({
 }
 
 function existingResult(record: ExecutionRecord, requestHash: string): StartResult {
-    return record.requestHash === requestHash
-        ? {
+    if (record.requestHash === requestHash) {
+        return {
             kind: 'existing',
             record,
-        }
-        : { kind: 'conflict' };
+        };
+    }
+
+    return { kind: 'conflict' };
 }
 
 export class ExecutionManager {

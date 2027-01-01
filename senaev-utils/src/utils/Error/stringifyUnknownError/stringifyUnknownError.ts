@@ -7,7 +7,9 @@
  * the reader needs, so it is stringified as-is.
  */
 export function stringifyUnknownError(error: unknown): string {
-    return error instanceof Error
-        ? error.message
-        : String(error);
+    if (error instanceof Error) {
+        return error.message;
+    }
+
+    return String(error);
 }

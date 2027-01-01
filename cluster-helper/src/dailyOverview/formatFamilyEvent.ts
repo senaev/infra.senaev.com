@@ -36,7 +36,11 @@ function formatEventTime(time: FamilyCalendarEventTime, day: DateString): string
         return `с ${startTime}`;
     }
 
-    return startTime === endTime ? startTime : `${startTime}–${endTime}`;
+    if (startTime === endTime) {
+        return startTime;
+    }
+
+    return `${startTime}–${endTime}`;
 }
 
 export function isWholeDayEvent({ time }: FamilyCalendarEvent, day: DateString): boolean {

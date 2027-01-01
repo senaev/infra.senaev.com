@@ -15,5 +15,9 @@ export function parseDateInTimeZone(localTime: string, timeZone: string): Date |
     const almostDate = withOffsetAt(new Date(`${localTime}Z`));
     const date = withOffsetAt(almostDate);
 
-    return formatDateInTimeZone(date, timeZone).startsWith(localTime) ? date : null;
+    if (formatDateInTimeZone(date, timeZone).startsWith(localTime)) {
+        return date;
+    }
+
+    return null;
 }

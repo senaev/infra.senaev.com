@@ -174,7 +174,11 @@ export function createCodexPairing(dependencies: CodexPairingDependencies): Code
             if (data === ADD_CODEX_DEVICE_BUTTON_DATA) {
                 const sent = await sendPairingCode('🔗 Pairing code for a Codex device');
 
-                return sent ? 'Pairing code sent' : 'Could not create a pairing code';
+                if (sent) {
+                    return 'Pairing code sent';
+                }
+
+                return 'Could not create a pairing code';
             }
 
             let remaining: PairedCodexDevice[];

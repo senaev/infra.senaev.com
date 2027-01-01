@@ -12,7 +12,11 @@ export function createBearerAuthorizationHeader(token: string): string {
 
 /** The token of a `Bearer <token>` header, or `undefined` for anything else. */
 export function parseBearerToken(header: unknown): string | undefined {
-    return isString(header) ? BEARER_HEADER.exec(header)?.[1] : undefined;
+    if (isString(header)) {
+        return BEARER_HEADER.exec(header)?.[1];
+    }
+
+    return undefined;
 }
 
 /**

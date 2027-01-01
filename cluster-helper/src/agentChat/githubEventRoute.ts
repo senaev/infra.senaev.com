@@ -76,7 +76,11 @@ const EVENT_MESSAGES: Record<AgentChatEvent['event'], (subject: string) => strin
 
 /** The end of the subject with the commit, empty for an event without one. */
 function formatCommit(commit: unknown): string {
-    return isString(commit) && COMMIT_SHA.test(commit) ? `, commit ${commit.slice(0, 8)}` : '';
+    if (isString(commit) && COMMIT_SHA.test(commit)) {
+        return `, commit ${commit.slice(0, 8)}`;
+    }
+
+    return '';
 }
 
 /**

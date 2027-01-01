@@ -12,7 +12,11 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 /** `Ideas` and `Ideas.md` both mean the note `Ideas.md`; other extensions are refused later. */
 export function withNoteExtension(config: VaultToolsConfig, path: string): string {
-    return posix.extname(path) === '' ? `${path}${config.noteExtension}` : path;
+    if (posix.extname(path) === '') {
+        return `${path}${config.noteExtension}`;
+    }
+
+    return path;
 }
 
 export type CreateCommandInput = {

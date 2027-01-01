@@ -63,7 +63,11 @@ const MAX_CALLBACK_DATA_BYTES = 64;
 export function mcpButtonData(action: McpButtonAction, serverName: string): string | undefined {
     const data = `mcp:${action}:${serverName}`;
 
-    return Buffer.byteLength(data) <= MAX_CALLBACK_DATA_BYTES ? data : undefined;
+    if (Buffer.byteLength(data) <= MAX_CALLBACK_DATA_BYTES) {
+        return data;
+    }
+
+    return undefined;
 }
 
 export function parseMcpButtonData(data: string): {
@@ -81,12 +85,14 @@ export function parseMcpButtonData(data: string): {
         serverName,
     ] = match;
 
-    return action === undefined || serverName === undefined
-        ? undefined
-        : {
-            action: action as McpButtonAction,
-            serverName,
-        };
+    if (action === undefined || serverName === undefined) {
+        return undefined;
+    }
+
+    return {
+        action: action as McpButtonAction,
+        serverName,
+    };
 }
 
 // Removes the stored OAuth tokens of the server; the server stays in the config.

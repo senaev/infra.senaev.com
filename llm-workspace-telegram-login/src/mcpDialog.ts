@@ -205,7 +205,11 @@ export function createMcpDialog(dependencies: McpDialogDependencies, slot: Pendi
         },
 
         handleMcpButton(action, serverName, panelMessageId) {
-            return action === 'login' ? beginLogin(serverName, panelMessageId) : logout(serverName, panelMessageId);
+            if (action === 'login') {
+                return beginLogin(serverName, panelMessageId);
+            }
+
+            return logout(serverName, panelMessageId);
         },
 
         async checkMcpServers() {

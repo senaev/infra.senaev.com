@@ -38,7 +38,11 @@ export async function listFolder(config: VaultToolsConfig, folder: string, execu
 
     return visibleEntries.sort((a, b) => {
         if (a.type !== b.type) {
-            return a.type === 'folder' ? -1 : 1;
+            if (a.type === 'folder') {
+                return -1;
+            }
+
+            return 1;
         }
 
         return comparePaths(a.path, b.path);

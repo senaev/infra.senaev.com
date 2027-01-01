@@ -291,7 +291,11 @@ export async function resolveConflict(conflict: ClientConflict): Promise<ClientP
             content,
         }) && await fileSystem.deleteFile(path, content);
 
-        return isRenamed ? 'repeat_now' : 'repeat_later';
+        if (isRenamed) {
+            return 'repeat_now';
+        }
+
+        return 'repeat_later';
     }
 
     if (server.type !== 'file') {

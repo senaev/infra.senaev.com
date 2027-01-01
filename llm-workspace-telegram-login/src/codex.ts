@@ -210,7 +210,11 @@ export function describeCliError(stderr: string, exitCode: number): string {
         .map((line) => line.trim().replace(/^Error: /, '').replace(/^\d+: /, ''))
         .filter((line) => line !== '' && line !== 'Caused by:');
 
-    return parts.length === 0 ? `exit code ${exitCode}` : parts.join(': ').slice(0, 2 * MAX_REASON_LENGTH);
+    if (parts.length === 0) {
+        return `exit code ${exitCode}`;
+    }
+
+    return parts.join(': ').slice(0, 2 * MAX_REASON_LENGTH);
 }
 
 // Talks to the daemon of the codex container through the control socket that CODEX_HOME links to;

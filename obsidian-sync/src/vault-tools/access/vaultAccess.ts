@@ -15,7 +15,11 @@ export function normalizeVaultPath(input: string): RelativePath {
 }
 
 function segmentsOf(relativePath: string): string[] {
-    return relativePath === '' ? [] : relativePath.split('/');
+    if (relativePath === '') {
+        return [];
+    }
+
+    return relativePath.split('/');
 }
 
 /** True when the folder, or one of its parents, is hidden from the tools. */

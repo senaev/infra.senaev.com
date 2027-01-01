@@ -37,7 +37,11 @@ export function dailyDateFromPath(path: string): string | null {
     const slice2 = path.slice(DAILY_NOTE_FOLDER.length);
     const match = DAILY_NOTE_FILE_NAME.exec(slice2);
 
-    return match?.[1] !== undefined && isDateString(match[1]) ? match[1] : null;
+    if (match?.[1] !== undefined && isDateString(match[1])) {
+        return match[1];
+    }
+
+    return null;
 }
 
 export function isDailyNotePath(path: string): boolean {
@@ -51,7 +55,11 @@ export function isDailyNotePath(path: string): boolean {
 export function dailyNotePathForRootNote(path: string): string | null {
     const match = DAILY_NOTE_FILE_NAME.exec(path);
 
-    return match?.[1] !== undefined && isDateString(match[1]) ? `${DAILY_NOTE_FOLDER}${match[1]}.md` : null;
+    if (match?.[1] !== undefined && isDateString(match[1])) {
+        return `${DAILY_NOTE_FOLDER}${match[1]}.md`;
+    }
+
+    return null;
 }
 
 /** Whether a note's frontmatter adds something to a new daily note: a diary check or a diary score. */

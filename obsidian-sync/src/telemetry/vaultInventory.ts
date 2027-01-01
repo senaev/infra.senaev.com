@@ -88,7 +88,11 @@ function fileType(path: RelativePath): string {
         return 'no_extension';
     }
 
-    return KNOWN_TYPES.has(extension) ? extension : 'other';
+    if (KNOWN_TYPES.has(extension)) {
+        return extension;
+    }
+
+    return 'other';
 }
 
 /** The bigger file wins; equal sizes go to the path that sorts first, so the result does not depend on the scan order. */
