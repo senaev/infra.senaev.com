@@ -211,18 +211,18 @@ export async function run(): Promise<void> {
     subscribeShutdown(() => alertingHeartbeatMonitor.stop());
 
     const jobSearchRound = createJobSearchRound({
-        // The default models of the agents; Codex answers when Claude Code fails.
+        // Advanced models with their default reasoning effort; Codex answers when Claude Code fails.
         providers: [
             createPromptApiLlmProvider({
                 name: 'Claude Code',
                 promptApi: claudePromptApi,
-                model: undefined,
+                model: 'opus',
                 reasoningEffort: undefined,
             }),
             createPromptApiLlmProvider({
                 name: 'Codex',
                 promptApi: codexPromptApi,
-                model: undefined,
+                model: 'gpt-6.2-sol',
                 reasoningEffort: undefined,
             }),
         ],
