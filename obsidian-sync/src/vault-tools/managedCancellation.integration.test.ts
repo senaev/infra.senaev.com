@@ -51,13 +51,13 @@ describe('vault cooperative cleanup', { timeout: 30000 }, () => {
         vault = await createTestVault(initialFiles);
         const controller = new AbortController();
         const { files } = vault.config;
-        const readText = files.readText.bind(files);
-        const reading = vi.spyOn(files, 'readText').mockImplementation(async (options) => {
-            const content = await readText(options);
+        const readLinks = files.readLinks.bind(files);
+        const reading = vi.spyOn(files, 'readLinks').mockImplementation(async (options) => {
+            const links = await readLinks(options);
 
             controller.abort(new Error('cancelled'));
 
-            return content;
+            return links;
         });
         const withCommandExecutionResult = withCommandExecution({
             signal: controller.signal,

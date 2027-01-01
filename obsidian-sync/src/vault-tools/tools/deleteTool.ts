@@ -5,7 +5,6 @@ import { readExpectedHash } from 'senaev-utils/src/toolServer/expectedHashArgume
 import { requiredNonEmptyString } from 'senaev-utils/src/toolServer/toolArguments';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
 import { assertByteHash, assertFilePath } from '../access/vaultFiles';
 import { normalizeVaultPath } from '../access/vaultAccess';
@@ -13,8 +12,6 @@ import { readVaultNotes } from '../access/readVaultNotes';
 import { createLinkIndex, resolveLink } from '../markdown/resolveLink';
 import { readVaultToolArguments } from '../toolArguments';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
-
-import { createBacklinkPrefilter } from './linksCommand';
 
 function parse(input: unknown) {
     const args = readVaultToolArguments(input, 'delete');
@@ -40,20 +37,18 @@ async function trash(config: VaultToolsConfig, input: ReturnType<typeof parse>, 
     assertByteHash(data, input.expectedHash);
     const notes = await readVaultNotes(config, execution);
     const index = createLinkIndex(notes.files, notes.aliasesByNote);
-    // No aliases, because a link through an alias never resolves to the file.
-    const mayLinkToFile = createBacklinkPrefilter(input.path, []);
     const backlinks: { path: string; line: number }[] = [];
 
     for (const [
         path,
-        text,
-    ] of notes.contents) {
+        { links },
+    ] of notes.linksByNote) {
         await execution.checkpoint();
-        if (path === input.path || !mayLinkToFile(text)) {
+        if (path === input.path) {
             continue;
         }
 
-        for (const link of extractLinks(text)) {
+        for (const link of links) {
             const target = resolveLink(index, path, link);
 
             if (target.status === 'resolved' && target.path === input.path) {
