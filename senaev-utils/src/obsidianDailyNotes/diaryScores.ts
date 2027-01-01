@@ -6,13 +6,15 @@ import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 import type { JsonObject } from '../types/Object/JsonObject';
 
 import type { ReminderNote } from './dailyReminders';
-import { DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY } from './diaryTrackingSettings';
+import {
+    DIARY_TRACKING_DEFAULT_PERSON, DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY, diaryTrackingValueProperty,
+} from './diaryTrackingSettings';
 
 /**
  * A diary score: a number that each daily note gets in its frontmatter, defined by a note with
  *
  * ```yaml
- * diary_score: how_i_feel   # the name: the daily note keeps it in `diary_score-how_i_feel`
+ * diary_score: how_i_feel   # the name: the daily note keeps it in `diary_score-senaev-how_i_feel`
  * diary_tracking-order: 10  # optional: lower first, then the metrics without an order
  * diary_score-higher_is_better: false   # optional, true by default
  * ```
@@ -24,7 +26,7 @@ import { DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY } from './diaryTracking
 export type DiaryScore = {
     /** The vault path of the note that defines the metric. */
     notePath: string;
-    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_score-how_i_feel`. */
+    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_score-senaev-how_i_feel`. */
     property: string;
     higherIsBetter: boolean;
 };
@@ -35,27 +37,25 @@ export const DIARY_SCORE_MAX = 10;
 const METRIC_PROPERTY = 'diary_score';
 const HIGHER_IS_BETTER_PROPERTY = 'diary_score-higher_is_better';
 
-/** The settings of a score with its own prefix, which no score name may repeat. */
-const SETTINGS: readonly string[] = [HIGHER_IS_BETTER_PROPERTY];
-
 /**
- * A name of a check or a score: words joined with `_`, no `-`, so the `-` after the prefix is the only
- * one in the property. A YAML key that needs no quoting, so it reads the same in YAML and in the
- * Properties view.
+ * A name of a check, a score or a person: words joined with `_`, no `-`, so the `-` between the parts
+ * of a property are the only ones. A YAML key that needs no quoting, so it reads the same in YAML and
+ * in the Properties view.
  */
 const DIARY_NAME = /^[\p{L}\p{N}][\p{L}\p{N}_]*$/u;
 
-/**
- * Whether `value` can be the name of a check or a score whose daily note property is
- * `<prefix>-<value>`: see `DIARY_NAME`, and not one of the `settings` (`<prefix>-<setting>`).
- */
-export function isDiaryName(value: unknown, prefix: string, settings: readonly string[]): value is string {
-    return isString(value) && DIARY_NAME.test(value) && !settings.includes(`${prefix}-${value}`);
+/** Whether `value` can be the name of a check, a score or a person: see `DIARY_NAME`. */
+export function isDiaryName(value: unknown): value is string {
+    return isString(value) && DIARY_NAME.test(value);
 }
 
-/** The frontmatter property of the daily note for the score `name`: `how_i_feel` gives `diary_score-how_i_feel`. */
-export function diaryScoreProperty(name: string): string {
-    return `${METRIC_PROPERTY}-${name}`;
+/** The frontmatter property of the daily note for the score `name` of `person`: `diary_score-senaev-how_i_feel`. */
+export function diaryScoreProperty(person: string, name: string): string {
+    return diaryTrackingValueProperty({
+        kind: METRIC_PROPERTY,
+        person,
+        name,
+    });
 }
 
 export function hasDiaryScore(frontmatter: ReminderNote['frontmatter']): boolean {
@@ -95,12 +95,12 @@ export function readDiaryScores(
 
         const name = frontmatter[METRIC_PROPERTY];
 
-        if (!isDiaryName(name, METRIC_PROPERTY, SETTINGS)) {
+        if (!isDiaryName(name)) {
             onInvalidMetric(path, METRIC_PROPERTY);
             continue;
         }
 
-        const property = diaryScoreProperty(name);
+        const property = diaryScoreProperty(DIARY_TRACKING_DEFAULT_PERSON, name);
 
         if (properties.has(property)) {
             onInvalidMetric(path, METRIC_PROPERTY);

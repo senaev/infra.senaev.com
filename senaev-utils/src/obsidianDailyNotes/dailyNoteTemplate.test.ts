@@ -111,7 +111,7 @@ describe('initializeDailyNote', () => {
             const initialized = initializeDailyNote(path, input, source);
             const isBlank = isBlankDailyNote(path, input);
 
-            expect(initialized).toBe('---\ndiary_check-shower:\n---\n');
+            expect(initialized).toBe('---\ndiary_check-senaev-shower:\n---\n');
             expect(isBlank).toBe(true);
         }
     });
@@ -159,7 +159,7 @@ describe('properties of a new daily note', () => {
     it('are the active habits, morning first, and nothing else is in the note', () => {
         const daily = renderDailyNote('2026-12-13', { notes });
 
-        expect(daily).toBe('---\ndiary_check-shower:\ndiary_check-journal:\n---\n');
+        expect(daily).toBe('---\ndiary_check-senaev-shower:\ndiary_check-senaev-journal:\n---\n');
     });
 
     it('have each diary score after the habits, in the order of the scores', () => {
@@ -188,8 +188,8 @@ describe('properties of a new daily note', () => {
         const scoresOnly = renderDailyNote('2026-12-13', { notes: scores });
         const definesContent = definesDailyNoteContent(scores[0]!.frontmatter);
 
-        expect(daily).toBe('---\ndiary_check-shower:\ndiary_check-journal:\ndiary_score-how_i_feel:\ndiary_score-stress:\n---\n');
-        expect(scoresOnly).toBe('---\ndiary_score-how_i_feel:\ndiary_score-stress:\n---\n');
+        expect(daily).toBe('---\ndiary_check-senaev-shower:\ndiary_check-senaev-journal:\ndiary_score-senaev-how_i_feel:\ndiary_score-senaev-stress:\n---\n');
+        expect(scoresOnly).toBe('---\ndiary_score-senaev-how_i_feel:\ndiary_score-senaev-stress:\n---\n');
         expect(definesContent).toBe(true);
     });
 
@@ -209,7 +209,7 @@ describe('properties of a new daily note', () => {
         const sunday = renderDailyNote('2026-12-13', { notes: withDayHabit });
         const monday = renderDailyNote('2026-12-14', { notes: withDayHabit });
 
-        expect(sunday).toBe('---\ndiary_check-shower:\ndiary_check-sunday_breakfast:\ndiary_check-journal:\n---\n');
-        expect(monday).toBe('---\ndiary_check-shower:\ndiary_check-journal:\n---\n');
+        expect(sunday).toBe('---\ndiary_check-senaev-shower:\ndiary_check-senaev-sunday_breakfast:\ndiary_check-senaev-journal:\n---\n');
+        expect(monday).toBe('---\ndiary_check-senaev-shower:\ndiary_check-senaev-journal:\n---\n');
     });
 });

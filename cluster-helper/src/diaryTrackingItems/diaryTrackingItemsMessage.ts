@@ -54,11 +54,15 @@ function scoreValueRows(): ValueButton[][] {
 }
 
 /**
- * The button data names an item by the letter of its kind and its property without the prefix of the
- * kind: `diary_check-cold_shower` gives `c:cold_shower`, which keeps the data short. An empty item has
+ * The button data names an item by the letter of its kind and the name of the item: `diary_check-senaev-cold_shower`
+ * gives `c:cold_shower`, which keeps the data short. The chat of the message gives the person. An empty item has
  * a row of buttons for each row of `valueRows`.
  */
-const KINDS: Readonly<Record<ItemKind, { letter: string; property: (name: string) => string; valueRows: ValueButton[][] }>> = {
+const KINDS: Readonly<Record<ItemKind, {
+    letter: string;
+    property: (person: string, name: string) => string;
+    valueRows: ValueButton[][];
+}>> = {
     check: {
         letter: 'c',
         property: diaryCheckProperty,
@@ -95,12 +99,11 @@ function callbackData(parts: readonly (string | number)[]): string {
 
 /** The kind letter and the short name of the item, the start of the data of each of its buttons. */
 function itemKey(item: DiaryTrackingItemState): string[] {
-    const { letter, property } = KINDS[item.kind];
-    const prefix = property('');
-    const name = item.id.startsWith(prefix) ? item.id.slice(prefix.length) : item.id;
+    // The name is the last part of the property: no part has a `-` of its own.
+    const name = item.id.slice(item.id.lastIndexOf('-') + 1);
 
     return [
-        letter,
+        KINDS[item.kind].letter,
         name,
     ];
 }
@@ -259,8 +262,11 @@ export function diaryTrackingItemButtonDate(data: string): DateString | undefine
     return undefined;
 }
 
-/** The pressed button of a diary tracking items message, or `undefined` for another or a malformed button. */
-export function parseDiaryTrackingItemButton(data: string | undefined): DiaryTrackingItemButtonPress | undefined {
+/**
+ * The pressed button of a diary tracking items message in the chat of `person`, or `undefined` for
+ * another or a malformed button.
+ */
+export function parseDiaryTrackingItemButton(data: string | undefined, person: string): DiaryTrackingItemButtonPress | undefined {
     if (!isDiaryTrackingItemButton(data)) {
         return undefined;
     }
@@ -282,7 +288,7 @@ export function parseDiaryTrackingItemButton(data: string | undefined): DiaryTra
         return undefined;
     }
 
-    const id = KINDS[kind].property(name);
+    const id = KINDS[kind].property(person, name);
 
     if (text === undefined) {
         return {

@@ -20,7 +20,7 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 export type DiaryTrackingValueInput = {
     /** The day, `YYYY-MM-DD`. */
     date: string;
-    /** The frontmatter property of the item, e.g. `diary_check-cold_shower`. */
+    /** The frontmatter property of the item, e.g. `diary_check-senaev-cold_shower`. */
     id: string;
     value: DiaryTrackingValue;
 };

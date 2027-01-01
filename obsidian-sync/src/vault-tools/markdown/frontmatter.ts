@@ -187,6 +187,35 @@ export function setFrontmatterValues(content: string, values: JsonObject): strin
     return `---\n${document.toString({ nullStr: '' })}---\n${body}`;
 }
 
+/**
+ * Renames each property that `rename` gives a new name. Values, comments, the order of the keys and
+ * the rest of the text stay as they are; a note without a property to rename is returned unchanged.
+ */
+export function renameFrontmatterProperties(content: string, rename: (key: string) => string | undefined): string {
+    const { document, body } = readEditableFrontmatter(content);
+    const map = document.contents;
+    let renamed = false;
+
+    for (const pair of isMap(map) ? map.items : []) {
+        const newKey = isScalar(pair.key) && isString(pair.key.value) ? rename(pair.key.value) : undefined;
+
+        if (isScalar(pair.key) && newKey !== undefined) {
+            pair.key.value = newKey;
+            renamed = true;
+        }
+    }
+
+    if (!renamed) {
+        return content;
+    }
+
+    // Without a line width, a long value stays on its line instead of being folded.
+    return `---\n${document.toString({
+        nullStr: '',
+        lineWidth: 0,
+    })}---\n${body}`;
+}
+
 export function formatFrontmatterBlock(properties: JsonObject): string {
     return `---\n${new Document(properties).toString()}---\n`;
 }

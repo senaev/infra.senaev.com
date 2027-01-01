@@ -13,8 +13,8 @@ import {
 } from './diaryTrackingItemsReminder';
 
 const DATE = '2026-12-13';
-const MOOD = 'diary_score-mood';
-const ENERGY = 'diary_score-energy';
+const MOOD = 'diary_score-senaev-mood';
+const ENERGY = 'diary_score-senaev-energy';
 
 /** A daily note in memory, behind the same calls as obsidian-sync. */
 function createFakeVault(initial: DiaryTrackingItemsState) {
@@ -522,7 +522,7 @@ describe('pressButton', () => {
             mood: null,
             energy: null,
         });
-        const error = new Error('"diary_score-mood" is not a diary tracking item of 2026-12-13');
+        const error = new Error('"diary_score-senaev-mood" is not a diary tracking item of 2026-12-13');
 
         vault.setDiaryTrackingItem.mockRejectedValueOnce(error);
 
@@ -531,7 +531,7 @@ describe('pressButton', () => {
             data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
 
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-mood" is not a diary tracking item of 2026-12-13');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-senaev-mood" is not a diary tracking item of 2026-12-13');
         expect(chat.edit).not.toHaveBeenCalled();
     });
 

@@ -3,6 +3,7 @@ import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateStri
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
+import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 
 import { logger } from '../logger';
 import type { ObsidianSyncApi } from '../obsidianSyncApi';
@@ -217,7 +218,8 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
 
     /** Handles a button of the message; the caller routes only these buttons here. */
     async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<void> {
-        const press = parseDiaryTrackingItemButton(data);
+        // The owner's chat: its presses set the items of the default person.
+        const press = parseDiaryTrackingItemButton(data, DIARY_TRACKING_DEFAULT_PERSON);
 
         if (press === undefined) {
             const date = data === undefined ? undefined : diaryTrackingItemButtonDate(data);

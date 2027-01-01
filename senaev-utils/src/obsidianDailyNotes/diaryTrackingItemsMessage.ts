@@ -10,12 +10,14 @@ import type { DiaryCheckExplanation } from './diaryCheckNote';
  * it; obsidian-sync keeps its id in the daily note and reports the changes of that note.
  */
 
-/** The frontmatter property of the daily note with the id of its Telegram message. */
-export const DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY = 'telegram_diary_tracking_items_message';
+/** The frontmatter property of the daily note with the id of the Telegram message of `person`. */
+export function diaryTrackingItemsMessageProperty(person: string): string {
+    return `telegram_diary_tracking_items_message-${person}`;
+}
 
 /** An item that the daily note has: `value` is `null` while it is empty. */
 export type DiaryTrackingItemState = {
-    /** The frontmatter property, e.g. `diary_check-cold_shower` or `diary_score-mood`. */
+    /** The frontmatter property, e.g. `diary_check-senaev-cold_shower` or `diary_score-senaev-mood`. */
     id: string;
     /** The label of a check or the note name of a score, e.g. `Mood`. */
     name: string;
@@ -48,9 +50,12 @@ export type DiaryTrackingItemsState = {
     items: DiaryTrackingItemState[];
 };
 
-/** The message id kept in a daily note's frontmatter, or `null` when there is none or it is not an id. */
-export function readDiaryTrackingItemsMessageId(frontmatter: Readonly<JsonObject> | undefined): PositiveInteger | null {
-    const value = frontmatter?.[DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY];
+/** The id of the message of `person` kept in a daily note's frontmatter, or `null` when there is none or it is not an id. */
+export function readDiaryTrackingItemsMessageId(
+    frontmatter: Readonly<JsonObject> | undefined,
+    person: string
+): PositiveInteger | null {
+    const value = frontmatter?.[diaryTrackingItemsMessageProperty(person)];
 
     if (isPositiveInteger(value)) {
         return value;

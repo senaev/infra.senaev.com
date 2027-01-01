@@ -80,19 +80,19 @@ describe('POST /daily-notes', () => {
         expect(afterSecond).toBe(created);
         expect(state.items).toEqual([
             {
-                id: 'diary_check-shower',
+                id: 'diary_check-senaev-shower',
                 kind: 'check',
                 name: 'Shower',
                 value: null,
             },
             {
-                id: 'diary_check-journal',
+                id: 'diary_check-senaev-journal',
                 kind: 'check',
                 name: 'Write the journal',
                 value: null,
             },
             {
-                id: 'diary_score-mood',
+                id: 'diary_score-senaev-mood',
                 kind: 'score',
                 name: 'Mood',
                 value: null,
@@ -101,7 +101,7 @@ describe('POST /daily-notes', () => {
     });
 
     it('keeps a daily note that has content as it is', async () => {
-        const before = dailyNoteWith('diary_check-shower: true\n');
+        const before = dailyNoteWith('diary_check-senaev-shower: true\n');
         const { app, testVault } = await serverWith({ [DAY]: before });
 
         const response = await createNote(app, DATE);

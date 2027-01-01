@@ -43,9 +43,9 @@ describe('readDiaryChecks', () => {
         const properties = habits.map(({ property }) => property);
 
         expect(properties).toEqual([
-            'diary_check-shower',
-            'diary_check-work',
-            'diary_check-journal',
+            'diary_check-senaev-shower',
+            'diary_check-senaev-work',
+            'diary_check-senaev-journal',
         ]);
     });
 
@@ -83,7 +83,7 @@ describe('readDiaryChecks', () => {
         expect(habits).toEqual([
             {
                 notePath: 'C.md',
-                property: 'diary_check-c',
+                property: 'diary_check-senaev-c',
                 section: 'morning',
                 label: 'C',
                 schedule: null,
@@ -91,7 +91,7 @@ describe('readDiaryChecks', () => {
             },
             {
                 notePath: 'A.md',
-                property: 'diary_check-a',
+                property: 'diary_check-senaev-a',
                 section: 'morning',
                 label: 'A',
                 schedule: null,
@@ -99,7 +99,7 @@ describe('readDiaryChecks', () => {
             },
             {
                 notePath: 'B.md',
-                property: 'diary_check-b',
+                property: 'diary_check-senaev-b',
                 section: 'evening',
                 label: 'B',
                 schedule: null,
@@ -124,7 +124,7 @@ describe('readDiaryChecks', () => {
 
         expect(habit).toEqual({
             notePath: 'work/Work achievements.md',
-            property: 'diary_check-work_achievements',
+            property: 'diary_check-senaev-work_achievements',
             section: 'day',
             label: 'Write work achievements',
             schedule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
@@ -255,7 +255,7 @@ describe('readDiaryChecks', () => {
         ], (path, property) => invalid.push(`${path} ${property}`));
         const properties = habits.map(({ property }) => property);
 
-        expect(properties).toEqual(['diary_check-shower']);
+        expect(properties).toEqual(['diary_check-senaev-shower']);
         expect(invalid).toEqual([
             'Note 1.md diary_check',
             'Note 2.md diary_check',
@@ -295,12 +295,12 @@ describe('readDiaryCheckValue and diaryChecksOfNote', () => {
     ]);
 
     it('reads done, cancelled, not marked and not expected', () => {
-        const shower = habits.find(({ property }) => property === 'diary_check-shower')!;
+        const shower = habits.find(({ property }) => property === 'diary_check-senaev-shower')!;
         const values = [
-            { 'diary_check-shower': true },
-            { 'diary_check-shower': false },
-            { 'diary_check-shower': null },
-            { 'diary_check-shower': 'maybe' },
+            { 'diary_check-senaev-shower': true },
+            { 'diary_check-senaev-shower': false },
+            { 'diary_check-senaev-shower': null },
+            { 'diary_check-senaev-shower': 'maybe' },
             {},
             undefined,
         ].map((frontmatter) => readDiaryCheckValue(shower, frontmatter));
@@ -317,13 +317,13 @@ describe('readDiaryCheckValue and diaryChecksOfNote', () => {
 
     it('lists the habits of a section that the note has', () => {
         const frontmatter = {
-            'diary_check-wake_up': null,
-            'diary_check-journal': true,
+            'diary_check-senaev-wake_up': null,
+            'diary_check-senaev-journal': true,
         };
         const morning = diaryChecksOfNote(habits, 'morning', frontmatter).map(({ property }) => property);
         const evening = diaryChecksOfNote(habits, 'evening', frontmatter).map(({ property }) => property);
 
-        expect(morning).toEqual(['diary_check-wake_up']);
-        expect(evening).toEqual(['diary_check-journal']);
+        expect(morning).toEqual(['diary_check-senaev-wake_up']);
+        expect(evening).toEqual(['diary_check-senaev-journal']);
     });
 });

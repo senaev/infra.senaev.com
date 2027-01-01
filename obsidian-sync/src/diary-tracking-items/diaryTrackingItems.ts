@@ -10,9 +10,10 @@ import { parseDiaryCheckExplanation } from 'senaev-utils/src/obsidianDailyNotes/
 import { parseDiaryScoreExplanation } from 'senaev-utils/src/obsidianDailyNotes/diaryScoreNote';
 import { DiaryTrackingNoteError } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingNote';
 import {
-    DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY, type DiaryTrackingItemExplanation, type DiaryTrackingItemState,
-    type DiaryTrackingItemsState, readDiaryTrackingItemsMessageId,
+    type DiaryTrackingItemExplanation, type DiaryTrackingItemState, type DiaryTrackingItemsState,
+    diaryTrackingItemsMessageProperty, readDiaryTrackingItemsMessageId,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
+import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 import {
     type DiaryTrackingItem, type DiaryTrackingValue, readDiaryTrackingValue,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
@@ -79,7 +80,7 @@ export async function readDiaryTrackingItemsState({
 
     return {
         date,
-        messageId: readDiaryTrackingItemsMessageId(frontmatter),
+        messageId: readDiaryTrackingItemsMessageId(frontmatter, DIARY_TRACKING_DEFAULT_PERSON),
         items,
     };
 }
@@ -151,7 +152,7 @@ export async function readDiaryTrackingItemsMessageIdOfDay({
         execution,
     });
 
-    return readDiaryTrackingItemsMessageId(frontmatter ?? undefined);
+    return readDiaryTrackingItemsMessageId(frontmatter ?? undefined, DIARY_TRACKING_DEFAULT_PERSON);
 }
 
 /**
@@ -208,7 +209,7 @@ export async function setDiaryTrackingItemsMessageId({
         throw new CommandError('not_found', `There is no daily note for ${date}`);
     }
 
-    const after = setFrontmatterProperties(before, { [DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY]: messageId });
+    const after = setFrontmatterProperties(before, { [diaryTrackingItemsMessageProperty(DIARY_TRACKING_DEFAULT_PERSON)]: messageId });
 
     assertWritableText(after);
 
