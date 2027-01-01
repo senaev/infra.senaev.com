@@ -1,6 +1,7 @@
 import { PROMPT_API_RUN_PATH, type PromptReasoningEffort } from 'senaev-utils/src/promptApi/promptApiContract';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import { isObject } from 'senaev-utils/src/types/Object/Object';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
+import { parseJsonObject } from 'senaev-utils/src/utils/Object/parseJsonObject/parseJsonObject';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { createAbortSignalWithTimeout } from 'senaev-utils/src/utils/Abort/createAbortSignalWithTimeout/createAbortSignalWithTimeout';
 
@@ -12,23 +13,14 @@ import type { LlmProvider } from './llmProviders';
  */
 export const PROMPT_API_RESPONSE_TIMEOUT_MS = 61 * 60 * 1000;
 
-/** The fields of the JSON body, or none when it is not a JSON object. */
-function readFields(text: string): Record<string, unknown> {
-    try {
-        const body: unknown = JSON.parse(text);
-
-        if (isObject(body)) {
-            return body;
-        }
-    } catch {
-        // Not JSON: the failure then quotes the body with the status.
-    }
-
-    return {};
-}
-
 /** Why the run failed: the message of the prompt API, or the status and body of its answer. */
-function describeFailure(status: number, text: string, fields: Record<string, unknown>): string {
+function describeFailure({
+    status, text, fields,
+}: {
+    status: number;
+    text: string;
+    fields: JsonObject;
+}): string {
     const reason = isString(fields.message) ? fields.message : fields.result;
 
     if (isString(reason) && reason.trim() !== '') {
@@ -79,14 +71,19 @@ export function createPromptApiLlmProvider({
                 signal: createAbortSignalWithTimeout(timeoutMs, signal),
             });
             const text = await response.text();
-            const fields = readFields(text);
+            // A body that is not a JSON object has no fields: the failure then quotes it with the status.
+            const fields = parseJsonObject(text) ?? {};
 
             if (response.ok && isString(fields.result)) {
                 return fields.result;
             }
 
             // `callLlmJson` logs the whole error with the provider.
-            const failure = describeFailure(response.status, text, fields);
+            const failure = describeFailure({
+                status: response.status,
+                text,
+                fields,
+            });
 
             throw new Error(failure);
         },
