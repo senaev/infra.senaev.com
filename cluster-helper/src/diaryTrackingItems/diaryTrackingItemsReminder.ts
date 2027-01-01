@@ -15,7 +15,7 @@ import {
 
 type Message = { text: string; replyMarkup: InlineKeyboardMarkup };
 
-/** The owner's chat with the bot, where the message lives. */
+/** The group chat of the person, where the message lives. */
 export type DiaryTrackingItemsChat = {
     send: (message: Message) => Promise<PositiveInteger>;
     edit: (messageId: PositiveInteger, message: Message) => Promise<void>;
@@ -58,7 +58,16 @@ const MAX_ANSWER_LENGTH = 200;
  * every item is set. All work on the message of a day runs one at a time, so two quick presses
  * cannot leave it showing an older state.
  */
-export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: DiaryTrackingItemsVault; chat: DiaryTrackingItemsChat }) {
+export function createDiaryTrackingItemsReminder({
+    vault,
+    chat,
+    personTelegramUserId,
+}: {
+    vault: DiaryTrackingItemsVault;
+    chat: DiaryTrackingItemsChat;
+    /** The Telegram user of the person; a press of anyone else in the chat sets nothing. */
+    personTelegramUserId: number;
+}) {
     const queues = new Map<DateString, Promise<unknown>>();
 
     function runInOrder<T>(date: DateString, work: () => Promise<T>): Promise<T> {
@@ -217,8 +226,22 @@ export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: Diary
     }
 
     /** Handles a button of the message; the caller routes only these buttons here. */
-    async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<void> {
-        // The owner's chat: its presses set the items of the default person.
+    async function pressButton({
+        id: callbackQueryId,
+        data,
+        userId,
+    }: {
+        id: string;
+        data: string | undefined;
+        userId: number;
+    }): Promise<void> {
+        if (userId !== personTelegramUserId) {
+            await chat.answerButton(callbackQueryId, 'Only the owner of these items can set them');
+
+            return;
+        }
+
+        // The chat of the default person: its presses set the items of that person.
         const press = parseDiaryTrackingItemButton(data, DIARY_TRACKING_DEFAULT_PERSON);
 
         if (press === undefined) {

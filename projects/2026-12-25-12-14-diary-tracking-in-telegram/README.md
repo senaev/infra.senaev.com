@@ -86,12 +86,13 @@ details of each step are decided when it starts.
   - [x] Shared `diary_tracking-*` settings, and the migration of the item notes
     ([#851](https://github.com/senaev/infra.senaev.com/pull/851/changes))
   - [x] Chat id of the group of the wife ([#852](https://github.com/senaev/infra.senaev.com/pull/852/changes))
-  - [ ] The person in the value and message properties, and the migration of the daily notes, together with
+  - [x] The person in the value and message properties, and the migration of the daily notes, together with
     every reader: obsidian-sync, cluster-helper, the Obsidian plugin and the MCP tools (the vault has no
     queries of them). obsidian-sync renames the old properties of the daily notes at each start
-    (`migrateDiaryTrackingProperties.ts`)
+    (`migrateDiaryTrackingProperties.ts`) ([#853](https://github.com/senaev/infra.senaev.com/pull/853/changes))
   - [ ] The migration is removed once every device has the new plugin and no daily note has an old name
-  - [ ] The reminder of `senaev` moves to its group
+  - [ ] The reminder of `senaev` moves to its group; only the presses of `senaev` count there. The message of the day
+    of the move stays in the direct chat and its buttons stop working; the next day's message is in the group
   - [ ] The chat of the wife and her reminder with her scores; the time of her reminder is decided then
   - [ ] Every item note lists its people, and the default person is removed
 
