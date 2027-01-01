@@ -72,12 +72,18 @@ async function startWatch({ today, yesterday }: { today: string; yesterday: stri
     return vault;
 }
 
-async function change({ config, path: absolutePathOf }: TestVault, date: DateString, content: string): Promise<void> {
+async function change({
+    testVault, date, content,
+}: {
+    testVault: TestVault;
+    date: DateString;
+    content: string;
+}): Promise<void> {
     const path = dailyNotePath(date);
-    const absolutePath = absolutePathOf(path);
+    const absolutePath = testVault.path(path);
     const before = await readFile(absolutePath, 'utf8');
 
-    await config.files.write({
+    await testVault.config.files.write({
         writes: [
             {
                 operation: 'replace',
@@ -159,10 +165,18 @@ describe('watchDiaryTrackingItemsMessages', () => {
         });
         const atStart = notified();
 
-        await change(testVault, TODAY, NOTE_WITH_MESSAGE);
+        await change({
+            testVault,
+            date: TODAY,
+            content: NOTE_WITH_MESSAGE,
+        });
         const withMessage = notified();
 
-        await change(testVault, TODAY, CHANGED_NOTE);
+        await change({
+            testVault,
+            date: TODAY,
+            content: CHANGED_NOTE,
+        });
         const changed = notified();
 
         expect(atStart).toEqual([]);
@@ -179,8 +193,16 @@ describe('watchDiaryTrackingItemsMessages', () => {
             today: NOTE_WITHOUT_MESSAGE,
         });
 
-        await change(testVault, TODAY, `${NOTE_WITHOUT_MESSAGE}changed\n`);
-        await change(testVault, BEFORE_YESTERDAY, CHANGED_NOTE);
+        await change({
+            testVault,
+            date: TODAY,
+            content: `${NOTE_WITHOUT_MESSAGE}changed\n`,
+        });
+        await change({
+            testVault,
+            date: BEFORE_YESTERDAY,
+            content: CHANGED_NOTE,
+        });
 
         const dates = notified();
 
@@ -260,7 +282,11 @@ describe('watchDiaryTrackingItemsMessages', () => {
         });
         const atStart = notified();
 
-        await change(testVault, YESTERDAY, NOTE_WITH_MESSAGE);
+        await change({
+            testVault,
+            date: YESTERDAY,
+            content: NOTE_WITH_MESSAGE,
+        });
 
         const dates = notified();
 
@@ -280,8 +306,16 @@ describe('watchDiaryTrackingItemsMessages', () => {
             today: NOTE_WITH_MESSAGE,
         });
 
-        await change(testVault, TODAY, CHANGED_NOTE);
-        await change(testVault, TODAY, NOTE_WITH_MESSAGE);
+        await change({
+            testVault,
+            date: TODAY,
+            content: CHANGED_NOTE,
+        });
+        await change({
+            testVault,
+            date: TODAY,
+            content: NOTE_WITH_MESSAGE,
+        });
         const during = notified();
         const response = okResponse();
 
@@ -311,7 +345,11 @@ describe('watchDiaryTrackingItemsMessages', () => {
         report.resolve(down);
         await settle();
         await passRetryDelay();
-        await change(testVault, TODAY, CHANGED_NOTE);
+        await change({
+            testVault,
+            date: TODAY,
+            content: CHANGED_NOTE,
+        });
 
         const dates = notified();
 
