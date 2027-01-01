@@ -5,6 +5,7 @@ import type { ServerIndex } from '../sync-server/ServerIndex';
 
 import { VaultFileManager, type VaultChange } from './VaultFileManager';
 import { VaultFileMemoryCache } from './VaultFileMemoryCache';
+import { VaultFileTree } from './VaultFileTree';
 import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
 
 /**
@@ -17,12 +18,14 @@ export class VaultStore {
     private readonly index: ServerIndex;
     private readonly metrics = createVaultStoreMetrics();
     private readonly fileCache = new VaultFileMemoryCache({ onRemoval: this.metrics.recordMemoryRemoval });
+    private readonly fileTree: VaultFileTree;
     private readonly listeners = new Set<(change: VaultChange) => void>();
     private readonly diskDifferenceListeners = new Set<VoidFunction>();
 
     public constructor({ root, index }: { root: AbsolutePath; index: ServerIndex }) {
         this.root = root;
         this.index = index;
+        this.fileTree = new VaultFileTree(index);
     }
 
     public createFileManagerForSource(source: VaultSource): VaultFileManager {
@@ -31,6 +34,7 @@ export class VaultStore {
             source,
             index: this.index,
             fileCache: this.fileCache,
+            fileTree: this.fileTree,
             metrics: this.metrics,
             notifyChange: (change) => {
                 this.notifyListeners(change);

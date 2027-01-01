@@ -1,7 +1,7 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
-import type { VaultFolderEntry } from '../../vault-store/VaultFileManager';
+import type { VaultFolderEntry } from '../../vault-store/VaultFileTree';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 import {

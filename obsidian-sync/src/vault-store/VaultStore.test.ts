@@ -13,7 +13,6 @@ import {
 import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
-import { createTestVaultStore } from './createTestVaultStore.test-util';
 import type { VaultChange, VaultWrite } from './VaultFileManager';
 
 vi.mock('../logger', () => {
@@ -34,7 +33,7 @@ let vault: TestVault;
 
 async function setUp(initialFiles: Record<string, string | Uint8Array>) {
     vault = await createTestVault(initialFiles);
-    const store = createTestVaultStore(vault.root);
+    const { store } = vault;
     const changes: VaultChange[] = [];
     const changedPaths: string[] = [];
 
@@ -480,6 +479,7 @@ describe('VaultStore', () => {
             const modifiedAt = new Date('2026-01-02T03:04:05.000Z');
 
             await utimes(notePath, modifiedAt, modifiedAt);
+            await vault.saveDiskToIndex();
             const result = await files.stat({
                 path: 'note.md',
                 execution,
@@ -504,29 +504,47 @@ describe('VaultStore', () => {
     });
 
     describe('listFolder', () => {
-        it('lists only the direct files and folders, without symbolic links', async () => {
+        it('lists what the store has written', async () => {
             const { files, execution } = await setUp({
-                'a/note.md': OLD,
-                'a/inner/deep.md': OLD,
-                'other.md': OLD,
+                'gone.md': OLD,
+                'old.md': OLD,
             });
-            const notePath = vault.path('a/note.md');
-            const linkPath = vault.path('a/link.md');
-
-            await symlink(notePath, linkPath);
-            const result = await files.listFolder({
-                folder: 'a',
+            const listRoot = () => files.listFolder({
+                folder: '',
                 execution,
             });
-            const sorted = result.sort((a, b) => a.path.localeCompare(b.path));
 
-            expect(sorted).toEqual([
+            await listRoot();
+            await files.write({
+                writes: [
+                    {
+                        operation: 'create',
+                        path: 'folder/new.md',
+                        content: NEW,
+                    },
+                    {
+                        operation: 'remove',
+                        path: 'gone.md',
+                        expectedHash: OLD_HASH,
+                    },
+                    {
+                        operation: 'move',
+                        path: 'old.md',
+                        newPath: 'moved.md',
+                        expectedHash: OLD_HASH,
+                    },
+                ],
+                execution,
+            });
+            const entries = await listRoot();
+
+            expect(entries).toEqual([
                 {
-                    path: 'a/inner',
+                    path: 'folder',
                     type: 'folder',
                 },
                 {
-                    path: 'a/note.md',
+                    path: 'moved.md',
                     type: 'file',
                 },
             ]);

@@ -123,6 +123,6 @@ describe('vault exclusions', () => {
         await expect(readResult).rejects.toMatchObject({ code: 'forbidden_path' });
         const listResult = listTool(vault.config, { folder: 'linked-folder' });
 
-        await expect(listResult).rejects.toMatchObject({ code: 'forbidden_path' });
+        await expect(listResult).rejects.toMatchObject({ code: 'not_found' });
     });
 });

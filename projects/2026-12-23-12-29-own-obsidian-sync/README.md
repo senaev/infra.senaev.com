@@ -187,8 +187,9 @@ file. Then a list, a search by name, `stat` and the file counts do not read the 
 
 It is a separate class, not a part of the cache of the contents (`VaultFileMemoryCache`). A file can leave
 that cache at any time and is read again, but a tree without one file is wrong. So the tree is always
-complete: it has no age and no limit. It is filled at start by the comparison of the disk with the index
-(3.1), and each write updates it.
+complete: it has no age and no limit. It is made from the index, which already has every synced file: each write
+updates the index, and the check of the disk corrects it. After a change of the index the tree is made again, in
+about 15 ms. So there is no second copy that could differ from the index.
 
 ### While `ob` still runs
 
@@ -526,7 +527,9 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
   - [x] 7.3a The check of the whole disk every hour, with its alert, instead of the scan every 5 seconds.
   - [x] 7.3b Files stay in memory for one day, and writes use the memory. A file with a difference leaves the memory.
   - [x] 7.3c The check of a file at each read from the disk (H8), with the same alert.
-- [ ] 7.4 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
+- [ ] 7.4 [Keep the file tree in memory](#file-tree-in-memory-inside-the-store):
+  - [x] 7.4a The tree, used for `stat` and the list of one folder.
+  - [ ] 7.4b Lists at any depth, the search by name and the file counts.
 - [x] 7.5 The owner cancels the subscription (not a pull request).
 
 ## Risks

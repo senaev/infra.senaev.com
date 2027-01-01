@@ -96,9 +96,26 @@ it('ignores hidden folders, trash, dependencies, hidden files, and symlinks', as
 });
 
 it('detects the exact early-warning threshold and escapes metric label values', async () => {
-    const result = await scan({
-        'a"\\\n.csv': Buffer.alloc(OVERSIZE_THRESHOLD_BYTES + 1),
-        'below.csv': Buffer.alloc(OVERSIZE_THRESHOLD_BYTES),
+    const time = new Date();
+    const result = await scanVaultInventory({
+        listWithStats: () => Promise.resolve({
+            files: [
+                {
+                    path: 'a"\\\n.csv',
+                    size: OVERSIZE_THRESHOLD_BYTES + 1,
+                    createdAt: time,
+                    modifiedAt: time,
+                },
+                {
+                    path: 'below.csv',
+                    size: OVERSIZE_THRESHOLD_BYTES,
+                    createdAt: time,
+                    modifiedAt: time,
+                },
+            ],
+            folders: [],
+            errors: [],
+        }),
     });
 
     expect(result.oversizedFiles).toBe(1);
