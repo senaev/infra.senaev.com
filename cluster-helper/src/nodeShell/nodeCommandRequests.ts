@@ -17,7 +17,7 @@ import {
 } from './approvalMessage';
 
 export const MAX_STATUS_WAIT_SECONDS = 25;
-export const UNKNOWN_REQUEST_ERROR = 'Unknown requestId: cluster-helper forgets every request when it restarts and keeps a result for one hour. Submit the command again if it is still needed.';
+export const UNKNOWN_REQUEST_ERROR = 'Unknown requestId: cluster-helper forgets every request when it restarts and keeps a result for one hour. The outcome is unknown: if the command may have been approved, check on the node whether it ran before you submit it again.';
 const APPROVAL_TTL_MS = 2 * 60 * 60 * 1000;
 const RESULT_RETENTION_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 2000;

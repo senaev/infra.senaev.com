@@ -85,7 +85,7 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
         title: 'Read the status of a node command request',
         description: [
             'The returned request.status.type is pending_approval, execution, or completed.',
-            'An unknown requestId is an error: cluster-helper forgets every request when it restarts; submit the command again then.',
+            'An unknown requestId is an error: cluster-helper forgets every request when it restarts, so the outcome is unknown; if the command may have been approved, check on the node whether it ran before submitting it again.',
             'When the type is completed, request.status includes finishedAt and a completionReason of succeeded, failed, stopped, user_rejected, or approval_expired.',
             'A command that exits on its own succeeds with exit code 0 and fails with a nonzero exit code.',
             'An approval message that could not be delivered also completes with failed and a diagnostic error.',
