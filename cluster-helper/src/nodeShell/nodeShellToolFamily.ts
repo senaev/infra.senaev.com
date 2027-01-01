@@ -14,6 +14,7 @@ import {
     MAX_STATUS_WAIT_SECONDS,
     type NodeCommandRequest,
     type NodeCommandRequests,
+    UNKNOWN_REQUEST_ERROR,
 } from './nodeCommandRequests';
 import { NODE_SHELL_WAIT_FINISHED_PATH } from './nodeShellWaitFinished';
 
@@ -83,14 +84,15 @@ export const NODE_SHELL_TOOL_DEFINITIONS: Readonly<Record<string, ToolDefinition
     status: {
         title: 'Read the status of a node command request',
         description: [
-            'The returned request.status.type is not_found, pending_approval, execution, or completed.',
+            'The returned request.status.type is pending_approval, execution, or completed.',
+            'An unknown requestId is an error: cluster-helper forgets every request when it restarts; submit the command again then.',
             'When the type is completed, request.status includes finishedAt and a completionReason of succeeded, failed, stopped, user_rejected, or approval_expired.',
             'A command that exits on its own succeeds with exit code 0 and fails with a nonzero exit code.',
             'An approval message that could not be delivered also completes with failed and a diagnostic error.',
             'Completed status also includes exitCode, signal, stdout, stderr, outputTruncated, and error when available.',
             `Set waitSeconds to wait up to ${MAX_STATUS_WAIT_SECONDS} seconds for a status change.`,
             'Completed results are available for up to one hour.',
-            `A background shell cannot call MCP tools. To wait there, loop on POST https://mcp.senaev.com${NODE_SHELL_WAIT_FINISHED_PATH} with the JSON body {"requestId": "<id>"}: it needs no sign-in, holds each call for up to ${MAX_STATUS_WAIT_SECONDS} seconds and answers only {"finished": boolean}. When it answers true, call status to read the result.`,
+            `A background shell cannot call MCP tools. To wait there, loop on POST https://mcp.senaev.com${NODE_SHELL_WAIT_FINISHED_PATH} with the JSON body {"requestId": "<id>"}: it needs no sign-in, holds each call for up to ${MAX_STATUS_WAIT_SECONDS} seconds and answers only {"finished": boolean}, or HTTP 404 with an error for an unknown requestId. When it answers true, call status to read the result.`,
         ].join(' '),
         inputSchema: {
             type: 'object',
@@ -262,11 +264,17 @@ export function createNodeShellToolFamily({
                 return error(`"waitSeconds" must be an integer from 0 to ${MAX_STATUS_WAIT_SECONDS}`);
             }
 
+            const request = await requests.status(requestId, waitSeconds);
+
+            if (request.status.type === 'not_found') {
+                return error(UNKNOWN_REQUEST_ERROR);
+            }
+
             return {
                 isError: false,
                 body: {
                     status: 'ok',
-                    request: await requests.status(requestId, waitSeconds),
+                    request,
                 },
             };
         },

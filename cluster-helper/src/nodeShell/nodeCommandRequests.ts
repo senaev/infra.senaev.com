@@ -17,6 +17,7 @@ import {
 } from './approvalMessage';
 
 export const MAX_STATUS_WAIT_SECONDS = 25;
+export const UNKNOWN_REQUEST_ERROR = 'Unknown requestId: cluster-helper forgets every request when it restarts and keeps a result for one hour. Submit the command again if it is still needed.';
 const APPROVAL_TTL_MS = 2 * 60 * 60 * 1000;
 const RESULT_RETENTION_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 2000;
@@ -194,18 +195,30 @@ export class NodeCommandRequests {
         return this.nodeShell.stopExecution(requestId);
     }
 
-    /** Applies the owner's decision to a pending request. */
-    public decide(requestId: string, decision: ApprovalDecision): void {
+    /**
+     * Applies the owner's decision to a pending request. Returns `not_found` when there is no
+     * such request, for example after a restart of cluster-helper: the caller tells the owner.
+     */
+    public decide(requestId: string, decision: ApprovalDecision): 'known' | 'not_found' {
         const entry = this.entries.get(requestId);
 
-        if (entry?.state.status.type !== 'pending_approval') {
-            return;
+        if (entry === undefined) {
+            this.logger.warn({
+                requestId,
+                decision,
+            }, '👻 Decision for an unknown node command request');
+
+            return 'not_found';
+        }
+
+        if (entry.state.status.type !== 'pending_approval') {
+            return 'known';
         }
 
         if (Date.now() >= Date.parse(entry.state.expiresAt)) {
             this.expire(requestId);
 
-            return;
+            return 'known';
         }
 
         clearTimeout(entry.expiryTimer);
@@ -218,11 +231,13 @@ export class NodeCommandRequests {
         if (decision === 'reject') {
             this.finish(entry, { completionReason: 'user_rejected' }, '❌ Rejected.', undefined);
 
-            return;
+            return 'known';
         }
 
         this.update(entry, { type: 'execution' }, '✅ Approved, running…', undefined);
         void this.run(entry);
+
+        return 'known';
     }
 
     private async run(entry: Entry): Promise<void> {

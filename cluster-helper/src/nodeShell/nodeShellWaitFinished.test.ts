@@ -3,7 +3,9 @@ import {
     afterEach, beforeEach, describe, expect, it, type Mock, vi,
 } from 'vitest';
 
-import { MAX_STATUS_WAIT_SECONDS, type NodeCommandRequests } from './nodeCommandRequests';
+import {
+    MAX_STATUS_WAIT_SECONDS, type NodeCommandRequests, UNKNOWN_REQUEST_ERROR,
+} from './nodeCommandRequests';
 import { NODE_SHELL_WAIT_FINISHED_PATH, nodeShellWaitFinished } from './nodeShellWaitFinished';
 
 const MCP_DOMAIN = 'mcp.example.com';
@@ -19,15 +21,6 @@ function answer(type: Status['type']): Awaited<ReturnType<NodeCommandRequests['s
         requestId: REQUEST_ID,
         status: { type },
     } as Awaited<ReturnType<NodeCommandRequests['status']>>;
-}
-
-/** inject reaches the handler on real ticks, which fake timers do not move. */
-async function untilStatusCalled(): Promise<void> {
-    while (status.mock.calls.length === 0) {
-        await new Promise((resolve) => {
-            setImmediate(resolve);
-        });
-    }
 }
 
 function waitFinished(body: unknown, host = MCP_DOMAIN) {
@@ -90,28 +83,16 @@ describe('nodeShellWaitFinished', () => {
         expect(status).toHaveBeenCalledTimes(1);
     });
 
-    it('answers an unknown request like a running one, after the same wait', async () => {
+    it('answers 404 with an error at once for an unknown request', async () => {
         const unknown = answer('not_found');
 
         status.mockResolvedValue(unknown);
 
-        let settled = false;
-        const pendingResponse = waitFinished({ requestId: REQUEST_ID }).then((result) => {
-            settled = true;
-
-            return result;
-        });
-
-        await untilStatusCalled();
-        await vi.advanceTimersByTimeAsync(MAX_STATUS_WAIT_SECONDS * 1000 - 1);
-        expect(settled).toBe(false);
-
-        await vi.advanceTimersByTimeAsync(1);
-
-        const response = await pendingResponse;
+        const response = await waitFinished({ requestId: REQUEST_ID });
         const body = response.json();
 
-        expect(body).toEqual({ finished: false });
+        expect(response.statusCode).toBe(404);
+        expect(body).toEqual({ error: UNKNOWN_REQUEST_ERROR });
         expect(status).toHaveBeenCalledTimes(1);
     });
 
