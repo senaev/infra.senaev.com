@@ -57,8 +57,17 @@ spec:
       containers:
         - name: clickhouse
           image: {{ .Values.clickhouse.image | quote }}
+          # The user of the image (uid and gid 101), which owns the data: the entrypoint, while it
+          # still ran as root, chowned it. Not root, the entrypoint skips its chown and its
+          # switch of user.
           securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            runAsNonRoot: true
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: CLICKHOUSE_SKIP_USER_SETUP
               value: "1"
@@ -98,7 +107,12 @@ spec:
             - name: tls
               mountPath: /etc/clickhouse-server/tls
               readOnly: true
+            # The entrypoint copies users.xml here.
+            - name: tmp
+              mountPath: /tmp
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: tls
           secret:
             secretName: clickhouse-logs-tls
