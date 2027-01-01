@@ -14,7 +14,8 @@ jq -en 'input | (.builds | type == "array") and (.charts | length > 0)' <<< "$PL
 key_file="$(mktemp)"
 trap 'rm -f "$key_file"' EXIT
 printf '%s\n' "$SSH_KEY" > "$key_file"
-ssh_command=(ssh -i "$key_file" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
+ssh_command=(ssh -i "$key_file" -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile="$REPO_ROOT/scripts/ci-known-hosts" -o ServerAliveInterval=30)
 
 mapfile -t repositories < <(jq -r '.builds[].repository' <<< "$PLAN")
 for repository in "${repositories[@]}"; do
