@@ -19,18 +19,6 @@ function isSomethingKeptTwice(result: SyncConflictReport['result']): boolean {
     return result.type === 'conflicted_copy' || (result.type === 'merged_texts' && result.linesKeptTwice > 0);
 }
 
-function getDifferenceKind({ expected, actual }: DiskDifference): 'missing' | 'new' | 'changed' {
-    if (actual === null) {
-        return 'missing';
-    }
-
-    if (expected === null) {
-        return 'new';
-    }
-
-    return 'changed';
-}
-
 /** Metrics of the sync, without file paths in the labels. */
 export function createSyncMetrics() {
     const registry = new Registry();
@@ -120,8 +108,8 @@ export function createSyncMetrics() {
         recordDiskCheck: (differences: readonly DiskDifference[]): void => {
             diskChecks.inc({ result: 'done' });
 
-            for (const difference of differences) {
-                diskDifferences.inc({ kind: getDifferenceKind(difference) });
+            for (const { kind } of differences) {
+                diskDifferences.inc({ kind });
             }
         },
         recordFailedDiskCheck: (): void => {

@@ -115,16 +115,19 @@ describe('startDiskChecks', () => {
         checkDiskMock.mockResolvedValueOnce([
             {
                 path: 'private-1',
+                kind: 'missing',
                 expected: folder,
                 actual: null,
             },
             {
                 path: 'private-2',
+                kind: 'new',
                 expected: null,
                 actual: folder,
             },
             {
                 path: 'private-3',
+                kind: 'new',
                 expected: null,
                 actual: folder,
             },

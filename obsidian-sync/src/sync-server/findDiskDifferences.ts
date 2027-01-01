@@ -2,8 +2,12 @@ import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import type { ServerDiskEntry, ServerIndexRow } from './ServerIndex';
 
+/** `missing` and `new` are about the disk. */
+export type DiskDifferenceKind = 'missing' | 'new' | 'changed';
+
 export type DiskDifference = {
     path: RelativePath;
+    kind: DiskDifferenceKind;
     /** What the index has. `null` when it does not know the path, or knows it as deleted. */
     expected: ServerDiskEntry | null;
     /** What the disk has. `null` when nothing is there. */
@@ -16,6 +20,18 @@ function areSame(expected: ServerDiskEntry | null, actual: ServerDiskEntry | nul
     }
 
     return expected?.type === actual?.type;
+}
+
+function getKind(expected: ServerDiskEntry | null, actual: ServerDiskEntry | null): DiskDifferenceKind {
+    if (actual === null) {
+        return 'missing';
+    }
+
+    if (expected === null) {
+        return 'new';
+    }
+
+    return 'changed';
 }
 
 export function findDiskDifferences({ indexRows, diskEntries }: {
@@ -37,10 +53,14 @@ export function findDiskDifferences({ indexRows, diskEntries }: {
 
     return [...paths]
         .map((path) => {
+            const expected = expectedEntries.get(path) ?? null;
+            const actual = diskEntries.get(path) ?? null;
+
             return {
                 path,
-                expected: expectedEntries.get(path) ?? null,
-                actual: diskEntries.get(path) ?? null,
+                kind: getKind(expected, actual),
+                expected,
+                actual,
             };
         })
         .filter(({ expected, actual }) => !areSame(expected, actual));

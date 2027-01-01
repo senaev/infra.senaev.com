@@ -2,8 +2,14 @@ import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import { logger } from '../logger';
 
-import type { DiskDifference } from './findDiskDifferences';
+import type { DiskDifference, DiskDifferenceKind } from './findDiskDifferences';
 import type { ServerDiskEntry, ServerIndex } from './ServerIndex';
+
+const MESSAGES: Record<DiskDifferenceKind, string> = {
+    missing: '⚠️ Lost from the disk, the devices must send it again',
+    new: '🆕 New on the disk',
+    changed: '✏️ Changed on the disk',
+};
 
 function describeEntry(entry: ServerDiskEntry | null) {
     if (entry?.type !== 'file') {
@@ -20,18 +26,6 @@ function describeEntry(entry: ServerDiskEntry | null) {
         size,
         modifiedAt: new Date(modifiedAt).toISOString(),
     };
-}
-
-function getMessage({ expected, actual }: DiskDifference): string {
-    if (actual === null) {
-        return '⚠️ Lost from the disk, the devices must send it again';
-    }
-
-    if (expected === null) {
-        return '🆕 New on the disk';
-    }
-
-    return '✏️ Changed on the disk';
 }
 
 /** Nothing for a missing file. */
@@ -71,7 +65,7 @@ export function acceptDiskDifferences({ index, differences }: {
     index: ServerIndex;
     differences: readonly DiskDifference[];
 }): void {
-    const lostPaths = differences.filter(({ actual }) => actual === null).map(({ path }) => path);
+    const lostPaths = differences.filter(({ kind }) => kind === 'missing').map(({ path }) => path);
     const changes = differences.flatMap(getChanges);
 
     index.saveChanges(changes);
@@ -80,14 +74,14 @@ export function acceptDiskDifferences({ index, differences }: {
         index.forgetLostPaths(lostPaths);
     }
 
-    for (const difference of differences) {
-        const message = getMessage(difference);
-
+    for (const {
+        path, kind, expected, actual,
+    } of differences) {
         logger.warn({
-            path: difference.path,
-            expected: describeEntry(difference.expected),
-            actual: describeEntry(difference.actual),
-        }, message);
+            path,
+            expected: describeEntry(expected),
+            actual: describeEntry(actual),
+        }, MESSAGES[kind]);
     }
 
     if (lostPaths.length > 0) {

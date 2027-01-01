@@ -4,21 +4,17 @@ import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import type { VaultWriteOperation } from '../vault-store/vaultStoreMetrics';
 
 import { acceptDiskDifferences } from './acceptDiskDifferences';
-import { type DiskDifference, findDiskDifferences } from './findDiskDifferences';
+import {
+    type DiskDifference, type DiskDifferenceKind, findDiskDifferences,
+} from './findDiskDifferences';
 import { readDiskEntries } from './readDiskEntries';
 import type { ServerIndex } from './ServerIndex';
 
-function getOperation({ expected, actual }: DiskDifference): VaultWriteOperation {
-    if (actual === null) {
-        return 'remove';
-    }
-
-    if (expected === null) {
-        return 'create';
-    }
-
-    return 'replace';
-}
+const OPERATIONS: Record<DiskDifferenceKind, VaultWriteOperation> = {
+    missing: 'remove',
+    new: 'create',
+    changed: 'replace',
+};
 
 /**
  * Reads the contents of every file from the disk, and makes the index the same as the disk. A file with a difference
@@ -76,10 +72,8 @@ export async function checkDisk({
     });
 
     // Only now, because a listener can read the file, and a read fails while the paths are locked.
-    for (const difference of acceptedDifferences) {
-        const operation = getOperation(difference);
-
-        files.reportDiskChange(difference.path, operation);
+    for (const { path, kind } of acceptedDifferences) {
+        files.reportDiskChange(path, OPERATIONS[kind]);
     }
 
     return acceptedDifferences;

@@ -1,7 +1,7 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MILLISECONDS_IN_MINUTE, MINUTES_IN_HOUR } from 'senaev-utils/src/types/Time/const';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
-import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
+import { waitForCallOrTimeout } from 'senaev-utils/src/utils/Abort/waitForCallOrTimeout/waitForCallOrTimeout';
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
 import { logger } from '../logger';
@@ -19,27 +19,6 @@ type DiskChecks = {
     close: () => Promise<void>;
 };
 
-type DiskDifferencesSource = Pick<VaultStore, 'onDiskDifference'>;
-
-/** Resolves after `delay`, or at once when a feature finds a difference on the disk. */
-async function waitForNextCheck({
-    store, delay, signal,
-}: {
-    store: DiskDifferencesSource;
-    delay: Milliseconds;
-    signal: AbortSignal;
-}): Promise<void> {
-    const found = new AbortController();
-    const unsubscribe = store.onDiskDifference(() => found.abort());
-    const waitingSignal = AbortSignal.any([
-        signal,
-        found.signal,
-    ]);
-
-    await abortableTimeout(delay, waitingSignal);
-    unsubscribe();
-}
-
 /**
  * Checks the disk at once, then every hour, and when a feature finds a difference. After a failure it tries again soon.
  */
@@ -47,7 +26,7 @@ export function startDiskChecks({
     index, store, metrics,
 }: {
     index: ServerIndex;
-    store: DiskDifferencesSource & Pick<VaultStore, 'createFileManagerForSource'>;
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'onDiskDifference'>;
     metrics: Pick<SyncMetrics, 'recordDiskCheck' | 'recordFailedDiskCheck'>;
 }): DiskChecks {
     const files = store.createFileManagerForSource('sync');
@@ -87,11 +66,11 @@ export function startDiskChecks({
 
     const checkUntilAborted = async () => {
         while (!signal.aborted) {
-            const delay = await check();
+            const timeout = await check();
 
-            await waitForNextCheck({
-                store,
-                delay,
+            await waitForCallOrTimeout({
+                subscribe: (listener) => store.onDiskDifference(listener),
+                timeout,
                 signal,
             });
         }
