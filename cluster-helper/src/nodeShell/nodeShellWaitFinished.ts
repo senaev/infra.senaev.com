@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 
 import type { FastifyPluginCallback } from 'fastify';
 import { isNodeShellExecutionId } from 'senaev-utils/src/nodeShell/nodeShellContract';
-import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 
-import { MAX_STATUS_WAIT_SECONDS, type NodeCommandRequests } from './nodeCommandRequests';
+import {
+    MAX_STATUS_WAIT_SECONDS, type NodeCommandRequests, UNKNOWN_REQUEST_ERROR,
+} from './nodeCommandRequests';
 
 export const NODE_SHELL_WAIT_FINISHED_PATH = '/node-shell/wait-finished';
 
@@ -20,18 +21,16 @@ export type NodeShellWaitFinishedOptions = {
 
 /**
  * Waits like the status tool, up to `MAX_STATUS_WAIT_SECONDS` for a status change, and tells
- * whether the request has completed. An unknown request waits the full time and answers `false`
- * too, so the answer never says whether the ID exists.
+ * whether the request has completed, or `not_found` for an unknown request.
  */
 async function isFinished(
     requests: Pick<NodeCommandRequests, 'status'>,
-    requestId: string,
-    signal: AbortSignal
-): Promise<boolean> {
+    requestId: string
+): Promise<boolean | 'not_found'> {
     const { status } = await requests.status(requestId, MAX_STATUS_WAIT_SECONDS);
 
     if (status.type === 'not_found') {
-        await abortableTimeout(MAX_STATUS_WAIT_SECONDS * 1000, signal);
+        return 'not_found';
     }
 
     return status.type === 'completed';
@@ -55,6 +54,8 @@ function parseRequestId(body: unknown): string | undefined {
 /**
  * `POST /node-shell/wait-finished` with `{ "requestId": "<id>" }` on the MCP domain: answers
  * `{ "finished": boolean }` as soon as the status changes, or after `MAX_STATUS_WAIT_SECONDS`.
+ * An unknown request answers 404 with an error at once, so a waiting loop stops instead of
+ * waiting for two hours for a request that cluster-helper forgot when it restarted.
  *
  * It exists so a plain shell loop can wait for a command that was approved in Telegram; the
  * tools of the MCP endpoint need a sign-in that a shell does not have. There is no sign-in
@@ -72,19 +73,20 @@ export const nodeShellWaitFinished: FastifyPluginCallback<NodeShellWaitFinishedO
             return reply.code(400).send({ error: 'The body must be {"requestId": "<id>"}' });
         }
 
-        const abortController = new AbortController();
-
-        // `close` also comes after a normal end, when aborting changes nothing.
-        reply.raw.on('close', () => abortController.abort());
-
         // The ID is a secret: log only a hash that tells two calls for the same request apart.
         request.log.info({
             requestIdHash: createHash('sha256').update(requestId).digest('hex').slice(0, LOGGED_ID_HASH_LENGTH),
         }, '⏳ Waiting for a node command to finish');
 
-        const finished = await isFinished(requests, requestId, abortController.signal);
+        const finished = await isFinished(requests, requestId);
 
-        return reply.header('Cache-Control', 'no-store').send({ finished });
+        reply.header('Cache-Control', 'no-store');
+
+        if (finished === 'not_found') {
+            return reply.code(404).send({ error: UNKNOWN_REQUEST_ERROR });
+        }
+
+        return reply.send({ finished });
     });
 
     done();

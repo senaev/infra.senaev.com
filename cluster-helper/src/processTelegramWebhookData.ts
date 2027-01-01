@@ -22,6 +22,7 @@ import { processMediaServerChatMessage } from './processMediaServerChatMessage';
 import { isDiaryTrackingItemButton } from './diaryTrackingItems/diaryTrackingItemsMessage';
 import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import { isNodeShellApprovalButton } from './nodeShell/approvalMessage';
+import { markUnknownApprovalMessage } from './nodeShell/markUnknownApprovalMessage';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { processNodeShellCallbackQuery } from './nodeShell/processNodeShellCallbackQuery';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
@@ -82,8 +83,11 @@ export async function processTelegramWebhookData({
                     data,
                 });
 
-                if (approval !== undefined) {
-                    nodeCommandRequests.decide(approval.requestId, approval.decision);
+                if (approval !== undefined && nodeCommandRequests.decide(approval.requestId, approval.decision) === 'not_found') {
+                    await markUnknownApprovalMessage({
+                        chatId: chatIdStr,
+                        message: callbackMessage,
+                    });
                 }
 
                 return;

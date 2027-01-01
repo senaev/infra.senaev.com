@@ -2,7 +2,9 @@ import {
     describe, expect, it, vi,
 } from 'vitest';
 
-import type { NodeCommandRequests, NodeCommandState } from './nodeCommandRequests';
+import {
+    type NodeCommandRequests, type NodeCommandState, UNKNOWN_REQUEST_ERROR,
+} from './nodeCommandRequests';
 import { createNodeShellToolFamily } from './nodeShellToolFamily';
 
 const state: NodeCommandState = {
@@ -121,7 +123,7 @@ describe('node-shell tools', () => {
         expect(requests.submit).toHaveBeenCalledWith(expectedArguments);
     });
 
-    it('looks up status by request ID and returns not_found for an unknown request', async () => {
+    it('looks up status by request ID and returns an error for an unknown request', async () => {
         const { requests, family } = createFamily();
 
         requests.status.mockResolvedValueOnce({
@@ -135,13 +137,10 @@ describe('node-shell tools', () => {
         });
 
         expect(response).toEqual({
-            isError: false,
+            isError: true,
             body: {
-                status: 'ok',
-                request: {
-                    requestId: 'r1',
-                    status: { type: 'not_found' },
-                },
+                status: 'error',
+                message: UNKNOWN_REQUEST_ERROR,
             },
         });
         expect(requests.status).toHaveBeenCalledWith('r1', 25);

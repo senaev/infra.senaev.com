@@ -206,6 +206,19 @@ describe('NodeCommandRequests', () => {
         });
     });
 
+    it('tells that a decision is for an unknown request, and that a known one is known', () => {
+        const requestId = submit();
+
+        const unknownDecision = requests.decide('unknown', 'approve');
+        const rejection = requests.decide(requestId, 'reject');
+        const lateApproval = requests.decide(requestId, 'approve');
+
+        expect(unknownDecision).toBe('not_found');
+        expect(rejection).toBe('known');
+        expect(lateApproval).toBe('known');
+        expect(nodeShell.startExecution).not.toHaveBeenCalled();
+    });
+
     it('keeps a rejection if a Telegram delivery error comes later', async () => {
         const requestId = submit();
 
