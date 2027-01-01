@@ -78,6 +78,10 @@ describe('approval message', () => {
                 actionDescription: 'Lists files.',
                 expectedOutcome: 'A list.',
             },
+            check: {
+                verdict: 'partly_matches',
+                reason: 'Also reads x.',
+            },
             expiresAt: new Date('2026-11-29T01:10:00.000Z'),
             outcome: '✅ Approved, running…',
             stdout: undefined,
@@ -85,12 +89,50 @@ describe('approval message', () => {
         const endsWithOutcome = text.endsWith('✅ Approved, running…');
 
         expect(text).toContain('🖥️ **Command for ==senaev\\-madrid==**');
+        expect(text).toContain('**Check:** ⚠️ Partly matches: Also reads x\\.');
         expect(text).not.toContain('Request:');
         expect(text).not.toContain('Timeout:');
         expect(text).toContain('````\necho \'```\' \\\n  && ls\ncat x\n````');
         expect(text).toContain('Fix \\*the\\* \\[link\\]\\(x\\)');
         expect(text).toContain('Approve before 29\\-11\\-2026 01:10:00 UTC');
         expect(endsWithOutcome).toBe(true);
+    });
+
+    it.each([
+        [
+            { verdict: 'matches' },
+            '**Check:** ✅ Matches',
+        ],
+        [
+            {
+                verdict: 'does_not_match',
+                reason: 'It deletes.',
+            },
+            '**Check:** 🛑 Does not match: It deletes\\.',
+        ],
+        [
+            {
+                verdict: 'not_checked',
+                reason: 'Codex and Claude Code gave no usable answer.',
+            },
+            '**Check:** ⚪ Not checked: Codex and Claude Code gave no usable answer\\.',
+        ],
+    ] as const)('shows the check %o', (check, line) => {
+        const text = formatApprovalMessage({
+            request: {
+                host: 'hetzner',
+                command: 'ls',
+                context: 'Context.',
+                actionDescription: 'Action.',
+                expectedOutcome: 'Outcome.',
+            },
+            check,
+            expiresAt: new Date('2026-11-29T01:10:00.000Z'),
+            outcome: undefined,
+            stdout: undefined,
+        });
+
+        expect(text).toContain(line);
     });
 
     it('puts a visible empty line after the title and between the sections', () => {
@@ -102,6 +144,7 @@ describe('approval message', () => {
                 actionDescription: 'Action.',
                 expectedOutcome: 'Outcome.',
             },
+            check: undefined,
             expiresAt: new Date('2026-11-29T01:10:00.000Z'),
             outcome: undefined,
             stdout: undefined,
@@ -115,6 +158,7 @@ describe('approval message', () => {
                 '**Context:** Context\\.',
                 '**Action:** Action\\.',
                 '**Expected outcome:** Outcome\\.',
+                '**Check:** 🔎 Running…',
             ].join(emptyLine),
             '```\nls\n```',
             'Approve before 29\\-11\\-2026 01:10:00 UTC\\.',

@@ -5,6 +5,7 @@ import {
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/types';
 
+import type { CommandCheck } from './checkNodeCommand';
 import { formatCommandForDisplay } from './formatCommandForDisplay';
 import type { NodeCommandRequest } from './nodeCommandRequests';
 
@@ -60,15 +61,37 @@ export function parseApprovalCallback(data: string | undefined): { decision: App
     };
 }
 
+const CHECK_LABELS = {
+    matches: '✅ Matches',
+    partly_matches: '⚠️ Partly matches',
+    does_not_match: '🛑 Does not match',
+    not_checked: '⚪ Not checked',
+} as const;
+
+/** The verdict of the command check with its reason, or that the check is still running. */
+function formatCheck(check: CommandCheck | undefined): string {
+    if (check === undefined) {
+        return '🔎 Running…';
+    }
+
+    if (check.verdict === 'matches') {
+        return CHECK_LABELS.matches;
+    }
+
+    return `${CHECK_LABELS[check.verdict]}: ${check.reason}`;
+}
+
 /**
  * The approval message: what the user approves is exactly this command on this host. The
  * explanations come from the agent and are shown as plain text. The command is a code block,
  * formatted with shfmt to read on a phone; the node runs the original command.
  */
 export function formatApprovalMessage({
-    request, expiresAt, outcome, stdout,
+    request, check, expiresAt, outcome, stdout,
 }: {
     request: NodeCommandRequest;
+    /** `undefined` while the check runs. */
+    check: CommandCheck | undefined;
     expiresAt: Date;
     /** The outcome line, or `undefined` for the initial approval message. */
     outcome: string | undefined;
@@ -79,6 +102,7 @@ export function formatApprovalMessage({
     const preview = Array.from(suffix).slice(-NODE_SHELL_STDOUT_PREVIEW_CHARACTERS).join('');
 
     const displayedCommand = formatCommandForDisplay(request.command);
+    const displayedCheck = formatCheck(check);
 
     // A code block cannot be inside a paragraph, so it stays its own block.
     return [
@@ -87,6 +111,7 @@ export function formatApprovalMessage({
             `${telegramBold('Context:')} ${escapeTelegramMarkdown(request.context)}`,
             `${telegramBold('Action:')} ${escapeTelegramMarkdown(request.actionDescription)}`,
             `${telegramBold('Expected outcome:')} ${escapeTelegramMarkdown(request.expectedOutcome)}`,
+            `${telegramBold('Check:')} ${escapeTelegramMarkdown(displayedCheck)}`,
         ]),
         telegramCodeBlock(displayedCommand),
         telegramSpacedLines([

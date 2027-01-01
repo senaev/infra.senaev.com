@@ -15,6 +15,7 @@ import type { InlineKeyboardMarkup } from 'senaev-utils/src/utils/TelegramApi/ty
 import {
     approvalButtons, type ApprovalDecision, formatApprovalMessage,
 } from './approvalMessage';
+import type { CommandCheck } from './checkNodeCommand';
 
 export const MAX_STATUS_WAIT_SECONDS = 25;
 export const UNKNOWN_REQUEST_ERROR = 'Unknown requestId: cluster-helper forgets every request when it restarts and keeps a result for one hour. The outcome is unknown: if the command may have been approved, check on the node whether it ran before you submit it again.';
@@ -63,8 +64,12 @@ export type PostApprovalMessage = (parameters: {
     onSendError: () => void;
 }) => TelegramEditableMessage;
 
+export type CheckCommand = (request: NodeCommandRequest) => Promise<CommandCheck>;
+
 type Entry = {
     request: NodeCommandRequest;
+    /** `undefined` while the check runs. */
+    check: CommandCheck | undefined;
     state: NodeCommandState;
     message: TelegramEditableMessage;
     expiryTimer: NodeJS.Timeout;
@@ -98,17 +103,21 @@ export class NodeCommandRequests {
     private readonly entries = new Map<string, Entry>();
     private readonly nodeShell: NodeShellApi;
     private readonly postApprovalMessage: PostApprovalMessage;
+    private readonly checkCommand: CheckCommand;
     private readonly logger: Pick<FastifyBaseLogger, 'info' | 'warn' | 'error'>;
 
     public constructor({
-        nodeShell, postApprovalMessage, logger,
+        nodeShell, postApprovalMessage, checkCommand, logger,
     }: {
         nodeShell: NodeShellApi;
         postApprovalMessage: PostApprovalMessage;
+        /** Whether the command matches its explanation; never throws. */
+        checkCommand: CheckCommand;
         logger: Pick<FastifyBaseLogger, 'info' | 'warn' | 'error'>;
     }) {
         this.nodeShell = nodeShell;
         this.postApprovalMessage = postApprovalMessage;
+        this.checkCommand = checkCommand;
         this.logger = logger;
     }
 
@@ -119,18 +128,21 @@ export class NodeCommandRequests {
         const expiresAt = new Date(createdAt.getTime() + APPROVAL_TTL_MS);
         const text = formatApprovalMessage({
             request,
+            check: undefined,
             expiresAt,
             outcome: undefined,
             stdout: undefined,
         });
 
+        // No buttons until the check ends, so the owner sees its verdict before deciding.
         const message = this.postApprovalMessage({
             text,
-            replyMarkup: approvalButtons(requestId),
+            replyMarkup: { inline_keyboard: [] },
             onSendError: () => this.failApprovalDelivery(requestId),
         });
         const entry: Entry = {
             request,
+            check: undefined,
             state: {
                 requestId,
                 host: request.host,
@@ -150,6 +162,8 @@ export class NodeCommandRequests {
             requestId,
             host: request.host,
         }, '🙋 Node command waits for approval');
+
+        void this.check(entry);
 
         return entry.state;
     }
@@ -238,6 +252,19 @@ export class NodeCommandRequests {
         void this.run(entry);
 
         return 'known';
+    }
+
+    /** Shows the verdict of the check and the buttons, if the request still waits for them. */
+    private async check(entry: Entry): Promise<void> {
+        entry.check = await this.checkCommand(entry.request);
+        this.logger.info({
+            requestId: entry.state.requestId,
+            verdict: entry.check.verdict,
+        }, '🔎 Node command checked');
+
+        if (entry.state.status.type === 'pending_approval') {
+            this.rewriteMessage(entry, undefined, undefined);
+        }
     }
 
     private async run(entry: Entry): Promise<void> {
@@ -396,18 +423,20 @@ export class NodeCommandRequests {
         this.rewriteMessage(entry, outcome, stdout);
     }
 
-    private rewriteMessage(entry: Entry, outcome: string, stdout: string | undefined): void {
+    /** `outcome` is `undefined` while the request waits for approval, with its buttons. */
+    private rewriteMessage(entry: Entry, outcome: string | undefined, stdout: string | undefined): void {
         const { message, request } = entry;
         const { requestId, expiresAt } = entry.state;
 
         message.edit({
             text: formatApprovalMessage({
                 request,
+                check: entry.check,
                 expiresAt: new Date(expiresAt),
                 outcome,
                 stdout,
             }),
-            replyMarkup: { inline_keyboard: [] },
+            replyMarkup: outcome === undefined ? approvalButtons(requestId) : { inline_keyboard: [] },
         }).catch((error: unknown) => {
             this.logger.error({
                 err: wrapError(error),
