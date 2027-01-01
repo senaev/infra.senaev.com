@@ -1,8 +1,7 @@
-import { posix } from 'node:path';
-
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { type ExtractedLink, extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
+import type { ExtractedLink } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
 
+import type { NoteLinks } from '../../vault-store/VaultMemory';
 import { readVaultNotes } from '../access/readVaultNotes';
 import { assertNotePath, normalizeVaultPath } from '../access/vaultAccess';
 import {
@@ -56,29 +55,6 @@ function bounded<T>(items: T[]) {
     };
 }
 
-/**
- * Any link that resolves to a note has to contain its file name somewhere: as written,
- * percent-encoded in a Markdown link, or as one of its aliases. Notes without any of these
- * are still read, but skipping their Markdown parse keeps a backlink scan fast.
- */
-export function createBacklinkPrefilter(targetPath: string, aliases: readonly string[]): (content: string) => boolean {
-    const name = posix.basename(targetPath, '.md');
-    const needles = [
-        name,
-        encodeURIComponent(name),
-        encodeURI(name),
-        ...aliases,
-    ].map((needle) => needle.toLowerCase());
-
-    return (content) => {
-        const lower = content.toLowerCase();
-
-        // Any percent encoding, Markdown escape or character reference (`&amp;`, `&#38;`) may spell the
-        // same target differently. False positives cost a parse; false negatives lose backlinks during a move.
-        return /%[0-9a-f]{2}|\\|&#?[a-z0-9]+;/.test(lower) || needles.some((needle) => lower.includes(needle));
-    };
-}
-
 export type LinksCommandInput = {
     path: string;
     direction: 'outgoing' | 'backlinks' | 'both';
@@ -87,8 +63,8 @@ export type LinksCommandInput = {
 };
 
 /**
- * Outgoing links and backlinks of one note. Backlinks are found by reading and parsing every
- * note on each call; there is no index to go stale.
+ * Outgoing links and backlinks of one note. Each call resolves the links of every note again, because a new or moved
+ * file can change where a link of an unchanged note points.
  */
 export async function linksCommand(config: VaultToolsConfig, input: LinksCommandInput, execution: CommandExecution) {
     execution.throwIfAborted();
@@ -105,33 +81,28 @@ export async function linksCommand(config: VaultToolsConfig, input: LinksCommand
     });
 
     const {
-        files, contents, aliasesByNote, scan,
+        files, linksByNote, aliasesByNote, scan,
     } = await readVaultNotes(config, execution);
     const index = createLinkIndex(files, aliasesByNote);
 
     let outgoing: ReturnType<typeof describeLink>[] | null = null;
 
     if (direction !== 'backlinks') {
-        outgoing = [];
-        for (const [
-            linkIndex,
-            link,
-        ] of extractLinks(contents.get(path) ?? '').entries()) {
-            if (linkIndex % 128 === 0) {
-                await execution.checkpoint();
-            }
+        const links = linksByNote.get(path)?.links ?? [];
 
+        outgoing = links.map((link) => {
             const linkTarget = resolveLink(index, path, link);
-            const description = describeLink(link, linkTarget);
 
-            outgoing.push(description);
-        }
+            return describeLink(link, linkTarget);
+        });
     }
 
     const found = direction === 'outgoing'
         ? null
-        : await findBacklinks(index, contents, path, {
-            aliases: aliasesByNote.get(path) ?? [],
+        : await findBacklinks({
+            index,
+            linksByNote,
+            path,
             execution,
         });
 
@@ -179,34 +150,28 @@ function pageBacklinkSources(
     };
 }
 
-async function findBacklinks(
-    index: LinkIndex,
-    contents: ReadonlyMap<string, string>,
-    path: string,
-    { aliases, execution }: { aliases: readonly string[]; execution: CommandExecution }
-) {
-    const isCandidate = createBacklinkPrefilter(path, aliases);
+async function findBacklinks({
+    index, linksByNote, path, execution,
+}: {
+    index: LinkIndex;
+    linksByNote: ReadonlyMap<string, NoteLinks>;
+    path: string;
+    execution: CommandExecution;
+}) {
     const sources = new Map<string, { count: number; lines: number[] }>();
     const ambiguous: (Backlink & { candidates: string[] })[] = [];
     const viaAlias: (Backlink & { candidates: string[] })[] = [];
 
     for (const [
         source,
-        content,
-    ] of contents) {
+        { links },
+    ] of linksByNote) {
         await execution.checkpoint();
-        if (source === path || !isCandidate(content)) {
+        if (source === path) {
             continue;
         }
 
-        for (const [
-            linkIndex,
-            link,
-        ] of extractLinks(content).entries()) {
-            if (linkIndex % 128 === 0) {
-                await execution.checkpoint();
-            }
-
+        for (const link of links) {
             const resolution = resolveLink(index, source, link);
             const backlink: Backlink = {
                 source,

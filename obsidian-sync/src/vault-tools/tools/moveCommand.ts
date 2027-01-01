@@ -1,13 +1,14 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { decodeTextFile, MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
-import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { type FileDiff } from 'senaev-utils/src/files/createFileDiff';
 import { invalidArguments } from 'senaev-utils/src/commands/CommandError';
-import { extractLinks } from 'senaev-utils/src/obsidianMarkdown/extractLinks';
+import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash';
 
 import type { VaultWrite } from '../../vault-store/VaultFileManager';
-import { assertFilePath, hashBytes } from '../access/vaultFiles';
+import {
+    assertByteHash, assertFilePath, hashBytes,
+} from '../access/vaultFiles';
 import { readVaultNotes, type VaultNotes } from '../access/readVaultNotes';
 import {
     assertNotePath, isNotePath, normalizeVaultPath,
@@ -19,7 +20,6 @@ import {
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 import { withNoteExtension } from './createCommand';
-import { createBacklinkPrefilter } from './linksCommand';
 
 const MAX_DIFF_CHARS_PER_RESPONSE = 30_000;
 
@@ -30,6 +30,8 @@ type NoteUpdate = {
     source: string;
     /** The path after the move: differs from `source` only for the moved note. */
     target: string;
+    /** Of the note before the move. */
+    hash: Sha256Hash;
     before: string;
     after: string;
     rewrittenLinks: number;
@@ -48,7 +50,15 @@ type SkippedLink = {
  * resolve to anything else afterwards is rewritten. This covers backlinks, the relative links
  * inside the moved note, and links that the new name would make ambiguous.
  */
-async function planLinkUpdates(notes: VaultNotes, path: string, newPath: string, execution: CommandExecution) {
+async function planLinkUpdates({
+    config, notes, path, newPath, execution,
+}: {
+    config: VaultToolsConfig;
+    notes: VaultNotes;
+    path: string;
+    newPath: string;
+    execution: CommandExecution;
+}) {
     const rename = (file: string) => file === path ? newPath : file;
     const indexBefore = createLinkIndex(notes.files, notes.aliasesByNote);
     const renamedFiles = notes.files.map(rename);
@@ -63,25 +73,18 @@ async function planLinkUpdates(notes: VaultNotes, path: string, newPath: string,
             aliases,
         ]))
     );
-    const mayLinkToOldName = createBacklinkPrefilter(path, notes.aliasesByNote.get(path) ?? []);
-    const mayLinkToNewName = createBacklinkPrefilter(newPath, []);
     const updates: NoteUpdate[] = [];
     const skippedLinks: SkippedLink[] = [];
 
     for (const [
         source,
-        content,
-    ] of notes.contents) {
+        { hash, links },
+    ] of notes.linksByNote) {
         await execution.checkpoint();
-        if (source !== path && !mayLinkToOldName(content) && !mayLinkToNewName(content)) {
-            continue;
-        }
-
         const target = rename(source);
         const edits: TextEdit[] = [];
 
-        for (const link of extractLinks(content)) {
-            await execution.checkpoint();
+        for (const link of links) {
             const before = resolveLink(indexBefore, source, link);
 
             if (before.status === 'resolved') {
@@ -119,17 +122,28 @@ async function planLinkUpdates(notes: VaultNotes, path: string, newPath: string,
             }
         }
 
-        const after = applyTextEdits(content, edits);
-
-        if (source === path || after !== content) {
-            updates.push({
-                source,
-                target,
-                before: content,
-                after,
-                rewrittenLinks: edits.length,
-            });
+        if (source !== path && edits.length === 0) {
+            continue;
         }
+
+        const bytes = await config.files.read({
+            path: source,
+            maxBytes: MAX_FILE_BYTES,
+            execution,
+        });
+
+        // The edits fit only the version that has these links.
+        assertByteHash(bytes, hash);
+        const before = decodeTextFile(bytes, MAX_FILE_BYTES);
+
+        updates.push({
+            source,
+            target,
+            hash,
+            before,
+            after: applyTextEdits(before, edits),
+            rewrittenLinks: edits.length,
+        });
     }
 
     return {
@@ -202,7 +216,13 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
     }
 
     const notes = await readVaultNotes(config, execution);
-    const { updates, skippedLinks } = await planLinkUpdates(notes, path, newPath, execution);
+    const { updates, skippedLinks } = await planLinkUpdates({
+        config,
+        notes,
+        path,
+        newPath,
+        execution,
+    });
     const movedNote = updates.find((update) => update.source === path);
 
     if (isNote && movedNote === undefined) {
@@ -217,7 +237,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
                 operation: 'replace',
                 path: update.source,
                 content: Buffer.from(update.after),
-                expectedHash: hashContent(update.before),
+                expectedHash: update.hash,
             };
         });
 
@@ -234,7 +254,7 @@ export async function moveCommand(config: VaultToolsConfig, input: MoveCommandIn
             {
                 operation: 'remove',
                 path,
-                expectedHash: movedNote === undefined ? hashBytes(sourceBytes) : hashContent(movedNote.before),
+                expectedHash: movedNote === undefined ? hashBytes(sourceBytes) : movedNote.hash,
             },
         ],
         execution,

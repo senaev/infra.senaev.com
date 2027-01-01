@@ -1,10 +1,11 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
 import { readFrontmatters } from '../../vault-store/readFrontmatters';
+import type { NoteLinks } from '../../vault-store/VaultMemory';
 import { readAliases } from '../markdown/frontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-import { type PathError, readNotes } from './readNotes';
+import { type PathError, readEachNote } from './readNotes';
 import { isNotePath } from './vaultAccess';
 import { walkVault } from './walkVault';
 
@@ -13,7 +14,7 @@ const MAX_REPORTED_ERRORS = 20;
 export type VaultNotes = {
     /** Every visible file, notes and attachments, because links can point at both. */
     files: string[];
-    contents: Map<string, string>;
+    linksByNote: Map<string, NoteLinks>;
     /** Without the notes that have no frontmatter. */
     aliasesByNote: Map<string, string[]>;
     scan: {
@@ -24,17 +25,20 @@ export type VaultNotes = {
     };
 };
 
-/** Reads every note of the vault. A note that cannot be read is reported, not thrown. */
+/** The links and aliases of every note of the vault. A note that cannot be read is reported, not thrown. */
 export async function readVaultNotes(config: VaultToolsConfig, execution: CommandExecution): Promise<VaultNotes> {
     const files = await walkVault(config, '', execution);
     const notePaths = files.filter((file) => isNotePath(config, file));
-    const { results: notes, errors: readErrors } = await readNotes({
-        config,
+    const { results: notes, errors: readErrors } = await readEachNote({
         paths: notePaths,
-        processNote: (path, content) => {
+        readNote: (path) => config.files.readLinks({
+            path,
+            execution,
+        }),
+        processNote: (path, noteLinks) => {
             return {
                 path,
-                content,
+                noteLinks,
             };
         },
         execution,
@@ -44,9 +48,9 @@ export async function readVaultNotes(config: VaultToolsConfig, execution: Comman
         paths: notes.map(({ path }) => path),
         execution,
     });
-    const contents = new Map(notes.map(({ path, content }) => [
+    const linksByNote = new Map(notes.map(({ path, noteLinks }) => [
         path,
-        content,
+        noteLinks,
     ]));
     const aliasesByNote = new Map(notesWithFrontmatter.map(({ path, frontmatter }) => [
         path,
@@ -55,7 +59,7 @@ export async function readVaultNotes(config: VaultToolsConfig, execution: Comman
 
     return {
         files,
-        contents,
+        linksByNote,
         aliasesByNote,
         scan: {
             scannedFiles: notePaths.length,
