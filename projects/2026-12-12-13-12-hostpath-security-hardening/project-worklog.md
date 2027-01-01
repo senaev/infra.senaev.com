@@ -1,5 +1,31 @@
 # Worklog — hostPath security hardening
 
+## 2027-01-01 — Step 5 deployed and verified (#795, #801, #802, #803)
+
+- #795 (`type: Directory`, deployed 2026-12-31 22:04 UTC): obsidian-sync, n8n, cluster-helper,
+  Prowlarr and ClickHouse logs restarted on their pinned nodes and came up Ready, with no
+  restarts. They used their existing data: obsidian-sync found its 202 notes unchanged, Prowlarr
+  checked its existing database, n8n came up with its existing setup. All six smoke tests
+  passed.
+- #801, #802 and #803 rolled out together in the
+  [deploy of #803](https://github.com/senaev/infra.senaev.com/actions/runs/53125079434), about
+  10:27 UTC.
+  - Prowlarr and both qBittorrent pods (`ekb` on senaev-media, `madrid` on senaev-madrid):
+    Ready, no restarts. Their startup banner reports read-only, non-root operation.
+    - Prowlarr's sidecar updated the indexers and download clients.
+    - Prowlarr logged one `Failed to authenticate with qBittorrent` while qBittorrent restarted,
+      and none after it.
+    - The qBittorrent web UIs answer 200; Prowlarr answers 401, from its basic auth.
+  - ClickHouse logs: Ready as uid 101, no restarts.
+    - Its only warnings were 12 `Address already in use` for `0.0.0.0`, the same as at the
+      previous start as root.
+    - Rows kept arriving in `otel.otel_logs` every minute, with a peak right after the start
+      when the gateway sent what it had queued.
+    - Grafana's ClickHouse data source answers.
+  - The smoke tests passed.
+
+Not checked: a torrent event reaching Telegram, since no torrent was added after the deploy.
+
 ## 2026-12-31 — Traefik as a non-root user deployed and verified (#576)
 
 [#576](https://github.com/senaev/infra.senaev.com/pull/576/changes) merged on 2026-12-30. Its own

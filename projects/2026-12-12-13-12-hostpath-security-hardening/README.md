@@ -95,16 +95,28 @@ workspace pods' dropped capabilities and seccomp.
      the pod sysctl `net.ipv4.ip_unprivileged_port_start=80` lets Traefik bind 80 and 443: a
      non-root process does not get added capabilities as effective ones. A root init container
      with `CHOWN` alone hands the ACME store, and the exporter's folder, to that uid on each start.
-5. [ ] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped
+5. [x] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped
    capabilities, `type: Directory` for paths that must exist.
-   - [ ] `type: Directory` for the data of single services: obsidian-sync (vault and sync state),
+   - [x] ([#795](https://github.com/senaev/infra.senaev.com/pull/795/changes), verified on
+     2026-12-31) `type: Directory` for the data of single services: obsidian-sync (vault and sync state),
      n8n, Prowlarr, cluster-helper, ClickHouse logs and MinIO (off). A missing folder now stops
      the pod (`hostPath type check failed`) instead of starting it on an empty one: on a new node
      or cluster, create the folder, or restore it from a backup, first. `DirectoryOrCreate`
      stays where the service makes the folder itself or it holds only a cache: Traefik's ACME
-     store, the Hysteria export, the Fluent Bit and OpenTelemetry buffers, `/var/run/cdi`. The
-     LLM workspace folders are decided separately.
-   - [ ] Non-root, one service at a time: the linuxserver images, ClickHouse.
+     store, the Hysteria export, the Fluent Bit and OpenTelemetry buffers, `/var/run/cdi`, and
+     the LLM workspace folders, so that a new workspace needs no folders made by hand.
+   - [x] Non-root, one service at a time (verified on 2027-01-01):
+     - ClickHouse logs ([#801](https://github.com/senaev/infra.senaev.com/pull/801/changes)):
+       runs as uid 101, the user of its image, which already owned the data. No capabilities,
+       read-only root, no init container.
+     - Prowlarr ([#802](https://github.com/senaev/infra.senaev.com/pull/802/changes)) and
+       qBittorrent ([#803](https://github.com/senaev/infra.senaev.com/pull/803/changes)): the
+       non-root mode of the linuxserver images, as uid 1000, with no capabilities, no privilege
+       escalation and a read-only root. s6 needs `/run` owned by the user, so it is an emptyDir
+       that the init container hands over. The init containers stay root, with only `CHOWN`,
+       `DAC_OVERRIDE` (and `FOWNER` for Prowlarr's `chmod`).
+     - Left as they are: Jellyfin, whose image supports neither non-root nor a read-only root;
+       MinIO, which is off.
 6. [ ] **Node level** (sensitive nodes: ask first, one node at a time): `nosuid,nodev` on the
    filesystems behind hostPaths; `device_ownership_from_security_context` in containerd, so the GPU
    device in Jellyfin is not owned by group `root`; consider user namespaces (`hostUsers: false`).
@@ -143,5 +155,9 @@ with zero restarts. A production certificate renewal remains unverified.
 
 Traefik runs as a non-root user since 2026-12-30. Both Traefik pods, Xray and the exporter came
 back Ready on their own after FirstVDS rebooted, Traefik logged no permission, port or ACME
-errors, and profile 1 kept passing. Step 4 is complete; steps 5–6 remain open. See
+errors, and profile 1 kept passing. Step 4 is complete.
+
+Step 5 is complete. The data folders of single services must exist, and ClickHouse logs,
+Prowlarr and qBittorrent run without root and without capabilities, on read-only roots. All of
+them came back on their existing data. Step 6 remains open. See
 [project-worklog.md](project-worklog.md).
