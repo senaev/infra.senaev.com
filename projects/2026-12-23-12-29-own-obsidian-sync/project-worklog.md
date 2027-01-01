@@ -1,5 +1,39 @@
 # Worklog
 
+## 2027-01-01 21:30 — The project is complete
+
+The owner tested edits, conflicts, the Telegram posts and the diary scores on the phone and the laptop: everything
+works, and the alert about a conflict came. The message with the diary scores changes within 2 seconds. The server has
+the same picture:
+
+```
+🔀 Conflict resolved by a device   device: mac
+obsidian_sync_conflicts_total{device="mac",kept_twice="true",type="merged_texts"} 1
+✅ Disk check done   durationMs: 36592
+```
+
+There were no crashes, no warnings about the sync and no differences on the disk. What is not tested by hand is in the
+[verification](README.md#verification).
+
+## 2027-01-01 17:40 — Seven simplifications after the last stage
+
+The owner asked for a look at the whole implementation and approved seven changes:
+
+- The plugin has no empty settings (#831).
+- A kind of a disk difference has one name (#832).
+- The store owns the index, so each write updates it (#834).
+- There is one way to list the notes (#835).
+- A change of a diary note is reported by the store at once, without polling (#836).
+- The metrics of the vault are counted from the memory for each request, without a cache (#837).
+- The disk check has its own part of the store, `VaultStoreForDiskCheck` (#839), and a file of a device is saved by the
+  same code as every other file (#840).
+
+`writeFromDevice` stays as a thin method, unlike in the plan: without it every feature would have to say in each write
+that it has no device times.
+
+The frontmatter and the links of the notes are in the memory too (#813, #815, #819, #820, #824), and the Telegram sync
+works only on changes of the store (#825).
+
 ## 2027-01-01 — All lists come from the memory (7.4b)
 
 Lists at any depth, the search of a file by name and the file counts use the tree too. Only the check of the disk still
