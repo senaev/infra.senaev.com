@@ -78,8 +78,8 @@ details of each step are decided when it starts.
   - The values of both people are in the same daily note, so the Properties view of Obsidian shows them
     all; the Telegram message of a person shows only their items.
   - The design lets a person have checks too; for now the wife gets only scores.
-  - Each person has a group with the bot. A press counts only from the person of the chat; the chat gives
-    the person, so the button data does not change.
+  - Each person has a group with the bot, and only that person is in it, so any press in it counts; the
+    chat gives the person, so the button data does not change.
 
   Steps:
   - [x] Chat id of the group of `senaev` ([#849](https://github.com/senaev/infra.senaev.com/pull/849/changes))
@@ -91,13 +91,15 @@ details of each step are decided when it starts.
     queries of them). obsidian-sync renames the old properties of the daily notes at each start
     (`migrateDiaryTrackingProperties.ts`) ([#853](https://github.com/senaev/infra.senaev.com/pull/853/changes))
   - [ ] The migration is removed once every device has the new plugin and no daily note has an old name
-  - [ ] The reminder of `senaev` moves to its group; only the presses of `senaev` count there. The message of the day
-    of the move stays in the direct chat and its buttons stop working; the next day's message is in the group
+  - [x] The reminder of `senaev` moves to its group. The message of the day of the move stays in the direct
+    chat and its buttons stop working; the next day's message is in the group
+    ([#856](https://github.com/senaev/infra.senaev.com/pull/856/changes))
+  - [ ] Any press in the group counts, not only the presses of its person
   - [ ] The chat of the wife and her reminder with her scores, sent by the same n8n call at the same time
     as the reminder of `senaev`:
-    - [ ] `diary_tracking-people`: a note defines an item for each of its people, and a new daily note
+    - [x] `diary_tracking-people`: a note defines an item for each of its people, and a new daily note
       gets a value of each. The message of `senaev` and the Obsidian plugin show only the items of
-      `senaev`
+      `senaev` ([#858](https://github.com/senaev/infra.senaev.com/pull/858/changes))
     - [ ] obsidian-sync and the reminder take the person: their items and their message id
     - [ ] Her reminder in her group, and `<wife>` added to the three score notes (with the owner's consent)
   - [ ] Every item note lists its people, and the default person is removed
@@ -108,4 +110,4 @@ details of each step are decided when it starts.
 - The Telegram message lists the empty checks and scores of the day; a button press sets the value in the
   daily note, and the message shows the new state.
 - The wife's scores appear only in her chat; her button presses set her properties in the daily note; the
-  owner's Telegram message does not show them, and a press by anyone else in a chat changes nothing.
+  owner's Telegram message does not show them.
