@@ -51,7 +51,9 @@ export function watchDiaryTrackingItemsMessages({ store, clusterHelper }: {
             execution: createCommandExecution(),
         });
 
-        for (const person of people) {
+        // Each person apart, so a failed report does not hold back the others; the day is reported again
+        // when any failed, and a report of a message that is up to date changes nothing.
+        const reports = people.map(async (person) => {
             const response = await clusterHelper.fetch('/diary-tracking-items/changed', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -62,6 +64,12 @@ export function watchDiaryTrackingItemsMessages({ store, clusterHelper }: {
             });
 
             await readStatusResponse(response);
+        });
+        const outcomes = await Promise.allSettled(reports);
+        const failure = outcomes.find((outcome) => outcome.status === 'rejected');
+
+        if (failure !== undefined) {
+            throw failure.reason;
         }
     }
 

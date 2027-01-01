@@ -182,6 +182,35 @@ describe('watchDiaryTrackingItemsMessages', () => {
         ]);
     });
 
+    it('reports the other people of a note when the report of one fails, and that one again later', async () => {
+        clusterHelper.fetch.mockImplementation((_path, init) => {
+            const text = String(init?.body);
+            const { person } = JSON.parse(text) as { person: string };
+            const response = person === 'wife' ? downResponse() : okResponse();
+
+            return Promise.resolve(response);
+        });
+        await startWatch({
+            yesterday: NOTE_WITHOUT_MESSAGE,
+            today: dailyNoteWith('telegram_diary_tracking_items_message-wife: 78\ntelegram_diary_tracking_items_message-senaev: 77\n'),
+        });
+        const atStart = reports().map(({ person }) => person);
+
+        await passRetryDelay();
+        const afterRetry = reports().map(({ person }) => person);
+
+        expect(atStart).toEqual([
+            'wife',
+            'senaev',
+        ]);
+        expect(afterRetry).toEqual([
+            'wife',
+            'senaev',
+            'wife',
+            'senaev',
+        ]);
+    });
+
     it('reports a note when it gets its message, and then each change of it', async () => {
         const testVault = await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
