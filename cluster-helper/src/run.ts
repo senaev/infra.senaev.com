@@ -44,6 +44,7 @@ import { createMediaServerHelperApi } from './mediaServerHelperApi';
 import {
     CLAUDE_CODE, CODE_TOOLS, CODEX, getMediaServerHelperMtlsName, NODE_SHELL, TRANSCRIBER,
 } from './MTLS_SERVERS';
+import { checkNodeCommand } from './nodeShell/checkNodeCommand';
 import { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
 import { createObsidianSyncApi } from './obsidianSyncApi';
 import { logStartupStep } from './startupTimer';
@@ -140,6 +141,14 @@ export async function run(): Promise<void> {
             token: TG_TOKEN_SENAEV_COM_BOT,
             replyMarkup,
             onSendError,
+        }),
+        // Strong models that read the shell closely; the input is short, so low effort is fast enough.
+        checkCommand: (request) => checkNodeCommand({
+            providers: [
+                codex('gpt-6.2-sol', 'low'),
+                claudeCode('sonnet', 'low'),
+            ],
+            request,
         }),
         logger,
     });

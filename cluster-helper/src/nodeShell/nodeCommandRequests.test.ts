@@ -8,7 +8,7 @@ import {
 
 import { approvalButtons } from './approvalMessage';
 import {
-    type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
+    type CheckCommand, type NodeCommandRequest, NodeCommandRequests, type PostApprovalMessage,
 } from './nodeCommandRequests';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
@@ -33,6 +33,7 @@ const completed: NodeShellExecutionResult = {
 let nodeShell: Mocked<NodeShellApi>;
 let postApprovalMessage: Mock<PostApprovalMessage>;
 let approvalMessage: Mocked<ReturnType<PostApprovalMessage>>;
+let checkCommand: Mock<CheckCommand>;
 let requests: NodeCommandRequests;
 
 beforeEach(() => {
@@ -47,9 +48,11 @@ beforeEach(() => {
         edit: vi.fn<ReturnType<PostApprovalMessage>['edit']>().mockResolvedValue(undefined),
     };
     postApprovalMessage = vi.fn<PostApprovalMessage>(() => approvalMessage);
+    checkCommand = vi.fn<CheckCommand>().mockResolvedValue({ verdict: 'matches' });
     requests = new NodeCommandRequests({
         nodeShell,
         postApprovalMessage,
+        checkCommand,
         logger: {
             info: vi.fn(),
             warn: vi.fn(),
@@ -69,7 +72,7 @@ function submit() {
 }
 
 describe('NodeCommandRequests', () => {
-    it('posts the exact command and immediately returns a pending request', () => {
+    it('posts the exact command without buttons and immediately returns a pending request', () => {
         const state = requests.submit(request);
 
         expect(state).toMatchObject({
@@ -79,11 +82,62 @@ describe('NodeCommandRequests', () => {
             expiresAt: '2026-11-28T14:00:00.000Z',
         });
         expect(postApprovalMessage).toHaveBeenCalledWith({
-            text: expect.stringContaining('```\nhostname\n```'),
-            replyMarkup: approvalButtons(state.requestId),
+            text: expect.stringMatching(/🔎 Running…[\s\S]*```\nhostname\n```/u),
+            replyMarkup: { inline_keyboard: [] },
             onSendError: expect.any(Function),
         });
+        expect(checkCommand).toHaveBeenCalledWith(request);
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
+    });
+
+    it('shows the verdict of the check with the buttons when the check ends', async () => {
+        const check = Promise.withResolvers<Awaited<ReturnType<CheckCommand>>>();
+
+        checkCommand.mockReturnValueOnce(check.promise);
+        const requestId = submit();
+
+        expect(approvalMessage.edit).not.toHaveBeenCalled();
+
+        check.resolve({
+            verdict: 'does_not_match',
+            reason: 'It deletes files.',
+        });
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(approvalMessage.edit).toHaveBeenCalledWith({
+            text: expect.stringContaining('🛑 Does not match: It deletes files\\.'),
+            replyMarkup: approvalButtons(requestId),
+        });
+    });
+
+    it('fails the request when Telegram cannot show the buttons', async () => {
+        approvalMessage.edit.mockRejectedValueOnce(new Error('Telegram 502'));
+        const requestId = submit();
+
+        await vi.advanceTimersByTimeAsync(0);
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
+            status: {
+                type: 'completed',
+                completionReason: 'failed',
+                error: 'Telegram could not deliver the approval message or its buttons.',
+            },
+        });
+    });
+
+    it('keeps the buttons away when the request ended before its check', async () => {
+        const check = Promise.withResolvers<Awaited<ReturnType<CheckCommand>>>();
+
+        checkCommand.mockReturnValueOnce(check.promise);
+        submit();
+        postApprovalMessage.mock.lastCall?.[0].onSendError();
+        approvalMessage.edit.mockClear();
+
+        check.resolve({ verdict: 'matches' });
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(approvalMessage.edit).not.toHaveBeenCalled();
     });
 
     it('passes the full approval text to Telegram for a long explanation', () => {
@@ -96,7 +150,7 @@ describe('NodeCommandRequests', () => {
         expect(state.status).toEqual({ type: 'pending_approval' });
         expect(postApprovalMessage).toHaveBeenCalledWith({
             text: expect.stringContaining(actionDescription),
-            replyMarkup: approvalButtons(state.requestId),
+            replyMarkup: { inline_keyboard: [] },
             onSendError: expect.any(Function),
         });
         expect(nodeShell.startExecution).not.toHaveBeenCalled();
@@ -112,7 +166,7 @@ describe('NodeCommandRequests', () => {
             status: {
                 type: 'completed',
                 completionReason: 'failed',
-                error: 'Telegram could not deliver the approval message.',
+                error: 'Telegram could not deliver the approval message or its buttons.',
             },
         });
         const timerCount = vi.getTimerCount();
