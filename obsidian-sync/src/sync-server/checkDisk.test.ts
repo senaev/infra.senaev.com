@@ -33,17 +33,17 @@ describe('checkDisk', () => {
     let vault: TestVault;
     let index: ServerIndex;
 
-    function createFiles() {
+    function createStore(): VaultStore {
         return new VaultStore({
             root: vault.root,
             index,
-        }).createFileManagerForSource('sync');
+        });
     }
 
-    function check(files = createFiles()): Promise<DiskDifference[]> {
+    function check(store = createStore()): Promise<DiskDifference[]> {
         return checkDisk({
             index,
-            files,
+            store,
             execution: createCommandExecution(),
         });
     }
@@ -113,7 +113,8 @@ describe('checkDisk', () => {
     });
 
     it('removes a file with a difference from the memory', async () => {
-        const files = createFiles();
+        const store = createStore();
+        const files = store.createFileManagerForSource('sync');
         const read = () => files.readText({
             path: 'note.md',
             maxBytes: MAX_FILE_BYTES,
@@ -124,7 +125,7 @@ describe('checkDisk', () => {
         await writeNote('two', TIME);
         const textBeforeCheck = await read();
 
-        await check(files);
+        await check(store);
         const textAfterCheck = await read();
 
         expect(textBeforeCheck).toBe('one');
@@ -132,10 +133,7 @@ describe('checkDisk', () => {
     });
 
     it('tells the listeners of the store about each difference after the files are unlocked', async () => {
-        const store = new VaultStore({
-            root: vault.root,
-            index,
-        });
+        const store = createStore();
         const files = store.createFileManagerForSource('sync');
         const operations: Record<RelativePath, VaultWriteOperation> = {};
         const reads: Promise<unknown>[] = [];
@@ -160,7 +158,7 @@ describe('checkDisk', () => {
         await writeNote('two', TIME);
         await writeFile(newPath, 'new');
         await rm(removedPath);
-        await check(files);
+        await check(store);
 
         const texts = await Promise.all(reads);
         const sortedTexts = texts.toSorted();
@@ -191,10 +189,10 @@ describe('checkDisk', () => {
     });
 
     it('H7: changes nothing when a folder cannot be read', async () => {
-        const files = createFiles();
+        const store = createStore();
         const before = index.getAllRows();
 
-        vi.spyOn(files, 'listDisk').mockResolvedValue({
+        vi.spyOn(store.disk, 'list').mockResolvedValue({
             files: [],
             folders: [],
             errors: [
@@ -205,7 +203,7 @@ describe('checkDisk', () => {
             ],
         });
 
-        const checking = check(files);
+        const checking = check(store);
 
         await expect(checking).rejects.toThrow('Could not read the folder "folder"');
 
@@ -215,21 +213,21 @@ describe('checkDisk', () => {
     });
 
     it('H9: does not report a file that the service writes during the check', async () => {
-        const files = createFiles();
-        const listDisk = files.listDisk.bind(files);
+        const store = createStore();
+        const listDisk = store.disk.list.bind(store.disk);
         const before = index.getLastChange();
         const row = index.getRow('note.md');
         const notePath = vault.path('note.md');
 
         await rm(notePath);
-        vi.spyOn(files, 'listDisk').mockImplementationOnce(async (options) => {
+        vi.spyOn(store.disk, 'list').mockImplementationOnce(async (options) => {
             const result = await listDisk(options);
 
             await writeNote('one', TIME);
 
             return result;
         });
-        await check(files);
+        await check(store);
 
         const after = index.getLastChange();
         const rowAfterCheck = index.getRow('note.md');

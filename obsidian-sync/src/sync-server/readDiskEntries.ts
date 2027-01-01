@@ -2,23 +2,24 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { isSyncedFile, isSyncedFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
-import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import type { ServerDiskEntry, ServerIndexEntry } from '../vault-store/ServerIndex';
+import type { VaultStore } from '../vault-store/VaultStore';
 
 /**
  * Every synced file and folder of the vault. A file with the size and the modification time of its known entry is not
  * read. Fails when anything cannot be read, because a missing entry would look like a deleted file.
  */
 export async function readDiskEntries({
-    files, knownEntries, execution,
+    store, knownEntries, execution,
 }: {
-    files: VaultFileManager;
+    store: Pick<VaultStore, 'createFileManagerForSource' | 'disk'>;
     knownEntries: ReadonlyMap<RelativePath, ServerIndexEntry>;
     execution: CommandExecution;
 }): Promise<Map<RelativePath, ServerDiskEntry>> {
+    const files = store.createFileManagerForSource('sync');
     const {
         files: listedFiles, folders, errors,
-    } = await files.listDisk({
+    } = await store.disk.list({
         filters: {
             includeFolder: isSyncedFolder,
             includeFile: isSyncedFile,

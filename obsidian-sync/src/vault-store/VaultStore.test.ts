@@ -426,7 +426,7 @@ describe('VaultStore', () => {
 
             await files.readFrontmatter(target);
             await changeOnDisk();
-            files.forgetContents(['note.md']);
+            vault.store.disk.forgetContents(['note.md']);
             const frontmatter = await files.readFrontmatter(target);
 
             expect(frontmatter).toBeNull();
@@ -1179,9 +1179,9 @@ describe('VaultStore', () => {
         });
     });
 
-    describe('listDisk', () => {
+    describe('disk.list', () => {
         it('lists the files that pass the filters with their size and time', async () => {
-            const { files, execution } = await setUp({
+            const { store, execution } = await setUp({
                 'a/note.md': OLD,
                 'a/image.png': OLD,
             });
@@ -1192,7 +1192,7 @@ describe('VaultStore', () => {
             await utimes(notePath, modifiedAt, modifiedAt);
             await symlink(notePath, linkPath);
 
-            const result = await files.listDisk({
+            const result = await store.disk.list({
                 filters: { includeFile: (path) => path.endsWith('.md') },
                 execution,
             });
@@ -1212,12 +1212,12 @@ describe('VaultStore', () => {
         });
 
         it('leaves out a file that disappears during the listing', async () => {
-            const { files, execution } = await setUp({
+            const { store, execution } = await setUp({
                 'gone.md': OLD,
                 'note.md': OLD,
             });
             const gonePath = vault.path('gone.md');
-            const result = await files.listDisk({
+            const result = await store.disk.list({
                 filters: {
                     includeFile: () => {
                         rmSync(gonePath, { force: true });
@@ -1388,7 +1388,7 @@ describe('VaultStore', () => {
                 ],
                 execution,
             });
-            files.forgetContents([path]);
+            store.disk.forgetContents([path]);
             store.onDiskDifference(listener);
 
             const target = {

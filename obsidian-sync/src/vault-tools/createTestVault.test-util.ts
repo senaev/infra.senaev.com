@@ -51,10 +51,10 @@ export async function createTestVault(files: Record<string, string | Uint8Array>
     const store = new VaultStore(storeOptions);
     const fileManager = store.createFileManagerForSource('mcp');
     // Another store, so these reads are not in the metrics of the tested one.
-    const diskReader = new VaultStore(storeOptions).createFileManagerForSource('sync');
+    const diskReader = new VaultStore(storeOptions);
     const saveDiskToIndex = async () => {
         const diskEntries = await readDiskEntries({
-            files: diskReader,
+            store: diskReader,
             knownEntries: new Map(),
             execution: createCommandExecution(),
         });
