@@ -1,5 +1,6 @@
 import { formatMonthsAge } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import { capitalize } from 'senaev-utils/src/utils/String/capitalize';
 import {
     escapeTelegramMarkdown, TELEGRAM_LINE_BREAK, telegramBold,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
@@ -92,33 +93,20 @@ function formatSection({
     ].join('\n\n');
 }
 
-// Intl has no genitive weekday ("утро субботы"); indexed by `getUTCDay()`.
-const GENITIVE_WEEKDAYS = [
-    'воскресенья',
-    'понедельника',
-    'вторника',
-    'среды',
-    'четверга',
-    'пятницы',
-    'субботы',
-] as const;
-
-const RUSSIAN_DAY_AND_MONTH_FORMAT = new Intl.DateTimeFormat('ru-RU', {
+/** `суббота, 29 ноября` */
+const RUSSIAN_DAY_FORMAT = new Intl.DateTimeFormat('ru-RU', {
+    weekday: 'long',
     day: 'numeric',
     month: 'long',
     // The date carries no time zone of its own, so it is read and printed as UTC.
     timeZone: 'UTC',
 });
 
-/** `2025-11-29` → `субботы, 29 ноября` */
-function formatGenitiveRussianDay(isoDate: string): string {
-    const date = new Date(`${isoDate}T00:00:00Z`);
-
-    return `${GENITIVE_WEEKDAYS[date.getUTCDay()]}, ${RUSSIAN_DAY_AND_MONTH_FORMAT.format(date)}`;
-}
-
 function formatHeader(isoDate: string): string {
-    return `## 🔔 Доброе утро ${formatGenitiveRussianDay(isoDate)}`;
+    const date = new Date(`${isoDate}T00:00:00Z`);
+    const day = RUSSIAN_DAY_FORMAT.format(date);
+
+    return `## 🔔 ${capitalize(day)}`;
 }
 
 /** The events of the family calendar, with local times (`listFamilyCalendarEventsOfDays`). */
@@ -149,6 +137,5 @@ export function formatDailyOverview(
     return [
         formatHeader(today.date),
         ...(sections.length === 0 ? ['Сегодня и завтра событий нет 🤷‍♂️'] : sections),
-        'Хорошего дня, ваш Умный Папа ❤️',
     ].join('\n\n');
 }
