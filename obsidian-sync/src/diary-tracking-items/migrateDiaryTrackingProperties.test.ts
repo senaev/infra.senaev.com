@@ -113,6 +113,40 @@ describe('migrateDiaryTrackingProperties', () => {
         ]);
     });
 
+    it('keeps one property when the note has both names: the set value wins over an empty one', async () => {
+        const merged = [
+            '---',
+            'diary_check-senaev-cold_shower: true',
+            'diary_check-cold_shower:',
+            'diary_score-senaev-how_i_feel:',
+            'diary_score-how_i_feel: 7',
+            'diary_check-senaev-call_mom: false',
+            'diary_check-call_mom: true',
+            '---',
+            '',
+        ].join('\n');
+
+        vault = await createTestVault({ [dailyNotePath('2026-12-13')]: merged });
+        await migrateDiaryTrackingProperties({
+            files: vault.config.files,
+            execution: createCommandExecution(),
+        });
+
+        const path = dailyNotePath('2026-12-13');
+        const absolute = vault.path(path);
+        const content = await readFile(absolute, 'utf8');
+        const expected = [
+            '---',
+            'diary_check-senaev-cold_shower: true',
+            'diary_score-senaev-how_i_feel: 7',
+            'diary_check-senaev-call_mom: false',
+            '---',
+            '',
+        ].join('\n');
+
+        expect(content).toBe(expected);
+    });
+
     it('writes nothing the second time', async () => {
         vault = await createTestVault({ [dailyNotePath('2026-12-13')]: OLD_NOTE });
         const { files } = vault.config;

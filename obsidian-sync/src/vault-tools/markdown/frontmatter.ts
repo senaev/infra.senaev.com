@@ -187,22 +187,48 @@ export function setFrontmatterValues(content: string, values: JsonObject): strin
     return `---\n${document.toString({ nullStr: '' })}---\n${body}`;
 }
 
+function isEmptyValue(value: unknown): boolean {
+    if (!isScalar(value)) {
+        return value === null || value === undefined;
+    }
+
+    return value.value === null || value.value === '';
+}
+
 /**
  * Renames each property that `rename` gives a new name. Values, comments, the order of the keys and
  * the rest of the text stay as they are; a note without a property to rename is returned unchanged.
+ *
+ * When the note already has the new name, e.g. after a merge with a device that still wrote the old
+ * one, the old property is removed so the key is not repeated: the new one keeps its value, and gets
+ * the old value only while it is empty.
  */
 export function renameFrontmatterProperties(content: string, rename: (key: string) => string | undefined): string {
     const { document, body } = readEditableFrontmatter(content);
     const map = document.contents;
     let renamed = false;
 
-    for (const pair of isMap(map) ? map.items : []) {
-        const newKey = isScalar(pair.key) && isString(pair.key.value) ? rename(pair.key.value) : undefined;
+    for (const pair of isMap(map) ? [...map.items] : []) {
+        const oldKey = isScalar(pair.key) && isString(pair.key.value) ? pair.key.value : undefined;
+        const newKey = oldKey === undefined ? undefined : rename(oldKey);
 
-        if (isScalar(pair.key) && newKey !== undefined) {
-            pair.key.value = newKey;
-            renamed = true;
+        if (oldKey === undefined || newKey === undefined || !isScalar(pair.key)) {
+            continue;
         }
+
+        renamed = true;
+        const existing = isMap(map) ? map.items.find((other) => isScalar(other.key) && other.key.value === newKey) : undefined;
+
+        if (existing === undefined) {
+            pair.key.value = newKey;
+            continue;
+        }
+
+        if (isEmptyValue(existing.value) && !isEmptyValue(pair.value)) {
+            existing.value = pair.value;
+        }
+
+        deleteKeepingComments(document, oldKey);
     }
 
     if (!renamed) {
