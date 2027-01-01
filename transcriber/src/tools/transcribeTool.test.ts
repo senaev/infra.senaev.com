@@ -8,8 +8,7 @@ import {
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
 import { decodeToPcm, encodeChunk } from '../pipeline/audioFiles';
-import { diarize } from '../pipeline/diarize';
-import { transcribeWithGroq } from '../pipeline/transcribeWithGroq';
+import { transcribeWithGemini } from '../pipeline/transcribeWithGemini';
 import { UploadStore } from '../uploads/uploadStore';
 
 import { type TranscriberConfig, transcribeTool } from './transcribeTool';
@@ -20,11 +19,8 @@ vi.mock('../pipeline/audioFiles', () => {
         encodeChunk: vi.fn(),
     };
 });
-vi.mock('../pipeline/diarize', () => {
-    return { diarize: vi.fn() };
-});
-vi.mock('../pipeline/transcribeWithGroq', () => {
-    return { transcribeWithGroq: vi.fn() };
+vi.mock('../pipeline/transcribeWithGemini', () => {
+    return { transcribeWithGemini: vi.fn() };
 });
 
 const UPLOADS = '/work/uploads';
@@ -73,60 +69,32 @@ beforeEach(async () => {
     config = {
         uploads,
         workDirectory: TRANSCRIPTIONS,
-        groqApiKey: 'test-key',
-        diarization: {
-            modelsDirectory: '/models',
-            threads: 2,
-        },
+        geminiApiKey: 'test-key',
     };
     vi.mocked(decodeToPcm).mockResolvedValue(30);
-    vi.mocked(diarize).mockResolvedValue([
+    const ogg = Buffer.from('ogg', 'utf8');
+
+    vi.mocked(encodeChunk).mockResolvedValue(ogg);
+    vi.mocked(transcribeWithGemini).mockResolvedValue([
         {
             start: 0,
+            end: 1,
+            text: 'Hello',
+            speaker: 'spk:1',
+        },
+        {
+            start: 1,
             end: 2,
-            speaker: 7,
+            text: 'there.',
+            speaker: 'spk:1',
         },
         {
             start: 3,
             end: 5,
-            speaker: 3,
+            text: 'Hi!',
+            speaker: 'spk:0',
         },
     ]);
-    const ogg = Buffer.from('ogg', 'utf8');
-
-    vi.mocked(encodeChunk).mockResolvedValue(ogg);
-    vi.mocked(transcribeWithGroq).mockResolvedValue({
-        language: 'english',
-        segments: [
-            {
-                start: 0,
-                end: 2,
-                text: 'Hello there.',
-            },
-            {
-                start: 3,
-                end: 5,
-                text: 'Hi!',
-            },
-        ],
-        words: [
-            {
-                start: 0,
-                end: 1,
-                text: 'Hello',
-            },
-            {
-                start: 1,
-                end: 2,
-                text: 'there',
-            },
-            {
-                start: 3,
-                end: 5,
-                text: 'Hi',
-            },
-        ],
-    });
 });
 
 describe('transcribeTool', () => {
@@ -135,20 +103,23 @@ describe('transcribeTool', () => {
         const execution = createCommandExecution();
         const result = await transcribeTool(config, {
             uploadId,
-            speakerCount: 2,
+            language: 'en',
         }, execution);
 
         expect(result).toEqual({
             transcript: '[00:00:00] Speaker 1: Hello there.\n[00:00:03] Speaker 2: Hi!',
             speakerCount: 2,
             durationSeconds: 30,
-            language: 'english',
+            language: 'en',
         });
 
-        const diarizeCall = vi.mocked(diarize).mock.calls[0]?.[0];
+        const geminiCall = vi.mocked(transcribeWithGemini).mock.calls[0]?.[0];
         const files = await listWorkFiles();
 
-        expect(diarizeCall).toMatchObject({ speakerCount: 2 });
+        expect(geminiCall).toMatchObject({
+            language: 'en',
+            apiKey: 'test-key',
+        });
         expect(files).toEqual([]);
     });
 

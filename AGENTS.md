@@ -254,8 +254,8 @@ and their wiring are in `cluster-helper/src/mcpEndpoints.ts`, tested by `mcpEndp
 | `/transcriber` | cluster-helper itself: the transcriber-* tools, forwarded to the transcriber |
 
 The transcriber (`transcriber/`, senaev-madrid) transcribes a recording as a dialogue with
-`Speaker N` labels: speaker separation with sherpa-onnx in the pod, speech-to-text with Whisper
-on the free Groq tier (`GROQ_API_KEY`). A file comes either as a ChatGPT file reference or
+`Speaker N` labels: the Gemini transcription models on the free tier (`GEMINI_API_KEY`) give the
+words and the voices, in overlapping parts joined by `transcriber/src/pipeline/joinParts.ts`. A file comes either as a ChatGPT file reference or
 through `transcriber-create_upload`, a one-time URL for `curl --upload-file`; Traefik routes
 `mcp.senaev.com/transcriber/uploads/` straight to the transcriber, not through cluster-helper.
 Limits are in `senaev-utils/src/transcriber/transcriberContract.ts`.

@@ -11,10 +11,8 @@ import { createHealthServer } from 'senaev-utils/src/utils/http/createHealthServ
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
-import { DIARIZATION_MODELS_DIRECTORY, WORK_DIRECTORY } from './DIRECTORIES';
-import {
-    DIARIZATION_THREADS, GROQ_API_KEY, MCP_DOMAIN,
-} from './env';
+import { WORK_DIRECTORY } from './DIRECTORIES';
+import { GEMINI_API_KEY, MCP_DOMAIN } from './env';
 import { logger } from './logger';
 import { createTranscriberServer } from './server/createTranscriberServer';
 import { UploadStore } from './uploads/uploadStore';
@@ -69,11 +67,7 @@ async function main(): Promise<void> {
         config: {
             uploads,
             workDirectory: transcriptionsDirectory,
-            groqApiKey: GROQ_API_KEY,
-            diarization: {
-                modelsDirectory: DIARIZATION_MODELS_DIRECTORY,
-                threads: DIARIZATION_THREADS,
-            },
+            geminiApiKey: GEMINI_API_KEY,
         },
         uploads,
         mcpDomain: MCP_DOMAIN,

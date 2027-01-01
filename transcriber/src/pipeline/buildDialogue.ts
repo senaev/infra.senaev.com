@@ -4,6 +4,7 @@ import { mapGetOrSet } from 'senaev-utils/src/utils/Map/mapGetOrSet/mapGetOrSet'
 import { mean } from 'senaev-utils/src/utils/Math/mean/mean';
 import { getDistanceToRange } from 'senaev-utils/src/utils/Ranges/getDistanceToRange/getDistanceToRange';
 
+import type { NumberedWord } from './joinParts';
 import type { SpeakerSegment, TimedText } from './timedText';
 
 export type DialogueTurn = {
@@ -74,6 +75,28 @@ export function buildDialogue({ pieces, segments }: { pieces: readonly TimedText
             speaker,
             start: piece.start,
             text: piece.text,
+        });
+    }
+
+    return turns;
+}
+
+/** Joins the consecutive words of a voice into one turn. */
+export function groupTurns(words: readonly NumberedWord[]): DialogueTurn[] {
+    const turns: DialogueTurn[] = [];
+
+    for (const word of words) {
+        const last = turns.at(-1);
+
+        if (last?.speaker === word.speaker) {
+            last.text = `${last.text} ${word.text}`;
+            continue;
+        }
+
+        turns.push({
+            speaker: word.speaker,
+            start: word.start,
+            text: word.text,
         });
     }
 

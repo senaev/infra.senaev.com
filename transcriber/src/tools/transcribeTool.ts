@@ -106,7 +106,7 @@ async function downloadToFile({
 
 async function transcribe({
     config, input: {
-        source, speakerCount, language,
+        source, language,
     }, execution,
 }: {
     config: TranscriberConfig;
@@ -135,7 +135,6 @@ async function transcribe({
         return await transcribeAudio({
             input,
             workDirectory,
-            speakerCount,
             language,
             config,
             execution,

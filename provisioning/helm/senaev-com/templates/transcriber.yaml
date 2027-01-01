@@ -42,11 +42,11 @@ spec:
             limits:
               memory: 3Gi
           env:
-            - name: GROQ_API_KEY
+            - name: GEMINI_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: senaev-com-kv-secrets
-                  key: GROQ_API_KEY
+                  key: GEMINI_API_KEY
                   optional: false
             # The public upload URLs are on the MCP host, routed to this service by Traefik.
             - name: MCP_DOMAIN
