@@ -89,6 +89,8 @@ spec:
               value: {{ .Values.global.jobSearchFrameworkChatId | quote }}
             - name: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID
               value: {{ .Values.global.telegramSenaevComBotDirectMessageWithOwnerChatId | quote }}
+            - name: DIARY_TRACKING_SENAEV_CHAT_ID
+              value: {{ .Values.global.diaryTrackingSenaevChatId | quote }}
             - name: PROWLARR_URL
               value: http://prowlarr:{{ .Values.prowlarr.webuiPort }}
             - name: PROWLARR_API_KEY
