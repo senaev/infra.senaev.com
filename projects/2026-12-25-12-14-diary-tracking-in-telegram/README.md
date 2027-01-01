@@ -67,10 +67,12 @@ details of each step are decided when it starts.
     `diary_score-<wife>-how_i_feel: 7`, `diary_check-senaev-wake_up_consistently: true`. The message id
     too: `telegram_diary_tracking_items_message-senaev`. Every existing daily note is migrated to these
     names, with no support of the old ones left.
-  - Settings that mean the same for checks and scores are shared: `diary_tracking-order` and
-    `diary_tracking-people: [senaev, <wife>]` in the note of the item. The others keep their kind:
-    `diary_score-higher_is_better`, `diary_check-section` and so on. A setting has two parts and a value
-    three, so they cannot be confused.
+  - The settings in the note of an item are shared by checks and scores: `diary_tracking-section`
+    (required for both; the scores of today get `evening`), `diary_tracking-order`,
+    `diary_tracking-people: [senaev, <wife>]`, `diary_tracking-schedule`, `diary_tracking-label` and
+    `diary_tracking-heading`. Only `diary_score-higher_is_better` keeps its kind. A setting has two parts
+    and a value three, so they cannot be confused. At first only the names are shared: schedules, labels
+    and headings of scores come to Telegram later, when the owner wants them.
   - An item without `diary_tracking-people` belongs to `senaev` for now. Within this project every item
     note gets the property, and then the default is removed.
   - The values of both people are in the same daily note, so the Properties view of Obsidian shows them
@@ -80,8 +82,8 @@ details of each step are decided when it starts.
     the person, so the button data does not change.
 
   Steps:
-  - [ ] Chat id of the group of `senaev` ([#849](https://github.com/senaev/infra.senaev.com/pull/849/changes))
-  - [ ] Shared `diary_tracking-order` and `diary_tracking-people`, and the migration of the item notes
+  - [x] Chat id of the group of `senaev` ([#849](https://github.com/senaev/infra.senaev.com/pull/849/changes))
+  - [ ] Shared `diary_tracking-*` settings, and the migration of the item notes
   - [ ] The person in the value and message properties, and the migration of the daily notes, together with
     every reader: obsidian-sync, cluster-helper, the Obsidian plugin, the MCP tools and the queries in the vault
   - [ ] The reminder of `senaev` moves to its group
