@@ -24,6 +24,8 @@ export type DiaryTrackingItem = {
     name: string;
     /** The vault path of the note that defines the item and describes when it counts as done. */
     notePath: string;
+    /** The person whose value it is: the value property names them. */
+    person: string;
     /** Where the daily note shows it. A score has no section of its own: the evening footer shows it. */
     section: DiaryCheckSection;
 } & (
@@ -63,6 +65,7 @@ export function diaryTrackingItems(checks: readonly DiaryCheck[], scores: readon
                 id: check.property,
                 name: check.label,
                 notePath: check.notePath,
+                person: check.person,
                 section: check.section,
                 kind: 'check',
             };
@@ -72,6 +75,7 @@ export function diaryTrackingItems(checks: readonly DiaryCheck[], scores: readon
                 id: score.property,
                 name: noteName(score.notePath),
                 notePath: score.notePath,
+                person: score.person,
                 section: 'evening',
                 kind: 'score',
                 higherIsBetter: score.higherIsBetter,

@@ -100,6 +100,26 @@ describe('POST /daily-notes', () => {
         ]);
     });
 
+    it('gives a new daily note a value of each person of a score, and the message of the default person only theirs', async () => {
+        const { app, testVault } = await serverWith({ 'habits/Mood.md': '---\ndiary_score: mood\ndiary_tracking-people: [senaev, wife]\n---\n# Mood\n' });
+
+        await createNote(app, DATE);
+        const created = await readDayNote(testVault);
+        const state = await readDiaryTrackingItemsState({
+            config: testVault.config,
+            date: DATE,
+            execution: createCommandExecution(),
+        });
+        const ids = state.items.map(({ id }) => id);
+
+        expect(created).toContain('\ndiary_score-senaev-mood:\ndiary_score-wife-mood:\n');
+        expect(ids).toEqual([
+            'diary_check-senaev-shower',
+            'diary_check-senaev-journal',
+            'diary_score-senaev-mood',
+        ]);
+    });
+
     it('keeps a daily note that has content as it is', async () => {
         const before = dailyNoteWith('diary_check-senaev-shower: true\n');
         const { app, testVault } = await serverWith({ [DAY]: before });

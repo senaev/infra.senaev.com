@@ -9,6 +9,7 @@ export const SHOWER = {
     id: 'diary_check-senaev-shower',
     name: 'Shower',
     notePath: 'habits/Shower.md',
+    person: 'senaev',
     section: 'morning',
     kind: 'check',
 };
@@ -17,6 +18,7 @@ export const JOURNAL = {
     id: 'diary_check-senaev-journal',
     name: 'Write the journal',
     notePath: 'habits/Journal.md',
+    person: 'senaev',
     section: 'evening',
     kind: 'check',
 };
@@ -25,6 +27,7 @@ export const MOOD = {
     id: 'diary_score-senaev-mood',
     name: 'Mood',
     notePath: 'habits/Mood.md',
+    person: 'senaev',
     section: 'evening',
     kind: 'score',
     higherIsBetter: true,

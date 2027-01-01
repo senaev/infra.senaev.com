@@ -7,6 +7,7 @@ import {
 } from 'senaev-utils/src/obsidianCalendar/noteCalendar';
 import type { CalendarEntry } from 'senaev-utils/src/obsidianCalendar/calendarModel';
 import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 import { isDailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { CLOSED_EMOJI, type ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
@@ -28,7 +29,9 @@ function readCheckEntries(app: App, file: TFile): CalendarEntry<ReminderStatus>[
 	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
 	if (!frontmatter || !hasDiaryCheck(frontmatter)) return [];
 
-	const [habit] = readDiaryChecks([{ path: file.path, frontmatter }], () => {});
+	// The calendar of the note shows the values of the default person.
+	const habit = readDiaryChecks([{ path: file.path, frontmatter }], () => {})
+		.find(({ person }) => person === DIARY_TRACKING_DEFAULT_PERSON);
 	if (!habit) return [];
 
 	const dailyNotes = app.vault.getMarkdownFiles()

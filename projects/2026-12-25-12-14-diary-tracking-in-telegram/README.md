@@ -93,7 +93,13 @@ details of each step are decided when it starts.
   - [ ] The migration is removed once every device has the new plugin and no daily note has an old name
   - [ ] The reminder of `senaev` moves to its group; only the presses of `senaev` count there. The message of the day
     of the move stays in the direct chat and its buttons stop working; the next day's message is in the group
-  - [ ] The chat of the wife and her reminder with her scores; the time of her reminder is decided then
+  - [ ] The chat of the wife and her reminder with her scores, sent by the same n8n call at the same time
+    as the reminder of `senaev`:
+    - [ ] `diary_tracking-people`: a note defines an item for each of its people, and a new daily note
+      gets a value of each. The message of `senaev` and the Obsidian plugin show only the items of
+      `senaev`
+    - [ ] obsidian-sync and the reminder take the person: their items and their message id
+    - [ ] Her reminder in her group, and `<wife>` added to the three score notes (with the owner's consent)
   - [ ] Every item note lists its people, and the default person is removed
 
 ## Verification

@@ -83,6 +83,7 @@ describe('readDiaryChecks', () => {
         expect(habits).toEqual([
             {
                 notePath: 'C.md',
+                person: 'senaev',
                 property: 'diary_check-senaev-c',
                 section: 'morning',
                 label: 'C',
@@ -91,6 +92,7 @@ describe('readDiaryChecks', () => {
             },
             {
                 notePath: 'A.md',
+                person: 'senaev',
                 property: 'diary_check-senaev-a',
                 section: 'morning',
                 label: 'A',
@@ -99,6 +101,7 @@ describe('readDiaryChecks', () => {
             },
             {
                 notePath: 'B.md',
+                person: 'senaev',
                 property: 'diary_check-senaev-b',
                 section: 'evening',
                 label: 'B',
@@ -124,6 +127,7 @@ describe('readDiaryChecks', () => {
 
         expect(habit).toEqual({
             notePath: 'work/Work achievements.md',
+            person: 'senaev',
             property: 'diary_check-senaev-work_achievements',
             section: 'day',
             label: 'Write work achievements',

@@ -8,10 +8,12 @@ export const DIARY_TRACKING_ORDER_PROPERTY = 'diary_tracking-order';
 export const DIARY_TRACKING_SCHEDULE_PROPERTY = 'diary_tracking-schedule';
 export const DIARY_TRACKING_LABEL_PROPERTY = 'diary_tracking-label';
 export const DIARY_TRACKING_HEADING_PROPERTY = 'diary_tracking-heading';
+/** The people who have the item, e.g. `[senaev, <wife>]`: a daily note keeps a value for each of them. */
+export const DIARY_TRACKING_PEOPLE_PROPERTY = 'diary_tracking-people';
 
 /**
- * The person whose items every item note defines for now. Later each note lists its people, and a
- * daily note keeps the values of all of them.
+ * The person of an item note without `diary_tracking-people`. Later every note lists its people, and
+ * the default is removed.
  *
  * A person is named like their note in the vault. The name follows the rules of `isDiaryName`, so
  * the parts of a value property stay apart.

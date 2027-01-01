@@ -5,7 +5,7 @@ import { dateStringToUtcDate } from '../types/Time/DateString/DateString';
 import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 import type { JsonObject } from '../types/Object/JsonObject';
 
-import { isDiaryName } from './diaryScores';
+import { isDiaryName, readDiaryTrackingPeople } from './diaryScores';
 import {
     type ReminderNote, expandReminderHeading, noteName,
 } from './dailyReminders';
@@ -16,7 +16,7 @@ import {
     DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY,
     DIARY_TRACKING_SCHEDULE_PROPERTY as SCHEDULE_PROPERTY,
     DIARY_TRACKING_SECTION_PROPERTY as SECTION_PROPERTY,
-    DIARY_TRACKING_DEFAULT_PERSON,
+    DIARY_TRACKING_PEOPLE_PROPERTY as PEOPLE_PROPERTY,
     diaryTrackingValueProperty,
 } from './diaryTrackingSettings';
 
@@ -32,6 +32,7 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
  * diary_tracking-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
  * diary_tracking-label: Call Mom   # optional: the text shown; the name of the note without it
  * diary_tracking-heading: "{{day}}"  # optional: the link opens this heading of the note
+ * diary_tracking-people: [senaev]  # optional: the people who have it, the default person without it
  * ```
  *
  * To stop a habit, end its schedule with `UNTIL` (`FREQ=DAILY;UNTIL=20270101`): new daily notes no
@@ -46,6 +47,8 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
 export type DiaryCheck = {
     /** The vault path of the note that defines the habit. */
     notePath: string;
+    /** One of the people of the note: a note of two people defines a habit for each. */
+    person: string;
     /** The frontmatter property of the daily note that keeps the value, e.g. `diary_check-senaev-cold_shower`. */
     property: string;
     section: DiaryCheckSection;
@@ -189,9 +192,21 @@ export function readDiaryChecks(
             continue;
         }
 
-        const property = diaryCheckProperty(DIARY_TRACKING_DEFAULT_PERSON, name);
+        const people = readDiaryTrackingPeople(frontmatter);
 
-        if (properties.has(property)) {
+        if (people === undefined) {
+            onInvalidHabit(path, PEOPLE_PROPERTY);
+            continue;
+        }
+
+        const personProperties = people.map((person) => {
+            return {
+                person,
+                property: diaryCheckProperty(person, name),
+            };
+        });
+
+        if (personProperties.some(({ property }) => properties.has(property))) {
             onInvalidHabit(path, HABIT_PROPERTY);
             continue;
         }
@@ -231,18 +246,21 @@ export function readDiaryChecks(
             continue;
         }
 
-        properties.add(property);
-        habits.push({
-            habit: {
-                notePath: path,
-                property,
-                section,
-                label: isValidLabel(label) ? label.trim() : noteName(path),
-                schedule: isValidSchedule(schedule) ? schedule : null,
-                heading: isValidHeading(heading) ? heading : null,
-            },
-            order: isNumber(order) ? order : Infinity,
-        });
+        for (const { person, property } of personProperties) {
+            properties.add(property);
+            habits.push({
+                habit: {
+                    notePath: path,
+                    person,
+                    property,
+                    section,
+                    label: isValidLabel(label) ? label.trim() : noteName(path),
+                    schedule: isValidSchedule(schedule) ? schedule : null,
+                    heading: isValidHeading(heading) ? heading : null,
+                },
+                order: isNumber(order) ? order : Infinity,
+            });
+        }
     }
 
     // A stable sort keeps the path order among habits with the same section and order.

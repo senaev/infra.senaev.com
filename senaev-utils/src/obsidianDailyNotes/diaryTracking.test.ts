@@ -17,6 +17,7 @@ import {
 const ITEMS = diaryTrackingItems([
     {
         notePath: 'habits/🚿 Cold shower.md',
+        person: 'senaev',
         property: 'diary_check-senaev-cold_shower',
         section: 'morning',
         label: 'Cold shower',
@@ -25,6 +26,7 @@ const ITEMS = diaryTrackingItems([
     },
     {
         notePath: 'habits/Journal.md',
+        person: 'senaev',
         property: 'diary_check-senaev-journal',
         section: 'day',
         label: 'Journal',
@@ -34,6 +36,7 @@ const ITEMS = diaryTrackingItems([
 ], [
     {
         notePath: 'habits/🌿 Mood.md',
+        person: 'senaev',
         property: 'diary_score-senaev-mood',
         higherIsBetter: true,
     },
@@ -60,6 +63,7 @@ describe('diaryTrackingItems', () => {
                 id: 'diary_check-senaev-cold_shower',
                 name: 'Cold shower',
                 notePath: 'habits/🚿 Cold shower.md',
+                person: 'senaev',
                 section: 'morning',
                 kind: 'check',
             },
@@ -68,6 +72,7 @@ describe('diaryTrackingItems', () => {
                 id: 'diary_score-senaev-mood',
                 name: '🌿 Mood',
                 notePath: 'habits/🌿 Mood.md',
+                person: 'senaev',
                 section: 'evening',
                 kind: 'score',
                 higherIsBetter: true,
