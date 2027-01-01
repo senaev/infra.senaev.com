@@ -80,6 +80,17 @@ describe('syncNoteToTelegramPost', () => {
         expect(reportSyncError).not.toHaveBeenCalled();
     });
 
+    it('does not publish a post when its link could not be written back to the note', async () => {
+        vault = await createTestVault({
+            'alias.md': '---\nchannel: &channel https://t.me/c/123\ntelegram-post-clone: *channel\n---\nText',
+        });
+
+        await syncNoteToTelegramPost(vault.config.files, 'alias.md');
+
+        expect(createTelegramRichMessage).not.toHaveBeenCalled();
+        expect(reportSyncError).toHaveBeenCalledTimes(1);
+    });
+
     it('saves the hashes of two notes that are pushed at the same time', async () => {
         const note = '---\ntelegram-post-clone: https://t.me/c/123/4\n---\nText';
 

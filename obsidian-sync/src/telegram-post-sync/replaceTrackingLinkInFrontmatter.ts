@@ -18,7 +18,7 @@ import { TRACKING_KEY } from './readNoteTracking';
  *
  * If the same channel is listed twice, each published post replaces one entry, and the next run fills in the other.
  */
-function findTrackingLink(text: string, link: string): { start: number; end: number } | null {
+export function findTrackingLink(text: string, link: string): { start: number; end: number } | null {
     const yamlStart = text.indexOf('\n') + 1;
     const yamlEnd = text.indexOf('\n---', yamlStart - 1);
 
