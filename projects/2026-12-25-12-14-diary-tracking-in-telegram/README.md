@@ -8,7 +8,7 @@ Today the Telegram message of diary tracking has only the diary scores. The owne
 
 1. The diary checks in the same Telegram message, with buttons that work just like the score buttons.
 2. Diary scores for the owner's wife: kept in the owner's daily notes, sent to a separate Telegram chat
-   where she answers with buttons, and hidden from the owner's Obsidian and Telegram.
+   where she answers with buttons, and left out of the owner's Telegram message.
 
 ## Context
 
@@ -59,9 +59,36 @@ details of each step are decided when it starts.
     ([#719](https://github.com/senaev/infra.senaev.com/pull/719/changes))
   - [x] obsidian-sync returns the checks and sets them
     ([#720](https://github.com/senaev/infra.senaev.com/pull/720/changes))
-- [ ] **Scores for a second person.** Scores of the owner's wife in the owner's daily notes, as their own
-  frontmatter properties. To decide: how they are defined and named, how Obsidian and the owner's Telegram
-  message leave them out, and how her chat is configured.
+- [ ] **Scores for a second person.** Scores of the owner's wife in the owner's daily notes, each person
+  with a Telegram chat of their own. The owner's decisions (2027-01-01):
+  - People are named like their notes in the vault: the owner is `senaev`, the wife is `<wife>` here
+    (her name stays out of this public repository).
+  - The property of a value names the person between the kind and the item:
+    `diary_score-<wife>-how_i_feel: 7`, `diary_check-senaev-wake_up_consistently: true`. The message id
+    too: `telegram_diary_tracking_items_message-senaev`. Every existing daily note is migrated to these
+    names, with no support of the old ones left.
+  - The settings in the note of an item are shared by checks and scores: `diary_tracking-section`
+    (required for both; the scores of today get `evening`), `diary_tracking-order`,
+    `diary_tracking-people: [senaev, <wife>]`, `diary_tracking-schedule`, `diary_tracking-label` and
+    `diary_tracking-heading`. Only `diary_score-higher_is_better` keeps its kind. A setting has two parts
+    and a value three, so they cannot be confused. At first only the names are shared: schedules, labels
+    and headings of scores come to Telegram later, when the owner wants them.
+  - An item without `diary_tracking-people` belongs to `senaev` for now. Within this project every item
+    note gets the property, and then the default is removed.
+  - The values of both people are in the same daily note, so the Properties view of Obsidian shows them
+    all; the Telegram message of a person shows only their items.
+  - The design lets a person have checks too; for now the wife gets only scores.
+  - Each person has a group with the bot. A press counts only from the person of the chat; the chat gives
+    the person, so the button data does not change.
+
+  Steps:
+  - [x] Chat id of the group of `senaev` ([#849](https://github.com/senaev/infra.senaev.com/pull/849/changes))
+  - [ ] Shared `diary_tracking-*` settings, and the migration of the item notes
+  - [ ] The person in the value and message properties, and the migration of the daily notes, together with
+    every reader: obsidian-sync, cluster-helper, the Obsidian plugin, the MCP tools and the queries in the vault
+  - [ ] The reminder of `senaev` moves to its group
+  - [ ] The chat of the wife and her reminder with her scores; the time of her reminder is decided then
+  - [ ] Every item note lists its people, and the default person is removed
 
 ## Verification
 
@@ -69,4 +96,4 @@ details of each step are decided when it starts.
 - The Telegram message lists the empty checks and scores of the day; a button press sets the value in the
   daily note, and the message shows the new state.
 - The wife's scores appear only in her chat; her button presses set her properties in the daily note; the
-  owner's Obsidian and Telegram message do not show them.
+  owner's Telegram message does not show them, and a press by anyone else in a chat changes nothing.
