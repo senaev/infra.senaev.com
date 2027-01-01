@@ -97,7 +97,7 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
         lastRecords[lastRecords.length - 1] += DIARY_RECORD_END;
     }
 
-    // It reads the whole vault. Both the template of a new daily note and the tracking items need it.
+    // Both the template of a new daily note and the tracking items need it.
     const source = await readDailyContentSource(config, execution);
     const notes = [];
 

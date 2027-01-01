@@ -18,34 +18,13 @@ import {
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
 
-import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
 import { readTextIfExists } from '../vault-store/readTextIfExists';
 import { readDailyContentSource, readTrackingItems } from '../vault-tools/diaryTracking/dailyContentSource';
 import { readDailyNote } from '../vault-tools/diaryTracking/readDailyNote';
+import { readDailyNoteFrontmatter } from '../vault-tools/diaryTracking/readDailyNoteFrontmatter';
 import { setFrontmatterProperties } from '../vault-tools/markdown/frontmatter';
 import { diaryTrackingSetCommand } from '../vault-tools/tools/diaryTrackingSetCommand';
 import type { VaultToolsConfig } from '../vault-tools/vaultToolsConfig';
-
-/** The frontmatter of the daily note of `date`, or `undefined` when there is no daily note. */
-async function readDailyNoteFrontmatter({
-    config, date, execution,
-}: {
-    config: VaultToolsConfig;
-    date: DateString;
-    execution: CommandExecution;
-}) {
-    const content = await readDailyNote({
-        config,
-        path: dailyNotePath(date),
-        execution,
-    });
-
-    if (content === undefined) {
-        return undefined;
-    }
-
-    return parseNoteFrontmatter(content) ?? {};
-}
 
 /** The checks and scores that the daily note of `date` has, with their values, and the id of its message. */
 export async function readDiaryTrackingItemsState({
@@ -57,11 +36,12 @@ export async function readDiaryTrackingItemsState({
 }): Promise<DiaryTrackingItemsState> {
     const frontmatter = await readDailyNoteFrontmatter({
         config,
-        date,
+        path: dailyNotePath(date),
         execution,
     });
 
-    if (frontmatter === undefined) {
+    // Without frontmatter the note has no items and no message, the same as a missing note.
+    if (!frontmatter) {
         return {
             date,
             messageId: null,
@@ -167,11 +147,11 @@ export async function readDiaryTrackingItemsMessageIdOfDay({
 }): Promise<PositiveInteger | null> {
     const frontmatter = await readDailyNoteFrontmatter({
         config,
-        date,
+        path: dailyNotePath(date),
         execution,
     });
 
-    return readDiaryTrackingItemsMessageId(frontmatter);
+    return readDiaryTrackingItemsMessageId(frontmatter ?? undefined);
 }
 
 /**

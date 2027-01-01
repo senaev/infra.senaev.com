@@ -5,7 +5,8 @@ import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 
-import type { VaultFileMemoryCacheRemovalReason, VaultFileMemoryCacheUsage } from './VaultFileMemoryCache';
+import type { VaultFileMemoryCacheRemovalReason } from './VaultFileMemoryCache';
+import type { VaultMemoryUsage } from './VaultMemory';
 
 /** The feature of the service that uses the vault, as a metric label. */
 export type VaultSource =
@@ -89,6 +90,11 @@ export function createVaultStoreMetrics() {
         help: 'Bytes of the files in the memory of the vault store.',
         registers,
     });
+    const memoryFrontmatters = new Gauge({
+        name: 'obsidian_vault_store_memory_frontmatters',
+        help: 'Notes with their parsed frontmatter in the memory of the vault store.',
+        registers,
+    });
     const memoryRemovals = new Counter({
         name: 'obsidian_vault_store_memory_removals_total',
         help: 'Files that left the memory because of their age or of the memory limit.',
@@ -143,9 +149,12 @@ export function createVaultStoreMetrics() {
             conflicts.inc({ source });
         },
         /** The metrics in the Prometheus text format. */
-        render: ({ files, bytes }: VaultFileMemoryCacheUsage): Promise<string> => {
+        render: ({
+            files, bytes, frontmatters,
+        }: VaultMemoryUsage): Promise<string> => {
             memoryFiles.set(files);
             memoryBytes.set(bytes);
+            memoryFrontmatters.set(frontmatters);
 
             return registry.metrics();
         },
