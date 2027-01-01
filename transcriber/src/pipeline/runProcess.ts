@@ -8,7 +8,7 @@ const STDERR_TAIL_CHARACTERS = 1000;
 
 /**
  * Runs a program and returns its stdout. Cancelling the execution kills it at once. A failure
- * reports the end of stderr, which ffmpeg and the diarization script use for their errors.
+ * reports the end of stderr, which ffmpeg uses for its errors.
  */
 export function runProcess({
     name, file, args, execution, maxStdoutBytes,

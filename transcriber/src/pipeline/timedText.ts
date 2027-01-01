@@ -6,10 +6,7 @@ export type TimeRange = {
     end: Seconds;
 };
 
-/** Who speaks in a range, as speaker separation numbers the voices. */
-export type SpeakerSegment = TimeRange & { speaker: number };
-
-/** A word or a sentence of the speech-to-text result. */
+/** A word of the speech-to-text result. */
 export type TimedText = TimeRange & { text: string };
 
 export function shiftTimedText<T extends TimedText>(items: readonly T[], offset: Seconds): T[] {

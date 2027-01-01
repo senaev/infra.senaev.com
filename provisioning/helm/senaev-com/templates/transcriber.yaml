@@ -37,10 +37,10 @@ spec:
               containerPort: 8443
           resources:
             requests:
-              memory: 512Mi
-            # Speaker separation of a 3-hour recording holds its whole audio in memory.
+              memory: 256Mi
+            # The audio stays on disk; memory holds one 15-minute part, about 5 MB, and its words.
             limits:
-              memory: 3Gi
+              memory: 1Gi
           env:
             - name: GEMINI_API_KEY
               valueFrom:
@@ -51,8 +51,6 @@ spec:
             # The public upload URLs are on the MCP host, routed to this service by Traefik.
             - name: MCP_DOMAIN
               value: {{ .Values.clusterHelper.mcpDomain | quote }}
-            - name: DIARIZATION_THREADS
-              value: {{ .Values.transcriber.diarizationThreads | quote }}
           startupProbe:
             httpGet:
               path: /health
@@ -99,7 +97,7 @@ spec:
 ---
 # cluster-helper calls the tools, and Traefik forwards the uploads; the server also checks the
 # name in the client certificate of each. The health port 8081 has no rule: only the kubelet uses
-# it. Egress stays open: the transcriber downloads ChatGPT files and calls Groq.
+# it. Egress stays open: the transcriber downloads ChatGPT files and calls Gemini.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
