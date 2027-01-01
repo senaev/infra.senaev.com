@@ -44,6 +44,7 @@ async function writeNote({
     await writeFile(path, text);
     await utimes(path, time, time);
     vault.config.files.forgetContents([name]);
+    await vault.saveDiskToIndex();
 }
 
 function reconcile(): Promise<void> {

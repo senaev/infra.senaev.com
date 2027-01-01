@@ -3,9 +3,8 @@ import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import { makeAsyncFunctionCallsSimultaneous } from 'senaev-utils/src/utils/makeAsyncFunctionCallsSimultaneous/makeAsyncFunctionCallsSimultaneous';
 
 import { nullIfNotFound } from '../vault-store/nullIfNotFound';
-import type {
-    VaultFileManager, VaultFileStats, VaultWrite,
-} from '../vault-store/VaultFileManager';
+import type { VaultFileManager, VaultWrite } from '../vault-store/VaultFileManager';
+import type { VaultFileStats } from '../vault-store/VaultFileTree';
 import { hashBytes } from '../vault-tools/access/vaultFiles';
 import { SHORT_LINKS_FILE_PATH } from '../vaultPaths';
 

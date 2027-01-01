@@ -2,7 +2,7 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
-import type { VaultFolderEntry } from '../../vault-store/VaultFileManager';
+import type { VaultFolderEntry } from '../../vault-store/VaultFileTree';
 import { hashBytes } from '../access/vaultFiles';
 import { isNotePath } from '../access/vaultAccess';
 import { listFolder, walkVault } from '../access/walkVault';

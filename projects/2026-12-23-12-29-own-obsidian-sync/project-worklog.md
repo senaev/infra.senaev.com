@@ -1,5 +1,15 @@
 # Worklog
 
+## 2027-01-01 — The file tree in memory (7.4a)
+
+`stat` and the list of one folder do not read the disk any more. The agent changed one point of the plan: the tree is
+made from the index, not filled by its own walk of the disk. The index already has the path, the size and the time of
+every synced file, each write updates it, and the check of the disk corrects it. So the tree cannot differ from it.
+
+Now `stat` and the list of one folder see only synced files. The features did not use others: the tools hide the
+folders with a dot and `node_modules`. A file changed by hand on the node is seen with its new size and time after the
+next check of the disk.
+
 ## 2027-01-01 — A file is checked at each read from the disk (7.3c)
 
 When a feature reads a file from the disk and its contents are not the same as in the index, or the file is missing,

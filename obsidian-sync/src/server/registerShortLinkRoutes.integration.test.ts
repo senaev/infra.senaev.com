@@ -49,6 +49,7 @@ async function writeDatabase(link: { id: string; url: string }) {
     await mkdir(folder, { recursive: true });
     await writeFile(databasePath, image);
     vault.config.files.forgetContents([SHORT_LINKS_FILE_PATH]);
+    await vault.saveDiskToIndex();
 }
 
 async function resolve(id: string) {
@@ -133,6 +134,7 @@ describe('short link routes', () => {
         const later = new Date('2099-01-01T00:00:00Z');
 
         await utimes(databasePath, later, later);
+        await vault.saveDiskToIndex();
         const newUrl = await resolve('a1');
 
         expect(oldUrl).toBe('https://example.com/old');

@@ -2,7 +2,7 @@ import type { Stats } from 'node:fs';
 import {
     link, lstat, mkdir, readdir, rmdir, stat, unlink,
 } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
@@ -37,22 +37,15 @@ import {
 import { type FilePart, readFilePart } from './readFilePart';
 import type { VaultFileMemoryCache } from './VaultFileMemoryCache';
 import type {
+    VaultFileStats, VaultFileTree, VaultFolderEntry,
+} from './VaultFileTree';
+import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
-
-export type VaultFileStats = {
-    size: Bytes;
-    modifiedAt: Date;
-};
 
 export type VaultListedFile = VaultFileStats & {
     path: RelativePath;
     createdAt: Date;
-};
-
-export type VaultFolderEntry = {
-    path: RelativePath;
-    type: 'folder' | 'file';
 };
 
 export type VaultChange = {
@@ -130,17 +123,19 @@ export class VaultFileManager {
     private readonly source: VaultSource;
     private readonly index: ServerIndex;
     private readonly fileCache: VaultFileMemoryCache;
+    private readonly fileTree: VaultFileTree;
     private readonly metrics: VaultStoreMetrics;
     private readonly notifyChange: (change: VaultChange) => void;
     private readonly notifyDiskDifference: VoidFunction;
 
     public constructor({
-        root, source, index, fileCache, metrics, notifyChange, notifyDiskDifference,
+        root, source, index, fileCache, fileTree, metrics, notifyChange, notifyDiskDifference,
     }: {
         root: AbsolutePath;
         source: VaultSource;
         index: ServerIndex;
         fileCache: VaultFileMemoryCache;
+        fileTree: VaultFileTree;
         metrics: VaultStoreMetrics;
         notifyChange: (change: VaultChange) => void;
         notifyDiskDifference: VoidFunction;
@@ -149,6 +144,7 @@ export class VaultFileManager {
         this.source = source;
         this.index = index;
         this.fileCache = fileCache;
+        this.fileTree = fileTree;
         this.metrics = metrics;
         this.notifyChange = notifyChange;
         this.notifyDiskDifference = notifyDiskDifference;
@@ -220,44 +216,27 @@ export class VaultFileManager {
         return part;
     }
 
-    /** Fails with `not_found` when there is no such file. */
+    /** Only for a synced file, without the disk. Fails with `not_found` when there is no such file. */
     public async stat({ path, execution }: FileTarget): Promise<VaultFileStats> {
         assertPlainPath(path);
+        await execution.checkpoint();
+        const stats = this.fileTree.getFileStats(path);
 
-        const { size, mtime } = await this.withExistingFile({
-            path,
-            execution,
-            run: (_absolutePath, stats) => Promise.resolve(stats),
-        });
+        if (stats === null) {
+            throw new CommandError('not_found', 'File does not exist');
+        }
 
-        return {
-            size,
-            modifiedAt: mtime,
-        };
+        return stats;
     }
 
     /**
-     * The files and folders directly in `folder`, in no particular order, without symbolic links.
+     * The synced files and folders directly in `folder`, in no particular order, without the disk.
      * Fails with `not_found` when there is no such folder.
      */
     public async listFolder({ folder, execution }: { folder: RelativePath; execution: CommandExecution }): Promise<VaultFolderEntry[]> {
-        assertPlainPath(folder);
-        const absolutePath = await this.assertFolder({
-            path: folder,
-            execution,
-        });
-        const entries = await readdir(absolutePath, { withFileTypes: true });
+        await this.assertFolderInTree(folder, execution);
 
-        execution.throwIfAborted();
-
-        return entries
-            .filter((entry) => entry.isDirectory() || entry.isFile())
-            .map((entry) => {
-                return {
-                    path: posix.join(folder, entry.name),
-                    type: entry.isDirectory() ? 'folder' : 'file',
-                };
-            });
+        return this.fileTree.listFolder(folder);
     }
 
     /** Every file below `folder`, at any depth. Fails with `not_found` when there is no such folder. */
@@ -293,7 +272,6 @@ export class VaultFileManager {
             const absolutePath = join(this.root, path);
 
             try {
-                // Not `this.stat`: its check of every folder on the path is slow for thousands of files.
                 const stats = await lstat(absolutePath);
 
                 if (stats.isFile()) {
@@ -579,6 +557,15 @@ export class VaultFileManager {
             absolutePath,
             stats,
         };
+    }
+
+    private async assertFolderInTree(folder: RelativePath, execution: CommandExecution): Promise<void> {
+        assertPlainPath(folder);
+        await execution.checkpoint();
+
+        if (!this.fileTree.hasFolder(folder)) {
+            throw new CommandError('not_found', `Folder "${folder}" does not exist`);
+        }
     }
 
     /** `walkDirectory` skips the symbolic links it finds, but follows one in the path of its start folder. */
