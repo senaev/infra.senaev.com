@@ -1,4 +1,6 @@
+import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
+import { isString } from 'senaev-utils/src/utils/String/isString';
 import { TelegramMessage, TelegramUser } from 'senaev-utils/src/utils/TelegramApi/types';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
@@ -92,10 +94,14 @@ export async function processTelegramWebhookData({
             logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in diary tracking chat');
             const {
                 id, data, from,
-            } = callback_query as unknown as TelegramCallbackQuery;
+            } = callback_query;
 
-            if (!isDiaryTrackingItemButton(data)) {
-                throw new Error(`❌ Received Telegram callback query with unknown button data=[${data}] in diary tracking chat`);
+            if (!isString(id) || !isObjectOrArray(from) || !isPositiveInteger(from.id)) {
+                throw new Error('❌ Telegram callback query in diary tracking chat has no id or sender id');
+            }
+
+            if (!isString(data) || !isDiaryTrackingItemButton(data)) {
+                throw new Error(`❌ Received Telegram callback query with unknown button data=[${String(data)}] in diary tracking chat`);
             }
 
             await diaryTrackingItemsReminder.pressButton({
