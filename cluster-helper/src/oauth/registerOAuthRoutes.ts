@@ -48,7 +48,11 @@ const TRANSACTION_COOKIE_OPTIONS: CookieSerializeOptions = {
 };
 
 function asParams(value: unknown): JsonObject {
-    return isObjectOrArray(value) ? value : {};
+    if (isObjectOrArray(value)) {
+        return value;
+    }
+
+    return {};
 }
 
 function sendAuthorizationError(reply: FastifyReply, status: number, message: string, continueUrl?: string) {

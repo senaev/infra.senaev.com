@@ -54,7 +54,11 @@ export function parseClaudeButtonData(data: string): ClaudeButtonAction | undefi
         return 'login';
     }
 
-    return data === CLAUDE_LOGOUT_BUTTON_DATA ? 'logout' : undefined;
+    if (data === CLAUDE_LOGOUT_BUTTON_DATA) {
+        return 'logout';
+    }
+
+    return undefined;
 }
 
 export const EXPIRY_WARNING_MS = 5 * DAY_MS;
@@ -117,9 +121,11 @@ export function createClaudeLogin(dependencies: ClaudeLoginDependencies, slot: P
     }
 
     function describeStatus(status: AuthStatus): string {
-        return status.loginExpiresAt === null
-            ? '✅ Claude Code is logged in.'
-            : `✅ Claude Code is logged in. The login is valid until ${formatDate(status.loginExpiresAt)}.`;
+        if (status.loginExpiresAt === null) {
+            return '✅ Claude Code is logged in.';
+        }
+
+        return `✅ Claude Code is logged in. The login is valid until ${formatDate(status.loginExpiresAt)}.`;
     }
 
     return {

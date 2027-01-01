@@ -26,12 +26,14 @@ function parseRecurrence(text: string): ParsedRecurrence | null {
         const trimmedText = (match[1] ?? '').trim();
         const options = RRule.parseText(trimmedText);
 
-        return options === null || options.freq === undefined
-            ? null
-            : {
-                options,
-                isWhenDone: match[2] !== undefined,
-            };
+        if (options === null || options.freq === undefined) {
+            return null;
+        }
+
+        return {
+            options,
+            isWhenDone: match[2] !== undefined,
+        };
     } catch {
         return null;
     }
@@ -39,9 +41,11 @@ function parseRecurrence(text: string): ParsedRecurrence | null {
 
 /** An error message, or `null` when the Tasks plugin can read the recurrence. */
 export function validateRecurrence(text: string): string | null {
-    return parseRecurrence(text) === null
-        ? `invalid recurrence "${text}"; use the Tasks plugin wording, e.g. "every week", "every 3 months", "every 90 days when done"`
-        : null;
+    if (parseRecurrence(text) === null) {
+        return `invalid recurrence "${text}"; use the Tasks plugin wording, e.g. "every week", "every 3 months", "every 90 days when done"`;
+    }
+
+    return null;
 }
 
 function monthIndex(date: Date): number {
@@ -76,7 +80,11 @@ function clampSkippedPeriod(rule: RRule, base: Date, next: Date): Date {
         : Number(month[1] ?? 1);
     const targetMonth = monthIndex(base) + periodMonths;
 
-    return monthIndex(next) > targetMonth ? lastDayOfMonth(targetMonth) : next;
+    if (monthIndex(next) > targetMonth) {
+        return lastDayOfMonth(targetMonth);
+    }
+
+    return next;
 }
 
 /**

@@ -99,7 +99,11 @@ function deleteKeepingComments(document: Document, key: string): void {
 function countKey(document: Document, key: string): number {
     const map = document.contents;
 
-    return isMap(map) ? map.items.filter((pair) => isScalar(pair.key) && pair.key.value === key).length : 0;
+    if (isMap(map)) {
+        return map.items.filter((pair) => isScalar(pair.key) && pair.key.value === key).length;
+    }
+
+    return 0;
 }
 
 function readEditableFrontmatter(content: string): { document: Document; body: string } {
@@ -152,7 +156,11 @@ export function setFrontmatterProperties(content: string, properties: JsonObject
     const hasComments = Boolean(document.comment) || Boolean(document.commentBefore);
     const isEmpty = (!isObjectOrArray(updated) || getObjectKeys(updated).length === 0) && !hasComments;
 
-    return isEmpty ? body : `---\n${document.toString()}---\n${body}`;
+    if (isEmpty) {
+        return body;
+    }
+
+    return `---\n${document.toString()}---\n${body}`;
 }
 
 /** Like `setFrontmatterProperties`, but `null` leaves the property empty (`key:`), as Obsidian does. */

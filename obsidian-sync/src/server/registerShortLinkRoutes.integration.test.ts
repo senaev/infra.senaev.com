@@ -57,7 +57,11 @@ async function resolve(id: string) {
         url: `/short_links/${id}`,
     });
 
-    return response.statusCode === 200 ? response.json<{ url: string }>().url : response.statusCode;
+    if (response.statusCode === 200) {
+        return response.json<{ url: string }>().url;
+    }
+
+    return response.statusCode;
 }
 
 async function create(link: string) {

@@ -27,7 +27,11 @@ async function buildPublicNotesSet(noteNames: string[]): Promise<Set<string>> {
     const mappedItems = uniqueNames.map(async (name) => {
         const exists = await checkNoteExistsOnRemote(name);
 
-        return exists ? name : null;
+        if (exists) {
+            return name;
+        }
+
+        return null;
     });
     const results = await Promise.all(mappedItems);
 

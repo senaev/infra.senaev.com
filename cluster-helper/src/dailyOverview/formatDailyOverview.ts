@@ -26,7 +26,11 @@ function formatAge({ age, ageMonths }: Pick<Milestone, 'age' | 'ageMonths'>): st
     }
 
     // `undefined` too: an obsidian-sync deployed before `ageMonths` does not send it.
-    return isNumber(ageMonths) ? `(${formatMonthsAge(ageMonths)})` : null;
+    if (isNumber(ageMonths)) {
+        return `(${formatMonthsAge(ageMonths)})`;
+    }
+
+    return null;
 }
 
 function formatAliases(aliases: string[]): string | null {

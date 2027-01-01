@@ -6,5 +6,9 @@ import { parseJson } from '../../parseJson/parseJson';
 export function parseJsonObject(text: string): JsonObject | null {
     const value = parseJson(text);
 
-    return isObject(value) ? value : null;
+    if (isObject(value)) {
+        return value;
+    }
+
+    return null;
 }

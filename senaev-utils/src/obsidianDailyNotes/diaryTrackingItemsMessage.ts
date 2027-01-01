@@ -52,5 +52,9 @@ export type DiaryTrackingItemsState = {
 export function readDiaryTrackingItemsMessageId(frontmatter: Readonly<JsonObject> | undefined): PositiveInteger | null {
     const value = frontmatter?.[DIARY_TRACKING_ITEMS_MESSAGE_PROPERTY];
 
-    return isPositiveInteger(value) ? value : null;
+    if (isPositiveInteger(value)) {
+        return value;
+    }
+
+    return null;
 }

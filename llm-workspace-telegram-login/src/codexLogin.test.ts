@@ -77,9 +77,11 @@ function setup(initiallyLoggedIn: boolean, logoutWorks = true, pairingSetup: Pai
     const startPairing = vi.fn(() => {
         const { pairing } = pairingSetup;
 
-        return pairing instanceof Error || pairing === undefined
-            ? Promise.reject(pairing ?? new Error('no pairing in this test'))
-            : Promise.resolve(pairing);
+        if (pairing instanceof Error || pairing === undefined) {
+            return Promise.reject(pairing ?? new Error('no pairing in this test'));
+        }
+
+        return Promise.resolve(pairing);
     });
     const logout = vi.fn(() => {
         if (logoutWorks) {

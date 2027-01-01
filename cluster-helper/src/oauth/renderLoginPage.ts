@@ -10,9 +10,11 @@ function escapeHtml(value: string): string {
 }
 
 function hiddenField(name: string, value: string | undefined): string {
-    return value === undefined
-        ? ''
-        : `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+    if (value === undefined) {
+        return '';
+    }
+
+    return `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
 }
 
 // Inline, so the CSP needs no `img-src`. The standard four-colour Google "G".

@@ -28,7 +28,11 @@ export function normalizeRootRelativePath(path: string): RelativePath {
         throw new CommandError('forbidden_path', `"${path}" points outside the root folder`);
     }
 
-    return normalized === '.' ? '' : normalized;
+    if (normalized === '.') {
+        return '';
+    }
+
+    return normalized;
 }
 
 /**

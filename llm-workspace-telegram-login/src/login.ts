@@ -219,12 +219,14 @@ export function startLogin(
                 };
             }
 
-            return result === 0
-                ? { ok: true }
-                : {
-                    ok: false,
-                    reason: describeFailure(output, code, result),
-                };
+            if (result === 0) {
+                return { ok: true };
+            }
+
+            return {
+                ok: false,
+                reason: describeFailure(output, code, result),
+            };
         },
         cancel() {
             clearTimeout(urlTimer);

@@ -44,7 +44,11 @@ export function formatCommandForDisplay(command: string): string {
             indent: 2,
         }).trimEnd();
 
-        return programKey(formatted) === programKey(command) ? formatted : command;
+        if (programKey(formatted) === programKey(command)) {
+            return formatted;
+        }
+
+        return command;
     } catch {
         return command;
     }

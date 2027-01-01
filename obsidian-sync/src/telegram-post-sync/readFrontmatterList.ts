@@ -42,7 +42,11 @@ export function readFrontmatterList(frontmatter: string, key: string): string[] 
     if (inlineValue !== '') {
         const single = unquoteFrontmatterItem(inlineValue);
 
-        return single === '' ? [] : [single];
+        if (single === '') {
+            return [];
+        }
+
+        return [single];
     }
 
     const items: string[] = [];

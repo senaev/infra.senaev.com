@@ -129,9 +129,11 @@ async function forwardToolCall(family: ToolFamily, toolName: string, args: unkno
 function callTool(params: unknown, families: readonly ToolFamily[]) {
     const found = isObjectOrArray(params) ? findTool(families, params.name) : null;
 
-    return found === null || !isObjectOrArray(params)
-        ? null
-        : forwardToolCall(found.family, found.toolName, params.arguments);
+    if (found === null || !isObjectOrArray(params)) {
+        return null;
+    }
+
+    return forwardToolCall(found.family, found.toolName, params.arguments);
 }
 
 /**
@@ -241,9 +243,11 @@ export async function handleMcpMessage(
     case 'tools/call': {
         const result = await callTool(params, families);
 
-        return result === null
-            ? failure(id, JSON_RPC_INVALID_PARAMS, `Unknown tool, the tools are: ${listMcpTools(families).map((tool) => tool.name).join(', ')}`)
-            : success(id, result);
+        if (result === null) {
+            return failure(id, JSON_RPC_INVALID_PARAMS, `Unknown tool, the tools are: ${listMcpTools(families).map((tool) => tool.name).join(', ')}`);
+        }
+
+        return success(id, result);
     }
 
     default:

@@ -30,7 +30,11 @@ export function expandReminderHeading(template: string, day: string): string | u
         return value ?? '';
     }).trim();
 
-    return valid && heading && !/[[\]|#^{}\r\n]/u.test(heading) ? heading : undefined;
+    if (valid && heading && !/[[\]|#^{}\r\n]/u.test(heading)) {
+        return heading;
+    }
+
+    return undefined;
 }
 
 /** The name of a note without its folder and `.md`: `wiki/Gym.md` gives `Gym`. */

@@ -621,6 +621,10 @@ export default [
                     message: 'Use the corresponding senaev-utils guard (isString, isNumber, isBoolean, or isFunction).',
                 },
                 {
+                    selector: 'ReturnStatement > ConditionalExpression.argument',
+                    message: 'Do not return a ternary. Use a guard clause: `if (condition) { return a; }`, then `return b;`.',
+                },
+                {
                     selector: 'CallExpression[callee.name=onBeforeMount]',
                     message:
             'Affecting template in onBeforeMount can lead to rehydration mismatches',

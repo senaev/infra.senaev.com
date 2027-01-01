@@ -58,7 +58,11 @@ async function callGrafana(method, path, body) {
         throw new Error(`Grafana ${method} ${path} failed with ${response.status}: ${await response.text()}`);
     }
 
-    return response.status === 204 ? undefined : response.json();
+    if (response.status === 204) {
+        return undefined;
+    }
+
+    return response.json();
 }
 
 async function waitForGrafana() {

@@ -59,7 +59,11 @@ export function renderMcpPanel(servers: McpServer[], intro?: string): McpPanel {
     const rows = servers.flatMap((server) => {
         const button = serverButton(server);
 
-        return button === undefined ? [] : [[button]];
+        if (button === undefined) {
+            return [];
+        }
+
+        return [[button]];
     });
 
     return {

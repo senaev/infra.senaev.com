@@ -55,7 +55,11 @@ describe('the index after a write of the store', () => {
     function getEntryName(path: RelativePath): string | undefined {
         const entry = index.getRow(path)?.entry;
 
-        return entry?.type === 'file' ? entry.hash : entry?.type;
+        if (entry?.type === 'file') {
+            return entry.hash;
+        }
+
+        return entry?.type;
     }
 
     beforeEach(async () => {

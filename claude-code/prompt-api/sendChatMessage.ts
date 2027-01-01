@@ -20,7 +20,11 @@ function getSendError(stdout: string, stderr: string): string | undefined {
         return undefined;
     }
 
-    return isObject(result) && isString(result.error) ? result.error : 'unexpected output';
+    if (isObject(result) && isString(result.error)) {
+        return result.error;
+    }
+
+    return 'unexpected output';
 }
 
 /**

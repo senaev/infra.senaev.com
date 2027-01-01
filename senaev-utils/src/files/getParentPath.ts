@@ -4,5 +4,9 @@ import type { RelativePath } from '../types/Path/RelativePath';
 export function getParentPath(path: RelativePath): RelativePath {
     const end = path.lastIndexOf('/');
 
-    return end === -1 ? '' : path.slice(0, end);
+    if (end === -1) {
+        return '';
+    }
+
+    return path.slice(0, end);
 }

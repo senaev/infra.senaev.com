@@ -24,7 +24,11 @@ function nullable<T>(args: ToolArguments, key: string, read: () => T | undefined
         return undefined;
     }
 
-    return args[key] === null ? null : read();
+    if (args[key] === null) {
+        return null;
+    }
+
+    return read();
 }
 
 function required<T>(args: ToolArguments, key: string, read: () => T | undefined): T | undefined {

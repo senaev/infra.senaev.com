@@ -34,7 +34,7 @@
 
 - Prefer early exits that simplify control flow, such as guard clauses that reduce nesting.
 - Prefer a guard clause over a ternary when one branch can exit early and leave the main path
-  below it. Use ternary expressions for simple value selection.
+  below it. Use ternary expressions to assign simple values, not in `return` statements.
 
 ## Conditions
 

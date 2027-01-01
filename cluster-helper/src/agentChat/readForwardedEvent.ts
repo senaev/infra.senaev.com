@@ -32,7 +32,11 @@ export type AgentChatEvent = {
 };
 
 function toObject(value: unknown): JsonObject {
-    return isObject(value) ? value : {};
+    if (isObject(value)) {
+        return value;
+    }
+
+    return {};
 }
 
 function getLogin(user: unknown): unknown {

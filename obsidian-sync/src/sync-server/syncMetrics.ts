@@ -24,7 +24,11 @@ function getDifferenceKind({ expected, actual }: DiskDifference): 'missing' | 'n
         return 'missing';
     }
 
-    return expected === null ? 'new' : 'changed';
+    if (expected === null) {
+        return 'new';
+    }
+
+    return 'changed';
 }
 
 /** Metrics of the sync, without file paths in the labels. */

@@ -27,7 +27,11 @@ export function describeDaemonError(error: unknown): string {
         return error.message;
     }
 
-    return error instanceof Error ? error.name : 'Unknown daemon error';
+    if (error instanceof Error) {
+        return error.name;
+    }
+
+    return 'Unknown daemon error';
 }
 
 type DaemonMethod = 'initialize' | 'remoteControl/enable' | 'remoteControl/status/read' | 'remoteControl/client/list' | 'remoteControl/client/revoke';

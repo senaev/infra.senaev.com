@@ -52,7 +52,11 @@ function parseJsonRpcMessage(body: unknown): JsonObject | undefined {
         const text = body.toString('utf8');
         const message: unknown = JSON.parse(text);
 
-        return isObjectOrArray(message) ? message : undefined;
+        if (isObjectOrArray(message)) {
+            return message;
+        }
+
+        return undefined;
     } catch {
         return undefined;
     }

@@ -116,12 +116,14 @@ function matchMilestone(
     }
 
     try {
-        return ruleOccursOn(rule, day)
-            ? {
+        if (ruleOccursOn(rule, day)) {
+            return {
                 age: undefined,
                 ageMonths: undefined,
-            }
-            : null;
+            };
+        }
+
+        return null;
     } catch (error) {
         onInvalidRule(note, rule, error);
 

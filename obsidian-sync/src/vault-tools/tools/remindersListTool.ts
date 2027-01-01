@@ -45,7 +45,11 @@ function readDayRange(args: ToolArguments, fromKey: string, toKey: string): DayR
 function readDailyNote(args: ToolArguments): string | undefined {
     const value = optionalString(args, 'dailyNote');
 
-    return value === 'today' ? value : optionalIsoDay(args, 'dailyNote');
+    if (value === 'today') {
+        return value;
+    }
+
+    return optionalIsoDay(args, 'dailyNote');
 }
 
 function parseRemindersListInput(input: unknown): RemindersListCommandInput {
