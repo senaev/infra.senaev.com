@@ -1,9 +1,9 @@
 # 2026-12-23 — Own Obsidian sync
 
-- [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
+- [x] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
-**Status:** all devices use our sync since 2026-12-31, and stage 7 is in progress. `ob` is removed from the service
-(7.1), so the sections about the time while `ob` runs describe the past. Every case that the engine must handle is in
+**Status:** complete since 2027-01-01, see the [result](#result). All devices use our sync since 2026-12-31. `ob` is
+removed, so the sections about the time while `ob` runs describe the past. Every case that the engine must handle is in
 [2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 **Start here:** [how the sync works](../../senaev-utils/src/obsidianSync/README.md), a short description next to the
@@ -578,3 +578,29 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 7. After a restart right after a write, the write is on the disk.
 8. A file over 10 MB syncs and raises the alert.
 9. After the token is replaced, the old one stops working at once.
+
+Checked in production on 2027-01-01:
+
+| Point | Result |
+| --- | --- |
+| 1, 2 | Tested by the owner on the phone and the laptop |
+| 3 | Tested by the owner. The merge is in the logs and in the metric `obsidian_sync_conflicts_total`, and the alert came |
+| 4 | Not tested by hand. The tests of the engine cover edits during a sync |
+| 5 | On its first sync, the phone received images, canvases and a compressed SQLite file, and sent none of them back, so it did not see them as different |
+| 6 | The memory holds 3,996 files. The removal after one day is covered by a test, because the service did not run for a whole day without a deployment yet |
+| 7 | No restart lost a write: the disk check after each start found no differences. A restart right after a write was not forced |
+| 8 | Not tested: the largest file has 3.5 MB |
+| 9 | Not tested: the token was not replaced yet. The service reads it only at start, and Reloader restarts the service after a change in Vault, so the old one works until then |
+
+## Result
+
+Obsidian Sync is replaced and its subscription is cancelled. The server holds the vault and answers from the memory,
+and the devices sync through the plugin. After the last stage the code got simpler in seven steps, see the
+[worklog](project-worklog.md).
+
+Open points, none of them blocks the use:
+
+- Points 4, 8 and 9 of the verification are not tested by hand.
+- Traefik stops an upload after 60 seconds, but the plugin waits 10 minutes. So a large file on a slow connection can
+  fail and is tried again.
+- Two names that differ only in letter case can both stay on the server, see the [risks](#risks).
