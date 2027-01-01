@@ -19,7 +19,7 @@ const PCM_FORMAT_ARGUMENTS = [
     '-ar',
     String(PCM_SAMPLE_RATE),
 ];
-// Free-tier uploads to Groq are limited to 25 MB: 32 kbit/s Opus is 4.8 MB per 20 minutes.
+// 32 kbit/s Opus is 3.6 MB per 15-minute part, sent inline in the Gemini request.
 const CHUNK_BITRATE = '32k';
 const MAX_CHUNK_BYTES: Bytes = 25 * 1000 * 1000;
 const FFMPEG_ARGUMENTS = [

@@ -1,7 +1,7 @@
 {
   "name": "transcriber",
   "version": "1.0.0",
-  "description": "Transcribes recordings as a dialogue: speaker separation with sherpa-onnx, speech-to-text with Whisper on Groq",
+  "description": "Transcribes recordings as a dialogue: words and speakers from the Gemini transcription models",
   "type": "commonjs",
   "main": "src/index.ts",
   "scripts": {
@@ -10,7 +10,6 @@
   "dependencies": {
     "fastify": "5.12.6",
     "senaev-utils": "file:../senaev-utils",
-    "sherpa-onnx-node": "2.0.4",
     "tsx": "4.23.15"
   }
 }
