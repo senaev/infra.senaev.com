@@ -4,25 +4,19 @@ import { CommandError, invalidArguments } from 'senaev-utils/src/commands/Comman
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { TRANSCRIBER_MAX_AUDIO_SECONDS } from 'senaev-utils/src/transcriber/transcriberContract';
 import type { ISOLang } from 'senaev-utils/src/types/ISOLang';
-import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 
 import { decodeToPcm, encodeChunk } from './audioFiles';
-import { buildDialogue, formatDialogue } from './buildDialogue';
-import { diarize, type DiarizationConfig } from './diarize';
-import { planChunks } from './planChunks';
-import { punctuatedWords } from './punctuatedWords';
-import { shiftTimedText, type TimedText } from './timedText';
-import { transcribeWithGroq } from './transcribeWithGroq';
+import { formatDialogue, groupTurns } from './buildDialogue';
+import { joinParts, planParts } from './joinParts';
+import type { TimeRange } from './timedText';
+import { type SpeakerWord, transcribeWithGemini } from './transcribeWithGemini';
 
-const MAX_CHUNK_SECONDS: Seconds = 20 * 60;
-const CUT_SEARCH_SECONDS: Seconds = 2 * 60;
 const MIN_AUDIO_SECONDS: Seconds = 0.5;
 
 export type TranscriptionConfig = {
-    groqApiKey: string;
-    diarization: DiarizationConfig;
+    geminiApiKey: string;
 };
 
 export type Transcription = {
@@ -33,17 +27,16 @@ export type Transcription = {
 };
 
 /**
- * Decodes the file, separates the speakers on the whole recording, transcribes it in parts with
- * Groq and joins both into a dialogue. Writes its files into `workDirectory`, which the caller
+ * Decodes the file, transcribes it with Gemini in overlapping parts, each with its voices, and
+ * joins the parts into a dialogue. Writes its files into `workDirectory`, which the caller
  * removes. The operation logs show the progress.
  */
 export async function transcribeAudio({
-    input, workDirectory, speakerCount, language, config, execution,
+    input, workDirectory, language, config, execution,
 }: {
     input: AbsolutePath;
     workDirectory: AbsolutePath;
-    speakerCount: PositiveInteger | undefined;
-    /** `undefined` to let Whisper detect the language. */
+    /** `undefined` to let Gemini detect the language. */
     language: ISOLang | undefined;
     config: TranscriptionConfig;
     execution: CommandExecution;
@@ -67,57 +60,41 @@ export async function transcribeAudio({
         throw new CommandError('command_failed', 'The file has no audio to transcribe');
     }
 
-    execution.log('stdout', `Separating the speakers in ${Math.round(durationSeconds)} s of audio\n`);
-    const segments = await diarize({
-        pcm,
-        speakerCount,
-        config: config.diarization,
-        execution,
-    });
-    const chunks = planChunks({
-        durationSeconds,
-        speech: segments,
-        maxChunkSeconds: MAX_CHUNK_SECONDS,
-        searchSeconds: CUT_SEARCH_SECONDS,
-    });
-    const pieces: TimedText[] = [];
-    let detectedLanguage: string | undefined;
+    const ranges = planParts(durationSeconds);
+    const parts: Array<{ range: TimeRange; words: SpeakerWord[] }> = [];
 
-    execution.log('stdout', `Found ${new Set(segments.map(({ speaker }) => speaker)).size} voices; transcribing ${chunks.length} part(s)\n`);
+    execution.log('stdout', `Transcribing ${Math.round(durationSeconds)} s of audio in ${ranges.length} part(s)\n`);
 
     for (const [
         index,
         range,
-    ] of chunks.entries()) {
+    ] of ranges.entries()) {
         const audio = await encodeChunk({
             pcm,
             range,
             execution,
         });
-        const result = await transcribeWithGroq({
+        const words = await transcribeWithGemini({
             audio,
             language,
-            apiKey: config.groqApiKey,
+            apiKey: config.geminiApiKey,
             execution,
         });
 
-        const words = punctuatedWords(result);
-        const shiftedWords = shiftTimedText(words, range.start);
-
-        detectedLanguage ??= result.language;
-        pieces.push(...shiftedWords);
-        execution.log('stdout', `Transcribed part ${index + 1} of ${chunks.length}\n`);
+        parts.push({
+            range,
+            words,
+        });
+        execution.log('stdout', `Transcribed part ${index + 1} of ${ranges.length}\n`);
     }
 
-    const turns = buildDialogue({
-        pieces,
-        segments,
-    });
+    const words = joinParts(parts);
+    const turns = groupTurns(words);
 
     return {
         transcript: formatDialogue(turns),
-        speakerCount: new Set(turns.map(({ speaker }) => speaker)).size,
+        speakerCount: new Set(words.map(({ speaker }) => speaker)).size,
         durationSeconds: Math.round(durationSeconds),
-        language: language ?? detectedLanguage,
+        language,
     };
 }

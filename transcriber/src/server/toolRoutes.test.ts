@@ -46,11 +46,7 @@ beforeEach(async () => {
         config: {
             uploads,
             workDirectory: '/work/transcriptions',
-            groqApiKey: 'test-key',
-            diarization: {
-                modelsDirectory: '/models',
-                threads: 1,
-            },
+            geminiApiKey: 'test-key',
         },
         uploads,
         mcpDomain: 'mcp.example.com',
