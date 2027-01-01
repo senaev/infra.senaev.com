@@ -25,8 +25,9 @@ or manual dispatch rebuilds/applies everything.
 
 ## Updates and recovery
 
-Source/shared-library changes rebuild affected consumers and refresh their pods;
-chart-only changes do not trigger extra restarts. Common values/upgrade-script/shared-template
+Source/shared-library changes rebuild affected consumers and refresh their pods. A consumer is
+affected when its imports reach a changed file of `senaev-utils`; the `plan` job logs the reason.
+Chart-only changes do not trigger extra restarts. Common values/upgrade-script/shared-template
 changes apply all charts.
 
 Fix failures and retry. `helm rollback` restores chart configuration; reverting
