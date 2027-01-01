@@ -339,15 +339,9 @@ whose callers differ (senaev-utils `utils/mtls`). Add the routes inside the call
 added to a scope after it is registered skips its allowlist.
 ## Node shell
 
-Connect to `https://mcp.senaev.com/node-shell` with Google sign-in. Call `node-shell-submit`
-once per request with the target node, the exact command, and a brief
-explanation of its purpose, action, and expected outcome. The owner has two hours to approve
-or reject the request in Telegram. Use the returned `requestId` with `node-shell-status` and
-check `request.status.type` until it is `completed`. Read the completion reason and any exit
-code or output under `request.status`. cluster-helper keeps requests in memory: after its
-restart, status and Telegram buttons answer with an error for the lost request; submit it
-again. Call `node-shell-stop` with the same `requestId` to stop
-a running command without another approval.
+The node-shell MCP runs a shell command on a cluster node after the owner approves it in
+Telegram. Send the command with `node-shell-submit`, then poll `node-shell-status` with the
+returned `requestId` until it is `completed`; the tool descriptions have the details.
 
 ## Shared Toolchain
 
