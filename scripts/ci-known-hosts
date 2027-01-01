@@ -1,3 +1,2 @@
-# Public SSH host key of the server that scripts/ci-deploy.sh connects to. Update it when the server
-# is reinstalled, from /etc/ssh/ssh_host_ed25519_key.pub on the server.
+# Public SSH host key of the server, for scripts/ci-deploy.sh. Written by scripts/apply-terraform.sh.
 senaev.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA5RxsbqQD0ocavATTdMJEHIlNo7Np/2uu0rTfq3bUvb

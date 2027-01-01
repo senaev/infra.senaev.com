@@ -184,3 +184,17 @@ while true; do
   sleep 5
 done
 echo "✅ [apply-terraform] cloud-init finished"
+
+# A recreated server has a new host key, and GitHub Actions deploys only to the key in this file.
+echo "👉 [apply-terraform] Saving the SSH host key of the server for GitHub Actions"
+KNOWN_HOSTS_FILE="$ROOT_DIR/scripts/ci-known-hosts"
+HOST_KEY="$(ssh "${SSH_OPTS[@]}" "root@$SERVER_IP" "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub")"
+cat > "$KNOWN_HOSTS_FILE" <<EOF
+# Public SSH host key of the server, for scripts/ci-deploy.sh. Written by scripts/apply-terraform.sh.
+senaev.com $HOST_KEY
+EOF
+if git -C "$ROOT_DIR" diff --quiet -- "$KNOWN_HOSTS_FILE"; then
+  echo "✅ [apply-terraform] The SSH host key did not change"
+else
+  echo "⚠️  [apply-terraform] The SSH host key changed: commit scripts/ci-known-hosts, or deploys from GitHub Actions fail"
+fi
