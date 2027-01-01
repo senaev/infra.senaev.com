@@ -46,11 +46,7 @@ export function splitNote(content: string): NoteParts {
 }
 
 /** Obsidian accepts `aliases` as a list or a single string. */
-export function readAliases(frontmatter: JsonObject | null): string[] {
-    if (frontmatter === null) {
-        return [];
-    }
-
+export function readAliases(frontmatter: Readonly<JsonObject>): string[] {
     const value = frontmatter.aliases;
     const list = Array.isArray(value) ? value : [value];
 

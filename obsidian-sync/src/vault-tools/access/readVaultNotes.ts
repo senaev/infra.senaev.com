@@ -1,6 +1,7 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import { readAliases, splitNote } from '../markdown/frontmatter';
+import { readFrontmatters } from '../../vault-store/readFrontmatters';
+import { readAliases } from '../markdown/frontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 import { type PathError, readNotes } from './readNotes';
@@ -13,6 +14,7 @@ export type VaultNotes = {
     /** Every visible file, notes and attachments, because links can point at both. */
     files: string[];
     contents: Map<string, string>;
+    /** Without the notes that have no frontmatter. */
     aliasesByNote: Map<string, string[]>;
     scan: {
         scannedFiles: number;
@@ -33,20 +35,23 @@ export async function readVaultNotes(config: VaultToolsConfig, execution: Comman
             return {
                 path,
                 content,
-                aliases: readAliases(splitNote(content).frontmatter),
             };
         },
         execution,
     });
-    const contents = new Map<string, string>();
-    const aliasesByNote = new Map<string, string[]>();
-
-    for (const {
-        path, content, aliases,
-    } of notes) {
-        contents.set(path, content);
-        aliasesByNote.set(path, aliases);
-    }
+    const notesWithFrontmatter = await readFrontmatters({
+        files: config.files,
+        paths: notes.map(({ path }) => path),
+        execution,
+    });
+    const contents = new Map(notes.map(({ path, content }) => [
+        path,
+        content,
+    ]));
+    const aliasesByNote = new Map(notesWithFrontmatter.map(({ path, frontmatter }) => [
+        path,
+        readAliases(frontmatter),
+    ]));
 
     return {
         files,

@@ -1,7 +1,9 @@
+import { basename } from 'node:path';
+
 import { findMonthMilestone } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isString } from 'senaev-utils/src/utils/String/isString';
-import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
+import type { NoteWithFrontmatter } from '../vault-store/readFrontmatters';
 import { readAliases } from '../vault-tools/markdown/frontmatter';
 
 import {
@@ -9,14 +11,6 @@ import {
 } from './calendarDay';
 import type { MilestonesConfig, MilestoneType } from './milestonesConfig';
 import { ruleOccursOn } from './ruleOccursOn';
-
-export interface VaultNote {
-    /** Relative to the vault root. */
-    path: string;
-    /** File name without `.md`. */
-    basename: string;
-    frontmatter: JsonObject;
-}
 
 export interface Milestone {
     fileName: string;
@@ -37,7 +31,7 @@ export interface DayMilestones {
     milestones: Milestone[];
 }
 
-export type InvalidRuleHandler = (note: VaultNote, rule: string, error: unknown) => void;
+export type InvalidRuleHandler = (note: NoteWithFrontmatter, rule: string, error: unknown) => void;
 
 function parseFrontmatterDate(value: unknown): CalendarDay | null {
     // A YAML parser with timestamp support gives midnight UTC for an unquoted date.
@@ -83,7 +77,7 @@ interface DayScan {
 }
 
 function matchMilestone(
-    note: VaultNote,
+    note: NoteWithFrontmatter,
     type: MilestoneType,
     {
         config, day, onInvalidRule,
@@ -131,7 +125,7 @@ function matchMilestone(
     }
 }
 
-function collectDayMilestones(notes: readonly VaultNote[], scan: DayScan): DayMilestones {
+function collectDayMilestones(notes: readonly NoteWithFrontmatter[], scan: DayScan): DayMilestones {
     const milestones: Milestone[] = [];
 
     for (const note of notes) {
@@ -148,7 +142,7 @@ function collectDayMilestones(notes: readonly VaultNote[], scan: DayScan): DayMi
             }
 
             milestones.push({
-                fileName: note.basename,
+                fileName: basename(note.path, '.md'),
                 path: note.path,
                 aliases: readAliases(note.frontmatter),
                 type: type.property,
@@ -166,7 +160,7 @@ function collectDayMilestones(notes: readonly VaultNote[], scan: DayScan): DayMi
 }
 
 export function collectMilestones(
-    notes: readonly VaultNote[],
+    notes: readonly NoteWithFrontmatter[],
     config: MilestonesConfig,
     today: CalendarDay,
     onInvalidRule: InvalidRuleHandler
