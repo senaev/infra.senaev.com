@@ -8,7 +8,7 @@ import { logger } from '../logger';
 
 import type { DiaryTrackingItemsChat } from './diaryTrackingItemsReminder';
 
-/** A chat with the bot `token`: for the diary tracking items, the owner's chat with the senaev.com bot. */
+/** A chat with the bot `token`: for the diary tracking items, the group chat of a person with the senaev.com bot. */
 export function createDiaryTrackingItemsChat({ chatId, token }: { chatId: string; token: string }): DiaryTrackingItemsChat {
     return {
         send: ({ text, replyMarkup }) => createTelegramRichMessage({

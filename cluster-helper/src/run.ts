@@ -25,6 +25,7 @@ import {
 } from './createPublicRoutes';
 import {
     API_DOMAIN,
+    DIARY_TRACKING_SENAEV_CHAT_ID,
     FAMILY_CALENDAR_ID,
     FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY,
     JOB_SEARCH_FRAMEWORK_CHAT_ID,
@@ -161,12 +162,14 @@ export async function run(): Promise<void> {
     logStartupStep('bot info fetched');
 
     const diaryTrackingItemsChat = createDiaryTrackingItemsChat({
-        chatId: TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
+        chatId: DIARY_TRACKING_SENAEV_CHAT_ID,
         token: TG_TOKEN_SENAEV_COM_BOT,
     });
     const diaryTrackingItemsReminder = createDiaryTrackingItemsReminder({
         vault: obsidianSyncApi,
         chat: diaryTrackingItemsChat,
+        // The id of a private chat is the id of its user.
+        personTelegramUserId: Number(TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID),
     });
     const familyCalendarWebhookToken = randomBytes(32).toString('hex');
     const familyCalendarApi = createGoogleCalendarApi({
