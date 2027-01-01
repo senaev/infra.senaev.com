@@ -3,8 +3,6 @@ import { isString } from 'senaev-utils/src/utils/String/isString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
-import { jsonErrorPosition } from '../llm/jsonErrorPosition';
-
 /**
  * The answer of a job search round, as step 5 of the "LLM Job Search Playbook" note asks for it.
  * Texts are Markdown with Obsidian `[[links]]`; drafts are plain text, quoted by the formatter.
@@ -97,13 +95,11 @@ export const JOB_SEARCH_ROUND_ANSWER_SCHEMA: JsonObject = objectSchema({
 /** The rules of the answer for the prompt; its fields are in `JOB_SEARCH_ROUND_ANSWER_SCHEMA`. */
 export const JOB_SEARCH_ROUND_ANSWER_FORMAT = 'Answer with the JSON object of the schema that this run gives. I turn it into the message: I add the headings with the kinds, the first and last lines, and the `>` quotes of the drafts. All text fields are GitHub Markdown with Obsidian links such as [[Career opportunities in Company A]], except "coverLetter", which goes to the company: plain text without Obsidian links. Write drafts without `>`.';
 
-class InvalidAnswerError extends Error {}
-
 function readString(object: JsonObject, key: string): string {
     const value = object[key];
 
     if (!isString(value) || value.trim() === '') {
-        throw new InvalidAnswerError(`"${key}" must be a non-empty string`);
+        throw new Error(`"${key}" must be a non-empty string`);
     }
 
     return value;
@@ -118,7 +114,7 @@ function readOptionalString(object: JsonObject, key: string): string | undefined
     }
 
     if (!isString(value)) {
-        throw new InvalidAnswerError(`"${key}" must be a string`);
+        throw new Error(`"${key}" must be a string`);
     }
 
     return value;
@@ -128,41 +124,26 @@ function readObject(object: JsonObject, key: string): JsonObject {
     const value = object[key];
 
     if (!isObject(value)) {
-        throw new InvalidAnswerError(`"${key}" must be an object`);
+        throw new Error(`"${key}" must be an object`);
     }
 
     return value;
 }
 
-/** The JSON of the answer, also when the agent wrapped it in a ```json code block. */
-function extractJson(text: string): string {
-    const trimmed = text.trim();
-
-    if (!trimmed.startsWith('```')) {
-        return trimmed;
-    }
-
-    const firstLineEnd = trimmed.indexOf('\n');
-    const closingFence = trimmed.lastIndexOf('```');
-
-    if (firstLineEnd === -1 || closingFence <= firstLineEnd) {
-        return trimmed;
-    }
-
-    return trimmed.slice(firstLineEnd + 1, closingFence);
-}
-
-/** The answer in the parsed JSON of the round. Throws, naming the field, when it does not match the schema. */
+/**
+ * The answer in the parsed JSON of the round. Throws, naming the field, when it does not match the
+ * schema: `callLlmJson` then asks the next provider.
+ */
 export function toJobSearchRoundAnswer(json: unknown): JobSearchRoundAnswer {
     if (!isObject(json)) {
-        throw new InvalidAnswerError('the answer must be a JSON object');
+        throw new Error('the answer must be a JSON object');
     }
 
     const apply = readObject(json, 'apply');
     const followUps = json.followUps ?? [];
 
     if (!Array.isArray(followUps)) {
-        throw new InvalidAnswerError('"followUps" must be an array');
+        throw new Error('"followUps" must be an array');
     }
 
     const improveFramework = readObject(json, 'improveFramework');
@@ -177,7 +158,7 @@ export function toJobSearchRoundAnswer(json: unknown): JobSearchRoundAnswer {
         },
         followUps: followUps.map((item: unknown) => {
             if (!isString(item) || item.trim() === '') {
-                throw new InvalidAnswerError('each item of "followUps" must be a non-empty string');
+                throw new Error('each item of "followUps" must be a non-empty string');
             }
 
             return item;
@@ -193,31 +174,6 @@ export function toJobSearchRoundAnswer(json: unknown): JobSearchRoundAnswer {
         },
         broken: readOptionalString(json, 'broken'),
     };
-}
-
-/** The structured answer, or the reason why the text is not one. */
-export function parseJobSearchRoundAnswer(text: string): { answer: JobSearchRoundAnswer } | { error: string } {
-    let json: unknown;
-
-    try {
-        const extractJsonResult = extractJson(text);
-
-        json = JSON.parse(extractJsonResult);
-    } catch (error) {
-        const position = jsonErrorPosition(error);
-
-        return { error: position === undefined ? 'the answer is not JSON' : `the answer is not JSON ${position}` };
-    }
-
-    try {
-        return { answer: toJobSearchRoundAnswer(json) };
-    } catch (error) {
-        if (error instanceof InvalidAnswerError) {
-            return { error: error.message };
-        }
-
-        throw error;
-    }
 }
 
 /** A draft as a `>` quote, or nothing when there is no draft. */
