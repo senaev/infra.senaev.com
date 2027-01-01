@@ -10,10 +10,10 @@ import { downloadChatGptFile } from 'senaev-utils/src/files/downloadChatGptFile'
 import { createCommandAdapter } from 'senaev-utils/src/toolServer/createCommandAdapter';
 import { type ChatGptFile, readChatGptFile } from 'senaev-utils/src/toolServer/readChatGptFile';
 import {
-    optionalInteger, optionalString, readToolArguments,
+    optionalString, readToolArguments,
 } from 'senaev-utils/src/toolServer/toolArguments';
 import {
-    TRANSCRIBER_COMMAND_ARGUMENTS, TRANSCRIBER_MAX_FILE_BYTES, TRANSCRIBER_MAX_SPEAKERS,
+    TRANSCRIBER_COMMAND_ARGUMENTS, TRANSCRIBER_MAX_FILE_BYTES,
 } from 'senaev-utils/src/transcriber/transcriberContract';
 import type { ISOLang } from 'senaev-utils/src/types/ISOLang';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
@@ -71,10 +71,6 @@ export function parseTranscribeArguments(input: unknown) {
 
     return {
         source,
-        speakerCount: optionalInteger(args, 'speakerCount', {
-            min: 1,
-            max: TRANSCRIBER_MAX_SPEAKERS,
-        }),
         language: readLanguage(language),
     };
 }
