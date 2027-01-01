@@ -31,30 +31,30 @@ afterEach(async () => {
 describe('diaryTrackingSetTool', () => {
     it('sets checks and scores of several days, empties with null and lists only real changes', async () => {
         const { config, path } = await vaultWith({
-            [DAY]: dailyNoteWith('diary_check-shower:\ndiary_check-journal: true\ndiary_score-mood:\n'),
-            [OTHER_DAY]: dailyNoteWith('diary_check-shower: true\n'),
+            [DAY]: dailyNoteWith('diary_check-senaev-shower:\ndiary_check-senaev-journal: true\ndiary_score-senaev-mood:\n'),
+            [OTHER_DAY]: dailyNoteWith('diary_check-senaev-shower: true\n'),
         });
 
         const result = await diaryTrackingSetTool(config, {
             values: [
                 {
                     date: '2026-11-18',
-                    id: 'diary_check-shower',
+                    id: 'diary_check-senaev-shower',
                     value: false,
                 },
                 {
                     date: '2026-11-18',
-                    id: 'diary_check-journal',
+                    id: 'diary_check-senaev-journal',
                     value: null,
                 },
                 {
                     date: '2026-11-18',
-                    id: 'diary_score-mood',
+                    id: 'diary_score-senaev-mood',
                     value: 7,
                 },
                 {
                     date: '2026-11-17',
-                    id: 'diary_check-shower',
+                    id: 'diary_check-senaev-shower',
                     value: true,
                 },
             ],
@@ -66,31 +66,31 @@ describe('diaryTrackingSetTool', () => {
         const otherDay = await readFile(otherDayPath, 'utf8');
         const [first] = result.notes;
 
-        const expectedDay = dailyNoteWith('diary_check-shower: false\ndiary_check-journal:\ndiary_score-mood: 7\n');
-        const expectedOtherDay = dailyNoteWith('diary_check-shower: true\n');
+        const expectedDay = dailyNoteWith('diary_check-senaev-shower: false\ndiary_check-senaev-journal:\ndiary_score-senaev-mood: 7\n');
+        const expectedOtherDay = dailyNoteWith('diary_check-senaev-shower: true\n');
 
         expect(day).toBe(expectedDay);
         expect(otherDay).toBe(expectedOtherDay);
-        expect(first?.diff).toContain('+diary_score-mood: 7');
+        expect(first?.diff).toContain('+diary_score-senaev-mood: 7');
         expect(result.notes).toMatchObject([
             {
                 date: '2026-11-18',
                 path: DAY,
                 changes: [
                     {
-                        id: 'diary_check-shower',
+                        id: 'diary_check-senaev-shower',
                         name: 'Shower',
                         before: null,
                         after: false,
                     },
                     {
-                        id: 'diary_check-journal',
+                        id: 'diary_check-senaev-journal',
                         name: 'Write the journal',
                         before: true,
                         after: null,
                     },
                     {
-                        id: 'diary_score-mood',
+                        id: 'diary_score-senaev-mood',
                         name: 'Mood',
                         before: null,
                         after: 7,
@@ -107,13 +107,13 @@ describe('diaryTrackingSetTool', () => {
     });
 
     it('sets a repeated property to the new value and keeps it once', async () => {
-        const { config, path } = await vaultWith({ [DAY]: dailyNoteWith('diary_check-shower: false\ndiary_score-mood:\ndiary_check-shower: true\n') });
+        const { config, path } = await vaultWith({ [DAY]: dailyNoteWith('diary_check-senaev-shower: false\ndiary_score-senaev-mood:\ndiary_check-senaev-shower: true\n') });
 
         const result = await diaryTrackingSetTool(config, {
             values: [
                 {
                     date: '2026-11-18',
-                    id: 'diary_check-shower',
+                    id: 'diary_check-senaev-shower',
                     value: false,
                 },
             ],
@@ -121,12 +121,12 @@ describe('diaryTrackingSetTool', () => {
 
         const dayPath = path(DAY);
         const day = await readFile(dayPath, 'utf8');
-        const expectedDay = dailyNoteWith('diary_score-mood:\ndiary_check-shower: false\n');
+        const expectedDay = dailyNoteWith('diary_score-senaev-mood:\ndiary_check-senaev-shower: false\n');
 
         expect(day).toBe(expectedDay);
         expect(result.notes[0]?.changes).toEqual([
             {
-                id: 'diary_check-shower',
+                id: 'diary_check-senaev-shower',
                 name: 'Shower',
                 before: true,
                 after: false,
@@ -135,31 +135,31 @@ describe('diaryTrackingSetTool', () => {
     });
 
     it('writes nothing when one value cannot be set', async () => {
-        const content = dailyNoteWith('diary_check-shower:\ndiary_score-mood:\n');
+        const content = dailyNoteWith('diary_check-senaev-shower:\ndiary_score-senaev-mood:\n');
         const { config, path } = await vaultWith({ [DAY]: content });
         const cases: [string, boolean | number | null, string][] = [
             [
-                'diary_score-mood',
+                'diary_score-senaev-mood',
                 11,
                 '2026-11-18',
             ],
             [
-                'diary_check-journal',
+                'diary_check-senaev-journal',
                 true,
                 '2026-11-18',
             ],
             [
-                'diary_check-unknown',
+                'diary_check-senaev-unknown',
                 true,
                 '2026-11-18',
             ],
             [
-                'diary_check-shower',
+                'diary_check-senaev-shower',
                 false,
                 '2026-11-16',
             ],
             [
-                'diary_check-shower',
+                'diary_check-senaev-shower',
                 false,
                 '2026-11-18',
             ],
@@ -175,7 +175,7 @@ describe('diaryTrackingSetTool', () => {
                 values: [
                     {
                         date: '2026-11-18',
-                        id: 'diary_check-shower',
+                        id: 'diary_check-senaev-shower',
                         value: true,
                     },
                     {
@@ -197,12 +197,12 @@ describe('diaryTrackingSetTool', () => {
         expect(errors).toMatchObject([
             {
                 code: 'invalid_arguments',
-                message: '"diary_score-mood" of 2026-11-18: a score takes a whole number from 0 to 10, or null',
+                message: '"diary_score-senaev-mood" of 2026-11-18: a score takes a whole number from 0 to 10, or null',
             },
-            { message: 'The daily note of 2026-11-18 has no "diary_check-journal": it was not expected that day' },
-            { message: '"diary_check-unknown" of 2026-11-18 is not a diary check or score' },
+            { message: 'The daily note of 2026-11-18 has no "diary_check-senaev-journal": it was not expected that day' },
+            { message: '"diary_check-senaev-unknown" of 2026-11-18 is not a diary check or score' },
             { code: 'not_found' },
-            { message: '"diary_check-shower" of 2026-11-18 is given twice' },
+            { message: '"diary_check-senaev-shower" of 2026-11-18 is given twice' },
         ]);
         expect(day).toBe(content);
     });

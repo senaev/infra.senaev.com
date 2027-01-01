@@ -16,6 +16,8 @@ import {
     DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY,
     DIARY_TRACKING_SCHEDULE_PROPERTY as SCHEDULE_PROPERTY,
     DIARY_TRACKING_SECTION_PROPERTY as SECTION_PROPERTY,
+    DIARY_TRACKING_DEFAULT_PERSON,
+    diaryTrackingValueProperty,
 } from './diaryTrackingSettings';
 
 export type DiaryCheckSection = 'morning' | 'day' | 'evening';
@@ -24,7 +26,7 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
  * A diary check: a check that each daily note keeps in its frontmatter, defined by a note with
  *
  * ```yaml
- * diary_check: cold_shower         # the name: the daily note keeps it in `diary_check-cold_shower`
+ * diary_check: cold_shower         # the name: the daily note keeps it in `diary_check-senaev-cold_shower`
  * diary_tracking-section: morning  # morning, day or evening: where the daily note shows it
  * diary_tracking-order: 10         # optional: lower first, then the habits without an order
  * diary_tracking-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
@@ -35,7 +37,7 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
  * To stop a habit, end its schedule with `UNTIL` (`FREQ=DAILY;UNTIL=20270101`): new daily notes no
  * longer get it, and the daily notes that have it still show it.
  *
- * The name follows the rules of `isDiaryName`: words joined with `_`, and none of the settings.
+ * The name follows the rules of `isDiaryName`: words joined with `_`.
  * In a daily note the property is `true` when the habit was done, `false` when it was cancelled, and
  * empty while it is not marked yet. A new daily note gets the property only on the days of the
  * schedule. A daily note shows only the habits that its frontmatter has, so it keeps the habits that
@@ -44,7 +46,7 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
 export type DiaryCheck = {
     /** The vault path of the note that defines the habit. */
     notePath: string;
-    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_check-cold_shower`. */
+    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_check-senaev-cold_shower`. */
     property: string;
     section: DiaryCheckSection;
     /** What the daily note shows: `diary_tracking-label`, or the name of the defining note. */
@@ -59,9 +61,6 @@ export type DiaryCheck = {
 export type DiaryCheckValue = boolean | null;
 
 const HABIT_PROPERTY = 'diary_check';
-
-/** The settings of a check with its own prefix, which no check name may repeat: none, all are shared. */
-const SETTINGS: readonly string[] = [];
 
 /** In the order of a day: the order in which a new daily note lists the properties. */
 export const DIARY_CHECK_SECTIONS: readonly DiaryCheckSection[] = [
@@ -151,9 +150,13 @@ function compareHabits(left: OrderedHabit, right: OrderedHabit): number {
     return left.order - right.order;
 }
 
-/** The frontmatter property of the daily note for the check `name`: `call_mom` gives `diary_check-call_mom`. */
-export function diaryCheckProperty(name: string): string {
-    return `${HABIT_PROPERTY}-${name}`;
+/** The frontmatter property of the daily note for the check `name` of `person`: `diary_check-senaev-call_mom`. */
+export function diaryCheckProperty(person: string, name: string): string {
+    return diaryTrackingValueProperty({
+        kind: HABIT_PROPERTY,
+        person,
+        name,
+    });
 }
 
 export function hasDiaryCheck(frontmatter: ReminderNote['frontmatter']): boolean {
@@ -181,12 +184,12 @@ export function readDiaryChecks(
 
         const name = frontmatter[HABIT_PROPERTY];
 
-        if (!isDiaryName(name, HABIT_PROPERTY, SETTINGS)) {
+        if (!isDiaryName(name)) {
             onInvalidHabit(path, HABIT_PROPERTY);
             continue;
         }
 
-        const property = diaryCheckProperty(name);
+        const property = diaryCheckProperty(DIARY_TRACKING_DEFAULT_PERSON, name);
 
         if (properties.has(property)) {
             onInvalidHabit(path, HABIT_PROPERTY);

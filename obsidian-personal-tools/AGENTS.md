@@ -20,7 +20,7 @@ keep it to the plugin lifecycle and put each feature in its own folder under `sr
 
 Flags in frontmatter (`milestones-hidden`, the calendar flags) count only as the YAML boolean `true`.
 
-New frontmatter properties join the words of a part with `_` and the parts with `-`, as the MCP tool names do (`diary_check-call_mom`); a name inside such a property has no `-`.
+New frontmatter properties join the words of a part with `_` and the parts with `-`, as the MCP tool names do (`diary_check-senaev-call_mom`); a name inside such a property has no `-`.
 
 ## Rules
 

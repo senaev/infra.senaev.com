@@ -45,8 +45,8 @@ describe('appendDiaryRecords', () => {
         const once = appendDiaryRecords(note, ['A ✍️']);
         const twice = appendDiaryRecords(once, ['B ✍️']);
 
-        expect(once).toBe('---\ndiary_score-mood:\n---\n\nA ✍️\n');
-        expect(twice).toBe('---\ndiary_score-mood:\n---\n\nA ✍️\n\nB ✍️\n');
+        expect(once).toBe('---\ndiary_score-senaev-mood:\n---\n\nA ✍️\n');
+        expect(twice).toBe('---\ndiary_score-senaev-mood:\n---\n\nA ✍️\n\nB ✍️\n');
     });
 
     it('adds a record at the end of a note and keeps its text', () => {

@@ -7,24 +7,26 @@ import {
     formatDiaryTrackingItemsMessage, formatDiaryTrackingValue, isDiaryTrackingItemButton, parseDiaryTrackingItemButton,
 } from './diaryTrackingItemsMessage';
 
+const PERSON = 'senaev';
+
 const STATE: DiaryTrackingItemsState = {
     date: '2026-12-13',
     messageId: null,
     items: [
         {
-            id: 'diary_score-mood',
+            id: 'diary_score-senaev-mood',
             name: '🙂 Mood',
             kind: 'score',
             value: null,
         },
         {
-            id: 'diary_score-energy',
+            id: 'diary_score-senaev-energy',
             name: 'Energy',
             kind: 'score',
             value: 6,
         },
         {
-            id: 'diary_score-sleep_quality',
+            id: 'diary_score-senaev-sleep_quality',
             name: '😴 Sleep quality',
             kind: 'score',
             value: null,
@@ -86,21 +88,21 @@ describe('formatDiaryTrackingItemsMessage', () => {
         const zero = firstValues?.[0];
         const ten = secondValues?.[4];
 
-        expect(name && 'callback_data' in name && parseDiaryTrackingItemButton(name.callback_data)).toEqual({
+        expect(name && 'callback_data' in name && parseDiaryTrackingItemButton(name.callback_data, PERSON)).toEqual({
             kind: 'name',
             date: '2026-12-13',
-            id: 'diary_score-mood',
+            id: 'diary_score-senaev-mood',
         });
-        expect(zero && 'callback_data' in zero && parseDiaryTrackingItemButton(zero.callback_data)).toEqual({
+        expect(zero && 'callback_data' in zero && parseDiaryTrackingItemButton(zero.callback_data, PERSON)).toEqual({
             kind: 'value',
             date: '2026-12-13',
-            id: 'diary_score-mood',
+            id: 'diary_score-senaev-mood',
             value: 0,
         });
-        expect(ten && 'callback_data' in ten && parseDiaryTrackingItemButton(ten.callback_data)).toEqual({
+        expect(ten && 'callback_data' in ten && parseDiaryTrackingItemButton(ten.callback_data, PERSON)).toEqual({
             kind: 'value',
             date: '2026-12-13',
-            id: 'diary_score-mood',
+            id: 'diary_score-senaev-mood',
             value: 10,
         });
     });
@@ -115,7 +117,7 @@ describe('formatDiaryTrackingItemsMessage', () => {
             ...STATE,
             items: [
                 {
-                    id: 'diary_score-mood',
+                    id: 'diary_score-senaev-mood',
                     name,
                     kind: 'score',
                     value: 0,
@@ -126,10 +128,10 @@ describe('formatDiaryTrackingItemsMessage', () => {
 
         expect(replyMarkup.inline_keyboard).toHaveLength(1);
         expect(button?.text).toBe('✅ Mood: 0/10');
-        expect(button && 'callback_data' in button && parseDiaryTrackingItemButton(button.callback_data)).toEqual({
+        expect(button && 'callback_data' in button && parseDiaryTrackingItemButton(button.callback_data, PERSON)).toEqual({
             kind: 'value',
             date: '2026-12-13',
-            id: 'diary_score-mood',
+            id: 'diary_score-senaev-mood',
             value: null,
         });
     });
@@ -153,19 +155,19 @@ describe('formatDiaryTrackingItemsMessage', () => {
     it('asks an empty check with Yes and No, and shows a set check with its answer on a button that clears it', () => {
         const checks: DiaryTrackingItemState[] = [
             {
-                id: 'diary_check-wake_up_consistently',
+                id: 'diary_check-senaev-wake_up_consistently',
                 name: '⏰ Wake up consistently',
                 kind: 'check',
                 value: null,
             },
             {
-                id: 'diary_check-cold_shower',
+                id: 'diary_check-senaev-cold_shower',
                 name: '🚿 Cold shower',
                 kind: 'check',
                 value: true,
             },
             {
-                id: 'diary_check-do_not_smoke',
+                id: 'diary_check-senaev-do_not_smoke',
                 name: 'Do not smoke',
                 kind: 'check',
                 value: false,
@@ -176,18 +178,18 @@ describe('formatDiaryTrackingItemsMessage', () => {
             items: checks,
         }, undefined);
         const buttons = replyMarkup.inline_keyboard.flat().map((button) => {
-            const press = 'callback_data' in button ? parseDiaryTrackingItemButton(button.callback_data) : undefined;
+            const press = 'callback_data' in button ? parseDiaryTrackingItemButton(button.callback_data, PERSON) : undefined;
             const pressed = press?.kind === 'value' ? press.value : press?.kind;
 
             return `${button.text} → ${press?.id} ${pressed}`;
         });
 
         expect(buttons).toEqual([
-            '⏰ Wake up consistently → diary_check-wake_up_consistently name',
-            'Yes → diary_check-wake_up_consistently true',
-            'No → diary_check-wake_up_consistently false',
-            '✅ Cold shower → diary_check-cold_shower null',
-            '❌ Do not smoke → diary_check-do_not_smoke null',
+            '⏰ Wake up consistently → diary_check-senaev-wake_up_consistently name',
+            'Yes → diary_check-senaev-wake_up_consistently true',
+            'No → diary_check-senaev-wake_up_consistently false',
+            '✅ Cold shower → diary_check-senaev-cold_shower null',
+            '❌ Do not smoke → diary_check-senaev-do_not_smoke null',
         ]);
         expect(replyMarkup.inline_keyboard[1]).toHaveLength(2);
     });
@@ -254,7 +256,7 @@ describe('parseDiaryTrackingItemButton', () => {
         'diary-tracking-item:2026-12-13:c:cold_shower:1',
         'diary-tracking-item:2026-12-13:c:cold_shower:yes',
     ])('ignores %s', (data) => {
-        const press = parseDiaryTrackingItemButton(data);
+        const press = parseDiaryTrackingItemButton(data, PERSON);
 
         expect(press).toBeUndefined();
     });

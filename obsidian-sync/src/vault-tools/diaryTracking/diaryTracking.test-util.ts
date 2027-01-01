@@ -6,7 +6,7 @@ export const TRACKING_DEFINITION_NOTES: Record<string, string> = {
 };
 
 export const SHOWER = {
-    id: 'diary_check-shower',
+    id: 'diary_check-senaev-shower',
     name: 'Shower',
     notePath: 'habits/Shower.md',
     section: 'morning',
@@ -14,7 +14,7 @@ export const SHOWER = {
 };
 
 export const JOURNAL = {
-    id: 'diary_check-journal',
+    id: 'diary_check-senaev-journal',
     name: 'Write the journal',
     notePath: 'habits/Journal.md',
     section: 'evening',
@@ -22,7 +22,7 @@ export const JOURNAL = {
 };
 
 export const MOOD = {
-    id: 'diary_score-mood',
+    id: 'diary_score-senaev-mood',
     name: 'Mood',
     notePath: 'habits/Mood.md',
     section: 'evening',

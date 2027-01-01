@@ -17,8 +17,8 @@ describe('readDiaryScores', () => {
                 // A range left from before is ignored: every score is 0–10.
                 frontmatter: {
                     diary_score: 'sleep',
-                    'diary_score-min': 1,
-                    'diary_score-max': 5,
+                    'diary_score-senaev-min': 1,
+                    'diary_score-senaev-max': 5,
                 },
             },
             {
@@ -37,12 +37,12 @@ describe('readDiaryScores', () => {
         expect(metrics).toEqual([
             {
                 notePath: 'habits/Mood.md',
-                property: 'diary_score-mood',
+                property: 'diary_score-senaev-mood',
                 higherIsBetter: true,
             },
             {
                 notePath: 'habits/Sleep.md',
-                property: 'diary_score-sleep',
+                property: 'diary_score-senaev-sleep',
                 higherIsBetter: true,
             },
         ]);
@@ -91,10 +91,10 @@ describe('readDiaryScores', () => {
         const summary = metrics.map(({ property, higherIsBetter }) => `${property}:${String(higherIsBetter)}`);
 
         expect(summary).toEqual([
-            'diary_score-c:true',
-            'diary_score-b:false',
-            'diary_score-a:true',
-            'diary_score-d:true',
+            'diary_score-senaev-c:true',
+            'diary_score-senaev-b:false',
+            'diary_score-senaev-a:true',
+            'diary_score-senaev-d:true',
         ]);
     });
 
@@ -160,13 +160,13 @@ describe('readDiaryScores', () => {
 describe('diaryScoresOfNote', () => {
     const feel = {
         notePath: 'Feel.md',
-        property: 'diary_score-how_i_feel',
+        property: 'diary_score-senaev-how_i_feel',
         higherIsBetter: true,
     };
     const stress = {
         ...feel,
         notePath: 'Stress.md',
-        property: 'diary_score-stress',
+        property: 'diary_score-senaev-stress',
     };
 
     it('keeps the metrics whose property the note has, set or empty, in their order', () => {
@@ -174,13 +174,13 @@ describe('diaryScoresOfNote', () => {
             feel,
             stress,
         ], {
-            'diary_score-stress': 3,
-            'diary_score-how_i_feel': null,
+            'diary_score-senaev-stress': 3,
+            'diary_score-senaev-how_i_feel': null,
         });
         const one = diaryScoresOfNote([
             feel,
             stress,
-        ], { 'diary_score-stress': 3 });
+        ], { 'diary_score-senaev-stress': 3 });
 
         expect(both).toEqual([
             feel,
@@ -193,7 +193,7 @@ describe('diaryScoresOfNote', () => {
         const old = diaryScoresOfNote([
             feel,
             stress,
-        ], { 'diary_check-call_mom': true });
+        ], { 'diary_check-senaev-call_mom': true });
         const withoutFrontmatter = diaryScoresOfNote([
             feel,
             stress,
