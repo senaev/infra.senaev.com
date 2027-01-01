@@ -38,19 +38,28 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       nodeSelector:
         vps: {{ .Values.prowlarr.vps }}
       initContainers:
+        # Root with only what chown, chmod and find need. Also hands /run to the user: without
+        # privilege escalation, s6 in the linuxserver image needs /run owned by the user.
         - name: fix-permissions
           image: busybox:1.37.0-uclibc
           securityContext:
             runAsUser: 0
             runAsGroup: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "FOWNER", "DAC_OVERRIDE"]
           command:
             - sh
             - -c
             - |
-              mkdir -p /config
+              chown 1000:1000 /run-s6
               chown -R 1000:1000 /config
               chmod -R u+rwX,g+rwX /config
               bad_paths="$(find /config \( -not -user 1000 -o -not -group 1000 -o -not -perm -u+w \) | head -n 20)"
@@ -62,14 +71,19 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
+            - name: run
+              mountPath: /run-s6
       containers:
+        # The non-root mode of the linuxserver image: started as the pod user, PUID and PGID
+        # have no effect.
         - name: prowlarr
           image: lscr.io/linuxserver/prowlarr:2.3.5.5327-ls145
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           env:
-            - name: PUID
-              value: "1000"
-            - name: PGID
-              value: "1000"
             - name: TZ
               value: Etc/UTC
             - name: PROWLARR__AUTH__METHOD
@@ -86,12 +100,18 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
+            - name: run
+              mountPath: /run
+            - name: tmp
+              mountPath: /tmp
         - name: qbittorrent-download-client-configurer
           image: python:3.13-alpine
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
             allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           command:
             - python
             - /scripts/configure-qbittorrent-download-client.py
@@ -150,6 +170,10 @@ spec:
           hostPath:
             path: {{ .Values.global.clusterRootPath }}/{{ .Values.prowlarr.volumePath }}/config
             type: Directory
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: configure-qbittorrent-download-client
           configMap:
             name: prowlarr-default-config
