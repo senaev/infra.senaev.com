@@ -58,16 +58,7 @@ const MAX_ANSWER_LENGTH = 200;
  * every item is set. All work on the message of a day runs one at a time, so two quick presses
  * cannot leave it showing an older state.
  */
-export function createDiaryTrackingItemsReminder({
-    vault,
-    chat,
-    personTelegramUserId,
-}: {
-    vault: DiaryTrackingItemsVault;
-    chat: DiaryTrackingItemsChat;
-    /** The Telegram user of the person; a press of anyone else in the chat sets nothing. */
-    personTelegramUserId: number;
-}) {
+export function createDiaryTrackingItemsReminder({ vault, chat }: { vault: DiaryTrackingItemsVault; chat: DiaryTrackingItemsChat }) {
     const queues = new Map<DateString, Promise<unknown>>();
 
     function runInOrder<T>(date: DateString, work: () => Promise<T>): Promise<T> {
@@ -226,22 +217,8 @@ export function createDiaryTrackingItemsReminder({
     }
 
     /** Handles a button of the message; the caller routes only these buttons here. */
-    async function pressButton({
-        id: callbackQueryId,
-        data,
-        userId,
-    }: {
-        id: string;
-        data: string | undefined;
-        userId: number;
-    }): Promise<void> {
-        if (userId !== personTelegramUserId) {
-            await chat.answerButton(callbackQueryId, 'Only the owner of these items can set them');
-
-            return;
-        }
-
-        // The chat of the default person: its presses set the items of that person.
+    async function pressButton({ id: callbackQueryId, data }: { id: string; data: string | undefined }): Promise<void> {
+        // The chat of the default person: any press in it sets the items of that person.
         const press = parseDiaryTrackingItemButton(data, DIARY_TRACKING_DEFAULT_PERSON);
 
         if (press === undefined) {

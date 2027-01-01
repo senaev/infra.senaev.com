@@ -1,4 +1,3 @@
-import { isPositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { TelegramMessage, TelegramUser } from 'senaev-utils/src/utils/TelegramApi/types';
@@ -92,12 +91,10 @@ export async function processTelegramWebhookData({
 
         if (chatIdStr === DIARY_TRACKING_SENAEV_CHAT_ID) {
             logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in diary tracking chat');
-            const {
-                id, data, from,
-            } = callback_query;
+            const { id, data } = callback_query;
 
-            if (!isString(id) || !isObjectOrArray(from) || !isPositiveInteger(from.id)) {
-                throw new Error('❌ Telegram callback query in diary tracking chat has no id or sender id');
+            if (!isString(id)) {
+                throw new Error('❌ Telegram callback query in diary tracking chat has no id');
             }
 
             if (!isString(data) || !isDiaryTrackingItemButton(data)) {
@@ -107,7 +104,6 @@ export async function processTelegramWebhookData({
             await diaryTrackingItemsReminder.pressButton({
                 id,
                 data,
-                userId: from.id,
             });
 
             return;

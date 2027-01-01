@@ -15,7 +15,6 @@ import {
 const DATE = '2026-12-13';
 const MOOD = 'diary_score-senaev-mood';
 const ENERGY = 'diary_score-senaev-energy';
-const PERSON_USER_ID = 1001;
 
 /** A daily note in memory, behind the same calls as obsidian-sync. */
 function createFakeVault(initial: DiaryTrackingItemsState) {
@@ -101,7 +100,6 @@ function setUpDay({
     const reminder = createDiaryTrackingItemsReminder({
         vault,
         chat,
-        personTelegramUserId: PERSON_USER_ID,
     });
 
     return {
@@ -162,7 +160,6 @@ describe('send', () => {
         const reminder = createDiaryTrackingItemsReminder({
             vault,
             chat,
-            personTelegramUserId: PERSON_USER_ID,
         });
 
         const result = await reminder.send(DATE);
@@ -196,7 +193,6 @@ describe('send', () => {
         const reminder = createDiaryTrackingItemsReminder({
             vault,
             chat,
-            personTelegramUserId: PERSON_USER_ID,
         });
 
         const result = await reminder.send(DATE);
@@ -287,7 +283,6 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
         const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
@@ -313,7 +308,6 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data: `diary-tracking-item:${DATE}:s:mood:-`,
         });
         const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
@@ -337,7 +331,6 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data: `diary-tracking-item:${DATE}:s:mood`,
         });
 
@@ -356,7 +349,6 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data: `diary-tracking-item:${DATE}:s:energy:0`,
         });
         const result = await reminder.send(DATE);
@@ -413,7 +405,6 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data: `diary-tracking-item:${DATE}:s:mood`,
         });
 
@@ -448,12 +439,10 @@ describe('pressButton', () => {
         await Promise.all([
             reminder.pressButton({
                 id: 'press-1',
-                userId: PERSON_USER_ID,
                 data: `diary-tracking-item:${DATE}:s:mood`,
             }),
             reminder.pressButton({
                 id: 'press-2',
-                userId: PERSON_USER_ID,
                 data: `diary-tracking-item:${DATE}:s:mood:8`,
             }),
         ]);
@@ -479,31 +468,11 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data: `diary-tracking-item:${DATE}:s:mood`,
         });
 
         expect(chat.edit).not.toHaveBeenCalled();
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'No explanation is available for this item');
-    });
-
-    it('answers a press of another member of the chat and changes nothing', async () => {
-        const { vault, reminder } = setUpDay({
-            messageId: 77,
-            mood: null,
-            energy: null,
-        });
-
-        await reminder.pressButton({
-            id: 'press-1',
-            userId: PERSON_USER_ID + 1,
-            data: `diary-tracking-item:${DATE}:s:mood:8`,
-        });
-
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Only the owner of these items can set them');
-        expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
-        expect(vault.getDiaryTrackingItemExplanation).not.toHaveBeenCalled();
-        expect(chat.edit).not.toHaveBeenCalled();
     });
 
     it('answers a malformed button and changes nothing', async () => {
@@ -515,7 +484,6 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data: 'diary-tracking-item:',
         });
 
@@ -537,7 +505,6 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data,
         });
 
@@ -561,7 +528,6 @@ describe('pressButton', () => {
 
         await reminder.pressButton({
             id: 'press-1',
-            userId: PERSON_USER_ID,
             data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
 
@@ -579,12 +545,10 @@ describe('pressButton', () => {
         await Promise.all([
             reminder.pressButton({
                 id: 'press-1',
-                userId: PERSON_USER_ID,
                 data: `diary-tracking-item:${DATE}:s:mood:8`,
             }),
             reminder.pressButton({
                 id: 'press-2',
-                userId: PERSON_USER_ID,
                 data: `diary-tracking-item:${DATE}:s:energy:2`,
             }),
         ]);

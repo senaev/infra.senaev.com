@@ -168,8 +168,6 @@ export async function run(): Promise<void> {
     const diaryTrackingItemsReminder = createDiaryTrackingItemsReminder({
         vault: obsidianSyncApi,
         chat: diaryTrackingItemsChat,
-        // The id of a private chat is the id of its user.
-        personTelegramUserId: Number(TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID),
     });
     const familyCalendarWebhookToken = randomBytes(32).toString('hex');
     const familyCalendarApi = createGoogleCalendarApi({
