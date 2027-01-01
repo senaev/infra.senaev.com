@@ -2,7 +2,6 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 
 import { logger } from '../logger';
 
-import { jsonErrorPosition } from './jsonErrorPosition';
 import type { LlmProvider, LlmRequest } from './llmProviders';
 
 export type LlmAttempt = {
@@ -15,14 +14,23 @@ export type LlmJsonResult<T> =
     | { value: T; provider: string; attempts: LlmAttempt[] }
     | { value: null; provider: null; attempts: LlmAttempt[] };
 
-/** The parsed answer. Its error never quotes the answer: the error is logged and reported. */
+/**
+ * The parsed answer. Its error keeps only where `JSON.parse` failed, e.g. "at position 27 (line 2
+ * column 3)": the rest of the message can quote the answer, which can hold personal data, and the
+ * error is logged.
+ */
 function parseAnswerJson(content: string): unknown {
     try {
         return JSON.parse(content);
     } catch (error) {
-        const position = jsonErrorPosition(error);
+        const message = stringifyUnknownError(error);
+        const start = message.indexOf('at position ');
 
-        throw new Error(position === undefined ? 'the answer is not JSON' : `the answer is not JSON ${position}`);
+        if (start === -1) {
+            throw new Error('the answer is not JSON');
+        }
+
+        throw new Error(`the answer is not JSON ${message.slice(start)}`);
     }
 }
 
