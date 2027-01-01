@@ -1,5 +1,27 @@
 # Worklog — hostPath security hardening
 
+## 2027-01-01 — Step 6: `nosuid,nodev` on every node (#833), project complete
+
+- Applied by hand through node-shell, one node at a time, each after a read-only check and with
+  a backup of `/etc/fstab` (`/etc/fstab.bak-hardening`):
+  - hetzner, 10:47 UTC: `/k3s-cluster/volumes`. cluster-helper, n8n and obsidian-sync restarted
+    later under the new mount and came up Ready, with no restarts.
+  - senaev-madrid, 12:12 UTC: `/k3s-cluster/volumes` and `/mnt/media`. The first try stopped on
+    its own guard: three suid copies of `mount`, `su` and `umount` in an agent's test folder
+    under `senaev-code`. Nothing runs them as suid, so the guard was narrowed to device nodes,
+    and they only lost the suid effect. Grafana's folders keep their setgid bit, which
+    `nosuid` does not touch. The node stayed Ready.
+  - senaev-media, 18:31 UTC: `/k3s-cluster/volumes` and `/mnt/sdb1`. A first request was lost
+    in a cluster-helper restart; a read-only check showed that it had not run, and it was sent
+    again. No device nodes or suid files there. The node stayed Ready.
+- `provisioning/common/protect-volumes.sh` (#833) does the same for `/k3s-cluster/volumes` on
+  every bootstrap; on these three nodes it changes nothing.
+- `device_ownership_from_security_context` dropped: the Jellyfin container runs as root, so the
+  GPU device would stay `root`-owned (see Plan, step 6).
+
+Not checked yet: a pod start under the new mounts on senaev-madrid and senaev-media; their pods
+take the mounts at their next restart.
+
 ## 2027-01-01 — Step 5 deployed and verified (#795, #801, #802, #803)
 
 - #795 (`type: Directory`, deployed 2026-12-31 22:04 UTC): obsidian-sync, n8n, cluster-helper,
