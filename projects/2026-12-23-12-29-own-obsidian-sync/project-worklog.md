@@ -1,5 +1,13 @@
 # Worklog
 
+## 2027-01-01 — All lists come from the memory (7.4b)
+
+Lists at any depth, the search of a file by name and the file counts use the tree too. Only the check of the disk still
+lists the real files, with `listDisk`.
+
+A list from the memory cannot meet a folder that it cannot read, so the tools have no `walkErrors` in their answers any
+more. Such a folder fails the check of the disk, which has its own metric.
+
 ## 2027-01-01 — The file tree in memory (7.4a)
 
 `stat` and the list of one folder do not read the disk any more. The agent changed one point of the plan: the tree is

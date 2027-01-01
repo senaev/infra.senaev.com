@@ -19,7 +19,7 @@ import { deleteTrackedNote, getTrackedNote } from './trackedNotes';
  * that moment on.
  *
  * The watcher therefore provides latency, and this provides the guarantee. Notes whose mtime
- * has not moved are skipped, so a quiet vault costs one readdir per folder and one stat per note.
+ * has not moved are skipped, so a quiet vault costs one look at the file list in memory.
  * `untrackedTimes` keeps the mtime of the notes that are not tracked from one pass to the next.
  *
  * Note that a note whose push failed is not retried here: the failed push still records the

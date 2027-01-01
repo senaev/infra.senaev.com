@@ -59,7 +59,7 @@ async function readVaultNote(
 }
 
 /** Every vault note that has frontmatter, sorted by path so the output order is stable. */
-export async function readVaultNotes(files: Pick<VaultFileManager, 'listWithStats' | 'readText'>): Promise<VaultNote[]> {
+export async function readVaultNotes(files: Pick<VaultFileManager, 'list' | 'readText'>): Promise<VaultNote[]> {
     const markdownFiles = await collectVaultMarkdownFiles(files);
     const paths = markdownFiles.map(({ path }) => path).sort();
     const notes: VaultNote[] = [];

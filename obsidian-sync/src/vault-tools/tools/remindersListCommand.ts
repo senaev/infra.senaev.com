@@ -103,13 +103,12 @@ export async function remindersListCommand(config: VaultToolsConfig, input: Remi
         limit,
         nextOffset,
         scannedFiles: scan.scannedFiles,
-        complete: scan.readErrors.length === 0 && scan.walkErrors.length === 0,
+        complete: scan.readErrors.length === 0,
         parseErrors: {
             count: scan.parseErrors.length,
             items: scan.parseErrors.slice(0, MAX_REPORTED_ERRORS),
         },
         readErrors: scan.readErrors.slice(0, MAX_REPORTED_ERRORS),
-        walkErrors: scan.walkErrors.slice(0, MAX_REPORTED_ERRORS),
         reminders: page,
     };
 }

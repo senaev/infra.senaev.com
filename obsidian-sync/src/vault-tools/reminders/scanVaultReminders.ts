@@ -70,8 +70,8 @@ function readNoteReminders(path: RelativePath, content: string): { reminders: Va
 
 /** Every reminder of the notes in scope. A reminder line that cannot be read is reported, not listed. */
 export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteScope, execution: CommandExecution) {
-    const walk = await walkVault(config, scope.folder, execution);
-    const paths = walk.files.filter((path) => isNotePath(config, path) && !isReminderPathExcluded(path) && matchesNoteScope(config, scope, path));
+    const files = await walkVault(config, scope.folder, execution);
+    const paths = files.filter((path) => isNotePath(config, path) && !isReminderPathExcluded(path) && matchesNoteScope(config, scope, path));
     const { results, errors: readErrors } = await readNotes({
         config,
         paths,
@@ -84,6 +84,5 @@ export async function scanVaultReminders(config: VaultToolsConfig, scope: NoteSc
         parseErrors: results.flatMap(({ parseErrors }) => parseErrors),
         scannedFiles: paths.length,
         readErrors,
-        walkErrors: walk.errors,
     };
 }
