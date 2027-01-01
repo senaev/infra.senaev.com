@@ -213,6 +213,15 @@ victoria-metrics-k8s-stack:
       nodeSelector:
         vps: senaev-madrid
 
+  # k3s runs these inside the k3s server process, so there are no pods to scrape, and the
+  # chart's "down" alerts would always fire.
+  kubeControllerManager:
+    enabled: false
+  kubeScheduler:
+    enabled: false
+  kubeEtcd:
+    enabled: false
+
   kube-state-metrics:
     enabled: true
     nodeSelector:
