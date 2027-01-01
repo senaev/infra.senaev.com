@@ -363,6 +363,7 @@ describe('buildYearGrid', () => {
 describe('checkCalendarEntries and buildReminderCalendar with habits', () => {
     const habit = {
         notePath: 'health/Gym.md',
+        person: 'senaev',
         property: 'gym',
         section: 'morning' as const,
         label: 'Gym',

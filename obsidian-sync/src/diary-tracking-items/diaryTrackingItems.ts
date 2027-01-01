@@ -54,6 +54,11 @@ export async function readDiaryTrackingItemsState({
     const items: DiaryTrackingItemState[] = [];
 
     for (const item of readTrackingItems(source)) {
+        // The message of the default person shows only their items.
+        if (item.person !== DIARY_TRACKING_DEFAULT_PERSON) {
+            continue;
+        }
+
         const value = readDiaryTrackingValue(item, frontmatter);
 
         // `undefined`: the item was not expected that day.

@@ -9,6 +9,7 @@ import { createDailyNoteEditorExtension } from './dailyNoteEditorExtension';
 import { registerDefinitionStore } from './definitionStore';
 import { hasDiaryScore, readDiaryScores } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { createDailyReminderList } from '../reminders/createDailyReminderList';
 import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
@@ -87,8 +88,13 @@ export function registerDailyNoteWidgets(plugin: Plugin, index: VaultRemindersIn
 			if (leaf.view instanceof MarkdownView) getEditorView(leaf.view)?.dispatch({});
 		}
 	};
-	const scores = registerDefinitionStore(plugin, 'diary score', hasDiaryScore, readDiaryScores, onDefinitionsChange);
-	const checks = registerDefinitionStore(plugin, 'diary check', hasDiaryCheck, readDiaryChecks, onDefinitionsChange);
+	// The daily note shows only the items of the default person; the items of other people are set in their chats.
+	const readOwnScores: typeof readDiaryScores = (notes, onInvalid) => readDiaryScores(notes, onInvalid)
+		.filter(({ person }) => person === DIARY_TRACKING_DEFAULT_PERSON);
+	const readOwnChecks: typeof readDiaryChecks = (notes, onInvalid) => readDiaryChecks(notes, onInvalid)
+		.filter(({ person }) => person === DIARY_TRACKING_DEFAULT_PERSON);
+	const scores = registerDefinitionStore(plugin, 'diary score', hasDiaryScore, readOwnScores, onDefinitionsChange);
+	const checks = registerDefinitionStore(plugin, 'diary check', hasDiaryCheck, readOwnChecks, onDefinitionsChange);
 	const definitions: DailyDefinitions = { scores, checks };
 
 	// Live Preview / Source mode: rendered via CodeMirror block widgets.

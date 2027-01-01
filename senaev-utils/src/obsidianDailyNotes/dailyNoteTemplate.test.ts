@@ -193,6 +193,36 @@ describe('properties of a new daily note', () => {
         expect(definesContent).toBe(true);
     });
 
+    it('have a value of each person of a note, the people in the order of the note', () => {
+        const daily = renderDailyNote('2026-12-13', {
+            notes: [
+                {
+                    path: 'habits/Walk.md',
+                    frontmatter: {
+                        diary_check: 'walk',
+                        'diary_tracking-section': 'day',
+                        'diary_tracking-people': [
+                            'wife',
+                            'senaev',
+                        ],
+                    },
+                },
+                {
+                    path: 'scores/Feel.md',
+                    frontmatter: {
+                        diary_score: 'how_i_feel',
+                        'diary_tracking-people': [
+                            'senaev',
+                            'wife',
+                        ],
+                    },
+                },
+            ],
+        });
+
+        expect(daily).toBe('---\ndiary_check-wife-walk:\ndiary_check-senaev-walk:\ndiary_score-senaev-how_i_feel:\ndiary_score-wife-how_i_feel:\n---\n');
+    });
+
     it('have a day habit only on the days of its schedule, between morning and evening', () => {
         const withDayHabit = [
             ...notes,

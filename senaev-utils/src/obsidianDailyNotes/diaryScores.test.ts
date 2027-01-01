@@ -37,16 +37,76 @@ describe('readDiaryScores', () => {
         expect(metrics).toEqual([
             {
                 notePath: 'habits/Mood.md',
+                person: 'senaev',
                 property: 'diary_score-senaev-mood',
                 higherIsBetter: true,
             },
             {
                 notePath: 'habits/Sleep.md',
+                person: 'senaev',
                 property: 'diary_score-senaev-sleep',
                 higherIsBetter: true,
             },
         ]);
         expect(invalid).toEqual([]);
+    });
+
+    it('defines a metric for each person of the note, and reports a people setting that is not a list of distinct names', () => {
+        const invalid: string[][] = [];
+        const metrics = readDiaryScores([
+            {
+                path: 'habits/Mood.md',
+                frontmatter: {
+                    diary_score: 'mood',
+                    'diary_tracking-people': [
+                        'senaev',
+                        'wife',
+                    ],
+                    'diary_score-higher_is_better': false,
+                },
+            },
+            ...[
+                [],
+                'senaev',
+                [
+                    'senaev',
+                    'senaev',
+                ],
+                ['two words'],
+            ].map((people, index) => {
+                return {
+                    path: `habits/Bad ${index}.md`,
+                    frontmatter: {
+                        diary_score: `bad_${index}`,
+                        'diary_tracking-people': people,
+                    },
+                };
+            }),
+        ], (path, property) => invalid.push([
+            path,
+            property,
+        ]));
+
+        expect(metrics).toEqual([
+            {
+                notePath: 'habits/Mood.md',
+                person: 'senaev',
+                property: 'diary_score-senaev-mood',
+                higherIsBetter: false,
+            },
+            {
+                notePath: 'habits/Mood.md',
+                person: 'wife',
+                property: 'diary_score-wife-mood',
+                higherIsBetter: false,
+            },
+        ]);
+        const expectedInvalid = Array.from({ length: 4 }, (_, index) => [
+            `habits/Bad ${index}.md`,
+            'diary_tracking-people',
+        ]);
+
+        expect(invalid).toEqual(expectedInvalid);
     });
 
     it('sorts by order, then by path, and reads the direction of the scale', () => {
@@ -160,12 +220,14 @@ describe('readDiaryScores', () => {
 describe('diaryScoresOfNote', () => {
     const feel = {
         notePath: 'Feel.md',
+        person: 'senaev',
         property: 'diary_score-senaev-how_i_feel',
         higherIsBetter: true,
     };
     const stress = {
         ...feel,
         notePath: 'Stress.md',
+        person: 'senaev',
         property: 'diary_score-senaev-stress',
     };
 
@@ -207,6 +269,7 @@ describe('diaryScoresOfNote', () => {
 describe('readDiaryScoreValue', () => {
     const metric = {
         notePath: 'Mood.md',
+        person: 'senaev',
         property: 'mood',
         higherIsBetter: true,
     };
@@ -247,6 +310,7 @@ describe('readDiaryScoreValue', () => {
 describe('diaryScoreValueQuality', () => {
     const better = {
         notePath: 'Mood.md',
+        person: 'senaev',
         property: 'mood',
         higherIsBetter: true,
     };

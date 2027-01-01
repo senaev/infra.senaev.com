@@ -4,10 +4,12 @@ import { isNumber } from '../types/Number/Number';
 import { isBoolean } from '../types/Boolean';
 import { hasOwnProperty } from '../utils/Object/hasOwnProperty/hasOwnProperty';
 import type { JsonObject } from '../types/Object/JsonObject';
+import { isNonEmptyArray } from '../utils/Array/isNonEmptyArray/isNonEmptyArray';
 
 import type { ReminderNote } from './dailyReminders';
 import {
-    DIARY_TRACKING_DEFAULT_PERSON, DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY, diaryTrackingValueProperty,
+    DIARY_TRACKING_DEFAULT_PERSON, DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY,
+    DIARY_TRACKING_PEOPLE_PROPERTY as PEOPLE_PROPERTY, diaryTrackingValueProperty,
 } from './diaryTrackingSettings';
 
 /**
@@ -16,6 +18,7 @@ import {
  * ```yaml
  * diary_score: how_i_feel   # the name: the daily note keeps it in `diary_score-senaev-how_i_feel`
  * diary_tracking-order: 10  # optional: lower first, then the metrics without an order
+ * diary_tracking-people: [senaev]  # optional: the people who have it, the default person without it
  * diary_score-higher_is_better: false   # optional, true by default
  * ```
  *
@@ -26,6 +29,8 @@ import {
 export type DiaryScore = {
     /** The vault path of the note that defines the metric. */
     notePath: string;
+    /** One of the people of the note: a note of two people defines a metric for each. */
+    person: string;
     /** The frontmatter property of the daily note that keeps the value, e.g. `diary_score-senaev-how_i_feel`. */
     property: string;
     higherIsBetter: boolean;
@@ -47,6 +52,28 @@ const DIARY_NAME = /^[\p{L}\p{N}][\p{L}\p{N}_]*$/u;
 /** Whether `value` can be the name of a check, a score or a person: see `DIARY_NAME`. */
 export function isDiaryName(value: unknown): value is string {
     return isString(value) && DIARY_NAME.test(value);
+}
+
+/**
+ * The people of the item that a note defines: its `diary_tracking-people`, or the default person
+ * without it. `undefined` when the setting is not a list of distinct names.
+ */
+export function readDiaryTrackingPeople(frontmatter: ReminderNote['frontmatter']): string[] | undefined {
+    const people = frontmatter[PEOPLE_PROPERTY];
+
+    if (isMissing(people)) {
+        return [DIARY_TRACKING_DEFAULT_PERSON];
+    }
+
+    if (!isNonEmptyArray(people) || !people.every(isDiaryName)) {
+        return undefined;
+    }
+
+    if (new Set(people).size !== people.length) {
+        return undefined;
+    }
+
+    return people;
 }
 
 /** The frontmatter property of the daily note for the score `name` of `person`: `diary_score-senaev-how_i_feel`. */
@@ -100,9 +127,21 @@ export function readDiaryScores(
             continue;
         }
 
-        const property = diaryScoreProperty(DIARY_TRACKING_DEFAULT_PERSON, name);
+        const people = readDiaryTrackingPeople(frontmatter);
 
-        if (properties.has(property)) {
+        if (people === undefined) {
+            onInvalidMetric(path, PEOPLE_PROPERTY);
+            continue;
+        }
+
+        const personProperties = people.map((person) => {
+            return {
+                person,
+                property: diaryScoreProperty(person, name),
+            };
+        });
+
+        if (personProperties.some(({ property }) => properties.has(property))) {
             onInvalidMetric(path, METRIC_PROPERTY);
             continue;
         }
@@ -121,15 +160,18 @@ export function readDiaryScores(
             continue;
         }
 
-        properties.add(property);
-        metrics.push({
-            metric: {
-                notePath: path,
-                property,
-                higherIsBetter: higherIsBetter !== false,
-            },
-            order: isNumber(order) ? order : Infinity,
-        });
+        for (const { person, property } of personProperties) {
+            properties.add(property);
+            metrics.push({
+                metric: {
+                    notePath: path,
+                    person,
+                    property,
+                    higherIsBetter: higherIsBetter !== false,
+                },
+                order: isNumber(order) ? order : Infinity,
+            });
+        }
     }
 
     // A stable sort keeps the path order among metrics with the same order.
