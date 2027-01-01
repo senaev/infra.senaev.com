@@ -220,7 +220,11 @@ async function syncVaultOnce(device: ClientDevice, server: SyncApi): Promise<Rel
         await syncState.writeLastHandledChange(lastChange);
     }
 
-    return isRepeatNeeded ? 'repeat_now' : unfinishedPlans.map(({ path }) => path);
+    if (isRepeatNeeded) {
+        return 'repeat_now';
+    }
+
+    return unfinishedPlans.map(({ path }) => path);
 }
 
 /** One sync of the whole vault. Returns the paths that it could not finish. They stay for the next one. */

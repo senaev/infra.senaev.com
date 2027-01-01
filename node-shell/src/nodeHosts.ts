@@ -47,13 +47,15 @@ async function listClusterNodes(): Promise<string[]> {
 }
 
 function hostTarget(host: string): HostTarget {
-    return host === NODE_SHELL_LOCAL_HOST
-        ? { kind: 'local' }
-        : {
-            kind: 'ssh',
-            // root: the commands run in system units of systemd.
-            destination: `root@${host}`,
-        };
+    if (host === NODE_SHELL_LOCAL_HOST) {
+        return { kind: 'local' };
+    }
+
+    return {
+        kind: 'ssh',
+        // root: the commands run in system units of systemd.
+        destination: `root@${host}`,
+    };
 }
 
 /** `undefined` for a host that is not a cluster node; rejects when the node list cannot be read. */
@@ -68,5 +70,9 @@ export async function resolveHost(host: string): Promise<HostTarget | undefined>
 
     const isClusterNode = (await listClusterNodes()).includes(host);
 
-    return isClusterNode ? hostTarget(host) : undefined;
+    if (isClusterNode) {
+        return hostTarget(host);
+    }
+
+    return undefined;
 }

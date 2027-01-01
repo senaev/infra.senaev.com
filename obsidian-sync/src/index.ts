@@ -42,10 +42,9 @@ async function main(): Promise<void> {
 
     subscribeShutdown(() => background.close());
 
-    const files = store.createFileManagerForSource('sync');
     const diskChecks = startDiskChecks({
         index,
-        files,
+        store,
         metrics,
     });
 

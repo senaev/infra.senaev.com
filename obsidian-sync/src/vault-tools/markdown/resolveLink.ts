@@ -61,12 +61,14 @@ export function createLinkIndex(files: readonly string[], aliasesByNote: Readonl
 function fileNameForms(target: string): string[] {
     const lower = target.toLowerCase();
 
-    return lower.endsWith('.md')
-        ? [lower]
-        : [
-            lower,
-            `${lower}.md`,
-        ];
+    if (lower.endsWith('.md')) {
+        return [lower];
+    }
+
+    return [
+        lower,
+        `${lower}.md`,
+    ];
 }
 
 function fromCandidates(candidates: readonly string[] | undefined): LinkResolution | null {
@@ -74,15 +76,17 @@ function fromCandidates(candidates: readonly string[] | undefined): LinkResoluti
         return null;
     }
 
-    return candidates.length === 1
-        ? {
+    if (candidates.length === 1) {
+        return {
             status: 'resolved',
             path: candidates[0] as string,
-        }
-        : {
-            status: 'ambiguous',
-            candidates: [...candidates].sort(),
         };
+    }
+
+    return {
+        status: 'ambiguous',
+        candidates: [...candidates].sort(),
+    };
 }
 
 function resolveRelative(index: LinkIndex, sourcePath: string, target: string): LinkResolution | null {
@@ -190,10 +194,12 @@ export function resolveLink(index: LinkIndex, sourcePath: string, link: Extracte
 
     const aliasCandidates = index.byLowerAlias.get(lowerTarget);
 
-    return aliasCandidates === undefined
-        ? { status: 'unresolved' }
-        : {
-            status: 'alias',
-            candidates: [...aliasCandidates].sort(),
-        };
+    if (aliasCandidates === undefined) {
+        return { status: 'unresolved' };
+    }
+
+    return {
+        status: 'alias',
+        candidates: [...aliasCandidates].sort(),
+    };
 }

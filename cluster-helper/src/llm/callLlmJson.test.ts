@@ -26,9 +26,11 @@ function buildProvider(name: string) {
         requestJson: vi.fn<LlmProvider['requestJson']>(() => {
             const content = contentByProvider[name];
 
-            return content instanceof Error || content === undefined
-                ? Promise.reject(content ?? new Error('no answer'))
-                : Promise.resolve(content);
+            if (content instanceof Error || content === undefined) {
+                return Promise.reject(content ?? new Error('no answer'));
+            }
+
+            return Promise.resolve(content);
         }),
     };
 }

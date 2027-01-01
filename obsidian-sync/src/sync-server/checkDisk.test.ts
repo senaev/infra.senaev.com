@@ -4,6 +4,7 @@ import {
 
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { hashContent } from 'senaev-utils/src/files/contentHash';
+import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
@@ -12,7 +13,7 @@ import {
 import { VaultStore } from '../vault-store/VaultStore';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
-import { checkDisk, type DiskCheckType } from './checkDisk';
+import { checkDisk } from './checkDisk';
 import type { DiskDifference } from './findDiskDifferences';
 import { ServerIndex } from './ServerIndex';
 
@@ -38,9 +39,8 @@ describe('checkDisk', () => {
         }).createFileManagerForSource('sync');
     }
 
-    function check(type: DiskCheckType, files = createFiles()): Promise<DiskDifference[]> {
+    function check(files = createFiles()): Promise<DiskDifference[]> {
         return checkDisk({
-            type,
             index,
             files,
             execution: createCommandExecution(),
@@ -78,7 +78,7 @@ describe('checkDisk', () => {
         const emptyFolder = vault.path('empty');
 
         await mkdir(emptyFolder);
-        await check('full');
+        await check();
     });
 
     afterEach(async () => {
@@ -99,72 +99,56 @@ describe('checkDisk', () => {
         });
     });
 
-    it('H5: finds other contents with the same size and time only in a full check', async () => {
+    it('H5: finds other contents with the same size and time', async () => {
         await writeNote('two', TIME);
-        await check('quick');
 
-        const namesAfterQuickCheck = getEntryNames();
-
-        await check('full');
-
-        const namesAfterFullCheck = getEntryNames();
-        const oldHash = hashContent('one');
-        const newHash = hashContent('two');
-
-        expect(namesAfterQuickCheck['note.md']).toBe(oldHash);
-        expect(namesAfterFullCheck['note.md']).toBe(newHash);
-    });
-
-    it('reads only the changed files in a quick check', async () => {
-        const files = createFiles();
-        const readPart = vi.spyOn(files, 'readPart');
-        const newTime = new Date('2026-01-02T03:04:06Z');
-
-        await writeNote('two', newTime);
-
-        const differences = await check('quick', files);
+        const differences = await check();
         const differentPaths = differences.map(({ path }) => path);
         const names = getEntryNames();
-        const readPaths = readPart.mock.calls.map(([{ path }]) => path);
         const newHash = hashContent('two');
 
-        expect(names['note.md']).toBe(newHash);
-        expect(readPaths).toEqual(['note.md']);
         expect(differentPaths).toEqual(['note.md']);
+        expect(names['note.md']).toBe(newHash);
     });
 
-    it.each<{ type: DiskCheckType; expected: string | undefined; isNewState: boolean }>([
-        {
-            type: 'full',
-            expected: undefined,
-            isNewState: true,
-        },
-        {
-            type: 'quick',
-            expected: 'deleted',
-            isNewState: false,
-        },
-    ])('H2, H14: takes a missing file as $expected in a $type check', async ({
-        type, expected, isNewState,
-    }) => {
+    it('removes a file with a difference from the memory', async () => {
+        const files = createFiles();
+        const read = () => files.readText({
+            path: 'note.md',
+            maxBytes: MAX_FILE_BYTES,
+            execution: createCommandExecution(),
+        });
+
+        await read();
+        await writeNote('two', TIME);
+        const textBeforeCheck = await read();
+
+        await check(files);
+        const textAfterCheck = await read();
+
+        expect(textBeforeCheck).toBe('one');
+        expect(textAfterCheck).toBe('two');
+    });
+
+    it('H2: forgets a missing file and takes a new state ID', async () => {
         const before = index.getLastChange();
         const notePath = vault.path('note.md');
 
         await rm(notePath);
-        await check(type);
+        await check();
 
         const after = index.getLastChange();
         const names = getEntryNames();
 
-        expect(names['note.md']).toBe(expected);
-        expect(after.stateId !== before.stateId).toBe(isNewState);
+        expect(names['note.md']).toBeUndefined();
+        expect(after.stateId).not.toBe(before.stateId);
     });
 
     it('H7: changes nothing when a folder cannot be read', async () => {
         const files = createFiles();
         const before = index.getAllRows();
 
-        vi.spyOn(files, 'listWithStats').mockResolvedValue({
+        vi.spyOn(files, 'listDisk').mockResolvedValue({
             files: [],
             folders: [],
             errors: [
@@ -175,7 +159,7 @@ describe('checkDisk', () => {
             ],
         });
 
-        const checking = check('full', files);
+        const checking = check(files);
 
         await expect(checking).rejects.toThrow('Could not read the folder "folder"');
 
@@ -186,20 +170,20 @@ describe('checkDisk', () => {
 
     it('H9: does not report a file that the service writes during the check', async () => {
         const files = createFiles();
-        const listWithStats = files.listWithStats.bind(files);
+        const listDisk = files.listDisk.bind(files);
         const before = index.getLastChange();
         const row = index.getRow('note.md');
         const notePath = vault.path('note.md');
 
         await rm(notePath);
-        vi.spyOn(files, 'listWithStats').mockImplementationOnce(async (options) => {
-            const result = await listWithStats(options);
+        vi.spyOn(files, 'listDisk').mockImplementationOnce(async (options) => {
+            const result = await listDisk(options);
 
             await writeNote('one', TIME);
 
             return result;
         });
-        await check('full', files);
+        await check(files);
 
         const after = index.getLastChange();
         const rowAfterCheck = index.getRow('note.md');

@@ -147,11 +147,11 @@ async function resolveRequestedPaths(config: VaultToolsConfig, input: ReadComman
         };
     }
 
-    const walk = await walkVault(config, config.diaryFolder, execution);
+    const files = await walkVault(config, config.diaryFolder, execution);
 
     return {
         isDiaryRange: true,
-        paths: walk.files.filter((path) => isInDiaryRange(config, input, path)),
+        paths: files.filter((path) => isInDiaryRange(config, input, path)),
     };
 }
 

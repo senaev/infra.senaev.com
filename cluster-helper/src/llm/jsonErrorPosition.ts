@@ -8,5 +8,9 @@ export function jsonErrorPosition(error: unknown): string | undefined {
     const message = stringifyUnknownError(error);
     const start = message.indexOf('at position ');
 
-    return start === -1 ? undefined : message.slice(start);
+    if (start === -1) {
+        return undefined;
+    }
+
+    return message.slice(start);
 }

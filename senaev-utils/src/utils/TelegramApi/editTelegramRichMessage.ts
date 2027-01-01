@@ -42,5 +42,9 @@ export async function editTelegramRichMessage({
         onRateLimited,
     });
 
-    return result.status === 'ok' ? 'updated' : 'unchanged';
+    if (result.status === 'ok') {
+        return 'updated';
+    }
+
+    return 'unchanged';
 }

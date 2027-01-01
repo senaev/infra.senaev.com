@@ -15,7 +15,11 @@ const DEFINITION_DESTINATION = /^(\[[^\]]*\]:[ \t]*)(<[^>\n]*>|\S+)/;
 const INLINE_DESTINATION = /\]\([ \t]*(<[^>\n]*>|[^\s)]+)/g;
 
 function withoutNoteExtension(path: string): string {
-    return path.endsWith(NOTE_EXTENSION) ? path.slice(0, -NOTE_EXTENSION.length) : path;
+    if (path.endsWith(NOTE_EXTENSION)) {
+        return path.slice(0, -NOTE_EXTENSION.length);
+    }
+
+    return path;
 }
 
 /** The shortest form first, as Obsidian writes it: the name, then the path, then the path from the vault root. */
@@ -130,9 +134,11 @@ export function pointsRelativelyAt(sourcePath: string, link: ExtractedLink, targ
  * index of the vault after the change. `null` when the link cannot be rewritten safely.
  */
 export function rewriteLinkTarget(index: LinkIndex, sourcePath: string, link: ExtractedLink, targetPath: string): TextEdit | null {
-    return link.kind === 'wikilink'
-        ? rewriteWikilink(index, sourcePath, link, targetPath)
-        : rewriteMarkdownLink(sourcePath, link, targetPath);
+    if (link.kind === 'wikilink') {
+        return rewriteWikilink(index, sourcePath, link, targetPath);
+    }
+
+    return rewriteMarkdownLink(sourcePath, link, targetPath);
 }
 
 /** Applies edits that do not overlap; they are applied from the end, so the offsets stay valid. */

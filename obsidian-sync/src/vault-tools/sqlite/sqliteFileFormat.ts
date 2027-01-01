@@ -22,7 +22,11 @@ function isCompressed(path: string): boolean {
 
 /** The content to save at `path` for a database image. */
 export async function packSqliteImage(path: string, image: Uint8Array): Promise<Uint8Array> {
-    return isCompressed(path) ? await gzipAsync(image) : image;
+    if (isCompressed(path)) {
+        return await gzipAsync(image);
+    }
+
+    return image;
 }
 
 /** The database image in the content of the file at `path`. */

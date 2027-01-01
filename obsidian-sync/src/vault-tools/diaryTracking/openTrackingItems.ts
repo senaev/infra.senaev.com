@@ -44,7 +44,11 @@ async function readDailyFrontmatter(config: VaultToolsConfig, path: string, exec
             execution,
         });
 
-        return content === undefined ? undefined : parseNoteFrontmatter(content) ?? undefined;
+        if (content === undefined) {
+            return undefined;
+        }
+
+        return parseNoteFrontmatter(content) ?? undefined;
     } catch {
         execution.throwIfAborted();
         logger.warn({ path }, 'Could not read frontmatter for diary tracking');

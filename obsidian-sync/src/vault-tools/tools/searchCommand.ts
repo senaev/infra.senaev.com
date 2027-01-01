@@ -153,8 +153,8 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
         ...input,
         patterns: queries.map((query) => compileTextQuery(query, input.wholeWord)),
     };
-    const walk = await walkVault(config, scope.folder, execution);
-    const paths = walk.files.filter((path) => isNotePath(config, path) && matchesNoteScope(config, scope, path));
+    const files = await walkVault(config, scope.folder, execution);
+    const paths = files.filter((path) => isNotePath(config, path) && matchesNoteScope(config, scope, path));
     const { results, errors: readErrors } = await readNotes({
         config,
         paths,
@@ -162,12 +162,14 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
             const fileMatch = await searchNote(path, content, options, execution);
             const diaryDate = getDiaryDate(config, path);
 
-            return fileMatch === null || diaryDate === null
-                ? fileMatch
-                : {
-                    ...fileMatch,
-                    diaryDate,
-                };
+            if (fileMatch === null || diaryDate === null) {
+                return fileMatch;
+            }
+
+            return {
+                ...fileMatch,
+                diaryDate,
+            };
         },
         execution,
     });
@@ -191,10 +193,9 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
         limit,
         nextOffset,
         truncated: nextOffset !== null || page.some((file) => file.omittedMatches > 0),
-        complete: walk.errors.length === 0 && readErrors.length === 0,
+        complete: readErrors.length === 0,
         readErrorCount: readErrors.length,
         readErrors: readErrors.slice(0, MAX_REPORTED_ERRORS),
-        walkErrors: walk.errors.slice(0, MAX_REPORTED_ERRORS),
         files: page,
     };
 }

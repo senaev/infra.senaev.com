@@ -54,7 +54,11 @@ function chooseTarget({
 
     if (mustNewerWin && local.type === 'file' && server.type === 'file') {
         // The default settings of a new vault are newer than the real ones.
-        return isInSettingsFolder(path) || server.modifiedAt > local.modifiedAt ? server : local;
+        if (isInSettingsFolder(path) || server.modifiedAt > local.modifiedAt) {
+            return server;
+        }
+
+        return local;
     }
 
     // After a loss, an old device can bring back an old version. So another version is a conflict, not a newer one.
@@ -65,7 +69,11 @@ function chooseTarget({
         return server;
     }
 
-    return server.type === 'deleted' ? local : null;
+    if (server.type === 'deleted') {
+        return local;
+    }
+
+    return null;
 }
 
 function isAlreadySynced({
@@ -164,7 +172,11 @@ function getPhase({
         return PHASES.deleteFolders;
     }
 
-    return target?.type === 'deleted' ? PHASES.deleteFiles : PHASES.writeFiles;
+    if (target?.type === 'deleted') {
+        return PHASES.deleteFiles;
+    }
+
+    return PHASES.writeFiles;
 }
 
 export type ClientVaultEntries = {

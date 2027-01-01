@@ -12,7 +12,7 @@ export type SpeakerSegment = TimeRange & { speaker: number };
 /** A word or a sentence of the speech-to-text result. */
 export type TimedText = TimeRange & { text: string };
 
-export function shiftTimedText(items: readonly TimedText[], offset: Seconds): TimedText[] {
+export function shiftTimedText<T extends TimedText>(items: readonly T[], offset: Seconds): T[] {
     return items.map((item) => {
         return {
             ...item,

@@ -97,6 +97,14 @@ workspace pods' dropped capabilities and seccomp.
      with `CHOWN` alone hands the ACME store, and the exporter's folder, to that uid on each start.
 5. [ ] **The rest of the root containers and `DirectoryOrCreate`:** non-root UIDs, dropped
    capabilities, `type: Directory` for paths that must exist.
+   - [ ] `type: Directory` for the data of single services: obsidian-sync (vault and sync state),
+     n8n, Prowlarr, cluster-helper, ClickHouse logs and MinIO (off). A missing folder now stops
+     the pod (`hostPath type check failed`) instead of starting it on an empty one: on a new node
+     or cluster, create the folder, or restore it from a backup, first. `DirectoryOrCreate`
+     stays where the service makes the folder itself or it holds only a cache: Traefik's ACME
+     store, the Hysteria export, the Fluent Bit and OpenTelemetry buffers, `/var/run/cdi`. The
+     LLM workspace folders are decided separately.
+   - [ ] Non-root, one service at a time: the linuxserver images, ClickHouse.
 6. [ ] **Node level** (sensitive nodes: ask first, one node at a time): `nosuid,nodev` on the
    filesystems behind hostPaths; `device_ownership_from_security_context` in containerd, so the GPU
    device in Jellyfin is not owned by group `root`; consider user namespaces (`hostUsers: false`).

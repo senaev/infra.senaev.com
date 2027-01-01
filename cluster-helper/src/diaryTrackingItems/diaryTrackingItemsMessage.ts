@@ -110,7 +110,11 @@ function setItemText(item: DiaryTrackingItemState): string {
     const label = item.name.replace(LEADING_EMOJI, '');
 
     if (item.kind === 'check') {
-        return item.value === true ? `✅ ${label}` : `❌ ${label}`;
+        if (item.value === true) {
+            return `✅ ${label}`;
+        }
+
+        return `❌ ${label}`;
     }
 
     return `✅ ${label}: ${item.value}/${DIARY_SCORE_MAX}`;
@@ -176,7 +180,11 @@ export function formatDiaryTrackingValue(value: DiaryTrackingValue): string {
 
     const answer = CHECK_VALUES.find((button) => button.value === value);
 
-    return answer === undefined ? `✅ ${value}` : answer.text;
+    if (answer === undefined) {
+        return `✅ ${value}`;
+    }
+
+    return answer.text;
 }
 
 function formatExplanation(explanation: DiaryTrackingItemExplanation): string {
@@ -244,7 +252,11 @@ export function isDiaryTrackingItemButton(data: string | undefined): data is str
 export function diaryTrackingItemButtonDate(data: string): DateString | undefined {
     const [date] = data.slice(DIARY_TRACKING_ITEM_CALLBACK_PREFIX.length).split(':');
 
-    return isDateString(date) ? date : undefined;
+    if (isDateString(date)) {
+        return date;
+    }
+
+    return undefined;
 }
 
 /** The pressed button of a diary tracking items message, or `undefined` for another or a malformed button. */

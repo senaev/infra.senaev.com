@@ -45,7 +45,11 @@ function parseRequestId(body: unknown): string | undefined {
 
     const { requestId } = body;
 
-    return isString(requestId) && isNodeShellExecutionId(requestId) ? requestId : undefined;
+    if (isString(requestId) && isNodeShellExecutionId(requestId)) {
+        return requestId;
+    }
+
+    return undefined;
 }
 
 /**

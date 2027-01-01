@@ -20,7 +20,7 @@ export async function findFileByName({
     name: string;
     execution: CommandExecution;
 }): Promise<RelativePath> {
-    const { files: paths } = await files.list({
+    const { files: foundFiles } = await files.list({
         folder,
         filters: {
             includeFolder,
@@ -28,7 +28,7 @@ export async function findFileByName({
         },
         execution,
     });
-    const [path] = paths.sort();
+    const [path] = foundFiles.map((file) => file.path).sort();
 
     if (path === undefined) {
         throw new CommandError('not_found', `There is no file called "${name}" in "${folder}"`);

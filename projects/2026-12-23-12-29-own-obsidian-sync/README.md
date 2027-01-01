@@ -3,8 +3,7 @@
 - [ ] Replace Obsidian Sync with our own server in `obsidian-sync` and a client in the Senaev Personal Tools plugin.
 
 **Status:** all devices use our sync since 2026-12-31, and stage 7 is in progress. `ob` is removed from the service
-(7.1), so the sections about the time while `ob` runs describe the past. The rules that are left of it stay in
-the code until 7.3. Every case that the engine must handle is in
+(7.1), so the sections about the time while `ob` runs describe the past. Every case that the engine must handle is in
 [2026-12-26-20-17-sync-scenarios.md](2026-12-26-20-17-sync-scenarios.md). The owner's answers are in [2026-12-23-12-29-questions.md](2026-12-23-12-29-questions.md).
 
 **Start here:** [how the sync works](../../senaev-utils/src/obsidianSync/README.md), a short description next to the
@@ -165,14 +164,15 @@ It could not start earlier: `ob` was another program and did not take our locks.
 
 ### Memory cache, inside the store
 
-This is the final state. While `ob` runs, the stricter rules of the next section apply.
+Works this way since step 7.3b. [While `ob` ran](#while-ob-still-runs), the rules were stricter.
 
 1. **Read:** if the file is in memory, return it. Otherwise read the disk, keep it, return it.
 2. **Write:** compare with the current contents, as in a read. If nothing changed, do not write.
    Otherwise write the disk first (atomically), then the memory, and only then answer. So a crash
    never loses a write that was confirmed.
 3. **A file leaves memory one day after its last read or write.** Each use restarts the day. A
-   restart of the container empties the cache, and it fills again on use.
+   restart of the container empties the cache, and it fills again on use. A file leaves it at once when the
+   [check of the disk](#the-disk-is-compared-with-the-index) finds a difference in it.
 4. **Memory limit: 256 MB** in total; over it, the least recently used files leave first. A file over
    10 MB is streamed from the disk and never cached. The whole vault is 70 MB, so in practice only
    the one-day rule works; the limit protects the node, because file size is now unlimited.
@@ -187,10 +187,13 @@ file. Then a list, a search by name, `stat` and the file counts do not read the 
 
 It is a separate class, not a part of the cache of the contents (`VaultFileMemoryCache`). A file can leave
 that cache at any time and is read again, but a tree without one file is wrong. So the tree is always
-complete: it has no age and no limit. It is filled at start by the comparison of the disk with the index
-(3.1), and each write updates it.
+complete: it has no age and no limit. It is made from the index, which already has every synced file: each write
+updates the index, and the check of the disk corrects it. After a change of the index the tree is made again, in
+about 15 ms. So there is no second copy that could differ from the index.
 
 ### While `ob` still runs
+
+Not valid any more, kept as the reason for the steps 7.1–7.3.
 
 `ob` and our sync work in `/vault` in parallel until the last device has moved, so the memory cannot be
 trusted for long. Until then:
@@ -233,8 +236,9 @@ a small change.
 After `ob` is gone, only the store writes to `/vault`, so every difference is an incident. The contents are
 compared by hash:
 
-- all files at start and once an hour (the interval is set after a measurement on hetzner);
-- one file each time it is read from the disk.
+- all files at start and once an hour: it takes 10–15 seconds on hetzner;
+- one file each time it is read from the disk. When it differs or is missing, the check of all files starts at once
+  and handles the difference.
 
 | Difference | What the server does |
 | --- | --- |
@@ -251,14 +255,6 @@ compared by hash:
 - An error while reading the disk is not a missing file: the check stops and changes nothing.
 - A file at a deleted path is always accepted as a new one, also when the service stopped between the two steps of the
   deletion. So a deletion can be undone by a crash, but a file that the user restored is never deleted.
-
-**While `ob` runs,** it changes files directly, so differences are normal: they are logged and there is no
-alert. A file that disappears while the service runs is a deletion by `ob`. A file that is missing at start
-is lost, because `ob` runs only inside this container. There is no check at each read: the scan every 5 seconds finds
-the same. `ob` starts only after the first full check, and there is no full check every hour.
-
-A file that `ob` deletes less than 5 seconds before the service stops is taken as lost at the next start, so a device would
-send it back. This ends with `ob`. Until 3.2a, the same is true for the deletions by the service itself.
 
 ### Protocol
 
@@ -527,15 +523,20 @@ Stage 6, old versions and their restore, is dropped (decided by the owner on 202
 - [x] 7.1 Remove `ob`, `OBSIDIAN_AUTH_TOKEN` and `OBSIDIAN_VAULT_NAME`. Raise the file size alert to 10 MB.
 - [x] 7.2 [Reading locks the file too](#locks-for-reading-inside-the-store), shared between readers, and the comparison of a file
   before and after the reading is deleted. Before 7.3: a wrong copy in the memory would then stay for a day.
-- [ ] 7.3 Raise the memory time to one day, let writes use the memory, remove the 5-second scan, and
-  turn on the hourly check of the disk, the check of a file at each read from the disk (H8), and their alert.
-- [ ] 7.4 Keep the file tree in memory, and use it for lists, `stat` and the file counts.
-- [ ] 7.5 The owner cancels the subscription (not a pull request).
+- [x] 7.3 The memory and the checks of the disk without `ob`:
+  - [x] 7.3a The check of the whole disk every hour, with its alert, instead of the scan every 5 seconds.
+  - [x] 7.3b Files stay in memory for one day, and writes use the memory. A file with a difference leaves the memory.
+  - [x] 7.3c The check of a file at each read from the disk (H8), with the same alert.
+- [x] 7.4 [Keep the file tree in memory](#file-tree-in-memory-inside-the-store):
+  - [x] 7.4a The tree, used for `stat` and the list of one folder.
+  - [x] 7.4b Lists at any depth, the search by name and the file counts.
+- [x] 7.5 The owner cancels the subscription (not a pull request).
 
 ## Risks
 
-- **An old copy in memory** would be served and then written over a newer file. So while `ob` runs, a
-  file stays in memory for 1 second and a write never trusts the memory. One day starts only in 7.3.
+- **An old copy in memory** would be served and then written over a newer file. Only the service writes to `/vault`,
+  so this needs an edit by hand on the node. The hourly check finds it and raises the alert, but a write before the check
+  overwrites the edit.
 - **Two syncs write to `/vault` during stage 5.** A mass deletion by one would reach the devices of the
   other. The way back is the Git backup. A restore from it is not tested in this project.
 - **A deletion on a device is always trusted.** If a device loses files without the user, they are deleted

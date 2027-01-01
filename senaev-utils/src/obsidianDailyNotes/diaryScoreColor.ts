@@ -91,11 +91,19 @@ function formatHex(rgb: Rgb): string {
 }
 
 function toLinear(channel: number): number {
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    if (channel <= 0.04045) {
+        return channel / 12.92;
+    }
+
+    return ((channel + 0.055) / 1.055) ** 2.4;
 }
 
 function fromLinear(channel: number): number {
-    return channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055;
+    if (channel <= 0.0031308) {
+        return channel * 12.92;
+    }
+
+    return 1.055 * channel ** (1 / 2.4) - 0.055;
 }
 
 function relativeLuminance(rgb: Rgb): number {

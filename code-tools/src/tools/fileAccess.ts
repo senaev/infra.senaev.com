@@ -19,7 +19,11 @@ export function normalizeAbsolutePath(input: string, field: string): string {
 
     const normalized = posix.normalize(input);
 
-    return normalized.length > 1 ? normalized.replace(/\/+$/, '') : normalized;
+    if (normalized.length > 1) {
+        return normalized.replace(/\/+$/, '');
+    }
+
+    return normalized;
 }
 
 async function statOrNotFound(path: string, what: string, execution: CommandExecution) {

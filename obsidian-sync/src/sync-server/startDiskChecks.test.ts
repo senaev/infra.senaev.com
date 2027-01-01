@@ -22,28 +22,36 @@ vi.mock('../logger', () => {
 });
 
 const checkDiskMock = vi.mocked(checkDisk);
+const HOUR = 3_600_000;
 
 describe('startDiskChecks', () => {
     let index: ServerIndex;
     let metrics: SyncMetrics;
+    let findDifference: VoidFunction;
 
     function start() {
+        const store = createTestVaultStore('/vault');
+
+        vi.spyOn(store, 'onDiskDifference').mockImplementation((listener) => {
+            findDifference = listener;
+
+            return () => {
+                findDifference = () => {};
+            };
+        });
+
         return startDiskChecks({
             index,
             metrics,
-            files: createTestVaultStore('/vault').createFileManagerForSource('sync'),
+            store,
         });
-    }
-
-    function getCheckTypes() {
-        return checkDiskMock.mock.calls.map(([{ type }]) => type);
     }
 
     beforeEach(() => {
         vi.useFakeTimers({
             toFake: [
-                'setInterval',
-                'clearInterval',
+                'setTimeout',
+                'clearTimeout',
             ],
         });
         checkDiskMock.mockReset();
@@ -57,37 +65,47 @@ describe('startDiskChecks', () => {
         vi.useRealTimers();
     });
 
-    it('makes one full check, and then a quick one every 5 seconds until it is closed', async () => {
+    it('checks the disk at once and then every hour, until it is closed', async () => {
         const checks = start();
 
-        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.advanceTimersByTimeAsync(HOUR - 1);
+        expect(checkDiskMock).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(checkDiskMock).toHaveBeenCalledTimes(2);
+
         await checks.close();
-        await vi.advanceTimersByTimeAsync(10_000);
-
-        const types = getCheckTypes();
-
-        expect(types).toEqual([
-            'full',
-            'quick',
-            'quick',
-        ]);
+        await vi.advanceTimersByTimeAsync(HOUR);
+        expect(checkDiskMock).toHaveBeenCalledTimes(2);
     });
 
-    it('repeats the full check until it succeeds', async () => {
+    it('H8: checks the disk at once when a feature finds a difference, and then again every hour', async () => {
+        const checks = start();
+
+        await vi.advanceTimersByTimeAsync(1000);
+        findDifference();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(checkDiskMock).toHaveBeenCalledTimes(2);
+
+        await vi.advanceTimersByTimeAsync(HOUR - 1);
+        expect(checkDiskMock).toHaveBeenCalledTimes(2);
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(checkDiskMock).toHaveBeenCalledTimes(3);
+        await checks.close();
+    });
+
+    it('tries again 5 seconds after a failure', async () => {
         checkDiskMock.mockRejectedValueOnce(new Error('Broken disk'));
 
         const checks = start();
 
-        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(checkDiskMock).toHaveBeenCalledTimes(2);
+
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(checkDiskMock).toHaveBeenCalledTimes(2);
         await checks.close();
-
-        const types = getCheckTypes();
-
-        expect(types).toEqual([
-            'full',
-            'full',
-            'quick',
-        ]);
     });
 
     it('counts the checks and the differences by kind', async () => {
@@ -120,29 +138,26 @@ describe('startDiskChecks', () => {
         const text = await metrics.render();
         const lines = text.split('\n');
         const expectedLines = expect.arrayContaining([
-            'obsidian_sync_disk_checks_total{type="full",result="failed"} 1',
-            'obsidian_sync_disk_checks_total{type="full",result="done"} 1',
-            'obsidian_sync_disk_checks_total{type="quick",result="done"} 1',
-            'obsidian_sync_disk_differences_total{check="full",kind="missing"} 1',
-            'obsidian_sync_disk_differences_total{check="full",kind="new"} 2',
+            'obsidian_sync_disk_checks_total{result="failed"} 1',
+            'obsidian_sync_disk_checks_total{result="done"} 1',
+            'obsidian_sync_disk_differences_total{kind="missing"} 1',
+            'obsidian_sync_disk_differences_total{kind="new"} 2',
         ]);
 
         expect(lines).toEqual(expectedLines);
         expect(text).not.toContain('private');
     });
 
-    it('does not start a check while another one runs, and aborts and awaits it when it closes', async () => {
+    it('does not start a check while another one runs, and aborts it when it closes', async () => {
         checkDiskMock.mockImplementation(({ execution: { signal } }) => new Promise((_resolve, reject) => {
             signal.addEventListener('abort', () => reject(new Error('Aborted')), { once: true });
         }));
 
         const checks = start();
 
-        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.advanceTimersByTimeAsync(HOUR);
         await checks.close();
 
-        const types = getCheckTypes();
-
-        expect(types).toEqual(['full']);
+        expect(checkDiskMock).toHaveBeenCalledTimes(1);
     });
 });

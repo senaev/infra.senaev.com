@@ -13,7 +13,7 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { checkDisk, type DiskCheckType } from '../sync-server/checkDisk';
+import { checkDisk } from '../sync-server/checkDisk';
 import type { DiskDifference } from '../sync-server/findDiskDifferences';
 import { ServerIndex } from '../sync-server/ServerIndex';
 import { createSyncMetrics, type SyncMetrics } from '../sync-server/syncMetrics';
@@ -365,9 +365,8 @@ describe('/obsidian-sync/files', () => {
     let metrics: SyncMetrics;
     let server: FastifyInstance;
 
-    function check(type: DiskCheckType): Promise<DiskDifference[]> {
+    function check(): Promise<DiskDifference[]> {
         return checkDisk({
-            type,
             index,
             files,
             execution: createCommandExecution(),
@@ -458,7 +457,11 @@ describe('/obsidian-sync/files', () => {
             return 'nothing';
         }
 
-        return stats.isDirectory() ? 'folder' : 'file';
+        if (stats.isDirectory()) {
+            return 'folder';
+        }
+
+        return 'file';
     }
 
     function get(query: Record<string, string>) {
@@ -478,7 +481,7 @@ describe('/obsidian-sync/files', () => {
             root: vault.root,
             index,
         }).createFileManagerForSource('sync');
-        await check('full');
+        await check();
         metrics = createSyncMetrics();
         server = Fastify();
         registerSyncRoutes(server, {
@@ -686,7 +689,7 @@ describe('/obsidian-sync/files', () => {
         }, '⬆️ Uploaded by a device');
 
         // The disk must have the same time, otherwise it would look like a change by another program.
-        await check('quick');
+        await check();
         const { version } = index.getLastChange();
 
         expect(version).toBe(2);
@@ -720,10 +723,7 @@ describe('/obsidian-sync/files', () => {
     });
 
     it('saves a file again at the path of a deleted one', async () => {
-        const notePath = vault.path('note.md');
-
-        await rm(notePath);
-        await check('quick');
+        await remove('note.md');
 
         const response = await put({ replacedVersion: '2' }, 'new');
         const result = response.json<SyncWriteResponse>();

@@ -50,7 +50,11 @@ export function formatDurationMinutes(durationMs: number): string {
         return `${minutes} min`;
     }
 
-    return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+    if (minutes === 0) {
+        return `${hours} h`;
+    }
+
+    return `${hours} h ${minutes} min`;
 }
 
 type PendingReport =

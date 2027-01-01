@@ -105,15 +105,17 @@ export async function readDiaryTrackingItemsState({
 }
 
 function parseExplanation(kind: DiaryTrackingItem['kind'], content: string): DiaryTrackingItemExplanation {
-    return kind === 'check'
-        ? {
+    if (kind === 'check') {
+        return {
             kind,
             ...parseDiaryCheckExplanation(content),
-        }
-        : {
-            kind,
-            ...parseDiaryScoreExplanation(content),
         };
+    }
+
+    return {
+        kind,
+        ...parseDiaryScoreExplanation(content),
+    };
 }
 
 /** The explanation in the note that defines the check or score with this id. */

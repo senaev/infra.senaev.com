@@ -67,7 +67,11 @@ const ALERT_SEVERITIES = {
 function getStringField(record: object, key: string): string | null {
     const value = (record as JsonObject)[key];
 
-    return isString(value) && value !== '' ? value : null;
+    if (isString(value) && value !== '') {
+        return value;
+    }
+
+    return null;
 }
 
 /** One `Name: value` line, or null when the alert has no such value. */

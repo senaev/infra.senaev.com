@@ -1,5 +1,7 @@
-import { rm, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 
+import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
@@ -80,8 +82,11 @@ function notePath(date: DateString): string {
 /** Writes the daily note of `date` again, so its modification time changes. */
 async function write(date: DateString, content: string): Promise<void> {
     const absolutePath = notePath(date);
+    const relativePath = dailyNotePath(date);
 
     await writeFile(absolutePath, content, 'utf8');
+    vault?.config.files.forgetContents([relativePath]);
+    await vault?.saveDiskToIndex();
 }
 
 function change(date: DateString): Promise<void> {
@@ -292,10 +297,18 @@ describe('watchDiaryTrackingItemsMessages', () => {
 
     it('stops watching a deleted daily note', async () => {
         const { track } = await startWatch({});
-        const absolutePath = notePath(TODAY);
 
         track(TODAY);
-        await rm(absolutePath);
+        await vault?.config.files.write({
+            writes: [
+                {
+                    operation: 'remove',
+                    path: dailyNotePath(TODAY),
+                    expectedHash: hashContent(NOTE_WITHOUT_MESSAGE),
+                },
+            ],
+            execution: createCommandExecution(),
+        });
         await polls(1);
         await change(TODAY);
         await polls(1);

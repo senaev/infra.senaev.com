@@ -7,7 +7,10 @@ import { parallelsLimitPromise } from 'senaev-utils/src/utils/parallelsLimitProm
 
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-import type { PathError } from './walkVault';
+export type PathError = {
+    path: RelativePath;
+    message: string;
+};
 
 /** How many notes are read at once. */
 const PARALLEL_READS = 32 as PositiveInteger;

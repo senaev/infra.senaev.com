@@ -82,7 +82,7 @@ describe('formatDailyOverview', () => {
         const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         const joined = [
-            '## 🔔 Доброе утро субботы, 29 ноября',
+            '## 🔔 Суббота, 29 ноября',
             '',
             '### Сегодня',
             '',
@@ -92,8 +92,6 @@ describe('formatDailyOverview', () => {
             '### Завтра',
             '',
             '• 💃 **Mother\'s Day**',
-            '',
-            'Хорошего дня, ваш Умный Папа ❤️',
         ].join('\n');
 
         expect(text).toBe(joined);
@@ -131,7 +129,6 @@ describe('formatDailyOverview', () => {
             '• 📅 **с 22:15 Night train**',
             '### Завтра',
             '• 📅 **до 07:40 Night train**',
-            'Хорошего дня',
         ].join('\n\n');
 
         expect(text).toContain(joined);
@@ -141,7 +138,7 @@ describe('formatDailyOverview', () => {
         const overviewResult = overview([], []);
         const text = formatDailyOverview(overviewResult, null);
 
-        expect(text).toContain('29 ноября\n\nНе удалось загрузить семейный календарь 😔\n\nХорошего дня');
+        expect(text).toBe('## 🔔 Суббота, 29 ноября\n\nНе удалось загрузить семейный календарь 😔');
     });
 
     it('words a death anniversary and falls back to the type name for an unknown type', () => {
@@ -186,15 +183,8 @@ describe('formatDailyOverview', () => {
     it('says so when both days are empty', () => {
         const overviewResult = overview([], []);
         const formattedDailyOverview = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
-        const joined = [
-            '## 🔔 Доброе утро субботы, 29 ноября',
-            '',
-            'Сегодня и завтра событий нет 🤷‍♂️',
-            '',
-            'Хорошего дня, ваш Умный Папа ❤️',
-        ].join('\n');
 
-        expect(formattedDailyOverview).toBe(joined);
+        expect(formattedDailyOverview).toBe('## 🔔 Суббота, 29 ноября\n\nСегодня и завтра событий нет 🤷‍♂️');
     });
 
     it('names the day by the date it is given, whatever the local time zone', () => {
@@ -209,38 +199,7 @@ describe('formatDailyOverview', () => {
             },
         }, NO_FAMILY_EVENTS);
 
-        expect(text).toContain('## 🔔 Доброе утро пятницы, 1 января\n');
-    });
-
-    it('puts every weekday in the genitive case', () => {
-        const headers = [
-            '2026-01-04',
-            '2026-01-05',
-            '2026-01-06',
-            '2026-01-07',
-            '2026-01-08',
-            '2026-01-09',
-            '2026-01-10',
-        ].map((date) => formatDailyOverview({
-            today: {
-                date,
-                milestones: [],
-            },
-            tomorrow: {
-                date,
-                milestones: [],
-            },
-        }, NO_FAMILY_EVENTS).split('\n')[0]);
-
-        expect(headers).toEqual([
-            '## 🔔 Доброе утро воскресенья, 4 января',
-            '## 🔔 Доброе утро понедельника, 5 января',
-            '## 🔔 Доброе утро вторника, 6 января',
-            '## 🔔 Доброе утро среды, 7 января',
-            '## 🔔 Доброе утро четверга, 8 января',
-            '## 🔔 Доброе утро пятницы, 9 января',
-            '## 🔔 Доброе утро субботы, 10 января',
-        ]);
+        expect(text).toContain('## 🔔 Пятница, 1 января\n');
     });
 
     it('breaks every @username with a word joiner, so Telegram does not link it', () => {

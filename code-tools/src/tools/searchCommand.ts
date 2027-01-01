@@ -44,7 +44,11 @@ function shortenLine(text: string, matchStart: number): string {
 }
 
 function readText(value: unknown): string | null {
-    return isObjectOrArray(value) && isString(value.text) ? value.text : null;
+    if (isObjectOrArray(value) && isString(value.text)) {
+        return value.text;
+    }
+
+    return null;
 }
 
 /** Groups ripgrep's `--json` events by file. Paths that are not valid UTF-8 are skipped. */

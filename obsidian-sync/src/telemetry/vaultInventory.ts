@@ -3,8 +3,6 @@ import { posix } from 'node:path';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isNameAllowedOnDevices } from 'senaev-utils/src/obsidianSync/isNameAllowedOnDevices';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
-import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
-import type { WalkDirectoryError } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
@@ -88,7 +86,11 @@ function fileType(path: RelativePath): string {
         return 'no_extension';
     }
 
-    return KNOWN_TYPES.has(extension) ? extension : 'other';
+    if (KNOWN_TYPES.has(extension)) {
+        return extension;
+    }
+
+    return 'other';
 }
 
 /** The bigger file wins; equal sizes go to the path that sorts first, so the result does not depend on the scan order. */
@@ -100,18 +102,8 @@ function isLarger(candidate: VaultFileStat, current: VaultFileStat | null): bool
     return candidate.bytes === current.bytes && candidate.path.localeCompare(current.path) < 0;
 }
 
-/** Only a folder that was removed during the scan may be missing from the counts. */
-function throwUnlessRemoved({ path, error }: WalkDirectoryError): void {
-    if (!isNotFoundError(error)) {
-        throw new Error(`Could not read the folder "${path}"`, { cause: error });
-    }
-}
-
-/** Reads metadata only. */
-export async function scanVaultInventory(files: Pick<VaultFileManager, 'listWithStats'>): Promise<VaultInventory> {
-    const {
-        files: listedFiles, folders, errors,
-    } = await files.listWithStats({
+export async function scanVaultInventory(files: Pick<VaultFileManager, 'list'>): Promise<VaultInventory> {
+    const { files: listedFiles, folders } = await files.list({
         folder: '',
         filters: {
             includeFolder: isContentFolder,
@@ -119,8 +111,6 @@ export async function scanVaultInventory(files: Pick<VaultFileManager, 'listWith
         },
         execution: createCommandExecution(),
     });
-
-    errors.forEach(throwUnlessRemoved);
 
     const paths = [
         ...folders,

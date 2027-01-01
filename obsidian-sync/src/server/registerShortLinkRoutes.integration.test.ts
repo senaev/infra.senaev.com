@@ -7,7 +7,6 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
-import { MILLISECONDS_IN_SECOND } from 'senaev-utils/src/types/Time/const';
 import Fastify, { type FastifyInstance } from 'fastify';
 
 import { SHORT_LINKS_FILE_PATH } from '../vaultPaths';
@@ -25,15 +24,6 @@ let databasePath: string;
 let server: FastifyInstance;
 
 beforeEach(async () => {
-    vi.useFakeTimers({
-        toFake: [
-            'performance',
-            'setTimeout',
-            'clearTimeout',
-        ],
-    });
-    // The fake clock starts at 0, which lru-cache takes for "no start time".
-    vi.advanceTimersByTime(1);
     vault = await createTestVault({});
     databasePath = vault.path(SHORT_LINKS_FILE_PATH);
     server = Fastify({
@@ -46,7 +36,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-    vi.useRealTimers();
     await server.close();
     await vault.remove();
 });
@@ -59,6 +48,8 @@ async function writeDatabase(link: { id: string; url: string }) {
 
     await mkdir(folder, { recursive: true });
     await writeFile(databasePath, image);
+    vault.config.files.forgetContents([SHORT_LINKS_FILE_PATH]);
+    await vault.saveDiskToIndex();
 }
 
 async function resolve(id: string) {
@@ -67,7 +58,11 @@ async function resolve(id: string) {
         url: `/short_links/${id}`,
     });
 
-    return response.statusCode === 200 ? response.json<{ url: string }>().url : response.statusCode;
+    if (response.statusCode === 200) {
+        return response.json<{ url: string }>().url;
+    }
+
+    return response.statusCode;
 }
 
 async function create(link: string) {
@@ -143,8 +138,7 @@ describe('short link routes', () => {
         const later = new Date('2099-01-01T00:00:00Z');
 
         await utimes(databasePath, later, later);
-        // The vault store keeps the old contents in memory for one second.
-        vi.advanceTimersByTime(2 * MILLISECONDS_IN_SECOND);
+        await vault.saveDiskToIndex();
         const newUrl = await resolve('a1');
 
         expect(oldUrl).toBe('https://example.com/old');

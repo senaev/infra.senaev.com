@@ -21,11 +21,19 @@ type Operation = (content: string) => string | Promise<string>;
 
 /** Appended text always starts on a new line; a blank line before it is up to the caller. */
 function joinOnNewLine(before: string, text: string): string {
-    return before === '' || before.endsWith('\n') ? `${before}${text}` : `${before}\n${text}`;
+    if (before === '' || before.endsWith('\n')) {
+        return `${before}${text}`;
+    }
+
+    return `${before}\n${text}`;
 }
 
 function withTrailingNewline(text: string): string {
-    return text.endsWith('\n') ? text : `${text}\n`;
+    if (text.endsWith('\n')) {
+        return text;
+    }
+
+    return `${text}\n`;
 }
 
 function append({ text, section }: Extract<PatchOperation, { type: 'append' }>): Operation {

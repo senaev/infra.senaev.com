@@ -87,7 +87,11 @@ export function replaceLine(content: string, line: number, lines: readonly strin
 }
 
 export function getLine(content: string, line: number): string | undefined {
-    return line >= 1 && line <= countLines(content) ? content.split('\n')[line - 1] : undefined;
+    if (line >= 1 && line <= countLines(content)) {
+        return content.split('\n')[line - 1];
+    }
+
+    return undefined;
 }
 
 /** The reminder at `line` of the written file, in the format the reminder tools return. */

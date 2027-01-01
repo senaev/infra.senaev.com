@@ -4,7 +4,6 @@ import {
     afterEach, expect, it,
 } from 'vitest';
 
-import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 
 import {
@@ -96,9 +95,23 @@ it('ignores hidden folders, trash, dependencies, hidden files, and symlinks', as
 });
 
 it('detects the exact early-warning threshold and escapes metric label values', async () => {
-    const result = await scan({
-        'a"\\\n.csv': Buffer.alloc(OVERSIZE_THRESHOLD_BYTES + 1),
-        'below.csv': Buffer.alloc(OVERSIZE_THRESHOLD_BYTES),
+    const modifiedAt = new Date();
+    const result = await scanVaultInventory({
+        list: () => Promise.resolve({
+            files: [
+                {
+                    path: 'a"\\\n.csv',
+                    size: OVERSIZE_THRESHOLD_BYTES + 1,
+                    modifiedAt,
+                },
+                {
+                    path: 'below.csv',
+                    size: OVERSIZE_THRESHOLD_BYTES,
+                    modifiedAt,
+                },
+            ],
+            folders: [],
+        }),
     });
 
     expect(result.oversizedFiles).toBe(1);
@@ -144,47 +157,6 @@ it('has no metric of forbidden names when all names are allowed', async () => {
     const vaultMetrics = renderVaultMetrics(result);
 
     expect(vaultMetrics).not.toContain('obsidian_vault_forbidden_names{');
-});
-
-it('refuses a missing vault', async () => {
-    const removedVault = await createTestVault({});
-
-    await removedVault.remove();
-    const scanning = scanVaultInventory(removedVault.config.files);
-
-    await expect(scanning).rejects.toMatchObject({ code: 'not_found' });
-});
-
-/** A vault with no files where the folder `notes` could not be read. */
-function filesWithFolderError(code: string): Pick<VaultFileManager, 'listWithStats'> {
-    const error = Object.assign(new Error(code), { code });
-
-    return {
-        listWithStats: () => Promise.resolve({
-            files: [],
-            folders: [],
-            errors: [
-                {
-                    path: 'notes',
-                    error,
-                },
-            ],
-        }),
-    };
-}
-
-it('fails when a folder cannot be read, instead of reporting too few files', async () => {
-    const files = filesWithFolderError('EACCES');
-    const scanning = scanVaultInventory(files);
-
-    await expect(scanning).rejects.toThrow('Could not read the folder "notes"');
-});
-
-it('accepts that a folder was removed during the scan', async () => {
-    const files = filesWithFolderError('ENOENT');
-    const result = await scanVaultInventory(files);
-
-    expect(result.totalFiles).toBe(0);
 });
 
 it('returns no fake largest-file metric for an empty vault', async () => {

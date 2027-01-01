@@ -1,5 +1,55 @@
 # Worklog
 
+## 2027-01-01 — All lists come from the memory (7.4b)
+
+Lists at any depth, the search of a file by name and the file counts use the tree too. Only the check of the disk still
+lists the real files, with `listDisk`.
+
+A list from the memory cannot meet a folder that it cannot read, so the tools have no `walkErrors` in their answers any
+more. Such a folder fails the check of the disk, which has its own metric.
+
+## 2027-01-01 — The file tree in memory (7.4a)
+
+`stat` and the list of one folder do not read the disk any more. The agent changed one point of the plan: the tree is
+made from the index, not filled by its own walk of the disk. The index already has the path, the size and the time of
+every synced file, each write updates it, and the check of the disk corrects it. So the tree cannot differ from it.
+
+Now `stat` and the list of one folder see only synced files. The features did not use others: the tools hide the
+folders with a dot and `node_modules`. A file changed by hand on the node is seen with its new size and time after the
+next check of the disk.
+
+## 2027-01-01 — A file is checked at each read from the disk (7.3c)
+
+When a feature reads a file from the disk and its contents are not the same as in the index, or the file is missing,
+the check of all files starts at once instead of within an hour. The same when a write compares with the disk. A read
+only notices the difference; the full check saves it, logs it and raises the alert. So there is one place that handles
+differences, and other damaged files are found too.
+
+A difference that is found while a full check already runs does not start another one.
+
+## 2026-12-31 — Files stay in memory for one day (7.3b)
+
+A file leaves the memory one day after its last use, not one second after it was read. A write compares with the memory
+too, and reads the disk only when the file is not in memory. When the check of the disk finds a difference in a file,
+the file leaves the memory.
+
+So an edit by another program is overwritten if a write comes before the next check. The two tests that kept such an
+edit in the middle of a move are deleted: only the service writes to the vault, and its writes wait for each other or
+fail. The tests of edits at the same time now save the other edit through the store, as a device does.
+
+## 2026-12-31 — The subscription is cancelled (7.5)
+
+The owner stopped the renewal of the Obsidian Sync subscription, and removed the secrets of `ob` from Vault.
+
+## 2026-12-31 22:15 — The disk is checked every hour, not every 5 seconds (7.3a)
+
+7.3 is split into three parts. In the first one, the service reads all files at start and then every hour. After a
+failed check it tries again in 5 seconds. A missing file is now always lost, never deleted, because the service saves a
+deletion to the index first.
+
+Every difference is an incident now, so it raises an alert. Before this change there were none since 17:06, when `ob`
+stopped syncing the settings.
+
 ## 2026-12-31 21:40 — Reading locks the file too (7.2)
 
 Reads of one file run together; a read and a write of it wait for each other. A second write still fails at once. The

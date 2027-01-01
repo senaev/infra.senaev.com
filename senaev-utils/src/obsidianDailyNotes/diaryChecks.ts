@@ -128,7 +128,11 @@ export function diaryCheckLinkPath(habit: DiaryCheck, day: string): string {
     const target = habit.notePath.replace(/\.md$/iu, '');
     const heading = habit.heading === null ? undefined : expandReminderHeading(habit.heading, day);
 
-    return heading === undefined ? target : `${target}#${heading}`;
+    if (heading === undefined) {
+        return target;
+    }
+
+    return `${target}#${heading}`;
 }
 
 type OrderedHabit = { habit: DiaryCheck; order: number };
@@ -144,7 +148,11 @@ function compareHabits(left: OrderedHabit, right: OrderedHabit): number {
         return bySection;
     }
 
-    return left.order === right.order ? 0 : left.order - right.order;
+    if (left.order === right.order) {
+        return 0;
+    }
+
+    return left.order - right.order;
 }
 
 /** The frontmatter property of the daily note for the check `name`: `call_mom` gives `diary_check-call_mom`. */
@@ -259,7 +267,11 @@ export function readDiaryCheckValue(
 
     const value = frontmatter[habit.property];
 
-    return isBoolean(value) ? value : null;
+    if (isBoolean(value)) {
+        return value;
+    }
+
+    return null;
 }
 
 /** The habits of `section` that a daily note with `frontmatter` has, in their order. */

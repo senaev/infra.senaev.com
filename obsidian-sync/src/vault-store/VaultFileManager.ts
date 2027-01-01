@@ -2,7 +2,7 @@ import type { Stats } from 'node:fs';
 import {
     link, lstat, mkdir, readdir, rmdir, stat, unlink,
 } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
@@ -12,6 +12,7 @@ import {
 } from 'senaev-utils/src/files/rootRelativePath';
 import { withExclusiveFileWrites, withSharedFileRead } from 'senaev-utils/src/files/withExclusiveFileWrite';
 import type { SyncFile } from 'senaev-utils/src/obsidianSync/SyncApi';
+import { isSyncedFile } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
@@ -21,7 +22,7 @@ import { isAlreadyExistsError } from 'senaev-utils/src/utils/Error/isAlreadyExis
 import { isNotFoundError } from 'senaev-utils/src/utils/Error/isNotFoundError/isNotFoundError';
 import { createFileIfNotExists, replaceFileAtomically } from 'senaev-utils/src/utils/fs/atomicFileWrite/atomicFileWrite';
 import {
-    walkDirectory, type WalkDirectoryError, type WalkDirectoryFilters, type WalkDirectoryResult,
+    walkDirectory, type WalkDirectoryError, type WalkDirectoryFilters,
 } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 import { millisecondsSince } from 'senaev-utils/src/utils/timers/millisecondsSince/millisecondsSince';
 
@@ -36,22 +37,14 @@ import {
 import { type FilePart, readFilePart } from './readFilePart';
 import type { VaultFileMemoryCache } from './VaultFileMemoryCache';
 import type {
+    VaultFileList, VaultFileStats, VaultFileTree, VaultFolderEntry, VaultListedFile,
+} from './VaultFileTree';
+import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
 
-export type VaultFileStats = {
-    size: Bytes;
-    modifiedAt: Date;
-};
-
-export type VaultListedFile = VaultFileStats & {
-    path: RelativePath;
+type VaultDiskFile = VaultListedFile & {
     createdAt: Date;
-};
-
-export type VaultFolderEntry = {
-    path: RelativePath;
-    type: 'folder' | 'file';
 };
 
 export type VaultChange = {
@@ -96,16 +89,22 @@ function assertPlainPath(path: RelativePath): void {
 }
 
 function getModificationDate(deviceTimes: VaultDeviceTimes | null): Date | undefined {
-    return deviceTimes === null ? undefined : new Date(deviceTimes.modifiedAt);
+    if (deviceTimes === null) {
+        return undefined;
+    }
+
+    return new Date(deviceTimes.modifiedAt);
 }
 
 function pathsOf(write: VaultWrite): RelativePath[] {
-    return write.operation === 'move'
-        ? [
+    if (write.operation === 'move') {
+        return [
             write.path,
             write.newPath,
-        ]
-        : [write.path];
+        ];
+    }
+
+    return [write.path];
 }
 
 function newPathOf(write: VaultWrite): RelativePath | null {
@@ -113,7 +112,11 @@ function newPathOf(write: VaultWrite): RelativePath | null {
         return write.path;
     }
 
-    return write.operation === 'move' ? write.newPath : null;
+    if (write.operation === 'move') {
+        return write.newPath;
+    }
+
+    return null;
 }
 
 /**
@@ -129,25 +132,31 @@ export class VaultFileManager {
     private readonly source: VaultSource;
     private readonly index: ServerIndex;
     private readonly fileCache: VaultFileMemoryCache;
+    private readonly fileTree: VaultFileTree;
     private readonly metrics: VaultStoreMetrics;
     private readonly notifyChange: (change: VaultChange) => void;
+    private readonly notifyDiskDifference: VoidFunction;
 
     public constructor({
-        root, source, index, fileCache, metrics, notifyChange,
+        root, source, index, fileCache, fileTree, metrics, notifyChange, notifyDiskDifference,
     }: {
         root: AbsolutePath;
         source: VaultSource;
         index: ServerIndex;
         fileCache: VaultFileMemoryCache;
+        fileTree: VaultFileTree;
         metrics: VaultStoreMetrics;
         notifyChange: (change: VaultChange) => void;
+        notifyDiskDifference: VoidFunction;
     }) {
         this.root = root;
         this.source = source;
         this.index = index;
         this.fileCache = fileCache;
+        this.fileTree = fileTree;
         this.metrics = metrics;
         this.notifyChange = notifyChange;
+        this.notifyDiskDifference = notifyDiskDifference;
     }
 
     /**
@@ -196,13 +205,19 @@ export class VaultFileManager {
         const part = await this.readExistingFile({
             path,
             execution,
-            run: (absolutePath) => readFilePart({
-                absolutePath,
-                offset,
-                length,
-                maxBytes,
-                execution,
-            }),
+            run: async (absolutePath) => {
+                const filePart = await readFilePart({
+                    absolutePath,
+                    offset,
+                    length,
+                    maxBytes,
+                    execution,
+                });
+
+                this.compareWithIndex(path, filePart.hash);
+
+                return filePart;
+            },
         });
 
         this.reportDiskRead(part.size, startedAt);
@@ -210,80 +225,60 @@ export class VaultFileManager {
         return part;
     }
 
-    /** Fails with `not_found` when there is no such file. */
+    /** Only for a synced file, without the disk. Fails with `not_found` when there is no such file. */
     public async stat({ path, execution }: FileTarget): Promise<VaultFileStats> {
         assertPlainPath(path);
+        await execution.checkpoint();
+        const stats = this.fileTree.getFileStats(path);
 
-        const { size, mtime } = await this.withExistingFile({
-            path,
-            execution,
-            run: (_absolutePath, stats) => Promise.resolve(stats),
-        });
+        if (stats === null) {
+            throw new CommandError('not_found', 'File does not exist');
+        }
 
-        return {
-            size,
-            modifiedAt: mtime,
-        };
+        return stats;
     }
 
     /**
-     * The files and folders directly in `folder`, in no particular order, without symbolic links.
+     * The synced files and folders directly in `folder`, in no particular order, without the disk.
      * Fails with `not_found` when there is no such folder.
      */
     public async listFolder({ folder, execution }: { folder: RelativePath; execution: CommandExecution }): Promise<VaultFolderEntry[]> {
-        assertPlainPath(folder);
-        const absolutePath = await this.assertFolder({
-            path: folder,
-            execution,
-        });
-        const entries = await readdir(absolutePath, { withFileTypes: true });
+        await this.assertFolderInTree(folder, execution);
 
-        execution.throwIfAborted();
-
-        return entries
-            .filter((entry) => entry.isDirectory() || entry.isFile())
-            .map((entry) => {
-                return {
-                    path: posix.join(folder, entry.name),
-                    type: entry.isDirectory() ? 'folder' : 'file',
-                };
-            });
+        return this.fileTree.listFolder(folder);
     }
 
-    /** Every file below `folder`, at any depth. Fails with `not_found` when there is no such folder. */
+    /**
+     * Every synced file and folder below `folder`, at any depth, without the disk. Fails with `not_found` when there
+     * is no such folder.
+     */
     public async list({
         folder, filters, execution,
     }: {
         folder: RelativePath;
         filters: WalkDirectoryFilters;
         execution: CommandExecution;
-    }): Promise<WalkDirectoryResult> {
-        assertPlainPath(folder);
-        await this.assertFolder({
-            path: folder,
-            execution,
-        });
+    }): Promise<VaultFileList> {
+        await this.assertFolderInTree(folder, execution);
 
-        return walkDirectory(this.root, folder, filters, execution);
+        return this.fileTree.list(folder, filters);
     }
 
-    /** Like `list`, with the size and the times of each file. A file that disappears meanwhile is left out. */
-    public async listWithStats(options: {
-        folder: RelativePath;
+    /** Reads the whole vault from the disk, to compare it with the index. A file that disappears meanwhile is left out. */
+    public async listDisk({ filters, execution }: {
         filters: WalkDirectoryFilters;
         execution: CommandExecution;
-    }): Promise<{ files: VaultListedFile[]; folders: RelativePath[]; errors: WalkDirectoryError[] }> {
+    }): Promise<{ files: VaultDiskFile[]; folders: RelativePath[]; errors: WalkDirectoryError[] }> {
         const {
             files: paths, folders, errors,
-        } = await this.list(options);
-        const files: VaultListedFile[] = [];
+        } = await walkDirectory(this.root, '', filters, execution);
+        const files: VaultDiskFile[] = [];
 
         for (const path of paths) {
-            options.execution.throwIfAborted();
+            execution.throwIfAborted();
             const absolutePath = join(this.root, path);
 
             try {
-                // Not `this.stat`: its check of every folder on the path is slow for thousands of files.
                 const stats = await lstat(absolutePath);
 
                 if (stats.isFile()) {
@@ -324,6 +319,11 @@ export class VaultFileManager {
             execution,
             run,
         });
+    }
+
+    /** For files that another program changed on the disk: the next read of each one reads the disk. */
+    public forgetContents(paths: readonly RelativePath[]): void {
+        paths.forEach((path) => this.fileCache.forget(path));
     }
 
     /**
@@ -440,7 +440,7 @@ export class VaultFileManager {
             });
         } catch (error) {
             // The write could be based on an old copy: the caller must read the disk before a retry.
-            paths.forEach((path) => this.fileCache.forget(path));
+            this.forgetContents(paths);
             throw error;
         }
     }
@@ -453,7 +453,12 @@ export class VaultFileManager {
             path,
             execution,
             run: async (absolutePath) => {
-                const currentBytes = await readFileBytes(absolutePath, execution, maxBytes);
+                const currentBytes = await this.readWholeFile({
+                    path,
+                    absolutePath,
+                    execution,
+                    maxBytes,
+                });
 
                 // Under the lock: after it, these bytes could replace newer ones of a write.
                 this.fileCache.remember(path, currentBytes);
@@ -465,6 +470,27 @@ export class VaultFileManager {
         this.reportDiskRead(bytes.byteLength, startedAt);
 
         return bytes;
+    }
+
+    private async readWholeFile({
+        path, absolutePath, execution, maxBytes,
+    }: FileTarget & { absolutePath: AbsolutePath; maxBytes: Bytes }): Promise<Buffer> {
+        const bytes = await readFileBytes(absolutePath, execution, maxBytes);
+        const hash = hashBytes(bytes);
+
+        this.compareWithIndex(path, hash);
+
+        return bytes;
+    }
+
+    /** `hash` is of the file on the disk, `null` when it is missing. */
+    private compareWithIndex(path: RelativePath, hash: Sha256Hash | null): void {
+        const entry = this.index.getRow(path)?.entry;
+        const expectedHash = entry?.type === 'file' ? entry.hash : null;
+
+        if (hash !== expectedHash && isSyncedFile(path)) {
+            this.notifyDiskDifference();
+        }
     }
 
     /** Like `withExistingFile`, while no other command writes the file. */
@@ -496,6 +522,7 @@ export class VaultFileManager {
         } catch (error) {
             execution.throwIfAborted();
             if (isNotFoundError(error)) {
+                this.compareWithIndex(path, null);
                 throw new CommandError('not_found', 'File does not exist');
             }
 
@@ -503,7 +530,7 @@ export class VaultFileManager {
         }
     }
 
-    /** Always reads the disk: a write based on the memory could overwrite a change by `ob`. */
+    /** Fails with `conflict` when the current contents, from the memory or else from the disk, have another hash. */
     private async readExpectedVersion({
         path, execution, expectedHash,
     }: FileTarget & { expectedHash: string }): Promise<{ absolutePath: AbsolutePath; stats: Stats }> {
@@ -516,7 +543,12 @@ export class VaultFileManager {
                 return {
                     absolutePath: currentPath,
                     stats: currentStats,
-                    bytes: await readFileBytes(currentPath, execution, Infinity),
+                    bytes: this.fileCache.get(path) ?? await this.readWholeFile({
+                        path,
+                        absolutePath: currentPath,
+                        execution,
+                        maxBytes: Infinity,
+                    }),
                 };
             },
         });
@@ -534,7 +566,15 @@ export class VaultFileManager {
         };
     }
 
-    /** `walkDirectory` skips the symbolic links it finds, but follows one in the path of its start folder. */
+    private async assertFolderInTree(folder: RelativePath, execution: CommandExecution): Promise<void> {
+        assertPlainPath(folder);
+        await execution.checkpoint();
+
+        if (!this.fileTree.hasFolder(folder)) {
+            throw new CommandError('not_found', `Folder "${folder}" does not exist`);
+        }
+    }
+
     private async assertFolder({ path, execution }: FileTarget): Promise<AbsolutePath> {
         try {
             const absolutePath = await assertNoSymlinkOnPath({
@@ -808,10 +848,7 @@ export class VaultFileManager {
         }
     }
 
-    /**
-     * `stats` must be of the contents with this `hash`, not read after the write: `ob` can already have
-     * changed the file again, and with its time in the index the quick checks would miss that change.
-     */
+    /** `stats` must be of the contents with this `hash`. */
     private saveToIndex({
         path, hash, stats, deviceTimes,
     }: {

@@ -10,7 +10,7 @@ import { readVaultNotes } from './readVaultNotes';
 
 /** The milestones of `today` and of the day after it, read from the vault. */
 export async function getMilestones(
-    files: Pick<VaultFileManager, 'listWithStats' | 'readText'>,
+    files: Pick<VaultFileManager, 'list' | 'readText'>,
     today: CalendarDay
 ): Promise<ReturnType<typeof collectMilestones>> {
     const config = parseMilestonesConfig(milestonesConfig);
