@@ -55,7 +55,13 @@ export async function walkVault(config: VaultToolsConfig, folder: string, execut
 }
 
 /** The sorted paths of every visible note below `folder`, at any depth. */
-export async function listVisibleNotes(config: VaultToolsConfig, folder: string, execution: CommandExecution): Promise<RelativePath[]> {
+export async function listVisibleNotes({
+    config, folder, execution,
+}: {
+    config: VaultToolsConfig;
+    folder: string;
+    execution: CommandExecution;
+}): Promise<RelativePath[]> {
     const paths = await walkVault(config, folder, execution);
 
     return paths.filter((path) => isNotePath(config, path));

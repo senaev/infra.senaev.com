@@ -152,7 +152,11 @@ export async function searchCommand(config: VaultToolsConfig, input: SearchComma
         ...input,
         patterns: queries.map((query) => compileTextQuery(query, input.wholeWord)),
     };
-    const notes = await listVisibleNotes(config, scope.folder, execution);
+    const notes = await listVisibleNotes({
+        config,
+        folder: scope.folder,
+        execution,
+    });
     const paths = notes.filter((path) => matchesNoteScope(config, scope, path));
     const { results, errors: readErrors } = await readNotes({
         config,

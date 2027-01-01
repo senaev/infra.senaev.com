@@ -19,7 +19,11 @@ export async function findNoteByName({
     name: string;
     execution: CommandExecution;
 }): Promise<RelativePath> {
-    const notes = await listVisibleNotes(config, '', execution);
+    const notes = await listVisibleNotes({
+        config,
+        folder: '',
+        execution,
+    });
     const [
         path,
         ...others

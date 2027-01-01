@@ -12,7 +12,11 @@ import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 /** The notes outside the diary whose frontmatter adds something to a daily note: diary checks and diary scores. */
 export async function readDailyContentSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
-    const paths = await listVisibleNotes(config, '', execution);
+    const paths = await listVisibleNotes({
+        config,
+        folder: '',
+        execution,
+    });
     const notes = await readFrontmatters({
         files: config.files,
         paths: paths.filter((path) => !path.startsWith(`${config.diaryFolder}/`)),
