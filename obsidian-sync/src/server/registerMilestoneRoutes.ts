@@ -10,7 +10,7 @@ const DEFAULT_TIME_ZONE = 'Europe/Madrid';
 
 export function registerMilestoneRoutes(
     server: Pick<FastifyInstance, 'get'>,
-    files: Pick<VaultFileManager, 'list' | 'readText'>
+    files: Pick<VaultFileManager, 'list' | 'readFrontmatter'>
 ): void {
     server.get<{ Querystring: { date?: string } }>('/milestones', async (request, reply) => {
         const { date } = request.query;

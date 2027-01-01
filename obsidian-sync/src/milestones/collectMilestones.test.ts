@@ -4,21 +4,22 @@ import {
     describe, expect, it,
 } from 'vitest';
 
+import type { NoteWithFrontmatter } from '../vault-store/readFrontmatters';
+
 import { parseIsoCalendarDay } from './calendarDay';
-import { collectMilestones, type VaultNote } from './collectMilestones';
+import { collectMilestones } from './collectMilestones';
 import { parseMilestonesConfig } from './milestonesConfig';
 
 const CONFIG = parseMilestonesConfig(milestonesConfig);
 
-function note(path: string, frontmatter: JsonObject): VaultNote {
+function note(path: string, frontmatter: JsonObject): NoteWithFrontmatter {
     return {
         path,
-        basename: (path.split('/').pop() ?? '').replace(/\.md$/, ''),
         frontmatter,
     };
 }
 
-function milestonesOn(notes: VaultNote[], isoDay: string, invalidRules: string[] = []) {
+function milestonesOn(notes: NoteWithFrontmatter[], isoDay: string, invalidRules: string[] = []) {
     const today = parseIsoCalendarDay(isoDay);
 
     if (!today) {
@@ -30,7 +31,7 @@ function milestonesOn(notes: VaultNote[], isoDay: string, invalidRules: string[]
     });
 }
 
-function summaryOn(notes: VaultNote[], isoDay: string): { today: string[]; tomorrow: string[] } {
+function summaryOn(notes: NoteWithFrontmatter[], isoDay: string): { today: string[]; tomorrow: string[] } {
     const { today, tomorrow } = milestonesOn(notes, isoDay);
 
     const summarize = (day: typeof today) => day.milestones.map(({
