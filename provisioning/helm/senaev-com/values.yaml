@@ -159,7 +159,7 @@ transcriber:
   enabled: true
   vps: senaev-madrid
   # 2 GiB of uploads, queued ones included (MAX_STORED_UPLOAD_BYTES in transcriber/src/index.ts),
-  # and the running transcription: a ChatGPT file of up to 500 MiB and its audio, about 330 MiB.
+  # and the running transcription: a ChatGPT file of up to 500 MiB and its audio, about 45 MB.
   workSizeLimit: 3Gi
 
 obsidianSync:

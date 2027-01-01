@@ -100,15 +100,15 @@ async function launchTranscription({
 export function registerToolRoutes(
     server: Pick<FastifyInstance, 'addHook' | 'post'>,
     {
-        config, uploads, mcpDomain, logger,
+        config, mcpDomain, logger,
     }: {
         config: TranscriberConfig;
-        uploads: Pick<UploadStore, 'create' | 'claim' | 'release'>;
         mcpDomain: string;
         logger: FastifyBaseLogger;
     }
 ): void {
-    // One queued transcription at a time: speaker separation takes the CPU of the node.
+    // One queued transcription at a time: the disk budget holds the files of one, and all of them
+    // share the free Gemini limit.
     const service = createManagedToolService({
         backend: 'transcriber',
         logger,
@@ -118,6 +118,8 @@ export function registerToolRoutes(
     });
 
     server.addHook('onClose', () => service.close());
+
+    const { uploads } = config;
 
     server.post<{ Params: { tool: string }; Body: unknown }>(`${TRANSCRIBER_TOOLS_PATH}/:tool`, async (request, reply) => {
         const { tool: name } = request.params;

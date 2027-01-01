@@ -5,11 +5,10 @@ import { isFiniteNumber } from 'senaev-utils/src/types/Number/FiniteNumber';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
+import { abortableTimeout } from 'senaev-utils/src/utils/Abort/abortableTimeout/abortableTimeout';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 
-import { readApiErrorMessage } from './readApiErrorMessage';
 import type { TimedText } from './timedText';
-import { waitBeforeRetry as wait } from './waitBeforeRetry';
 
 const INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 // When one model answers a server error, such as 503 "high demand", the next try uses the other:
@@ -29,8 +28,11 @@ const OFFSET_PATTERN = /^\d+(\.\d+)?s$/;
 // The free tier answers 429 with "Please retry in 17s" in the message.
 const RETRY_IN_PATTERN = /retry in (\d+(\.\d+)?)s/;
 
-/** A word with its punctuation, and the voice that Gemini heard, such as "spk:0", in its part. */
-export type SpeakerWord = TimedText & { speaker: string };
+/** A voice as Gemini labels it, such as "spk:0": counted anew in each request. */
+export type VoiceLabel = string;
+
+/** A word with its punctuation, and the voice that Gemini heard in its part. */
+export type SpeakerWord = TimedText & { speaker: VoiceLabel };
 
 function readOffset(value: unknown): Seconds | undefined {
     if (isString(value) && OFFSET_PATTERN.test(value)) {
@@ -81,6 +83,15 @@ export function parseInteractionWords(body: unknown): SpeakerWord[] {
     return annotations.flatMap(readWord);
 }
 
+/** The models take turns: each retry after a failure uses the other one. */
+function modelOfTry(failureRetries: number): (typeof MODELS)[number] {
+    if (failureRetries % 2 === 0) {
+        return MODELS[0];
+    }
+
+    return MODELS[1];
+}
+
 /** 10, 20 and 40 seconds, then a minute for each further retry. */
 function failureWaitSeconds(retry: number): Seconds {
     return Math.min(5 * 2 ** retry, MAX_FAILURE_WAIT_SECONDS);
@@ -94,6 +105,89 @@ function readRateLimitWaitSeconds(message: string): Seconds {
     }
 
     return DEFAULT_RATE_LIMIT_WAIT_SECONDS;
+}
+
+/** The message of an error body shaped `{ error: { message } }`, as Gemini answers; '' otherwise. */
+function readErrorMessage(body: unknown): string {
+    if (isObject(body) && isObject(body.error) && isString(body.error.message)) {
+        return body.error.message;
+    }
+
+    return '';
+}
+
+type Answer =
+    | { kind: 'ok'; body: unknown }
+    | { kind: 'error'; status: number; message: string }
+    | { kind: 'unreachable'; reason: string };
+
+async function sendRequest({
+    model, data, language, apiKey, execution,
+}: {
+    model: string;
+    /** The audio in base64. */
+    data: string;
+    language: ISOLang | undefined;
+    apiKey: string;
+    execution: CommandExecution;
+}): Promise<Answer> {
+    try {
+        const response = await fetch(INTERACTIONS_URL, {
+            method: 'POST',
+            headers: {
+                'content-type': 'application/json',
+                'x-goog-api-key': apiKey,
+            },
+            body: JSON.stringify({
+                model,
+                input: [
+                    {
+                        type: 'audio',
+                        data,
+                        mime_type: 'audio/ogg',
+                    },
+                ],
+                generation_config: {
+                    transcription_config: {
+                        ...language !== undefined && { language_codes: [language] },
+                        mode: {
+                            type: 'verbatim',
+                            diarization_mode: 'speaker',
+                            timestamp_granularities: ['word'],
+                        },
+                    },
+                },
+            }),
+            signal: AbortSignal.any([
+                execution.signal,
+                AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+            ]),
+        });
+
+        // Read here too, so a connection that drops while the body arrives is retried.
+        if (response.ok) {
+            return {
+                kind: 'ok',
+                body: await response.json(),
+            };
+        }
+
+        // The body of an error answer may be no JSON at all; its status is enough then.
+        const body: unknown = await response.json().catch(() => undefined);
+
+        return {
+            kind: 'error',
+            status: response.status,
+            message: readErrorMessage(body),
+        };
+    } catch (error) {
+        execution.throwIfAborted();
+
+        return {
+            kind: 'unreachable',
+            reason: error instanceof Error ? error.name : 'error',
+        };
+    }
 }
 
 /**
@@ -113,85 +207,50 @@ export async function transcribeWithGemini({
     const data = audio.toString('base64');
     let rateLimitWaits = 0;
     let failureRetries = 0;
+    const wait = async (seconds: Seconds) => {
+        await abortableTimeout(seconds * 1000, execution.signal);
+        execution.throwIfAborted();
+    };
 
     for (;;) {
-        const model = MODELS[failureRetries % MODELS.length];
-        let response: Response;
-        let body: unknown;
+        const model = modelOfTry(failureRetries);
+        const answer = await sendRequest({
+            model,
+            data,
+            language,
+            apiKey,
+            execution,
+        });
 
-        try {
-            response = await fetch(INTERACTIONS_URL, {
-                method: 'POST',
-                headers: {
-                    'content-type': 'application/json',
-                    'x-goog-api-key': apiKey,
-                },
-                body: JSON.stringify({
-                    model,
-                    input: [
-                        {
-                            type: 'audio',
-                            data,
-                            mime_type: 'audio/ogg',
-                        },
-                    ],
-                    generation_config: {
-                        transcription_config: {
-                            ...language !== undefined && { language_codes: [language] },
-                            mode: {
-                                type: 'verbatim',
-                                diarization_mode: 'speaker',
-                                timestamp_granularities: ['word'],
-                            },
-                        },
-                    },
-                }),
-                signal: AbortSignal.any([
-                    execution.signal,
-                    AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-                ]),
-            });
-            // Read here too, so a connection that drops while the body arrives is retried. The body
-            // of an error answer may be no JSON at all; its status is enough then.
-            body = response.ok ? await response.json() : await response.json().catch(() => undefined);
-        } catch (error) {
-            execution.throwIfAborted();
-            if (failureRetries >= MAX_FAILURE_RETRIES) {
-                throw new CommandError('command_failed', 'Gemini could not be reached');
-            }
-
-            failureRetries += 1;
-            execution.log('stderr', `Gemini could not be reached (${error instanceof Error ? error.name : 'error'}); retrying\n`);
-            const backoffSeconds = failureWaitSeconds(failureRetries);
-
-            await wait(backoffSeconds, execution);
-            continue;
+        if (answer.kind === 'ok') {
+            return parseInteractionWords(answer.body);
         }
 
-        if (response.ok) {
-            return parseInteractionWords(body);
-        }
-
-        const message = readApiErrorMessage(body);
-
-        if (response.status === 429 && rateLimitWaits < MAX_RATE_LIMIT_WAITS) {
-            const seconds = readRateLimitWaitSeconds(message);
+        if (answer.kind === 'error' && answer.status === 429 && rateLimitWaits < MAX_RATE_LIMIT_WAITS) {
+            const seconds = readRateLimitWaitSeconds(answer.message);
 
             rateLimitWaits += 1;
             execution.log('stdout', `Waiting ${seconds} s for the free Gemini limit\n`);
-            await wait(seconds, execution);
+            await wait(seconds);
             continue;
         }
 
-        if (response.status >= 500 && failureRetries < MAX_FAILURE_RETRIES) {
+        const problem = answer.kind === 'unreachable'
+            ? `could not be reached (${answer.reason})`
+            : `answered HTTP ${answer.status}`;
+        const isRetried = answer.kind === 'unreachable' || answer.status >= 500;
+
+        if (isRetried && failureRetries < MAX_FAILURE_RETRIES) {
             failureRetries += 1;
-            execution.log('stderr', `${model} answered HTTP ${response.status}; retrying with ${MODELS[failureRetries % MODELS.length]}\n`);
+            execution.log('stderr', `${model} ${problem}; retrying with ${modelOfTry(failureRetries)}\n`);
             const backoffSeconds = failureWaitSeconds(failureRetries);
 
-            await wait(backoffSeconds, execution);
+            await wait(backoffSeconds);
             continue;
         }
 
-        throw new CommandError('command_failed', `Gemini answered HTTP ${response.status}${message === '' ? '' : `: ${message}`}`);
+        const details = answer.kind === 'error' && answer.message !== '' ? `: ${answer.message}` : '';
+
+        throw new CommandError('command_failed', `Gemini ${problem}${details}`);
     }
 }

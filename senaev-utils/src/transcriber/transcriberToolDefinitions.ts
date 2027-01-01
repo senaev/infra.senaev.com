@@ -47,7 +47,7 @@ const TRANSCRIBER_TOOL_DEFINITIONS: Record<TranscriberCommandName, ToolDefinitio
             `Transcribes the speech of an audio or video file of up to ${MAX_AUDIO_HOURS} hours as a dialogue with speaker labels.`,
             'Pass exactly one of uploadId (from create_upload) or file (a file attached in ChatGPT).',
             'The result has transcript, one turn per line: "[hh:mm:ss] Speaker 1: text". Speaker numbers follow the order in which the voices first speak; they are not names.',
-            'Also returns speakerCount, durationSeconds and language.',
+            'Also returns speakerCount and durationSeconds.',
             'It takes a few minutes for a 1-hour recording, and longer when the free Gemini models are busy or their limits are reached.',
             'Usually returns an operation handle at once: poll transcriber-operation_status, then read transcriber-operation_result. Its logs show the progress.',
             createManagedToolDescription({
