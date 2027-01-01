@@ -21,7 +21,10 @@ const MODELS = [
 const REQUEST_TIMEOUT_MS: Milliseconds = 5 * 60 * 1000;
 const DEFAULT_RATE_LIMIT_WAIT_SECONDS: Seconds = 60;
 const MAX_RATE_LIMIT_WAITS = 20;
-const MAX_FAILURE_RETRIES = 4;
+// Both models answer 503 "high demand" for minutes at a time: the retries wait about 6 minutes in
+// all, at most a minute each.
+const MAX_FAILURE_RETRIES = 8;
+const MAX_FAILURE_WAIT_SECONDS: Seconds = 60;
 const OFFSET_PATTERN = /^\d+(\.\d+)?s$/;
 // The free tier answers 429 with "Please retry in 17s" in the message.
 const RETRY_IN_PATTERN = /retry in (\d+(\.\d+)?)s/;
@@ -76,6 +79,11 @@ export function parseInteractionWords(body: unknown): SpeakerWord[] {
     const annotations = contents.flatMap((content: unknown) => isObject(content) && Array.isArray(content.annotations) ? content.annotations : []);
 
     return annotations.flatMap(readWord);
+}
+
+/** 10, 20 and 40 seconds, then a minute for each further retry. */
+function failureWaitSeconds(retry: number): Seconds {
+    return Math.min(5 * 2 ** retry, MAX_FAILURE_WAIT_SECONDS);
 }
 
 function readRateLimitWaitSeconds(message: string): Seconds {
@@ -154,7 +162,9 @@ export async function transcribeWithGemini({
 
             failureRetries += 1;
             execution.log('stderr', `Gemini could not be reached (${error instanceof Error ? error.name : 'error'}); retrying\n`);
-            await wait(5 * 2 ** failureRetries, execution);
+            const backoffSeconds = failureWaitSeconds(failureRetries);
+
+            await wait(backoffSeconds, execution);
             continue;
         }
 
@@ -176,7 +186,9 @@ export async function transcribeWithGemini({
         if (response.status >= 500 && failureRetries < MAX_FAILURE_RETRIES) {
             failureRetries += 1;
             execution.log('stderr', `${model} answered HTTP ${response.status}; retrying with ${MODELS[failureRetries % MODELS.length]}\n`);
-            await wait(5 * 2 ** failureRetries, execution);
+            const backoffSeconds = failureWaitSeconds(failureRetries);
+
+            await wait(backoffSeconds, execution);
             continue;
         }
 

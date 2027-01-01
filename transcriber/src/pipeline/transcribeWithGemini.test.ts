@@ -219,9 +219,10 @@ describe('transcribeWithGemini', () => {
         const { result } = transcribe();
         const assertion = expect(result).rejects.toThrow('Gemini could not be reached');
 
-        await vi.advanceTimersByTimeAsync(10_000 + 20_000 + 40_000 + 80_000);
+        // 10, 20 and 40 seconds, then at most a minute for each of the other 5 retries.
+        await vi.advanceTimersByTimeAsync(10_000 + 20_000 + 40_000 + 5 * 60_000);
         await assertion;
-        expect(fetchMock).toHaveBeenCalledTimes(5);
+        expect(fetchMock).toHaveBeenCalledTimes(9);
     });
 });
 
