@@ -35,12 +35,12 @@ type ChatCompletionResponse = {
 
 /** OpenRouter `/chat/completions` with a strict JSON schema response format. It has no tools. */
 export const OPENROUTER_PROVIDER: LlmProvider = {
-    name: 'openrouter',
+    name: 'OpenRouter',
     requestJson: async ({
         messages, jsonSchema, timeoutMs, toolsEnabled, signal,
     }) => {
         if (toolsEnabled) {
-            throw new Error('openrouter has no tools');
+            throw new Error('OpenRouter has no tools');
         }
 
         // The signal also stops reading the body.
@@ -70,14 +70,14 @@ export const OPENROUTER_PROVIDER: LlmProvider = {
         if (!response.ok) {
             const text = await response.text();
 
-            throw new Error(`openrouter request failed: ${response.status} ${text}`);
+            throw new Error(`OpenRouter request failed: ${response.status} ${text}`);
         }
 
         const data = (await response.json()) as ChatCompletionResponse;
         const content = data.choices?.[0]?.message?.content;
 
         if (!isString(content)) {
-            throw new Error('openrouter response did not contain message content');
+            throw new Error('OpenRouter response did not contain message content');
         }
 
         return content;

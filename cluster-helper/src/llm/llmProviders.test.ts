@@ -83,7 +83,7 @@ describe('OPENROUTER_PROVIDER', () => {
 
         const answer = OPENROUTER_PROVIDER.requestJson(REQUEST);
 
-        await expect(answer).rejects.toThrow('openrouter request failed: 503 loading model');
+        await expect(answer).rejects.toThrow('OpenRouter request failed: 503 loading model');
     });
 
     it('throws when the response has no message content', async () => {
@@ -93,7 +93,7 @@ describe('OPENROUTER_PROVIDER', () => {
 
         const answer = OPENROUTER_PROVIDER.requestJson(REQUEST);
 
-        await expect(answer).rejects.toThrow('openrouter response did not contain message content');
+        await expect(answer).rejects.toThrow('OpenRouter response did not contain message content');
     });
 
     it('stops the request after the timeout, or earlier when the signal of the caller aborts', async () => {
@@ -124,7 +124,7 @@ describe('OPENROUTER_PROVIDER', () => {
             toolsEnabled: true,
         });
 
-        await expect(answer).rejects.toThrow('openrouter has no tools');
+        await expect(answer).rejects.toThrow('OpenRouter has no tools');
         expect(fetchMock).not.toHaveBeenCalled();
     });
 });

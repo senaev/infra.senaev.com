@@ -10,6 +10,7 @@ import { callTelegramApi } from 'senaev-utils/src/utils/TelegramApi/callTelegram
 import { getCurrentTelegramBotInfo } from 'senaev-utils/src/utils/TelegramApi/getCurrentTelegramBotInfo';
 import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
+import type { PromptReasoningEffort } from 'senaev-utils/src/promptApi/promptApiContract';
 
 import { createSendChatMessage } from './agentChat/chatMessageApi';
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
@@ -116,6 +117,19 @@ export async function run(): Promise<void> {
     // They answer only when the prompt ends, which can take up to an hour.
     const claudeCodeClient = createServiceClient(CLAUDE_CODE, PROMPT_API_RESPONSE_TIMEOUT_MS);
     const codexClient = createServiceClient(CODEX, PROMPT_API_RESPONSE_TIMEOUT_MS);
+    // One name for each agent in every provider list, so one log query finds all its calls.
+    const claudeCode = (model: string, reasoningEffort: PromptReasoningEffort | undefined) => createPromptApiLlmProvider({
+        name: 'Claude Code',
+        client: claudeCodeClient,
+        model,
+        reasoningEffort,
+    });
+    const codex = (model: string, reasoningEffort: PromptReasoningEffort | undefined) => createPromptApiLlmProvider({
+        name: 'Codex',
+        client: codexClient,
+        model,
+        reasoningEffort,
+    });
     const nodeCommandRequests = new NodeCommandRequests({
         nodeShell: createNodeShellApi(nodeShellClient),
         postApprovalMessage: ({
@@ -178,18 +192,8 @@ export async function run(): Promise<void> {
         // Fast and cheap models first; each next provider answers when the one before fails,
         // is busy or runs out of time.
         trickyDadLlmProviders: [
-            createPromptApiLlmProvider({
-                name: 'codex',
-                client: codexClient,
-                model: 'gpt-6-luna',
-                reasoningEffort: 'low',
-            }),
-            createPromptApiLlmProvider({
-                name: 'claude-code',
-                client: claudeCodeClient,
-                model: 'haiku',
-                reasoningEffort: 'low',
-            }),
+            codex('gpt-6-luna', 'low'),
+            claudeCode('haiku', 'low'),
             OPENROUTER_PROVIDER,
         ],
     });
@@ -210,18 +214,8 @@ export async function run(): Promise<void> {
     const jobSearchRound = createJobSearchRound({
         // Advanced models with their default reasoning effort; Codex answers when Claude Code fails.
         providers: [
-            createPromptApiLlmProvider({
-                name: 'Claude Code',
-                client: claudeCodeClient,
-                model: 'opus',
-                reasoningEffort: undefined,
-            }),
-            createPromptApiLlmProvider({
-                name: 'Codex',
-                client: codexClient,
-                model: 'gpt-6.2-sol',
-                reasoningEffort: undefined,
-            }),
+            claudeCode('opus', undefined),
+            codex('gpt-6.2-sol', undefined),
         ],
         targets: {
             sendTelegramMessage: (text) => sendTelegramMessage({
