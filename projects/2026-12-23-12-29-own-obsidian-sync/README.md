@@ -601,6 +601,4 @@ and the devices sync through the plugin. After the last stage the code got simpl
 Open points, none of them blocks the use:
 
 - Points 4, 8 and 9 of the verification are not tested by hand.
-- Traefik stops an upload after 60 seconds, but the plugin waits 10 minutes. So a large file on a slow connection can
-  fail and is tried again.
 - Two names that differ only in letter case can both stay on the server, see the [risks](#risks).
