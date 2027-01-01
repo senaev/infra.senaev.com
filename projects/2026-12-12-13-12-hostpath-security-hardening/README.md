@@ -1,6 +1,6 @@
 # 2026-12-12 — hostPath security hardening
 
-- [ ] Remove the dangerous hostPath and privileged configurations found in the review, one service at a time.
+- [x] Remove the dangerous hostPath and privileged configurations found in the review, one service at a time.
 
 ## Goal
 
@@ -117,10 +117,23 @@ workspace pods' dropped capabilities and seccomp.
        `DAC_OVERRIDE` (and `FOWNER` for Prowlarr's `chmod`).
      - Left as they are: Jellyfin, whose image supports neither non-root nor a read-only root;
        MinIO, which is off.
-6. [ ] **Node level** (sensitive nodes: ask first, one node at a time): `nosuid,nodev` on the
+6. [x] **Node level** (sensitive nodes: ask first, one node at a time): `nosuid,nodev` on the
    filesystems behind hostPaths; `device_ownership_from_security_context` in containerd, so the GPU
    device in Jellyfin is not owned by group `root`; consider user namespaces (`hostUsers: false`).
    Unmanic and llm-server move to the GPU plugin before they are enabled again.
+   - `nosuid,nodev` on `/k3s-cluster/volumes` (a bind mount onto itself, since it is on the
+     system disk) on hetzner, senaev-madrid and senaev-media, and on the media disks
+     `/mnt/media` (senaev-madrid) and `/mnt/sdb1` (senaev-media), all in `/etc/fstab`. Not
+     `noexec`: the LLM agents run code from their `/code` folder inside `volumes`.
+   - New nodes get the `volumes` mount from `provisioning/common/protect-volumes.sh`, which both
+     bootstrap scripts run
+     ([#833](https://github.com/senaev/infra.senaev.com/pull/833/changes)). The media disks are
+     mounted by hand, so their fstab lines carry the options by hand too.
+   - Dropped: `device_ownership_from_security_context`. It gives a device the user and group of
+     the container, and the Jellyfin container runs as root (its image starts as root and
+     switches to uid 1000 itself), so the device would stay `root`-owned, at the price of a
+     `k3s-agent` restart on a home node. It is worth it only if Jellyfin runs as a non-root user.
+   - Not done here: user namespaces (`hostUsers: false`), a project of its own.
 
 ## Verification
 
@@ -159,5 +172,9 @@ errors, and profile 1 kept passing. Step 4 is complete.
 
 Step 5 is complete. The data folders of single services must exist, and ClickHouse logs,
 Prowlarr and qBittorrent run without root and without capabilities, on read-only roots. All of
-them came back on their existing data. Step 6 remains open. See
+them came back on their existing data.
+
+Step 6 is complete, and with it the project. The hostPath data folders and the media disks of
+every node are mounted `nosuid,nodev`, so a file that a pod writes there cannot become a
+set-user-ID program or a device on the node; new nodes get it from the bootstrap scripts. See
 [project-worklog.md](project-worklog.md).
