@@ -3,8 +3,9 @@ import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getOb
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { callLlmJson, type LlmAttempt } from '../llm/callLlmJson';
-import type { LlmProvider } from '../llm/llmProviders';
-import type { ChatMessage, JsonSchemaFormat } from '../llm/requestChatCompletion';
+import type {
+    ChatMessage, JsonSchemaFormat, LlmProvider,
+} from '../llm/llmProviders';
 
 import type { PlannedTrickyDadAction, TrickyDadAction } from './actions/TrickyDadAction';
 import { TRICKY_DAD_SOURCES, type TrickyDadSource } from './TrickyDadSource';
