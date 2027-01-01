@@ -7,17 +7,19 @@ import { type DiaryTrackingItem, diaryTrackingItems } from 'senaev-utils/src/obs
 
 import { logger } from '../../logger';
 import { readFrontmatters } from '../../vault-store/readFrontmatters';
-import { isNotePath } from '../access/vaultAccess';
-import { walkVault } from '../access/walkVault';
+import { listVisibleNotes } from '../access/walkVault';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 /** The notes outside the diary whose frontmatter adds something to a daily note: diary checks and diary scores. */
 export async function readDailyContentSource(config: VaultToolsConfig, execution: CommandExecution): Promise<ReminderSource> {
-    const files = await walkVault(config, '', execution);
-    const notePaths = files.filter((path) => isNotePath(config, path) && !path.startsWith(`${config.diaryFolder}/`));
+    const paths = await listVisibleNotes({
+        config,
+        folder: '',
+        execution,
+    });
     const notes = await readFrontmatters({
         files: config.files,
-        paths: notePaths,
+        paths: paths.filter((path) => !path.startsWith(`${config.diaryFolder}/`)),
         execution,
     });
 

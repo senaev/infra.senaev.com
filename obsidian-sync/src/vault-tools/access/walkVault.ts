@@ -5,7 +5,7 @@ import type { VaultFolderEntry } from '../../vault-store/VaultFileTree';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 import {
-    assertVisibleFolder, isExcludedFolder, isVisibleFile, normalizeVaultPath,
+    assertVisibleFolder, isExcludedFolder, isNotePath, isVisibleFile, normalizeVaultPath,
 } from './vaultAccess';
 
 /** The order people expect in a file list; `YYYY-MM-DD` names still sort by date. */
@@ -52,4 +52,17 @@ export async function walkVault(config: VaultToolsConfig, folder: string, execut
     });
 
     return files.map(({ path }) => path).sort(comparePaths);
+}
+
+/** The sorted paths of every visible note below `folder`, at any depth. */
+export async function listVisibleNotes({
+    config, folder, execution,
+}: {
+    config: VaultToolsConfig;
+    folder: string;
+    execution: CommandExecution;
+}): Promise<RelativePath[]> {
+    const paths = await walkVault(config, folder, execution);
+
+    return paths.filter((path) => isNotePath(config, path));
 }

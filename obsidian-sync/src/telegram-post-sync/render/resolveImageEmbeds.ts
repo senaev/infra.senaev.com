@@ -8,7 +8,6 @@ import { logger } from '../../logger';
 import { findFileByName } from '../../vault-store/findFileByName';
 import { nullIfNotFound } from '../../vault-store/nullIfNotFound';
 import type { VaultFileManager } from '../../vault-store/VaultFileManager';
-import { isIgnoredPath } from '../ignoredPaths';
 
 // Only still images are supported. GIFs are excluded on purpose: Telegram treats them as
 // animations, and declaring one as `type: "photo"` risks failing the whole edit, which
@@ -67,7 +66,6 @@ async function resolveEmbed({
     const search = findFileByName({
         files,
         folder: '',
-        includeFolder: (folder) => !isIgnoredPath(folder),
         name: fileName,
         execution: createCommandExecution(),
     });

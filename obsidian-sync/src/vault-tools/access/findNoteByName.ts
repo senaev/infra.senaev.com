@@ -5,8 +5,7 @@ import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-import { isNotePath } from './vaultAccess';
-import { walkVault } from './walkVault';
+import { listVisibleNotes } from './walkVault';
 
 /**
  * The path of the note called `name`, without `.md`, in any folder, so the owner can move a note that
@@ -20,11 +19,15 @@ export async function findNoteByName({
     name: string;
     execution: CommandExecution;
 }): Promise<RelativePath> {
-    const files = await walkVault(config, '', execution);
+    const notes = await listVisibleNotes({
+        config,
+        folder: '',
+        execution,
+    });
     const [
         path,
         ...others
-    ] = files.filter((file) => isNotePath(config, file) && noteName(file) === name);
+    ] = notes.filter((note) => noteName(note) === name);
 
     if (path === undefined) {
         throw new CommandError('not_found', `There is no note called "${name}" in the vault`);

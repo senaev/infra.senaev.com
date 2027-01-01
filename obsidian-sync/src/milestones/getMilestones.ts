@@ -2,7 +2,7 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import milestonesConfig from 'senaev-utils/src/obsidianMilestones/milestones.json';
 
 import { logger } from '../logger';
-import { collectVaultMarkdownFiles } from '../telegram-post-sync/collectVaultMarkdownFiles';
+import { listSyncedNotes } from '../vault-store/listSyncedNotes';
 import { readFrontmatters } from '../vault-store/readFrontmatters';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 
@@ -16,12 +16,12 @@ export async function getMilestones(
     today: CalendarDay
 ): Promise<ReturnType<typeof collectMilestones>> {
     const config = parseMilestonesConfig(milestonesConfig);
-    const markdownFiles = await collectVaultMarkdownFiles(files);
+    const execution = createCommandExecution();
+    const paths = await listSyncedNotes(files, execution);
     const notes = await readFrontmatters({
         files,
-        // Sorted, so the order of the milestones is stable.
-        paths: markdownFiles.map(({ path }) => path).sort(),
-        execution: createCommandExecution(),
+        paths,
+        execution,
     });
 
     return collectMilestones(notes, config, today, (note, rule, error) => {
