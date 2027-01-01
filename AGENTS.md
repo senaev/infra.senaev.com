@@ -166,9 +166,9 @@ Charts live under `provisioning/helm/<chart>/` or grouped as
 `provisioning/helm/<namespace>/<chart>/`; the leaf directory is the release name.
 Releases in the same namespace deploy sequentially in path order. All charts share `provisioning/helm/global-values.yaml` merged at deploy time alongside the chart's own `values.yaml`. Its values all sit under `global` and are read as `.Values.global.<name>`, because Helm passes only `global` to subcharts.
 
-CI is coordinated by `.github/workflows/deploy.yml`: check → discover affected
-images/charts → build and publish images → sync provisioning once → Helm upgrade
-and wait for readiness. New top-level `<service>/Dockerfile` files and Helm charts
+CI is coordinated by `.github/workflows/deploy.yml`: check, and at the same time discover and build
+the affected images → one deploy job: publish the images as `latest`, sync provisioning, Helm
+upgrade and wait for readiness. New top-level `<service>/Dockerfile` files and Helm charts
 are discovered automatically; optional service exceptions can be declared in
 `.github/deploy-config.json`. Grouped charts derive their namespace from the folder.
 See [the deployment guide](.github/README.md) when adding a service.
