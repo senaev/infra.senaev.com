@@ -19,8 +19,17 @@
 - `device_ownership_from_security_context` dropped: the Jellyfin container runs as root, so the
   GPU device would stay `root`-owned (see Plan, step 6).
 
-Not checked yet: a pod start under the new mounts on senaev-madrid and senaev-media; their pods
-take the mounts at their next restart.
+- Later on 2027-01-01, the LLM workspace pods on senaev-madrid restarted under the new mount:
+  Claude Code, Codex, Code Tools, both OMP web UIs, the OpenCode Telegram bot and the Telegram
+  login. All of them keep their data in `/k3s-cluster/volumes`, and all came up Ready, with no
+  restarts.
+
+Not checked yet:
+
+- A pod start under the new mounts on senaev-media; its pods take them at their next restart.
+- The first ACME renewal of Traefik as uid 65532, and a production certificate renewal read by
+  Xray (step 4).
+- A torrent event reaching Telegram from the non-root qBittorrent (step 5).
 
 ## 2027-01-01 — Step 5 deployed and verified (#795, #801, #802, #803)
 
