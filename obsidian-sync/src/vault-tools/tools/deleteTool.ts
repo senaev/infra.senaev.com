@@ -6,7 +6,8 @@ import { requiredNonEmptyString } from 'senaev-utils/src/toolServer/toolArgument
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import { assertByteHash, assertFilePath } from '../access/vaultFiles';
+import { assertByteHash } from '../../vault-store/fileBytes';
+import { assertFilePath } from '../access/vaultFiles';
 import { normalizeVaultPath } from '../access/vaultAccess';
 import { readVaultNotes } from '../access/readVaultNotes';
 import { createLinkIndex, resolveLink } from '../markdown/resolveLink';

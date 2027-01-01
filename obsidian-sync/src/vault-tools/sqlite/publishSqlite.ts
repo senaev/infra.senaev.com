@@ -3,7 +3,8 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
-import { assertFilePath, hashBytes } from '../access/vaultFiles';
+import { hashBytes } from '../../vault-store/fileBytes';
+import { assertFilePath } from '../access/vaultFiles';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
 import { packSqliteImage } from './sqliteFileFormat';

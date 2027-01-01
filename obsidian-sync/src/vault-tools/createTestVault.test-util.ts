@@ -9,7 +9,7 @@ import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import { getObjectEntries } from 'senaev-utils/src/utils/Object/getObjectEntries/getObjectEntries';
 
 import { readDiskEntries } from '../sync-server/readDiskEntries';
-import { ServerIndex } from '../sync-server/ServerIndex';
+import { ServerIndex } from '../vault-store/ServerIndex';
 import { VaultStore } from '../vault-store/VaultStore';
 
 import { createVaultToolsConfig, type VaultToolsConfig } from './vaultToolsConfig';

@@ -4,8 +4,8 @@ import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
 import { logger } from '../logger';
-import type { VaultSource } from '../vault-store/vaultStoreMetrics';
 
+import type { VaultSource } from './vaultStoreMetrics';
 import type { ServerIndex } from './ServerIndex';
 
 type IndexWrite = {

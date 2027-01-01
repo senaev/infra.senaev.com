@@ -4,7 +4,7 @@ import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import type { WalkDirectoryFilters } from 'senaev-utils/src/utils/fs/walkDirectory/walkDirectory';
 
-import type { ServerIndex, ServerIndexRow } from '../sync-server/ServerIndex';
+import type { ServerIndex, ServerIndexRow } from './ServerIndex';
 
 export type VaultFileStats = {
     size: Bytes;

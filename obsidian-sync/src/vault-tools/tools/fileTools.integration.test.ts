@@ -10,7 +10,7 @@ import { validateDownloadUrl } from 'senaev-utils/src/files/downloadChatGptFile'
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import { createTestVault, type TestVault } from '../createTestVault.test-util';
-import { hashBytes } from '../access/vaultFiles';
+import { hashBytes } from '../../vault-store/fileBytes';
 
 import { uploadTool } from './uploadTool';
 import { deleteTool } from './deleteTool';

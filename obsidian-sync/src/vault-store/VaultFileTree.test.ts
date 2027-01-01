@@ -3,8 +3,7 @@ import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { ServerIndex, type ServerIndexEntry } from '../sync-server/ServerIndex';
-
+import { ServerIndex, type ServerIndexEntry } from './ServerIndex';
 import { VaultFileTree } from './VaultFileTree';
 
 const TIME = new Date('2026-01-02T03:04:05Z');

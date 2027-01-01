@@ -2,13 +2,13 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 
 import type { VaultFileManager } from '../vault-store/VaultFileManager';
 import type { VaultWriteOperation } from '../vault-store/vaultStoreMetrics';
+import type { ServerIndex } from '../vault-store/ServerIndex';
 
 import { acceptDiskDifferences } from './acceptDiskDifferences';
 import {
     type DiskDifference, type DiskDifferenceKind, findDiskDifferences,
 } from './findDiskDifferences';
 import { readDiskEntries } from './readDiskEntries';
-import type { ServerIndex } from './ServerIndex';
 
 const OPERATIONS: Record<DiskDifferenceKind, VaultWriteOperation> = {
     missing: 'remove',

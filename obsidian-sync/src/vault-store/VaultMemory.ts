@@ -7,9 +7,9 @@ import type { Sha256Hash } from 'senaev-utils/src/utils/crypto/sha256/Sha256Hash
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
 import { parseNoteFrontmatter } from '../markdown/parseNoteFrontmatter';
-import type { ServerIndex } from '../sync-server/ServerIndex';
-import { hashBytes } from '../vault-tools/access/vaultFiles';
 
+import type { ServerIndex } from './ServerIndex';
+import { hashBytes } from './fileBytes';
 import {
     VaultFileMemoryCache, type VaultFileMemoryCacheRemovalReason, type VaultFileMemoryCacheUsage,
 } from './VaultFileMemoryCache';

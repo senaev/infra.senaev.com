@@ -5,7 +5,7 @@ import { makeAsyncFunctionCallsSimultaneous } from 'senaev-utils/src/utils/makeA
 import { nullIfNotFound } from '../vault-store/nullIfNotFound';
 import type { VaultFileManager, VaultWrite } from '../vault-store/VaultFileManager';
 import type { VaultFileStats } from '../vault-store/VaultFileTree';
-import { hashBytes } from '../vault-tools/access/vaultFiles';
+import { hashBytes } from '../vault-store/fileBytes';
 import { SHORT_LINKS_FILE_PATH } from '../vaultPaths';
 
 import { generateUniqueShortLinkId } from './generateUniqueShortLinkId';

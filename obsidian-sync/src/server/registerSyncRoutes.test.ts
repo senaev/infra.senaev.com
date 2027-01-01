@@ -15,7 +15,7 @@ import {
 
 import { checkDisk } from '../sync-server/checkDisk';
 import type { DiskDifference } from '../sync-server/findDiskDifferences';
-import { ServerIndex } from '../sync-server/ServerIndex';
+import { ServerIndex } from '../vault-store/ServerIndex';
 import { createSyncMetrics, type SyncMetrics } from '../sync-server/syncMetrics';
 import { createTestVaultStore } from '../vault-store/createTestVaultStore.test-util';
 import type { VaultFileManager } from '../vault-store/VaultFileManager';

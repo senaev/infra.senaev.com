@@ -7,7 +7,7 @@ import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredent
 
 import { watchDiaryTrackingItemsMessages } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
 import { logger } from '../logger';
-import type { ServerIndex } from '../sync-server/ServerIndex';
+import type { ServerIndex } from '../vault-store/ServerIndex';
 import type { SyncMetrics } from '../sync-server/syncMetrics';
 import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';

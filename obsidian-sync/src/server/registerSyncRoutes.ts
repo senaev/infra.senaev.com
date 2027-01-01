@@ -20,7 +20,7 @@ import { logger } from '../logger';
 import {
     type DeviceChange, type DeviceChangeTarget, saveDeviceChange,
 } from '../sync-server/saveDeviceChange';
-import type { ServerIndex, ServerIndexRow } from '../sync-server/ServerIndex';
+import type { ServerIndex, ServerIndexRow } from '../vault-store/ServerIndex';
 import type {
     SyncMetrics, SyncRequestAction, SyncRequestResult,
 } from '../sync-server/syncMetrics';

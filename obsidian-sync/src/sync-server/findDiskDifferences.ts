@@ -1,6 +1,6 @@
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 
-import type { ServerDiskEntry, ServerIndexRow } from './ServerIndex';
+import type { ServerDiskEntry, ServerIndexRow } from '../vault-store/ServerIndex';
 
 /** `missing` and `new` are about the disk. */
 export type DiskDifferenceKind = 'missing' | 'new' | 'changed';

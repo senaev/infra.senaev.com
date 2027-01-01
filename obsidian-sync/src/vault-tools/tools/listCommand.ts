@@ -3,7 +3,7 @@ import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecutio
 import { MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 
 import type { VaultFolderEntry } from '../../vault-store/VaultFileTree';
-import { hashBytes } from '../access/vaultFiles';
+import { hashBytes } from '../../vault-store/fileBytes';
 import { isNotePath } from '../access/vaultAccess';
 import { listFolder, walkVault } from '../access/walkVault';
 import {

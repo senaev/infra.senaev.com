@@ -5,7 +5,7 @@ import {
 } from './env';
 import { logger } from './logger';
 import { runVaultServer } from './server/runVaultServer';
-import { ServerIndex } from './sync-server/ServerIndex';
+import { ServerIndex } from './vault-store/ServerIndex';
 import { startDiskChecks } from './sync-server/startDiskChecks';
 import { createSyncMetrics } from './sync-server/syncMetrics';
 import { startTelegramPostSyncInBackground } from './telegram-post-sync/startTelegramPostSync';

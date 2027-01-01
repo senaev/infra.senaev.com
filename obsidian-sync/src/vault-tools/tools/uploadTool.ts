@@ -9,7 +9,8 @@ import { readChatGptFile } from 'senaev-utils/src/toolServer/readChatGptFile';
 import type { RelativePath } from 'senaev-utils/src/types/Path/RelativePath';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
 
-import { assertFilePath, hashBytes } from '../access/vaultFiles';
+import { hashBytes } from '../../vault-store/fileBytes';
+import { assertFilePath } from '../access/vaultFiles';
 import { normalizeVaultPath } from '../access/vaultAccess';
 import { readVaultToolArguments } from '../toolArguments';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
