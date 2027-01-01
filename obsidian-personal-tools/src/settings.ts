@@ -5,10 +5,6 @@ import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/S
 import SenaevPersonalTools from './main';
 import { describeSyncStatus } from './sync/describeSyncStatus';
 
-export type SenaevPluginSettings = Record<string, never>;
-
-export const DEFAULT_SETTINGS: SenaevPluginSettings = {};
-
 const SYNC_STATUS_NAME = 'Sync status';
 
 /** It has no settings, only the status of the sync, because a phone has no status bar. */
