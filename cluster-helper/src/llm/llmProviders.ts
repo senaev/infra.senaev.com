@@ -1,8 +1,12 @@
+import { isString } from 'senaev-utils/src/utils/String/isString';
+import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
+import { createAbortSignalWithTimeout } from 'senaev-utils/src/utils/Abort/createAbortSignalWithTimeout/createAbortSignalWithTimeout';
+
 import { OPENROUTER_API_KEY, API_DOMAIN } from '../env';
 
-import {
-    type ChatCompletionEndpoint, type ChatMessage, type JsonSchemaFormat, requestChatCompletion,
-} from './requestChatCompletion';
+export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
+
+export type JsonSchemaFormat = { name: string; schema: JsonObject };
 
 /** One request to an LLM provider. */
 export type LlmRequest = {
@@ -21,33 +25,61 @@ export type LlmProvider = {
     requestJson: (request: LlmRequest) => Promise<string>;
 };
 
-const OPENROUTER_ENDPOINT: ChatCompletionEndpoint = {
-    name: 'openrouter',
-    url: 'https://openrouter.ai/api/v1/chat/completions',
-    model: 'google/gemini-3-flash-preview',
-    headers: {
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-        'HTTP-Referer': `https://${API_DOMAIN}`,
-        'X-Title': 'senaev.com cluster-helper',
-    },
-    maxTokens: null,
+type ChatCompletionResponse = {
+    choices?: Array<{
+        message?: {
+            content?: string;
+        };
+    }>;
 };
 
+/** OpenRouter `/chat/completions` with a strict JSON schema response format. It has no tools. */
 export const OPENROUTER_PROVIDER: LlmProvider = {
-    name: OPENROUTER_ENDPOINT.name,
-    requestJson: ({
+    name: 'openrouter',
+    requestJson: async ({
         messages, jsonSchema, timeoutMs, toolsEnabled, signal,
     }) => {
         if (toolsEnabled) {
-            return Promise.reject(new Error('openrouter has no tools'));
+            throw new Error('openrouter has no tools');
         }
 
-        return requestChatCompletion({
-            endpoint: OPENROUTER_ENDPOINT,
-            messages,
-            jsonSchema,
-            timeoutMs,
-            signal,
+        // The signal also stops reading the body.
+        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+                'HTTP-Referer': `https://${API_DOMAIN}`,
+                'X-Title': 'senaev.com cluster-helper',
+            },
+            body: JSON.stringify({
+                model: 'google/gemini-3-flash-preview',
+                temperature: 0,
+                messages,
+                response_format: {
+                    type: 'json_schema',
+                    json_schema: {
+                        strict: true,
+                        ...jsonSchema,
+                    },
+                },
+            }),
+            signal: createAbortSignalWithTimeout(timeoutMs, signal),
         });
+
+        if (!response.ok) {
+            const text = await response.text();
+
+            throw new Error(`openrouter request failed: ${response.status} ${text}`);
+        }
+
+        const data = (await response.json()) as ChatCompletionResponse;
+        const content = data.choices?.[0]?.message?.content;
+
+        if (!isString(content)) {
+            throw new Error('openrouter response did not contain message content');
+        }
+
+        return content;
     },
 };
