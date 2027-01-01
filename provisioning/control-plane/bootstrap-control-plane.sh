@@ -49,6 +49,8 @@ echo "👉 [bootstrap-control-plane] Hardening node networking (k3s <-> tailscal
 bash "$SCRIPT_DIR/../common/bootstrap-node-networking.sh" k3s
 echo "✅ [bootstrap-control-plane] Node networking hardened"
 
+bash "$SCRIPT_DIR/../common/protect-volumes.sh"
+
 mkdir -p ~/.kube
 if [ ! -e ~/.kube/config ]; then
   echo "👉 [bootstrap-control-plane] Making symlink to 'rancher' from a default 'kubectl' config (for 'k9s')"
