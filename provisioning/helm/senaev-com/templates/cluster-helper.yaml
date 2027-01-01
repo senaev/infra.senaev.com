@@ -91,6 +91,8 @@ spec:
               value: {{ .Values.global.telegramSenaevComBotDirectMessageWithOwnerChatId | quote }}
             - name: DIARY_TRACKING_SENAEV_CHAT_ID
               value: {{ .Values.global.diaryTrackingSenaevChatId | quote }}
+            - name: DIARY_TRACKING_WIFE_CHAT_ID
+              value: {{ .Values.global.diaryTrackingWifeChatId | quote }}
             - name: PROWLARR_URL
               value: http://prowlarr:{{ .Values.prowlarr.webuiPort }}
             - name: PROWLARR_API_KEY
