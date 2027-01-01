@@ -1,5 +1,14 @@
 # Worklog
 
+## 2027-01-01 — A file is checked at each read from the disk (7.3c)
+
+When a feature reads a file from the disk and its contents are not the same as in the index, or the file is missing,
+the check of all files starts at once instead of within an hour. The same when a write compares with the disk. A read
+only notices the difference; the full check saves it, logs it and raises the alert. So there is one place that handles
+differences, and other damaged files are found too.
+
+A difference that is found while a full check already runs does not start another one.
+
 ## 2026-12-31 — Files stay in memory for one day (7.3b)
 
 A file leaves the memory one day after its last use, not one second after it was read. A write compares with the memory

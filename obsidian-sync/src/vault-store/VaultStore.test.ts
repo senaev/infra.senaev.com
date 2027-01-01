@@ -1227,6 +1227,97 @@ describe('VaultStore', () => {
         });
     });
 
+    describe('onDiskDifference', () => {
+        /** A note that the index knows and the memory does not. */
+        async function setUpSavedNote(path: string) {
+            const {
+                store, files, execution,
+            } = await setUp({});
+            const listener = vi.fn();
+
+            await files.write({
+                writes: [
+                    {
+                        operation: 'create',
+                        path,
+                        content: OLD,
+                    },
+                ],
+                execution,
+            });
+            files.forgetContents([path]);
+            store.onDiskDifference(listener);
+
+            const target = {
+                path,
+                maxBytes: MAX_FILE_BYTES,
+                execution,
+            };
+
+            return {
+                listener,
+                notePath: vault.path(path),
+                read: () => files.read(target),
+                readPart: () => files.readPart({
+                    ...target,
+                    offset: 0,
+                    length: 1,
+                }),
+                replace: () => files.write({
+                    writes: [
+                        {
+                            operation: 'replace',
+                            path,
+                            content: NEW,
+                            expectedHash: OLD_HASH,
+                        },
+                    ],
+                    execution,
+                }),
+            };
+        }
+
+        const ACTIONS = [
+            'read',
+            'readPart',
+            'replace',
+        ] as const;
+
+        it.each(ACTIONS)('is silent when %s finds the contents of the index', async (action) => {
+            const note = await setUpSavedNote('note.md');
+
+            await note[action]();
+
+            expect(note.listener).not.toHaveBeenCalled();
+        });
+
+        it.each(ACTIONS)('H8: reports other contents found by %s', async (action) => {
+            const note = await setUpSavedNote('note.md');
+
+            await writeFile(note.notePath, 'changed by hand');
+            await note[action]().catch(() => undefined);
+
+            expect(note.listener).toHaveBeenCalledTimes(1);
+        });
+
+        it.each(ACTIONS)('H8: reports a missing file found by %s', async (action) => {
+            const note = await setUpSavedNote('note.md');
+
+            await rm(note.notePath);
+            await note[action]().catch(() => undefined);
+
+            expect(note.listener).toHaveBeenCalledTimes(1);
+        });
+
+        it('is silent for a file that does not sync', async () => {
+            const note = await setUpSavedNote('.trash/note.md');
+
+            await note.read();
+
+            expect(note.listener).not.toHaveBeenCalled();
+        });
+    });
+
     describe('renderMetrics', () => {
         it('counts by source, without file paths', async () => {
             const { store, execution } = await setUp({ 'private.md': OLD });
