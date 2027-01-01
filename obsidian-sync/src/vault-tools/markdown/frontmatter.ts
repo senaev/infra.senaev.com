@@ -1,7 +1,7 @@
 import { isObject, isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import {
-    Document, isMap, isScalar, parseDocument,
+    Document, isMap, isScalar, type Pair, parseDocument,
 } from 'yaml';
 import { CommandError } from 'senaev-utils/src/commands/CommandError';
 import { stripFrontmatter } from 'senaev-utils/src/obsidianNotes/stripFrontmatter';
@@ -75,10 +75,19 @@ function deleteKeepingComments(document: Document, key: string): void {
         return;
     }
 
-    const index = map.items.findIndex((pair) => isScalar(pair.key) && pair.key.value === key);
-    const deleted = map.items[index];
+    const deleted = map.items.find((pair) => isScalar(pair.key) && pair.key.value === key);
 
-    if (deleted === undefined) {
+    if (deleted !== undefined) {
+        deletePairKeepingComments(document, deleted);
+    }
+}
+
+/** Deletes `deleted` from the properties of `document` the same way as `deleteKeepingComments`. */
+function deletePairKeepingComments(document: Document, deleted: Pair): void {
+    const map = document.contents;
+    const index = isMap(map) ? map.items.indexOf(deleted) : -1;
+
+    if (!isMap(map) || index === -1) {
         return;
     }
 
@@ -195,44 +204,77 @@ function isEmptyValue(value: unknown): boolean {
     return value.value === null || value.value === '';
 }
 
+function keyText(pair: Pair): string | undefined {
+    if (isScalar(pair.key) && isString(pair.key.value)) {
+        return pair.key.value;
+    }
+
+    return undefined;
+}
+
 /**
  * Renames each property that `rename` gives a new name. Values, comments, the order of the keys and
  * the rest of the text stay as they are; a note without a property to rename is returned unchanged.
  *
- * When the note already has the new name, e.g. after a merge with a device that still wrote the old
- * one, the old property is removed so the key is not repeated: the new one keeps its value, and gets
- * the old value only while it is empty.
+ * A key can be repeated, e.g. after a merge with a device that still wrote the old name, and a repeated
+ * key reads as its last occurrence. So each new name is kept once, with the value of its last
+ * occurrence under the new name, or of the last one under an old name while that is empty.
  */
 export function renameFrontmatterProperties(content: string, rename: (key: string) => string | undefined): string {
     const { document, body } = readEditableFrontmatter(content);
     const map = document.contents;
-    let renamed = false;
+    const pairs = isMap(map) ? [...map.items] : [];
+    const groups = new Map<string, { renamed: Pair[]; existing: Pair[] }>();
 
-    for (const pair of isMap(map) ? [...map.items] : []) {
-        const oldKey = isScalar(pair.key) && isString(pair.key.value) ? pair.key.value : undefined;
-        const newKey = oldKey === undefined ? undefined : rename(oldKey);
+    for (const pair of pairs) {
+        const key = keyText(pair);
+        const newKey = key === undefined ? undefined : rename(key);
 
-        if (oldKey === undefined || newKey === undefined || !isScalar(pair.key)) {
-            continue;
+        if (newKey !== undefined) {
+            const group = groups.get(newKey) ?? {
+                renamed: [],
+                existing: [],
+            };
+
+            group.renamed.push(pair);
+            groups.set(newKey, group);
         }
-
-        renamed = true;
-        const existing = isMap(map) ? map.items.find((other) => isScalar(other.key) && other.key.value === newKey) : undefined;
-
-        if (existing === undefined) {
-            pair.key.value = newKey;
-            continue;
-        }
-
-        if (isEmptyValue(existing.value) && !isEmptyValue(pair.value)) {
-            existing.value = pair.value;
-        }
-
-        deleteKeepingComments(document, oldKey);
     }
 
-    if (!renamed) {
+    if (groups.size === 0) {
         return content;
+    }
+
+    for (const pair of pairs) {
+        const key = keyText(pair);
+
+        groups.get(key ?? '')?.existing.push(pair);
+    }
+
+    for (const [
+        newKey,
+        { renamed, existing },
+    ] of groups) {
+        const lastOld = renamed.at(-1);
+        const lastNew = existing.at(-1);
+        const kept = lastNew ?? lastOld;
+        const useOld = lastNew === undefined || isEmptyValue(lastNew.value);
+
+        if (kept === undefined || !isScalar(kept.key)) {
+            continue;
+        }
+
+        kept.key.value = newKey;
+        kept.value = useOld ? lastOld?.value : lastNew.value;
+
+        for (const pair of [
+            ...renamed,
+            ...existing,
+        ]) {
+            if (pair !== kept) {
+                deletePairKeepingComments(document, pair);
+            }
+        }
     }
 
     // Without a line width, a long value stays on its line instead of being folded.

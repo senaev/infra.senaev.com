@@ -113,7 +113,7 @@ describe('migrateDiaryTrackingProperties', () => {
         ]);
     });
 
-    it('keeps one property when the note has both names: the set value wins over an empty one', async () => {
+    it('keeps one property of a repeated or doubly named key: the last value, a new name over an old one unless empty', async () => {
         const merged = [
             '---',
             'diary_check-senaev-cold_shower: true',
@@ -122,6 +122,8 @@ describe('migrateDiaryTrackingProperties', () => {
             'diary_score-how_i_feel: 7',
             'diary_check-senaev-call_mom: false',
             'diary_check-call_mom: true',
+            'diary_check-full_body_exercises: false',
+            'diary_check-full_body_exercises: true',
             '---',
             '',
         ].join('\n');
@@ -140,6 +142,7 @@ describe('migrateDiaryTrackingProperties', () => {
             'diary_check-senaev-cold_shower: true',
             'diary_score-senaev-how_i_feel: 7',
             'diary_check-senaev-call_mom: false',
+            'diary_check-senaev-full_body_exercises: true',
             '---',
             '',
         ].join('\n');
