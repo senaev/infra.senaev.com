@@ -16,10 +16,11 @@
     "test": "vitest --run --project=\"*-unit\"",
     "test:watch": "vitest --project=\"*-unit\"",
     "check:python": "bash scripts/check-syntax.sh python",
+    "test:deployment-plan": "python3 -B -m unittest discover -s scripts -p \"test_*.py\"",
     "check:shell": "bash scripts/check-syntax.sh shell",
     "check:helm": "bash scripts/check-syntax.sh helm",
     "test:smoke": "vitest run --config scripts/vitest.smoke.config.mts",
-    "simple-checks": "concurrently --prefix-colors auto --timings --names lint,typecheck,test,check:python,check:shell,check:helm npm:lint npm:typecheck npm:test:all npm:check:python npm:check:shell npm:check:helm",
+    "simple-checks": "concurrently --prefix-colors auto --timings --names lint,typecheck,test,test:deployment-plan,check:python,check:shell,check:helm npm:lint npm:typecheck npm:test:all npm:test:deployment-plan npm:check:python npm:check:shell npm:check:helm",
     "prepare": "lefthook install",
     "test:integration": "vitest --run --project=\"*-integration\"",
     "test:all": "vitest --run"
