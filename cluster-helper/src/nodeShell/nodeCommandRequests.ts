@@ -264,7 +264,12 @@ export class NodeCommandRequests {
 
         if (entry.state.status.type === 'pending_approval') {
             // Without the buttons the owner cannot decide, so the request must not keep waiting.
-            this.rewriteMessage(entry, undefined, undefined, () => this.failApprovalDelivery(entry.state.requestId));
+            this.rewriteMessage({
+                entry,
+                outcome: undefined,
+                stdout: undefined,
+                onEditError: () => this.failApprovalDelivery(entry.state.requestId),
+            });
         }
     }
 
@@ -421,16 +426,23 @@ export class NodeCommandRequests {
             finishWaiting();
         }
 
-        this.rewriteMessage(entry, outcome, stdout);
+        this.rewriteMessage({
+            entry,
+            outcome,
+            stdout,
+            onEditError: undefined,
+        });
     }
 
-    /** `outcome` is `undefined` while the request waits for approval, with its buttons. */
-    private rewriteMessage(
-        entry: Entry,
-        outcome: string | undefined,
-        stdout: string | undefined,
-        onEditError?: () => void
-    ): void {
+    private rewriteMessage({
+        entry, outcome, stdout, onEditError,
+    }: {
+        entry: Entry;
+        /** `undefined` while the request waits for approval, with its buttons. */
+        outcome: string | undefined;
+        stdout: string | undefined;
+        onEditError: (() => void) | undefined;
+    }): void {
         const { message, request } = entry;
         const { requestId, expiresAt } = entry.state;
 
