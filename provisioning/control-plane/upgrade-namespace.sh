@@ -37,7 +37,9 @@ if [[ -d "$CHART_PATH/crds" ]]; then
 fi
 
 echo "👉 $LOG_PREFIX Helm upgrade release=[$RELEASE_NAME] namespace=[$NS]"
+# The default client limit of a few requests per second slows down a chart with many resources.
 helm upgrade --install "$RELEASE_NAME" "$CHART_PATH" \
+--qps 50 --burst-limit 200 \
 -n "$NS" \
 -f "$GLOBAL_VALUES" \
 -f "$CHART_PATH/values.yaml" \
