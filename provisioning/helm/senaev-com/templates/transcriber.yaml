@@ -19,6 +19,9 @@ spec:
       labels:
         app: transcriber
         vps: {{ .Values.transcriber.vps }}
+      annotations:
+        # Restarts the pod when GEMINI_API_KEY changes in Vault.
+        secret.reloader.stakater.com/reload: "senaev-com-kv-secrets"
     spec:
       nodeSelector:
         vps: {{ .Values.transcriber.vps }}
