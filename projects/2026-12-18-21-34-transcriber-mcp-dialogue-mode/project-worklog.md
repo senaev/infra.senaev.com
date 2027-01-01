@@ -1,5 +1,58 @@
 # Project worklog
 
+## 2027-01-01 18:20 — Verified end to end; project done
+
+All the checks of [`README.md`](README.md#verification) passed after the deploy of #838:
+
+- Claude Code, upload path: the 36-minute interview, 2 speakers, 2145 s, about 3 minutes.
+- Claude Code, a 70-minute podcast (Lex Fridman #403, a public MP3): 2 speakers, 4218 s in
+  5 parts, 5 min 47 s. Datadog: memory at most about 380 MB of the 1 GiB limit, CPU about
+  1.2 cores while converting, the work files removed afterwards. Gemini gave the host's
+  12-minute ad read and the guest's first answer one label in the first part; from the seam at
+  14:29 the labels are right.
+- Codex, through the ChatGPT connector and its OAuth login: the interview from
+  `/code/transcriber-test/`, the same result (2 speakers, 2145 s, 37 turns).
+- ChatGPT app, a file attached by the owner: the owner reported that the speakers were
+  recognized. The transcriber logs show tool calls and no upload, so the file came as a
+  ChatGPT file reference.
+
+```
+first_seen	last_seen	count	status	groups	pattern
+2027-01-01T17:55:32.955Z	2027-01-01T18:17:37.038Z	62	info	service=cluster-helper	🎙️ Transcriber MCP message
+2027-01-01T17:56:56.439Z	2027-01-01T18:17:36.707Z	16	info	service=transcriber	✅ Tool call
+2027-01-01T17:57:03.443Z	2027-01-01T18:03:08.679Z	2	info	service=transcriber	📥 Audio file uploaded
+```
+
+No errors or warnings in either service in that time.
+
+## 2027-01-01 17:19 — Cleanup after the switch (#838)
+
+On the owner's request, one pull request: convert the recording once to Ogg Opus instead of raw
+PCM (about 45 MB instead of 330 MiB for 3 hours); one retry path in the Gemini client; named
+voice types in `joinParts`; no `language` in the result (it only echoed the input); the upload
+store passed once. Codex found that the Ogg length counts the Opus pre-skip, so a recording of
+exactly 3 hours read as longer; a recording is now too long only when it fills the extra second
+of the conversion.
+
+## 2027-01-01 11:38 — New Gemini key, reloader (#828)
+
+The owner replaced the Gemini key in Vault and removed the old one. The running pod kept the
+old key and Gemini answered HTTP 401. The owner asked to use the reloader for secret changes
+instead of a manual restart: #828 adds `secret.reloader.stakater.com/reload` to the pod
+template. After its deploy the new pod transcribed without errors.
+
+## 2027-01-01 11:17 — Switch to Gemini merged (#798–#822)
+
+The owner decided in the chat to keep the MCP design and replace the transcription part, with a
+free plan available every day and no concern about privacy, and chose the Gemini API free tier.
+Gemini gives speaker labels for at most 15 minutes per request (`gemini-transcribe-1`; 30 for
+`gemini-3.5-transcribe`), so the recording is cut into 15-minute parts with a 1-minute overlap,
+and the voices of two parts are matched by the words both heard in the overlap. A first real
+test gave a third speaker where one voice was silent in the overlap; #817 pairs such labels with
+the silent voices. Both models answer 503 "high demand" for minutes at a time, so #821 retries
+up to 8 times, alternating the models. sherpa-onnx, its models and the Groq client are removed
+(#811).
+
 ## 2026-12-30 18:10 — #511 split into stacked pull requests
 
 The owner asked in the chat: "This pull request is too big. Read the rules from the latest main
