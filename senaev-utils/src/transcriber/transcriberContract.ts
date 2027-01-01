@@ -12,8 +12,7 @@ export const TRANSCRIBER_UPLOADS_PATH = '/transcriber/uploads';
 export const TRANSCRIBER_MAX_FILE_BYTES: Bytes = 500 * 1024 * 1024;
 export const TRANSCRIBER_MAX_AUDIO_SECONDS: Seconds = 3 * SECONDS_IN_HOUR;
 export const TRANSCRIBER_UPLOAD_TTL_SECONDS: Seconds = SECONDS_IN_HOUR;
-export const TRANSCRIBER_MAX_SPEAKERS = 20;
-/** Decoding, speaker separation and waits for the Groq free-tier limit of 2 hours of audio per hour. */
+/** Decoding, the Gemini requests and their waits for the free-tier limits and busy models. */
 export const TRANSCRIBER_DEFAULT_TIMEOUT_SECONDS: Seconds = 3 * SECONDS_IN_HOUR;
 
 /** Domain argument contracts; independent of transport and execution policy. */
@@ -22,7 +21,6 @@ export const TRANSCRIBER_COMMAND_ARGUMENTS = {
     transcribe: [
         'uploadId',
         'file',
-        'speakerCount',
         'language',
     ],
 } as const;

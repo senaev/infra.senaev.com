@@ -9,7 +9,6 @@ import {
     TRANSCRIBER_DEFAULT_TIMEOUT_SECONDS,
     TRANSCRIBER_MAX_AUDIO_SECONDS,
     TRANSCRIBER_MAX_FILE_BYTES,
-    TRANSCRIBER_MAX_SPEAKERS,
     TRANSCRIBER_UPLOAD_TTL_SECONDS,
     type TranscriberCommandName,
 } from './transcriberContract';
@@ -47,9 +46,9 @@ const TRANSCRIBER_TOOL_DEFINITIONS: Record<TranscriberCommandName, ToolDefinitio
         description: [
             `Transcribes the speech of an audio or video file of up to ${MAX_AUDIO_HOURS} hours as a dialogue with speaker labels.`,
             'Pass exactly one of uploadId (from create_upload) or file (a file attached in ChatGPT).',
-            'The result has transcript, one turn per line: "[hh:mm:ss] Speaker 1: text". Speaker numbers follow the order in which the voices first speak; they come from voice similarity, so they are not names.',
+            'The result has transcript, one turn per line: "[hh:mm:ss] Speaker 1: text". Speaker numbers follow the order in which the voices first speak; they are not names.',
             'Also returns speakerCount, durationSeconds and language.',
-            'It takes about a tenth of the audio length, plus waits for the free speech-to-text limit of about 2 hours of audio per hour: about 10 minutes for a 1-hour recording.',
+            'It takes a few minutes for a 1-hour recording, and longer when the free Gemini models are busy or their limits are reached.',
             'Usually returns an operation handle at once: poll transcriber-operation_status, then read transcriber-operation_result. Its logs show the progress.',
             createManagedToolDescription({
                 prefix: TRANSCRIBER_TOOL_PREFIX,
@@ -65,12 +64,6 @@ const TRANSCRIBER_TOOL_DEFINITIONS: Record<TranscriberCommandName, ToolDefinitio
                     description: 'The uploadId from create_upload, after the upload finished.',
                 },
                 file: CHATGPT_FILE_PARAMETER_SCHEMA,
-                speakerCount: {
-                    type: 'integer',
-                    minimum: 1,
-                    maximum: TRANSCRIBER_MAX_SPEAKERS,
-                    description: 'The number of speakers when known. It makes the speaker labels more accurate. Omit it to detect the number.',
-                },
                 language: {
                     type: 'string',
                     pattern: '^[a-z]{2}$',
