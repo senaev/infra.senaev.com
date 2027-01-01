@@ -82,7 +82,7 @@ describe('formatDailyOverview', () => {
         const text = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
         const joined = [
-            '## 🔔 суббота, 29 ноября',
+            '## 🔔 Суббота, 29 ноября',
             '',
             '### Сегодня',
             '',
@@ -138,7 +138,7 @@ describe('formatDailyOverview', () => {
         const overviewResult = overview([], []);
         const text = formatDailyOverview(overviewResult, null);
 
-        expect(text).toBe('## 🔔 суббота, 29 ноября\n\nНе удалось загрузить семейный календарь 😔');
+        expect(text).toBe('## 🔔 Суббота, 29 ноября\n\nНе удалось загрузить семейный календарь 😔');
     });
 
     it('words a death anniversary and falls back to the type name for an unknown type', () => {
@@ -184,7 +184,7 @@ describe('formatDailyOverview', () => {
         const overviewResult = overview([], []);
         const formattedDailyOverview = formatDailyOverview(overviewResult, NO_FAMILY_EVENTS);
 
-        expect(formattedDailyOverview).toBe('## 🔔 суббота, 29 ноября\n\nСегодня и завтра событий нет 🤷‍♂️');
+        expect(formattedDailyOverview).toBe('## 🔔 Суббота, 29 ноября\n\nСегодня и завтра событий нет 🤷‍♂️');
     });
 
     it('names the day by the date it is given, whatever the local time zone', () => {
@@ -199,7 +199,7 @@ describe('formatDailyOverview', () => {
             },
         }, NO_FAMILY_EVENTS);
 
-        expect(text).toContain('## 🔔 пятница, 1 января\n');
+        expect(text).toContain('## 🔔 Пятница, 1 января\n');
     });
 
     it('breaks every @username with a word joiner, so Telegram does not link it', () => {

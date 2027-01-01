@@ -1,5 +1,6 @@
 import { formatMonthsAge } from 'senaev-utils/src/obsidianMilestones/monthMilestones';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
+import { capitalize } from 'senaev-utils/src/utils/String/capitalize';
 import {
     escapeTelegramMarkdown, TELEGRAM_LINE_BREAK, telegramBold,
 } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
@@ -103,8 +104,9 @@ const RUSSIAN_DAY_FORMAT = new Intl.DateTimeFormat('ru-RU', {
 
 function formatHeader(isoDate: string): string {
     const date = new Date(`${isoDate}T00:00:00Z`);
+    const day = RUSSIAN_DAY_FORMAT.format(date);
 
-    return `## 🔔 ${RUSSIAN_DAY_FORMAT.format(date)}`;
+    return `## 🔔 ${capitalize(day)}`;
 }
 
 /** The events of the family calendar, with local times (`listFamilyCalendarEventsOfDays`). */
