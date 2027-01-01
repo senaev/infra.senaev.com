@@ -19,7 +19,7 @@ SERVICES = {
 
 
 def rebuilt(changed, services=SERVICES):
-    return set(find_rebuild_reasons(changed, services, UTILS_SOURCES))
+    return set(find_rebuild_reasons(changed=changed, services=services, utils_sources=UTILS_SOURCES))
 
 
 class FindRebuildReasonsTest(unittest.TestCase):
@@ -28,7 +28,8 @@ class FindRebuildReasonsTest(unittest.TestCase):
         self.assertEqual(rebuilt(["senaev-utils/src/b.ts"]), {"indirect"})
 
     def test_names_the_importer_in_the_reason(self):
-        reasons = find_rebuild_reasons(["senaev-utils/src/a.ts"], SERVICES, UTILS_SOURCES)
+        reasons = find_rebuild_reasons(
+            changed=["senaev-utils/src/a.ts"], services=SERVICES, utils_sources=UTILS_SOURCES)
         self.assertEqual(reasons["indirect"], "senaev-utils/src/a.ts, imported by senaev-utils/src/b.ts")
 
     def test_ignores_files_that_no_service_uses(self):

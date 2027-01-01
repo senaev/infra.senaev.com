@@ -36,7 +36,7 @@ def read_sources(root, package):
     return sources
 
 
-def resolve(importer, specifier, sources):
+def resolve(*, importer, specifier, sources):
     """Return the library file of an import, or None when the import is not of the library.
 
     Raises LookupError for a library import that matches no file.
@@ -66,7 +66,7 @@ def find_used_files(service_sources, utils_sources):
         if COMPUTED_IMPORT.search(sources[importer]):
             raise LookupError(f"{importer} has an import with a computed path")
         for specifier in IMPORT.findall(sources[importer]):
-            used = resolve(importer, specifier, utils_sources)
+            used = resolve(importer=importer, specifier=specifier, sources=utils_sources)
             if used is None or used in importers:
                 continue
             importers[used] = importer
@@ -75,7 +75,7 @@ def find_used_files(service_sources, utils_sources):
     return importers
 
 
-def find_rebuild_reasons(changed, services, utils_sources):
+def find_rebuild_reasons(*, changed, services, utils_sources):
     """Return why each service needs a rebuild after the changes of the library.
 
     `services` maps the name of a service to its sources. Services without a reason are left out.

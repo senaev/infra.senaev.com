@@ -60,7 +60,8 @@ def plan(root, changed, repository):
     if not full:
         names = [dockerfile.parent.name for dockerfile in dockerfiles]
         services = {name: read_sources(root, name) for name in names if uses_local_utils(root, name)}
-        utils_reasons = find_rebuild_reasons(changed, services, read_sources(root, "senaev-utils"))
+        utils_reasons = find_rebuild_reasons(
+            changed=changed, services=services, utils_sources=read_sources(root, "senaev-utils"))
         for name, reason in utils_reasons.items():
             print(f"{name} uses changed senaev-utils: {reason}", file=sys.stderr)
     builds = []
