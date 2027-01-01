@@ -263,7 +263,8 @@ export class NodeCommandRequests {
         }, '🔎 Node command checked');
 
         if (entry.state.status.type === 'pending_approval') {
-            this.rewriteMessage(entry, undefined, undefined);
+            // Without the buttons the owner cannot decide, so the request must not keep waiting.
+            this.rewriteMessage(entry, undefined, undefined, () => this.failApprovalDelivery(entry.state.requestId));
         }
     }
 
@@ -375,7 +376,7 @@ export class NodeCommandRequests {
         }
 
         clearTimeout(entry.expiryTimer);
-        this.fail(entry, 'Telegram could not deliver the approval message.');
+        this.fail(entry, 'Telegram could not deliver the approval message or its buttons.');
     }
 
     private expire(requestId: string): void {
@@ -424,7 +425,12 @@ export class NodeCommandRequests {
     }
 
     /** `outcome` is `undefined` while the request waits for approval, with its buttons. */
-    private rewriteMessage(entry: Entry, outcome: string | undefined, stdout: string | undefined): void {
+    private rewriteMessage(
+        entry: Entry,
+        outcome: string | undefined,
+        stdout: string | undefined,
+        onEditError?: () => void
+    ): void {
         const { message, request } = entry;
         const { requestId, expiresAt } = entry.state;
 
@@ -442,6 +448,7 @@ export class NodeCommandRequests {
                 err: wrapError(error),
                 requestId,
             }, '❌ Failed to update the Telegram message of a node command');
+            onEditError?.();
         });
     }
 }

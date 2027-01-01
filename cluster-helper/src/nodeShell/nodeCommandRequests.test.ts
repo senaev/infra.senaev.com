@@ -110,6 +110,22 @@ describe('NodeCommandRequests', () => {
         });
     });
 
+    it('fails the request when Telegram cannot show the buttons', async () => {
+        approvalMessage.edit.mockRejectedValueOnce(new Error('Telegram 502'));
+        const requestId = submit();
+
+        await vi.advanceTimersByTimeAsync(0);
+        const state = await requests.status(requestId, 0);
+
+        expect(state).toMatchObject({
+            status: {
+                type: 'completed',
+                completionReason: 'failed',
+                error: 'Telegram could not deliver the approval message or its buttons.',
+            },
+        });
+    });
+
     it('keeps the buttons away when the request ended before its check', async () => {
         const check = Promise.withResolvers<Awaited<ReturnType<CheckCommand>>>();
 
@@ -150,7 +166,7 @@ describe('NodeCommandRequests', () => {
             status: {
                 type: 'completed',
                 completionReason: 'failed',
-                error: 'Telegram could not deliver the approval message.',
+                error: 'Telegram could not deliver the approval message or its buttons.',
             },
         });
         const timerCount = vi.getTimerCount();
