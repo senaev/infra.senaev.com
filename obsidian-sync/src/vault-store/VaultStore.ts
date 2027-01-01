@@ -4,8 +4,7 @@ import { logger } from '../logger';
 import type { ServerIndex } from '../sync-server/ServerIndex';
 
 import { VaultFileManager, type VaultChange } from './VaultFileManager';
-import { VaultFileMemoryCache } from './VaultFileMemoryCache';
-import { VaultFileTree } from './VaultFileTree';
+import { VaultMemory } from './VaultMemory';
 import { createVaultStoreMetrics, type VaultSource } from './vaultStoreMetrics';
 
 /**
@@ -17,15 +16,17 @@ export class VaultStore {
     private readonly root: AbsolutePath;
     private readonly index: ServerIndex;
     private readonly metrics = createVaultStoreMetrics();
-    private readonly fileCache = new VaultFileMemoryCache({ onRemoval: this.metrics.recordMemoryRemoval });
-    private readonly fileTree: VaultFileTree;
+    private readonly memory: VaultMemory;
     private readonly listeners = new Set<(change: VaultChange) => void>();
     private readonly diskDifferenceListeners = new Set<VoidFunction>();
 
     public constructor({ root, index }: { root: AbsolutePath; index: ServerIndex }) {
         this.root = root;
         this.index = index;
-        this.fileTree = new VaultFileTree(index);
+        this.memory = new VaultMemory({
+            index,
+            onContentRemoval: this.metrics.recordMemoryRemoval,
+        });
     }
 
     public createFileManagerForSource(source: VaultSource): VaultFileManager {
@@ -33,8 +34,7 @@ export class VaultStore {
             root: this.root,
             source,
             index: this.index,
-            fileCache: this.fileCache,
-            fileTree: this.fileTree,
+            memory: this.memory,
             metrics: this.metrics,
             notifyChange: (change) => {
                 this.notifyListeners(change);
@@ -68,7 +68,7 @@ export class VaultStore {
 
     /** The metrics of all file managers in the Prometheus text format. */
     public renderMetrics(): Promise<string> {
-        const memoryUsage = this.fileCache.usage();
+        const memoryUsage = this.memory.usage();
 
         return this.metrics.render(memoryUsage);
     }

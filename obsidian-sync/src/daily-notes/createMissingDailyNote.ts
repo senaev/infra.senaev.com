@@ -33,7 +33,7 @@ export async function createMissingDailyNote({
         return false;
     }
 
-    // It reads the whole vault: the template takes the tracking items expected that day.
+    // The template takes the tracking items expected that day.
     const source = await readDailyContentSource(config, execution);
     const content = initializeDailyNote(path, existing ?? '', source);
 

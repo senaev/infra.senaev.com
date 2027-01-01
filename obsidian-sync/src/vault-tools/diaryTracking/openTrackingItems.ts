@@ -13,10 +13,9 @@ import {
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 
 import { logger } from '../../logger';
-import { parseNoteFrontmatter } from '../../markdown/parseNoteFrontmatter';
 import type { VaultToolsConfig } from '../vaultToolsConfig';
 
-import { readDailyNote } from './readDailyNote';
+import { readDailyNoteFrontmatter } from './readDailyNoteFrontmatter';
 
 export type OpenTrackingDay = {
     date: string;
@@ -38,17 +37,13 @@ export type OpenTracking = {
  */
 async function readDailyFrontmatter(config: VaultToolsConfig, path: string, execution: CommandExecution) {
     try {
-        const content = await readDailyNote({
+        const frontmatter = await readDailyNoteFrontmatter({
             config,
             path,
             execution,
         });
 
-        if (content === undefined) {
-            return undefined;
-        }
-
-        return parseNoteFrontmatter(content) ?? undefined;
+        return frontmatter ?? undefined;
     } catch {
         execution.throwIfAborted();
         logger.warn({ path }, 'Could not read frontmatter for diary tracking');

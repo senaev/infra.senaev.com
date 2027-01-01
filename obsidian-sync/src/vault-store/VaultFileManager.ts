@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { CommandError, invalidArguments } from 'senaev-utils/src/commands/CommandError';
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { decodeTextFile } from 'senaev-utils/src/files/readTextFile';
+import { decodeTextFile, MAX_FILE_BYTES } from 'senaev-utils/src/files/readTextFile';
 import {
     assertNoSymlinkOnPath, normalizeRootRelativePath, prepareNewFilePath,
 } from 'senaev-utils/src/files/rootRelativePath';
@@ -35,10 +35,12 @@ import {
 } from '../vault-tools/access/vaultFiles';
 
 import { type FilePart, readFilePart } from './readFilePart';
-import type { VaultFileMemoryCache } from './VaultFileMemoryCache';
 import type {
-    VaultFileList, VaultFileStats, VaultFileTree, VaultFolderEntry, VaultListedFile,
+    VaultFileList, VaultFileStats, VaultFolderEntry, VaultListedFile,
 } from './VaultFileTree';
+import {
+    type NoteFrontmatter, parseFrontmatterBytes, type VaultMemory,
+} from './VaultMemory';
 import type {
     VaultSource, VaultStoreMetrics, VaultWriteOperation,
 } from './vaultStoreMetrics';
@@ -131,20 +133,18 @@ export class VaultFileManager {
     private readonly root: AbsolutePath;
     private readonly source: VaultSource;
     private readonly index: ServerIndex;
-    private readonly fileCache: VaultFileMemoryCache;
-    private readonly fileTree: VaultFileTree;
+    private readonly memory: VaultMemory;
     private readonly metrics: VaultStoreMetrics;
     private readonly notifyChange: (change: VaultChange) => void;
     private readonly notifyDiskDifference: VoidFunction;
 
     public constructor({
-        root, source, index, fileCache, fileTree, metrics, notifyChange, notifyDiskDifference,
+        root, source, index, memory, metrics, notifyChange, notifyDiskDifference,
     }: {
         root: AbsolutePath;
         source: VaultSource;
         index: ServerIndex;
-        fileCache: VaultFileMemoryCache;
-        fileTree: VaultFileTree;
+        memory: VaultMemory;
         metrics: VaultStoreMetrics;
         notifyChange: (change: VaultChange) => void;
         notifyDiskDifference: VoidFunction;
@@ -152,8 +152,7 @@ export class VaultFileManager {
         this.root = root;
         this.source = source;
         this.index = index;
-        this.fileCache = fileCache;
-        this.fileTree = fileTree;
+        this.memory = memory;
         this.metrics = metrics;
         this.notifyChange = notifyChange;
         this.notifyDiskDifference = notifyDiskDifference;
@@ -169,7 +168,7 @@ export class VaultFileManager {
         } = options;
 
         assertPlainPath(path);
-        const remembered = this.fileCache.get(path);
+        const remembered = this.memory.getContent(path);
 
         if (remembered === undefined) {
             return this.readAndRemember(options);
@@ -191,6 +190,31 @@ export class VaultFileManager {
         const bytes = await this.read(options);
 
         return decodeTextFile(bytes, options.maxBytes);
+    }
+
+    /**
+     * The parsed frontmatter of a note. Only the first call for a note reads the file. Fails with `not_found` when
+     * there is no such note, and with `conflict` when its frontmatter is not valid.
+     */
+    public async readFrontmatter({ path, execution }: FileTarget): Promise<NoteFrontmatter> {
+        assertPlainPath(path);
+        let parsed = this.memory.getFrontmatter(path);
+
+        if (parsed === undefined) {
+            const bytes = await this.read({
+                path,
+                maxBytes: MAX_FILE_BYTES,
+                execution,
+            });
+
+            parsed = this.memory.getFrontmatter(path) ?? parseFrontmatterBytes(bytes);
+        }
+
+        if (parsed.type === 'invalid') {
+            throw new CommandError('conflict', `The frontmatter of "${path}" is not valid: ${parsed.message}`);
+        }
+
+        return parsed.frontmatter;
     }
 
     /**
@@ -229,7 +253,7 @@ export class VaultFileManager {
     public async stat({ path, execution }: FileTarget): Promise<VaultFileStats> {
         assertPlainPath(path);
         await execution.checkpoint();
-        const stats = this.fileTree.getFileStats(path);
+        const stats = this.memory.tree.getFileStats(path);
 
         if (stats === null) {
             throw new CommandError('not_found', 'File does not exist');
@@ -245,7 +269,7 @@ export class VaultFileManager {
     public async listFolder({ folder, execution }: { folder: RelativePath; execution: CommandExecution }): Promise<VaultFolderEntry[]> {
         await this.assertFolderInTree(folder, execution);
 
-        return this.fileTree.listFolder(folder);
+        return this.memory.tree.listFolder(folder);
     }
 
     /**
@@ -261,7 +285,7 @@ export class VaultFileManager {
     }): Promise<VaultFileList> {
         await this.assertFolderInTree(folder, execution);
 
-        return this.fileTree.list(folder, filters);
+        return this.memory.tree.list(folder, filters);
     }
 
     /** Reads the whole vault from the disk, to compare it with the index. A file that disappears meanwhile is left out. */
@@ -323,7 +347,7 @@ export class VaultFileManager {
 
     /** For files that another program changed on the disk: the next read of each one reads the disk. */
     public forgetContents(paths: readonly RelativePath[]): void {
-        paths.forEach((path) => this.fileCache.forget(path));
+        paths.forEach((path) => this.memory.forget(path));
     }
 
     /**
@@ -358,7 +382,7 @@ export class VaultFileManager {
             });
         } catch (error) {
             // The same as in `write`.
-            this.fileCache.forget(path);
+            this.memory.forget(path);
             throw error;
         }
     }
@@ -461,7 +485,7 @@ export class VaultFileManager {
                 });
 
                 // Under the lock: after it, these bytes could replace newer ones of a write.
-                this.fileCache.remember(path, currentBytes);
+                this.memory.remember(path, currentBytes);
 
                 return currentBytes;
             },
@@ -543,7 +567,7 @@ export class VaultFileManager {
                 return {
                     absolutePath: currentPath,
                     stats: currentStats,
-                    bytes: this.fileCache.get(path) ?? await this.readWholeFile({
+                    bytes: this.memory.getContent(path) ?? await this.readWholeFile({
                         path,
                         absolutePath: currentPath,
                         execution,
@@ -570,7 +594,7 @@ export class VaultFileManager {
         assertPlainPath(folder);
         await execution.checkpoint();
 
-        if (!this.fileTree.hasFolder(folder)) {
+        if (!this.memory.tree.hasFolder(folder)) {
             throw new CommandError('not_found', `Folder "${folder}" does not exist`);
         }
     }
@@ -767,7 +791,7 @@ export class VaultFileManager {
             source: this.source,
         });
         await unlink(absolutePath);
-        this.fileCache.forget(path);
+        this.memory.forget(path);
         this.reportWrite({
             path,
             execution,
@@ -793,7 +817,7 @@ export class VaultFileManager {
             execution,
             publish: (newAbsolutePath) => link(oldAbsolutePath, newAbsolutePath),
         });
-        this.fileCache.forget(newPath);
+        this.memory.forget(newPath);
         this.saveToIndex({
             path: newPath,
             hash: expectedHash,
@@ -816,7 +840,7 @@ export class VaultFileManager {
             source: this.source,
         });
         await unlink(oldAbsolutePath);
-        this.fileCache.forget(path);
+        this.memory.forget(path);
         this.reportWrite({
             path,
             execution,
@@ -880,7 +904,7 @@ export class VaultFileManager {
         // A copy, because the caller can use its own bytes again.
         const copy = Buffer.from(content);
 
-        this.fileCache.remember(path, copy);
+        this.memory.remember(path, copy);
     }
 
     private reportDiskRead(bytes: Bytes, startedAt: Milliseconds): void {

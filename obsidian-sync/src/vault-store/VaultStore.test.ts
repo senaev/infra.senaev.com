@@ -378,6 +378,84 @@ describe('VaultStore', () => {
 
             await expect(reading).rejects.toMatchObject({ code: 'file_too_large' });
         });
+
+        it('keeps the frontmatter of a note longer than its contents', async () => {
+            const note = Buffer.from('---\nscore: 7\n---\ntext\n');
+            const {
+                files, target, changeOnDisk, metricLines,
+            } = await setUpNote(note);
+
+            await files.readFrontmatter(target);
+            await changeOnDisk();
+            vi.advanceTimersByTime(MILLISECONDS_IN_DAY + 1);
+            const frontmatter = await files.readFrontmatter(target);
+            const lines = await metricLines();
+
+            expect(frontmatter).toEqual({ score: 7 });
+            const expectedLines = expect.arrayContaining([
+                'obsidian_vault_store_memory_files 0',
+                'obsidian_vault_store_memory_frontmatters 1',
+            ]);
+
+            expect(lines).toEqual(expectedLines);
+        });
+
+        it('has the frontmatter of the written version', async () => {
+            const note = Buffer.from('---\nscore: 7\n---\n');
+            const {
+                files, target, write,
+            } = await setUpNote(note);
+
+            await files.readFrontmatter(target);
+            await write({
+                operation: 'replace',
+                path: 'note.md',
+                content: Buffer.from('---\nscore: 8\n---\n'),
+                expectedHash: hashBytes(note),
+            });
+            const frontmatter = await files.readFrontmatter(target);
+
+            expect(frontmatter).toEqual({ score: 8 });
+        });
+
+        it('reads the frontmatter again after the contents are forgotten', async () => {
+            const note = Buffer.from('---\nscore: 7\n---\n');
+            const {
+                files, target, changeOnDisk,
+            } = await setUpNote(note);
+
+            await files.readFrontmatter(target);
+            await changeOnDisk();
+            files.forgetContents(['note.md']);
+            const frontmatter = await files.readFrontmatter(target);
+
+            expect(frontmatter).toBeNull();
+        });
+
+        it('has no frontmatter of a removed note', async () => {
+            const {
+                files, target, write,
+            } = await setUpNote(OLD);
+
+            await files.readFrontmatter(target);
+            await write({
+                operation: 'remove',
+                path: 'note.md',
+                expectedHash: OLD_HASH,
+            });
+            const reading = files.readFrontmatter(target);
+
+            await expect(reading).rejects.toMatchObject({ code: 'not_found' });
+        });
+
+        it('refuses frontmatter that is not valid YAML', async () => {
+            const note = Buffer.from('---\nscore: [\n---\n');
+            const { files, target } = await setUpNote(note);
+
+            const reading = files.readFrontmatter(target);
+
+            await expect(reading).rejects.toMatchObject({ code: 'conflict' });
+        });
     });
 
     describe('readText', () => {
