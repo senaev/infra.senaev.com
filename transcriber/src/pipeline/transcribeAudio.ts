@@ -7,7 +7,7 @@ import type { ISOLang } from 'senaev-utils/src/types/ISOLang';
 import type { AbsolutePath } from 'senaev-utils/src/types/Path/AbsolutePath';
 import type { Seconds } from 'senaev-utils/src/types/Time/Seconds';
 
-import { decodeToPcm, encodeChunk } from './audioFiles';
+import { convertToOpus, cutPart } from './audioFiles';
 import { formatDialogue, groupTurns } from './buildDialogue';
 import { joinParts, planParts } from './joinParts';
 import type { TimeRange } from './timedText';
@@ -23,11 +23,10 @@ export type Transcription = {
     transcript: string;
     speakerCount: number;
     durationSeconds: Seconds;
-    language: string | undefined;
 };
 
 /**
- * Decodes the file, transcribes it with Gemini in overlapping parts, each with its voices, and
+ * Converts the file to Opus, transcribes it with Gemini in overlapping parts, each with its voices, and
  * joins the parts into a dialogue. Writes its files into `workDirectory`, which the caller
  * removes. The operation logs show the progress.
  */
@@ -41,13 +40,13 @@ export async function transcribeAudio({
     config: TranscriptionConfig;
     execution: CommandExecution;
 }): Promise<Transcription> {
-    const pcm = join(workDirectory, 'audio.pcm');
+    const audio = join(workDirectory, 'audio.ogg');
 
-    execution.log('stdout', 'Decoding the audio\n');
+    execution.log('stdout', 'Converting the audio\n');
     // One second more than allowed, to tell a longer recording from one of exactly the limit.
-    const durationSeconds = await decodeToPcm({
+    const durationSeconds = await convertToOpus({
         input,
-        output: pcm,
+        output: audio,
         maxSeconds: TRANSCRIBER_MAX_AUDIO_SECONDS + 1,
         execution,
     });
@@ -69,13 +68,13 @@ export async function transcribeAudio({
         index,
         range,
     ] of ranges.entries()) {
-        const audio = await encodeChunk({
-            pcm,
+        const part = await cutPart({
+            audio,
             range,
             execution,
         });
         const words = await transcribeWithGemini({
-            audio,
+            audio: part,
             language,
             apiKey: config.geminiApiKey,
             execution,
@@ -95,6 +94,5 @@ export async function transcribeAudio({
         transcript: formatDialogue(turns),
         speakerCount: new Set(words.map(({ speaker }) => speaker)).size,
         durationSeconds: Math.round(durationSeconds),
-        language,
     };
 }

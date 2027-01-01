@@ -7,7 +7,7 @@ import {
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import { decodeToPcm, encodeChunk } from '../pipeline/audioFiles';
+import { convertToOpus, cutPart } from '../pipeline/audioFiles';
 import { transcribeWithGemini } from '../pipeline/transcribeWithGemini';
 import { UploadStore } from '../uploads/uploadStore';
 
@@ -15,8 +15,8 @@ import { type TranscriberConfig, transcribeTool } from './transcribeTool';
 
 vi.mock('../pipeline/audioFiles', () => {
     return {
-        decodeToPcm: vi.fn(),
-        encodeChunk: vi.fn(),
+        convertToOpus: vi.fn(),
+        cutPart: vi.fn(),
     };
 });
 vi.mock('../pipeline/transcribeWithGemini', () => {
@@ -71,10 +71,10 @@ beforeEach(async () => {
         workDirectory: TRANSCRIPTIONS,
         geminiApiKey: 'test-key',
     };
-    vi.mocked(decodeToPcm).mockResolvedValue(30);
+    vi.mocked(convertToOpus).mockResolvedValue(30);
     const ogg = Buffer.from('ogg', 'utf8');
 
-    vi.mocked(encodeChunk).mockResolvedValue(ogg);
+    vi.mocked(cutPart).mockResolvedValue(ogg);
     vi.mocked(transcribeWithGemini).mockResolvedValue([
         {
             start: 0,
@@ -110,7 +110,6 @@ describe('transcribeTool', () => {
             transcript: '[00:00:00] Speaker 1: Hello there.\n[00:00:03] Speaker 2: Hi!',
             speakerCount: 2,
             durationSeconds: 30,
-            language: 'en',
         });
 
         const geminiCall = vi.mocked(transcribeWithGemini).mock.calls[0]?.[0];
@@ -124,7 +123,7 @@ describe('transcribeTool', () => {
     });
 
     it('refuses a recording longer than the limit and still removes its files', async () => {
-        vi.mocked(decodeToPcm).mockResolvedValue(3 * 60 * 60 + 1);
+        vi.mocked(convertToOpus).mockResolvedValue(3 * 60 * 60 + 1);
 
         const uploadId = await uploadFile();
         const execution = createCommandExecution();
@@ -173,6 +172,6 @@ describe('transcribeTool', () => {
         const result = transcribeTool(config, args, execution);
 
         await expect(result).rejects.toMatchObject({ code: 'invalid_arguments' });
-        expect(decodeToPcm).not.toHaveBeenCalled();
+        expect(convertToOpus).not.toHaveBeenCalled();
     });
 });

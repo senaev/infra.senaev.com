@@ -32,7 +32,6 @@ beforeEach(async () => {
         transcript: '[00:00:00] Speaker 1: Hi.',
         speakerCount: 1,
         durationSeconds: 1,
-        language: 'english',
     });
     uploads = new UploadStore({
         directory: UPLOADS,
@@ -48,7 +47,6 @@ beforeEach(async () => {
             workDirectory: '/work/transcriptions',
             geminiApiKey: 'test-key',
         },
-        uploads,
         mcpDomain: 'mcp.example.com',
         logger,
     });

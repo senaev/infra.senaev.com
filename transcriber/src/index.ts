@@ -24,7 +24,7 @@ const CLEANUP_INTERVAL_MS: Milliseconds = 5 * 60 * 1000;
 /**
  * The uploads, queued ones included, within the `workSizeLimit` of 3 GiB (Helm values), which
  * also holds the files of the running transcription: a ChatGPT file of up to 500 MiB and its
- * decoded audio, about 330 MiB for 3 hours. A volume over its limit would evict the pod.
+ * Opus audio, about 45 MB for 3 hours. A volume over its limit would evict the pod.
  */
 const MAX_STORED_UPLOAD_BYTES: Bytes = 2 * 1024 * 1024 * 1024;
 
@@ -69,7 +69,6 @@ async function main(): Promise<void> {
             workDirectory: transcriptionsDirectory,
             geminiApiKey: GEMINI_API_KEY,
         },
-        uploads,
         mcpDomain: MCP_DOMAIN,
     });
     const healthServer = createHealthServer({
