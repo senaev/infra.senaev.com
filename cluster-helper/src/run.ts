@@ -36,9 +36,8 @@ import { createFamilyCalendarWatcher } from './familyCalendar/familyCalendarWatc
 import { FAMILY_CALENDAR_WEBHOOK_PATH } from './familyCalendar/familyCalendarWebhook';
 import { createGoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import { createJobSearchRound } from './jobSearchRound/jobSearchRound';
-import { createPromptApi, PROMPT_API_RESPONSE_TIMEOUT_MS } from './jobSearchRound/promptApi';
 import { OPENROUTER_PROVIDER } from './llm/llmProviders';
-import { createPromptApiLlmProvider } from './llm/promptApiLlmProvider';
+import { createPromptApiLlmProvider, PROMPT_API_RESPONSE_TIMEOUT_MS } from './llm/promptApiLlmProvider';
 import { logger } from './logger';
 import { createMediaServerHelperApi } from './mediaServerHelperApi';
 import {
@@ -117,8 +116,6 @@ export async function run(): Promise<void> {
     // They answer only when the prompt ends, which can take up to an hour.
     const claudeCodeClient = createServiceClient(CLAUDE_CODE, PROMPT_API_RESPONSE_TIMEOUT_MS);
     const codexClient = createServiceClient(CODEX, PROMPT_API_RESPONSE_TIMEOUT_MS);
-    const claudePromptApi = createPromptApi(claudeCodeClient);
-    const codexPromptApi = createPromptApi(codexClient);
     const nodeCommandRequests = new NodeCommandRequests({
         nodeShell: createNodeShellApi(nodeShellClient),
         postApprovalMessage: ({
@@ -183,13 +180,13 @@ export async function run(): Promise<void> {
         trickyDadLlmProviders: [
             createPromptApiLlmProvider({
                 name: 'codex',
-                promptApi: codexPromptApi,
+                client: codexClient,
                 model: 'gpt-6-luna',
                 reasoningEffort: 'low',
             }),
             createPromptApiLlmProvider({
                 name: 'claude-code',
-                promptApi: claudePromptApi,
+                client: claudeCodeClient,
                 model: 'haiku',
                 reasoningEffort: 'low',
             }),
@@ -215,13 +212,13 @@ export async function run(): Promise<void> {
         providers: [
             createPromptApiLlmProvider({
                 name: 'Claude Code',
-                promptApi: claudePromptApi,
+                client: claudeCodeClient,
                 model: 'opus',
                 reasoningEffort: undefined,
             }),
             createPromptApiLlmProvider({
                 name: 'Codex',
-                promptApi: codexPromptApi,
+                client: codexClient,
                 model: 'gpt-6.2-sol',
                 reasoningEffort: undefined,
             }),
