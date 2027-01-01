@@ -2,6 +2,7 @@ import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnk
 
 import { logger } from '../logger';
 
+import { jsonErrorPosition } from './jsonErrorPosition';
 import type { LlmProvider, LlmRequest } from './llmProviders';
 
 export type LlmAttempt = {
@@ -13,6 +14,17 @@ export type LlmAttempt = {
 export type LlmJsonResult<T> =
     | { value: T; provider: string; attempts: LlmAttempt[] }
     | { value: null; provider: null; attempts: LlmAttempt[] };
+
+/** The parsed answer. Its error never quotes the answer: the error is logged and reported. */
+function parseAnswerJson(content: string): unknown {
+    try {
+        return JSON.parse(content);
+    } catch (error) {
+        const position = jsonErrorPosition(error);
+
+        throw new Error(position === undefined ? 'the answer is not JSON' : `the answer is not JSON ${position}`);
+    }
+}
 
 /**
  * LLM provider fallback: asks each provider in order and returns the first answer that `parse` accepts. A provider
@@ -41,7 +53,7 @@ export async function callLlmJson<T>({
 
         try {
             const content = await provider.requestJson(request);
-            const parseResult = JSON.parse(content);
+            const parseResult = parseAnswerJson(content);
             const value = parse(parseResult);
             const durationMs = Date.now() - startTime;
 
@@ -50,10 +62,10 @@ export async function callLlmJson<T>({
                 durationMs,
                 error: null,
             });
+            // Never the answer: it can hold personal data, e.g. the companies of the job search.
             logger.info({
                 provider: provider.name,
                 durationMs,
-                value,
             }, '✅ Response from LLM');
 
             return {

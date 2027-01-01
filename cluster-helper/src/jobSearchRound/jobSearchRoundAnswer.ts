@@ -1,8 +1,9 @@
 import { isObject } from 'senaev-utils/src/types/Object/Object';
-import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { isString } from 'senaev-utils/src/utils/String/isString';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
+
+import { jsonErrorPosition } from '../llm/jsonErrorPosition';
 
 /**
  * The answer of a job search round, as step 5 of the "LLM Job Search Playbook" note asks for it.
@@ -29,14 +30,14 @@ export type JobSearchRoundAnswer = {
     broken: string | undefined;
 };
 
-/** The agent that ran the round: Claude Code, or Codex when the Claude limit is used up. */
-export type JobSearchRoundEngine = 'Claude Code' | 'Codex';
-
-/** A run of the round: its start time in UTC, `YYYY-MM-DD` and `HH:MM`, and its engine. */
+/**
+ * A run of the round: its start time in UTC, `YYYY-MM-DD` and `HH:MM`, and its engine, the name of
+ * the LLM provider that answered.
+ */
 export type JobSearchRoundRun = {
     date: string;
     time: string;
-    engine: JobSearchRoundEngine;
+    engine: string;
 };
 
 function stringSchema(description: string) {
@@ -151,7 +152,8 @@ function extractJson(text: string): string {
     return trimmed.slice(firstLineEnd + 1, closingFence);
 }
 
-function toAnswer(json: unknown): JobSearchRoundAnswer {
+/** The answer in the parsed JSON of the round. Throws, naming the field, when it does not match the schema. */
+export function toJobSearchRoundAnswer(json: unknown): JobSearchRoundAnswer {
     if (!isObject(json)) {
         throw new InvalidAnswerError('the answer must be a JSON object');
     }
@@ -193,21 +195,6 @@ function toAnswer(json: unknown): JobSearchRoundAnswer {
     };
 }
 
-/**
- * Where `JSON.parse` failed, e.g. "at position 27 (line 2 column 3)". Only this part of its message:
- * the rest can quote the answer, and the reason is logged.
- */
-function jsonErrorPosition(error: unknown): string | undefined {
-    const message = stringifyUnknownError(error);
-    const start = message.indexOf('at position ');
-
-    if (start === -1) {
-        return undefined;
-    }
-
-    return message.slice(start);
-}
-
 /** The structured answer, or the reason why the text is not one. */
 export function parseJobSearchRoundAnswer(text: string): { answer: JobSearchRoundAnswer } | { error: string } {
     let json: unknown;
@@ -223,7 +210,7 @@ export function parseJobSearchRoundAnswer(text: string): { answer: JobSearchRoun
     }
 
     try {
-        return { answer: toAnswer(json) };
+        return { answer: toJobSearchRoundAnswer(json) };
     } catch (error) {
         if (error instanceof InvalidAnswerError) {
             return { error: error.message };

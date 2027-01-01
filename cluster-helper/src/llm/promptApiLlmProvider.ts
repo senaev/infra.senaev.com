@@ -39,7 +39,8 @@ export function createPromptApiLlmProvider({
             }, runSignal);
 
             if (!answer.ok) {
-                throw new Error(`${name} failed: ${answer.message}`);
+                // `callLlmJson` records the provider with the error.
+                throw new Error(answer.message);
             }
 
             return answer.result;

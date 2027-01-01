@@ -1,14 +1,14 @@
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 
+import { callLlmJson, type LlmAttempt } from '../llm/callLlmJson';
+import type { LlmProvider } from '../llm/llmProviders';
 import { logger } from '../logger';
 
+import { deliverJobSearchRoundReport, type JobSearchRoundReportTargets } from './deliverJobSearchRoundReport';
 import {
-    createJobSearchRoundMessage, deliverJobSearchRoundReport, type JobSearchRoundReportTargets,
-} from './deliverJobSearchRoundReport';
-import {
-    JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA, type JobSearchRoundEngine, type JobSearchRoundRun,
+    formatJobSearchRoundAnswer, JOB_SEARCH_ROUND_ANSWER_FORMAT, JOB_SEARCH_ROUND_ANSWER_SCHEMA, toJobSearchRoundAnswer,
 } from './jobSearchRoundAnswer';
-import type { PromptApi } from './promptApi';
+import { PROMPT_API_RESPONSE_TIMEOUT_MS } from './promptApi';
 
 export type JobSearchRound = {
     /**
@@ -20,77 +20,42 @@ export type JobSearchRound = {
     stop: () => Promise<void>;
 };
 
-export function createJobSearchRoundPrompt({
-    date, time, engine,
-}: JobSearchRoundRun): string {
+export function createJobSearchRoundPrompt({ date, time }: { date: string; time: string }): string {
     return [
-        `Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now ${date} ${time} UTC. This round runs in ${engine}.`,
+        `Read the note "LLM Job Search Playbook" in the Obsidian vault with the obsidian MCP tools, and do one round exactly as it says. It is now ${date} ${time} UTC.`,
         JOB_SEARCH_ROUND_ANSWER_FORMAT,
     ].join('\n\n');
 }
 
+/** The providers that failed, before the one that answered. */
+function failedProviders(attempts: LlmAttempt[]): string[] {
+    return attempts.flatMap(({ provider, error }) => error === null ? [] : [provider]);
+}
+
 /**
- * One job search round: Claude Code runs the playbook, and Codex runs it when the Claude limit is
- * used up. The answer becomes one message, sent to Telegram and to the LLM Recommendations Log.
- * Each failure goes to the cluster chat as `notify` text. One round at a time.
+ * A bold line for each failed provider. Only its name: the error can quote the answer, which holds
+ * personal data, so it goes only to the logs (`❌ LLM provider failed` of `callLlmJson`).
+ */
+function describeFailures(attempts: LlmAttempt[]): string[] {
+    return failedProviders(attempts).map((provider) => `**⚠️ ${provider} failed.** The error is in the cluster-helper logs.`);
+}
+
+/**
+ * One job search round: each provider in turn runs the playbook, with the tools of its agent, until
+ * one answers with the schema. The answer becomes one message, sent to Telegram and to the LLM
+ * Recommendations Log, after a line for each provider that failed. Each failure of the round goes
+ * to the cluster chat as `notify` text. One round at a time.
  */
 export function createJobSearchRound({
-    claude, codex, targets, notify,
+    providers, targets, notify,
 }: {
-    claude: PromptApi;
-    codex: PromptApi;
+    /** Agents that can read the vault with their tools: never OpenRouter. */
+    providers: LlmProvider[];
     targets: JobSearchRoundReportTargets;
     /** Posts a message to the cluster chat. */
     notify: (text: string) => Promise<unknown>;
 }): JobSearchRound {
     let current: { controller: AbortController; done: Promise<void> } | undefined;
-
-    /** Runs the round in the engine; the prompt names the engine, so the log record can name it too. */
-    function runIn(engine: JobSearchRoundEngine, date: string, time: string, signal: AbortSignal) {
-        const promptApi = engine === 'Codex' ? codex : claude;
-
-        return promptApi({
-            prompt: createJobSearchRoundPrompt({
-                date,
-                time,
-                engine,
-            }),
-            jsonSchema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
-            sessionId: undefined,
-            model: undefined,
-            reasoningEffort: undefined,
-            toolsEnabled: true,
-        }, signal);
-    }
-
-    /** The answer and the engine that gave it. */
-    async function runPrompt(date: string, time: string, signal: AbortSignal): Promise<{ answer: string; engine: JobSearchRoundEngine }> {
-        const claudeResult = await runIn('Claude Code', date, time, signal);
-
-        if (claudeResult.ok) {
-            return {
-                answer: claudeResult.result,
-                engine: 'Claude Code',
-            };
-        }
-
-        if (!claudeResult.limitReached) {
-            throw new Error(`Claude Code: ${claudeResult.message}`);
-        }
-
-        logger.warn({ message: claudeResult.message }, '⚠️ The Claude limit is used up, running the job search round in Codex');
-
-        const codexResult = await runIn('Codex', date, time, signal);
-
-        if (codexResult.ok) {
-            return {
-                answer: codexResult.result,
-                engine: 'Codex',
-            };
-        }
-
-        throw new Error(`Claude Code: the limit is used up. Codex: ${codexResult.message}`);
-    }
 
     async function runRound(signal: AbortSignal): Promise<void> {
         const iso = new Date().toISOString();
@@ -102,12 +67,45 @@ export function createJobSearchRound({
             time,
         }, '🆕 Starting a job search round');
 
-        const { answer, engine } = await runPrompt(date, time, signal);
-        const text = createJobSearchRoundMessage(answer, {
+        const prompt = createJobSearchRoundPrompt({
             date,
             time,
-            engine,
         });
+        const result = await callLlmJson({
+            providers,
+            request: {
+                messages: [
+                    {
+                        role: 'user',
+                        content: prompt,
+                    },
+                ],
+                jsonSchema: {
+                    name: 'job_search_round_answer',
+                    schema: JOB_SEARCH_ROUND_ANSWER_SCHEMA,
+                },
+                timeoutMs: PROMPT_API_RESPONSE_TIMEOUT_MS,
+                toolsEnabled: true,
+                signal,
+            },
+            parse: toJobSearchRoundAnswer,
+        });
+
+        if (result.value === null) {
+            const failed = failedProviders(result.attempts);
+
+            throw new Error(`${failed.join(', ')} failed; the errors are in the cluster-helper logs`);
+        }
+
+        const message = formatJobSearchRoundAnswer(result.value, {
+            date,
+            time,
+            engine: result.provider,
+        });
+        const text = [
+            ...describeFailures(result.attempts),
+            message,
+        ].join('\n\n');
         const failures = await deliverJobSearchRoundReport({
             date,
             time,
