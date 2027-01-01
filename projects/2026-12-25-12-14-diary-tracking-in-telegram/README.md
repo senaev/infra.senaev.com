@@ -61,20 +61,21 @@ details of each step are decided when it starts.
     ([#720](https://github.com/senaev/infra.senaev.com/pull/720/changes))
 - [ ] **Scores for a second person.** Scores of the owner's wife in the owner's daily notes, each person
   with a Telegram chat of their own. The owner's decisions (2027-01-01):
-  - People are named like their notes in the vault: `senaev` and `luli`.
+  - People are named like their notes in the vault: the owner is `senaev`, the wife is `<wife>` here
+    (her name stays out of this public repository).
   - The property of a value names the person between the kind and the item:
-    `diary_score-luli-how_i_feel: 7`, `diary_check-senaev-wake_up_consistently: true`. The message id
+    `diary_score-<wife>-how_i_feel: 7`, `diary_check-senaev-wake_up_consistently: true`. The message id
     too: `telegram_diary_tracking_items_message-senaev`. Every existing daily note is migrated to these
     names, with no support of the old ones left.
   - Settings that mean the same for checks and scores are shared: `diary_tracking-order` and
-    `diary_tracking-people: [senaev, luli]` in the note of the item. The others keep their kind:
+    `diary_tracking-people: [senaev, <wife>]` in the note of the item. The others keep their kind:
     `diary_score-higher_is_better`, `diary_check-section` and so on. A setting has two parts and a value
     three, so they cannot be confused.
   - An item without `diary_tracking-people` belongs to `senaev` for now. Within this project every item
     note gets the property, and then the default is removed.
   - The values of both people are in the same daily note, so the Properties view of Obsidian shows them
     all; the Telegram message of a person shows only their items.
-  - The design lets a person have checks too; for now `luli` gets only scores.
+  - The design lets a person have checks too; for now the wife gets only scores.
   - Each person has a group with the bot. A press counts only from the person of the chat; the chat gives
     the person, so the button data does not change.
 
@@ -84,7 +85,7 @@ details of each step are decided when it starts.
   - [ ] The person in the value and message properties, and the migration of the daily notes, together with
     every reader: obsidian-sync, cluster-helper, the Obsidian plugin, the MCP tools and the queries in the vault
   - [ ] The reminder of `senaev` moves to its group
-  - [ ] The chat of `luli` and her reminder with her scores; the time of her reminder is decided then
+  - [ ] The chat of the wife and her reminder with her scores; the time of her reminder is decided then
   - [ ] Every item note lists its people, and the default person is removed
 
 ## Verification
