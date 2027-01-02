@@ -3,7 +3,6 @@ import { createShutdownController } from 'senaev-utils/src/utils/process/createS
 import {
     OBSIDIAN_SYNC_TOKEN, OBSIDIAN_VAULT_PATH, SYNC_INDEX_PATH, TG_TOKEN_DIARY_TRACKING_BOT,
 } from './env';
-import { startDiaryTrackingPropertiesMigration } from './diary-tracking-items/migrateDiaryTrackingProperties';
 import { logger } from './logger';
 import { runVaultServer } from './server/runVaultServer';
 import { ServerIndex } from './vault-store/ServerIndex';
@@ -56,8 +55,6 @@ async function main(): Promise<void> {
     const linksSearch = startFindingLinks(store);
 
     subscribeShutdown(() => linksSearch.close());
-
-    startDiaryTrackingPropertiesMigration(store);
 }
 
 // A failure is an unhandled rejection: Node prints it and exits with 1.
