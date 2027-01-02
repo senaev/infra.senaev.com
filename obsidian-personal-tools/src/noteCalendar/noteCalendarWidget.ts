@@ -24,7 +24,11 @@ const MENTION_STYLES = {
 };
 
 /** When `file` defines a diary check, its values from the frontmatter of every daily note. */
-function readCheckEntries(app: App, file: TFile, checks: DailyDefinitions['checks']): CalendarEntry<ReminderStatus>[] {
+function readCheckEntries({ app, file, checks }: {
+	app: App;
+	file: TFile;
+	checks: DailyDefinitions['checks'];
+}): CalendarEntry<ReminderStatus>[] {
 	const habit = checks.items.find(({ notePath }) => notePath === file.path);
 	if (!habit) return [];
 
@@ -67,7 +71,7 @@ export function renderNoteCalendars({ app, containerEl, file, index, checks }: {
 			}
 
 			renderCalendar(app, sectionEl, buildReminderCalendar(reminders, { name: file.basename, path: file.path }, (linkpath, sourcePath) =>
-				app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath)?.path ?? null, readCheckEntries(app, file, checks)), {
+				app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath)?.path ?? null, readCheckEntries({ app, file, checks })), {
 				scrollKey: `${file.path}|reminders`,
 				emptyText: 'No reminders',
 				kindStyles: REMINDER_STYLES,

@@ -36,8 +36,8 @@ void test('both widget stores reject an ID shared across kinds and recover when 
 		},
 		registerEvent: () => {},
 	} as unknown as Plugin;
-	const checks = registerDefinitionStore(plugin, 'diary check', readDiaryChecks, () => {});
-	const scores = registerDefinitionStore(plugin, 'diary score', readDiaryScores, () => {});
+	const checks = registerDefinitionStore({ plugin, name: 'diary check', read: readDiaryChecks, onChange: () => {} });
+	const scores = registerDefinitionStore({ plugin, name: 'diary score', read: readDiaryScores, onChange: () => {} });
 	checks.recompute();
 	scores.recompute();
 	assert.deepEqual(scores.items.map(({ property }) => property), ['diary_tracking-senaev-walk']);

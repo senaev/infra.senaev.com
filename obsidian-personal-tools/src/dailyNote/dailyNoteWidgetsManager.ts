@@ -93,8 +93,8 @@ export function registerDailyNoteWidgets(plugin: Plugin, index: VaultRemindersIn
 		.filter(({ person }) => person === DIARY_TRACKING_OWNER);
 	const readOwnChecks: typeof readDiaryChecks = (notes, onInvalid) => readDiaryChecks(notes, onInvalid)
 		.filter(({ person }) => person === DIARY_TRACKING_OWNER);
-	const scores = registerDefinitionStore(plugin, 'diary score', readOwnScores, onDefinitionsChange);
-	const checks = registerDefinitionStore(plugin, 'diary check', readOwnChecks, onDefinitionsChange);
+	const scores = registerDefinitionStore({ plugin, name: 'diary score', read: readOwnScores, onChange: onDefinitionsChange });
+	const checks = registerDefinitionStore({ plugin, name: 'diary check', read: readOwnChecks, onChange: onDefinitionsChange });
 	const definitions: DailyDefinitions = { scores, checks };
 
 	// Live Preview / Source mode: rendered via CodeMirror block widgets.

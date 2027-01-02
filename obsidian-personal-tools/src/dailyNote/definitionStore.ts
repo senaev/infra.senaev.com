@@ -24,12 +24,12 @@ export interface RegisteredDefinitionStore<T> extends DefinitionStore<T> {
  * ready. Running it here would call `onChange` right away when the plugin is enabled after the layout,
  * e.g. after an update, before the caller has stored this store.
  */
-export function registerDefinitionStore<T extends { notePath: string }>(
-	plugin: Plugin,
-	name: string,
-	read: (notes: readonly ReminderNote[], onInvalid: (path: string, property: string) => void) => T[],
-	onChange: () => void,
-): RegisteredDefinitionStore<T> {
+export function registerDefinitionStore<T extends { notePath: string }>({ plugin, name, read, onChange }: {
+	plugin: Plugin;
+	name: string;
+	read: (notes: readonly ReminderNote[], onInvalid: (path: string, property: string) => void) => T[];
+	onChange: () => void;
+}): RegisteredDefinitionStore<T> {
 	const { app } = plugin;
 	const store = { items: [] as readonly T[], revision: 0 };
 	let definitionPaths = new Set<string>();
