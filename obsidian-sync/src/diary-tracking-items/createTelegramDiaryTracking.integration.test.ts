@@ -16,7 +16,6 @@ import { createTelegramDiaryTracking } from './createTelegramDiaryTracking';
 vi.mock('senaev-utils/src/utils/TelegramApi/pollTelegramMessages');
 
 const DATE = '2026-12-13';
-const LEGACY_DATE = '2026-12-12';
 let vault: TestVault | undefined;
 let stop: (() => void) | undefined;
 
@@ -57,7 +56,6 @@ it('sends two reminders for the same note and accepts scores only from the bound
         '_people/@senaev.md': dailyNoteWith('diary_tracking-telegram_chat_id: -101\ndiary_tracking-telegram_user_id: 11\n'),
         '_people/@wife.md': dailyNoteWith('diary_tracking-telegram_chat_id: -202\ndiary_tracking-telegram_user_id: 22\n'),
         'habits/Mood.md': dailyNoteWith('diary_score: mood\ndiary_tracking-people: [senaev, wife]\n'),
-        [dailyNotePath(LEGACY_DATE)]: dailyNoteWith('diary_score-senaev-mood:\ndiary_score-wife-mood:\ntelegram_diary_tracking_items_message-senaev: 71\n'),
     });
 
     vault = testVault;
@@ -120,8 +118,8 @@ it('sends two reminders for the same note and accepts scores only from the bound
         '-101',
         '-202',
     ]);
-    expect(before).toContain('telegram_diary_tracking_bot_message-senaev: 77');
-    expect(before).toContain('telegram_diary_tracking_bot_message-wife: 78');
+    expect(before).toContain('telegram_diary_tracking_items_message-senaev: 77');
+    expect(before).toContain('telegram_diary_tracking_items_message-wife: 78');
 
     const otherUser = press({
         chat: -202,
@@ -159,21 +157,4 @@ it('sends two reminders for the same note and accepts scores only from the bound
 
     expect(after).toContain('diary_score-wife-mood: 6');
     expect(after).toContain('diary_score-senaev-mood:\n');
-
-    requests.length = 0;
-    const legacySend = await tracking.send(LEGACY_DATE);
-    const legacyMethods = requests.map(({ method }) => method);
-    const legacyPath = dailyNotePath(LEGACY_DATE);
-    const legacyFile = testVault.path(legacyPath);
-    const legacy = await readFile(legacyFile, 'utf8');
-
-    expect(legacySend).toEqual([
-        'sent',
-        'sent',
-    ]);
-    expect(legacyMethods).toEqual([
-        'sendRichMessage',
-        'sendRichMessage',
-    ]);
-    expect(legacy).toContain('telegram_diary_tracking_items_message-senaev: 71');
 });

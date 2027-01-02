@@ -20,9 +20,9 @@ const YESTERDAY = '2026-12-12';
 const BEFORE_YESTERDAY = '2026-12-11';
 
 const NOTE_WITHOUT_MESSAGE = dailyNoteWith('diary_score-senaev-mood:\n');
-const NOTE_WITH_MESSAGE = dailyNoteWith('diary_score-senaev-mood:\ntelegram_diary_tracking_bot_message-senaev: 77\n');
-const CHANGED_NOTE = dailyNoteWith('diary_score-senaev-mood: 8\ntelegram_diary_tracking_bot_message-senaev: 77\n');
-const NOTE_WITH_BROKEN_FRONTMATTER = dailyNoteWith('diary_score-senaev-mood: [\ntelegram_diary_tracking_bot_message-senaev: 77\n');
+const NOTE_WITH_MESSAGE = dailyNoteWith('diary_score-senaev-mood:\ntelegram_diary_tracking_items_message-senaev: 77\n');
+const CHANGED_NOTE = dailyNoteWith('diary_score-senaev-mood: 8\ntelegram_diary_tracking_items_message-senaev: 77\n');
+const NOTE_WITH_BROKEN_FRONTMATTER = dailyNoteWith('diary_score-senaev-mood: [\ntelegram_diary_tracking_items_message-senaev: 77\n');
 
 let vault: TestVault | undefined;
 let watch: { stop: () => void } | undefined;
@@ -145,7 +145,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
     it('reports a note once with every person who has a message', async () => {
         await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
-            today: dailyNoteWith('diary_score-senaev-mood:\ndiary_score-wife-mood:\ntelegram_diary_tracking_bot_message-senaev: 77\ntelegram_diary_tracking_bot_message-wife: 78\n'),
+            today: dailyNoteWith('diary_score-senaev-mood:\ndiary_score-wife-mood:\ntelegram_diary_tracking_items_message-senaev: 77\ntelegram_diary_tracking_items_message-wife: 78\n'),
         });
 
         const sent = reports();
@@ -166,7 +166,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
         noteChanged.mockRejectedValueOnce(new Error('Telegram unavailable'));
         await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
-            today: dailyNoteWith('telegram_diary_tracking_bot_message-wife: 78\ntelegram_diary_tracking_bot_message-senaev: 77\n'),
+            today: dailyNoteWith('telegram_diary_tracking_items_message-wife: 78\ntelegram_diary_tracking_items_message-senaev: 77\n'),
         });
         const atStart = reports().map(({ person }) => person);
 

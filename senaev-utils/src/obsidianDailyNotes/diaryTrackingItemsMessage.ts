@@ -6,8 +6,7 @@ import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 import type { DiaryCheckExplanation } from './diaryCheckNote';
 
-/** Message IDs for the dedicated diary tracking bot. */
-const MESSAGE_PROPERTY_PREFIX = 'telegram_diary_tracking_bot_message-';
+const MESSAGE_PROPERTY_PREFIX = 'telegram_diary_tracking_items_message-';
 
 /** The frontmatter property of the daily note with the id of the Telegram message of `person`. */
 export function diaryTrackingItemsMessageProperty(person: string): string {
