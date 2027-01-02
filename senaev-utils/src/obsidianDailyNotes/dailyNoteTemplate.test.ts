@@ -16,7 +16,8 @@ import {
 const SHOWER = {
     path: 'habits/Shower.md',
     frontmatter: {
-        diary_check: 'shower',
+        'diary_tracking-check': 'shower',
+        'diary_tracking-people': ['senaev'],
         'diary_tracking-section': 'morning',
     },
 };
@@ -26,6 +27,36 @@ describe('renderDailyNote', () => {
         const daily = renderDailyNote('2026-08-01', { notes: [] });
 
         expect(daily).toBe('');
+    });
+
+    it('skips conflicting check and score IDs and definitions without people', () => {
+        const invalid: string[] = [];
+        const daily = renderDailyNote('2026-08-01', {
+            notes: [
+                SHOWER,
+                {
+                    path: 'scores/Shower.md',
+                    frontmatter: {
+                        'diary_tracking-score': 'shower',
+                        'diary_tracking-people': ['senaev'],
+                    },
+                },
+                {
+                    path: 'scores/Mood.md',
+                    frontmatter: { 'diary_tracking-score': 'mood' },
+                },
+            ],
+            onInvalidReminder: (path, property) => {
+                invalid.push(`${path}: ${property}`);
+            },
+        });
+
+        expect(daily).toBe('');
+        expect(invalid).toEqual([
+            'habits/Shower.md: diary_tracking-check',
+            'scores/Mood.md: diary_tracking-people',
+            'scores/Shower.md: diary_tracking-score',
+        ]);
     });
 
     it('rejects days that do not exist', () => {
@@ -111,7 +142,7 @@ describe('initializeDailyNote', () => {
             const initialized = initializeDailyNote(path, input, source);
             const isBlank = isBlankDailyNote(path, input);
 
-            expect(initialized).toBe('---\ndiary_check-senaev-shower:\n---\n');
+            expect(initialized).toBe('---\ndiary_tracking-senaev-shower:\n---\n');
             expect(isBlank).toBe(true);
         }
     });
@@ -137,7 +168,8 @@ describe('properties of a new daily note', () => {
         {
             path: 'habits/Journal.md',
             frontmatter: {
-                diary_check: 'journal',
+                'diary_tracking-check': 'journal',
+                'diary_tracking-people': ['senaev'],
                 'diary_tracking-section': 'evening',
             },
         },
@@ -145,7 +177,8 @@ describe('properties of a new daily note', () => {
         {
             path: 'habits/Old.md',
             frontmatter: {
-                diary_check: 'old',
+                'diary_tracking-check': 'old',
+                'diary_tracking-people': ['senaev'],
                 'diary_tracking-section': 'evening',
                 'diary_tracking-schedule': 'FREQ=DAILY;UNTIL=20261212',
             },
@@ -159,7 +192,7 @@ describe('properties of a new daily note', () => {
     it('are the active habits, morning first, and nothing else is in the note', () => {
         const daily = renderDailyNote('2026-12-13', { notes });
 
-        expect(daily).toBe('---\ndiary_check-senaev-shower:\ndiary_check-senaev-journal:\n---\n');
+        expect(daily).toBe('---\ndiary_tracking-senaev-shower:\ndiary_tracking-senaev-journal:\n---\n');
     });
 
     it('have each diary score after the habits, in the order of the scores', () => {
@@ -167,14 +200,16 @@ describe('properties of a new daily note', () => {
             {
                 path: 'scores/Stress.md',
                 frontmatter: {
-                    diary_score: 'stress',
+                    'diary_tracking-score': 'stress',
+                    'diary_tracking-people': ['senaev'],
                     'diary_tracking-order': 2,
                 },
             },
             {
                 path: 'scores/Feel.md',
                 frontmatter: {
-                    diary_score: 'how_i_feel',
+                    'diary_tracking-score': 'how_i_feel',
+                    'diary_tracking-people': ['senaev'],
                     'diary_tracking-order': 1,
                 },
             },
@@ -188,8 +223,8 @@ describe('properties of a new daily note', () => {
         const scoresOnly = renderDailyNote('2026-12-13', { notes: scores });
         const definesContent = definesDailyNoteContent(scores[0]!.frontmatter);
 
-        expect(daily).toBe('---\ndiary_check-senaev-shower:\ndiary_check-senaev-journal:\ndiary_score-senaev-how_i_feel:\ndiary_score-senaev-stress:\n---\n');
-        expect(scoresOnly).toBe('---\ndiary_score-senaev-how_i_feel:\ndiary_score-senaev-stress:\n---\n');
+        expect(daily).toBe('---\ndiary_tracking-senaev-shower:\ndiary_tracking-senaev-journal:\ndiary_tracking-senaev-how_i_feel:\ndiary_tracking-senaev-stress:\n---\n');
+        expect(scoresOnly).toBe('---\ndiary_tracking-senaev-how_i_feel:\ndiary_tracking-senaev-stress:\n---\n');
         expect(definesContent).toBe(true);
     });
 
@@ -199,7 +234,7 @@ describe('properties of a new daily note', () => {
                 {
                     path: 'habits/Walk.md',
                     frontmatter: {
-                        diary_check: 'walk',
+                        'diary_tracking-check': 'walk',
                         'diary_tracking-section': 'day',
                         'diary_tracking-people': [
                             'wife',
@@ -210,7 +245,7 @@ describe('properties of a new daily note', () => {
                 {
                     path: 'scores/Feel.md',
                     frontmatter: {
-                        diary_score: 'how_i_feel',
+                        'diary_tracking-score': 'how_i_feel',
                         'diary_tracking-people': [
                             'senaev',
                             'wife',
@@ -220,7 +255,7 @@ describe('properties of a new daily note', () => {
             ],
         });
 
-        expect(daily).toBe('---\ndiary_check-wife-walk:\ndiary_check-senaev-walk:\ndiary_score-senaev-how_i_feel:\ndiary_score-wife-how_i_feel:\n---\n');
+        expect(daily).toBe('---\ndiary_tracking-wife-walk:\ndiary_tracking-senaev-walk:\ndiary_tracking-senaev-how_i_feel:\ndiary_tracking-wife-how_i_feel:\n---\n');
     });
 
     it('have a day habit only on the days of its schedule, between morning and evening', () => {
@@ -229,7 +264,8 @@ describe('properties of a new daily note', () => {
             {
                 path: 'Breakfast.md',
                 frontmatter: {
-                    diary_check: 'sunday_breakfast',
+                    'diary_tracking-check': 'sunday_breakfast',
+                    'diary_tracking-people': ['senaev'],
                     'diary_tracking-section': 'day',
                     'diary_tracking-schedule': 'FREQ=WEEKLY;BYDAY=SU',
                 },
@@ -239,7 +275,7 @@ describe('properties of a new daily note', () => {
         const sunday = renderDailyNote('2026-12-13', { notes: withDayHabit });
         const monday = renderDailyNote('2026-12-14', { notes: withDayHabit });
 
-        expect(sunday).toBe('---\ndiary_check-senaev-shower:\ndiary_check-senaev-sunday_breakfast:\ndiary_check-senaev-journal:\n---\n');
-        expect(monday).toBe('---\ndiary_check-senaev-shower:\ndiary_check-senaev-journal:\n---\n');
+        expect(sunday).toBe('---\ndiary_tracking-senaev-shower:\ndiary_tracking-senaev-sunday_breakfast:\ndiary_tracking-senaev-journal:\n---\n');
+        expect(monday).toBe('---\ndiary_tracking-senaev-shower:\ndiary_tracking-senaev-journal:\n---\n');
     });
 });

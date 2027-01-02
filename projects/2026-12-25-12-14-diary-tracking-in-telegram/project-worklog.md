@@ -1,5 +1,12 @@
 # Worklog
 
+## 2027-01-02 11:34 — Prepare the property cutover before the evening reminder
+
+The owner asked to advance the property rename and remove the previous startup migration before
+the evening reminder wherever possible. The item definitions include 15 checks that still rely on
+the default person. Write their assignments explicitly as part of the one-off rename. Test the
+updated Obsidian plugin against migrated notes before releasing it.
+
 ## 2027-01-02 11:25 — Prepare the live test and preview the property rename
 
 The reminder cutover merged in [#861](https://github.com/senaev/infra.senaev.com/pull/861/changes).

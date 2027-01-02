@@ -6,7 +6,7 @@ import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 import type { DiaryCheckExplanation } from './diaryCheckNote';
 
-const MESSAGE_PROPERTY_PREFIX = 'telegram_diary_tracking_items_message-';
+const MESSAGE_PROPERTY_PREFIX = 'diary_tracking-telegram-message_id-';
 
 /** The frontmatter property of the daily note with the id of the Telegram message of `person`. */
 export function diaryTrackingItemsMessageProperty(person: string): string {
@@ -25,7 +25,7 @@ export function readDiaryTrackingItemsMessagePeople(frontmatter: Readonly<JsonOb
 
 /** An item that the daily note has: `value` is `null` while it is empty. */
 export type DiaryTrackingItemState = {
-    /** The frontmatter property, e.g. `diary_check-senaev-cold_shower` or `diary_score-senaev-mood`. */
+    /** The daily value property, e.g. `diary_tracking-senaev-cold_shower`. */
     id: string;
     /** The label of a check or the note name of a score, e.g. `Mood`. */
     name: string;

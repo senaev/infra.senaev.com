@@ -83,7 +83,7 @@ describe('diaryAppendTool', () => {
     });
 
     it('creates a missing daily note with the properties from vault frontmatter and the record', async () => {
-        const { config, path } = await vaultWith({ 'habits/Shower.md': '---\ndiary_check: shower\ndiary_tracking-section: morning\n---\n' });
+        const { config, path } = await vaultWith({ 'habits/Shower.md': '---\ndiary_tracking-check: shower\ndiary_tracking-people: [senaev]\ndiary_tracking-section: morning\n---\n' });
 
         const result = await diaryAppendTool(config, {
             records: [
@@ -100,13 +100,13 @@ describe('diaryAppendTool', () => {
             path: DAY,
             created: true,
         });
-        expect(content).toMatch(new RegExp(`^---\\ndiary_check-senaev-shower:\\n---\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n$`));
+        expect(content).toMatch(new RegExp(`^---\\ndiary_tracking-senaev-shower:\\n---\\n\\n${record('2026-11-18', 'Мы гуляли\\.').source}\\n$`));
     });
 
     it('fills a blank existing daily note from the template', async () => {
         const { config, path } = await vaultWith({
             [DAY]: '\n',
-            'scores/Mood.md': '---\ndiary_score: mood\n---\n',
+            'scores/Mood.md': '---\ndiary_tracking-score: mood\ndiary_tracking-people: [senaev]\n---\n',
         });
 
         await diaryAppendTool(config, {
@@ -121,7 +121,7 @@ describe('diaryAppendTool', () => {
         const filePath = path(DAY);
         const fileContents = await readFile(filePath, 'utf8');
 
-        expect(fileContents).toMatch(new RegExp(`^---\\ndiary_score-senaev-mood:\\n---\\n\\n${record('2026-11-18', 'x').source}\\n$`));
+        expect(fileContents).toMatch(new RegExp(`^---\\ndiary_tracking-senaev-mood:\\n---\\n\\n${record('2026-11-18', 'x').source}\\n$`));
     });
 
     it('fails without writing anything when a record would not be valid text', async () => {
@@ -381,13 +381,13 @@ describe('diaryAppendTool', () => {
         try {
             const { config } = await vaultWith({
                 ...TRACKING_DEFINITION_NOTES,
-                [DAY]: dailyNoteWith('diary_check-senaev-shower:\ndiary_check-senaev-journal:\ndiary_score-senaev-mood:\n'),
-                [OTHER_DAY]: dailyNoteWith('diary_check-senaev-shower: true\ndiary_check-senaev-journal:\ndiary_score-senaev-mood: 5\n'),
-                'periodic/day/2026-11-10.md': dailyNoteWith('diary_check-senaev-journal:\n'),
+                [DAY]: dailyNoteWith('diary_tracking-senaev-shower:\ndiary_tracking-senaev-journal:\ndiary_tracking-senaev-mood:\n'),
+                [OTHER_DAY]: dailyNoteWith('diary_tracking-senaev-shower: true\ndiary_tracking-senaev-journal:\ndiary_tracking-senaev-mood: 5\n'),
+                'periodic/day/2026-11-10.md': dailyNoteWith('diary_tracking-senaev-journal:\n'),
                 // Broken YAML in the week before is skipped and does not fail the append.
-                'periodic/day/2026-11-15.md': dailyNoteWith('diary_check-senaev-journal: [\n'),
-                'periodic/day/2026-11-01.md': dailyNoteWith('diary_check-senaev-journal:\n'),
-                'periodic/day/2026-10-01.md': dailyNoteWith('diary_check-senaev-journal:\n'),
+                'periodic/day/2026-11-15.md': dailyNoteWith('diary_tracking-senaev-journal: [\n'),
+                'periodic/day/2026-11-01.md': dailyNoteWith('diary_tracking-senaev-journal:\n'),
+                'periodic/day/2026-10-01.md': dailyNoteWith('diary_tracking-senaev-journal:\n'),
             });
 
             const result = await diaryAppendTool(config, {

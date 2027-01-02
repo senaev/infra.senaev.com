@@ -6,11 +6,10 @@ import {
 	type CalendarReminder,
 } from 'senaev-utils/src/obsidianCalendar/noteCalendar';
 import type { CalendarEntry } from 'senaev-utils/src/obsidianCalendar/calendarModel';
-import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
-import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 import { isDailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { CLOSED_EMOJI, type ReminderStatus } from 'senaev-utils/src/obsidianReminders/reminderLine';
 import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
+import type { DailyDefinitions } from '../dailyNote/dailyNoteContent';
 import { getNoteCalendarKinds } from './calendarProperties';
 import { renderCalendar } from './renderCalendar';
 
@@ -25,13 +24,12 @@ const MENTION_STYLES = {
 };
 
 /** When `file` defines a diary check, its values from the frontmatter of every daily note. */
-function readCheckEntries(app: App, file: TFile): CalendarEntry<ReminderStatus>[] {
-	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
-	if (!frontmatter || !hasDiaryCheck(frontmatter)) return [];
-
-	// The calendar of the note shows the values of the default person.
-	const habit = readDiaryChecks([{ path: file.path, frontmatter }], () => {})
-		.find(({ person }) => person === DIARY_TRACKING_DEFAULT_PERSON);
+function readCheckEntries({ app, file, checks }: {
+	app: App;
+	file: TFile;
+	checks: DailyDefinitions['checks'];
+}): CalendarEntry<ReminderStatus>[] {
+	const habit = checks.items.find(({ notePath }) => notePath === file.path);
 	if (!habit) return [];
 
 	const dailyNotes = app.vault.getMarkdownFiles()
@@ -52,11 +50,12 @@ function getDailyNoteReminders(index: VaultRemindersIndex): CalendarReminder[] |
  * Renders the calendars that the frontmatter of `file` asks for (`reminders-calendar`,
  * `mentions-calendar`) into `containerEl`, which is cleared first.
  */
-export function renderNoteCalendars({ app, containerEl, file, index }: {
+export function renderNoteCalendars({ app, containerEl, file, index, checks }: {
 	app: App;
 	containerEl: HTMLElement;
 	file: TFile;
 	index: VaultRemindersIndex;
+	checks: DailyDefinitions['checks'];
 }): void {
 	containerEl.empty();
 
@@ -72,7 +71,7 @@ export function renderNoteCalendars({ app, containerEl, file, index }: {
 			}
 
 			renderCalendar(app, sectionEl, buildReminderCalendar(reminders, { name: file.basename, path: file.path }, (linkpath, sourcePath) =>
-				app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath)?.path ?? null, readCheckEntries(app, file)), {
+				app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath)?.path ?? null, readCheckEntries({ app, file, checks })), {
 				scrollKey: `${file.path}|reminders`,
 				emptyText: 'No reminders',
 				kindStyles: REMINDER_STYLES,

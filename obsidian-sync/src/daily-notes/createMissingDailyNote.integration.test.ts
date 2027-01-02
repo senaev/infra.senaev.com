@@ -63,19 +63,19 @@ describe('createMissingDailyNote', () => {
         expect(afterSecond).toBe(created);
         expect(state.items).toEqual([
             {
-                id: 'diary_check-senaev-shower',
+                id: 'diary_tracking-senaev-shower',
                 kind: 'check',
                 name: 'Shower',
                 value: null,
             },
             {
-                id: 'diary_check-senaev-journal',
+                id: 'diary_tracking-senaev-journal',
                 kind: 'check',
                 name: 'Write the journal',
                 value: null,
             },
             {
-                id: 'diary_score-senaev-mood',
+                id: 'diary_tracking-senaev-mood',
                 kind: 'score',
                 name: 'Mood',
                 value: null,
@@ -84,7 +84,7 @@ describe('createMissingDailyNote', () => {
     });
 
     it('gives a new daily note a value of each person of a score, and each person only their items', async () => {
-        const testVault = await vaultWith({ 'habits/Mood.md': '---\ndiary_score: mood\ndiary_tracking-people: [senaev, wife]\n---\n# Mood\n' });
+        const testVault = await vaultWith({ 'habits/Mood.md': '---\ndiary_tracking-score: mood\ndiary_tracking-people: [senaev, wife]\n---\n# Mood\n' });
 
         await createNote(testVault);
         const created = await readDayNote(testVault);
@@ -99,17 +99,17 @@ describe('createMissingDailyNote', () => {
         const senaevIds = senaev.items.map(({ id }) => id);
         const wifeIds = wife.items.map(({ id }) => id);
 
-        expect(created).toContain('\ndiary_score-senaev-mood:\ndiary_score-wife-mood:\n');
+        expect(created).toContain('\ndiary_tracking-senaev-mood:\ndiary_tracking-wife-mood:\n');
         expect(senaevIds).toEqual([
-            'diary_check-senaev-shower',
-            'diary_check-senaev-journal',
-            'diary_score-senaev-mood',
+            'diary_tracking-senaev-shower',
+            'diary_tracking-senaev-journal',
+            'diary_tracking-senaev-mood',
         ]);
-        expect(wifeIds).toEqual(['diary_score-wife-mood']);
+        expect(wifeIds).toEqual(['diary_tracking-wife-mood']);
     });
 
     it('keeps a daily note that has content as it is', async () => {
-        const before = dailyNoteWith('diary_check-senaev-shower: true\n');
+        const before = dailyNoteWith('diary_tracking-senaev-shower: true\n');
         const testVault = await vaultWith({ [DAY]: before });
 
         const response = await createNote(testVault);

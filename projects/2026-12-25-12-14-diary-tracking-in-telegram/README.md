@@ -90,7 +90,7 @@ details of each step are decided when it starts.
     every reader: obsidian-sync, cluster-helper, the Obsidian plugin and the MCP tools (the vault has no
     queries of them). obsidian-sync renames the old properties of the daily notes at each start
     (`migrateDiaryTrackingProperties.ts`) ([#853](https://github.com/senaev/infra.senaev.com/pull/853/changes))
-  - [ ] The migration is removed once every device has the new plugin and no daily note has an old name
+  - [ ] Remove the startup migration as part of the final property cutover below
   - [x] The reminder of `senaev` moves to its group. The message of the day of the move stays in the direct
     chat and its buttons stop working; the next day's message is in the group
     ([#856](https://github.com/senaev/infra.senaev.com/pull/856/changes))
@@ -109,22 +109,22 @@ details of each step are decided when it starts.
       ([#861](https://github.com/senaev/infra.senaev.com/pull/861/changes))
     - [ ] Verify both reminders and their buttons at the [live test](#verification)
   - [ ] Every item note lists its people, and the default person is removed
-- [ ] **Use the `diary_tracking-` prefix for every diary-tracking frontmatter property.** Do this
-  after the Telegram cutover and its live test.
+- [ ] **Use the `diary_tracking-` prefix for every diary-tracking frontmatter property.** Prepare
+  the code, pre-release, and vault diff before the evening reminder. Apply the vault rename with
+  the release so the Obsidian plugin and obsidian-sync read the same schema.
   - Item notes declare their ID and type with `diary_tracking-score: mood` or
     `diary_tracking-check: shower`. They list the applicable people in `diary_tracking-people`.
   - Daily notes use `diary_tracking-<person>-<id>` for either kind, such as
     `diary_tracking-senaev-mood: 7`. Readers get the type from the item's definition.
     Before migrating, verify that IDs are unique across score and check definitions.
-  - Bring remaining tracking properties under the same prefix, including score settings and
-    the active bot's message IDs. Update the vault notes, templates, Obsidian plugin, MCP tools,
-    and reminder together. Verify that scores, checks, person assignments, and active bot
-    message IDs survive the rename.
-  - The read-only preview covered all 18 item definitions and found distinct IDs. Across 32 daily
-    notes dated 2026-12-01 through 2027-01-02, the proposed mapping found 425 value keys and 14
-    message-ID keys with zero collisions. The preview used `diary_tracking-telegram_message_id-<person>`
-    as the proposed message-ID key. The full-vault preview must check historical keys and duplicate
-    destinations before the rename. Compare the before and after properties and show the vault diff in chat.
+  - The score direction becomes `diary_tracking-higher_is_better`. The bot stores its message ID
+    under `diary_tracking-telegram-message_id-<person>`, with an extra segment to keep these keys
+    distinct from daily value keys. The vault, templates, plugin, MCP tools, and reminder switch
+    together. Check that the values, person assignments, and message IDs survive the rename.
+  - A read-only vault search found 18 distinct definition IDs and 9,489 value keys and 14 message-ID
+    keys across 970 daily notes, with zero proposed key collisions. Fifteen definition notes need an
+    explicit owner assignment. Recheck the vault immediately before applying the one-off rename and
+    show the resulting diff in chat.
 
 ## Reminder in obsidian-sync
 

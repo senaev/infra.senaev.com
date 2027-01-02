@@ -7,9 +7,9 @@ import {
 } from './dailyNoteContent';
 import { createDailyNoteEditorExtension } from './dailyNoteEditorExtension';
 import { registerDefinitionStore } from './definitionStore';
-import { hasDiaryScore, readDiaryScores } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
-import { hasDiaryCheck, readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
-import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
+import { readDiaryScores } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import { readDiaryChecks } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
+import { DIARY_TRACKING_OWNER } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { createDailyReminderList } from '../reminders/createDailyReminderList';
 import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
@@ -88,13 +88,13 @@ export function registerDailyNoteWidgets(plugin: Plugin, index: VaultRemindersIn
 			if (leaf.view instanceof MarkdownView) getEditorView(leaf.view)?.dispatch({});
 		}
 	};
-	// The daily note shows only the items of the default person; the items of other people are set in their chats.
+	// The daily widgets show the owner's items.
 	const readOwnScores: typeof readDiaryScores = (notes, onInvalid) => readDiaryScores(notes, onInvalid)
-		.filter(({ person }) => person === DIARY_TRACKING_DEFAULT_PERSON);
+		.filter(({ person }) => person === DIARY_TRACKING_OWNER);
 	const readOwnChecks: typeof readDiaryChecks = (notes, onInvalid) => readDiaryChecks(notes, onInvalid)
-		.filter(({ person }) => person === DIARY_TRACKING_DEFAULT_PERSON);
-	const scores = registerDefinitionStore(plugin, 'diary score', hasDiaryScore, readOwnScores, onDefinitionsChange);
-	const checks = registerDefinitionStore(plugin, 'diary check', hasDiaryCheck, readOwnChecks, onDefinitionsChange);
+		.filter(({ person }) => person === DIARY_TRACKING_OWNER);
+	const scores = registerDefinitionStore({ plugin, name: 'diary score', read: readOwnScores, onChange: onDefinitionsChange });
+	const checks = registerDefinitionStore({ plugin, name: 'diary check', read: readOwnChecks, onChange: onDefinitionsChange });
 	const definitions: DailyDefinitions = { scores, checks };
 
 	// Live Preview / Source mode: rendered via CodeMirror block widgets.

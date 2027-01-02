@@ -18,7 +18,7 @@ import {
  * filled, and a daily note has only the items that were expected that day.
  */
 export type DiaryTrackingItem = {
-    /** The frontmatter property of the daily note, e.g. `diary_check-senaev-cold_shower`. */
+    /** The frontmatter property of the daily note, e.g. `diary_tracking-senaev-cold_shower`. */
     id: string;
     /** The name shown in the daily note: the label of a check, the note name of a score. */
     name: string;

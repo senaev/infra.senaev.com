@@ -25,7 +25,7 @@ export default class SenaevPersonalTools extends Plugin {
 		const index = new VaultRemindersIndex(this);
 		const definitions = registerDailyNoteWidgets(this, index);
 		registerReminderCheckboxClicks(this);
-		registerReminderAndMentionCalendars({ plugin: this, index });
+		registerReminderAndMentionCalendars({ plugin: this, index, checks: definitions.checks });
 		registerWeekNavbar(this, definitions.checks);
 	}
 }
