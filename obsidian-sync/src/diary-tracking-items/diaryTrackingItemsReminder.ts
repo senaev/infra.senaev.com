@@ -37,10 +37,10 @@ type SendStatus = 'sent' | 'already_sent' | 'nothing_to_ask' | 'failed';
 
 export type DiaryTrackingItemsReminder = ReturnType<typeof createDiaryTrackingItemsReminder>;
 
-const MESSAGE_TO_EDIT_GONE = 'message to edit not found';
+function isMessageUnavailable(error: unknown): boolean {
+    const description = stringifyUnknownError(error).toLowerCase();
 
-function isMessageGone(error: unknown): boolean {
-    return stringifyUnknownError(error).toLowerCase().includes(MESSAGE_TO_EDIT_GONE);
+    return description.includes('message to edit not found') || description.includes('message can\'t be edited');
 }
 
 /** Sends and updates the evening reminder for each recipient. All writes for a day share one queue. */
@@ -72,8 +72,7 @@ export function createDiaryTrackingItemsReminder(vault: DiaryTrackingItemsVault)
 
             await chat.edit(state.messageId, message);
         } catch (error) {
-            // A reminder that the owner deleted stays deleted.
-            if (!isMessageGone(error)) {
+            if (!isMessageUnavailable(error)) {
                 throw error;
             }
         }
@@ -176,12 +175,6 @@ export function createDiaryTrackingItemsReminder(vault: DiaryTrackingItemsVault)
                     id: press.id,
                     value: press.value,
                 });
-                const updated = await vault.getDiaryTrackingItems({
-                    date: press.date,
-                    person,
-                });
-
-                await refresh(updated, chat);
 
                 return formatDiaryTrackingValue(press.value);
             }
@@ -204,7 +197,7 @@ export function createDiaryTrackingItemsReminder(vault: DiaryTrackingItemsVault)
 
             return undefined;
         }).catch((error: unknown) => {
-            if (isMessageGone(error)) {
+            if (isMessageUnavailable(error)) {
                 return 'This reminder is no longer available';
             }
 

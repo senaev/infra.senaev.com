@@ -1,5 +1,5 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { dailyDateFromPath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { type DateString, todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
@@ -13,18 +13,8 @@ import { readDiaryTrackingItemsMessagePeopleOfDay } from './diaryTrackingItems';
 
 export const DIARY_TRACKING_ITEMS_RETRY_DELAY_MS: Milliseconds = 5_000;
 
-/** The note keeps the message id for good, so only today and yesterday are watched. */
-function watchedDays(): DateString[] {
-    const day = todayDateString(REMINDERS_TIME_ZONE);
-
-    return [
-        ...previousDays(day, 1),
-        day,
-    ];
-}
-
 /**
- * Refreshes the reminder messages when a daily note changes in Obsidian or through a tool.
+ * Refreshes the reminder messages when a daily note changes through the vault store.
  *
  * The notes of today and yesterday are also reported once at the start, so a change missed while the
  * service was down catches up. A report of a message that is up to date changes nothing.
@@ -35,7 +25,11 @@ export function watchDiaryTrackingItemsMessages({ store, noteChanged }: {
 }): { stop: () => void } {
     const files = store.createFileManagerForSource('diary');
     const config = createVaultToolsConfig(files);
-    const changedDays = new Set(watchedDays());
+    const today = todayDateString(REMINDERS_TIME_ZONE);
+    const changedDays = new Set([
+        ...previousDays(today, 1),
+        today,
+    ]);
     let reporting = false;
     let stopped = false;
     let retryTimer: NodeJS.Timeout | undefined;
@@ -65,10 +59,6 @@ export function watchDiaryTrackingItemsMessages({ store, noteChanged }: {
         for (const date of changedDays) {
             changedDays.delete(date);
 
-            if (!watchedDays().includes(date)) {
-                continue;
-            }
-
             try {
                 await reportDay(date);
             } catch {
@@ -92,9 +82,9 @@ export function watchDiaryTrackingItemsMessages({ store, noteChanged }: {
     }
 
     const stopListening = store.onChange(({ path }) => {
-        const date = watchedDays().find((day) => dailyNotePath(day) === path);
+        const date = dailyDateFromPath(path);
 
-        if (date !== undefined) {
+        if (date !== null) {
             changedDays.add(date);
             void reportChangedDays();
         }

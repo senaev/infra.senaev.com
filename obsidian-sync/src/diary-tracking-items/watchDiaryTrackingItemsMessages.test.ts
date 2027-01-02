@@ -214,7 +214,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
         ]);
     });
 
-    it('does not report a change of a note without a message or of an older day', async () => {
+    it('reports an older daily note when it changes and skips notes without a message', async () => {
         const testVault = await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
             today: NOTE_WITHOUT_MESSAGE,
@@ -233,7 +233,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
 
         const dates = notified();
 
-        expect(dates).toEqual([]);
+        expect(dates).toEqual([BEFORE_YESTERDAY]);
     });
 
     it('does not report a deleted note', async () => {
@@ -284,7 +284,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
         ]);
     });
 
-    it('stops reporting a failed day once it is older than yesterday', async () => {
+    it('retries a failed day after it becomes older than yesterday', async () => {
         const tomorrow = new Date(`2026-12-14${MIDDAY}`);
 
         noteChanged.mockRejectedValueOnce(new Error('Telegram unavailable'));
@@ -297,7 +297,10 @@ describe('watchDiaryTrackingItemsMessages', () => {
 
         const dates = notified();
 
-        expect(dates).toEqual([YESTERDAY]);
+        expect(dates).toEqual([
+            YESTERDAY,
+            YESTERDAY,
+        ]);
     });
 
     it('reports the other day when one note cannot be read, and that one once it is fixed', async () => {

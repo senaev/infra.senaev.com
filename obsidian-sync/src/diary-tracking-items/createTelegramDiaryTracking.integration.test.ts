@@ -45,13 +45,18 @@ function press({
 afterEach(async () => {
     stop?.();
     stop = undefined;
+    vi.useRealTimers();
     await vault?.remove();
     vault = undefined;
     vi.resetAllMocks();
     vi.unstubAllGlobals();
 });
 
-it('sends two reminders for the same note and accepts scores only from the bound user and group', async () => {
+it('refreshes an older reminder after its bound user records a score', async () => {
+    vi.useFakeTimers({
+        now: new Date('2026-12-16T12:00:00Z'),
+        toFake: ['Date'],
+    });
     const testVault = await createTestVault({
         '_people/@senaev.md': dailyNoteWith('diary_tracking-telegram_chat_id: -101\ndiary_tracking-telegram_user_id: 11\n'),
         '_people/@wife.md': dailyNoteWith('diary_tracking-telegram_chat_id: -202\ndiary_tracking-telegram_user_id: 22\n'),
@@ -60,13 +65,21 @@ it('sends two reminders for the same note and accepts scores only from the bound
 
     vault = testVault;
     const requests: { method: string; chatId: string | null }[] = [];
+    const refreshedRating = Promise.withResolvers<void>();
 
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
         const methodIndex = url.lastIndexOf('/') + 1;
         const method = url.slice(methodIndex);
-        const value = init?.body instanceof FormData ? init.body.get('chat_id') : null;
+        const form = init?.body instanceof FormData ? init.body : undefined;
+        const value = form?.get('chat_id');
         const chatId = isString(value) ? value : null;
         const result = method === 'sendRichMessage' ? { message_id: chatId === '-101' ? 77 : 78 } : true;
+        const replyMarkup = form?.get('reply_markup');
+        const showsRating = isString(replyMarkup) && replyMarkup.includes('✅ Mood: 6/10');
+
+        if (method === 'editMessageText' && chatId === '-202' && showsRating) {
+            refreshedRating.resolve();
+        }
 
         requests.push({
             method,
@@ -153,6 +166,7 @@ it('sends two reminders for the same note and accepts scores only from the bound
     });
 
     await callback(allowedPress);
+    await refreshedRating.promise;
     const after = await readFile(day, 'utf8');
 
     expect(after).toContain('diary_score-wife-mood: 6');

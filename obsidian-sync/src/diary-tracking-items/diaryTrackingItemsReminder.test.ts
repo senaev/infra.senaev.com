@@ -359,7 +359,7 @@ describe('send', () => {
 });
 
 describe('pressButton', () => {
-    it('sets the score, shows its value in the message and answers the press', async () => {
+    it('sets the score and answers the press without a direct message edit', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
@@ -370,21 +370,17 @@ describe('pressButton', () => {
             id: 'press-1',
             data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
-        const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
-
         expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
             date: DATE,
             id: MOOD,
             value: 8,
         });
-        expect(chat.edit).toHaveBeenCalledOnce();
-        expect(keyboard).toHaveLength(4);
-        expect(keyboard?.[0]?.[0]?.text).toBe('✅ Mood: 8/10');
-        expect(keyboard?.[1]?.[0]?.text).toBe('Energy');
+        expect(vault.getDiaryTrackingItems).toHaveBeenCalledOnce();
+        expect(chat.edit).not.toHaveBeenCalled();
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '✅ 8');
     });
 
-    it('clears a set score by its button and shows its values again', async () => {
+    it('shows the available values when the watcher refreshes a cleared score', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: 8,
@@ -395,6 +391,7 @@ describe('pressButton', () => {
             id: 'press-1',
             data: `diary-tracking-item:${DATE}:s:mood:-`,
         });
+        await reminder.noteChanged(DATE);
         const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
 
         expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
@@ -531,6 +528,7 @@ describe('pressButton', () => {
                 data: `diary-tracking-item:${DATE}:s:mood:8`,
             }),
         ]);
+        await reminder.noteChanged(DATE);
 
         expect(chat.edit).toHaveBeenCalledTimes(2);
         const [
@@ -614,7 +612,7 @@ describe('pressButton', () => {
         expect(chat.edit).not.toHaveBeenCalled();
     });
 
-    it('handles two quick presses one after another, so the message ends with the newer state', async () => {
+    it('shows both values when the watcher refreshes after two quick presses', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
@@ -631,11 +629,12 @@ describe('pressButton', () => {
                 data: `diary-tracking-item:${DATE}:s:energy:2`,
             }),
         ]);
+        await reminder.noteChanged(DATE);
 
         const lastKeyboard = chat.edit.mock.lastCall?.[1].replyMarkup.inline_keyboard;
         const labels = lastKeyboard?.map((row) => row.map((button) => button.text));
 
-        expect(chat.edit).toHaveBeenCalledTimes(2);
+        expect(chat.edit).toHaveBeenCalledOnce();
         expect(labels).toEqual([
             ['✅ Mood: 8/10'],
             ['✅ Energy: 2/10'],
@@ -672,13 +671,16 @@ describe('noteChanged', () => {
         expect(chat.edit).not.toHaveBeenCalled();
     });
 
-    it('leaves alone a message that the owner deleted in Telegram, and sends no new one', async () => {
+    it.each([
+        'message to edit not found',
+        'message can\'t be edited',
+    ])('stops refreshing when Telegram says %s', async (description) => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
             energy: null,
         });
-        const error = new Error('Bad Request: message to edit not found');
+        const error = new Error(`Bad Request: ${description}`);
 
         chat.edit.mockRejectedValueOnce(error);
 
