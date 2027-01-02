@@ -26,7 +26,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CLUSTER_HELPER_URL }}/diary-tracking-items/send",
+        "url": "={{ $env.OBSIDIAN_SYNC_URL }}/diary-tracking-items/send",
         "provideSslCertificates": true,
         "sendBody": true,
         "specifyBody": "json",
@@ -56,7 +56,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// cluster-helper answers 502 with { status: 'error', message } when obsidian-sync or\n// Telegram fails, and the request itself can fail when cluster-helper is down.\nconst item = $input.first().json;\nconst err = item.error ?? item;\nconst message = (err && err.message) ? err.message : JSON.stringify(err).slice(0, 300);\n\nreturn [{\n  json: {\n    text: `⚠️ Failed to send the diary tracking items message: ${message}`,\n  },\n}];"
+        "jsCode": "const item = $input.first().json;\nconst err = item.error ?? item;\nconst message = (err && err.message) ? err.message : JSON.stringify(err).slice(0, 300);\n\nreturn [{\n  json: {\n    text: `⚠️ Failed to send the diary tracking items message: ${message}`,\n  },\n}];"
       },
       "id": "format-error",
       "name": "Format error message",

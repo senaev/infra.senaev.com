@@ -97,7 +97,7 @@ function setUpDay({
             },
         ],
     });
-    const reminder = createDiaryTrackingItemsReminder({
+    const reminder = reminderFor({
         person: 'senaev',
         vault,
         chat,
@@ -106,6 +106,44 @@ function setUpDay({
     return {
         vault,
         reminder,
+    };
+}
+
+function reminderFor({
+    person, vault, chat: reminderChat,
+}: {
+    person: string;
+    vault: ReturnType<typeof createFakeVault>;
+    chat: DiaryTrackingItemsChat;
+}) {
+    const reminder = createDiaryTrackingItemsReminder(vault);
+    const recipient = {
+        person,
+        chat: reminderChat,
+    };
+
+    return {
+        send: async (date: typeof DATE) => {
+            const [status] = await reminder.send(date, [recipient]);
+
+            return {
+                date,
+                status,
+            };
+        },
+        pressButton: ({
+            id, data, messageId = vault.state().messageId ?? 77,
+        }: {
+            id: string;
+            data: string;
+            messageId?: PositiveInteger;
+        }) => reminder.pressButton({
+            id,
+            data,
+            messageId,
+            recipient,
+        }),
+        noteChanged: (date: typeof DATE) => reminder.noteChanged(date, recipient),
     };
 }
 
@@ -128,7 +166,7 @@ describe('a reminder of another person', () => {
                 },
             ],
         });
-        const reminder = createDiaryTrackingItemsReminder({
+        const reminder = reminderFor({
             person: 'wife',
             vault,
             chat,
@@ -202,7 +240,7 @@ describe('send', () => {
             return Promise.resolve();
         });
 
-        const reminder = createDiaryTrackingItemsReminder({
+        const reminder = reminderFor({
             person: 'senaev',
             vault,
             chat,
@@ -236,7 +274,7 @@ describe('send', () => {
             messageId: null,
             items: [],
         });
-        const reminder = createDiaryTrackingItemsReminder({
+        const reminder = reminderFor({
             person: 'senaev',
             vault,
             chat,
@@ -273,7 +311,7 @@ describe('send', () => {
         vault.setDiaryTrackingItemsMessage.mockRejectedValueOnce(new Error('conflict'));
         const sending = reminder.send(DATE);
 
-        await expect(sending).rejects.toThrow('conflict');
+        await expect(sending).resolves.toMatchObject({ status: 'failed' });
         expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
     });
 
@@ -315,7 +353,7 @@ describe('send', () => {
         });
         const sending = reminder.send(DATE);
 
-        await expect(sending).rejects.toThrow('socket hang up');
+        await expect(sending).resolves.toMatchObject({ status: 'failed' });
         expect(chat.delete).not.toHaveBeenCalled();
     });
 });
@@ -539,27 +577,21 @@ describe('pressButton', () => {
         expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
 
-    it.each([
-        // The button data before the kind letter was added.
-        `diary-tracking-item:${DATE}:mood:8`,
-        `diary-tracking-item:${DATE}:s:mood:11`,
-    ])('draws the message of the day again for the unreadable button %s and sets nothing', async (data) => {
+    it('rejects a valid button from a different message', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
-            energy: 4,
+            energy: null,
         });
 
         await reminder.pressButton({
             id: 'press-1',
-            data,
+            data: `diary-tracking-item:${DATE}:s:mood:8`,
+            messageId: 76,
         });
 
-        const state = vault.state();
-        const redrawn = formatDiaryTrackingItemsMessage(state, undefined);
-
-        expect(chat.edit).toHaveBeenCalledExactlyOnceWith(77, redrawn);
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'This reminder was outdated and is updated now. Press the button again.');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'This item is no longer available on the reminder');
+        expect(chat.edit).not.toHaveBeenCalled();
         expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
 
@@ -578,7 +610,7 @@ describe('pressButton', () => {
             data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
 
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-senaev-mood" is not a diary tracking item of 2026-12-13');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Could not complete the button action. Try again.');
         expect(chat.edit).not.toHaveBeenCalled();
     });
 

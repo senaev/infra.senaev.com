@@ -6,3 +6,4 @@ process.env.SYNC_INDEX_PATH ??= ':memory:';
 process.env.OBSIDIAN_SYNC_TOKEN ??= 'test-sync-token';
 process.env.TG_TOKEN_SENAEV_COM_BOT ??= 'test-bot-token';
 process.env.TG_CLUSTER_CHAT_ID ??= '-1000000000000';
+process.env.TG_TOKEN_DIARY_TRACKING_BOT ??= 'test-diary-tracking-bot-token';

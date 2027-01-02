@@ -2,7 +2,6 @@ import { type CommandExecution, createCommandExecution } from 'senaev-utils/src/
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 import { isDiaryName } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
-import { diaryTrackingItemsMessageProperty } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 import {
     DIARY_TRACKING_DEFAULT_PERSON, diaryTrackingValueProperty,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
@@ -20,21 +19,15 @@ import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 /*
  * A one-off migration of the daily notes to the property names with a person: `diary_check-cold_shower`
- * becomes `diary_check-senaev-cold_shower`, and `telegram_diary_tracking_items_message` becomes
- * `telegram_diary_tracking_items_message-senaev`. It runs at each start and writes only the notes that
+ * becomes `diary_check-senaev-cold_shower`. It runs at each start and writes only the notes that
  * still have an old name, so a note that a device with an older plugin wrote is renamed at the next
  * start. It is removed when every device has the new plugin.
  */
 
-const OLD_MESSAGE_PROPERTY = 'telegram_diary_tracking_items_message';
 const OLD_VALUE_PROPERTY = /^(diary_check|diary_score)-(.+)$/;
 
 /** The new name of an old property of a daily note, or `undefined` for any other property. */
 export function newDiaryTrackingPropertyName(key: string): string | undefined {
-    if (key === OLD_MESSAGE_PROPERTY) {
-        return diaryTrackingItemsMessageProperty(DIARY_TRACKING_DEFAULT_PERSON);
-    }
-
     const [
         ,
         kind,

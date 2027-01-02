@@ -1,7 +1,7 @@
 import { createShutdownController } from 'senaev-utils/src/utils/process/createShutdownController';
 
 import {
-    OBSIDIAN_SYNC_TOKEN, OBSIDIAN_VAULT_PATH, SYNC_INDEX_PATH,
+    OBSIDIAN_SYNC_TOKEN, OBSIDIAN_VAULT_PATH, SYNC_INDEX_PATH, TG_TOKEN_DIARY_TRACKING_BOT,
 } from './env';
 import { startDiaryTrackingPropertiesMigration } from './diary-tracking-items/migrateDiaryTrackingProperties';
 import { logger } from './logger';
@@ -36,6 +36,7 @@ async function main(): Promise<void> {
         index,
         syncMetrics: metrics,
         syncToken: OBSIDIAN_SYNC_TOKEN,
+        diaryTrackingBotToken: TG_TOKEN_DIARY_TRACKING_BOT,
     });
 
     subscribeShutdown(() => server.close());

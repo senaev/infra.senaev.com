@@ -15,15 +15,12 @@ import {
 } from 'vitest';
 
 import { createMtlsServer } from './createMtlsServer';
-import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 
 const sendTelegramMessage = vi.hoisted(() => vi.fn());
 const handleAlertmanagerWebhook = vi.hoisted(() => vi.fn());
 const sendDailyOverview = vi.hoisted(() => vi.fn());
 const recordHeartbeat = vi.fn();
 const startJobSearchRound = vi.fn<() => Promise<void> | undefined>();
-const sendDiaryTrackingItems = vi.fn<DiaryTrackingItemsReminder['send']>();
-const diaryTrackingItemsNoteChanged = vi.fn<DiaryTrackingItemsReminder['noteChanged']>();
 const obsidianSyncApi = {
     getMilestones: vi.fn(),
 };
@@ -153,13 +150,6 @@ beforeAll(async () => {
         obsidianSyncApi,
         familyCalendarApi,
         jobSearchRound: { start: startJobSearchRound },
-        diaryTrackingItemsReminders: [
-            {
-                person: 'senaev',
-                send: sendDiaryTrackingItems,
-                noteChanged: diaryTrackingItemsNoteChanged,
-            },
-        ],
         publicRoutes,
     });
     await server.listen({
@@ -198,11 +188,6 @@ beforeEach(() => {
     recordHeartbeat.mockReset();
     sendDailyOverview.mockReset().mockResolvedValue({ messageId: 7 });
     startJobSearchRound.mockReset().mockResolvedValue(undefined);
-    sendDiaryTrackingItems.mockReset().mockResolvedValue({
-        status: 'sent',
-        date: '2026-12-13',
-    });
-    diaryTrackingItemsNoteChanged.mockReset().mockResolvedValue(undefined);
 });
 
 afterAll(async () => {
@@ -468,79 +453,6 @@ describe('the mTLS server of cluster-helper', () => {
         expect((await traefikClient.fetch('/qbittorrent/torrent-event', torrentEventRequest)).status).toBe(403);
         expect(sendTelegramMessage).not.toHaveBeenCalled();
         expect(recordHeartbeat).not.toHaveBeenCalled();
-    });
-
-    it('sends the diary tracking items message of the given day for n8n', async () => {
-        const sendRequest = postJson({ date: '2026-12-13' });
-        const response = await n8nClient.fetch('/diary-tracking-items/send', sendRequest);
-        const body = await response.json() as unknown;
-
-        expect(response.status).toBe(200);
-        expect(body).toEqual({
-            status: 'ok',
-            date: '2026-12-13',
-            results: [
-                {
-                    person: 'senaev',
-                    result: 'sent',
-                },
-            ],
-        });
-        expect(sendDiaryTrackingItems).toHaveBeenCalledExactlyOnceWith('2026-12-13');
-    });
-
-    it('refuses to send the diary tracking items message without a date', async () => {
-        const sendRequest = postJson({});
-        const response = await n8nClient.fetch('/diary-tracking-items/send', sendRequest);
-
-        expect(response.status).toBe(400);
-        expect(sendDiaryTrackingItems).not.toHaveBeenCalled();
-    });
-
-    it('updates the diary tracking items message of the person when obsidian-sync reports a changed daily note', async () => {
-        const changedRequest = postJson({
-            date: '2026-12-13',
-            person: 'senaev',
-        });
-        const otherPersonRequest = postJson({
-            date: '2026-12-13',
-            person: 'nobody',
-        });
-        const response = await obsidianSyncClient.fetch('/diary-tracking-items/changed', changedRequest);
-        const otherPersonResponse = await obsidianSyncClient.fetch('/diary-tracking-items/changed', otherPersonRequest);
-
-        expect(response.status).toBe(200);
-        expect(otherPersonResponse.status).toBe(404);
-        expect(diaryTrackingItemsNoteChanged).toHaveBeenCalledExactlyOnceWith('2026-12-13');
-    });
-
-    it('refuses the diary tracking items routes to every other caller and does nothing', async () => {
-        const changedRequest = postJson({ date: '2026-12-13' });
-
-        for (const client of [
-            vpnSubscriptionClient,
-            alertmanagerClient,
-            qbittorrentClient,
-            traefikClient,
-            otherServiceClient,
-            obsidianSyncClient,
-        ]) {
-            expect((await client.fetch('/diary-tracking-items/send', { method: 'POST' })).status).toBe(403);
-        }
-
-        for (const client of [
-            vpnSubscriptionClient,
-            alertmanagerClient,
-            qbittorrentClient,
-            traefikClient,
-            otherServiceClient,
-            n8nClient,
-        ]) {
-            expect((await client.fetch('/diary-tracking-items/changed', changedRequest)).status).toBe(403);
-        }
-
-        expect(sendDiaryTrackingItems).not.toHaveBeenCalled();
-        expect(diaryTrackingItemsNoteChanged).not.toHaveBeenCalled();
     });
 
     it('refuses the other routes to obsidian-sync', async () => {

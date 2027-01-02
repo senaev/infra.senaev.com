@@ -11,7 +11,6 @@ import { getCurrentTelegramBotInfo } from 'senaev-utils/src/utils/TelegramApi/ge
 import { sendTelegramEditableMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramEditableMessage';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 import type { PromptReasoningEffort } from 'senaev-utils/src/promptApi/promptApiContract';
-import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 
 import { createSendChatMessage } from './agentChat/chatMessageApi';
 import { createAlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
@@ -19,14 +18,11 @@ import { createOutageReport } from './alerts/outageReport';
 import { createCodeToolsApi } from './codeToolsApi';
 import { createInternalServer } from './createInternalServer';
 import { createMtlsServer } from './createMtlsServer';
-import { createDiaryTrackingItemsChat } from './diaryTrackingItems/diaryTrackingItemsChat';
-import { createDiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import {
     createPublicRoutes, TELEGRAM_WEBHOOK_PATH,
 } from './createPublicRoutes';
 import {
     API_DOMAIN,
-    DIARY_TRACKING_SENAEV_CHAT_ID,
     FAMILY_CALENDAR_ID,
     FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY,
     JOB_SEARCH_FRAMEWORK_CHAT_ID,
@@ -162,15 +158,6 @@ export async function run(): Promise<void> {
     logger.info({ botUser }, '✅ Bot user');
     logStartupStep('bot info fetched');
 
-    const diaryTrackingItemsChat = createDiaryTrackingItemsChat({
-        chatId: DIARY_TRACKING_SENAEV_CHAT_ID,
-        token: TG_TOKEN_SENAEV_COM_BOT,
-    });
-    const diaryTrackingItemsReminder = createDiaryTrackingItemsReminder({
-        person: DIARY_TRACKING_DEFAULT_PERSON,
-        vault: obsidianSyncApi,
-        chat: diaryTrackingItemsChat,
-    });
     const familyCalendarWebhookToken = randomBytes(32).toString('hex');
     const familyCalendarApi = createGoogleCalendarApi({
         serviceAccountKey: FAMILY_CALENDAR_SERVICE_ACCOUNT_KEY,
@@ -194,7 +181,6 @@ export async function run(): Promise<void> {
         transcriberApi,
         mediaWorkspaces,
         nodeCommandRequests,
-        diaryTrackingItemsReminder,
         agentChatSenders: {
             claude: createSendChatMessage(claudeCodeClient),
             codex: createSendChatMessage(codexClient),
@@ -250,7 +236,6 @@ export async function run(): Promise<void> {
         obsidianSyncApi,
         familyCalendarApi,
         jobSearchRound,
-        diaryTrackingItemsReminders: [diaryTrackingItemsReminder],
         publicRoutes,
     });
 

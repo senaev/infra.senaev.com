@@ -27,10 +27,6 @@ describe('newDiaryTrackingPropertyName', () => {
             'diary_score-how_i_feel',
             'diary_score-senaev-how_i_feel',
         ],
-        [
-            'telegram_diary_tracking_items_message',
-            'telegram_diary_tracking_items_message-senaev',
-        ],
     ])('renames %s to %s', (key, expected) => {
         const name = newDiaryTrackingPropertyName(key);
 
@@ -69,8 +65,7 @@ describe('migrateDiaryTrackingProperties', () => {
     const NEW_NOTE = OLD_NOTE
         .replace('\ndiary_check-cold_shower:', '\ndiary_check-senaev-cold_shower:')
         .replace('diary_check-call_mom:', 'diary_check-senaev-call_mom:')
-        .replace('diary_score-how_i_feel:', 'diary_score-senaev-how_i_feel:')
-        .replace('telegram_diary_tracking_items_message:', 'telegram_diary_tracking_items_message-senaev:');
+        .replace('diary_score-how_i_feel:', 'diary_score-senaev-how_i_feel:');
     const ITEM_NOTE = '---\ndiary_check: cold_shower\ndiary_tracking-section: morning\n---\n# Cold shower\n';
     const NOTE_WITHOUT_FRONTMATTER = '# 2026-12-11\n\nJust a record\n';
 

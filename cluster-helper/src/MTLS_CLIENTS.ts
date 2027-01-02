@@ -1,5 +1,5 @@
 import {
-    ALERTMANAGER, N8N, OBSIDIAN_SYNC, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, TRAEFIK, VPN_SUBSCRIPTION,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { getMtlsName } from 'senaev-utils/src/utils/mtls/mtlsName';
 
@@ -25,8 +25,6 @@ export const ALLOWED_CALLERS: readonly string[] = [
     ...QBITTORRENT_CALLERS,
     ...MEDIA_SERVER_HELPER_CALLERS,
     N8N,
-    // Reports the changes of a daily note with a diary tracking items message.
-    OBSIDIAN_SYNC,
     // Forwards the public routes (`createPublicRoutes`).
     TRAEFIK,
 ];

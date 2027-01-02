@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 
+import type { createTelegramDiaryTracking } from '../diary-tracking-items/createTelegramDiaryTracking';
 import { createShortLinksStore } from '../short-links/shortLinksStore';
 import type { ServerIndex } from '../vault-store/ServerIndex';
 import type { SyncMetrics } from '../sync-server/syncMetrics';
@@ -8,11 +9,10 @@ import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
 import {
-    ALLOWED_CALLERS, DAILY_NOTE_CALLERS, DIARY_TRACKING_ITEMS_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
+    ALLOWED_CALLERS, DIARY_TRACKING_REMINDER_CALLERS, METRICS_CALLERS, PUBLISHED_FILE_CALLERS,
     SYNC_CALLERS,
 } from './MTLS_CLIENTS';
-import { registerDailyNoteRoutes } from './registerDailyNoteRoutes';
-import { registerDiaryTrackingItemsRoutes } from './registerDiaryTrackingItemsRoutes';
+import { registerDiaryTrackingReminderRoute } from './registerDiaryTrackingReminderRoute';
 import { registerJobSearchRoutes } from './registerJobSearchRoutes';
 import { registerMilestoneRoutes } from './registerMilestoneRoutes';
 import { registerPublicFileRoutes } from './registerPublicFileRoutes';
@@ -54,14 +54,14 @@ function registerProtectedVaultRoutes(server: Pick<FastifyInstance, 'addHook' | 
  * also covers the 404 handler.
  */
 export async function registerVaultServerRoutes(server: FastifyInstance, {
-    store, index, syncMetrics, syncToken,
+    store, index, syncMetrics, syncToken, sendDiaryTrackingReminder,
 }: {
     store: VaultStore;
     index: ServerIndex;
     syncMetrics: SyncMetrics;
     syncToken: string;
+    sendDiaryTrackingReminder: ReturnType<typeof createTelegramDiaryTracking>['send'];
 }): Promise<void> {
-    const diaryFiles = store.createFileManagerForSource('diary');
     const publicFiles = store.createFileManagerForSource('public_files');
     const syncFiles = store.createFileManagerForSource('sync');
 
@@ -77,13 +77,8 @@ export async function registerVaultServerRoutes(server: FastifyInstance, {
     await createMtlsScopeForFastifyServer(server, PUBLISHED_FILE_CALLERS, (scope) => {
         registerPublicFileRoutes(scope, publicFiles);
     });
-    const diaryConfig = createVaultToolsConfig(diaryFiles);
-
-    await createMtlsScopeForFastifyServer(server, DIARY_TRACKING_ITEMS_CALLERS, (scope) => {
-        registerDiaryTrackingItemsRoutes(scope, diaryConfig);
-    });
-    await createMtlsScopeForFastifyServer(server, DAILY_NOTE_CALLERS, (scope) => {
-        registerDailyNoteRoutes(scope, diaryConfig);
+    await createMtlsScopeForFastifyServer(server, DIARY_TRACKING_REMINDER_CALLERS, (scope) => {
+        registerDiaryTrackingReminderRoute(scope, sendDiaryTrackingReminder);
     });
     await createMtlsScopeForFastifyServer(server, SYNC_CALLERS, (scope) => {
         registerSyncRoutes(scope, {

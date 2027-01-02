@@ -46,7 +46,6 @@ import {
 } from './oauth/authorizationServer';
 import { createGoogleLogin, parseGoogleAdminEmails } from './oauth/googleLogin';
 import { GOOGLE_CALLBACK_PATH } from './oauth/registerOAuthRoutes';
-import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import type { ObsidianSyncApi } from './obsidianSyncApi';
 import type { TranscriberApi } from './transcriberApi';
 import { type ConnectedMediaWorkspace, processTelegramWebhookData } from './processTelegramWebhookData';
@@ -116,7 +115,7 @@ function notifyLoginAttempt({
  * the two.
  */
 export function createPublicRoutes({
-    obsidianSyncApi, codeToolsApi, transcriberApi, mediaWorkspaces, nodeCommandRequests, diaryTrackingItemsReminder, agentChatSenders, botUser,
+    obsidianSyncApi, codeToolsApi, transcriberApi, mediaWorkspaces, nodeCommandRequests, agentChatSenders, botUser,
     webhookSecretToken, familyCalendarApi, familyCalendarWatcher, familyCalendarWebhookToken, trickyDadLlmProviders,
 }: {
     trickyDadLlmProviders: LlmProvider[];
@@ -128,7 +127,6 @@ export function createPublicRoutes({
     transcriberApi: TranscriberApi;
     mediaWorkspaces: readonly ConnectedMediaWorkspace[];
     nodeCommandRequests: NodeCommandRequests;
-    diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
     agentChatSenders: AgentChatSenders;
     botUser: TelegramUser;
     webhookSecretToken: string;
@@ -381,7 +379,6 @@ export function createPublicRoutes({
                 obsidianSyncApi,
                 mediaWorkspaces,
                 nodeCommandRequests,
-                diaryTrackingItemsReminder,
                 trickyDadApis,
             }).then(
                 () => {

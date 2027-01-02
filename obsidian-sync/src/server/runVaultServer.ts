@@ -1,11 +1,8 @@
 import Fastify, { type FastifyInstance } from 'fastify';
-import { CLUSTER_HELPER } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
-import { createMtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import { getMtlsUrl } from 'senaev-utils/src/utils/mtls/mtlsName';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { watchTlsCredentials } from 'senaev-utils/src/utils/mtls/watchTlsCredentials';
 
-import { watchDiaryTrackingItemsMessages } from '../diary-tracking-items/watchDiaryTrackingItemsMessages';
+import { createTelegramDiaryTracking } from '../diary-tracking-items/createTelegramDiaryTracking';
 import { logger } from '../logger';
 import type { ServerIndex } from '../vault-store/ServerIndex';
 import type { SyncMetrics } from '../sync-server/syncMetrics';
@@ -21,23 +18,20 @@ const PORT = 8443;
  * Starts the vault HTTPS server (mTLS, no plain HTTP port) and resolves once it accepts
  * connections. Every caller uses this one port; each route group checks the name in the
  * caller's certificate: see `registerVaultServerRoutes`.
- *
- * The same certificate is the client certificate for cluster-helper, which hears about the changes
- * of the daily notes with a diary tracking items message.
  */
 export async function runVaultServer({
-    store, index, syncMetrics, syncToken,
+    store, index, syncMetrics, syncToken, diaryTrackingBotToken,
 }: {
     store: VaultStore;
     index: ServerIndex;
     syncMetrics: SyncMetrics;
     syncToken: string;
+    diaryTrackingBotToken: string;
 }): Promise<{ close: () => Promise<void> }> {
     const certificates = await watchTlsCredentials({ logger });
-    const clusterHelper = createMtlsClient({
-        origin: getMtlsUrl(CLUSTER_HELPER),
-        credentials: certificates.credentials,
-        responseTimeoutMs: undefined,
+    const diaryTracking = createTelegramDiaryTracking({
+        store,
+        token: diaryTrackingBotToken,
     });
     const server = createMtlsFastifyServer({
         Fastify,
@@ -53,6 +47,7 @@ export async function runVaultServer({
         index,
         syncMetrics,
         syncToken,
+        sendDiaryTrackingReminder: diaryTracking.send,
     });
 
     await server.listen({
@@ -61,17 +56,12 @@ export async function runVaultServer({
     });
     logger.info({ port: PORT }, '✅ Vault server listening');
 
-    // After the server listens, because cluster-helper reads the note from it during a report.
-    const diaryTrackingItemsWatch = watchDiaryTrackingItemsMessages({
-        store,
-        clusterHelper,
-    });
+    const stopDiaryTracking = diaryTracking.start();
 
     return {
         close: async () => {
-            diaryTrackingItemsWatch.stop();
+            stopDiaryTracking();
             await server.close();
-            await clusterHelper.close();
             certificates.stop();
         },
     };

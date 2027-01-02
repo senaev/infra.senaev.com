@@ -1,47 +1,34 @@
 import { readFile } from 'node:fs/promises';
 
-import Fastify, { type FastifyInstance } from 'fastify';
 import {
     afterEach, describe, expect, it,
 } from 'vitest';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 
-import { logger } from '../logger';
+import { createMissingDailyNote } from '../daily-notes/createMissingDailyNote';
 import { readDiaryTrackingItemsState } from '../diary-tracking-items/diaryTrackingItems';
 import { createTestVault, type TestVault } from '../vault-tools/createTestVault.test-util';
 import { TRACKING_DEFINITION_NOTES, dailyNoteWith } from '../vault-tools/diaryTracking/diaryTracking.test-util';
-
-import { registerDailyNoteRoutes } from './registerDailyNoteRoutes';
 
 const DATE = '2026-11-18';
 const DAY = `periodic/day/${DATE}.md`;
 
 let vault: TestVault | undefined;
-let server: FastifyInstance | undefined;
 
-async function serverWith(files: Record<string, string>) {
-    const testVault = await createTestVault({
+async function vaultWith(files: Record<string, string>) {
+    vault = await createTestVault({
         ...TRACKING_DEFINITION_NOTES,
         ...files,
     });
-    const app = Fastify({ loggerInstance: logger });
 
-    vault = testVault;
-    server = app;
-    registerDailyNoteRoutes(app, testVault.config);
-    await app.ready();
-
-    return {
-        app,
-        testVault,
-    };
+    return vault;
 }
 
-function createNote(app: FastifyInstance, date: unknown) {
-    return app.inject({
-        method: 'POST',
-        url: '/daily-notes',
-        payload: { date },
+function createNote(testVault: TestVault) {
+    return createMissingDailyNote({
+        config: testVault.config,
+        date: DATE,
+        execution: createCommandExecution(),
     });
 }
 
@@ -52,19 +39,17 @@ function readDayNote(testVault: TestVault): Promise<string> {
 }
 
 afterEach(async () => {
-    await server?.close();
     await vault?.remove();
-    server = undefined;
     vault = undefined;
 });
 
-describe('POST /daily-notes', () => {
+describe('createMissingDailyNote', () => {
     it('creates a missing daily note from the template, with the empty items of the day, once', async () => {
-        const { app, testVault } = await serverWith({});
+        const testVault = await vaultWith({});
 
-        const first = await createNote(app, DATE);
+        const first = await createNote(testVault);
         const created = await readDayNote(testVault);
-        const second = await createNote(app, DATE);
+        const second = await createNote(testVault);
         const afterSecond = await readDayNote(testVault);
         const state = await readDiaryTrackingItemsState({
             config: testVault.config,
@@ -73,11 +58,8 @@ describe('POST /daily-notes', () => {
             execution: createCommandExecution(),
         });
 
-        const firstBody: unknown = first.json();
-        const secondBody: unknown = second.json();
-
-        expect(firstBody).toEqual({ created: true });
-        expect(secondBody).toEqual({ created: false });
+        expect(first).toBe(true);
+        expect(second).toBe(false);
         expect(afterSecond).toBe(created);
         expect(state.items).toEqual([
             {
@@ -102,9 +84,9 @@ describe('POST /daily-notes', () => {
     });
 
     it('gives a new daily note a value of each person of a score, and each person only their items', async () => {
-        const { app, testVault } = await serverWith({ 'habits/Mood.md': '---\ndiary_score: mood\ndiary_tracking-people: [senaev, wife]\n---\n# Mood\n' });
+        const testVault = await vaultWith({ 'habits/Mood.md': '---\ndiary_score: mood\ndiary_tracking-people: [senaev, wife]\n---\n# Mood\n' });
 
-        await createNote(app, DATE);
+        await createNote(testVault);
         const created = await readDayNote(testVault);
         const readState = (person: string) => readDiaryTrackingItemsState({
             config: testVault.config,
@@ -128,22 +110,12 @@ describe('POST /daily-notes', () => {
 
     it('keeps a daily note that has content as it is', async () => {
         const before = dailyNoteWith('diary_check-senaev-shower: true\n');
-        const { app, testVault } = await serverWith({ [DAY]: before });
+        const testVault = await vaultWith({ [DAY]: before });
 
-        const response = await createNote(app, DATE);
+        const response = await createNote(testVault);
         const note = await readDayNote(testVault);
 
-        const body: unknown = response.json();
-
-        expect(body).toEqual({ created: false });
+        expect(response).toBe(false);
         expect(note).toBe(before);
-    });
-
-    it('requires the date', async () => {
-        const { app } = await serverWith({});
-
-        const response = await createNote(app, 'today');
-
-        expect(response.statusCode).toBe(400);
     });
 });

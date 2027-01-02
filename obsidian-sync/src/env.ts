@@ -10,5 +10,6 @@ export const OBSIDIAN_SYNC_TOKEN = requireEnv('OBSIDIAN_SYNC_TOKEN');
 
 /** Used by telegram-post-sync to rewrite the channel posts that notes are cloned into. */
 export const TG_TOKEN_SENAEV_COM_BOT = requireEnv('TG_TOKEN_SENAEV_COM_BOT');
+export const TG_TOKEN_DIARY_TRACKING_BOT = requireEnv('TG_TOKEN_DIARY_TRACKING_BOT');
 /** Destination for sync failures that can't be surfaced anywhere else. */
 export const TG_CLUSTER_CHAT_ID = requireEnv('TG_CLUSTER_CHAT_ID');

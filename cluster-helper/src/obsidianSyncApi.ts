@@ -1,12 +1,8 @@
-import type { PositiveInteger } from 'senaev-utils/src/types/Number/PositiveInteger';
-import type { DiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
-import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import { TRANSPORT_TIMEOUT_MS } from 'senaev-utils/src/operations/operationLimits';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
 import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
 import { createAbortSignalWithTimeout } from 'senaev-utils/src/utils/Abort/createAbortSignalWithTimeout/createAbortSignalWithTimeout';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
-import type { DiaryTrackingItemExplanation, DiaryTrackingItemsState } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingItemsMessage';
 
 import { readToolReply } from './chatGptMcp/callToolServer';
 import type { ToolReply } from './chatGptMcp/toolFamilies';
@@ -153,71 +149,6 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         }
     }
 
-    /** The diary tracking items of the daily note of `date` and the id of its message. */
-    /** The items of `person` that the daily note of `date` has, and the id of their message. */
-    async function getDiaryTrackingItems({ date, person }: { date: DateString; person: string }): Promise<DiaryTrackingItemsState> {
-        const query = new URLSearchParams({
-            date,
-            person,
-        });
-        const response = await fetchObsidianSync(`/diary-tracking-items?${query}`);
-        const body = await readStatusResponse(response).catch((error: unknown) => {
-            throw new Error(`Failed to read the diary tracking items: ${stringifyUnknownError(error)}`, { cause: error });
-        });
-
-        return body as DiaryTrackingItemsState;
-    }
-
-    async function getDiaryTrackingItemExplanation(id: string): Promise<DiaryTrackingItemExplanation | undefined> {
-        const query = new URLSearchParams({ id });
-        const response = await fetchObsidianSync(`/diary-tracking-items/explanation?${query}`);
-
-        if (response.status === 404) {
-            return undefined;
-        }
-
-        return await readStatusResponse(response) as DiaryTrackingItemExplanation;
-    }
-
-    /** Sets a diary tracking item of the daily note of `date`; `null` clears it. */
-    async function setDiaryTrackingItem(value: { date: DateString; id: string; value: DiaryTrackingValue }): Promise<void> {
-        const response = await fetchObsidianSync('/diary-tracking-items/value', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(value),
-        });
-
-        await readStatusResponse(response).catch((error: unknown) => {
-            throw new Error(`Failed to set the diary tracking item: ${stringifyUnknownError(error)}`, { cause: error });
-        });
-    }
-
-    /** Creates the daily note of `date` from the template when it is missing, so it has the empty items of the day. */
-    async function createMissingDailyNote(date: DateString): Promise<void> {
-        const response = await fetchObsidianSync('/daily-notes', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ date }),
-        });
-
-        await readStatusResponse(response).catch((error: unknown) => {
-            throw new Error(`Failed to create the daily note: ${stringifyUnknownError(error)}`, { cause: error });
-        });
-    }
-
-    /** Keeps the id of the diary tracking items message in the daily note of `date`. */
-    async function setDiaryTrackingItemsMessage(message: { date: DateString; person: string; messageId: PositiveInteger }): Promise<void> {
-        const response = await fetchObsidianSync('/diary-tracking-items/message', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(message),
-        });
-
-        await readStatusResponse(response).catch((error: unknown) => {
-            throw new Error(`Failed to keep the diary tracking items message id: ${stringifyUnknownError(error)}`, { cause: error });
-        });
-    }
-
     /** Resource bytes use a separate authenticated route instead of managed result JSON pagination. */
     function readVaultResource(uri: string, signal?: AbortSignal): Promise<ToolReply> {
         return postToObsidianSync({
@@ -236,11 +167,6 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
         createShortLink,
         addObsidianReminders,
         addJobSearchRecommendations,
-        getDiaryTrackingItems,
-        getDiaryTrackingItemExplanation,
-        setDiaryTrackingItem,
-        setDiaryTrackingItemsMessage,
-        createMissingDailyNote,
         readVaultResource,
     };
 }
