@@ -18,7 +18,7 @@ Today the Telegram message of diary tracking has only the diary scores. The owne
 | Score note body: a title, a `Description` section and a table of what each value means | `senaev-utils/src/obsidianDailyNotes/diaryScoreNote.ts` (`parseDiaryScoreExplanation`) |
 | Check definition (frontmatter of a check note) | `senaev-utils/src/obsidianDailyNotes/diaryChecks.ts` |
 | Check note body: a title, a `Key question` and `Criteria` | `senaev-utils/src/obsidianDailyNotes/diaryCheckNote.ts` (`parseDiaryCheckExplanation`) |
-| Telegram message and buttons (moving to obsidian-sync, see [Reminder in obsidian-sync](#reminder-in-obsidian-sync)) | `cluster-helper/src/diaryTrackingItems/` |
+| Telegram message, buttons, and note-change watcher | `obsidian-sync/src/diary-tracking-items/` |
 | Items read from the vault for the message | `obsidian-sync/src/diary-tracking-items/` |
 | Agent workflow for tracking after a diary record | `senaev-utils/src/obsidianVaultTools/vaultToolDefinitions.ts` (`DIARY_TRACKING_WORKFLOW`) |
 
@@ -78,8 +78,8 @@ details of each step are decided when it starts.
   - The values of both people are in the same daily note, so the Properties view of Obsidian shows them
     all; the Telegram message of a person shows only their items.
   - The design lets a person have checks too; for now the wife gets only scores.
-  - Each person has a group with the bot, and only that person is in it, so any press in it counts; the
-    chat gives the person, so the button data does not change.
+  - Each person has a group with the bot. The group selects the person and the sender must match
+    the Telegram user ID in that person's note.
 
   Steps:
   - [x] Chat id of the group of `senaev` ([#849](https://github.com/senaev/infra.senaev.com/pull/849/changes))
@@ -105,7 +105,9 @@ details of each step are decided when it starts.
     - [x] `<wife>` added to the three score notes: `diary_tracking-people: [senaev, <wife>]` in
       `@senaev/habits/🌿 How I feel.md`, `🔋 Energy level.md` and `🧠 Psychological stress.md`, with the
       owner's consent (2027-01-02). New daily notes have `diary_score-<wife>-*`; nothing asks for them yet
-    - [ ] Her reminder in her group: see [Reminder in obsidian-sync](#reminder-in-obsidian-sync) below
+    - [x] Dedicated bot, n8n workflow, and both private person bindings
+      ([#861](https://github.com/senaev/infra.senaev.com/pull/861/changes))
+    - [ ] Verify both reminders and their buttons at the [live test](#verification)
   - [ ] Every item note lists its people, and the default person is removed
 - [ ] **Use the `diary_tracking-` prefix for every diary-tracking frontmatter property.** Do this
   after the Telegram cutover and its live test.
@@ -118,6 +120,11 @@ details of each step are decided when it starts.
     the active bot's message IDs. Update the vault notes, templates, Obsidian plugin, MCP tools,
     and reminder together. Verify that scores, checks, person assignments, and active bot
     message IDs survive the rename.
+  - The read-only preview covered all 18 item definitions and found distinct IDs. Across 32 daily
+    notes dated 2026-12-01 through 2027-01-02, the proposed mapping found 425 value keys and 14
+    message-ID keys with zero collisions. The preview used `diary_tracking-telegram_message_id-<person>`
+    as the proposed message-ID key. The full-vault preview must check historical keys and duplicate
+    destinations before the rename. Compare the before and after properties and show the vault diff in chat.
 
 ## Reminder in obsidian-sync
 
@@ -135,26 +142,36 @@ Each person's private `_people/@<person>.md` holds two numeric properties.
 | `diary_tracking-telegram_chat_id` | Telegram group for this person's reminder |
 | `diary_tracking-telegram_user_id` | Telegram user who can press buttons in that group |
 
-The owner ID is already recorded in infrastructure. For the other person, have
-her send a command addressed to the new bot in her group. A setup operator reads
-the command's sender and chat IDs from the new bot's `getUpdates` response and
-records the verified values in the private note. The addressed command is visible
-to the bot with privacy mode on. The bot checks the configured group, user, and
-its own saved message ID for every button press.
+Both private person bindings were verified before deployment. For the second
+person, the new bot's group administrator lookup identified the group creator.
+The bot checks the configured group, user, and its own saved message ID for every
+button press.
 
 Deploy the workflow, network and service changes together. The new bot sends
-fresh messages using `telegram_diary_tracking_bot_message-<person>` in the daily
+fresh messages using `telegram_diary_tracking_items_message-<person>` in the daily
 note. Remove the old workflow routing, webhook handling and interservice reminder
 routes in the same cutover. The older Telegram messages stay as they are.
 
-Before the cutover, provision the new bot token as `TG_TOKEN_DIARY_TRACKING_BOT`
-and verify both person notes and the new bot's membership of both groups. The
-first live test is 2027-01-03 at 20:00 Europe/Madrid.
+The new bot token is provisioned as `TG_TOKEN_DIARY_TRACKING_BOT`. The bot's
+membership of both groups was verified before deployment.
+
+A value button saves the day's tracking value and acknowledges the press. The
+vault change watcher refreshes reminders for any changed daily note with saved
+message IDs. At startup it also checks today and yesterday. Explanation buttons
+edit the message directly because they don't write to the daily note.
 
 ## Verification
 
-- A check note with a missing or broken section fails validation with its line; every existing check note passes.
-- The Telegram message lists the empty checks and scores of the day; a button press sets the value in the
-  daily note, and the message shows the new state.
-- The wife's scores appear only in her chat; her button presses set her properties in the daily note; the
-  owner's Telegram message does not show them.
+The live test is scheduled for 2027-01-03 at 20:00 Europe/Madrid.
+
+- [ ] Confirm the scheduled n8n run calls obsidian-sync and `Diary tracking reminder done` logs
+  two `sent` results for the test date.
+  Verify that one daily note holds both message IDs and each group receives one message from the new bot.
+- [ ] Check that each message shows the empty items assigned to its recipient. The owner sees checks
+  and scores. The second recipient sees her scores.
+- [ ] Have each recipient press a value button. Confirm that the shared daily note records the value
+  under the correct person's key and the watcher refreshes the same message in that person's group.
+- [ ] Change a tracking value in Obsidian and confirm the same message reflects it. If both recipients
+  already have access to a group, confirm that a press by the other recipient leaves the note intact.
+
+A check note with a missing or broken section fails validation with its line. Every existing check note passes.
