@@ -6,7 +6,10 @@ import {
     diaryScoresOfNote, diaryScoreValueQuality, readDiaryScores, readDiaryScoreValue,
 } from './diaryScores';
 
-const scale = { diary_score: 'mood' };
+const scale = {
+    'diary_tracking-score': 'mood',
+    'diary_tracking-people': ['senaev'],
+};
 
 describe('readDiaryScores', () => {
     it('reads metrics sorted by note path and skips notes without one', () => {
@@ -16,9 +19,10 @@ describe('readDiaryScores', () => {
                 path: 'habits/Sleep.md',
                 // A range left from before is ignored: every score is 0–10.
                 frontmatter: {
-                    diary_score: 'sleep',
-                    'diary_score-senaev-min': 1,
-                    'diary_score-senaev-max': 5,
+                    'diary_tracking-score': 'sleep',
+                    'diary_tracking-people': ['senaev'],
+                    'diary_tracking-senaev-min': 1,
+                    'diary_tracking-senaev-max': 5,
                 },
             },
             {
@@ -38,13 +42,13 @@ describe('readDiaryScores', () => {
             {
                 notePath: 'habits/Mood.md',
                 person: 'senaev',
-                property: 'diary_score-senaev-mood',
+                property: 'diary_tracking-senaev-mood',
                 higherIsBetter: true,
             },
             {
                 notePath: 'habits/Sleep.md',
                 person: 'senaev',
-                property: 'diary_score-senaev-sleep',
+                property: 'diary_tracking-senaev-sleep',
                 higherIsBetter: true,
             },
         ]);
@@ -57,12 +61,12 @@ describe('readDiaryScores', () => {
             {
                 path: 'habits/Mood.md',
                 frontmatter: {
-                    diary_score: 'mood',
+                    'diary_tracking-score': 'mood',
                     'diary_tracking-people': [
                         'senaev',
                         'wife',
                     ],
-                    'diary_score-higher_is_better': false,
+                    'diary_tracking-higher_is_better': false,
                 },
             },
             ...[
@@ -77,7 +81,7 @@ describe('readDiaryScores', () => {
                 return {
                     path: `habits/Bad ${index}.md`,
                     frontmatter: {
-                        diary_score: `bad_${index}`,
+                        'diary_tracking-score': `bad_${index}`,
                         'diary_tracking-people': people,
                     },
                 };
@@ -91,13 +95,13 @@ describe('readDiaryScores', () => {
             {
                 notePath: 'habits/Mood.md',
                 person: 'senaev',
-                property: 'diary_score-senaev-mood',
+                property: 'diary_tracking-senaev-mood',
                 higherIsBetter: false,
             },
             {
                 notePath: 'habits/Mood.md',
                 person: 'wife',
-                property: 'diary_score-wife-mood',
+                property: 'diary_tracking-wife-mood',
                 higherIsBetter: false,
             },
         ]);
@@ -115,32 +119,32 @@ describe('readDiaryScores', () => {
                 path: 'A.md',
                 frontmatter: {
                     ...scale,
-                    diary_score: 'a',
+                    'diary_tracking-score': 'a',
                 },
             },
             {
                 path: 'B.md',
                 frontmatter: {
                     ...scale,
-                    diary_score: 'b',
+                    'diary_tracking-score': 'b',
                     'diary_tracking-order': 20,
-                    'diary_score-higher_is_better': false,
+                    'diary_tracking-higher_is_better': false,
                 },
             },
             {
                 path: 'C.md',
                 frontmatter: {
                     ...scale,
-                    diary_score: 'c',
+                    'diary_tracking-score': 'c',
                     'diary_tracking-order': 10,
-                    'diary_score-higher_is_better': true,
+                    'diary_tracking-higher_is_better': true,
                 },
             },
             {
                 path: 'D.md',
                 frontmatter: {
                     ...scale,
-                    diary_score: 'd',
+                    'diary_tracking-score': 'd',
                     'diary_tracking-order': null,
                 },
             },
@@ -151,26 +155,26 @@ describe('readDiaryScores', () => {
         const summary = metrics.map(({ property, higherIsBetter }) => `${property}:${String(higherIsBetter)}`);
 
         expect(summary).toEqual([
-            'diary_score-senaev-c:true',
-            'diary_score-senaev-b:false',
-            'diary_score-senaev-a:true',
-            'diary_score-senaev-d:true',
+            'diary_tracking-senaev-c:true',
+            'diary_tracking-senaev-b:false',
+            'diary_tracking-senaev-a:true',
+            'diary_tracking-senaev-d:true',
         ]);
     });
 
     it('reports invalid definitions and a property used twice', () => {
         const invalid: string[][] = [];
         const notes = [
-            { diary_score: 'has space' },
-            { diary_score: 42 },
-            { diary_score: '' },
+            { 'diary_tracking-score': 'has space' },
+            { 'diary_tracking-score': 42 },
+            { 'diary_tracking-score': '' },
             {
                 ...scale,
                 'diary_tracking-order': 'first',
             },
             {
                 ...scale,
-                'diary_score-higher_is_better': 'no',
+                'diary_tracking-higher_is_better': 'no',
             },
             scale,
             scale,
@@ -191,15 +195,15 @@ describe('readDiaryScores', () => {
         expect(invalid).toEqual([
             [
                 'Note 00.md',
-                'diary_score',
+                'diary_tracking-score',
             ],
             [
                 'Note 01.md',
-                'diary_score',
+                'diary_tracking-score',
             ],
             [
                 'Note 02.md',
-                'diary_score',
+                'diary_tracking-score',
             ],
             [
                 'Note 03.md',
@@ -207,11 +211,11 @@ describe('readDiaryScores', () => {
             ],
             [
                 'Note 04.md',
-                'diary_score-higher_is_better',
+                'diary_tracking-higher_is_better',
             ],
             [
                 'Note 06.md',
-                'diary_score',
+                'diary_tracking-score',
             ],
         ]);
     });
@@ -221,14 +225,14 @@ describe('diaryScoresOfNote', () => {
     const feel = {
         notePath: 'Feel.md',
         person: 'senaev',
-        property: 'diary_score-senaev-how_i_feel',
+        property: 'diary_tracking-senaev-how_i_feel',
         higherIsBetter: true,
     };
     const stress = {
         ...feel,
         notePath: 'Stress.md',
         person: 'senaev',
-        property: 'diary_score-senaev-stress',
+        property: 'diary_tracking-senaev-stress',
     };
 
     it('keeps the metrics whose property the note has, set or empty, in their order', () => {
@@ -236,13 +240,13 @@ describe('diaryScoresOfNote', () => {
             feel,
             stress,
         ], {
-            'diary_score-senaev-stress': 3,
-            'diary_score-senaev-how_i_feel': null,
+            'diary_tracking-senaev-stress': 3,
+            'diary_tracking-senaev-how_i_feel': null,
         });
         const one = diaryScoresOfNote([
             feel,
             stress,
-        ], { 'diary_score-senaev-stress': 3 });
+        ], { 'diary_tracking-senaev-stress': 3 });
 
         expect(both).toEqual([
             feel,
@@ -255,7 +259,7 @@ describe('diaryScoresOfNote', () => {
         const old = diaryScoresOfNote([
             feel,
             stress,
-        ], { 'diary_check-senaev-call_mom': true });
+        ], { 'diary_tracking-senaev-call_mom': true });
         const withoutFrontmatter = diaryScoresOfNote([
             feel,
             stress,

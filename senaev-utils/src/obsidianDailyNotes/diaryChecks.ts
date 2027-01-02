@@ -11,10 +11,12 @@ import {
 } from './dailyReminders';
 import { ruleOccursOn } from './ruleOccursOn';
 import {
+    DIARY_TRACKING_CHECK_PROPERTY as HABIT_PROPERTY,
     DIARY_TRACKING_HEADING_PROPERTY as HEADING_PROPERTY,
     DIARY_TRACKING_LABEL_PROPERTY as LABEL_PROPERTY,
     DIARY_TRACKING_ORDER_PROPERTY as ORDER_PROPERTY,
     DIARY_TRACKING_SCHEDULE_PROPERTY as SCHEDULE_PROPERTY,
+    DIARY_TRACKING_SCORE_PROPERTY,
     DIARY_TRACKING_SECTION_PROPERTY as SECTION_PROPERTY,
     DIARY_TRACKING_PEOPLE_PROPERTY as PEOPLE_PROPERTY,
     diaryTrackingValueProperty,
@@ -26,13 +28,13 @@ export type DiaryCheckSection = 'morning' | 'day' | 'evening';
  * A diary check: a check that each daily note keeps in its frontmatter, defined by a note with
  *
  * ```yaml
- * diary_check: cold_shower         # the name: the daily note keeps it in `diary_check-senaev-cold_shower`
+ * diary_tracking-check: cold_shower         # the name: the daily note keeps it in `diary_tracking-senaev-cold_shower`
  * diary_tracking-section: morning  # morning, day or evening: where the daily note shows it
  * diary_tracking-order: 10         # optional: lower first, then the habits without an order
  * diary_tracking-schedule: FREQ=WEEKLY;BYDAY=SU  # optional: the days it is expected; every day without it
  * diary_tracking-label: Call Mom   # optional: the text shown; the name of the note without it
  * diary_tracking-heading: "{{day}}"  # optional: the link opens this heading of the note
- * diary_tracking-people: [senaev]  # optional: the people who have it, the default person without it
+ * diary_tracking-people: [senaev]  # required: the people who have this check
  * ```
  *
  * To stop a habit, end its schedule with `UNTIL` (`FREQ=DAILY;UNTIL=20270101`): new daily notes no
@@ -49,7 +51,7 @@ export type DiaryCheck = {
     notePath: string;
     /** One of the people of the note: a note of two people defines a habit for each. */
     person: string;
-    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_check-senaev-cold_shower`. */
+    /** The frontmatter property of the daily note that keeps the value, e.g. `diary_tracking-senaev-cold_shower`. */
     property: string;
     section: DiaryCheckSection;
     /** What the daily note shows: `diary_tracking-label`, or the name of the defining note. */
@@ -62,8 +64,6 @@ export type DiaryCheck = {
 
 /** `true` done, `false` cancelled, `null` expected but not marked yet. */
 export type DiaryCheckValue = boolean | null;
-
-const HABIT_PROPERTY = 'diary_check';
 
 /** In the order of a day: the order in which a new daily note lists the properties. */
 export const DIARY_CHECK_SECTIONS: readonly DiaryCheckSection[] = [
@@ -153,31 +153,22 @@ function compareHabits(left: OrderedHabit, right: OrderedHabit): number {
     return left.order - right.order;
 }
 
-/** The frontmatter property of the daily note for the check `name` of `person`: `diary_check-senaev-call_mom`. */
-export function diaryCheckProperty(person: string, name: string): string {
-    return diaryTrackingValueProperty({
-        kind: HABIT_PROPERTY,
-        person,
-        name,
-    });
-}
-
 export function hasDiaryCheck(frontmatter: ReminderNote['frontmatter']): boolean {
     return frontmatter[HABIT_PROPERTY] !== undefined;
 }
 
 /**
  * The habits defined by `notes`, sorted by section (morning, day, evening), then by order, then by
- * note path. A note with an invalid
- * definition, and a note whose property an earlier note already uses, is skipped and reported with
- * the property at fault.
+ * note path. A note with an invalid definition, a repeated check ID, or an ID also used by a score
+ * is reported and skipped.
  */
 export function readDiaryChecks(
     notes: readonly ReminderNote[],
     onInvalidHabit: (path: string, property: string) => void
 ): DiaryCheck[] {
     const habits: OrderedHabit[] = [];
-    const properties = new Set<string>();
+    const names = new Set<string>();
+    const scoreNames = new Set(notes.map(({ frontmatter }) => frontmatter[DIARY_TRACKING_SCORE_PROPERTY]));
     const sorted = [...notes].sort((left, right) => left.path.localeCompare(right.path));
 
     for (const { path, frontmatter } of sorted) {
@@ -187,7 +178,7 @@ export function readDiaryChecks(
 
         const name = frontmatter[HABIT_PROPERTY];
 
-        if (!isDiaryName(name)) {
+        if (!isDiaryName(name) || names.has(name) || scoreNames.has(name)) {
             onInvalidHabit(path, HABIT_PROPERTY);
             continue;
         }
@@ -202,14 +193,9 @@ export function readDiaryChecks(
         const personProperties = people.map((person) => {
             return {
                 person,
-                property: diaryCheckProperty(person, name),
+                property: diaryTrackingValueProperty(person, name),
             };
         });
-
-        if (personProperties.some(({ property }) => properties.has(property))) {
-            onInvalidHabit(path, HABIT_PROPERTY);
-            continue;
-        }
 
         const section = frontmatter[SECTION_PROPERTY];
 
@@ -246,8 +232,9 @@ export function readDiaryChecks(
             continue;
         }
 
+        names.add(name);
+
         for (const { person, property } of personProperties) {
-            properties.add(property);
             habits.push({
                 habit: {
                     notePath: path,

@@ -13,8 +13,8 @@ import {
 } from './diaryTrackingItemsReminder';
 
 const DATE = '2026-12-13';
-const MOOD = 'diary_score-senaev-mood';
-const ENERGY = 'diary_score-senaev-energy';
+const MOOD = 'diary_tracking-senaev-mood';
+const ENERGY = 'diary_tracking-senaev-energy';
 
 /** A daily note in memory, behind the same calls as obsidian-sync. */
 function createFakeVault(initial: DiaryTrackingItemsState) {
@@ -153,7 +153,7 @@ beforeEach(() => {
 
 describe('a reminder of another person', () => {
     it('reads their items, keeps their message and sets their item by a press', async () => {
-        const wifeMood = 'diary_score-wife-mood';
+        const wifeMood = 'diary_tracking-wife-mood';
         const vault = createFakeVault({
             date: DATE,
             messageId: null,
@@ -599,7 +599,7 @@ describe('pressButton', () => {
             mood: null,
             energy: null,
         });
-        const error = new Error('"diary_score-senaev-mood" is not a diary tracking item of 2026-12-13');
+        const error = new Error('"diary_tracking-senaev-mood" is not a diary tracking item of 2026-12-13');
 
         vault.setDiaryTrackingItem.mockRejectedValueOnce(error);
 

@@ -423,7 +423,7 @@ const ISO_DAY_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
 const DIARY_TRACKING_ITEMS_DESCRIPTION = [
     'Diary tracking items are what each daily note keeps in a frontmatter property: diary checks and diary scores.',
     'A property is empty while the item is not filled, and a daily note has only the items that were expected that day.',
-    'An item has "id" (the frontmatter property, e.g. "diary_check-senaev-cold_shower"), "name", "notePath" (the note that defines it and describes when it counts as done; a score note has a table of what each value means),',
+    'An item has "id" (the frontmatter property, e.g. "diary_tracking-senaev-cold_shower"), "name", "notePath" (the note that defines it and describes when it counts as done; a score note has a table of what each value means),',
     '"kind" ("check" or "score"), "section" (morning, day or evening; scores are evening).',
 ].join(' ');
 
@@ -538,7 +538,7 @@ const diary_tracking_set: ToolDefinition = {
                         id: {
                             type: 'string',
                             minLength: 1,
-                            description: 'The "id" of the item: its frontmatter property, e.g. "diary_check-senaev-cold_shower".',
+                            description: 'The "id" of the item: its frontmatter property, e.g. "diary_tracking-senaev-cold_shower".',
                         },
                         value: {
                             type: [

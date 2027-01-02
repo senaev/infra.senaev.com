@@ -38,15 +38,18 @@ describe('appendDiaryRecords', () => {
             notes: [
                 {
                     path: 'Mood.md',
-                    frontmatter: { diary_score: 'mood' },
+                    frontmatter: {
+                        'diary_tracking-score': 'mood',
+                        'diary_tracking-people': ['senaev'],
+                    },
                 },
             ],
         });
         const once = appendDiaryRecords(note, ['A ✍️']);
         const twice = appendDiaryRecords(once, ['B ✍️']);
 
-        expect(once).toBe('---\ndiary_score-senaev-mood:\n---\n\nA ✍️\n');
-        expect(twice).toBe('---\ndiary_score-senaev-mood:\n---\n\nA ✍️\n\nB ✍️\n');
+        expect(once).toBe('---\ndiary_tracking-senaev-mood:\n---\n\nA ✍️\n');
+        expect(twice).toBe('---\ndiary_tracking-senaev-mood:\n---\n\nA ✍️\n\nB ✍️\n');
     });
 
     it('adds a record at the end of a note and keeps its text', () => {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createDailyNoteInitializer, DailyFile } from './dailyNoteInitializer';
 import { renderDailyNote } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 
-const source = { notes: [{ path: 'Mood.md', frontmatter: { diary_score: 'mood' } }] };
+const source = { notes: [{ path: 'Mood.md', frontmatter: { 'diary_tracking-score': 'mood', 'diary_tracking-people': ['senaev'] } }] };
 const template = renderDailyNote('2026-10-29', source);
 
 function fixture(initial: string, path = 'periodic/day/2026-10-29.md') {

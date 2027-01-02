@@ -1,9 +1,9 @@
 import { type DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
-import { diaryCheckProperty } from 'senaev-utils/src/obsidianDailyNotes/diaryChecks';
 import type { DiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import {
-    DIARY_SCORE_MAX, DIARY_SCORE_MIN, diaryScoreProperty,
+    DIARY_SCORE_MAX, DIARY_SCORE_MIN, isDiaryName,
 } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
+import { diaryTrackingValueProperty } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 import type { Integer } from 'senaev-utils/src/types/Number/Integer';
 import { getObjectKeys } from 'senaev-utils/src/utils/Object/getObjectKeys/getObjectKeys';
 import type {
@@ -54,23 +54,20 @@ function scoreValueRows(): ValueButton[][] {
 }
 
 /**
- * The button data names an item by the letter of its kind and the name of the item: `diary_check-senaev-cold_shower`
+ * The button data names an item by the letter of its kind and the name of the item: `diary_tracking-senaev-cold_shower`
  * gives `c:cold_shower`, which keeps the data short. The chat of the message gives the person. An empty item has
  * a row of buttons for each row of `valueRows`.
  */
 const KINDS: Readonly<Record<ItemKind, {
     letter: string;
-    property: (person: string, name: string) => string;
     valueRows: ValueButton[][];
 }>> = {
     check: {
         letter: 'c',
-        property: diaryCheckProperty,
         valueRows: [CHECK_VALUES],
     },
     score: {
         letter: 's',
-        property: diaryScoreProperty,
         valueRows: scoreValueRows(),
     },
 };
@@ -273,11 +270,11 @@ export function parseDiaryTrackingItemButton(data: string | undefined, person: s
         return undefined;
     }
 
-    if (name === undefined || name === '') {
+    if (!isDiaryName(name)) {
         return undefined;
     }
 
-    const id = KINDS[kind].property(person, name);
+    const id = diaryTrackingValueProperty(person, name);
 
     if (text === undefined) {
         return {

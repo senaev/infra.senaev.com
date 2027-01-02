@@ -60,7 +60,7 @@ it('refreshes an older reminder after its bound user records a score', async () 
     const testVault = await createTestVault({
         '_people/@senaev.md': dailyNoteWith('diary_tracking-telegram_chat_id: -101\ndiary_tracking-telegram_user_id: 11\n'),
         '_people/@wife.md': dailyNoteWith('diary_tracking-telegram_chat_id: -202\ndiary_tracking-telegram_user_id: 22\n'),
-        'habits/Mood.md': dailyNoteWith('diary_score: mood\ndiary_tracking-people: [senaev, wife]\n'),
+        'habits/Mood.md': dailyNoteWith('diary_tracking-score: mood\ndiary_tracking-people: [senaev, wife]\n'),
     });
 
     vault = testVault;
@@ -131,8 +131,8 @@ it('refreshes an older reminder after its bound user records a score', async () 
         '-101',
         '-202',
     ]);
-    expect(before).toContain('telegram_diary_tracking_items_message-senaev: 77');
-    expect(before).toContain('telegram_diary_tracking_items_message-wife: 78');
+    expect(before).toContain('diary_tracking-telegram-message_id-senaev: 77');
+    expect(before).toContain('diary_tracking-telegram-message_id-wife: 78');
 
     const otherUser = press({
         chat: -202,
@@ -169,6 +169,6 @@ it('refreshes an older reminder after its bound user records a score', async () 
     await refreshedRating.promise;
     const after = await readFile(day, 'utf8');
 
-    expect(after).toContain('diary_score-wife-mood: 6');
-    expect(after).toContain('diary_score-senaev-mood:\n');
+    expect(after).toContain('diary_tracking-wife-mood: 6');
+    expect(after).toContain('diary_tracking-senaev-mood:\n');
 });

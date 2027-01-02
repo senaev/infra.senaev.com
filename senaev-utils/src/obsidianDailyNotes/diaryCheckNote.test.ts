@@ -7,7 +7,7 @@ import { DiaryTrackingNoteError } from './diaryTrackingNote';
 
 const VALID_NOTE = [
     '---',
-    'diary_check: cold_shower',
+    'diary_tracking-check: cold_shower',
     '---',
     '# 🚿 Cold shower',
     '',
