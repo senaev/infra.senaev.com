@@ -6,7 +6,7 @@ import {
     afterEach, describe, expect, it,
 } from 'vitest';
 
-import { Signal } from '../Signal/Signal';
+import { ValueSignal } from '../ValueSignal/ValueSignal';
 
 import { createMtlsClient, type MtlsClient } from './mtlsClient';
 import { authenticateMtlsCaller, createMtlsServerOptions } from './mtlsServer';
@@ -76,7 +76,7 @@ function toCredentials(files: TlsFiles): TlsCredentials {
 function startClient(origin: string, files: TlsFiles): MtlsClient {
     const client = createMtlsClient({
         origin,
-        credentials: new Signal(toCredentials(files)),
+        credentials: new ValueSignal(toCredentials(files)),
         responseTimeoutMs: undefined,
     });
 
@@ -338,7 +338,7 @@ describe('mTLS between a client and a server', () => {
     it('uses renewed certificates for new connections without a restart', async () => {
         const pki = await createPki();
         const { server, origin } = await startServer(pki.server);
-        const clientCredentials = new Signal(toCredentials(pki.client));
+        const clientCredentials = new ValueSignal(toCredentials(pki.client));
         const client = createMtlsClient({
             origin,
             credentials: clientCredentials,

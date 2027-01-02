@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createLogger } from 'senaev-utils/src/utils/createLogger';
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient.test-util';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
@@ -55,7 +55,7 @@ beforeAll(async () => {
 
     servers = await createServers({
         handle: echoHandler,
-        credentials: new Signal(parseTlsCredentials(serverFiles)),
+        credentials: new ValueSignal(parseTlsCredentials(serverFiles)),
         logger,
     });
     await servers.mtlsServer.listen({

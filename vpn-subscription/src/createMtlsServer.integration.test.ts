@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 
 import type { FastifyPluginAsync } from 'fastify';
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createTestMtlsClient } from 'senaev-utils/src/utils/mtls/createTestMtlsClient.test-util';
 import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
@@ -52,7 +52,7 @@ beforeAll(async () => {
     });
 
     server = await createMtlsServer({
-        credentials: new Signal(parseTlsCredentials(serverFiles)),
+        credentials: new ValueSignal(parseTlsCredentials(serverFiles)),
         routes,
     });
     await server.listen({

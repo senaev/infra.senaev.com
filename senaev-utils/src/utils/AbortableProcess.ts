@@ -5,7 +5,7 @@ import { UnixTimeMs } from '../types/Time/UnixTimeMs';
 import { createIncrementalIntegerGenerator } from './createIncrementalIntegerGenerator';
 import { callFunctions } from './Function/callFunctions/callFunctions';
 import { Latch, LatchCallback } from './Latch/Latch';
-import { Signal } from './Signal/Signal';
+import { ValueSignal } from './ValueSignal/ValueSignal';
 
 export type AbortableProcessAbortReason = string | undefined;
 
@@ -55,7 +55,7 @@ export class AbortableProcess {
 
     private readonly startTimestamp: UnixTimeMs = Date.now();
 
-    private _status = new Signal<AbortableProcessStatus>('');
+    private _status = new ValueSignal<AbortableProcessStatus>('');
 
     private _visualizedProcessesTreeSubscribers = new Set<VisualizedProcessesTreeChangeCallback>();
 

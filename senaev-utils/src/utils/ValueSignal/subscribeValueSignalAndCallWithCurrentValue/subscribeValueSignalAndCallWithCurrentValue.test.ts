@@ -5,16 +5,16 @@ import {
     vi,
 } from 'vitest';
 
-import { Signal } from '../Signal';
+import { ValueSignal } from '../ValueSignal';
 
-import { subscribeSignalAndCallWithCurrentValue } from './subscribeSignalAndCallWithCurrentValue';
+import { subscribeValueSignalAndCallWithCurrentValue } from './subscribeValueSignalAndCallWithCurrentValue';
 
-describe('subscribeSignalAndCallWithCurrentValue', () => {
+describe('subscribeValueSignalAndCallWithCurrentValue', () => {
     it('should call callback with current value immediately', () => {
         const spy = vi.fn();
-        const signal = new Signal(42);
+        const signal = new ValueSignal(42);
 
-        subscribeSignalAndCallWithCurrentValue(signal, spy);
+        subscribeValueSignalAndCallWithCurrentValue(signal, spy);
 
         expect(spy).toBeCalledTimes(1);
         expect(spy).toBeCalledWith(42);
@@ -22,9 +22,9 @@ describe('subscribeSignalAndCallWithCurrentValue', () => {
 
     it('should subscribe to future signal updates', () => {
         const spy = vi.fn();
-        const signal = new Signal(42);
+        const signal = new ValueSignal(42);
 
-        const unsubscribe = subscribeSignalAndCallWithCurrentValue(signal, spy);
+        const unsubscribe = subscribeValueSignalAndCallWithCurrentValue(signal, spy);
 
         // Initial call
         expect(spy).toBeCalledTimes(1);
@@ -44,10 +44,10 @@ describe('subscribeSignalAndCallWithCurrentValue', () => {
     it('should handle multiple subscriptions and unsubscriptions', () => {
         const spy1 = vi.fn();
         const spy2 = vi.fn();
-        const signal = new Signal(42);
+        const signal = new ValueSignal(42);
 
-        const unsubscribe1 = subscribeSignalAndCallWithCurrentValue(signal, spy1);
-        const unsubscribe2 = subscribeSignalAndCallWithCurrentValue(signal, spy2);
+        const unsubscribe1 = subscribeValueSignalAndCallWithCurrentValue(signal, spy1);
+        const unsubscribe2 = subscribeValueSignalAndCallWithCurrentValue(signal, spy2);
 
         // Both should be called with initial value
         expect(spy1).toBeCalledTimes(1);

@@ -6,7 +6,7 @@ import {
     afterEach, describe, expect, it, vi,
 } from 'vitest';
 
-import { Signal } from '../Signal/Signal';
+import { ValueSignal } from '../ValueSignal/ValueSignal';
 
 import { createMtlsFastifyServer } from './createMtlsFastifyServer';
 import { createMtlsClient, type MtlsClient } from './mtlsClient';
@@ -56,7 +56,7 @@ describe('createMtlsFastifyServer', () => {
         const server = createMtlsFastifyServer({
             Fastify,
             logger: pino({ level: 'silent' }),
-            credentials: new Signal(pair.server),
+            credentials: new ValueSignal(pair.server),
             allowedCallers: [CALLER_NAME],
             logController: undefined,
         });
@@ -75,7 +75,7 @@ describe('createMtlsFastifyServer', () => {
         const origin = `https://localhost:${(server.server.address() as AddressInfo).port}`;
         const client = createMtlsClient({
             origin,
-            credentials: new Signal(pair.client),
+            credentials: new ValueSignal(pair.client),
             responseTimeoutMs: undefined,
         });
 
@@ -104,7 +104,7 @@ describe('createMtlsFastifyServer', () => {
         const first = await issuePair(testCa);
         const testCa2 = await createTestCa('renewed-ca');
         const renewed = await issuePair(testCa2);
-        const serverCredentials = new Signal(first.server);
+        const serverCredentials = new ValueSignal(first.server);
         const server = createMtlsFastifyServer({
             Fastify,
             logger: pino({ level: 'silent' }),
@@ -121,7 +121,7 @@ describe('createMtlsFastifyServer', () => {
         });
 
         const origin = `https://localhost:${(server.server.address() as AddressInfo).port}`;
-        const clientCredentials = new Signal(first.client);
+        const clientCredentials = new ValueSignal(first.client);
         const client = createMtlsClient({
             origin,
             credentials: clientCredentials,

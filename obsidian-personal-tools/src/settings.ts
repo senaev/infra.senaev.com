@@ -1,7 +1,7 @@
 import {
 	App, PluginSettingTab, Setting, type SettingDefinitionItem,
 } from 'obsidian';
-import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
+import { subscribeValueSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/ValueSignal/subscribeValueSignalAndCallWithCurrentValue/subscribeValueSignalAndCallWithCurrentValue';
 import SenaevPersonalTools from './main';
 import { describeSyncStatus } from './sync/describeSyncStatus';
 
@@ -37,7 +37,7 @@ export class SenaevSettingTab extends PluginSettingTab {
 	}
 
 	private showSyncStatus(setting: Setting): VoidFunction {
-		return subscribeSignalAndCallWithCurrentValue(this.plugin.syncStatus, (status) => {
+		return subscribeValueSignalAndCallWithCurrentValue(this.plugin.syncStatus, (status) => {
 			setting.setDesc(describeSyncStatus(status));
 		});
 	}

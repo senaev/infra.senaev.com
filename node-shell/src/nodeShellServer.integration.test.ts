@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 
 import { createNodeShellApi } from 'senaev-utils/src/nodeShell/nodeShellApi';
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
     CONNECTION_CLOSED_BY_SERVER, createTestCa, fetchWithoutClientCertificate, issueTestCertificate, type TestCa,
@@ -40,7 +40,7 @@ let otherServiceClient: MtlsClient;
 function createClient(files: TlsFiles): MtlsClient {
     return createMtlsClient({
         origin,
-        credentials: new Signal(parseTlsCredentials(files)),
+        credentials: new ValueSignal(parseTlsCredentials(files)),
         responseTimeoutMs: undefined,
     });
 }
@@ -67,7 +67,7 @@ beforeAll(async () => {
         usage: 'server',
     });
 
-    server = createNodeShellServer(new Signal(parseTlsCredentials(issueTestCertificateResult3)), manager);
+    server = createNodeShellServer(new ValueSignal(parseTlsCredentials(issueTestCertificateResult3)), manager);
     await server.listen({
         port: 0,
         host: '127.0.0.1',

@@ -5,7 +5,7 @@ import type {
     FastifyBaseLogger, FastifyInstance, LogController,
 } from 'fastify';
 
-import type { Signal } from '../Signal/Signal';
+import type { ValueSignal } from '../ValueSignal/ValueSignal';
 
 import { createMtlsServerOptions } from './mtlsServer';
 import { registerMtlsAuthentication } from './registerMtlsAuthentication';
@@ -34,7 +34,7 @@ export function createMtlsFastifyServer({
 }: {
     Fastify: typeof FastifyFactory;
     logger: FastifyBaseLogger;
-    credentials: Signal<TlsCredentials>;
+    credentials: ValueSignal<TlsCredentials>;
     /** The DNS names in the client certificates of the services that may call any route. */
     allowedCallers: readonly string[];
     /** Maximum request body size in bytes. When omitted, Fastify uses its own default. */

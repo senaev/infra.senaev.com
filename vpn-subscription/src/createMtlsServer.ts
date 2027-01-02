@@ -1,5 +1,5 @@
 import Fastify, { type FastifyPluginAsync } from 'fastify';
-import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import type { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 
@@ -14,7 +14,7 @@ import { logController, logServerError } from './requestLogging';
 export async function createMtlsServer({
     credentials, routes,
 }: {
-    credentials: Signal<TlsCredentials>;
+    credentials: ValueSignal<TlsCredentials>;
     routes: FastifyPluginAsync;
 }) {
     const server = createMtlsFastifyServer({

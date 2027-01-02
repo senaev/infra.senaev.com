@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
-import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import type { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 
 import { logger } from '../logger';
@@ -13,7 +13,7 @@ import { registerCodeToolsRoutes } from './registerCodeToolsRoutes';
 export const BODY_LIMIT_BYTES = 4 * 1024 * 1024;
 
 /** Everything the tools can do, for the services in `ALLOWED_CALLERS` only. */
-export function createCodeToolsMtlsServer(credentials: Signal<TlsCredentials>, config: CodeToolsConfig) {
+export function createCodeToolsMtlsServer(credentials: ValueSignal<TlsCredentials>, config: CodeToolsConfig) {
     const server = createMtlsFastifyServer({
         Fastify,
         logger,

@@ -2,7 +2,7 @@ import {
     Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit,
 } from 'undici';
 
-import type { Signal } from '../Signal/Signal';
+import type { ValueSignal } from '../ValueSignal/ValueSignal';
 
 import { createSecureContextOptions, type TlsCredentials } from './tlsCredentials';
 
@@ -47,7 +47,7 @@ export function createMtlsClient({
     origin, credentials, responseTimeoutMs,
 }: {
     origin: string;
-    credentials: Signal<TlsCredentials>;
+    credentials: ValueSignal<TlsCredentials>;
     responseTimeoutMs: number | undefined;
 }): MtlsClient {
     const value = credentials.getValue();

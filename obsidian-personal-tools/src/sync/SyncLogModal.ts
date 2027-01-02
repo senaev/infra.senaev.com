@@ -1,7 +1,7 @@
 import { type App, Component, Modal, Notice, Setting } from 'obsidian';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
-import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
-import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
+import type { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
+import { subscribeValueSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/ValueSignal/subscribeValueSignalAndCallWithCurrentValue/subscribeValueSignalAndCallWithCurrentValue';
 import { describeSyncStatus, type VaultSyncStatus } from './describeSyncStatus';
 import type { SyncLog, SyncLogLine } from './SyncLog';
 
@@ -13,7 +13,7 @@ function formatLine({ time, text }: SyncLogLine): string {
 export class SyncLogModal extends Modal {
 	private readonly subscriptions = new Component();
 
-	constructor(app: App, private readonly options: { log: SyncLog; status: Signal<VaultSyncStatus> }) {
+	constructor(app: App, private readonly options: { log: SyncLog; status: ValueSignal<VaultSyncStatus> }) {
 		super(app);
 	}
 
@@ -35,7 +35,7 @@ export class SyncLogModal extends Modal {
 
 		scrollToEnd();
 
-		this.subscriptions.register(subscribeSignalAndCallWithCurrentValue(status, (currentStatus) => {
+		this.subscriptions.register(subscribeValueSignalAndCallWithCurrentValue(status, (currentStatus) => {
 			statusEl.setText(describeSyncStatus(currentStatus));
 		}));
 		this.subscriptions.register(log.lastLine.subscribe((line) => {

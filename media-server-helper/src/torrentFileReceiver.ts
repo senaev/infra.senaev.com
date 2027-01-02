@@ -1,5 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
-import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import type { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 
@@ -12,7 +12,7 @@ const PORT = 8443;
 const BODY_LIMIT_BYTES = 50 * 1024 * 1024;
 
 export function createTorrentFileReceiver(
-    credentials: Signal<TlsCredentials>,
+    credentials: ValueSignal<TlsCredentials>,
     writeFile: (buffer: Buffer, fileName: string) => string
 ) {
     const server = createMtlsFastifyServer({
@@ -35,7 +35,7 @@ export function createTorrentFileReceiver(
  * caller is cluster-helper, which reports a failed delivery to the Telegram chat.
  */
 export async function runTorrentFileReceiver(
-    credentials: Signal<TlsCredentials>,
+    credentials: ValueSignal<TlsCredentials>,
     writeFile: (buffer: Buffer, fileName: string) => string
 ): Promise<void> {
     const server = createTorrentFileReceiver(credentials, writeFile);
