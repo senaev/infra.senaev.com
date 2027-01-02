@@ -6,7 +6,6 @@ import { readDefinitionNotes } from './definitionNotes';
 import {
 	dailyDateFromPath,
 	dailyNotePathForRootNote,
-	definesDailyNoteContent,
 	isDailyNotePath,
 } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { DAILY_NOTE_FOLDER, formatDailyNoteBasename, getDailyNotePath } from './dailyNotePath';
@@ -34,7 +33,7 @@ async function moveRootDailyNote(app: App, file: TFile): Promise<void> {
 
 function readDefinitions(app: App): ReminderSource {
 	return {
-		notes: readDefinitionNotes(app, definesDailyNoteContent),
+		notes: readDefinitionNotes(app),
 		onInvalidReminder: (path, property) => { console.warn('Invalid diary check or score', path, property); },
 	};
 }

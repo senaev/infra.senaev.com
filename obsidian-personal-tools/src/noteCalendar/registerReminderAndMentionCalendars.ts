@@ -5,12 +5,14 @@ import { getNoteCalendarKinds } from './calendarProperties';
 import { renderNoteCalendars } from './noteCalendarWidget';
 import { getEditorView } from '../utils/editorView';
 import type { VaultRemindersIndex } from '../reminders/vaultRemindersIndex';
+import type { DailyDefinitions } from '../dailyNote/dailyNoteContent';
 
 const WIDGET_CLASS = 'senaev-note-calendars';
 
 interface DiaryReminderCalendarContext {
 	readonly plugin: Plugin;
 	readonly index: VaultRemindersIndex;
+	readonly checks: DailyDefinitions['checks'];
 }
 
 /** Each refresh bumps this, so the editor widgets that were already drawn are drawn again. */
@@ -32,10 +34,10 @@ class NoteCalendarsWidget extends WidgetType {
 	}
 
 	override toDOM(): HTMLElement {
-		const { plugin, index } = this.context;
+		const { plugin, index, checks } = this.context;
 		const el = activeDocument.createElement('div');
 		el.classList.add(WIDGET_CLASS);
-		renderNoteCalendars({ app: plugin.app, index, containerEl: el, file: this.file });
+		renderNoteCalendars({ app: plugin.app, index, checks, containerEl: el, file: this.file });
 
 		return el;
 	}
@@ -68,7 +70,7 @@ function createEditorExtension(context: DiaryReminderCalendarContext): Extension
 }
 
 /** Reading view: the calendars are a sibling of the rendered note, so re-rendering the note keeps them. */
-function updateReadingView({ plugin, index }: DiaryReminderCalendarContext, view: MarkdownView): void {
+function updateReadingView({ plugin, index, checks }: DiaryReminderCalendarContext, view: MarkdownView): void {
 	const { app } = plugin;
 	const containerEl = view.previewMode?.containerEl;
 
@@ -85,7 +87,7 @@ function updateReadingView({ plugin, index }: DiaryReminderCalendarContext, view
 
 	const widget = existing ?? containerEl.createDiv({ cls: WIDGET_CLASS });
 	containerEl.prepend(widget);
-	renderNoteCalendars({ app, containerEl: widget, file: view.file, index });
+	renderNoteCalendars({ app, containerEl: widget, file: view.file, index, checks });
 }
 
 function refreshAll(context: DiaryReminderCalendarContext): void {
